@@ -79,5 +79,8 @@ class Events(private val capacity: Int = 512) {
         const val CORE_CHANGE = 19
         /** A physical friendly drone absorbed one hostile projectile. */
         const val DRONE_BLOCK = 20
+        const val DRONE_LAUNCH = 21
+        const val DRONE_STRIKE = 22
+        const val TECHNIQUE = 23
     }
 }

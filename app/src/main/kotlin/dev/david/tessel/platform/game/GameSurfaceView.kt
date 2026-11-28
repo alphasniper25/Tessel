@@ -1166,6 +1166,12 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
                         renderer.bodyOf(type), renderer.facetOf(type),
                     )
                 }
+                Events.DRONE_LAUNCH -> shards.burst(Shape.CIRCLE,ev.x[i],ev.y[i],5f,0f,0f,0f,renderer.palette.ink,renderer.palette.raised)
+                Events.DRONE_STRIKE -> shards.burst(Shape.CIRCLE,ev.x[i],ev.y[i],5f,ev.dx[i],ev.dy[i],0f,renderer.palette.ink,renderer.palette.coin)
+                Events.TECHNIQUE -> {
+                    if(ev.who[i]==me){sfx.play(Sound.SKILL,now,120L);hud.notice(dev.david.tessel.core.content.Techniques.of(battleFrameFlow.value).name,now)}
+                    shards.burst(Shape.CIRCLE,ev.x[i],ev.y[i],16f,0f,0f,0f,renderer.palette.ink,renderer.palette.coin)
+                }
                 Events.DRONE_BLOCK -> {
                     if(ev.who[i]==me)sfx.play(Sound.DRONE,now,90L,.55f)
                     shards.burst(Shape.CIRCLE,ev.x[i],ev.y[i],7f,0f,0f,0f,renderer.palette.ink,renderer.palette.coin)

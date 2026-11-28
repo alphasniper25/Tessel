@@ -19,6 +19,8 @@ object ScreenFit {
         val a=low+extent;val b=high-extent
         return if(a<=b)value.coerceIn(a,b) else (low+high)*.5f
     }
+    /** Shrink the bar symmetrically at a screen edge, never detach its center from the body. */
+    fun attachedHalfWidth(center:Float,preferred:Float,low:Float,high:Float):Float = min(preferred,min(center-low,high-center)).coerceAtLeast(1f)
     fun stickRadius(preferred:Float,bounds:Bounds)=min(preferred,min(bounds.width*.17f,bounds.height*.29f)).coerceAtLeast(1f)
     fun textScale(measured:Float,available:Float)=if(measured<=0f)1f else min(1f,max(0f,available)/measured)
     fun hudCenterWidth(bounds:Bounds,density:Float)=min(190f*density,bounds.width*.30f).coerceAtLeast(1f)

@@ -429,19 +429,21 @@ class Renderer(private val density: Float, palette: Palette) {
         }
     }
 
-    private val dronePath=Path()
+    private val droneArt=DroneArt()
     private fun drawDroneWing(canvas:Canvas,w:World,blend:Float,view:Viewport){
         val d=w.droneWing;val pl=w.players
-        for(i in d.hp.indices){if(d.hp[i]<=0)continue;val p=i/dev.david.tessel.core.sim.DroneWing.LIMIT
+        for(i in d.hp.indices){
+            if(d.hp[i]<=0)continue
+            val p=i/dev.david.tessel.core.sim.DroneWing.LIMIT
             val r=pl.visualBulletRadius(p)*view.scale
-            val x=view.screenX(lerp(d.prevX[i],d.x[i],blend));val y=view.screenY(lerp(d.prevY[i],d.y[i],blend));val a=d.angle[i];val dx=cos(a);val dy=sin(a)
-            if (!visible(canvas,x,y,r*2f)) continue
+            val x=view.screenX(lerp(d.prevX[i],d.x[i],blend));val y=view.screenY(lerp(d.prevY[i],d.y[i],blend))
+            if(!visible(canvas,x,y,r*3f))continue
             val paint=dev.david.tessel.core.content.GarageCatalog.items[pl.appearance[p].paint].color
-            fill.color=if(paint==0)playerBody else paint;fill.alpha=255
-            dronePath.reset();dronePath.moveTo(x+dx*r,y+dy*r);dronePath.lineTo(x-dx*r*.72f-dy*r*.72f,y-dy*r*.72f+dx*r*.72f);dronePath.lineTo(x-dx*r*.72f+dy*r*.72f,y-dy*r*.72f-dx*r*.72f);dronePath.close();canvas.drawPath(dronePath,fill)
-            if(w.playerCount>1){line.color=teamColors[p%teamColors.size];line.strokeWidth=1.2f*density;line.alpha=255;canvas.drawPath(dronePath,line)}
-            val spec=pl.evolution[p].droneSpec
-            if(spec!=null && d.hp[i]<spec.hp){fill.color=palette.raised;canvas.drawRect(x-r,y+r+2f,x+r,y+r+4f,fill);fill.color=palette.ink;canvas.drawRect(x-r,y+r+2f,x-r+2*r*d.hp[i]/spec.hp,y+r+4f,fill)}
+            val body=if(paint==0)playerBody else paint
+            val accent=if(w.playerCount>1)teamColors[p%teamColors.size] else playerFacet
+            val spec=pl.evolution[p].droneSpec?:continue
+            droneArt.draw(canvas,x,y,r,d.angle[i],pl.evolution[p],body,accent,palette.ground,
+                (d.hp[i].toFloat()/spec.hp).coerceIn(0f,1f),d.visualPulse[i]/12f)
         }
     }
     private fun drawTeammateMarkers(canvas:Canvas,w:World,view:Viewport,me:Int){
@@ -466,15 +468,18 @@ class Renderer(private val density: Float, palette: Palette) {
         val rawX = view.screenX(lerp(pl.prevX[p], pl.x[p], blend))
         val centerY = view.screenY(lerp(pl.prevY[p], pl.y[p], blend))
         if (rawX !in 0f..canvas.width.toFloat() || centerY !in 0f..canvas.height.toFloat()) return
-        val x = ScreenFit.centered(rawX,60f*density,0f,canvas.width.toFloat())
+        val x = rawX
         val r = Balance.PLAYER_RADIUS * view.scale
         if (w.playerCount > 1) {
             line.color = teamColors[p % teamColors.size]; line.strokeWidth = 2f*density; line.alpha = 255
             canvas.drawCircle(rawX, centerY, r + 3f*density, line)
         }
         if(pl.poisonTicks[p]>0 || pl.stun[p]>0){line.color=if(pl.stun[p]>0) 0xFF8EB5FF.toInt() else 0xFF76CF8A.toInt();line.strokeWidth=2f*density;canvas.drawCircle(rawX,centerY,r+7f*density,line)}
-        val y = (if (centerY-r-22*density < 44*density) centerY+r+14*density else centerY-r-10*density).coerceIn(14f*density, max(14f*density, canvas.height-22f*density))
-        val half = max(r*1.25f,19f*density).coerceAtMost(minOf(58f*density,canvas.width*.45f))
+        // Flip below the hull when there is no space above, not a detached screen-fixed bar.
+        val above=centerY-r-10*density
+        val y=if(above<24*density) centerY+r+14*density else above
+        val preferred = max(r*1.25f,19f*density).coerceAtMost(minOf(58f*density,canvas.width*.45f))
+        val half = ScreenFit.attachedHalfWidth(rawX,preferred,0f,canvas.width.toFloat())
         val h = if(self) 4f*density else 3f*density
         val fraction = (pl.hp[p].toFloat()/pl.maxHp[p].coerceAtLeast(1)).coerceIn(0f,1f)
         fill.color=palette.raised; canvas.drawRoundRect(x-half,y,x+half,y+h,h/2,h/2,fill)
