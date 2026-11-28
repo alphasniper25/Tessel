@@ -44,8 +44,8 @@ fun TankShopStats(shop:ShopView,modifier:Modifier=Modifier){
     if(data==null){Text("Live tank stats unavailable for this snapshot.",Type.footnote,c.ink2);return}
     Column(modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(4.dp)){
         Row(verticalAlignment=Alignment.CenterVertically){
-            TankPreview(shop.character,shop.look,Modifier.size(78.dp),shop.frame)
-            Column{Text(shop.frame.label,Type.title3,c.ink);Text("Actual run stats",Type.caption,c.ink2)}
+            TankPreview(shop.character,shop.look,Modifier.size(48.dp),shop.frame)
+            Column{Text(shop.frame.label,Type.headline,c.ink);Text("Actual run stats",Type.caption,c.ink2)}
         }
         val visible=TankMetric.entries.filter{data.metrics[it.ordinal].isFinite()}
         for(row in visible.chunked(2)){
@@ -118,6 +118,10 @@ private fun InspectAbility(shop:ShopView,id:Int,onBuy:(Int)->Unit,onLock:(Int,Bo
         if(offer==null){Text("Not offered in this roll. Refresh to find this upgrade.",Type.footnote,c.ink3);return}
         val tint=rarityColor(offer.rarity,c.dark)
         Text("${offer.rarity.label} · +${offer.levels} ranks",Type.subhead,tint)
+        Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
+            PrimaryButton("Buy ${offer.price}",{onBuy(offer.slot)},Modifier.weight(1f),enabled=offer.affordable&&!shop.selfReady&&!offer.maxed)
+            SecondaryButton(if(offer.locked)"Unlock" else "Lock",{onLock(offer.slot,!offer.locked)},Modifier.weight(1f),enabled=!shop.selfReady&&!offer.maxed)
+        }
         Text("Stat preview",Type.caption,c.ink2)
         val after=data.forecasts[offer.slot]
         for(k in TankMetric.entries){
@@ -131,8 +135,6 @@ private fun InspectAbility(shop:ShopView,id:Int,onBuy:(Int)->Unit,onLock:(Int,Bo
             }
         }
         Text(if(offer.affordable)"Ready to buy" else "Not enough coins / unavailable",Type.caption,if(offer.affordable)c.accent else c.ink3)
-        PrimaryButton("Buy · ${offer.price} coins",{onBuy(offer.slot)},Modifier.fillMaxWidth(),enabled=offer.affordable&&!shop.selfReady&&!offer.maxed)
-        SecondaryButton(if(offer.locked)"Unlock offer" else "Lock for later",{onLock(offer.slot,!offer.locked)},Modifier.fillMaxWidth(),enabled=!shop.selfReady&&!offer.maxed)
     }
 }
 
@@ -145,7 +147,7 @@ fun AbilityRankShop(shop:ShopView,onBuy:(Int)->Unit,onLock:(Int,Boolean)->Unit){
     LaunchedEffect(shop.frame,available){
         if(selected !in available)selected=shop.offers.firstOrNull{!it.empty&&it.upgradeId in available}?.upgradeId?:available.firstOrNull()?:-1
     }
-    Column(Modifier.fillMaxWidth().testTag("ability-rank-shop"),verticalArrangement=Arrangement.spacedBy(6.dp)){
+    Column(Modifier.fillMaxSize().testTag("ability-rank-shop"),verticalArrangement=Arrangement.spacedBy(4.dp)){
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
             Text("ABILITY RANKS",Type.headline,c.ink,Modifier.weight(1f))
             Text("Filled = owned · outlined = offered",Type.caption,c.ink2)
@@ -153,9 +155,9 @@ fun AbilityRankShop(shop:ShopView,onBuy:(Int)->Unit,onLock:(Int,Boolean)->Unit){
         Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){
             for(offer in shop.offers)OfferChip(offer,selected==offer.upgradeId,true,{selected=offer.upgradeId},Modifier.weight(1f))
         }
-        BoxWithConstraints(Modifier.fillMaxWidth()){
+        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)){
             if(maxWidth>=620.dp){
-                Row(Modifier.fillMaxWidth().height(218.dp),horizontalArrangement=Arrangement.spacedBy(7.dp)){
+                Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(7.dp)){
                     Column(Modifier.weight(.28f).verticalScroll(rememberScrollState())){TankShopStats(shop)}
                     Column(Modifier.weight(.40f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(5.dp)){
                         for(f in CardFamily.entries){
@@ -171,7 +173,7 @@ fun AbilityRankShop(shop:ShopView,onBuy:(Int)->Unit,onLock:(Int,Boolean)->Unit){
                     }
                 }
             }else{
-                Column(verticalArrangement=Arrangement.spacedBy(6.dp)){
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(6.dp)){
                     InspectAbility(shop,selected,onBuy,onLock)
                     for(f in CardFamily.entries){
                         val ids=available.filter{Upgrades.of(it).family==f}

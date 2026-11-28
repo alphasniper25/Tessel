@@ -66,6 +66,7 @@ fun ShopPanel(
     val tap = { if (vibrate) view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP) }
     var confirmExit by remember { androidx.compose.runtime.mutableStateOf(false) }
     var showStats by remember { androidx.compose.runtime.mutableStateOf(false) }
+    val rankMode=abilityMode&&!showStats&&shop.ability!=null&&shop.perkOffers.isEmpty()
 
     Column(
         Modifier
@@ -77,10 +78,19 @@ fun ShopPanel(
                 val team = if (shop.coop) "   ·   ${shop.readyCount} of ${shop.teamSize} ready" else ""
                 Text("Health ${shop.hp} of ${shop.maxHp}$team", Type.footnote.merge(Type.numbers), c.ink2)
             }
+            if(rankMode&&onTree!=null){
+                val available=SkillGraph.nodes.count{SkillGraph.canBuy(shop.skillNodes,it.id,shop.stage,shop.coins)}
+                CompactAction("Skill Tree · $available",Modifier.weight(.85f),true,false,onTree)
+                Spacer(Modifier.weight(.08f))
+            }
+            if(rankMode&&onDevOptions!=null){
+                CompactAction("Dev",Modifier.weight(.4f),true,false,onDevOptions)
+                Spacer(Modifier.weight(.06f))
+            }
             CoinAmount(shop.coins, style = Type.title3)
             if(onSave!=null) dev.david.tessel.ui.components.BackButton("Exit", { confirmExit=true })
         }
-        if(onDevOptions!=null) dev.david.tessel.ui.components.SecondaryButton("Developer Options",onDevOptions,Modifier.fillMaxWidth())
+        if(onDevOptions!=null&&!rankMode) dev.david.tessel.ui.components.SecondaryButton("Developer Options",onDevOptions,Modifier.fillMaxWidth())
         Spacer(Modifier.height(Space.x2))
         if(confirmExit) {
             Text(if(shop.devPreview) "Leave this developer trial? Nothing is saved." else if(shop.coop) "Save and stop for everyone?" else "Save this shop and return home?",Type.subhead,c.ink)
@@ -95,8 +105,9 @@ fun ShopPanel(
             dev.david.tessel.ui.components.Segmented(listOf("Cards","Ability tree","Stats"),if(showStats)2 else if(abilityMode)1 else 0,{i->showStats=i==2;if(i<2)onAbilityMode(i==1)})
             Spacer(Modifier.height(6.dp))
         }
-        Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState())) {
-        if(onTree!=null) {
+        val body=Modifier.weight(1f,fill=rankMode).fillMaxWidth()
+        Column(if(rankMode)body else body.verticalScroll(rememberScrollState())) {
+        if(onTree!=null&&!rankMode) {
             val available=SkillGraph.nodes.count{SkillGraph.canBuy(shop.skillNodes,it.id,shop.stage,shop.coins)}
             Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                 Column(Modifier.weight(1f)) {
