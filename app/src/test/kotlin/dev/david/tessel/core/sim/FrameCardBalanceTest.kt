@@ -91,10 +91,16 @@ class FrameCardBalanceTest {
     @Test fun evolvingIntoDronesPreservesPurchasedDamage(){
         val w=World(seed=89);w.reset(seed=89);w.skipTo(15);w.devSetFrame(TankEvolution.SNIPER)
         w.players.levels[0][Upgrades.DAMAGE]=4;w.players.upgradeSpent[0][Upgrades.DAMAGE]=80
+        w.players.levels[0][Upgrades.PIERCE]=2;w.players.upgradeSpent[0][Upgrades.PIERCE]=60
+        w.players.levels[0][Upgrades.CALIBER]=3;w.players.upgradeSpent[0][Upgrades.CALIBER]=35
         w.devOpenShop();w.shop.devReward(w,dev.david.tessel.core.dev.DevReward.EVOLUTION)
         val slot=(0 until TankEvolution.REWARD_SLOTS).first{TankEvolution.fromReward(w.shop.rewardOffer(0,it))==TankEvolution.OVERSEER}
         assertTrue(w.shop.pickPerk(w,0,slot))
         assertEquals(4,w.players.levels[0][Upgrades.DAMAGE]);assertEquals(80,w.players.upgradeSpent[0][Upgrades.DAMAGE])
         assertEquals("Drone Damage",Upgrades.cardName(Upgrades.DAMAGE,w.players.evolution[0]))
+        assertEquals(2,w.players.levels[0][Upgrades.PIERCE]);assertEquals(60,w.players.upgradeSpent[0][Upgrades.PIERCE])
+        assertEquals(3,w.players.levels[0][Upgrades.CALIBER]);assertEquals(35,w.players.upgradeSpent[0][Upgrades.CALIBER])
+        assertEquals(3,w.players.droneTargets(0))
+        assertEquals(DroneWing.RADIUS*1.45f,w.players.droneRadius(0),.001f)
     }
 }

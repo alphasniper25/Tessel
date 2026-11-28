@@ -15,7 +15,7 @@ class UpgradeNetwork(val branches:List<UpgradeBranch>,val width:Float,val height
     companion object{
         const val NODE_RADIUS=20f
         const val STEP=58f
-        const val PER_ROW=10
+        const val PER_ROW=18
         const val FIRST_X=330f
         const val BUS_X=120f
         const val LABEL_X=220f

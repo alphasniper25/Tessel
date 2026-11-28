@@ -38,6 +38,17 @@ class UpgradeNetworkTest{
         val ram=UpgradeNetwork.create(TankEvolution.RAMMER,caps)
         assertFalse(Upgrades.PIERCE in ram.ids);assertFalse(Upgrades.FIRE_RATE in ram.ids)
     }
+    @Test fun fitUsesMoreOfLandscapeViewport(){
+        for(f in listOf(TankEvolution.BASIC,TankEvolution.OVERLORD,TankEvolution.ANNIHILATOR,TankEvolution.RAMMER)){
+            val caps=IntArray(Upgrades.count){if(Upgrades.offered(it,f))Upgrades.runCap(it) else -1}
+            val graph=UpgradeNetwork.create(f,caps)
+            val camera=UpgradeMapCamera()
+            val oldWidth=graph.width
+            assertTrue(f.label,oldWidth>graph.height)
+            val scale=camera.scale(900f,300f,graph)
+            assertTrue(f.label,graph.width*scale>=450f)
+        }
+    }
     @Test fun cameraFitAndHitMatchAfterResize(){
         val f=TankEvolution.BASIC
         val caps=IntArray(Upgrades.count){if(Upgrades.offered(it,f))Upgrades.runCap(it) else -1}

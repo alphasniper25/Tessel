@@ -31,7 +31,9 @@ class CodexDemoTest {
         assertEquals(5,TankEvolution.entries.count{BuildFilter.DRONE.matches(it)})
         assertTrue(BuildFilter.SECRET.matches(TankEvolution.DREADNOUGHT))
         assertTrue(BuildFilter.DRONE.matches(TankEvolution.DREADNOUGHT))
-        assertFalse(CodexCatalog.compatible(Upgrades.PIERCE,BuildFilter.DRONE))
+        assertTrue(CodexCatalog.compatible(Upgrades.PIERCE,BuildFilter.DRONE))
+        assertTrue(CodexCatalog.compatible(Upgrades.CALIBER,BuildFilter.DRONE))
+        assertFalse(CodexCatalog.compatible(Upgrades.PIERCE,BuildFilter.RAMMER))
         assertTrue(CodexCatalog.compatible(Upgrades.DRONE_POWER,BuildFilter.DRONE))
         assertFalse(CodexCatalog.compatible(Upgrades.MULTISHOT,BuildFilter.ALL))
     }
