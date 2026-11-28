@@ -942,18 +942,15 @@ class World(seed: Long = 1L) {
         val radius = pl.bulletRadius(p)
         val pierce = pl.pierce(p)
         val frame = pl.evolution[p]
-        val muzzle = frame.muzzle()
-        val n = pl.volley(p)
-        val aim = atan2(pl.aimY[p], pl.aimX[p])
-        for (k in 0 until n) {
-            val origin=frame.originAngle(aim,k,n)
-            val offset=if(frame.drones) 0f else frame.offset(k,n)
-            val ox=pl.x[p]+cos(origin)*muzzle-pl.aimY[p]*offset
-            val oy=pl.y[p]+sin(origin)*muzzle+pl.aimX[p]*offset
-            val a=origin
-            bullets.add(nextId++, ox, oy, cos(a)*speed, sin(a)*speed, life, damage, radius, pierce, p)
+        val mounts=dev.david.tessel.core.content.TankWeaponGeometry.projectileMounts(frame,pl.volley(p))
+        val ax=pl.aimX[p];val ay=pl.aimY[p]
+        val r=Balance.PLAYER_RADIUS
+        for(k in mounts.indices){
+            val m=mounts[k]
+            val ox=pl.x[p]+m.muzzleX(ax,ay)*r;val oy=pl.y[p]+m.muzzleY(ax,ay)*r
+            bullets.add(nextId++,ox,oy,m.directionX(ax,ay)*speed,m.directionY(ax,ay)*speed,life,damage,radius,pierce,p)
         }
-        pl.fired[p] += n
+        pl.fired[p] += mounts.size
         events.add(Events.SHOT, p, pl.x[p], pl.y[p], pl.aimX[p], pl.aimY[p])
     }
 

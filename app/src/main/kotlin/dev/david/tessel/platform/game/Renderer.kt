@@ -439,7 +439,7 @@ class Renderer(private val density: Float, palette: Palette) {
         val hurt = pl.hurt[p] > 0
         tankArt.draw(canvas, x, y, Balance.PLAYER_RADIUS * view.scale, pl.aimX[p], pl.aimY[p], pl.character[p], pl.appearance[p],
             if (hurt) palette.danger else playerBody, if (hurt) palette.danger else playerFacet, palette.ground, hurt,
-            if (pl.invuln[p] > 0 && !hurt) GRACE_ALPHA else 255, pl.evolution[p], pl.shieldCooldown[p])
+            if (pl.invuln[p] > 0 && !hurt) GRACE_ALPHA else 255, pl.evolution[p], pl.shieldCooldown[p],barrelCount=pl.volley(p))
     }
 
     private fun drawHealth(canvas: Canvas, w: World, p: Int, blend: Float, view: Viewport, self: Boolean) {

@@ -352,6 +352,8 @@ class ClientSession(val me: Int, private var players: Int, private val send: (By
             pl.character[p] = top.character[p]
             pl.evolution[p]=top.evolution[p]; pl.shieldCooldown[p]=top.shieldCooldown[p];pl.poisonTicks[p]=top.poisonTicks[p];pl.stun[p]=top.stun[p]
             pl.appearance[p] = top.appearance[p]
+            // Legacy basic multishot uses the actual host volley in the renderer.
+            pl.levels[p][dev.david.tessel.core.content.Upgrades.MULTISHOT]=if(pl.evolution[p]==dev.david.tessel.core.content.TankEvolution.BASIC)(top.volley[p]-1).coerceIn(0,8) else 0
             pl.hurt[p] = if (top.hurt[p]) 1 else 0
             pl.invuln[p] = if (top.invuln[p]) 1 else 0
             pl.revive[p] = (top.revive[p] * REVIVE_TICKS).toInt()
@@ -620,14 +622,14 @@ class ClientSession(val me: Int, private var players: Int, private val send: (By
         if (speed <= 0f) return
         val life = (s.range[who] / speed * TICK_HZ).toInt()
         val frame=s.evolution[who]
-        val muzzle = frame.muzzle()
-        val n = s.volley[who].coerceAtLeast(0)
-        val aim = atan2(aimY, aimX)
-        for (k in 0 until n) {
-            val origin=frame.originAngle(aim,k,n); val offset=if(frame.drones)0f else frame.offset(k,n)
-            val ox=x+cos(origin)*muzzle-aimY*offset; val oy=y+sin(origin)*muzzle+aimX*offset
-            val a=origin
-            ghosts.add(ghostId--, ox, oy, cos(a)*speed, sin(a)*speed, life, 0f, s.bulletRadius[who], s.pierce[who], who)
+        val mounts=dev.david.tessel.core.content.TankWeaponGeometry.projectileMounts(frame,s.volley[who])
+        val len=sqrt(aimX*aimX+aimY*aimY)
+        val ax=if(len>.0001f)aimX/len else 1f;val ay=if(len>.0001f)aimY/len else 0f
+        val r=Balance.PLAYER_RADIUS
+        for(k in mounts.indices){
+            val m=mounts[k]
+            val ox=x+m.muzzleX(ax,ay)*r;val oy=y+m.muzzleY(ax,ay)*r
+            ghosts.add(ghostId--,ox,oy,m.directionX(ax,ay)*speed,m.directionY(ax,ay)*speed,life,0f,s.bulletRadius[who],s.pierce[who],who)
         }
     }
 

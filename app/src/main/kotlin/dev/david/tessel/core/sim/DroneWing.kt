@@ -33,8 +33,12 @@ class DroneWing {
             val reach=pl.droneCommandRange(p)
             if(count(p)<s.cap && nextSpawn[p]>0 && pl.stun[p]==0)nextSpawn[p]--
             if(nextSpawn[p]==0&&pl.stun[p]==0){for(k in 0 until s.cap){val i=base+k;if(hp[i]>0)continue
-                val a=k*2f*PI.toFloat()/s.cap;x[i]=(px+cos(a)*25f).coerceIn(RADIUS,ARENA_W-RADIUS);y[i]=(py+sin(a)*25f).coerceIn(RADIUS,ARENA_H-RADIUS)
-                prevX[i]=x[i];prevY[i]=y[i];angle[i]=a;hp[i]=s.hp;contact[i]=15;target[i]=-1
+                val mount=TankWeaponGeometry.mounts(f)[k]
+                val ax=pl.aimX[p];val ay=pl.aimY[p]
+                val dx=mount.directionX(ax,ay);val dy=mount.directionY(ax,ay)
+                x[i]=(px+mount.muzzleX(ax,ay)*Balance.PLAYER_RADIUS+dx*RADIUS*.45f).coerceIn(RADIUS,ARENA_W-RADIUS)
+                y[i]=(py+mount.muzzleY(ax,ay)*Balance.PLAYER_RADIUS+dy*RADIUS*.45f).coerceIn(RADIUS,ARENA_H-RADIUS)
+                prevX[i]=x[i];prevY[i]=y[i];angle[i]=atan2(dy,dx);hp[i]=s.hp;contact[i]=15;target[i]=-1
                 nextSpawn[p]=pl.droneReplacementTicks(p);break
             }}
             val input=inputs[p];val manual=input.fire&&pl.stun[p]==0&&input.aimX*input.aimX+input.aimY*input.aimY>.01f

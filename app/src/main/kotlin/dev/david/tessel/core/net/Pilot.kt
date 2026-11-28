@@ -103,14 +103,12 @@ class Pilot {
         val speed = s.bulletSpeed[me]
         val life = (s.range[me] / speed * TICK_HZ).toInt()
         val frame=s.evolution[me]
-        val muzzle = frame.muzzle()
-        val n = s.volley[me].coerceAtLeast(0)
-        val aim = atan2(aimY, aimX)
-        for (k in 0 until n) {
-            val origin=frame.originAngle(aim,k,n); val offset=if(frame.drones)0f else frame.offset(k,n)
-            val ox=x+cos(origin)*muzzle-aimY*offset; val oy=y+sin(origin)*muzzle+aimX*offset
-            val a=origin
-            shots.add(nextId--, ox, oy, cos(a)*speed, sin(a)*speed, life, 0f, s.bulletRadius[me], s.pierce[me], me)
+        val mounts=dev.david.tessel.core.content.TankWeaponGeometry.projectileMounts(frame,s.volley[me])
+        val r=Balance.PLAYER_RADIUS
+        for(k in mounts.indices){
+            val m=mounts[k]
+            val ox=x+m.muzzleX(aimX,aimY)*r;val oy=y+m.muzzleY(aimX,aimY)*r
+            shots.add(nextId--,ox,oy,m.directionX(aimX,aimY)*speed,m.directionY(aimX,aimY)*speed,life,0f,s.bulletRadius[me],s.pierce[me],me)
         }
     }
 

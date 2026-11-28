@@ -5,6 +5,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import dev.david.tessel.core.content.TankEvolution
+import dev.david.tessel.core.content.TankWeaponGeometry
 import dev.david.tessel.core.content.CharacterDef
 import dev.david.tessel.core.content.GarageCatalog
 import dev.david.tessel.core.content.TankLook
@@ -19,32 +20,53 @@ class TankArt {
     private val oval = RectF()
     private val hull = Path()
     private val facetPath = Path()
+    private val barrelPath = Path()
     private val cosmeticFacets = IntArray(GarageCatalog.items.size) { i -> dev.david.tessel.design.mix(GarageCatalog.items[i].color, 0xFFFFFFFF.toInt(), .25f) }
     private val vertices = HullVisual.entries.map { shape ->
         val n = if (shape == HullVisual.HEXAGON) 6 else 4
         val start = if (shape == HullVisual.SQUARE) PI/4 else -PI/2
         FloatArray(n*2) { i -> val a=start+(i/2)*2*PI/n; if(i%2==0) cos(a).toFloat() else sin(a).toFloat() }
     }
-    fun draw(c: Canvas, x: Float, y: Float, r: Float, ax: Float, ay: Float, character: CharacterDef, look: TankLook, defaultBody: Int, defaultFacet: Int, ground: Int, hurt: Boolean = false, alpha: Int = 255, evolution: TankEvolution = TankEvolution.BASIC, shieldCooldown: Int = 0) {
+    fun draw(c: Canvas, x: Float, y: Float, r: Float, ax: Float, ay: Float, character: CharacterDef, look: TankLook, defaultBody: Int, defaultFacet: Int, ground: Int, hurt: Boolean = false, alpha: Int = 255, evolution: TankEvolution = TankEvolution.BASIC, shieldCooldown: Int = 0, barrelCount:Int=evolution.barrels) {
         val paint = GarageCatalog.items.getOrNull(look.paint)?.color ?: 0
         val body = if (paint == 0 || hurt) defaultBody else paint
         val facet = if (paint == 0 || hurt) defaultFacet else cosmeticFacets[look.paint]
         line.color = body; line.alpha = alpha; line.strokeCap = Paint.Cap.ROUND; line.strokeWidth = r * .5f
-        val turret = GarageCatalog.items[look.turret]
-        val n=if(evolution.drones) minOf(4,evolution.barrels) else evolution.barrels
-        val aim=atan2(ay,ax)
-        val length=if(evolution==TankEvolution.BASIC) turret.barrelLength else evolution.length
-        for(k in 0 until n){
-            val a=evolution.originAngle(aim,k,n); val dx=cos(a); val dy=sin(a)
-            val off=if(evolution.drones)0f else (k-(n-1)/2f)*evolution.lateral*r; val ox=-ay*off; val oy=ax*off
-            if(evolution.drones){
-                val cx=x+dx*r*1.35f+ox; val cy=y+dy*r*1.35f+oy
-                line.strokeWidth=r*.30f; c.drawLine(x+dx*r*.65f,y+dy*r*.65f,x+dx*r*1.35f,y+dy*r*1.35f,line)
-                fill.color=body;fill.alpha=alpha;hull.reset();hull.moveTo(cx+dx*r*.36f,cy+dy*r*.36f)
-                hull.lineTo(cx-dx*r*.30f-dy*r*.27f,cy-dy*r*.30f+dx*r*.27f);hull.lineTo(cx-dx*r*.30f+dy*r*.27f,cy-dy*r*.30f-dx*r*.27f);hull.close();c.drawPath(hull,fill)
-            } else {
-                line.strokeWidth=r*(if(n>1) .25f else if(evolution.damage>=4f) .72f else .5f)
-                c.drawLine(x+ox+dx*r*.35f,y+oy+dy*r*.35f,x+ox+dx*r*length,y+oy+dy*r*length,line)
+        // Normalize the aim once; all positions are derived from the same
+        // physical mount as the shot simulation, with flat muzzle faces.
+        val aimLen=hypot(ax,ay)
+        val ux=if(aimLen>.0001f)ax/aimLen else 1f
+        val uy=if(aimLen>.0001f)ay/aimLen else 0f
+        val mounts=TankWeaponGeometry.mounts(evolution,barrelCount)
+        val turret=GarageCatalog.items[look.turret]
+        for(k in mounts.indices){
+            val m=mounts[k]
+            val dx=m.directionX(ux,uy);val dy=m.directionY(ux,uy)
+            val bx=x+(ux*m.rootX-uy*m.rootY)*r;val by=y+(uy*m.rootX+ux*m.rootY)*r
+            val tx=x+m.muzzleX(ux,uy)*r;val ty=y+m.muzzleY(ux,uy)*r
+            val w0=m.width*r*.5f;val w1=m.tipWidth*r*.5f
+            barrelPath.reset()
+            barrelPath.moveTo(bx-dy*w0,by+dx*w0)
+            barrelPath.lineTo(tx-dy*w1,ty+dx*w1)
+            barrelPath.lineTo(tx+dy*w1,ty-dx*w1)
+            barrelPath.lineTo(bx+dy*w0,by-dx*w0)
+            barrelPath.close()
+            fill.color=body;fill.alpha=alpha;c.drawPath(barrelPath,fill)
+            line.color=ground;line.alpha=alpha;line.strokeCap=Paint.Cap.BUTT;line.strokeWidth=r*.055f
+            // Dark muzzle slot sits just inside the physical endpoint.
+            val ix=tx-dx*r*.06f;val iy=ty-dy*r*.06f
+            c.drawLine(ix-dy*w1*.75f,iy+dx*w1*.75f,ix+dy*w1*.75f,iy-dx*w1*.75f,line)
+            if(evolution==TankEvolution.BASIC&&look.turret!=4){
+                // Owned turret cosmetics change the sleeve detail only, not
+                // the firing position or number of effective barrels.
+                val t=(turret.barrelLength/1.65f).coerceIn(.50f,1f)
+                line.color=facet;line.alpha=alpha;line.strokeWidth=r*.085f
+                val sx=tx-dx*r*(.12f+.20f*t);val sy=ty-dy*r*(.12f+.20f*t)
+                c.drawLine(sx-dy*w1*.78f,sy+dx*w1*.78f,sx+dy*w1*.78f,sy-dx*w1*.78f,line)
+                if(turret.barrels>1){
+                    line.strokeWidth=r*.045f
+                    c.drawLine(sx-dx*r*.12f,sy-dy*r*.12f,tx-dx*r*.12f,ty-dy*r*.12f,line)
+                }
             }
         }
         val shape = GarageCatalog.hull(look,character)

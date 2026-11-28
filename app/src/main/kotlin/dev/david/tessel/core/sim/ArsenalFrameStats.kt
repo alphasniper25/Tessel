@@ -50,6 +50,7 @@ data class ArsenalFrameStats(val primary:List<ArsenalStat>,val secondary:List<Ar
                     main+=ArsenalStat("Shot damage",f(p.damage(0)))
                     main+=ArsenalStat("Volley rate","${f(p.fireRate(0))}/s")
                     extra+=listOf(ArsenalStat("Barrels",p.volley(0).toString()),
+                        ArsenalStat("Firing pattern",TankWeaponGeometry.pattern(frame)),
                         ArsenalStat("Range","${f(p.range(0))} u"),
                         ArsenalStat("Extra pierce",p.pierce(0).toString()))
                     when{BuildFilter.CANNON.matches(frame)->"Slow reload";BuildFilter.SNIPER.matches(frame)->"Precise aim";BuildFilter.RAPID.matches(frame)->"Lower per-shot power";else->"Positioning and aim"}
