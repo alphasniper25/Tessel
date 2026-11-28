@@ -12,7 +12,7 @@ enum class TankMetric(val label:String,val unit:String){
     CRIT_POWER("Critical multiplier","x"), DRONE_REPLACE("Drone replacement","s"), DRONE_COUNT("Drone capacity",""),
     DRONE_HP("Drone durability","HP"), COMMAND_RANGE("Command range","u"), SHIELD("Shield recharge","s"),
     REGEN("Regeneration per HP","s"), SPEED("Movement","u/s"), WEALTH("Coin value bonus","%"),
-    MAGNET("Pickup radius","u"), HEAL("Shop heal","HP"), RETALIATION("Retaliation",""), PROJECTILE_SPEED("Projectile speed","u/s")
+    MAGNET("Pickup radius","u"), HEAL("Shop heal","HP"), RETALIATION("Retaliation",""), PROJECTILE_SPEED("Projectile speed","u/s"), DRONE_SIZE("Drone diameter","u"), DRONE_TARGETS("Targets / contact","")
 }
 class AbilityShopData(
     val ranks:IntArray,val caps:IntArray,val metrics:FloatArray,val forecasts:Array<FloatArray>
@@ -34,6 +34,7 @@ class AbilityShopData(
                 put(TankMetric.DRONE_REPLACE,p.droneReplacementTicks(seat)/TICK_HZ.toFloat())
                 put(TankMetric.DRONE_COUNT,d.cap.toFloat());put(TankMetric.DRONE_HP,d.hp.toFloat())
                 put(TankMetric.COMMAND_RANGE,p.droneCommandRange(seat))
+                put(TankMetric.DRONE_SIZE,p.droneRadius(seat)*2f);put(TankMetric.DRONE_TARGETS,p.droneTargets(seat).toFloat())
             }else{
                 put(TankMetric.FIRE_RATE,p.fireRate(seat));put(TankMetric.RELOAD,1f/p.fireRate(seat))
                 put(TankMetric.RANGE,p.range(seat));put(TankMetric.SIZE,p.bulletRadius(seat)*2f)

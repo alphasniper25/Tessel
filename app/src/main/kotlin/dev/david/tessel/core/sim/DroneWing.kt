@@ -5,6 +5,8 @@ import kotlin.math.*
 class DroneWing {
     companion object { const val LIMIT=8;const val CAPACITY=MAX_PLAYERS*LIMIT;const val RADIUS=8f }
     val hp=IntArray(CAPACITY);val x=FloatArray(CAPACITY);val y=FloatArray(CAPACITY)
+    private val radius=FloatArray(CAPACITY){RADIUS}
+    private val hitSlots=IntArray(5)
     val prevX=FloatArray(CAPACITY);val prevY=FloatArray(CAPACITY);val angle=FloatArray(CAPACITY)
     private val nextSpawn=IntArray(MAX_PLAYERS);private val contact=IntArray(CAPACITY)
     private var anyLiving=false
@@ -16,7 +18,7 @@ class DroneWing {
     private val guardY=FloatArray(MAX_PLAYERS)
     private val frames=IntArray(MAX_PLAYERS){-1};private val target=IntArray(CAPACITY){-1}
     fun count(p:Int):Int{var n=0;for(i in p*LIMIT until (p+1)*LIMIT)if(hp[i]>0)n++;return n}
-    fun clearOwner(p:Int){for(i in p*LIMIT until (p+1)*LIMIT){hp[i]=0;target[i]=-1;targetSlot[i]=-1;contact[i]=0};nextSpawn[p]=0;frames[p]=-1;guardSlot[p]=-1}
+    fun clearOwner(p:Int){for(i in p*LIMIT until (p+1)*LIMIT){hp[i]=0;radius[i]=RADIUS;target[i]=-1;targetSlot[i]=-1;contact[i]=0};nextSpawn[p]=0;frames[p]=-1;guardSlot[p]=-1}
     fun clear(){for(p in 0 until MAX_PLAYERS)clearOwner(p);anyLiving=false;intercepted.fill(Int.MIN_VALUE)}
     fun interceptedRecently(id:Int,tick:Int):Boolean {val whenHit=intercepted[id and 65535];return whenHit!=Int.MIN_VALUE && tick-whenHit in 0..(8*TICK_HZ)}
     fun markIntercepted(id:Int,tick:Int){intercepted[id and 65535]=tick}
@@ -30,6 +32,9 @@ class DroneWing {
             if(s==null||!pl.alive(p)||w.duel.on){if(frames[p]>=0)clearOwner(p);continue}
             if(frames[p]!=f.ordinal){clearOwner(p);frames[p]=f.ordinal}
             val base=p*LIMIT;val px=pl.x[p];val py=pl.y[p]
+            val bodyRadius=pl.droneRadius(p)
+            for(k in 0 until s.cap)radius[base+k]=bodyRadius
+            val spacing=(bodyRadius*2f+4f)*(bodyRadius*2f+4f)
             val mode=inputs[p].specialMode.coerceIn(0,2)
             val reach=if(mode==2)min(pl.droneCommandRange(p),180f) else pl.droneCommandRange(p)
             if(count(p)<s.cap && nextSpawn[p]>0 && pl.stun[p]==0)nextSpawn[p]--
@@ -37,8 +42,8 @@ class DroneWing {
                 val mount=TankWeaponGeometry.mounts(f)[k]
                 val ax=pl.aimX[p];val ay=pl.aimY[p]
                 val dx=mount.directionX(ax,ay);val dy=mount.directionY(ax,ay)
-                x[i]=(px+mount.muzzleX(ax,ay)*Balance.PLAYER_RADIUS+dx*RADIUS*.45f).coerceIn(RADIUS,ARENA_W-RADIUS)
-                y[i]=(py+mount.muzzleY(ax,ay)*Balance.PLAYER_RADIUS+dy*RADIUS*.45f).coerceIn(RADIUS,ARENA_H-RADIUS)
+                x[i]=(px+mount.muzzleX(ax,ay)*Balance.PLAYER_RADIUS+dx*bodyRadius*.45f).coerceIn(bodyRadius,ARENA_W-bodyRadius)
+                y[i]=(py+mount.muzzleY(ax,ay)*Balance.PLAYER_RADIUS+dy*bodyRadius*.45f).coerceIn(bodyRadius,ARENA_H-bodyRadius)
                 prevX[i]=x[i];prevY[i]=y[i];angle[i]=atan2(dy,dx);hp[i]=s.hp;contact[i]=15;target[i]=-1
                 nextSpawn[p]=pl.droneReplacementTicks(p);break
             }}
@@ -74,15 +79,31 @@ class DroneWing {
                     if(i==guardSlot[p]&&pl.stun[p]==0){tx=guardX[p];ty=guardY[p]}
                 }
                 val ox=x[i]-px;val oy=y[i]-py;if(ox*ox+oy*oy>(reach+85f)*(reach+85f)){tx=px;ty=py;target[i]=-1}
-                var dx=tx.coerceIn(RADIUS,ARENA_W-RADIUS)-x[i];var dy=ty.coerceIn(RADIUS,ARENA_H-RADIUS)-y[i]
-                for(q in base until base+s.cap){if(q==i||hp[q]<=0)continue;val sx=x[i]-x[q];val sy=y[i]-y[q];val ds=sx*sx+sy*sy;if(ds in .01f..400f){dx+=sx*(400f-ds)/ds.coerceAtLeast(16f);dy+=sy*(400f-ds)/ds.coerceAtLeast(16f)}}
-                val d=sqrt(dx*dx+dy*dy);if(d>.01f){val travel=min(d,s.speed*TICK_SECONDS);x[i]=(x[i]+dx/d*travel).coerceIn(RADIUS,ARENA_W-RADIUS);y[i]=(y[i]+dy/d*travel).coerceIn(RADIUS,ARENA_H-RADIUS);angle[i]=atan2(dy,dx)}
+                var dx=tx.coerceIn(bodyRadius,ARENA_W-bodyRadius)-x[i];var dy=ty.coerceIn(bodyRadius,ARENA_H-bodyRadius)-y[i]
+                for(q in base until base+s.cap){if(q==i||hp[q]<=0)continue;val sx=x[i]-x[q];val sy=y[i]-y[q];val ds=sx*sx+sy*sy;if(ds in .01f..spacing){dx+=sx*(spacing-ds)/ds.coerceAtLeast(16f);dy+=sy*(spacing-ds)/ds.coerceAtLeast(16f)}}
+                val d=sqrt(dx*dx+dy*dy);if(d>.01f){val travel=min(d,s.speed*TICK_SECONDS);x[i]=(x[i]+dx/d*travel).coerceIn(bodyRadius,ARENA_W-bodyRadius);y[i]=(y[i]+dy/d*travel).coerceIn(bodyRadius,ARENA_H-bodyRadius);angle[i]=atan2(dy,dx)}
                 if(contact[i]>0)continue
-                var hit=-1;w.forEnemiesNear(x[i],y[i],RADIUS+Bestiary.maxRegularRadius){j->if(hit<0&&touches(w,j,i))hit=j}
-                if(hit<0)for(kb in 0 until bossCount){val j=bossSlots[kb];if(touches(w,j,i)){hit=j;break}}
-                if(hit>=0){val hx=e.x[hit]-x[i];val hy=e.y[hit]-y[i];val dist=sqrt(hx*hx+hy*hy).coerceAtLeast(.1f)
-                    w.damageEnemy(hit,pl.droneImpact(p),hx/dist,hy/dist,p);pl.fired[p]++;hp[i]--;contact[i]=(s.contact*TICK_HZ).toInt()
-                    x[i]=(x[i]-hx/dist*24f).coerceIn(RADIUS,ARENA_W-RADIUS);y[i]=(y[i]-hy/dist*24f).coerceIn(RADIUS,ARENA_H-RADIUS)
+                // Penetration uses the existing pierce rank. One physical
+                // contact can hit several DISTINCT overlapping targets, once each.
+                // Still one cooldown and one durability cost per attack.
+                var hits=0;val limit=pl.droneTargets(p)
+                fun include(j:Int){
+                    if(hits>=limit||!touches(w,j,i))return
+                    for(k in 0 until hits)if(hitSlots[k]==j)return
+                    hitSlots[hits++]=j
+                }
+                w.forEnemiesNear(x[i],y[i],bodyRadius+Bestiary.maxRegularRadius){j->include(j)}
+                for(kb in 0 until bossCount){if(hits>=limit)break;include(bossSlots[kb])}
+                if(hits>0){
+                    val hit=hitSlots[0];val hx=e.x[hit]-x[i];val hy=e.y[hit]-y[i];val dist=sqrt(hx*hx+hy*hy).coerceAtLeast(.1f)
+                    val damage=pl.droneImpact(p)
+                    for(k in 0 until hits){
+                        val j=hitSlots[k];if(!eligible(w,j))continue
+                        val dx=e.x[j]-x[i];val dy=e.y[j]-y[i];val len=sqrt(dx*dx+dy*dy).coerceAtLeast(.1f)
+                        w.damageEnemy(j,damage,dx/len,dy/len,p)
+                    }
+                    pl.fired[p]++;hp[i]--;contact[i]=(s.contact*TICK_HZ).toInt()
+                    x[i]=(x[i]-hx/dist*24f).coerceIn(bodyRadius,ARENA_W-bodyRadius);y[i]=(y[i]-hy/dist*24f).coerceIn(bodyRadius,ARENA_H-bodyRadius)
                 }
             }
         }
@@ -93,7 +114,7 @@ class DroneWing {
         if(Bestiary.of(type).boss && (e.mode[j]==0 || (type==Bestiary.GYRE && e.mode[j]==1 && e.elite[j]!=Elite.TETHERED))) return false
         return type!=Bestiary.CORE || (e.mode[j]!=2 && w.core.hazards.hidden==0)
     }
-    private fun touches(w:World,j:Int,i:Int):Boolean{if(!eligible(w,j))return false;val e=w.enemies;val r=RADIUS+Bestiary.of(e.type[j]).radius;val dx=e.x[j]-x[i];val dy=e.y[j]-y[i];return dx*dx+dy*dy<r*r}
+    private fun touches(w:World,j:Int,i:Int):Boolean{if(!eligible(w,j))return false;val e=w.enemies;val r=radius[i]+Bestiary.of(e.type[j]).radius;val dx=e.x[j]-x[i];val dy=e.y[j]-y[i];return dx*dx+dy*dy<r*r}
     /** With no attackable target, one idle drone may intercept a predicted shot.
      * No dedicated guard group; every drone is available when enemies are in range. */
     private fun selectGuard(w:World,p:Int,s:DroneSpec){
@@ -132,10 +153,9 @@ class DroneWing {
     fun interceptSwept(ax:Float,ay:Float,bx:Float,by:Float,radius:Float,before:Float=Float.POSITIVE_INFINITY):Int {
         if(!anyLiving)return -1
         var best=before;var slot=-1
-        val r=radius+RADIUS
         for(i in 0 until CAPACITY){
             if(hp[i]<=0)continue
-            val t=contactTime(ax,ay,bx,by,prevX[i],prevY[i],x[i],y[i],r)
+            val t=contactTime(ax,ay,bx,by,prevX[i],prevY[i],x[i],y[i],radius+this.radius[i])
             if(t<best){best=t;slot=i}
         }
         if(slot>=0)hp[slot]--

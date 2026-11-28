@@ -101,7 +101,6 @@ object Upgrades {
         if(id==SHIELD_RECHARGE) return frame.melee
         if(id==DRONE_POWER || id==DRONE_RELAY) return frame.drones
         if(id==PHASE_CAPACITOR && frame.melee)return false
-        if(frame.drones && (id==PIERCE || id==CALIBER)) return false
         if(frame.melee && (id==FIRE_RATE || id==PIERCE || id==RANGE || id==CALIBER || id==CORE_BREAKER)) return false
         if(!frame.melee && frame!=TankEvolution.BASIC && id==RAM_DAMAGE) return false
         return true
@@ -110,6 +109,7 @@ object Upgrades {
     fun cardName(id:Int,frame:TankEvolution):String=when{
         frame.drones->when(id){
             DAMAGE->"Drone Damage"; FIRE_RATE->"Drone Replacement"; RANGE->"Drone Command Range"
+            PIERCE->"Drone Penetration";CALIBER->"Drone Size"
             CORE_BREAKER->"Drone Core Breaker"; RESERVE_POWER->"Reserve Drone Damage"
             else->defs[id].name
         }
@@ -122,6 +122,8 @@ object Upgrades {
             DAMAGE->"+${15*n}% base drone impact damage"
             FIRE_RATE->"+${10*n}% drone replacement rate"
             RANGE->"+${6*n}% base drone command range"
+            PIERCE->"Hit $n additional overlapping ${if(n==1)"enemy" else "enemies"} per drone attack"
+            CALIBER->"+${15*n}% base drone contact and interception radius"
             CORE_BREAKER->"+80% drone impact damage multiplier"
             RESERVE_POWER->"+${3*n}% base drone impact damage"
             DRONE_POWER->"+${10*n}% drone impact damage multiplier"

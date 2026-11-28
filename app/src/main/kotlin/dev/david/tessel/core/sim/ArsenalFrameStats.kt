@@ -33,6 +33,8 @@ data class ArsenalFrameStats(val primary:List<ArsenalStat>,val secondary:List<Ar
                         ArsenalStat("Drone health","${drone.hp} HP each"),
                         ArsenalStat("Command range","${f(drone.reach)} u"),
                         ArsenalStat("Drone speed","${f(drone.speed)} u/s"),
+                        ArsenalStat("Drone diameter","${f(p.droneRadius(0)*2f)} u"),
+                        ArsenalStat("Targets per attack",p.droneTargets(0).toString()),
                         ArsenalStat("Defense","Absorb shots; each block costs 1 drone HP"),
                         ArsenalStat("Control","Assault, Focus and Guard modes")
                     )

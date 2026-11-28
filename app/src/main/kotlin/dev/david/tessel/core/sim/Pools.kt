@@ -185,7 +185,10 @@ class PlayerState {
     }
     fun wealth(p: Int) = Upgrades.delta(levels[p], UpgradeStat.WEALTH)+(if(has(p,Perks.SIPHON)).15f else 0f)
     fun magnet(p: Int) = scaled(p, UpgradeStat.MAGNET, Balance.MAGNET_RADIUS) * skillFactor(p,SkillBonus.PICKUP) * if (has(p, Perks.MAGNET_CORE)) 2f else 1f
-    fun bulletRadius(p: Int) = scaled(p, UpgradeStat.CALIBER, dev.david.tessel.core.content.TankWeaponGeometry.baseRadius(evolution[p]))
+    fun droneRadius(p:Int)=scaled(p,UpgradeStat.CALIBER,DroneWing.RADIUS)
+    fun droneTargets(p:Int)=if(evolution[p].drones)(1+Upgrades.delta(levels[p],UpgradeStat.PIERCE).toInt()+if(has(p,Perks.HEAVY_ROUNDS))1 else 0).coerceIn(1,5) else 0
+    // Snapshot radius is the current weapon's physical contact radius.
+    fun bulletRadius(p: Int) = if(evolution[p].drones)droneRadius(p) else scaled(p, UpgradeStat.CALIBER, dev.david.tessel.core.content.TankWeaponGeometry.baseRadius(evolution[p]))
     // A joining phone uses the actual host radius, not its partial replica ranks.
     val remoteVisualRadius=FloatArray(MAX_PLAYERS)
     fun visualBulletRadius(p:Int)=remoteVisualRadius[p].takeIf{it>0f}?:bulletRadius(p)

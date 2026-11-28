@@ -431,8 +431,9 @@ class Renderer(private val density: Float, palette: Palette) {
 
     private val dronePath=Path()
     private fun drawDroneWing(canvas:Canvas,w:World,blend:Float,view:Viewport){
-        val d=w.droneWing;val pl=w.players;val r=dev.david.tessel.core.sim.DroneWing.RADIUS*view.scale
+        val d=w.droneWing;val pl=w.players
         for(i in d.hp.indices){if(d.hp[i]<=0)continue;val p=i/dev.david.tessel.core.sim.DroneWing.LIMIT
+            val r=pl.visualBulletRadius(p)*view.scale
             val x=view.screenX(lerp(d.prevX[i],d.x[i],blend));val y=view.screenY(lerp(d.prevY[i],d.y[i],blend));val a=d.angle[i];val dx=cos(a);val dy=sin(a)
             if (!visible(canvas,x,y,r*2f)) continue
             val paint=dev.david.tessel.core.content.GarageCatalog.items[pl.appearance[p].paint].color

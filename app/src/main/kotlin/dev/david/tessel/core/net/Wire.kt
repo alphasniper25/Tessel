@@ -9,7 +9,7 @@ import java.nio.ByteOrder
  * layout below changes; mismatched phones then refuse each other politely.
  */
 object Wire {
-    const val VERSION = 32 // scalable weapon geometry and revised tank balance
+    const val VERSION = 33 // adaptive upgrade map and shared drone penetration/size
 
     const val HELLO = 1
     const val START = 2
