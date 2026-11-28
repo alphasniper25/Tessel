@@ -92,6 +92,8 @@ fun TesselApp(
     val ledger by ledgerStore.state.collectAsState()
     val savedRuns by soloSaves.saves.collectAsState()
     val mode by game.mode.collectAsState()
+    val battleFrame by game.battleFrame.collectAsState()
+    val specialMode by game.specialMode.collectAsState()
     val role by game.role.collectAsState()
     val shop by game.shop.collectAsState()
     val sandbox by game.sandbox.collectAsState()
@@ -189,6 +191,11 @@ fun TesselApp(
             )
         }
 
+        if(mode==Mode.PLAYING&&tutorialNow==null&&!held&&!duel){
+            val mod=Modifier.align(Alignment.TopEnd).windowInsetsPadding(WindowInsets.displayCutout).padding(top=62.dp,end=12.dp)
+            if(battleFrame.laser)SecondaryButton(if(specialMode==1)"Auto aim: ON" else "Auto aim: OFF",{game.setSpecialMode(if(specialMode==1)0 else 1)},mod,tint=if(specialMode==1)c.accent else c.ink)
+            else if(battleFrame.drones)dev.david.tessel.ui.components.Segmented(listOf("Assault","Focus","Guard"),specialMode,game::setSpecialMode,mod.width(230.dp))
+        }
         val waitingOnSomeone = lobbyState is LobbyState.Reconnecting || held
         Sheet(visible = mode == Mode.PAUSED && !breakDue && !settingsOpen && !waitingOnSomeone && !treeOpen, onDismiss = game::resume) {
             PausePanel(
@@ -219,7 +226,7 @@ fun TesselApp(
 
         Sheet(visible = mode == Mode.SHOP && !treeOpen && !devOpen, onDismiss = null) {
             (shop ?: lastShop)?.let {
-                ShopPanel(it, settings.vibration, game::buy, game::heal, game::reroll, game::nextStage, game::pickPerk, game::setCardLocked, onTree={treeOpen=true;game.menuSound()}, onSave=if(it.devPreview)game::leaveRun else game::saveForLater, onDevOptions=if(it.devPreview&&settings.devUnlocked)({devOpen=true;game.menuSound()}) else null)
+                ShopPanel(it, settings.vibration, game::buy, game::heal, game::reroll, game::nextStage, game::pickPerk, game::setCardLocked, onTree={treeOpen=true;game.menuSound()}, onSave=if(it.devPreview)game::leaveRun else game::saveForLater, onDevOptions=if(it.devPreview&&settings.devUnlocked)({devOpen=true;game.menuSound()}) else null,abilityMode=settings.abilityTreeShop,onAbilityMode={v->store.update{it.copy(abilityTreeShop=v)}})
             }
         }
 

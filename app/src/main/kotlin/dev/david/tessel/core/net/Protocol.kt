@@ -223,6 +223,7 @@ object Protocol {
             buf.put(s.freeRefreshesLeft(w,forPlayer).toByte())
             buf.put((if (s.canReroll(w, forPlayer)) 1 else 0).toByte())
             for (k in 0 until TankEvolution.REWARD_SLOTS) buf.put(s.rewardOffer(forPlayer, k).toByte())
+            s.abilityData(w,forPlayer).write(buf)
         }
     }
 
@@ -384,7 +385,8 @@ object Protocol {
                 val id = buf.get().toInt()
                 s.perkOffer[k] = if (TankEvolution.validReward(id)) id else -1
             }
-        }
+            s.ability=dev.david.tessel.core.sim.AbilityShopData.read(buf)
+        }else s.ability=null
     }
 
     /**

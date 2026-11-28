@@ -152,6 +152,7 @@ class Snapshot {
 
     // The receiving player's shop, present only while the phase is SHOP.
     var hasShop = false
+    var ability:dev.david.tessel.core.sim.AbilityShopData?=null
     val shopItem = IntArray(SHOP_SLOTS)
     val shopLevel = IntArray(SHOP_SLOTS)
     val shopPrice = IntArray(SHOP_SLOTS)

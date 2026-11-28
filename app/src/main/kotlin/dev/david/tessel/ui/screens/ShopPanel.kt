@@ -58,11 +58,14 @@ fun ShopPanel(
     onTree: (() -> Unit)? = null,
     onSave: (() -> Unit)? = null,
     onDevOptions: (() -> Unit)? = null,
+    abilityMode:Boolean=false,
+    onAbilityMode:((Boolean)->Unit)?=null,
 ) {
     val c = Theme.colors
     val view = LocalView.current
     val tap = { if (vibrate) view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP) }
     var confirmExit by remember { androidx.compose.runtime.mutableStateOf(false) }
+    var showStats by remember { androidx.compose.runtime.mutableStateOf(false) }
 
     Column(
         Modifier
@@ -88,6 +91,10 @@ fun ShopPanel(
             return@Column
         }
 
+        if(onAbilityMode!=null){
+            dev.david.tessel.ui.components.Segmented(listOf("Cards","Ability tree","Stats"),if(showStats)2 else if(abilityMode)1 else 0,{i->showStats=i==2;if(i<2)onAbilityMode(i==1)})
+            Spacer(Modifier.height(6.dp))
+        }
         Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState())) {
         if(onTree!=null) {
             val available=SkillGraph.nodes.count{SkillGraph.canBuy(shop.skillNodes,it.id,shop.stage,shop.coins)}
@@ -135,7 +142,11 @@ fun ShopPanel(
             Spacer(Modifier.height(Space.x4))
         }
 
-        if (shop.perkOffers.isEmpty()) {
+        if(showStats)TankShopStats(shop)
+        if (shop.perkOffers.isEmpty()&&!showStats) {
+            if(abilityMode&&shop.ability!=null){
+                AbilityRankShop(shop,onBuy={tap();onBuy(it)},onLock={slot,value->tap();onLock(slot,value)})
+            }else{
             if (shop.offers.all { it.empty || it.maxed } && !shop.canReroll)
                 Text("No cards available right now. Heal, refresh when affordable, or continue.", Type.footnote, c.ink3)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -150,6 +161,7 @@ fun ShopPanel(
                 }
             }
             Spacer(Modifier.height(8.dp))
+            }
         }
         }
         dev.david.tessel.ui.components.Divider()

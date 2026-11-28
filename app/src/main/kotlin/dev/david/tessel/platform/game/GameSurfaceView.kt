@@ -129,6 +129,11 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     private val modeFlow = MutableStateFlow(Mode.HOME)
     val mode: StateFlow<Mode> = modeFlow
     private val shopFlow = MutableStateFlow<ShopView?>(null)
+    private val battleFrameFlow=MutableStateFlow(TankEvolution.BASIC)
+    val battleFrame:StateFlow<TankEvolution> = battleFrameFlow
+    private val specialModeFlow=MutableStateFlow(0)
+    val specialMode:StateFlow<Int> = specialModeFlow
+    fun setSpecialMode(value:Int)=onGameThread{specialModeFlow.value=value.coerceIn(0,2)}
     val shop: StateFlow<ShopView?> = shopFlow
     private val summaryFlow = MutableStateFlow<RunSummary?>(null)
     val summary: StateFlow<RunSummary?> = summaryFlow
@@ -807,6 +812,22 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         gamepad.apply(inputs[0])
         val c = client
         autopilot?.drive(if (playingAs == Role.CLIENT && c != null) c.view else world, me, inputs[0])
+        val localView=if(playingAs==Role.CLIENT&&c!=null)c.view else world
+        val frame=if(playingAs==Role.CLIENT)c?.latest?.evolution?.get(me)?:localView.players.evolution[me] else localView.players.evolution[me]
+        if(battleFrameFlow.value!=frame){battleFrameFlow.value=frame;specialModeFlow.value=0}
+        inputs[0].specialMode=if(frame.drones)specialModeFlow.value else 0
+        if(current==Mode.PLAYING&&frame.laser&&specialModeFlow.value==1&&!inputs[0].fire){
+            val reach=if(playingAs==Role.CLIENT)c?.latest?.range?.get(me)?:localView.players.range(me) else localView.players.range(me)
+            val e=localView.enemies;val px=localView.players.x[me];val py=localView.players.y[me]
+            var best=reach*reach;var target=-1
+            for(j in 0 until e.count){
+                if(e.hp[j]<=0f||localView.core.docked(j))continue
+                if(playingAs!=Role.CLIENT&&Bestiary.of(e.type[j]).boss&&e.mode[j]==0)continue
+                val dx=e.x[j]-px;val dy=e.y[j]-py;val d=dx*dx+dy*dy
+                if(d<best&&d>.001f){best=d;target=j}
+            }
+            if(target>=0){val len=kotlin.math.sqrt(best);inputs[0].aimX=(e.x[target]-px)/len;inputs[0].aimY=(e.y[target]-py)/len;inputs[0].fire=true}
+        }
         val simStart = System.nanoTime()
         val shown: World
         if (playingAs == Role.CLIENT && c != null) {
@@ -1321,6 +1342,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     private fun freshRun() {
         flushLog()
         recorded = false
+        specialModeFlow.value=0;battleFrameFlow.value=world.players.evolution[0]
         rematchFlow.value = RematchView()
         shards.clear()
         shopFlow.value = null
@@ -1415,6 +1437,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             skillNodes = pl.skillMask(me),
             freeRefreshesLeft = s.freeRefreshesLeft(world,me),
             devPreview=canEditDev(),debugLevels=if(canEditDev())pl.levels[me].toList() else emptyList(),frame=pl.evolution[me],
+            ability=s.abilityData(world,me),character=pl.character[me],look=pl.appearance[me],
         )
     }
 
@@ -1428,6 +1451,8 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         key = key * 31 + s.rerollPrice
         key = key * 31 + s.stage
         key = key * 31 + s.evolution[me].ordinal
+        key = key * 31 + (s.ability?.ranks?.contentHashCode()?:0)
+        key = key * 31 + (s.ability?.metrics?.contentHashCode()?:0)
         key = key * 31 + s.perks[me]
         key = key * 31 + s.skillNodes[me].hashCode()
         key = key * 31 + s.freeRefreshesLeft
@@ -1500,7 +1525,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             perkMask = s.perks[me],
             skillNodes = s.skillNodes[me],
             freeRefreshesLeft = s.freeRefreshesLeft,
-            frame=s.evolution[me],
+            frame=s.evolution[me],ability=s.ability,character=s.character[me],look=s.appearance[me],
         )
     }
 

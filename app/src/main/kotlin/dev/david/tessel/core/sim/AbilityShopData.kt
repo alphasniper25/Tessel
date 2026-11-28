@@ -1,0 +1,83 @@
+package dev.david.tessel.core.sim
+
+import dev.david.tessel.core.content.*
+import java.nio.ByteBuffer
+
+/** The real simulation's values, with unsupported metrics hidden, never fake
+ * generic percentages. Shared by both shop layouts and by multiplayer. */
+enum class TankMetric(val label:String,val unit:String){
+    HP("Health",""), MAX_HP("Max health",""), DAMAGE("Weapon impact",""),
+    FIRE_RATE("Volleys / second",""), RELOAD("Reload","s"), RANGE("Weapon range","u"),
+    SIZE("Projectile diameter","u"), PIERCE("Extra pierce",""), CRIT_CHANCE("Critical chance","%"),
+    CRIT_POWER("Critical multiplier","x"), DRONE_REPLACE("Drone replacement","s"), DRONE_COUNT("Drone capacity",""),
+    DRONE_HP("Drone durability","HP"), COMMAND_RANGE("Command range","u"), SHIELD("Shield recharge","s"),
+    REGEN("Regeneration per HP","s"), SPEED("Movement","u/s"), WEALTH("Coin value bonus","%"),
+    MAGNET("Pickup radius","u"), HEAL("Shop heal","HP"), RETALIATION("Retaliation","")
+}
+class AbilityShopData(
+    val ranks:IntArray,val caps:IntArray,val metrics:FloatArray,val forecasts:Array<FloatArray>
+){
+    companion object{
+        private fun values(p:PlayerState,seat:Int):FloatArray{
+            val f=p.evolution[seat]
+            val a=FloatArray(TankMetric.entries.size){Float.NaN}
+            fun put(k:TankMetric,v:Float){a[k.ordinal]=v}
+            put(TankMetric.HP,p.hp[seat].toFloat());put(TankMetric.MAX_HP,p.maxHp[seat].toFloat())
+            put(TankMetric.DAMAGE,when{f.drones->p.droneImpact(seat);f.melee->p.ramDamage(seat);else->p.damage(seat)})
+            put(TankMetric.REGEN,p.regenSeconds(seat).toFloat())
+            put(TankMetric.SPEED,p.moveSpeed(seat));put(TankMetric.WEALTH,p.wealth(seat)*100f)
+            put(TankMetric.MAGNET,p.magnet(seat))
+            put(TankMetric.HEAL,(Upgrades.HEAL_AMOUNT+Upgrades.delta(p.levels[seat],UpgradeStat.HEAL).toInt()+p.skill(seat,SkillBonus.HEAL_POWER)).toFloat())
+            if(f.melee)put(TankMetric.SHIELD,p.shieldTicks(seat)/TICK_HZ.toFloat())
+            else if(f.drones){
+                val d=f.droneSpec!!
+                put(TankMetric.DRONE_REPLACE,p.droneReplacementTicks(seat)/TICK_HZ.toFloat())
+                put(TankMetric.DRONE_COUNT,d.cap.toFloat());put(TankMetric.DRONE_HP,d.hp.toFloat())
+                put(TankMetric.COMMAND_RANGE,p.droneCommandRange(seat))
+            }else{
+                put(TankMetric.FIRE_RATE,p.fireRate(seat));put(TankMetric.RELOAD,1f/p.fireRate(seat))
+                put(TankMetric.RANGE,p.range(seat));put(TankMetric.SIZE,p.bulletRadius(seat)*2f)
+                put(TankMetric.PIERCE,p.pierce(seat).toFloat())
+                if(f.precisionCrit){put(TankMetric.CRIT_CHANCE,p.criticalChance(seat)*100f);put(TankMetric.CRIT_POWER,p.criticalMultiplier(seat))}
+            }
+            if(!f.melee&&p.ramDamage(seat)>0f)put(TankMetric.RETALIATION,p.ramDamage(seat))
+            return a
+        }
+        fun capture(w:World,seat:Int,scratch:PlayerState):AbilityShopData{
+            val pl=w.players;val f=pl.evolution[seat];val ranks=pl.levels[seat].copyOf()
+            val caps=IntArray(Upgrades.count){id->
+                if(!Upgrades.offered(id,f)||(!Upgrades.availableAt(id,w.stage)&&ranks[id]==0)||
+                    (!CardMission.eligible(id,pl.missionMask[seat])&&ranks[id]==0))-1
+                else ranks[id]+pl.usefulCardLevels(seat,id,(Upgrades.runCap(id)-ranks[id]).coerceAtLeast(0))
+            }
+            val metrics=values(pl,seat)
+            scratch.evolution[0]=f;scratch.character[0]=pl.character[seat];scratch.perks[0]=pl.perks[seat]
+            scratch.setSkills(0,pl.skillMask(seat));scratch.surge[0]=pl.surge[seat];scratch.sinceHit[0]=pl.sinceHit[seat]
+            val forecasts=Array(SHOP_SLOTS){slot->
+                val id=w.shop.item(seat,slot);val levels=w.shop.levelsBought(w,seat,slot)
+                ranks.copyInto(scratch.levels[0]);scratch.hp[0]=pl.hp[seat];scratch.maxHp[0]=pl.maxHp[seat]
+                if(id>=0&&levels>0&&Upgrades.offered(id,f)){
+                    scratch.levels[0][id]+=levels
+                    val hp=(Upgrades.amount(id,UpgradeStat.MAX_HP)*levels).toInt()
+                    scratch.maxHp[0]+=hp
+                    scratch.hp[0]=(scratch.hp[0]+hp).coerceAtMost(scratch.maxHp[0])
+                }
+                values(scratch,0)
+            }
+            return AbilityShopData(ranks,caps,metrics,forecasts)
+        }
+        fun read(buf:ByteBuffer):AbilityShopData{
+            val ranks=IntArray(Upgrades.count){buf.get().toInt() and 255}
+            val caps=IntArray(Upgrades.count){buf.get().toInt()}
+            val metrics=FloatArray(TankMetric.entries.size){buf.float}
+            val forecasts=Array(SHOP_SLOTS){FloatArray(TankMetric.entries.size){buf.float}}
+            return AbilityShopData(ranks,caps,metrics,forecasts)
+        }
+    }
+    fun write(buf:ByteBuffer){
+        for(n in ranks)buf.put(n.coerceIn(0,127).toByte())
+        for(n in caps)buf.put(n.coerceIn(-1,127).toByte())
+        for(v in metrics)buf.putFloat(v)
+        for(row in forecasts)for(v in row)buf.putFloat(v)
+    }
+}

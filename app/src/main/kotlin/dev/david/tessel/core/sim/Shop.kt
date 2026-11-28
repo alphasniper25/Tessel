@@ -19,6 +19,8 @@ const val SHOP_SLOTS = 3
 
 /** Three single-use offers per player; locks carry across stages, including their price. */
 class Shop {
+    private val previewPlayer=PlayerState()
+    fun abilityData(w:World,p:Int)=AbilityShopData.capture(w,p,previewPlayer)
     private val stock = Array(MAX_PLAYERS) { IntArray(SHOP_SLOTS) { -1 } }
     private val locks = Array(MAX_PLAYERS) { BooleanArray(SHOP_SLOTS) }
     private val quotes = Array(MAX_PLAYERS) { IntArray(SHOP_SLOTS) }
