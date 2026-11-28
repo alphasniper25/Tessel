@@ -12,7 +12,7 @@ enum class TankMetric(val label:String,val unit:String){
     CRIT_POWER("Critical multiplier","x"), DRONE_REPLACE("Drone replacement","s"), DRONE_COUNT("Drone capacity",""),
     DRONE_HP("Drone durability","HP"), COMMAND_RANGE("Command range","u"), SHIELD("Shield recharge","s"),
     REGEN("Regeneration per HP","s"), SPEED("Movement","u/s"), WEALTH("Coin value bonus","%"),
-    MAGNET("Pickup radius","u"), HEAL("Shop heal","HP"), RETALIATION("Retaliation","")
+    MAGNET("Pickup radius","u"), HEAL("Shop heal","HP"), RETALIATION("Retaliation",""), PROJECTILE_SPEED("Projectile speed","u/s")
 }
 class AbilityShopData(
     val ranks:IntArray,val caps:IntArray,val metrics:FloatArray,val forecasts:Array<FloatArray>
@@ -37,7 +37,7 @@ class AbilityShopData(
             }else{
                 put(TankMetric.FIRE_RATE,p.fireRate(seat));put(TankMetric.RELOAD,1f/p.fireRate(seat))
                 put(TankMetric.RANGE,p.range(seat));put(TankMetric.SIZE,p.bulletRadius(seat)*2f)
-                put(TankMetric.PIERCE,p.pierce(seat).toFloat())
+                put(TankMetric.PIERCE,p.pierce(seat).toFloat());put(TankMetric.PROJECTILE_SPEED,p.bulletSpeed(seat))
                 if(f.precisionCrit){put(TankMetric.CRIT_CHANCE,p.criticalChance(seat)*100f);put(TankMetric.CRIT_POWER,p.criticalMultiplier(seat))}
             }
             if(!f.melee&&p.ramDamage(seat)>0f)put(TankMetric.RETALIATION,p.ramDamage(seat))

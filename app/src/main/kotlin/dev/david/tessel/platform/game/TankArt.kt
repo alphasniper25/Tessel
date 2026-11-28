@@ -27,7 +27,7 @@ class TankArt {
         val start = if (shape == HullVisual.SQUARE) PI/4 else -PI/2
         FloatArray(n*2) { i -> val a=start+(i/2)*2*PI/n; if(i%2==0) cos(a).toFloat() else sin(a).toFloat() }
     }
-    fun draw(c: Canvas, x: Float, y: Float, r: Float, ax: Float, ay: Float, character: CharacterDef, look: TankLook, defaultBody: Int, defaultFacet: Int, ground: Int, hurt: Boolean = false, alpha: Int = 255, evolution: TankEvolution = TankEvolution.BASIC, shieldCooldown: Int = 0, barrelCount:Int=evolution.barrels) {
+    fun draw(c: Canvas, x: Float, y: Float, r: Float, ax: Float, ay: Float, character: CharacterDef, look: TankLook, defaultBody: Int, defaultFacet: Int, ground: Int, hurt: Boolean = false, alpha: Int = 255, evolution: TankEvolution = TankEvolution.BASIC, shieldCooldown: Int = 0, barrelCount:Int=evolution.barrels,projectileRadius:Float=TankWeaponGeometry.baseRadius(evolution)) {
         val paint = GarageCatalog.items.getOrNull(look.paint)?.color ?: 0
         val body = if (paint == 0 || hurt) defaultBody else paint
         val facet = if (paint == 0 || hurt) defaultFacet else cosmeticFacets[look.paint]
@@ -37,8 +37,19 @@ class TankArt {
         val aimLen=hypot(ax,ay)
         val ux=if(aimLen>.0001f)ax/aimLen else 1f
         val uy=if(aimLen>.0001f)ay/aimLen else 0f
-        val mounts=TankWeaponGeometry.mounts(evolution,barrelCount)
+        val mounts=TankWeaponGeometry.mounts(evolution,barrelCount,projectileRadius)
         val turret=GarageCatalog.items[look.turret]
+        if(TankWeaponGeometry.usesYoke(evolution)&&mounts.size>1){
+            // A rigid transverse weapon carrier is a child of the rotating hull.
+            // Every root is attached even when a large caliber widens the turret.
+            val left=mounts.first();val right=mounts.last()
+            val lx=x+(ux*left.rootX-uy*left.rootY)*r;val ly=y+(uy*left.rootX+ux*left.rootY)*r
+            val rx=x+(ux*right.rootX-uy*right.rootY)*r;val ry=y+(uy*right.rootX+ux*right.rootY)*r
+            line.color=body;line.alpha=alpha;line.strokeCap=Paint.Cap.ROUND
+            line.strokeWidth=max(.38f,mounts.maxOf{it.width}*.68f)*r
+            c.drawLine(lx,ly,rx,ry,line)
+            line.color=facet;line.strokeWidth=r*.11f;c.drawLine(lx,ly,rx,ry,line)
+        }
         for(k in mounts.indices){
             val m=mounts[k]
             val dx=m.directionX(ux,uy);val dy=m.directionY(ux,uy)
@@ -53,6 +64,7 @@ class TankArt {
             barrelPath.close()
             fill.color=body;fill.alpha=alpha;c.drawPath(barrelPath,fill)
             line.color=ground;line.alpha=alpha;line.strokeCap=Paint.Cap.BUTT;line.strokeWidth=r*.055f
+            c.drawPath(barrelPath,line)
             // Dark muzzle slot sits just inside the physical endpoint.
             val ix=tx-dx*r*.06f;val iy=ty-dy*r*.06f
             c.drawLine(ix-dy*w1*.75f,iy+dx*w1*.75f,ix+dy*w1*.75f,iy-dx*w1*.75f,line)
@@ -88,10 +100,26 @@ class TankArt {
         if(GarageCatalog.items[look.skin].pattern==SkinVisual.STRIPE) c.drawLine(x-r*.55f,y+r*.35f,x+r*.55f,y-r*.35f,line)
         if(GarageCatalog.items[look.skin].pattern==SkinVisual.RING) c.drawCircle(x,y,r*.58f,line)
         if(evolution.secret){
-            // Consistent geometric chassis trim for all three stage-40 secret frames.
-            line.color=facet;line.alpha=alpha;line.strokeWidth=r*.095f
-            c.drawCircle(x,y,r*.75f,line)
-            line.color=ground;line.strokeWidth=r*.06f;c.drawCircle(x,y,r*.61f,line)
+            // Shared angular elite chassis, with a different energy accent for each weapon.
+            val energy=when(evolution){
+                TankEvolution.PRISM->0xFF61DCE8.toInt()
+                TankEvolution.DREADNOUGHT->0xFFB5A2FF.toInt()
+                else->0xFFFFD16C.toInt()
+            }
+            line.strokeCap=Paint.Cap.ROUND
+            line.color=ground;line.alpha=alpha;line.strokeWidth=r*.17f
+            c.drawCircle(x,y,r*.79f,line)
+            line.color=energy;line.strokeWidth=r*.095f
+            c.drawCircle(x,y,r*.79f,line)
+            hull.reset()
+            for(k in 0 until 6){val a=k*PI.toFloat()/3f+PI.toFloat()/6f
+                val hx=x+cos(a)*r*.56f;val hy=y+sin(a)*r*.56f
+                if(k==0)hull.moveTo(hx,hy)else hull.lineTo(hx,hy)}
+            hull.close();line.color=facet;line.strokeWidth=r*.065f;c.drawPath(hull,line)
+            fill.color=energy;fill.alpha=alpha;c.drawCircle(x,y,r*.19f,fill)
+            for(k in 0 until 3){val a=k*2f*PI.toFloat()/3f
+                val dx=cos(a);val dy=sin(a);line.color=energy;line.strokeWidth=r*.12f
+                c.drawLine(x+dx*r*.83f,y+dy*r*.83f,x+dx*r*1.01f,y+dy*r*1.01f,line)}
         }
         if(evolution.melee){
             line.color=if(shieldCooldown==0) facet else body;line.alpha=if(shieldCooldown==0) 255 else 100

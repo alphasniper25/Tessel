@@ -103,7 +103,7 @@ class Pilot {
         val speed = s.bulletSpeed[me]
         val life = (s.range[me] / speed * TICK_HZ).toInt()
         val frame=s.evolution[me]
-        val mounts=dev.david.tessel.core.content.TankWeaponGeometry.projectileMounts(frame,s.volley[me])
+        val mounts=dev.david.tessel.core.content.TankWeaponGeometry.projectileMounts(frame,s.volley[me],s.bulletRadius[me])
         val r=Balance.PLAYER_RADIUS
         for(k in mounts.indices){
             val m=mounts[k]

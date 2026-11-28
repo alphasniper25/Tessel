@@ -138,6 +138,9 @@ fun DevScreen(
                 Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(top = Space.x2),
                 verticalArrangement = Arrangement.spacedBy(Space.x6),
             ) {
+                Group("Shop presentation",footer="Same purchase engine and offers. Switch either layout without restarting the trial."){
+                    ToggleRow("Ability tech tree",settings.abilityTreeShop,{v->onChange{it.copy(abilityTreeShop=v)}},detail=if(settings.abilityTreeShop)"Ability rank tree" else "Original three-card shop")
+                }
                 if(liveShop?.devPreview==true){
                     Group("Live shop state",footer="Updates the currently open test shop, without restarting it."){
                         var coins by remember(liveShop.coins){mutableStateOf(liveShop.coins.toString())}

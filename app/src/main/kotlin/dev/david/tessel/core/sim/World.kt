@@ -946,7 +946,7 @@ class World(seed: Long = 1L) {
         val radius = pl.bulletRadius(p)
         val pierce = pl.pierce(p)
         val frame = pl.evolution[p]
-        val mounts=dev.david.tessel.core.content.TankWeaponGeometry.projectileMounts(frame,pl.volley(p))
+        val mounts=dev.david.tessel.core.content.TankWeaponGeometry.projectileMounts(frame,pl.volley(p),radius)
         val ax=pl.aimX[p];val ay=pl.aimY[p]
         val r=Balance.PLAYER_RADIUS
         for(k in mounts.indices){
@@ -1068,8 +1068,12 @@ class World(seed: Long = 1L) {
         if (owner in 0 until playerCount) players.dealt[owner] += min(dealt, max(e.hp[j], 0f))
         e.hp[j] -= dealt
         e.flash[j] = FLASH_TICKS
-        e.kx[j] += ux * Balance.KNOCKBACK / def.mass
-        e.ky[j] += uy * Balance.KNOCKBACK / def.mass
+        // Heavy cannon shells do damage and pierce without shoving targets.
+        // Leave the player's defensive hit-shove and all other weapons intact.
+        if(!projectile||owner !in 0 until playerCount||!players.evolution[owner].heavyCannon){
+            e.kx[j] += ux * Balance.KNOCKBACK / def.mass
+            e.ky[j] += uy * Balance.KNOCKBACK / def.mass
+        }
         if (e.hp[j] > 0f) {
             events.add(Events.ENEMY_HIT, e.type[j], e.x[j], e.y[j], ux, uy)
             return

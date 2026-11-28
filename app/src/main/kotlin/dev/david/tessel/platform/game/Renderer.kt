@@ -411,6 +411,13 @@ class Renderer(private val density: Float, palette: Palette) {
                 canvas.drawLine(sx,sy,ex,ey,line)
                 line.alpha=230;line.strokeWidth=4f*view.scale;canvas.drawLine(sx,sy,ex,ey,line)
                 line.color=palette.ink;line.alpha=255;line.strokeWidth=1.4f*view.scale;canvas.drawLine(sx,sy,ex,ey,line)
+            }else if(b.owner[i] in 0 until w.playerCount && w.players.evolution[b.owner[i]].heavyCannon){
+                // Heavy rounds are physical shells, not fast-shot streaks.
+                val r=b.radius[i]*view.scale
+                if(!visible(canvas,x,y,r*1.3f))continue
+                fill.color=palette.ink;fill.alpha=255;canvas.drawCircle(x,y,r,fill)
+                fill.color=palette.zone(2);canvas.drawCircle(x,y,r*.72f,fill)
+                fill.color=palette.ink;canvas.drawCircle(x,y,r*.24f,fill)
             }else{
                 line.color=palette.ink;line.alpha=255
                 val length=STREAK*view.scale
@@ -450,7 +457,7 @@ class Renderer(private val density: Float, palette: Palette) {
         val hurt = pl.hurt[p] > 0
         tankArt.draw(canvas, x, y, Balance.PLAYER_RADIUS * view.scale, pl.aimX[p], pl.aimY[p], pl.character[p], pl.appearance[p],
             if (hurt) palette.danger else playerBody, if (hurt) palette.danger else playerFacet, palette.ground, hurt,
-            if (pl.invuln[p] > 0 && !hurt) GRACE_ALPHA else 255, pl.evolution[p], pl.shieldCooldown[p],barrelCount=pl.volley(p))
+            if (pl.invuln[p] > 0 && !hurt) GRACE_ALPHA else 255, pl.evolution[p], pl.shieldCooldown[p],barrelCount=pl.volley(p),projectileRadius=pl.visualBulletRadius(p))
     }
 
     private fun drawHealth(canvas: Canvas, w: World, p: Int, blend: Float, view: Viewport, self: Boolean) {

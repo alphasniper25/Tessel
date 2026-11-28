@@ -52,10 +52,12 @@ data class ArsenalFrameStats(val primary:List<ArsenalStat>,val secondary:List<Ar
                     extra+=listOf(ArsenalStat("Barrels",p.volley(0).toString()),
                         ArsenalStat("Firing pattern",TankWeaponGeometry.pattern(frame)),
                         ArsenalStat("Range","${f(p.range(0))} u"),
-                        ArsenalStat("Extra pierce",p.pierce(0).toString()))
+                        ArsenalStat("Extra pierce",p.pierce(0).toString()),
+                        ArsenalStat("Projectile speed","${f(p.bulletSpeed(0))} u/s"),
+                        ArsenalStat("Projectile diameter","${f(p.bulletRadius(0)*2f)} u"))
                     if(frame.precisionCrit){extra+=ArsenalStat("Critical chance","${f(p.criticalChance(0)*100)}%");extra+=ArsenalStat("Critical damage","${f(p.criticalMultiplier(0))}x")}
                     if(frame.laser)extra+=ArsenalStat("Auto aim","Optional live battle control")
-                    when{BuildFilter.CANNON.matches(frame)->"Slow reload";BuildFilter.SNIPER.matches(frame)->"Precise aim";BuildFilter.RAPID.matches(frame)->"Lower per-shot power";else->"Positioning and aim"}
+                    when{BuildFilter.CANNON.matches(frame)->"Slow heavy shells; no projectile knockback";BuildFilter.SNIPER.matches(frame)->"Precise aim";BuildFilter.RAPID.matches(frame)->"Lower per-shot power";else->"Positioning and aim"}
                 }
             }
             return ArsenalFrameStats(main,extra,limitation)

@@ -21,19 +21,19 @@ enum class TankEvolution(
     TRIPLET("Triplet", "Three parallel barrels; longer centre barrel", 1, 2, 3, 0.6496f, 1.05f, spread=0f),
     QUAD("Quad", "Four forward fan barrels", 1, 2, 4, 0.5824f, 1f, spread=.32f),
     MINIGUN("Minigun", "High sustained fire", 2, 2, 1, 0.7198f, 2.75f, length=1.5f),
-    DESTROYER("Destroyer", "Heavy cannon; slow reload", 2, 2, 1, 6.726f, .31f, reach=1.15f, extraPierce=2, length=1.1f),
+    DESTROYER("Destroyer", "Heavy slow-moving shells; no projectile knockback", 2, 2, 1, 6.726f, .31f, reach=1.15f, velocity=.24f, extraPierce=2, length=1.1f),
     ASSASSIN("Assassin", "Precision and long penetration", 3, 2, 1, 3.2f, .48f, reach=1.8f, velocity=1.55f, extraPierce=2, length=2.3f),
     OVERSEER("Overseer", "4 drones; all attack nearby enemies; aim to focus", 3, 2, 2, .80f, 1f, drones=true, lateral=1.9f),
     SMASHER("Smasher", "Fast shielded contact attacks", 4, 2, 0, ram=58f, shieldSeconds=.95f, regenSeconds=10, move=1.30f),
     FORTRESS("Fortress", "Regeneration and impact defense", 4, 2, 0, ram=65f, shieldSeconds=1.05f, regenSeconds=8, move=1.12f),
-    FOCUS("Focus", "Three long parallel barrels", 5, 3, 3, 0.784f, 1.08f, spread=0f, extraPierce=1),
+    FOCUS("Focus", "Three barrels converge on a single point ahead of the tank", 5, 3, 3, 0.784f, 1.08f, spread=0f, extraPierce=1),
     FAN("Fan", "Three outward-angled coverage barrels", 5, 3, 3, 0.8288f, 1.08f, spread=.45f),
     CROSSFIRE("Crossfire", "Four barrels firing in cardinal directions", 6, 3, 4, 0.7168f, 1.08f, spread=1.5707964f),
     QUAD_GUARD("Quad Guard", "Four parallel forward barrels", 6, 3, 4, 0.6608f, 1.08f, spread=0f),
-    GATLING("Gatling", "Two parallel rapid-fire barrels", 7, 3, 2, 0.4956f, 2.75f, spread=0f),
+    GATLING("Gatling", "Two outward-angled rapid-fire barrels", 7, 3, 2, 0.4956f, 2.75f, spread=.42f),
     SUPPRESSOR("Suppressor", "Rapid, penetrating stream", 7, 3, 1, 0.826f, 3.0f, extraPierce=1, length=1.7f),
-    ANNIHILATOR("Annihilator", "Massive cannon; long gaps between shots", 8, 3, 1, 10.62f, .27f, extraPierce=3, length=1.2f),
-    ARTILLERY("Artillery", "Twin parallel heavy cannons", 8, 3, 2, 4.484f, .34f, spread=0f, reach=1.3f, extraPierce=2),
+    ANNIHILATOR("Annihilator", "Massive slow shells; long reload, no knockback", 8, 3, 1, 10.62f, .27f, velocity=.18f, extraPierce=3, length=1.2f),
+    ARTILLERY("Artillery", "Twin parallel slow cannons; no knockback", 8, 3, 2, 4.484f, .34f, spread=0f, reach=1.3f, velocity=.28f, extraPierce=2),
     RANGER("Ranger", "Extreme-range precise fire", 9, 3, 1, 4.1f, .48f, reach=2.15f, velocity=1.7f, extraPierce=3, length=2.5f),
     MARKSMAN("Marksman", "Faster precision shots", 9, 3, 1, 2.8f, .72f, reach=1.65f, velocity=1.5f, extraPierce=2, length=2f),
     OVERLORD("Overlord", "6 durable drones; slower replacement", 10, 3, 4, .50f, 1.05f, drones=true, lateral=1.7f),
@@ -43,14 +43,14 @@ enum class TankEvolution(
     LANDMINE("Landmine", "Heavy impact, strong recovery", 12, 3, 0, ram=97f, shieldSeconds=1.05f, regenSeconds=8, move=1.13f),
     GUARDIAN("Guardian", "Rapid recovery, reliable shield", 12, 3, 0, ram=77f, shieldSeconds=.85f, regenSeconds=8, move=1.15f),
     MOTHERSHIP("Mothership", "8 durable autonomous drones", 23, 4, 8, .36f, 1.12f, drones=true, lateral=2.2f, regenSeconds=14),
-    PRISM("Prism Railgun", "Secret: near-instant straight piercing rail pulses", 0, 4, 1, 11f, .72f, reach=3.5f, velocity=16f, extraPierce=48, regenSeconds=12, length=2.6f, secret=true, laser=true),
-    DREADNOUGHT("Dreadnought", "Secret: eight elite drones with rapid replacement", 0, 4, 8, .45f, 1.25f, reach=1.35f, regenSeconds=12, drones=true, lateral=2.6f, secret=true),
-    TEMPEST("Tempest", "Secret: eight barrels in a broad fan", 0, 4, 8, .69f, 1.65f, spread=.28f, lateral=.36f, regenSeconds=12, secret=true);
+    PRISM("Prism Railgun", "Secret: rapid piercing rail pulses and enhanced repair", 0, 4, 1, 11f, .82f, reach=3.5f, velocity=16f, extraPierce=48, regenSeconds=8, length=2.6f, secret=true, laser=true),
+    DREADNOUGHT("Dreadnought", "Secret: eight enhanced elite drones and rapid replacement", 0, 4, 8, .53f, 1.25f, reach=1.35f, regenSeconds=8, drones=true, lateral=2.6f, secret=true),
+    TEMPEST("Tempest", "Secret: eight high-output fan barrels and rapid repair", 0, 4, 8, .82f, 1.85f, spread=.28f, lateral=.36f, regenSeconds=8, secret=true);
 
     val precisionCrit get()=this==SNIPER||this==ASSASSIN||this==RANGER||this==MARKSMAN
     val heavyCannon get()=this==DESTROYER||this==ANNIHILATOR||this==ARTILLERY
     val melee get() = barrels == 0
-    val hullBonus get() = if(melee) tier*3+3 else 0
+    val hullBonus get() = if(melee) tier*3+3 else if(secret) 6 else 0
     // Impact splash and shield resistance are frame templates, not per-class branches.
     val impactRadius get() = if(melee) 58f + 12f*tier else 0f
     val impactSplash get() = if(melee) .25f else 0f

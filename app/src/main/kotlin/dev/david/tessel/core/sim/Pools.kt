@@ -185,7 +185,10 @@ class PlayerState {
     }
     fun wealth(p: Int) = Upgrades.delta(levels[p], UpgradeStat.WEALTH)+(if(has(p,Perks.SIPHON)).15f else 0f)
     fun magnet(p: Int) = scaled(p, UpgradeStat.MAGNET, Balance.MAGNET_RADIUS) * skillFactor(p,SkillBonus.PICKUP) * if (has(p, Perks.MAGNET_CORE)) 2f else 1f
-    fun bulletRadius(p: Int) = scaled(p, UpgradeStat.CALIBER, Balance.BULLET_RADIUS)
+    fun bulletRadius(p: Int) = scaled(p, UpgradeStat.CALIBER, dev.david.tessel.core.content.TankWeaponGeometry.baseRadius(evolution[p]))
+    // A joining phone uses the actual host radius, not its partial replica ranks.
+    val remoteVisualRadius=FloatArray(MAX_PLAYERS)
+    fun visualBulletRadius(p:Int)=remoteVisualRadius[p].takeIf{it>0f}?:bulletRadius(p)
 
     private fun scaled(p: Int, stat: UpgradeStat, base: Float) = base * (1f + Upgrades.delta(levels[p], stat))
 
@@ -202,7 +205,7 @@ class PlayerState {
             character[i] = CharacterDef.BALANCED
             evolution[i] = TankEvolution.BASIC
             shieldCooldown[i] = 0
-            ramMoveX[i]=0f;ramMoveY[i]=0f;regenProgress[i]=0
+            ramMoveX[i]=0f;ramMoveY[i]=0f;regenProgress[i]=0;remoteVisualRadius[i]=0f
             lastEvolutionStage[i] = 0
             upgradeSpent[i].fill(0)
             appearance[i] = dev.david.tessel.core.content.TankLook()

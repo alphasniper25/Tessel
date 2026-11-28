@@ -44,7 +44,7 @@ fun TankShopStats(shop:ShopView,modifier:Modifier=Modifier){
     if(data==null){Text("Live tank stats unavailable for this snapshot.",Type.footnote,c.ink2);return}
     Column(modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(4.dp)){
         Row(verticalAlignment=Alignment.CenterVertically){
-            TankPreview(shop.character,shop.look,Modifier.size(48.dp),shop.frame)
+            TankPreview(shop.character,shop.look,Modifier.size(48.dp),shop.frame,projectileRadius=data.metrics[TankMetric.SIZE.ordinal].takeIf{it.isFinite()}?.div(2f)?:TankWeaponGeometry.baseRadius(shop.frame))
             Column{Text(shop.frame.label,Type.headline,c.ink);Text("Actual run stats",Type.caption,c.ink2)}
         }
         val visible=TankMetric.entries.filter{data.metrics[it.ordinal].isFinite()}
