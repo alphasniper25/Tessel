@@ -30,7 +30,7 @@ class UpgradeNetwork(val branches:List<UpgradeBranch>,val width:Float,val height
         fun create(frame:TankEvolution):UpgradeNetwork{
             val groups=order.mapNotNull{f->
                 val ids=(0 until Upgrades.count).filter{id->
-                    Upgrades.of(id).family==f&&Upgrades.offered(id,frame)
+                    Upgrades.family(id,frame)==f&&Upgrades.offered(id,frame)
                 }
                 if(ids.isEmpty())null else f to ids
             }

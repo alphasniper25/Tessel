@@ -339,14 +339,14 @@ class Shop {
                 pool = available.filter { CardMission.eligible(it, w.players.missionMask[p], tier) }
             }
             // Roll family first: adding more cards to a family does not inflate its odds.
-            val families = CardFamily.entries.filter { family -> pool.any { Upgrades.of(it).family == family } }
+            val families = CardFamily.entries.filter { family -> pool.any { Upgrades.family(it,w.players.evolution[p]) == family } }
             fun weight(f: CardFamily): Int {
                 val frame=w.players.evolution[p]
                 return character.weight(f) * when { frame.melee && (f==CardFamily.RAM || f==CardFamily.HEALTH) -> 3; !frame.melee && frame.tier>0 && f==CardFamily.GUN -> 2; else -> 1 }
             }
             var ticket = w.rng.int(1, families.sumOf { weight(it) })
             val family = families.first { ticket -= weight(it); ticket <= 0 }
-            val candidates = pool.filter { Upgrades.of(it).family == family }
+            val candidates = pool.filter { Upgrades.family(it,w.players.evolution[p]) == family }
             val u = candidates[w.rng.int(0, candidates.lastIndex)]
             used[u] = true
             stock[p][slot] = CardCode.pack(u, tier)

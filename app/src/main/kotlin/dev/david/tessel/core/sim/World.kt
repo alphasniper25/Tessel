@@ -438,17 +438,15 @@ class World(seed: Long = 1L) {
             pl.evolution[p] = cp.evolution[p]
             pl.lastEvolutionStage[p] = cp.lastEvolutionStage[p]
             cp.upgradeSpent[p].copyInto(pl.upgradeSpent[p])
-            // Old gun-emitter drone saves may have purchased incompatible bullet upgrades.
-            if(pl.evolution[p].drones) for(u in 0 until Upgrades.count) if(!Upgrades.offered(u,pl.evolution[p]) && pl.levels[p][u]>0){
-                pl.coins[p]+=(pl.upgradeSpent[p][u]*.7).toInt()
+            // Migrate incompatible old ranks once. Preserve all universal
+            // and converted drone ranks, mixed hull health, and legacy gun
+            // multishot/velocity on Basic for save compatibility.
+            for(u in 0 until Upgrades.count){
+                val legacy=u==Upgrades.MULTISHOT||u==Upgrades.VELOCITY
+                if(pl.levels[p][u]<=0||Upgrades.offered(u,pl.evolution[p])||(legacy&&pl.evolution[p]==TankEvolution.BASIC))continue
+                val refund=if(u==Upgrades.RAM_DAMAGE)pl.upgradeSpent[p][u] else (pl.upgradeSpent[p][u]*.7).toInt()
+                pl.coins[p]=(pl.coins[p].toLong()+refund.coerceAtLeast(0)).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
                 pl.upgradeSpent[p][u]=0;pl.levels[p][u]=0
-            }
-            // A Build 47 Basic save can contain a standalone Ram Damage rank.
-            // Return the actual recorded spend, once, without touching mixed hull upgrades.
-            if(!pl.evolution[p].melee&&pl.levels[p][Upgrades.RAM_DAMAGE]>0){
-                val id=Upgrades.RAM_DAMAGE
-                pl.coins[p]=(pl.coins[p].toLong()+pl.upgradeSpent[p][id].coerceAtLeast(0)).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
-                pl.upgradeSpent[p][id]=0;pl.levels[p][id]=0
             }
             pl.appearance[p] = cp.appearance[p]
             pl.missionMask[p] = cp.missionMask[p]

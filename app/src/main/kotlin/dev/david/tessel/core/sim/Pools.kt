@@ -134,7 +134,7 @@ class PlayerState {
     fun pierce(p: Int) = evolution[p].extraPierce + Upgrades.delta(levels[p], UpgradeStat.PIERCE).toInt() + if (has(p, Perks.HEAVY_ROUNDS)) 1 else 0
     fun range(p: Int) = scaled(p, UpgradeStat.RANGE, Balance.BULLET_RANGE) * evolution[p].reach * skillFactor(p,SkillBonus.RANGE)
     fun moveSpeed(p: Int) = scaled(p, UpgradeStat.SPEED, Balance.PLAYER_SPEED) * character[p].speedScale * evolution[p].move * (1f + Upgrades.delta(levels[p], UpgradeStat.SPEED_BONUS)) * skillFactor(p,SkillBonus.SPEED) * if (has(p, Perks.QUICK_FEET)) 1.15f else 1f
-    fun ramDamage(p: Int) = (character[p].ramBase + Upgrades.delta(levels[p], UpgradeStat.RAM) + evolution[p].ram * (1f + Upgrades.delta(levels[p], UpgradeStat.DAMAGE) + .075f * Upgrades.delta(levels[p], UpgradeStat.RAM))) * skillFactor(p,SkillBonus.DAMAGE)
+    fun ramDamage(p: Int) = if(!evolution[p].melee)0f else (character[p].ramBase + Upgrades.delta(levels[p], UpgradeStat.RAM) + evolution[p].ram * (1f + Upgrades.delta(levels[p], UpgradeStat.DAMAGE) + .075f * Upgrades.delta(levels[p], UpgradeStat.RAM))) * skillFactor(p,SkillBonus.DAMAGE)
     val regenProgress=IntArray(MAX_PLAYERS)
     fun criticalChance(p:Int)=if(evolution[p].melee)0f else ((if(evolution[p].precisionCrit).12f else .05f)+Upgrades.delta(levels[p],UpgradeStat.CRIT_CHANCE)).coerceAtMost(.35f)
     fun criticalMultiplier(p:Int)=if(evolution[p].melee)1f else (if(evolution[p].precisionCrit)1.75f else 1.5f)+Upgrades.delta(levels[p],UpgradeStat.CRIT_POWER)
@@ -145,7 +145,7 @@ class PlayerState {
         
         return (base-3*level).coerceAtLeast(if(evolution[p].melee)4 else 6)
     }
-    fun shieldTicks(p: Int) = (evolution[p].shieldSeconds*TICK_HZ / (1f+Upgrades.delta(levels[p],UpgradeStat.SHIELD_RECHARGE))).toInt().coerceAtLeast(30)
+    fun shieldTicks(p:Int,extra:Float=0f) = if(!evolution[p].melee)0 else (evolution[p].shieldSeconds*TICK_HZ / (1f+Upgrades.delta(levels[p],UpgradeStat.SHIELD_RECHARGE)+extra)).toInt().coerceAtLeast(30)
     fun ramMoving(p:Int)=ramMoveX[p]*ramMoveX[p]+ramMoveY[p]*ramMoveY[p]>.0001f
     fun ramToward(p:Int,dx:Float,dy:Float):Boolean{
         val x=ramMoveX[p];val y=ramMoveY[p];val dot=x*dx+y*dy
@@ -165,7 +165,16 @@ class PlayerState {
         return (spec.respawn*TICK_HZ/rate.coerceIn(.5f,3f)).toInt().coerceAtLeast(18)
     }
     fun usefulCardLevels(p:Int,id:Int,requested:Int):Int {
-        if(requested<=0)return 0
+        if(requested<=0||!Upgrades.offered(id,evolution[p]))return 0
+        if(id==Upgrades.SHIELD_RECHARGE){
+            val delta=Upgrades.amount(id,UpgradeStat.SHIELD_RECHARGE)
+            return (1..requested).lastOrNull{shieldTicks(p,it*delta)<shieldTicks(p,(it-1)*delta)}?:0
+        }
+        if(id==Upgrades.CRITICAL_CHANCE){
+            val step=Upgrades.amount(id,UpgradeStat.CRIT_CHANCE)
+            return (1..requested).lastOrNull{(criticalChance(p)+step*it).coerceAtMost(.35f)>(criticalChance(p)+step*(it-1)).coerceAtMost(.35f)+.0001f}?:0
+        }
+        if(evolution[p].drones&&id==Upgrades.PIERCE)return minOf(requested,(5-droneTargets(p)).coerceAtLeast(0))
         if(id==Upgrades.REGEN){
             val old=Upgrades.delta(levels[p],UpgradeStat.REGEN).toInt()
             var useful=0

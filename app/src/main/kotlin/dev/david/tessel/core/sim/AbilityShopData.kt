@@ -41,7 +41,6 @@ class AbilityShopData(
                 put(TankMetric.PIERCE,p.pierce(seat).toFloat());put(TankMetric.PROJECTILE_SPEED,p.bulletSpeed(seat))
             }
             if(!f.melee){put(TankMetric.CRIT_CHANCE,p.criticalChance(seat)*100f);put(TankMetric.CRIT_POWER,p.criticalMultiplier(seat))}
-            if(!f.melee&&p.ramDamage(seat)>0f)put(TankMetric.RETALIATION,p.ramDamage(seat))
             return a
         }
         fun capture(w:World,seat:Int,scratch:PlayerState):AbilityShopData{

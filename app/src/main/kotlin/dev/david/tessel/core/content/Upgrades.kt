@@ -105,6 +105,8 @@ object Upgrades {
         if(!frame.melee && id==RAM_DAMAGE) return false
         return true
     }
+    /** Mixed hull upgrades stay useful to all frames, but retaliation is melee-only. */
+    fun family(id:Int,frame:TankEvolution)=if(id==TITAN_PLATING&&!frame.melee)CardFamily.HEALTH else of(id).family
     // The rank ID, price and ownership stay the same when the weapon changes.
     fun cardName(id:Int,frame:TankEvolution):String=when{
         frame.drones->when(id){
@@ -118,6 +120,7 @@ object Upgrades {
     }
     fun cardBlurb(id:Int,levels:Int,frame:TankEvolution):String{
         val n=levels.coerceAtLeast(1)
+        if(id==TITAN_PLATING&&!frame.melee)return "+4 max HP, filled"
         if(frame.drones)return when(id){
             DAMAGE->"+${15*n}% base drone impact damage"
             FIRE_RATE->"+${10*n}% drone replacement rate"
