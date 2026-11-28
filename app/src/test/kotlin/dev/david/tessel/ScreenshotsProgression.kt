@@ -65,6 +65,21 @@ class ScreenshotsProgression{
         compose.onNodeWithText("All sectors").performClick()
         capture("14-unlocked-sector-map")
     }
+    @Test fun techniqueNativePreviews(){
+        val ledger=dev.david.tessel.core.stats.Ledger()
+        repeat(15){ledger.record(dev.david.tessel.core.stats.RunEntry(1L,Difficulty.IMPOSSIBLE,50,1500,100,100,1000,10,1,-1,false,1000,100,0,0,0,5,true))}
+        check(ledger.buyResearch(0));check(ledger.buyExpansion(PassiveExpansion.root(0)))
+        val ram=TankEvolution.RAMMER
+        check(ledger.buyExpansion(PassiveExpansion.root(PassiveExpansion.familyId(ram))))
+        check(ledger.buyExpansion(PassiveExpansion.root(PassiveExpansion.frameId(ram))))
+        check(ledger.buyExpansion(PassiveExpansion.root(Techniques.droneSector)))
+        var sector by mutableStateOf(PassiveExpansion.frameId(ram))
+        var state by mutableStateOf(ledger.copy())
+        compose.setContent{TesselTheme{TechniquePanel(state,sector,{id->if(ledger.buyExpansion(id))state=ledger.copy()}, {})}}
+        capture("15-rammer-active-skill")
+        compose.onNodeWithText("Unlock · 5").performClick();capture("16-rammer-active-skill-owned")
+        compose.runOnIdle{sector=Techniques.droneSector};capture("17-drone-modes")
+    }
     @Test fun progressionViews(){
         var frame by mutableStateOf(TankEvolution.BASIC)
         var stage by mutableStateOf(1)

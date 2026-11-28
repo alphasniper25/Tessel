@@ -1,4 +1,4 @@
-name: TESSEL Alpha.18 step 1 source regression and previews
+name: TESSEL Alpha.18 steps 1-4 source regression and previews
 on:
   push:
     branches: [test/alpha18-shop-polish]

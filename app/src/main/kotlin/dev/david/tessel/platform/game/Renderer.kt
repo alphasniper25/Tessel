@@ -493,8 +493,18 @@ class Renderer(private val density: Float, palette: Palette) {
         fill.color=palette.raised; canvas.drawRoundRect(x-half,y,x+half,y+h,h/2,h/2,fill)
         fill.color=if(fraction <= .25f) palette.danger else if(w.playerCount > 1) teamColors[p % teamColors.size] else palette.ink
         if(fraction>0f) canvas.drawRoundRect(x-half,y,x-half+2*half*fraction,y+h,h/2,h/2,fill)
-        hpText.color=if(self) palette.ink else palette.ink2; hpBuf.clear().put(if(w.playerCount > 1) (names.getOrNull(p)?.take(12) ?: "P${p+1}") else "").put(if(w.playerCount > 1) "  " else "").put(pl.hp[p].coerceAtLeast(0)).put("/").put(pl.maxHp[p]); canvas.drawText(hpBuf.chars,0,hpBuf.length,x,y-2*density,hpText)
-        pl.evolution[p].droneSpec?.let { spec -> hpBuf.clear().put("Drones ").put(w.droneWing.count(p)).put("/").put(spec.cap);canvas.drawText(hpBuf.chars,0,hpBuf.length,x,y+h+11*density,hpText) }
+        // The text stays anchored too; at the extreme edge it aligns inward
+        // rather than dragging the entire health bar away from the hull.
+        fun label(baseline:Float){
+            val measured=hpText.measureText(hpBuf.chars,0,hpBuf.length)
+            hpText.textAlign=when{rawX-measured*.5f<0f->Paint.Align.LEFT;rawX+measured*.5f>canvas.width->Paint.Align.RIGHT;else->Paint.Align.CENTER}
+            canvas.drawText(hpBuf.chars,0,hpBuf.length,x,baseline,hpText)
+            hpText.textAlign=Paint.Align.CENTER
+        }
+        hpText.color=if(self) palette.ink else palette.ink2
+        if(w.playerCount>1&&half>=25f*density)hpBuf.clear().put(names.getOrNull(p)?.take(12)?:"P${p+1}").put("  ") else hpBuf.clear()
+        hpBuf.put(pl.hp[p].coerceAtLeast(0)).put("/").put(pl.maxHp[p]);label(y-2*density)
+        pl.evolution[p].droneSpec?.let { spec -> hpBuf.clear().put(if(half<25f*density)"D " else "Drones ").put(w.droneWing.count(p)).put("/").put(spec.cap);label(y+h+11*density) }
     }
 
     /**

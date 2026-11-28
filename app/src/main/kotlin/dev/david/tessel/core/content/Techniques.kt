@@ -28,7 +28,7 @@ object Techniques{
     }
     fun of(frame:TankEvolution)=defs[frame.ordinal]
     fun rankId(frame:TankEvolution,rank:Int)="${PassiveExpansion.frameId(frame)}:tech$rank"
-    fun modeId(mode:Int)="${droneSector}:"+if(mode==1)"focus" else "guard"
+    fun modeId(mode:Int)="${droneSector}:"+when(mode){1->"focus";2->"guard";else->error("Invalid drone command mode")}
     fun purchase(id:String):TechniquePurchase?{
         if(id==modeId(1))return TechniquePurchase(id,droneSector,"Focus mode",4,PassiveExpansion.root(droneSector))
         if(id==modeId(2))return TechniquePurchase(id,droneSector,"Guard mode",5,PassiveExpansion.root(droneSector))

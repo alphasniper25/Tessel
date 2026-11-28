@@ -49,6 +49,24 @@ class ScreenshotsTankGeometry {
         sheet.recycle()
     }
 
+    @Test fun nativeDroneArtGallery(){
+        val out=File(System.getProperty("shots.dir")?:"docs","tank-geometry").apply{mkdirs()}
+        val art=dev.david.tessel.platform.game.DroneArt()
+        val bg=Color.rgb(18,26,32);val body=Color.rgb(109,171,178);val facet=Color.rgb(160,209,211)
+        val frames=TankEvolution.entries.filter{it.drones}
+        val image=Bitmap.createBitmap(1000,frames.size*180,Bitmap.Config.ARGB_8888)
+        val c=Canvas(image);c.drawColor(bg)
+        val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply{textSize=23f;color=Color.WHITE}
+        for((i,f) in frames.withIndex()){
+            val y=90f+i*180f
+            c.drawText(f.label,20f,y,paint)
+            art.draw(c,350f,y,42f,0f,f,body,facet,bg,1f,0f)
+            art.draw(c,580f,y,42f,-.5f,f,body,facet,bg,.5f,.75f)
+            art.draw(c,820f,y,55f,.5f,f,body,facet,bg,1f,1f)
+        }
+        File(out,"drone-art-and-effects.png").outputStream().use{image.compress(Bitmap.CompressFormat.PNG,100,it)}
+        image.recycle()
+    }
     @Test fun caliberComparison(){
         val out=File(System.getProperty("shots.dir")?:"docs","tank-geometry").apply{mkdirs()}
         val art=TankArt();val paint=Paint(Paint.ANTI_ALIAS_FLAG)

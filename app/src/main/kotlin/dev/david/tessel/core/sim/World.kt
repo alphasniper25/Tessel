@@ -227,6 +227,7 @@ class World(seed: Long = 1L) {
      */
     val remote = BooleanArray(MAX_PLAYERS)
     private val bump = Bump()
+    private val assistedInputs=Array(MAX_PLAYERS){PlayerInput()}
     val duel = Duel()
     val core = CoreFight(this)
 
@@ -836,8 +837,10 @@ class World(seed: Long = 1L) {
             if(dx*dx+dy*dy>=travel*travel*.0225f){pl.ramMoveX[p]=dx;pl.ramMoveY[p]=dy}
         }
 
-        if(!remote[p]&&!stunned&&pl.techniqueActive[p]>0&&dev.david.tessel.core.content.Techniques.of(pl.evolution[p]).kind==dev.david.tessel.core.content.TechniqueKind.AUTO_AIM)assistAim(p,input,pl.range(p))
-        val ax=input.aimX; val ay=input.aimY; val firing=input.fire
+        val shotInput=if(!remote[p]&&!stunned&&pl.techniqueActive[p]>0&&dev.david.tessel.core.content.Techniques.of(pl.evolution[p]).kind==dev.david.tessel.core.content.TechniqueKind.AUTO_AIM){
+            assistedInputs[p].also{it.copyFrom(input);assistAim(p,it,pl.range(p))}
+        }else input
+        val ax=shotInput.aimX; val ay=shotInput.aimY; val firing=shotInput.fire
         val aimLen = sqrt(ax*ax+ay*ay)
         val aiming = aimLen > 0.0001f
         if (aiming) { pl.aimX[p] = ax / aimLen; pl.aimY[p] = ay / aimLen }

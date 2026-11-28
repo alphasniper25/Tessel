@@ -20,6 +20,19 @@ class ScreenFitTest{
             }
         }
     }
+    @Test fun healthBarRemainsCenteredOnTankAtEveryArenaEdge(){
+        for((w,h) in listOf(640 to 288,1280 to 720,1920 to 864,2560 to 1600)){
+            for(z in listOf(1f,1.60f,1.85f)){
+                for(x in listOf(14f,ARENA_W*.5f,ARENA_W-14f))for(y in listOf(14f,ARENA_H*.5f,ARENA_H-14f)){
+                    val v=Viewport();v.followLocal(w,h,z,x,y,true)
+                    val sx=v.screenX(x)
+                    val half=ScreenFit.attachedHalfWidth(sx,60f,0f,w.toFloat())
+                    assertEquals(sx,((sx-half)+(sx+half))*.5f,.001f)
+                    assertTrue(sx-half>=-.01f&&sx+half<=w+.01f)
+                }
+            }
+        }
+    }
     @Test fun localCameraPreservesAspectAndPlayerVisibility(){
         for((w,h) in listOf(640 to 288,1280 to 720,1920 to 864,2560 to 1080,2560 to 1600,320 to 640)){
             for(z in listOf(1f,1.60f,1.85f)){

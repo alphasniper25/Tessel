@@ -145,7 +145,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     }
     fun activateTechnique()=onGameThread{
         if(current!=Mode.PLAYING||duelFlow.value||heldFlow.value)return@onGameThread
-        if(playingAs==Role.CLIENT)client?.action(Wire.ACTIVATE_TECHNIQUE)
+        if(playingAs==Role.CLIENT)client?.action(Wire.ACTIVATE_TECHNIQUE,battleFrameFlow.value.ordinal)
         else world.activateTechnique(HOST_PLAYER)
     }
     val shop: StateFlow<ShopView?> = shopFlow
@@ -486,6 +486,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         host = HostSession(world, link::send).also {
             for (p in 1 until players) it.connect(p)
             it.onRequest = ::onPartnerAsk
+            it.allowTechnique={current==Mode.PLAYING&&!heldFlow.value&&!duelFlow.value}
             it.onShopChanged = { publishShop(); keep() }
             it.announceStart()
         }
@@ -502,6 +503,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         host = HostSession(world, link::send).also {
             for (p in 1 until world.playerCount) if (world.players.present[p]) it.connect(p)
             it.onRequest = ::onPartnerAsk
+            it.allowTechnique={current==Mode.PLAYING&&!heldFlow.value&&!duelFlow.value}
             it.onShopChanged = { publishShop(); keep() }
             it.announceStart()
         }
