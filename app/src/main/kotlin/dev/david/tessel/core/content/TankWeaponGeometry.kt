@@ -110,10 +110,25 @@ object TankWeaponGeometry {
                 val reach=clearance/(2f*sin(step*.5f).coerceAtLeast(.10f))
                 base.mapIndexed{k,m->
                     val root=hypot(m.rootX,m.rootY)
-                    val length=max(m.length+.22f*growth,reach-root)
+                    // Tempest has symmetric stepped banks rather than eight
+                    // uniformly extended barrels. Neighboring shells still
+                    // have room at their muzzles even at maximum caliber.
+                    val distance=if(frame==TankEvolution.TEMPEST){
+                        val bank=min(k,n-1-k)
+                        val short=max(m.length+root+.14f*growth,clearance/(2f*sin(step).coerceAtLeast(.10f))+.10f)
+                        when{
+                            bank==n/2-1->reach
+                            bank%2==0->short
+                            else->max(short+clearance+.06f,reach*.74f)
+                        }
+                    }else reach
+                    val length=max(m.length+.22f*growth,distance-root)
                     BarrelMount(m.rootX,m.rootY,m.angle,length,widths[k],tips[k])
                 }
-            }else base.mapIndexed{k,m->BarrelMount(m.rootX,m.rootY,m.angle,m.length+.30f*growth,widths[k],tips[k])}
+            }else base.mapIndexed{k,m->
+                val length=if(frame.heavyCannon)max(m.length+.30f*growth,tips[k]*.90f) else m.length+.30f*growth
+                BarrelMount(m.rootX,m.rootY,m.angle,length,widths[k],tips[k])
+            }
         }
     }
     fun projectileMounts(frame:TankEvolution,volley:Int=frame.barrels,projectileRadius:Float=baseRadius(frame)):List<BarrelMount> =

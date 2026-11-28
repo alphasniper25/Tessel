@@ -54,19 +54,19 @@ class ScreenshotsTankGeometry {
         val art=TankArt();val paint=Paint(Paint.ANTI_ALIAS_FLAG)
         val bg=Color.rgb(18,26,32);val body=Color.rgb(109,171,178);val facet=Color.rgb(160,209,211)
         val frames=listOf(TankEvolution.TWIN,TankEvolution.TRIPLET,TankEvolution.FOCUS,TankEvolution.GATLING,TankEvolution.DESTROYER,TankEvolution.ARTILLERY,TankEvolution.ANNIHILATOR,TankEvolution.PRISM,TankEvolution.DREADNOUGHT,TankEvolution.TEMPEST)
-        val image=Bitmap.createBitmap(1500,frames.size*250,Bitmap.Config.ARGB_8888);val c=Canvas(image);c.drawColor(bg)
+        val image=Bitmap.createBitmap(1500,frames.size*360,Bitmap.Config.ARGB_8888);val c=Canvas(image);c.drawColor(bg)
         for((i,f) in frames.withIndex()){
             val p=dev.david.tessel.core.sim.PlayerState().apply{reset(1);evolution[0]=f}
             val start=p.bulletRadius(0);p.levels[0][Upgrades.CALIBER]=Upgrades.runCap(Upgrades.CALIBER)
             if(f.heavyCannon)p.levels[0][Upgrades.CANNON_PAYLOAD]=Upgrades.runCap(Upgrades.CANNON_PAYLOAD)
             val end=p.bulletRadius(0)
-            val y=i*250f+125f
+            val y=i*360f+180f
             paint.color=Color.WHITE;paint.textSize=22f;c.drawText(f.label,25f,y-22f,paint)
             paint.color=facet;paint.textSize=16f;c.drawText(TankWeaponGeometry.pattern(f),25f,y+4f,paint)
             for((j,radius) in listOf(start,end).withIndex()){
                 val x=410f+680f*j;val r=32f
                 art.draw(c,x,y,r,1f,0f,CharacterDef.BALANCED,TankLook(),body,facet,bg,evolution=f,projectileRadius=radius)
-                paint.color=facet;paint.textSize=17f;c.drawText(if(j==0)"BASE CALIBER" else "MAX CALIBER",x-55f,y-99f,paint)
+                paint.color=facet;paint.textSize=17f;c.drawText(if(j==0)"BASE CALIBER" else "MAX CALIBER",x-55f,y-157f,paint)
                 if(!f.drones&&!f.melee)for(m in TankWeaponGeometry.projectileMounts(f,projectileRadius=radius)){
                     paint.color=Color.rgb(235,190,115);c.drawCircle(x+r*m.tipX+m.dx*(radius*r/Balance.PLAYER_RADIUS+10f),y+r*m.tipY+m.dy*(radius*r/Balance.PLAYER_RADIUS+10f),radius*r/Balance.PLAYER_RADIUS,paint)
                 }

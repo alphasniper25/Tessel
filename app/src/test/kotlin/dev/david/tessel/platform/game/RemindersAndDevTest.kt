@@ -6,6 +6,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import dev.david.tessel.core.content.Difficulty
@@ -146,10 +147,10 @@ class RemindersAndDevTest {
         openSettings()
         compose.onNodeWithText("Developer Options").performScrollTo().performClick()
         settle()
-        compose.onNodeWithText("Ability tech tree").performScrollTo().performClick()
+        compose.onNodeWithTag("dev-shop-layout").performScrollTo().performClick()
         settle()
         assertTrue(store.settings.value.abilityTreeShop)
-        compose.onNodeWithText("Ability tech tree").performClick()
+        compose.onNodeWithTag("dev-shop-layout").performClick()
         settle()
         assertFalse(store.settings.value.abilityTreeShop)
     }

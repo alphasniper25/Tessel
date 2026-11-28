@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import dev.david.tessel.core.content.Bestiary
@@ -139,7 +140,7 @@ fun DevScreen(
                 verticalArrangement = Arrangement.spacedBy(Space.x6),
             ) {
                 Group("Shop presentation",footer="Same purchase engine and offers. Switch either layout without restarting the trial."){
-                    ToggleRow("Ability tech tree",settings.abilityTreeShop,{v->onChange{it.copy(abilityTreeShop=v)}},detail=if(settings.abilityTreeShop)"Ability rank tree" else "Original three-card shop")
+                    ToggleRow("Ability tech tree",settings.abilityTreeShop,{v->onChange{it.copy(abilityTreeShop=v)}},modifier=Modifier.testTag("dev-shop-layout"),detail=if(settings.abilityTreeShop)"Ability rank tree" else "Original three-card shop")
                 }
                 if(liveShop?.devPreview==true){
                     Group("Live shop state",footer="Updates the currently open test shop, without restarting it."){

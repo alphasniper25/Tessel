@@ -392,7 +392,7 @@ fun TesselApp(
         }
 
         AnimatedVisibility(
-            visible = settingsOpen,
+            visible = settingsOpen && !devOpen,
             enter = slideInHorizontally(Springs.ui()) { it } + fadeIn(Springs.ui()),
             exit = slideOutHorizontally(Springs.ui()) { it } + fadeOut(Springs.ui()),
         ) {
