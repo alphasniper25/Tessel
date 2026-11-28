@@ -1,7 +1,7 @@
-name: TESSEL alpha.16 source checks
+name: TESSEL alpha.16.3 combat and card checks
 on:
   push:
-    branches: [test/alpha16]
+    branches: [test/alpha16-combat-balance]
 concurrency:
   group: alpha16-${{ github.ref }}
   cancel-in-progress: true
@@ -33,7 +33,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: TESSEL-alpha16-unit-tests
+          name: TESSEL-alpha16-combat-balance-regression
           path: app/build/test-results/testDebugUnitTest/
           if-no-files-found: ignore
           retention-days: 7

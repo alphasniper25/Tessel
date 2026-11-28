@@ -364,7 +364,7 @@ class World(seed: Long = 1L) {
                 players.killedBy[p] = Cause.NONE
             }
         }
-        for (p in 0 until playerCount) { players.windUsed[p] = false; players.shieldCooldown[p] = 0; players.poisonTicks[p] = 0; players.poisonSource[p]=-1; players.stun[p]=0 }
+        for (p in 0 until playerCount) { players.windUsed[p] = false; players.shieldCooldown[p] = 0; players.ramMoveX[p]=0f;players.ramMoveY[p]=0f; players.poisonTicks[p] = 0; players.poisonSource[p]=-1; players.stun[p]=0 }
         players.remember()
         director.startStage()
         bossDue = if (isBossStage()) BOSS_DELAY_TICKS else -1
@@ -545,7 +545,7 @@ class World(seed: Long = 1L) {
      * The phone already saw it land; this applies it.
      */
     fun remoteHit(p: Int, id16: Int, ux: Float, uy: Float) {
-        if(players.evolution[p].drones) return
+        if(players.evolution[p].drones||players.evolution[p].melee) return
         if (phase != Phase.FIGHT && phase != Phase.CLEAR) return
         val e = enemies
         for (j in 0 until e.count) {
@@ -722,6 +722,8 @@ class World(seed: Long = 1L) {
     private fun updatePlayer(p: Int, input: PlayerInput) {
         val pl = players
         val standing = pl.alive(p)
+        val startX=pl.x[p];val startY=pl.y[p]
+        pl.ramMoveX[p]=0f;pl.ramMoveY[p]=0f
         // Alone, falling ends the run. In a team, a downed player can still crawl toward help.
         if (!standing && playerCount == 1) return
         if (pl.invuln[p] > 0) pl.invuln[p]--
@@ -760,6 +762,11 @@ class World(seed: Long = 1L) {
         }
         pl.x[p] = pl.x[p].coerceIn(r, ARENA_W - r)
         pl.y[p] = pl.y[p].coerceIn(r, ARENA_H - r)
+        if(standing&&!stunned&&pl.evolution[p].melee&&input.moveX*input.moveX+input.moveY*input.moveY>=.04f){
+            val dx=pl.x[p]-startX;val dy=pl.y[p]-startY
+            // Only voluntary, accepted travel before collision pushes.
+            if(dx*dx+dy*dy>=travel*travel*.0225f){pl.ramMoveX[p]=dx;pl.ramMoveY[p]=dy}
+        }
 
         val ax=input.aimX; val ay=input.aimY; val firing=input.fire
         val aimLen = sqrt(ax*ax+ay*ay)
@@ -1229,12 +1236,13 @@ class World(seed: Long = 1L) {
         if(!protected) { pl.hurt[p] = HURT_TICKS; events.add(Events.PLAYER_HIT, p, px, py, ref=if(!allowRam)1 else 0) }
 
         // Ram damage is a trade: it triggers only on an accepted contact hit, not a projectile or PvP hit.
-        if (allowRam && !practice && !duel.on && !Cause.isShot(cause) && Cause.type(cause) >= 0 && pl.ramDamage(p) > 0f) {
+        if (allowRam && !practice && !duel.on && !Cause.isShot(cause) && Cause.type(cause) >= 0 && pl.ramDamage(p) > 0f && (!pl.evolution[p].melee || pl.ramMoving(p))) {
             var nearest = -1
             var nearestDistance = Float.MAX_VALUE
             for (j in 0 until e.count) {
                 if (e.hp[j] <= 0f || e.type[j] != Cause.type(cause) || core.docked(j)) continue
                 val dx = e.x[j] - px; val dy = e.y[j] - py
+                if(pl.evolution[p].melee&&!pl.ramToward(p,dx,dy))continue
                 val d2 = dx * dx + dy * dy
                 val reach = Balance.PLAYER_RADIUS + Bestiary.of(e.type[j]).radius + 18f
                 if (d2 <= reach * reach && d2 < nearestDistance) { nearest = j; nearestDistance = d2 }
@@ -1266,7 +1274,7 @@ class World(seed: Long = 1L) {
             val d2 = dx * dx + dy * dy
             if (d2 >= radius * radius || d2 < 0.0001f) continue
             val d = sqrt(d2)
-            if (pl.has(p, Perks.SHOCKWAVE) && e.hp[j] > 0f) damageEnemy(j, SHOCKWAVE_DAMAGE, dx / d, dy / d, p)
+            if (pl.has(p, Perks.SHOCKWAVE) && e.hp[j] > 0f && (!pl.evolution[p].melee||pl.ramMoving(p))) damageEnemy(j, SHOCKWAVE_DAMAGE, dx / d, dy / d, p)
             val force = Balance.HIT_SHOVE * (1f - d / radius) / Bestiary.of(e.type[j]).mass
             e.kx[j] += dx / d * force
             e.ky[j] += dy / d * force

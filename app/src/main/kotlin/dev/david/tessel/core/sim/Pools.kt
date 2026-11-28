@@ -1,6 +1,7 @@
 package dev.david.tessel.core.sim
 
 import dev.david.tessel.core.content.TankEvolution
+import dev.david.tessel.core.content.droneSpec
 import dev.david.tessel.core.content.Balance
 import dev.david.tessel.core.content.CharacterDef
 import dev.david.tessel.core.content.Elite
@@ -29,6 +30,8 @@ class PlayerState {
     val maxHp = IntArray(MAX_PLAYERS)
     val evolution = Array(MAX_PLAYERS) { TankEvolution.BASIC }
     val shieldCooldown = IntArray(MAX_PLAYERS)
+    val ramMoveX=FloatArray(MAX_PLAYERS)
+    val ramMoveY=FloatArray(MAX_PLAYERS)
     val lastEvolutionStage = IntArray(MAX_PLAYERS)
     val upgradeSpent = Array(MAX_PLAYERS) { IntArray(Upgrades.count) }
     val character = Array(MAX_PLAYERS) { CharacterDef.BALANCED }
@@ -123,13 +126,51 @@ class PlayerState {
     fun range(p: Int) = scaled(p, UpgradeStat.RANGE, Balance.BULLET_RANGE) * evolution[p].reach * skillFactor(p,SkillBonus.RANGE)
     fun moveSpeed(p: Int) = scaled(p, UpgradeStat.SPEED, Balance.PLAYER_SPEED) * character[p].speedScale * evolution[p].move * (1f + Upgrades.delta(levels[p], UpgradeStat.SPEED_BONUS)) * skillFactor(p,SkillBonus.SPEED) * if (has(p, Perks.QUICK_FEET)) 1.15f else 1f
     fun ramDamage(p: Int) = (character[p].ramBase + Upgrades.delta(levels[p], UpgradeStat.RAM) + evolution[p].ram * (1f + Upgrades.delta(levels[p], UpgradeStat.DAMAGE) + .075f * Upgrades.delta(levels[p], UpgradeStat.RAM))) * skillFactor(p,SkillBonus.DAMAGE)
-    fun regenSeconds(p: Int): Int {
+    fun regenSeconds(p:Int)=regenAt(p,Upgrades.delta(levels[p],UpgradeStat.REGEN).toInt())
+    private fun regenAt(p:Int,level:Int):Int {
         val a=character[p].regenSeconds; val b=evolution[p].regenSeconds
         val base=if(a==0) b else if(b==0) a else minOf(a,b)
-        val level=Upgrades.delta(levels[p],UpgradeStat.REGEN).toInt()
+        
         return if(level==0) base else if(base==0) 28-4*level else (base-2*level).coerceAtLeast(if(evolution[p].melee) 2 else 4)
     }
-    fun shieldTicks(p: Int) = (evolution[p].shieldSeconds*TICK_HZ / (1f+Upgrades.delta(levels[p],UpgradeStat.SHIELD_RECHARGE))).toInt().coerceAtLeast(15)
+    fun shieldTicks(p: Int) = (evolution[p].shieldSeconds*TICK_HZ / (1f+Upgrades.delta(levels[p],UpgradeStat.SHIELD_RECHARGE))).toInt().coerceAtLeast(30)
+    fun ramMoving(p:Int)=ramMoveX[p]*ramMoveX[p]+ramMoveY[p]*ramMoveY[p]>.0001f
+    fun ramToward(p:Int,dx:Float,dy:Float):Boolean{
+        val x=ramMoveX[p];val y=ramMoveY[p];val dot=x*dx+y*dy
+        return ramMoving(p)&&dot>0f&&dot*dot>=.04f*(x*x+y*y)*(dx*dx+dy*dy)
+    }
+    fun droneImpact(p:Int)=evolution[p].droneSpec?.let{damage(p)*it.impact}?:0f
+    fun droneCommandRange(p:Int,extra:Float=0f):Float {
+        val spec=evolution[p].droneSpec?:return 0f
+        return (spec.reach*(1f+(Upgrades.delta(levels[p],UpgradeStat.RANGE)+extra)*.5f+skill(p,SkillBonus.RANGE)*.005f)).coerceAtMost(540f)
+    }
+    fun droneReplacementTicks(p:Int,extra:Float=0f,temporary:Boolean=true):Int {
+        val spec=evolution[p].droneSpec?:return 0
+        var rate=(1f+Upgrades.delta(levels[p],UpgradeStat.FIRE_RATE)+extra)*character[p].fireScale*skillFactor(p,SkillBonus.FIRE_RATE)
+        if(has(p,Perks.HEAVY_ROUNDS))rate*=.85f
+        if(temporary&&has(p,Perks.OVERCLOCK)&&sinceHit[p]>=OVERCLOCK_TICKS)rate*=1.3f
+        if(temporary&&surge[p]>0)rate*=Elite.SURGE_FIRE
+        return (spec.respawn*TICK_HZ/rate.coerceIn(.5f,3f)).toInt().coerceAtLeast(18)
+    }
+    fun usefulCardLevels(p:Int,id:Int,requested:Int):Int {
+        if(requested<=0)return 0
+        if(id==Upgrades.REGEN){
+            val old=Upgrades.delta(levels[p],UpgradeStat.REGEN).toInt()
+            var useful=0
+            for(n in 1..requested)if(regenAt(p,old+n)!=regenAt(p,old+n-1))useful=n
+            return useful
+        }
+        if(!evolution[p].drones)return requested
+        val fire=Upgrades.amount(id,UpgradeStat.FIRE_RATE);val range=Upgrades.amount(id,UpgradeStat.RANGE)
+        if(fire==0f&&range==0f)return requested
+        var useful=0
+        for(n in 1..requested){
+            val faster=fire>0f&&droneReplacementTicks(p,fire*n,false)<droneReplacementTicks(p,fire*(n-1),false)
+            val farther=range>0f&&droneCommandRange(p,range*n)>droneCommandRange(p,range*(n-1))+.001f
+            if(faster||farther)useful=n
+        }
+        return useful
+    }
     fun wealth(p: Int) = Upgrades.delta(levels[p], UpgradeStat.WEALTH)
     fun magnet(p: Int) = scaled(p, UpgradeStat.MAGNET, Balance.MAGNET_RADIUS) * skillFactor(p,SkillBonus.PICKUP) * if (has(p, Perks.MAGNET_CORE)) 2f else 1f
     fun bulletRadius(p: Int) = scaled(p, UpgradeStat.CALIBER, Balance.BULLET_RADIUS)
@@ -149,6 +190,7 @@ class PlayerState {
             character[i] = CharacterDef.BALANCED
             evolution[i] = TankEvolution.BASIC
             shieldCooldown[i] = 0
+            ramMoveX[i]=0f;ramMoveY[i]=0f
             lastEvolutionStage[i] = 0
             upgradeSpent[i].fill(0)
             appearance[i] = dev.david.tessel.core.content.TankLook()

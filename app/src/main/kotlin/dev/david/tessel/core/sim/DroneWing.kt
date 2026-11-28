@@ -30,13 +30,12 @@ class DroneWing {
             if(s==null||!pl.alive(p)||w.duel.on){if(frames[p]>=0)clearOwner(p);continue}
             if(frames[p]!=f.ordinal){clearOwner(p);frames[p]=f.ordinal}
             val base=p*LIMIT;val px=pl.x[p];val py=pl.y[p]
-            val reach=(s.reach*(1f+Upgrades.delta(pl.levels[p],UpgradeStat.RANGE)*.5f+pl.skill(p,SkillBonus.RANGE)*.005f)).coerceAtMost(540f)
+            val reach=pl.droneCommandRange(p)
             if(count(p)<s.cap && nextSpawn[p]>0 && pl.stun[p]==0)nextSpawn[p]--
             if(nextSpawn[p]==0&&pl.stun[p]==0){for(k in 0 until s.cap){val i=base+k;if(hp[i]>0)continue
                 val a=k*2f*PI.toFloat()/s.cap;x[i]=(px+cos(a)*25f).coerceIn(RADIUS,ARENA_W-RADIUS);y[i]=(py+sin(a)*25f).coerceIn(RADIUS,ARENA_H-RADIUS)
                 prevX[i]=x[i];prevY[i]=y[i];angle[i]=a;hp[i]=s.hp;contact[i]=15;target[i]=-1
-                val rate=(pl.fireRate(p)/(Balance.FIRE_RATE*f.rate)).coerceIn(.5f,2.4f)
-                nextSpawn[p]=(s.respawn*TICK_HZ/rate).toInt().coerceAtLeast(30);break
+                nextSpawn[p]=pl.droneReplacementTicks(p);break
             }}
             val input=inputs[p];val manual=input.fire&&pl.stun[p]==0&&input.aimX*input.aimX+input.aimY*input.aimY>.01f
             val aim=atan2(pl.aimY[p],pl.aimX[p]);val cx=px+cos(aim)*reach*.8f;val cy=py+sin(aim)*reach*.8f
@@ -71,7 +70,7 @@ class DroneWing {
                 var hit=-1;w.forEnemiesNear(x[i],y[i],RADIUS+Bestiary.maxRegularRadius){j->if(hit<0&&touches(w,j,i))hit=j}
                 if(hit<0)for(kb in 0 until bossCount){val j=bossSlots[kb];if(touches(w,j,i)){hit=j;break}}
                 if(hit>=0){val hx=e.x[hit]-x[i];val hy=e.y[hit]-y[i];val dist=sqrt(hx*hx+hy*hy).coerceAtLeast(.1f)
-                    w.damageEnemy(hit,pl.damage(p)*s.impact,hx/dist,hy/dist,p);pl.fired[p]++;hp[i]--;contact[i]=(s.contact*TICK_HZ).toInt()
+                    w.damageEnemy(hit,pl.droneImpact(p),hx/dist,hy/dist,p);pl.fired[p]++;hp[i]--;contact[i]=(s.contact*TICK_HZ).toInt()
                     x[i]=(x[i]-hx/dist*24f).coerceIn(RADIUS,ARENA_W-RADIUS);y[i]=(y[i]-hy/dist*24f).coerceIn(RADIUS,ARENA_H-RADIUS)
                 }
             }

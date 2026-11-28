@@ -141,19 +141,19 @@ class Shop {
         val used=mutableSetOf<Int>()
         for(slot in 0 until SHOP_SLOTS){
             val raw=requested.getOrElse(slot){-1};val id=CardCode.item(raw)
-            if(id>=0&&used.add(id))stock[0][slot]=raw
+            if(id>=0&&Upgrades.offered(id,w.players.evolution[0])&&used.add(id))stock[0][slot]=raw
         }
         // Preserve the original random choices where they do not conflict with a forced node.
         for(slot in 0 until SHOP_SLOTS){
             if(stock[0][slot]>=0)continue
             val id=CardCode.item(original[slot])
-            if(id>=0&&used.add(id))stock[0][slot]=original[slot]
+            if(id>=0&&Upgrades.offered(id,w.players.evolution[0])&&remainingLevels(w,0,id)>0&&used.add(id))stock[0][slot]=original[slot]
         }
         for(slot in 0 until SHOP_SLOTS){
             if(item(0,slot)>=0)continue
             val candidates=(0 until Upgrades.count).filter { id->
                 id !in used&&Upgrades.availableAt(id,w.stage)&&Upgrades.offered(id,w.players.evolution[0])&&
-                    CardMission.eligible(id,w.players.missionMask[0],CardRarity.COMMON)&&w.players.levels[0][id]<Upgrades.runCap(id)
+                    CardMission.eligible(id,w.players.missionMask[0],CardRarity.COMMON)&&remainingLevels(w,0,id)>0
             }
             if(candidates.isNotEmpty()){
                 val id=candidates[w.rng.int(0,candidates.lastIndex)]
@@ -185,10 +185,12 @@ class Shop {
     fun isRare(p: Int, slot: Int) = rarity(p, slot) == CardRarity.RARE
     fun locked(p: Int, slot: Int) = locks[p][slot]
 
+    private fun remainingLevels(w:World,p:Int,u:Int):Int = w.players.usefulCardLevels(p,u,(Upgrades.runCap(u)-w.players.levels[p][u]).coerceAtLeast(0))
+
     fun levelsBought(w: World, p: Int, slot: Int): Int {
         val u = item(p, slot)
         if (u < 0) return 0
-        return minOf(rarity(p, slot).levels, Upgrades.runCap(u) - w.players.levels[p][u]).coerceAtLeast(0)
+        return minOf(rarity(p, slot).levels,remainingLevels(w,p,u))
     }
 
     fun maxed(w: World, p: Int, slot: Int) = levelsBought(w, p, slot) == 0
@@ -263,7 +265,7 @@ class Shop {
 
     fun canReroll(w: World, p: Int) = p in 0 until w.playerCount &&
         !perkPending(p) && locks[p].any { !it } && w.players.coins[p] >= rerollPrice(w, p) &&
-        (0 until Upgrades.count).any { u -> Upgrades.availableAt(u,w.stage) && CardMission.eligible(u, w.players.missionMask[p]) && Upgrades.offered(u,w.players.evolution[p]) && w.players.levels[p][u] < Upgrades.runCap(u) &&
+        (0 until Upgrades.count).any { u -> Upgrades.availableAt(u,w.stage) && CardMission.eligible(u, w.players.missionMask[p]) && Upgrades.offered(u,w.players.evolution[p]) && remainingLevels(w,p,u)>0 &&
             (0 until SHOP_SLOTS).none { slot -> locked(p, slot) && item(p, slot) == u } }
 
     fun reroll(w: World, p: Int): Boolean {
@@ -307,7 +309,7 @@ class Shop {
                 (0 until SHOP_SLOTS).all { maxed(w,p,it) }) restock(w,p)
             // Old saved offers may contain retired cards.
             for(slot in 0 until SHOP_SLOTS) if(item(p,slot)>=0 && (!Upgrades.availableAt(item(p,slot),w.stage) || !Upgrades.offered(item(p,slot),w.players.evolution[p]) || !CardMission.eligible(item(p,slot),w.players.missionMask[p],rarity(p,slot)))) {
-                val available=(0 until Upgrades.count).filter { u -> Upgrades.availableAt(u,w.stage) && Upgrades.offered(u,w.players.evolution[p]) && w.players.levels[p][u]<Upgrades.runCap(u) && CardMission.eligible(u,w.players.missionMask[p],CardRarity.COMMON) && (0 until SHOP_SLOTS).none{item(p,it)==u} }
+                val available=(0 until Upgrades.count).filter { u -> Upgrades.availableAt(u,w.stage) && Upgrades.offered(u,w.players.evolution[p]) && remainingLevels(w,p,u)>0 && CardMission.eligible(u,w.players.missionMask[p],CardRarity.COMMON) && (0 until SHOP_SLOTS).none{item(p,it)==u} }
                 stock[p][slot]=if(available.isEmpty()) -1 else CardCode.pack(available[w.rng.int(0,available.lastIndex)],CardRarity.COMMON)
                 locks[p][slot]=false;quotes[p][slot]=0
             }
@@ -325,7 +327,7 @@ class Shop {
         val character = w.players.character[p]
         for (slot in 0 until SHOP_SLOTS) {
             if (locked(p, slot)) continue
-            val available = (0 until Upgrades.count).filter { !used[it] && Upgrades.availableAt(it,w.stage) && CardMission.eligible(it, w.players.missionMask[p]) && Upgrades.offered(it,w.players.evolution[p]) && w.players.levels[p][it] < Upgrades.runCap(it) }
+            val available = (0 until Upgrades.count).filter { !used[it] && Upgrades.availableAt(it,w.stage) && CardMission.eligible(it, w.players.missionMask[p]) && Upgrades.offered(it,w.players.evolution[p]) && remainingLevels(w,p,it)>0 }
             if (available.isEmpty()) continue
             var tier = CardRarity.roll(w.rng, w.players.skill(p,SkillBonus.LUCK))
             var pool = available.filter { CardMission.eligible(it, w.players.missionMask[p], tier) }

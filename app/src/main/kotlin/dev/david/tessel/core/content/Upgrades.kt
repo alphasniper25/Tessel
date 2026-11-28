@@ -53,7 +53,7 @@ object Upgrades {
     const val DRONE_RELAY=26
 
     private val defs = arrayOf(
-        UpgradeDef("Damage", "+15% damage per bullet", basePrice = 10, maxLevel = 25, step = 0.15f, stat = UpgradeStat.DAMAGE),
+        UpgradeDef("Damage", "+15% base weapon damage: bullets, drones or ram impact", basePrice = 10, maxLevel = 25, step = 0.15f, stat = UpgradeStat.DAMAGE),
         UpgradeDef("Fire Rate", "+10% shot or drone replacement rate", basePrice = 13, maxLevel = 20, step = 0.10f, stat = UpgradeStat.FIRE_RATE),
         UpgradeDef("Multishot", "One more bullet per shot", basePrice = 31, maxLevel = 8, step = 1f, stat = UpgradeStat.VOLLEY),
         UpgradeDef("Velocity", "+10% bullet speed", basePrice = 7, maxLevel = 10, step = 0.10f, stat = UpgradeStat.VELOCITY),
@@ -69,7 +69,7 @@ object Upgrades {
         UpgradeDef("Field Medic", "Shop healing restores two extra pips", basePrice = 22, maxLevel = 1, step = 2f, family = CardFamily.HEALTH, stat = UpgradeStat.HEAL),
         UpgradeDef("Afterburner", "+18% movement speed", basePrice = 46, maxLevel = 1, step = 0.18f, family = CardFamily.MOBILITY, stat = UpgradeStat.SPEED_BONUS),
         UpgradeDef("Titan Plating", "+4 max HP, filled; +3 retaliation damage", basePrice = 112, maxLevel = 1, step = 4f, family = CardFamily.RAM, secondaryStep = 3f, stat = UpgradeStat.MAX_HP, secondaryStat = UpgradeStat.RAM),
-        UpgradeDef("Core Breaker", "+80% bullet damage", basePrice = 168, maxLevel = 1, step = 0.8f, family = CardFamily.GUN, stat = UpgradeStat.DAMAGE_BONUS),
+        UpgradeDef("Core Breaker", "+80% bullet or drone impact damage", basePrice = 168, maxLevel = 1, step = 0.8f, family = CardFamily.GUN, stat = UpgradeStat.DAMAGE_BONUS),
         UpgradeDef("Regeneration", "Recover health during combat; each level shortens the interval", basePrice=20, maxLevel=3, step=1f, family=CardFamily.HEALTH, stat=UpgradeStat.REGEN),
         UpgradeDef("Shield Recharge", "12% faster impact shield recovery", basePrice=23, maxLevel=4, step=.12f, family=CardFamily.RAM, stat=UpgradeStat.SHIELD_RECHARGE),
         UpgradeDef("Drone Power", "+10% drone impact damage", basePrice=18, maxLevel=5, step=.10f, stat=UpgradeStat.DRONE_POWER),
@@ -94,6 +94,38 @@ object Upgrades {
         if(frame.melee && (id==FIRE_RATE || id==PIERCE || id==RANGE || id==CALIBER || id==CORE_BREAKER)) return false
         if(!frame.melee && frame!=TankEvolution.BASIC && id==RAM_DAMAGE) return false
         return true
+    }
+    // The rank ID, price and ownership stay the same when the weapon changes.
+    fun cardName(id:Int,frame:TankEvolution):String=when{
+        frame.drones->when(id){
+            DAMAGE->"Drone Damage"; FIRE_RATE->"Drone Replacement"; RANGE->"Drone Command Range"
+            CORE_BREAKER->"Drone Core Breaker"; RESERVE_POWER->"Reserve Drone Damage"
+            else->defs[id].name
+        }
+        frame.melee->when(id){DAMAGE->"Ram Impact";RESERVE_POWER->"Reserve Impact";else->defs[id].name}
+        else->defs[id].name
+    }
+    fun cardBlurb(id:Int,levels:Int,frame:TankEvolution):String{
+        val n=levels.coerceAtLeast(1)
+        if(frame.drones)return when(id){
+            DAMAGE->"+${15*n}% base drone impact damage"
+            FIRE_RATE->"+${10*n}% drone replacement rate"
+            RANGE->"+${6*n}% base drone command range"
+            CORE_BREAKER->"+80% drone impact damage multiplier"
+            RESERVE_POWER->"+${3*n}% base drone impact damage"
+            DRONE_POWER->"+${10*n}% drone impact damage multiplier"
+            DRONE_RELAY->"+25% drone impact damage multiplier"
+            PHASE_CAPACITOR->"+12% drone replacement rate; +5% base command range"
+            else->blurb(id,levels)
+        }
+        if(frame.melee)return when(id){
+            DAMAGE->"+${15*n}% base ram impact while moving into enemies"
+            RESERVE_POWER->"+${3*n}% base ram impact while moving into enemies"
+            RAM_DAMAGE->"+$n impact damage; +${(7.5f*n).roundToInt()}% base ram impact"
+            TITAN_PLATING->"+4 max HP, filled; +3 impact damage and +22.5% base ram impact"
+            else->blurb(id,levels)
+        }
+        return when(id){DAMAGE->"+${15*n}% damage per bullet";CORE_BREAKER->"+80% bullet damage";else->blurb(id,levels)}
     }
     fun runCap(id: Int) = when(id) { DAMAGE -> 12; FIRE_RATE -> 10; PIERCE -> 3; WEALTH -> 5; MAX_HEALTH -> 7; else -> defs[id].maxLevel }
 

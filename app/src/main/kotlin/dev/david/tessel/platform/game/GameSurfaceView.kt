@@ -1368,8 +1368,8 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             val def = Upgrades.of(u)
             offers += ShopOffer(
                 slot = slot,
-                name = def.name,
-                blurb = Upgrades.blurb(u, s.levelsBought(world, me, slot)),
+                name = Upgrades.cardName(u,pl.evolution[me]),
+                blurb = Upgrades.cardBlurb(u,s.levelsBought(world,me,slot),pl.evolution[me]),
                 level = pl.levels[me][u],
                 maxLevel = Upgrades.runCap(u),
                 price = s.price(world, me, slot),
@@ -1420,6 +1420,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         key = key * 31 + s.healAmount
         key = key * 31 + s.rerollPrice
         key = key * 31 + s.stage
+        key = key * 31 + s.evolution[me].ordinal
         key = key * 31 + s.perks[me]
         key = key * 31 + s.skillNodes[me].hashCode()
         key = key * 31 + s.freeRefreshesLeft
@@ -1440,7 +1441,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             val changed=prior!=null && prior.stage==s.stage && when(sound) {
                 Sound.BUY -> s.coins[me]<prior.coins && prior.offers.any{!it.empty && s.shopItem[it.slot]<0}
                 Sound.HEAL -> s.healsLeft<prior.healsLeft
-                Sound.REROLL -> s.freeRefreshesLeft!=prior.freeRefreshesLeft || s.rerollPrice!=prior.rerollPrice || prior.offers.any{ s.shopItem[it.slot]>=0 && (Upgrades.of(s.shopItem[it.slot]).name!=it.name || s.shopRarity[it.slot]!=it.rarity) }
+                Sound.REROLL -> s.freeRefreshesLeft!=prior.freeRefreshesLeft || s.rerollPrice!=prior.rerollPrice || prior.offers.any{ s.shopItem[it.slot]>=0 && (Upgrades.cardName(s.shopItem[it.slot],s.evolution[me])!=it.name || s.shopRarity[it.slot]!=it.rarity) }
                 Sound.LOCK,Sound.UNLOCK -> prior.offers.any{it.locked!=s.shopLocked[it.slot]}
                 Sound.SKILL,Sound.EVOLVE -> s.skillNodes[me]!=prior.skillNodes || s.perks[me]!=prior.perkMask || prior.perkOffers.any{it.id !in s.perkOffer}
                 else -> false
@@ -1456,8 +1457,8 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             val def = Upgrades.of(u)
             offers += ShopOffer(
                 slot = slot,
-                name = def.name,
-                blurb = Upgrades.blurb(u, s.shopLevels[slot]),
+                name = Upgrades.cardName(u,s.evolution[me]),
+                blurb = Upgrades.cardBlurb(u,s.shopLevels[slot],s.evolution[me]),
                 level = s.shopLevel[slot],
                 maxLevel = Upgrades.runCap(u),
                 price = s.shopPrice[slot],

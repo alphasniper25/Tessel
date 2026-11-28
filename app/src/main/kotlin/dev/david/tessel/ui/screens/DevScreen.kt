@@ -254,14 +254,14 @@ fun DevScreen(
                         for(slot in 0..2){
                             val raw=stock[slot];val id=CardCode.item(raw)
                             var rarity by remember(slot){mutableStateOf(CardRarity.COMMON)}
-                            Text("Offer ${slot+1}: "+if(id<0)"Random" else Upgrades.of(id).name+" · "+CardCode.tier(raw).label,Type.subhead,c.ink)
+                            Text("Offer ${slot+1}: "+if(id<0)"Random" else Upgrades.cardName(id,frame)+" · "+CardCode.tier(raw).label,Type.subhead,c.ink)
                             Segmented(CardRarity.entries.map{it.label},rarity.ordinal,{i->
                                 rarity=CardRarity.entries[i]
                                 if(id>=0)stock=stock.toMutableList().also{it[slot]=CardCode.pack(id,rarity)}
                             })
                             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(4.dp)){
                                 SecondaryButton("Random",{stock=stock.toMutableList().also{it[slot]=-1}})
-                                for(u in 0 until Upgrades.count)SecondaryButton(Upgrades.of(u).name,{
+                                for(u in (0 until Upgrades.count).filter{Upgrades.offered(it,frame)})SecondaryButton(Upgrades.cardName(u,frame),{
                                     stock=stock.toMutableList().also{a->
                                         for(i in a.indices)if(CardCode.item(a[i])==u)a[i]=-1
                                         a[slot]=CardCode.pack(u,rarity)

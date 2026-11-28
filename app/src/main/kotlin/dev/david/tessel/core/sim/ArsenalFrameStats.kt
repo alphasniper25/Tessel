@@ -25,8 +25,8 @@ data class ArsenalFrameStats(val primary:List<ArsenalStat>,val secondary:List<Ar
             val drone=frame.droneSpec
             val limitation=when{
                 drone!=null->{
-                    main+=ArsenalStat("Drone impact",f(p.damage(0)*drone.impact))
-                    val interval=(drone.respawn*TICK_HZ).toInt().coerceAtLeast(30)/TICK_HZ.toFloat()
+                    main+=ArsenalStat("Drone impact",f(p.droneImpact(0)))
+                    val interval=p.droneReplacementTicks(0)/TICK_HZ.toFloat()
                     main+=ArsenalStat("Replacement","${f(interval)} s")
                     extra+=listOf(
                         ArsenalStat("Drone capacity","${drone.cap} units"),
@@ -44,7 +44,7 @@ data class ArsenalFrameStats(val primary:List<ArsenalStat>,val secondary:List<Ar
                     extra+=listOf(ArsenalStat("Regeneration","${p.regenSeconds(0)} s per HP"),
                         ArsenalStat("Impact radius","${f(frame.impactRadius)} u"),
                         ArsenalStat("Projectile armor",frame.projectileArmor.toString()))
-                    "Must make contact"
+                    "Must move into enemies to deal impact damage"
                 }
                 else->{
                     main+=ArsenalStat("Shot damage",f(p.damage(0)))
