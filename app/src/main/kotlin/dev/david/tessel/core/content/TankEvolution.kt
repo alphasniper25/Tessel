@@ -23,7 +23,7 @@ enum class TankEvolution(
     MINIGUN("Minigun", "High sustained fire", 2, 2, 1, 0.7198f, 2.75f, length=1.5f),
     DESTROYER("Destroyer", "Heavy cannon; slow reload", 2, 2, 1, 6.726f, .31f, reach=1.15f, extraPierce=2, length=1.1f),
     ASSASSIN("Assassin", "Precision and long penetration", 3, 2, 1, 3.2f, .48f, reach=1.8f, velocity=1.55f, extraPierce=2, length=2.3f),
-    OVERSEER("Overseer", "4 drones; aim to command, release to defend", 3, 2, 2, .80f, 1f, drones=true, lateral=1.9f),
+    OVERSEER("Overseer", "4 drones; all attack nearby enemies; aim to focus", 3, 2, 2, .80f, 1f, drones=true, lateral=1.9f),
     SMASHER("Smasher", "Fast shielded contact attacks", 4, 2, 0, ram=58f, shieldSeconds=.95f, regenSeconds=4, move=1.30f),
     FORTRESS("Fortress", "Regeneration and impact defense", 4, 2, 0, ram=65f, shieldSeconds=1.05f, regenSeconds=3, move=1.12f),
     FOCUS("Focus", "Three concentrated barrels", 5, 3, 3, 0.784f, 1.08f, spread=.035f, extraPierce=1),

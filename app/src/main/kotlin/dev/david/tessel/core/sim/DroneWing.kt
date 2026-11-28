@@ -39,29 +39,35 @@ class DroneWing {
             }}
             val input=inputs[p];val manual=input.fire&&pl.stun[p]==0&&input.aimX*input.aimX+input.aimY*input.aimY>.01f
             val aim=atan2(pl.aimY[p],pl.aimX[p]);val cx=px+cos(aim)*reach*.8f;val cy=py+sin(aim)*reach*.8f
-            if(manual||pl.stun[p]>0)guardSlot[p]=-1 else if((w.tick+p)%6==0)selectGuard(w,p,s)
+            // Scan once per owner, not once per drone: every unit can attack.
+            // A manual aim prefers the aim cone, but never leaves the wing idle
+            // when a different attackable enemy is already inside command range.
+            var nearest=-1;var aimed=-1
+            var best=reach*reach;var bestAim=reach*reach
+            if(pl.stun[p]==0)for(j in 0 until e.count){
+                if(!eligible(w,j))continue
+                val dx=e.x[j]-px;val dy=e.y[j]-py;val ds=dx*dx+dy*dy
+                if(ds<best){best=ds;nearest=j}
+                val along=dx*pl.aimX[p]+dy*pl.aimY[p]
+                if(manual&&ds<bestAim&&along>0f&&along*along>=ds*.80f){bestAim=ds;aimed=j}
+            }
+            val attackTarget=if(aimed>=0)aimed else nearest
+            if(manual||pl.stun[p]>0||attackTarget>=0)guardSlot[p]=-1
+            else if((w.tick+p)%6==0)selectGuard(w,p,s)
             for(k in 0 until s.cap){val i=base+k;if(hp[i]<=0)continue
                 anyLiving=true;prevX[i]=x[i];prevY[i]=y[i];if(contact[i]>0)contact[i]--
                 val a=k*2f*PI.toFloat()/s.cap+w.tick*TICK_SECONDS*.85f
                 var tx=px+cos(a)*s.orbit;var ty=py+sin(a)*s.orbit
-                val active=(k+(w.tick/(4*TICK_HZ))*((s.cap+2)/3))%s.cap<(s.cap+2)/3
-                if(manual){tx=cx+cos(a)*24f;ty=cy+sin(a)*24f
-                    if((w.tick+k)%12==0){var best=reach*reach;var id=-1;var slot=-1
-                        for(j in 0 until e.count){if(!eligible(w,j))continue;val dx=e.x[j]-px;val dy=e.y[j]-py;val d=dx*dx+dy*dy
-                            val along=dx*pl.aimX[p]+dy*pl.aimY[p]
-                            if(d<best&&along>0f&&along*along>=d*.80f){best=d;id=e.id[j];slot=j}}
-                        target[i]=id;targetSlot[i]=slot
-                    }
-                    val j=targetSlot[i];if(j in 0 until e.count && e.id[j]==target[i] && eligible(w,j)){val dx=e.x[j]-px;val dy=e.y[j]-py;val d=dx*dx+dy*dy;val along=dx*pl.aimX[p]+dy*pl.aimY[p];if(d<=reach*reach&&along>0f&&along*along>=d*.80f){tx=e.x[j];ty=e.y[j]}}
+                if(attackTarget>=0){
+                    tx=e.x[attackTarget];ty=e.y[attackTarget]
+                    target[i]=e.id[attackTarget];targetSlot[i]=attackTarget
+                }else if(manual){
+                    tx=cx+cos(a)*24f;ty=cy+sin(a)*24f
+                    target[i]=-1;targetSlot[i]=-1
+                }else{
+                    target[i]=-1;targetSlot[i]=-1
+                    if(i==guardSlot[p]&&pl.stun[p]==0){tx=guardX[p];ty=guardY[p]}
                 }
-                else if(active&&pl.stun[p]==0){
-                    if((w.tick+k)%12==0){var best=reach*reach;var id=-1;var slot=-1
-                        for(j in 0 until e.count){if(!eligible(w,j))continue;val dx=e.x[j]-px;val dy=e.y[j]-py;val d=dx*dx+dy*dy;if(d<best){best=d;id=e.id[j];slot=j}}
-                        target[i]=id;targetSlot[i]=slot
-                    }
-                    val j=targetSlot[i];if(j in 0 until e.count && e.id[j]==target[i] && eligible(w,j)){val dx=e.x[j]-px;val dy=e.y[j]-py;if(dx*dx+dy*dy<=reach*reach){tx=e.x[j];ty=e.y[j]}}
-                }else target[i]=-1
-                if(!manual&&i==guardSlot[p]&&pl.stun[p]==0){tx=guardX[p];ty=guardY[p];target[i]=-1}
                 val ox=x[i]-px;val oy=y[i]-py;if(ox*ox+oy*oy>(reach+85f)*(reach+85f)){tx=px;ty=py;target[i]=-1}
                 var dx=tx.coerceIn(RADIUS,ARENA_W-RADIUS)-x[i];var dy=ty.coerceIn(RADIUS,ARENA_H-RADIUS)-y[i]
                 for(q in base until base+s.cap){if(q==i||hp[q]<=0)continue;val sx=x[i]-x[q];val sy=y[i]-y[q];val ds=sx*sx+sy*sy;if(ds in .01f..400f){dx+=sx*(400f-ds)/ds.coerceAtLeast(16f);dy+=sy*(400f-ds)/ds.coerceAtLeast(16f)}}
@@ -83,9 +89,8 @@ class DroneWing {
         return type!=Bestiary.CORE || (e.mode[j]!=2 && w.core.hazards.hidden==0)
     }
     private fun touches(w:World,j:Int,i:Int):Boolean{if(!eligible(w,j))return false;val e=w.enemies;val r=RADIUS+Bestiary.of(e.type[j]).radius;val dx=e.x[j]-x[i];val dy=e.y[j]-y[i];return dx*dx+dy*dy<r*r}
-    /** At most one idle drone breaks orbit toward a predicted incoming projectile.
-     * It must travel physically to the intercept point; no guaranteed shield.
-     * Manual aim still sends the entire formation. */
+    /** With no attackable target, one idle drone may intercept a predicted shot.
+     * No dedicated guard group; every drone is available when enemies are in range. */
     private fun selectGuard(w:World,p:Int,s:DroneSpec){
         guardSlot[p]=-1
         val h=w.hostile
@@ -113,8 +118,6 @@ class DroneWing {
         var nearest=Float.POSITIVE_INFINITY
         for(k in 0 until s.cap){
             val i=base+k;if(hp[i]<=0)continue
-            val attack=(k+(w.tick/(4*TICK_HZ))*((s.cap+2)/3))%s.cap<(s.cap+2)/3
-            if(attack)continue
             val dx=x[i]-gx;val dy=y[i]-gy;val dist=dx*dx+dy*dy
             if(dist<nearest){nearest=dist;guardSlot[p]=i}
         }
