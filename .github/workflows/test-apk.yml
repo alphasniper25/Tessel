@@ -1,7 +1,7 @@
-name: TESSEL Alpha.17.1 build 45
+name: TESSEL Alpha.17.2 build 46
 on:
   push:
-    branches: [test/alpha17-weapon-refinement]
+    branches: [test/alpha17-upgrade-map]
 permissions:
   contents: read
 jobs:
@@ -26,14 +26,14 @@ jobs:
           ./gradlew --no-daemon assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: TESSEL-alpha17.1-debug-intermediate-NOT-UPDATE-SIGNED
+          name: TESSEL-alpha17.2-debug-intermediate-NOT-UPDATE-SIGNED
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 7
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: TESSEL-alpha17.1-apk-regression
+          name: TESSEL-alpha17.2-apk-regression
           path: app/build/test-results/testDebugUnitTest/
           if-no-files-found: ignore
           retention-days: 7

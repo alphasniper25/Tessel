@@ -224,9 +224,18 @@ fun TesselApp(
             )
         }
 
-        Sheet(visible = mode == Mode.SHOP && !treeOpen && !devOpen, onDismiss = null) {
+        val useMap=settings.abilityTreeShop && (shop?:lastShop)?.ability!=null
+        if(mode==Mode.SHOP&&!treeOpen&&!devOpen&&useMap){
+            (shop?:lastShop)?.let{
+                dev.david.tessel.ui.screens.UpgradeWorkspace(it,settings.vibration,game::buy,game::heal,game::reroll,game::nextStage,
+                    game::pickPerk,game::setCardLocked,game::buySkill,if(sandbox)game::leaveRun else game::saveForLater,
+                    onCards={store.update{it.copy(abilityTreeShop=false)};game.menuSound()},
+                    onDev=if(it.devPreview&&settings.devUnlocked)({devOpen=true;game.menuSound()})else null)
+            }
+        }
+        Sheet(visible = mode == Mode.SHOP && !treeOpen && !devOpen && !useMap, onDismiss = null) {
             (shop ?: lastShop)?.let {
-                ShopPanel(it, settings.vibration, game::buy, game::heal, game::reroll, game::nextStage, game::pickPerk, game::setCardLocked, onTree={treeOpen=true;game.menuSound()}, onSave=if(sandbox)game::leaveRun else game::saveForLater, onDevOptions=if(it.devPreview&&settings.devUnlocked)({devOpen=true;game.menuSound()}) else null,abilityMode=settings.abilityTreeShop,onAbilityMode={v->store.update{it.copy(abilityTreeShop=v)}})
+                ShopPanel(it, settings.vibration, game::buy, game::heal, game::reroll, game::nextStage, game::pickPerk, game::setCardLocked, onTree={treeOpen=true;game.menuSound()}, onSave=if(sandbox)game::leaveRun else game::saveForLater, onDevOptions=if(it.devPreview&&settings.devUnlocked)({devOpen=true;game.menuSound()}) else null,abilityMode=false,onAbilityMode={v->store.update{it.copy(abilityTreeShop=v)}})
             }
         }
 
@@ -481,7 +490,8 @@ fun TesselApp(
     }
 
     val treeHandlesBack=treeOpen && lobbyState !is LobbyState.Reconnecting && !held && (mode==Mode.HOME||mode==Mode.SHOP||mode==Mode.PAUSED)
-    BackHandler(enabled = !arsenalVisible && !treeHandlesBack && (profileOpen || devOpen || treeOpen || settingsOpen || lobbyOpen || statsOpen || garageOpen || playOpen || mode != Mode.HOME)) {
+    val mapHandlesBack=mode==Mode.SHOP&&settings.abilityTreeShop&&(shop?:lastShop)?.ability!=null&&!devOpen&&!treeOpen&&!settingsOpen&&!held&&lobbyState !is LobbyState.Reconnecting
+    BackHandler(enabled = !arsenalVisible && !treeHandlesBack && !mapHandlesBack && (profileOpen || devOpen || treeOpen || settingsOpen || lobbyOpen || statsOpen || garageOpen || playOpen || mode != Mode.HOME)) {
         when {
             treeOpen -> treeOpen=false
             minutesOpen -> minutesOpen = false

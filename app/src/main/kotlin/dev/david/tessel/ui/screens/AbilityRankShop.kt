@@ -221,7 +221,7 @@ private fun UpgradeCanvas(shop:ShopView,map:UpgradeNetwork,camera:UpgradeMapCame
                 drawLine(tint.copy(alpha=.32f),hub,pos(b.side*65f,0f),1.dp.toPx())
                 drawLine(tint.copy(alpha=.32f),pos(b.side*65f,0f),joint,1.dp.toPx())
                 drawLine(tint.copy(alpha=.45f),joint,bus,1.dp.toPx())
-                drawLine(tint.copy(alpha=.40f),pos(b.side*UpgradeNetwork.BUS_X,b.lanes.first().labelY),pos(b.side*UpgradeNetwork.BUS_X,b.lanes.last().labelY),1.dp.toPx())
+                drawLine(tint.copy(alpha=.40f),pos(b.side*UpgradeNetwork.BUS_X,min(b.hubY,b.lanes.first().labelY)),pos(b.side*UpgradeNetwork.BUS_X,max(b.hubY,b.lanes.last().labelY)),1.dp.toPx())
                 drawCircle(tint,3.8f*scale,bus)
                 text(category(b.family,shop.frame).uppercase(),pos(b.side*(UpgradeNetwork.FIRST_X+220f),b.top+25f),28f*scale,tint)
                 for(lane in b.lanes){

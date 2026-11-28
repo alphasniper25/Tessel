@@ -49,7 +49,7 @@ private fun sectorTint(sector:SkillSector,dark:Boolean):Color {
  * names or effects. Ownership is the only source of discovery. */
 @Composable
 fun SkillTreeScreen(clearedStage:Int,mask:Long,coins:Int,canSpend:Boolean,
-    onSpend:(Int)->Unit,onBack:()->Unit,backLabel:String="Home",permanent:Boolean=false) {
+    onSpend:(Int)->Unit,onBack:()->Unit,backLabel:String="Home",permanent:Boolean=false,embedded:Boolean=false) {
     val c=Theme.colors
     fun cost(id:Int)=if(permanent)ResearchProgress.price(mask,id) else SkillGraph.price(mask,id)
     fun affordable(id:Int)=if(permanent)ResearchProgress.canBuy(mask,id,clearedStage,coins) else SkillGraph.canBuy(mask,id,clearedStage,coins)
@@ -76,8 +76,8 @@ fun SkillTreeScreen(clearedStage:Int,mask:Long,coins:Int,canSpend:Boolean,
     }
     LaunchedEffect(mask){if(selected>=0&&SkillGraph.visibility(mask,selected)==SkillVisibility.HIDDEN)selected=-1}
     BackHandler{if(selected>=0)selected=-1 else onBack()}
-    Column(Modifier.fillMaxSize().background(c.ground).windowInsetsPadding(WindowInsets.displayCutout).padding(horizontal=Space.x2)){
-        Row(Modifier.fillMaxWidth().height(48.dp),verticalAlignment=Alignment.CenterVertically){
+    Column(if(embedded)Modifier.fillMaxSize().background(c.ground) else Modifier.fillMaxSize().background(c.ground).windowInsetsPadding(WindowInsets.displayCutout).padding(horizontal=Space.x2)){
+        if(!embedded)Row(Modifier.fillMaxWidth().height(48.dp),verticalAlignment=Alignment.CenterVertically){
             BackButton(backLabel,onBack)
             Spacer(Modifier.weight(1f))
             Text("$count / ${SkillGraph.COUNT} unlocked",Type.subhead,c.ink)

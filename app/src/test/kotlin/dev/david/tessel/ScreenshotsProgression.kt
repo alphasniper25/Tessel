@@ -58,17 +58,22 @@ class ScreenshotsProgression{
                     if(home)SkillTreeScreen(23,SkillGraph.bit(0) or SkillGraph.bit(9),120,true,{}, {},permanent=true)
                     else{
                         val shop=remember(frame){sample(frame)}
-                        Sheet(true,null){ShopPanel(shop,false,{}, {}, {}, {},onTree={},abilityMode=tree,onAbilityMode={tree=it})}
+                        if(tree)UpgradeWorkspace(shop,false,{}, {}, {}, {},{}, {_,_->}, {}, {},onCards={tree=false})
+                        else Sheet(true,null){ShopPanel(shop,false,{}, {}, {}, {},onTree={},abilityMode=false,onAbilityMode={tree=it})}
                     }
                 }
             }
         }
-        capture("01-drone-ability-ranks")
-        compose.runOnIdle{frame=TankEvolution.RAMMER};capture("02-rammer-ability-ranks")
-        compose.runOnIdle{frame=TankEvolution.RANGER};capture("03-sniper-ability-ranks")
-        compose.runOnIdle{frame=TankEvolution.ANNIHILATOR};capture("04-cannon-ability-ranks")
+        capture("01-drone-upgrade-map")
+        compose.runOnIdle{frame=TankEvolution.RAMMER};capture("02-rammer-upgrade-map")
+        compose.runOnIdle{frame=TankEvolution.RANGER};capture("03-sniper-upgrade-map")
+        compose.runOnIdle{frame=TankEvolution.ANNIHILATOR};capture("04-cannon-upgrade-map")
         compose.onNodeWithText("Stats").performClick();capture("05-live-stats")
-        compose.onNodeWithText("Cards").performClick();capture("06-original-cards")
-        compose.runOnIdle{home=true};capture("07-permanent-skill-tree")
+        compose.onNodeWithText("Passives").performClick();capture("06-passives-original")
+        compose.onNodeWithText("Upgrades").performClick();capture("07-upgrade-map-fit")
+        compose.onNodeWithText(Upgrades.cardName(Upgrades.DAMAGE,TankEvolution.ANNIHILATOR)).performClick()
+        capture("08-upgrade-inspector")
+        compose.onNodeWithText("Cards").performClick();capture("09-original-cards")
+        compose.runOnIdle{home=true};capture("10-permanent-skill-tree")
     }
 }
