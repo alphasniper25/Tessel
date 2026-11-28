@@ -111,6 +111,8 @@ object Protocol {
             buf.put(pl.character[p].ordinal.toByte())
             buf.put(pl.evolution[p].ordinal.toByte())
             buf.put(pl.shieldCooldown[p].coerceIn(0,255).toByte())
+            buf.put(pl.techniqueRank(p).toByte());buf.put(pl.droneModes(p).toByte())
+            buf.putShort(pl.techniqueActive[p].coerceIn(0,6000).toShort());buf.putShort(pl.techniqueCooldown[p].coerceIn(0,6000).toShort())
             buf.putShort(pl.appearance[p].code().toShort())
             var flags = 0
             if (pl.hurt[p] > 0) flags = flags or 1
@@ -148,7 +150,7 @@ object Protocol {
         val wing=w.droneWing
         var droneCount=0;for(i in wing.hp.indices)if(wing.hp[i]>0)droneCount++
         buf.put(droneCount.toByte())
-        for(i in wing.hp.indices)if(wing.hp[i]>0){buf.put(i.toByte());buf.put(wing.hp[i].toByte());Wire.putPos(buf,wing.x[i]);Wire.putPos(buf,wing.y[i]);buf.put((wing.angle[i]*ANGLE_SCALE).toInt().coerceIn(-127,127).toByte())}
+        for(i in wing.hp.indices)if(wing.hp[i]>0){buf.put(i.toByte());buf.put(wing.hp[i].toByte());Wire.putPos(buf,wing.x[i]);Wire.putPos(buf,wing.y[i]);buf.put((wing.angle[i]*ANGLE_SCALE).toInt().coerceIn(-127,127).toByte());buf.put(wing.visualPulse[i].coerceIn(0,12).toByte())}
         val e = w.enemies
         buf.putShort(e.count.toShort())
         for (i in 0 until e.count) {
@@ -272,6 +274,8 @@ object Protocol {
             s.character[p] = dev.david.tessel.core.content.CharacterDef.fromId(buf.get().toInt())
             s.evolution[p]=TankEvolution.fromId(buf.get().toInt())
             s.shieldCooldown[p]=buf.get().toInt() and 255
+            s.techniqueRank[p]=(buf.get().toInt() and 255).coerceIn(0,3);s.droneModes[p]=(buf.get().toInt() and 7) or 1
+            s.techniqueActive[p]=(buf.short.toInt() and 65535).coerceAtMost(6000);s.techniqueCooldown[p]=(buf.short.toInt() and 65535).coerceAtMost(6000)
             val lookCode = buf.short.toInt() and 0xFFFF
             if (s.appearance[p].code() != lookCode) s.appearance[p] = dev.david.tessel.core.content.TankLook.fromCode(lookCode)
             val f = buf.get().toInt()
@@ -305,9 +309,9 @@ object Protocol {
             s.poisonTicks[p]=buf.get().toInt() and 255
         }
 
-        s.droneHp.fill(0)
+        s.droneHp.fill(0);s.dronePulse.fill(0)
         val dc=buf.get().toInt() and 255;require(dc<=s.droneHp.size)
-        repeat(dc){val i=buf.get().toInt() and 255;require(i in s.droneHp.indices && s.droneHp[i]==0);s.droneHp[i]=buf.get().toInt() and 255;require(s.droneHp[i] in 1..7);s.droneX[i]=Wire.getPos(buf);s.droneY[i]=Wire.getPos(buf);s.droneAngle[i]=buf.get()/ANGLE_SCALE}
+        repeat(dc){val i=buf.get().toInt() and 255;require(i in s.droneHp.indices && s.droneHp[i]==0);s.droneHp[i]=buf.get().toInt() and 255;require(s.droneHp[i] in 1..7);s.droneX[i]=Wire.getPos(buf);s.droneY[i]=Wire.getPos(buf);s.droneAngle[i]=buf.get()/ANGLE_SCALE;s.dronePulse[i]=(buf.get().toInt() and 255).coerceIn(0,12)}
         s.enemyCount = buf.short.toInt().coerceIn(0, MAX_ENEMIES)
         s.enemyIndex.clear()
         for (i in 0 until s.enemyCount) {

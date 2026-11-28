@@ -350,7 +350,7 @@ class ClientSession(val me: Int, private var players: Int, private val send: (By
             pl.hp[p] = top.hp[p]
             pl.maxHp[p] = top.maxHp[p]
             pl.character[p] = top.character[p]
-            pl.evolution[p]=top.evolution[p]; pl.shieldCooldown[p]=top.shieldCooldown[p];pl.poisonTicks[p]=top.poisonTicks[p];pl.stun[p]=top.stun[p]
+            pl.evolution[p]=top.evolution[p]; pl.shieldCooldown[p]=top.shieldCooldown[p];pl.techniqueActive[p]=top.techniqueActive[p];pl.techniqueCooldown[p]=top.techniqueCooldown[p];pl.poisonTicks[p]=top.poisonTicks[p];pl.stun[p]=top.stun[p]
             pl.appearance[p] = top.appearance[p]
             pl.remoteVisualRadius[p]=top.bulletRadius[p]
             // Legacy basic multishot uses the actual host volley in the renderer.
@@ -392,7 +392,7 @@ class ClientSession(val me: Int, private var players: Int, private val send: (By
         }
 
         val wing=v.droneWing
-        for(i in wing.hp.indices){wing.hp[i]=to.droneHp[i];if(wing.hp[i]<=0)continue;val x=if(from.droneHp[i]>0)from.droneX[i]+(to.droneX[i]-from.droneX[i])*t else to.droneX[i];val y=if(from.droneHp[i]>0)from.droneY[i]+(to.droneY[i]-from.droneY[i])*t else to.droneY[i];wing.x[i]=x;wing.y[i]=y;wing.prevX[i]=x;wing.prevY[i]=y;wing.angle[i]=to.droneAngle[i]}
+        for(i in wing.hp.indices){wing.hp[i]=to.droneHp[i];if(wing.hp[i]<=0)continue;val x=if(from.droneHp[i]>0)from.droneX[i]+(to.droneX[i]-from.droneX[i])*t else to.droneX[i];val y=if(from.droneHp[i]>0)from.droneY[i]+(to.droneY[i]-from.droneY[i])*t else to.droneY[i];wing.x[i]=x;wing.y[i]=y;wing.prevX[i]=x;wing.prevY[i]=y;wing.angle[i]=to.droneAngle[i];wing.visualPulse[i]=to.dronePulse[i]}
         val bullets = v.bullets
         bullets.clear()
         for (i in 0 until ghosts.count) {

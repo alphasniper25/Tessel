@@ -13,6 +13,8 @@ import dev.david.tessel.core.content.SkillBonus
 import dev.david.tessel.core.content.ExpansionProfile
 import dev.david.tessel.core.content.ExpansionEffect
 import dev.david.tessel.core.content.SignatureEffect
+import dev.david.tessel.core.content.Techniques
+import dev.david.tessel.core.content.TechniqueKind
 
 /** Ticks without a hit before Overclock kicks in. */
 const val OVERCLOCK_TICKS = 8 * TICK_HZ
@@ -87,6 +89,12 @@ class PlayerState {
     val perks = IntArray(MAX_PLAYERS)
     val startingSkillNodes=LongArray(MAX_PLAYERS)
     val expansionProfiles=Array(MAX_PLAYERS){ExpansionProfile.EMPTY}
+    val techniqueActive=IntArray(MAX_PLAYERS)
+    val techniqueCooldown=IntArray(MAX_PLAYERS)
+    val techniquePreview=BooleanArray(MAX_PLAYERS)
+    fun techniqueRank(p:Int)=if(techniquePreview[p])Techniques.MAX_RANK else expansionProfiles[p].techniqueRank(evolution[p])
+    fun droneModes(p:Int)=if(techniquePreview[p])Techniques.ALL_MODES else expansionProfiles[p].droneModes()
+    fun droneMode(p:Int,requested:Int)=Techniques.allowedMode(droneModes(p),requested)
     fun expansionFactor(p:Int,effect:ExpansionEffect)=expansionProfiles[p].factor(evolution[p],effect)
     fun signatureFactor(p:Int,effect:SignatureEffect)=expansionProfiles[p].signatureFactor(evolution[p],effect)
     private val graphMasks=LongArray(MAX_PLAYERS)
@@ -159,7 +167,7 @@ class PlayerState {
         val x=ramMoveX[p];val y=ramMoveY[p];val dot=x*dx+y*dy
         return ramMoving(p)&&dot>0f&&dot*dot>=.04f*(x*x+y*y)*(dx*dx+dy*dy)
     }
-    fun droneImpact(p:Int)=evolution[p].droneSpec?.let{damage(p)*it.impact*signatureFactor(p,SignatureEffect.DRONE_POWER)}?:0f
+    fun droneImpact(p:Int)=evolution[p].droneSpec?.let{damage(p)*it.impact*signatureFactor(p,SignatureEffect.DRONE_POWER)*(if(techniqueActive[p]>0&&techniqueRank(p)>0)1f+(10+5*techniqueRank(p))*.01f else 1f)}?:0f
     fun droneCommandRange(p:Int,extra:Float=0f):Float {
         val spec=evolution[p].droneSpec?:return 0f
         return (spec.reach*(1f+(Upgrades.delta(levels[p],UpgradeStat.RANGE)+extra)*.5f+skill(p,SkillBonus.RANGE)*.005f)).coerceAtMost(540f)
@@ -249,7 +257,7 @@ class PlayerState {
             levels[i].fill(0)
             missionMask[i] = 0
             perks[i] = 0
-            startingSkillNodes[i]=0L;expansionProfiles[i]=ExpansionProfile.EMPTY;setSkills(i,0L)
+            startingSkillNodes[i]=0L;expansionProfiles[i]=ExpansionProfile.EMPTY;techniqueActive[i]=0;techniqueCooldown[i]=0;techniquePreview[i]=false;setSkills(i,0L)
             windUsed[i] = false
             sinceHit[i] = OVERCLOCK_TICKS
             surge[i] = 0

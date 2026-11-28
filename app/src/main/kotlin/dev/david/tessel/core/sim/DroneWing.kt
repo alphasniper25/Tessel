@@ -36,7 +36,7 @@ class DroneWing {
             val bodyRadius=pl.droneRadius(p)
             for(k in 0 until s.cap)radius[base+k]=bodyRadius
             val spacing=(bodyRadius*2f+4f)*(bodyRadius*2f+4f)
-            val mode=inputs[p].specialMode.coerceIn(0,2)
+            val mode=pl.droneMode(p,inputs[p].specialMode)
             val reach=if(mode==2)min(pl.droneCommandRange(p),180f) else pl.droneCommandRange(p)
             if(count(p)<s.cap && nextSpawn[p]>0 && pl.stun[p]==0)nextSpawn[p]--
             if(nextSpawn[p]==0&&pl.stun[p]==0){for(k in 0 until s.cap){val i=base+k;if(hp[i]>0)continue

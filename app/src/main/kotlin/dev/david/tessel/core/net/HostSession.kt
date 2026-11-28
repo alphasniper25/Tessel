@@ -115,6 +115,7 @@ class HostSession(private val world: World, private val send: (player: Int, byte
                     Wire.UNLOCK_CARD -> world.shop.setLocked(world, player, arg, false)
                     Wire.BUY -> world.shop.buy(world, player, arg)
                     Wire.BUY_SKILL -> world.shop.buySkill(world,player,arg)
+                    Wire.ACTIVATE_TECHNIQUE -> {if(linked and (1 shl player)!=0)world.activateTechnique(player);false}
                     Wire.HEAL -> world.shop.heal(world, player)
                     Wire.REROLL -> world.shop.reroll(world, player)
                     Wire.READY -> { markReady(player); false }

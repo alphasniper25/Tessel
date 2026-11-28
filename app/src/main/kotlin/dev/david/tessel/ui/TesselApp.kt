@@ -94,6 +94,7 @@ fun TesselApp(
     val mode by game.mode.collectAsState()
     val battleFrame by game.battleFrame.collectAsState()
     val specialMode by game.specialMode.collectAsState()
+    val technique by game.technique.collectAsState()
     val role by game.role.collectAsState()
     val shop by game.shop.collectAsState()
     val sandbox by game.sandbox.collectAsState()
@@ -197,8 +198,19 @@ fun TesselApp(
 
         if(mode==Mode.PLAYING&&tutorialNow==null&&!held&&!duel){
             val mod=Modifier.align(Alignment.TopEnd).windowInsetsPadding(WindowInsets.displayCutout).padding(top=62.dp,end=12.dp)
-            if(battleFrame.laser)SecondaryButton(if(specialMode==1)"Auto aim: ON" else "Auto aim: OFF",{game.setSpecialMode(if(specialMode==1)0 else 1)},mod,tint=if(specialMode==1)c.accent else c.ink)
-            else if(battleFrame.drones)dev.david.tessel.ui.components.Segmented(listOf("Assault","Focus","Guard"),specialMode,game::setSpecialMode,mod.width(230.dp))
+            if(battleFrame.drones||technique.rank>0){
+                Column(mod.width(230.dp),horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(4.dp)){
+                    if(battleFrame.drones){
+                        val modes=(0..2).filter{technique.modes and (1 shl it)!=0}
+                        if(modes.size>1)dev.david.tessel.ui.components.Segmented(modes.map{listOf("Assault","Focus","Guard")[it]},modes.indexOf(specialMode).coerceAtLeast(0),{i->game.setSpecialMode(modes[i])})
+                        else Text("Assault",Type.footnote,c.ink2)
+                    }
+                    if(technique.rank>0){
+                        val name=dev.david.tessel.core.content.Techniques.of(battleFrame).name
+                        SecondaryButton(if(technique.active>0)"$name · ${technique.active}s" else if(technique.cooldown>0)"$name · ${technique.cooldown}s" else name,game::activateTechnique,Modifier.fillMaxWidth(),enabled=technique.cooldown==0&&technique.active==0,tint=c.accent)
+                    }
+                }
+            }
         }
         val waitingOnSomeone = lobbyState is LobbyState.Reconnecting || held
         Sheet(visible = mode == Mode.PAUSED && !breakDue && !settingsOpen && !waitingOnSomeone && !treeOpen, onDismiss = game::resume) {

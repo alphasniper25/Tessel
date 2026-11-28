@@ -100,7 +100,7 @@ class Shop {
             }
             val hpGain=(next.hullBonus-pl.evolution[p].hullBonus).coerceAtLeast(0)
             pl.maxHp[p]+=hpGain; if(pl.hp[p]>0) pl.hp[p]=min(pl.maxHp[p],pl.hp[p]+hpGain)
-            pl.evolution[p]=next; pl.shieldCooldown[p]=0; pl.lastEvolutionStage[p]=w.stage
+            pl.evolution[p]=next; pl.techniqueActive[p]=0; pl.shieldCooldown[p]=0; pl.lastEvolutionStage[p]=w.stage
             evolutions[p].fill(-1); offers[p].fill(-1)
             restock(w,p)
             return true

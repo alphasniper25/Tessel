@@ -458,6 +458,14 @@ class Renderer(private val density: Float, palette: Palette) {
         val x = view.screenX(lerp(pl.prevX[p], pl.x[p], blend))
         val y = view.screenY(lerp(pl.prevY[p], pl.y[p], blend))
         val hurt = pl.hurt[p] > 0
+        if(pl.techniqueActive[p]>0){
+            val r=Balance.PLAYER_RADIUS*view.scale
+            val pulse=pl.evolution[p].melee
+            line.color=if(pulse)palette.coin else palette.ink;line.alpha=if(pulse)(pl.techniqueActive[p]*140/60).coerceIn(0,140) else 125
+            line.strokeWidth=1.5f*density
+            val radius=if(pulse)r+(1f-pl.techniqueActive[p].coerceIn(0,60)/60f)*100f*view.scale else r+5f*density
+            canvas.drawCircle(x,y,radius,line);line.alpha=255
+        }
         tankArt.draw(canvas, x, y, Balance.PLAYER_RADIUS * view.scale, pl.aimX[p], pl.aimY[p], pl.character[p], pl.appearance[p],
             if (hurt) palette.danger else playerBody, if (hurt) palette.danger else playerFacet, palette.ground, hurt,
             if (pl.invuln[p] > 0 && !hurt) GRACE_ALPHA else 255, pl.evolution[p], pl.shieldCooldown[p],barrelCount=pl.volley(p),projectileRadius=pl.visualBulletRadius(p))

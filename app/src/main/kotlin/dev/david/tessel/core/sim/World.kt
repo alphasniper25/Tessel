@@ -166,6 +166,7 @@ class World(seed: Long = 1L) {
         val pl=players
         devHull(frame.hullBonus-pl.evolution[0].hullBonus)
         pl.evolution[0]=frame
+        pl.techniqueActive[0]=0
         pl.shieldCooldown[0]=0
         droneWing.clearOwner(0)
     }
@@ -292,6 +293,55 @@ class World(seed: Long = 1L) {
         director.startStage()
     }
 
+    /** The host alone validates licenses, activation and cooldown. No free PvP or practice boost. */
+    fun activateTechnique(p:Int):Boolean{
+        val pl=players
+        if(p !in 0 until playerCount||!pl.alive(p)||duel.on||practice||phase!=Phase.FIGHT||pl.stun[p]>0||pl.techniqueCooldown[p]>0||pl.techniqueActive[p]>0)return false
+        val rank=pl.techniqueRank(p);if(rank<=0)return false
+        val def=dev.david.tessel.core.content.Techniques.of(pl.evolution[p])
+        pl.techniqueCooldown[p]=def.recovery(rank)*TICK_HZ
+        pl.techniqueActive[p]=def.duration(rank)*TICK_HZ
+        events.add(Events.TECHNIQUE,p,pl.x[p],pl.y[p])
+        if(def.kind==dev.david.tessel.core.content.TechniqueKind.PULSE){
+            val e=enemies;val reach=85f+15f*rank
+            val hit=pl.ramDamage(p)*(.25f+.10f*rank)
+            val limit=e.count
+            for(j in 0 until limit){
+                if(e.hp[j]<=0f||core.docked(j))continue
+                val dx=e.x[j]-pl.x[p];val dy=e.y[j]-pl.y[p];val ds=dx*dx+dy*dy
+                if(ds>reach*reach)continue
+                val len=sqrt(ds).coerceAtLeast(.1f)
+                val boss=Bestiary.of(e.type[j]).boss
+                if(boss){
+                    // Normal boss invulnerability and shield checks remain in damageEnemy.
+                    damageEnemy(j,hit,0f,0f,p)
+                }else{
+                    damageEnemy(j,hit,dx/len,dy/len,p)
+                    e.kx[j]+=dx/len*(95f+20f*rank)/Bestiary.of(e.type[j]).mass
+                    e.ky[j]+=dy/len*(95f+20f*rank)/Bestiary.of(e.type[j]).mass
+                }
+            }
+        }
+        return true
+    }
+
+    /** Auto aim chooses the closest visible target; manual fire always wins.
+     * Joining phones use the same helper against their interpolated view. */
+    fun assistAim(p:Int,input:PlayerInput,reach:Float,replica:Boolean=false){
+        if(input.fire||p !in 0 until playerCount||!players.alive(p))return
+        val e=enemies;val px=players.x[p];val py=players.y[p]
+        var best=reach*reach;var target=-1
+        for(j in 0 until e.count){
+            if(e.hp[j]<=0f||core.docked(j))continue
+            val type=e.type[j]
+            if(type==Bestiary.CORE&&(e.mode[j]==2||core.hazards.hidden>0))continue
+            if(!replica&&Bestiary.of(type).boss&&(e.mode[j]==0||(type==Bestiary.GYRE&&e.mode[j]==1&&e.elite[j]!=Elite.TETHERED)))continue
+            val dx=e.x[j]-px;val dy=e.y[j]-py;val ds=dx*dx+dy*dy
+            if(ds<best&&ds>.001f){best=ds;target=j}
+        }
+        if(target>=0){val len=sqrt(best);input.aimX=(e.x[target]-px)/len;input.aimY=(e.y[target]-py)/len;input.fire=true}
+    }
+
     fun step(inputs: Array<PlayerInput>) {
         if (phase == Phase.SHOP || phase == Phase.OVER) return
         tick++
@@ -309,6 +359,9 @@ class World(seed: Long = 1L) {
         coins.remember()
 
         for (p in 0 until playerCount) if (players.present[p]) {
+            if(players.techniqueCooldown[p]>0)players.techniqueCooldown[p]--
+            if(players.techniqueActive[p]>0)players.techniqueActive[p]--
+            if(!players.alive(p))players.techniqueActive[p]=0
             updatePlayer(p, inputs[p])
             if(players.shieldCooldown[p] > 0) players.shieldCooldown[p]--
             if(players.poisonTicks[p] > 0 && players.alive(p)) {
@@ -400,6 +453,7 @@ class World(seed: Long = 1L) {
             cp.skillNodes[p]=pl.skillMask(p)
             cp.startingSkillNodes[p]=pl.startingSkillNodes[p]
             cp.expansionProfiles[p]=pl.expansionProfiles[p]
+            cp.techniqueCooldown[p]=pl.techniqueCooldown[p]
             cp.character[p] = pl.character[p]
             cp.evolution[p] = pl.evolution[p]
             cp.lastEvolutionStage[p] = pl.lastEvolutionStage[p]
@@ -436,6 +490,7 @@ class World(seed: Long = 1L) {
             pl.setSkills(p,cp.skillNodes[p] or SkillGraph.fromLegacy(cp.perks[p]))
             pl.startingSkillNodes[p]=cp.startingSkillNodes[p]
             pl.expansionProfiles[p]=cp.expansionProfiles[p]
+            pl.techniqueCooldown[p]=cp.techniqueCooldown[p];pl.techniqueActive[p]=0
             pl.character[p] = cp.character[p]
             pl.evolution[p] = cp.evolution[p]
             pl.lastEvolutionStage[p] = cp.lastEvolutionStage[p]
@@ -781,6 +836,7 @@ class World(seed: Long = 1L) {
             if(dx*dx+dy*dy>=travel*travel*.0225f){pl.ramMoveX[p]=dx;pl.ramMoveY[p]=dy}
         }
 
+        if(!remote[p]&&!stunned&&pl.techniqueActive[p]>0&&dev.david.tessel.core.content.Techniques.of(pl.evolution[p]).kind==dev.david.tessel.core.content.TechniqueKind.AUTO_AIM)assistAim(p,input,pl.range(p))
         val ax=input.aimX; val ay=input.aimY; val firing=input.fire
         val aimLen = sqrt(ax*ax+ay*ay)
         val aiming = aimLen > 0.0001f
@@ -1460,6 +1516,7 @@ class World(seed: Long = 1L) {
         droneWing.clear()
         hostile.clear()
         phase = Phase.SHOP
+        players.techniqueActive.fill(0)
         if (!practice && !duel.on) for (p in 0 until playerCount) if (players.present[p]) {
             val bonus = dev.david.tessel.core.content.StageRewards.coins(stage, players.earned[p] - stageEarned[p], players.kills[p] - stageKills[p], difficulty)
             players.coins[p] += bonus

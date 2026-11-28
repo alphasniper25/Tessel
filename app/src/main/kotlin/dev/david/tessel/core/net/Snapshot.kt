@@ -11,6 +11,7 @@ import dev.david.tessel.core.sim.SHOP_SLOTS
 /** One decoded host snapshot, as the client keeps it. Reused, never reallocated. */
 class Snapshot {
     val droneHp=IntArray(dev.david.tessel.core.sim.DroneWing.CAPACITY)
+    val dronePulse=IntArray(droneHp.size)
     val droneX=FloatArray(droneHp.size);val droneY=FloatArray(droneHp.size);val droneAngle=FloatArray(droneHp.size)
     var tick = 0
     var stage = 1
@@ -79,6 +80,10 @@ class Snapshot {
     val maxHp = IntArray(MAX_PLAYERS)
     val evolution = Array(MAX_PLAYERS) { dev.david.tessel.core.content.TankEvolution.BASIC }
     val shieldCooldown = IntArray(MAX_PLAYERS)
+    val techniqueRank=IntArray(MAX_PLAYERS)
+    val techniqueActive=IntArray(MAX_PLAYERS)
+    val techniqueCooldown=IntArray(MAX_PLAYERS)
+    val droneModes=IntArray(MAX_PLAYERS){1}
     val character = Array(MAX_PLAYERS) { dev.david.tessel.core.content.CharacterDef.BALANCED }
     val appearance = Array(MAX_PLAYERS) { dev.david.tessel.core.content.TankLook() }
     val hurt = BooleanArray(MAX_PLAYERS)
