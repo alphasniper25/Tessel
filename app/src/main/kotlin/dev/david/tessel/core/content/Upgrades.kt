@@ -95,7 +95,7 @@ object Upgrades {
     fun availableAt(id: Int, stage: Int) = id in 0 until count && stage>=firstStage(id)
     fun offered(id: Int, frame: TankEvolution): Boolean {
         if(id !in 0 until count)return false
-        if(id==CRITICAL_CHANCE||id==CRITICAL_DAMAGE)return frame.precisionCrit
+        if(id==CRITICAL_CHANCE||id==CRITICAL_DAMAGE)return !frame.melee
         if(id==CANNON_CYCLE||id==CANNON_PAYLOAD)return frame.heavyCannon
         if(id==MULTISHOT || id==VELOCITY) return false
         if(id==SHIELD_RECHARGE) return frame.melee
@@ -108,13 +108,13 @@ object Upgrades {
     // The rank ID, price and ownership stay the same when the weapon changes.
     fun cardName(id:Int,frame:TankEvolution):String=when{
         frame.drones->when(id){
-            DAMAGE->"Drone Damage"; FIRE_RATE->"Drone Replacement"; RANGE->"Drone Command Range"
-            PIERCE->"Drone Penetration";CALIBER->"Drone Size"
-            CORE_BREAKER->"Drone Core Breaker"; RESERVE_POWER->"Reserve Drone Damage"
+            DAMAGE->"Damage"; FIRE_RATE->"Reload"; RANGE->"Range"
+            PIERCE->"Penetration";CALIBER->"Caliber"
+            CORE_BREAKER->"Core Breaker"; RESERVE_POWER->"Reserve Power"
             else->defs[id].name
         }
         frame.melee->when(id){DAMAGE->"Ram Impact";RESERVE_POWER->"Reserve Impact";RAM_DAMAGE->"Impact Force";else->defs[id].name}
-        else->defs[id].name
+        else->if(id==PIERCE)"Penetration" else defs[id].name
     }
     fun cardBlurb(id:Int,levels:Int,frame:TankEvolution):String{
         val n=levels.coerceAtLeast(1)

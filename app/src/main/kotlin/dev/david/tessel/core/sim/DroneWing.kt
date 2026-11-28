@@ -100,7 +100,7 @@ class DroneWing {
                     for(k in 0 until hits){
                         val j=hitSlots[k];if(!eligible(w,j))continue
                         val dx=e.x[j]-x[i];val dy=e.y[j]-y[i];val len=sqrt(dx*dx+dy*dy).coerceAtLeast(.1f)
-                        w.damageEnemy(j,damage,dx/len,dy/len,p)
+                        w.damageEnemy(j,damage,dx/len,dy/len,p,drone=true)
                     }
                     pl.fired[p]++;hp[i]--;contact[i]=(s.contact*TICK_HZ).toInt()
                     x[i]=(x[i]-hx/dist*24f).coerceIn(bodyRadius,ARENA_W-bodyRadius);y[i]=(y[i]-hy/dist*24f).coerceIn(bodyRadius,ARENA_H-bodyRadius)

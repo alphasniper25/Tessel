@@ -140,7 +140,7 @@ fun DevScreen(
                 verticalArrangement = Arrangement.spacedBy(Space.x6),
             ) {
                 Group("Shop presentation",footer="Same purchase engine and offers. Switch either layout without restarting the trial."){
-                    ToggleRow("Upgrade map",settings.abilityTreeShop,{v->onChange{it.copy(abilityTreeShop=v)}},modifier=Modifier.testTag("dev-shop-layout"),detail=if(settings.abilityTreeShop)"Connected upgrade map" else "Original three-card shop")
+                    ToggleRow("Upgrade Tree",settings.abilityTreeShop,{v->onChange{it.copy(abilityTreeShop=v)}},modifier=Modifier.testTag("dev-shop-layout"),detail=if(settings.abilityTreeShop)"Connected Upgrade Tree" else "Original three-card shop")
                 }
                 if(liveShop?.devPreview==true){
                     Group("Live shop state",footer="Updates the currently open test shop, without restarting it."){

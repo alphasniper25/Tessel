@@ -136,8 +136,8 @@ class PlayerState {
     fun moveSpeed(p: Int) = scaled(p, UpgradeStat.SPEED, Balance.PLAYER_SPEED) * character[p].speedScale * evolution[p].move * (1f + Upgrades.delta(levels[p], UpgradeStat.SPEED_BONUS)) * skillFactor(p,SkillBonus.SPEED) * if (has(p, Perks.QUICK_FEET)) 1.15f else 1f
     fun ramDamage(p: Int) = (character[p].ramBase + Upgrades.delta(levels[p], UpgradeStat.RAM) + evolution[p].ram * (1f + Upgrades.delta(levels[p], UpgradeStat.DAMAGE) + .075f * Upgrades.delta(levels[p], UpgradeStat.RAM))) * skillFactor(p,SkillBonus.DAMAGE)
     val regenProgress=IntArray(MAX_PLAYERS)
-    fun criticalChance(p:Int)=if(evolution[p].precisionCrit)(.12f+Upgrades.delta(levels[p],UpgradeStat.CRIT_CHANCE)).coerceAtMost(.35f) else 0f
-    fun criticalMultiplier(p:Int)=if(evolution[p].precisionCrit)1.75f+Upgrades.delta(levels[p],UpgradeStat.CRIT_POWER) else 1f
+    fun criticalChance(p:Int)=if(evolution[p].melee)0f else ((if(evolution[p].precisionCrit).12f else .05f)+Upgrades.delta(levels[p],UpgradeStat.CRIT_CHANCE)).coerceAtMost(.35f)
+    fun criticalMultiplier(p:Int)=if(evolution[p].melee)1f else (if(evolution[p].precisionCrit)1.75f else 1.5f)+Upgrades.delta(levels[p],UpgradeStat.CRIT_POWER)
     fun regenSeconds(p:Int)=regenAt(p,Upgrades.delta(levels[p],UpgradeStat.REGEN).toInt())
     private fun regenAt(p:Int,level:Int):Int {
         val a=character[p].regenSeconds; val b=evolution[p].regenSeconds

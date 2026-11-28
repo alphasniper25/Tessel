@@ -15,10 +15,10 @@ class FrameCardBalanceTest {
             val boosted=when{frame.drones->p.droneImpact(0);frame.melee->p.ramDamage(0);else->p.damage(0)}
             assertEquals(frame.label,base*1.3f,boosted,.001f)
             if(frame.drones){
-                assertEquals("Drone Damage",Upgrades.cardName(Upgrades.DAMAGE,frame))
+                assertEquals("Damage",Upgrades.cardName(Upgrades.DAMAGE,frame))
                 assertFalse(Upgrades.cardBlurb(Upgrades.DAMAGE,2,frame).contains("bullet"))
                 assertTrue(Upgrades.offered(Upgrades.PIERCE,frame));assertTrue(Upgrades.offered(Upgrades.CALIBER,frame))
-                assertEquals("Drone Penetration",Upgrades.cardName(Upgrades.PIERCE,frame))
+                assertEquals("Penetration",Upgrades.cardName(Upgrades.PIERCE,frame))
                 p.levels[0][Upgrades.PIERCE]=2;p.levels[0][Upgrades.CALIBER]=2
                 assertEquals(3,p.droneTargets(0));assertEquals(DroneWing.RADIUS*1.3f,p.droneRadius(0),.001f)
                 p.levels[0][Upgrades.DRONE_POWER]=2
@@ -97,7 +97,7 @@ class FrameCardBalanceTest {
         val slot=(0 until TankEvolution.REWARD_SLOTS).first{TankEvolution.fromReward(w.shop.rewardOffer(0,it))==TankEvolution.OVERSEER}
         assertTrue(w.shop.pickPerk(w,0,slot))
         assertEquals(4,w.players.levels[0][Upgrades.DAMAGE]);assertEquals(80,w.players.upgradeSpent[0][Upgrades.DAMAGE])
-        assertEquals("Drone Damage",Upgrades.cardName(Upgrades.DAMAGE,w.players.evolution[0]))
+        assertEquals("Damage",Upgrades.cardName(Upgrades.DAMAGE,w.players.evolution[0]))
         assertEquals(2,w.players.levels[0][Upgrades.PIERCE]);assertEquals(60,w.players.upgradeSpent[0][Upgrades.PIERCE])
         assertEquals(3,w.players.levels[0][Upgrades.CALIBER]);assertEquals(35,w.players.upgradeSpent[0][Upgrades.CALIBER])
         assertEquals(3,w.players.droneTargets(0))

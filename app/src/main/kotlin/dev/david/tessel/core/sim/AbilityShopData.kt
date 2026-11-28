@@ -39,8 +39,8 @@ class AbilityShopData(
                 put(TankMetric.FIRE_RATE,p.fireRate(seat));put(TankMetric.RELOAD,1f/p.fireRate(seat))
                 put(TankMetric.RANGE,p.range(seat));put(TankMetric.SIZE,p.bulletRadius(seat)*2f)
                 put(TankMetric.PIERCE,p.pierce(seat).toFloat());put(TankMetric.PROJECTILE_SPEED,p.bulletSpeed(seat))
-                if(f.precisionCrit){put(TankMetric.CRIT_CHANCE,p.criticalChance(seat)*100f);put(TankMetric.CRIT_POWER,p.criticalMultiplier(seat))}
             }
+            if(!f.melee){put(TankMetric.CRIT_CHANCE,p.criticalChance(seat)*100f);put(TankMetric.CRIT_POWER,p.criticalMultiplier(seat))}
             if(!f.melee&&p.ramDamage(seat)>0f)put(TankMetric.RETALIATION,p.ramDamage(seat))
             return a
         }

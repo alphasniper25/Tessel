@@ -102,7 +102,7 @@ fun ShopPanel(
         }
 
         if(onAbilityMode!=null){
-            dev.david.tessel.ui.components.Segmented(listOf("Cards","Upgrade map","Stats"),if(showStats)2 else if(abilityMode)1 else 0,{i->showStats=i==2;if(i<2)onAbilityMode(i==1)})
+            dev.david.tessel.ui.components.Segmented(listOf("Cards","Upgrade Tree","Stats"),if(showStats)2 else if(abilityMode)1 else 0,{i->showStats=i==2;if(i<2)onAbilityMode(i==1)})
             Spacer(Modifier.height(6.dp))
         }
         val body=Modifier.weight(1f,fill=rankMode).fillMaxWidth()

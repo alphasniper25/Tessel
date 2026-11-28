@@ -88,6 +88,7 @@ enum class Phase {
 
 class World(seed: Long = 1L) {
     val rng = Rng(seed)
+    private val critRng = Rng(seed xor 0x43524954L)
     val events = Events()
     val players = PlayerState()
     val bullets = BulletPool(MAX_BULLETS)
@@ -260,6 +261,7 @@ class World(seed: Long = 1L) {
 
     fun reset(players: Int = 1, seed: Long = rng.nextLong(), difficulty: Difficulty = this.difficulty) {
         rng.seed(seed)
+        critRng.seed(seed xor 0x43524954L)
         practice = false
         this.difficulty = difficulty
         tick = 0
@@ -1049,7 +1051,7 @@ class World(seed: Long = 1L) {
         damageEnemy(j,b.damage[bullet],b.vx[bullet]/speed,b.vy[bullet]/speed,b.owner[bullet],projectile=true)
     }
 
-    internal fun damageEnemy(j: Int, damage: Float, ux: Float, uy: Float, owner: Int,projectile:Boolean=false) {
+    internal fun damageEnemy(j: Int, damage: Float, ux: Float, uy: Float, owner: Int,projectile:Boolean=false,drone:Boolean=false) {
         val e = enemies
         val def = Bestiary.of(e.type[j])
         // A boss cannot be hurt while it walks in, or while the Gyre takes its place, until it starts attacking.
@@ -1059,8 +1061,8 @@ class World(seed: Long = 1L) {
         if (core.docked(j)) return
         val shielded = e.type[j] == Bestiary.APIARY && brains.escorts > 0
         val armored = e.elite[j] == Elite.ARMORED
-        val chance=if(projectile&&owner in 0 until playerCount)players.criticalChance(owner) else 0f
-        val crit=if(chance>0f&&rng.nextFloat()<chance)players.criticalMultiplier(owner) else 1f
+        val chance=if((projectile||drone)&&owner in 0 until playerCount)players.criticalChance(owner) else 0f
+        val crit=if(chance>0f&&critRng.nextFloat()<chance)players.criticalMultiplier(owner) else 1f
         val raw = damage * crit * (if (shielded) SHIELDED_DAMAGE else 1f) * (if (armored) Elite.ARMOR else 1f)
         val dealt=if(e.type[j]==Bestiary.CORE) core.hazards.absorb(raw) else raw
         if(dealt<=0f)return

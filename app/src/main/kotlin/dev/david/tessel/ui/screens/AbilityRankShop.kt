@@ -164,17 +164,6 @@ fun TankShopStats(shop:ShopView,modifier:Modifier=Modifier){
     }
 }
 @Composable
-private fun OfferChip(offer:ShopOffer,selected:Boolean,onClick:()->Unit,modifier:Modifier=Modifier){
-    val c=Theme.colors;val tint=rarityColor(offer.rarity,c.dark)
-    Column(modifier.height(47.dp).clip(RoundedCornerShape(8.dp)).background(c.raised)
-        .border(if(selected)2.dp else 1.dp,if(offer.empty)c.line else tint,RoundedCornerShape(8.dp))
-        .clickable(enabled=!offer.empty,onClick=onClick).padding(horizontal=7.dp,vertical=4.dp)){
-        FitText(if(offer.empty)"Sold / empty" else offer.name,14f,c.ink,Modifier.weight(1f).fillMaxWidth(),true)
-        FitText(if(offer.empty)"—" else "${offer.rarity.label} +${offer.levels} · ${offer.price} coins${if(offer.locked)" · Locked" else ""}",
-            12f,if(offer.empty)c.ink3 else if(offer.affordable)tint else c.ink2,Modifier.weight(1f).fillMaxWidth())
-    }
-}
-@Composable
 private fun UpgradeCanvas(shop:ShopView,map:UpgradeNetwork,camera:UpgradeMapCamera,selected:Int,onCamera:(UpgradeMapCamera)->Unit,onInspect:(Int)->Unit,modifier:Modifier=Modifier){
     val c=Theme.colors;val data=shop.ability?:return
     val art=remember{TankArt()}
@@ -192,7 +181,7 @@ private fun UpgradeCanvas(shop:ShopView,map:UpgradeNetwork,camera:UpgradeMapCame
             SmallButton("+",{zoom(1.33f)},Modifier.width(42.dp))
             SmallButton("Fit",{moveCamera(UpgradeMapCamera())},Modifier.width(48.dp))
             FitText("${(camera.zoom*100).roundToInt()}% · ${shop.frame.label}",12f,c.ink2,Modifier.weight(1f))
-            FitText("${offers.size}/3 offers",12f,c.accent,Modifier.width(78.dp))
+            FitText("${offers.values.count{it.affordable}} affordable · ${offers.size}/3 offers",12f,c.accent,Modifier.width(146.dp))
         }
         Canvas(Modifier.weight(1f).fillMaxWidth().onSizeChanged{viewport=it}.testTag("upgrade-map")
             .semantics{contentDescription="Upgrade map for ${shop.frame.label}. ${map.nodes.size} ranks. Drag and pinch to zoom."
@@ -207,38 +196,21 @@ private fun UpgradeCanvas(shop:ShopView,map:UpgradeNetwork,camera:UpgradeMapCame
             }
             val r=UpgradeNetwork.NODE_RADIUS*scale
             val hub=pos(0f,0f)
-            // Category bands and orthogonal spines, behind all independent chains.
+            // No category boxes or rectangular buses. Loose, weighted radial
+            // sectors with straight links and a small shared category junction.
             for(b in map.branches){
                 val tint=familyColor(b.family,c.dark)
-                val outer=map.width*.5f-12f
-                val x0=if(b.side<0)-outer else 87f
-                val x1=if(b.side<0)-87f else outer
-                val tl=pos(x0,b.top);val br=pos(x1,b.bottom)
-                drawRoundRect(tint.copy(alpha=.045f),tl,Size(br.x-tl.x,br.y-tl.y),androidx.compose.ui.geometry.CornerRadius(10f*scale))
-                drawRoundRect(tint.copy(alpha=.16f),tl,Size(br.x-tl.x,br.y-tl.y),androidx.compose.ui.geometry.CornerRadius(10f*scale),style=Stroke(.8.dp.toPx()))
-                val bus=pos(b.side*UpgradeNetwork.BUS_X,b.hubY)
-                val joint=pos(b.side*65f,b.hubY)
-                drawLine(tint.copy(alpha=.32f),hub,pos(b.side*65f,0f),1.dp.toPx())
-                drawLine(tint.copy(alpha=.32f),pos(b.side*65f,0f),joint,1.dp.toPx())
-                drawLine(tint.copy(alpha=.45f),joint,bus,1.dp.toPx())
-                drawLine(tint.copy(alpha=.40f),pos(b.side*UpgradeNetwork.BUS_X,min(b.hubY,b.lanes.first().labelY)),pos(b.side*UpgradeNetwork.BUS_X,max(b.hubY,b.lanes.last().labelY)),1.dp.toPx())
-                drawCircle(tint,3.8f*scale,bus)
-                text(category(b.family,shop.frame).uppercase(),pos(b.side*(UpgradeNetwork.FIRST_X+220f),b.top+25f),28f*scale,tint)
+                val joint=pos(b.x,b.y)
+                drawLine(tint.copy(alpha=.54f),hub,joint,1.3.dp.toPx())
+                drawCircle(tint,3.8f*scale,joint)
                 for(lane in b.lanes){
                     val id=lane.id;val owned=data.ranks[id];val cap=data.caps[id];val offer=offers[id]
                     val ready=offer?.affordable==true&&!shop.selfReady&&shop.perkOffers.isEmpty()
                     val offeredTint=offer?.let{rarityColor(it.rarity,c.dark)}?:tint
                     val first=lane.nodes.first()
-                    val from=pos(b.side*UpgradeNetwork.BUS_X,lane.labelY)
-                    val to=pos(first.x,first.y)
-                    drawLine(tint.copy(alpha=if(owned>0||ready).74f else .25f),from,to,if(owned>0||ready)1.6.dp.toPx() else .8.dp.toPx())
-                    // The lane label is opaque, so its connecting line never crosses text.
-                    val label=Upgrades.cardName(id,shop.frame)
-                    val labelPos=pos(lane.labelX,lane.labelY)
-                    val labelSize=min(19f,160f/(label.length.coerceAtLeast(1)*.54f))*scale
-                    val labelW=174f*scale;val labelH=38f*scale
-                    drawRoundRect(c.surface, labelPos-Offset(labelW/2f,labelH/2f),Size(labelW,labelH),androidx.compose.ui.geometry.CornerRadius(5f*scale))
-                    text(label,labelPos,labelSize,if(ready)offeredTint else if(id==selected)c.ink else tint.copy(alpha=.93f))
+                    val active=owned>0||offer!=null||id==selected
+                    drawLine((if(offer!=null)offeredTint else tint).copy(alpha=if(active).80f else .30f),
+                        joint,pos(first.x,first.y),if(active)1.5.dp.toPx() else .8.dp.toPx())
                     for((a,z) in lane.nodes.zipWithNext()){
                         val active=z.rank<=owned || (offer!=null&&z.rank in (owned+1)..(owned+offer.levels))
                         drawLine((if(z.rank>owned&&active)offeredTint else tint).copy(alpha=if(active).75f else .24f),pos(a.x,a.y),pos(z.x,z.y),if(active)1.6.dp.toPx() else .8.dp.toPx())
@@ -252,14 +224,26 @@ private fun UpgradeCanvas(shop:ShopView,map:UpgradeNetwork,camera:UpgradeMapCame
                         if(offered&&ready){drawCircle(col.copy(alpha=.13f),r*1.48f,at);drawCircle(col.copy(alpha=.24f),r*1.22f,at)}
                         drawCircle(if(own)tint.copy(alpha=.88f) else if(offered)col.copy(alpha=if(ready).28f else .10f) else c.ground,r,at)
                         drawCircle(col.copy(alpha=when{own||offered&&ready->1f;offered->.75f;n.rank>cap->.16f;else->.43f}),r,at,style=Stroke(if(id==selected||offered)1.6.dp.toPx() else .8.dp.toPx()))
-                        if(r>=3.dp.toPx())text(glyph(id),at,r*1.12f,if(own)c.ground else col.copy(alpha=if(offered).98f else if(n.rank>cap).22f else .62f))
+                        if(r>=2.6.dp.toPx())text(glyph(id),at,r*1.22f,if(own)c.ground else col.copy(alpha=if(offered).98f else if(n.rank>cap).22f else .62f))
                         if(offered&&offer?.locked==true)drawCircle(c.coin,max(1.5.dp.toPx(),r*.19f),at+Offset(r*.75f,-r*.75f))
                     }
                 }
             }
-            val hr=max(12.dp.toPx(),47f*scale)
+            // Category labels stay inside the clear inner ring. Outlines
+            // prevent the connecting strokes from crossing lettering.
+            for(b in map.branches){
+                val at=pos(b.labelX,b.labelY)
+                val title=category(b.family,shop.frame).uppercase()
+                val sz=max(8.dp.toPx(),12f*scale)
+                paint.textSize=sz;paint.color=c.surface.toArgb()
+                paint.style=Paint.Style.STROKE;paint.strokeWidth=2.8.dp.toPx()
+                drawContext.canvas.nativeCanvas.drawText(title,at.x,at.y+sz*.34f,paint)
+                paint.style=Paint.Style.FILL
+                text(title,at,sz,familyColor(b.family,c.dark))
+            }
+            val hr=max(11.dp.toPx(),28f*scale)
             drawCircle(c.ground,hr,hub);drawCircle(c.accent,hr,hub,style=Stroke(1.6.dp.toPx()))
-            art.draw(drawContext.canvas.nativeCanvas,hub.x,hub.y,hr*.42f,.8f,-.6f,shop.character,shop.look,c.ink.toArgb(),c.accentFacet.toArgb(),c.ground.toArgb(),evolution=shop.frame)
+            art.draw(drawContext.canvas.nativeCanvas,hub.x,hub.y,hr*.42f,.8f,-.6f,shop.character,shop.look,c.ink.toArgb(),c.accentFacet.toArgb(),c.ground.toArgb(),evolution=shop.frame,projectileRadius=data.metrics[TankMetric.SIZE.ordinal].takeIf{it.isFinite()}?.div(2f)?:TankWeaponGeometry.baseRadius(shop.frame))
         }
         Row(Modifier.fillMaxWidth().padding(horizontal=7.dp,vertical=3.dp),horizontalArrangement=Arrangement.SpaceBetween){
             FitText("${data.ranks.sum()} ranks owned · ${map.nodes.size} shown",11f,c.ink2)
@@ -290,6 +274,14 @@ private fun UpgradeInspector(shop:ShopView,id:Int,onClose:()->Unit,onBuy:(Int)->
                 SmallButton("×",onClose,Modifier.width(40.dp))
             }
             FitText("Rank $owned → ${owned+(offer?.levels?:0)} / $cap",15f,c.ink,Modifier.fillMaxWidth(),true)
+            Canvas(Modifier.fillMaxWidth().height(12.dp)){
+                val n=cap.coerceAtLeast(1);val gap=2.dp.toPx();val step=min((size.width-gap)/n,13.dp.toPx())
+                val rr=min(step*.35f,size.height*.37f)
+                for(i in 0 until n){val at=Offset(step*(i+.5f),center.y);val own=i<owned;val active=i in owned until owned+(offer?.levels?:0)
+                    drawCircle(if(own)tint else if(active)tint.copy(alpha=.22f) else c.track,rr,at)
+                    drawCircle(if(active)tint else c.ink3.copy(alpha=.50f),rr,at,style=Stroke(.8.dp.toPx()))
+                }
+            }
             FitText(Upgrades.cardBlurb(id,offer?.levels?.coerceAtLeast(1)?:1,shop.frame),12f,c.ink2,Modifier.fillMaxWidth().height(if(compact)29.dp else 38.dp),maxLines=3)
             if(offer!=null){
                 FitText(if(canBuy)"Ready to buy · ${offer.price} coins" else if(offer.maxed)"Rank capped" else if(shop.selfReady)"Waiting for team" else "Requires ${offer.price} coins",12f,if(canBuy)c.accent else c.ink2,Modifier.fillMaxWidth())
@@ -329,20 +321,10 @@ fun AbilityRankShop(shop:ShopView,onBuy:(Int)->Unit,onLock:(Int,Boolean)->Unit){
     var selected by rememberSaveable(shop.frame){mutableIntStateOf(-1)}
     var camera by remember(shop.frame,ids){mutableStateOf(UpgradeMapCamera())}
     LaunchedEffect(map.ids){if(selected !in map.ids)selected=-1}
-    fun choose(id:Int,focus:Boolean=false){
-        selected=id
-        if(focus){
-            val lane=map.lanes.firstOrNull{it.id==id}?:return
-            val n=lane.nodes.getOrNull(data.ranks[id].coerceAtMost(lane.nodes.lastIndex))?:return
-            camera=UpgradeMapCamera(2.6f,n.x,n.y)
-        }
-    }
+    fun choose(id:Int){selected=id}
     BackHandler(enabled=selected>=0){selected=-1}
     Column(Modifier.fillMaxSize().testTag("upgrade-network"),verticalArrangement=Arrangement.spacedBy(5.dp)){
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
-            for(offer in shop.offers)OfferChip(offer,selected==offer.upgradeId,{choose(offer.upgradeId,true)},Modifier.weight(1f))
-        }
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()){
+        BoxWithConstraints(Modifier.fillMaxSize()){
             val inspect=selected in map.ids
             if(inspect&&maxWidth>=maxHeight*1.35f){
                 Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
@@ -407,10 +389,10 @@ fun UpgradeWorkspace(shop:ShopView,vibrate:Boolean,onBuy:(Int)->Unit,onHeal:()->
             }
             if(wide)Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
                 Row(Modifier.weight(1f),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp),content=summary)
-                Segmented(listOf("Upgrades","Passives","Stats"),tab,{tab=it;feedback()},Modifier.weight(1.2f))
+                Segmented(listOf("Upgrade Tree","Passives","Stats"),tab,{tab=it;feedback()},Modifier.weight(1.2f))
             }else Column(verticalArrangement=Arrangement.spacedBy(4.dp)){
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp),content=summary)
-                Segmented(listOf("Upgrades","Passives","Stats"),tab,{tab=it;feedback()})
+                Segmented(listOf("Upgrade Tree","Passives","Stats"),tab,{tab=it;feedback()})
             }
         }
         Box(Modifier.weight(1f).fillMaxWidth()){

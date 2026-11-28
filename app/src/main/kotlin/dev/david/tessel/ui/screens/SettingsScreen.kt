@@ -190,7 +190,7 @@ fun SettingsScreen(
                 }
 
                 Group("Shop",footer="Same three offers, prices, perks and ranks. Switch the presentation at any time."){
-                    ToggleRow("Upgrade map",settings.abilityTreeShop,{v->onChange{it.copy(abilityTreeShop=v)}})
+                    ToggleRow("Upgrade Tree",settings.abilityTreeShop,{v->onChange{it.copy(abilityTreeShop=v)}})
                 }
                 Updates(updater, onVersionTap = null)
                 if(dev.david.tessel.BuildConfig.DEBUG){

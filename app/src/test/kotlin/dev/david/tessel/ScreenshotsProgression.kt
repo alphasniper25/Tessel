@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -49,7 +50,7 @@ class ScreenshotsProgression{
         return ShopView(w.stage,p.coins[0],p.hp[0],p.maxHp[0],offers,s.healPrice(w,0),s.healsLeft(0),s.canHeal(w,0),s.rerollPrice(w,0),s.canReroll(w,0),frame=frame,ability=s.abilityData(w,0))
     }
     @Test fun progressionViews(){
-        var frame by mutableStateOf(TankEvolution.OVERLORD)
+        var frame by mutableStateOf(TankEvolution.BASIC)
         var tree by mutableStateOf(true)
         var home by mutableStateOf(false)
         compose.setContent{
@@ -64,14 +65,22 @@ class ScreenshotsProgression{
                 }
             }
         }
-        capture("01-drone-upgrade-map")
+        capture("00-basic-upgrade-tree")
+        compose.runOnIdle{frame=TankEvolution.OVERLORD};capture("01-drone-upgrade-tree")
         compose.runOnIdle{frame=TankEvolution.RAMMER};capture("02-rammer-upgrade-map")
         compose.runOnIdle{frame=TankEvolution.RANGER};capture("03-sniper-upgrade-map")
         compose.runOnIdle{frame=TankEvolution.ANNIHILATOR};capture("04-cannon-upgrade-map")
         compose.onNodeWithText("Stats").performClick();capture("05-live-stats")
         compose.onNodeWithText("Passives").performClick();capture("06-passives-original")
-        compose.onNodeWithText("Upgrades").performClick();capture("07-upgrade-map-fit")
-        compose.onNodeWithText(Upgrades.cardName(Upgrades.DAMAGE,TankEvolution.ANNIHILATOR)).performClick()
+        compose.onNodeWithText("Upgrade Tree").performClick();capture("07-upgrade-map-fit")
+        val fixture=sample(TankEvolution.ANNIHILATOR)
+        val graph=UpgradeNetwork.create(fixture.frame,fixture.ability!!.caps,fixture.offers.map{it.upgradeId}.toSet())
+        val target=graph.lanes.first{it.id==Upgrades.DAMAGE}.nodes[fixture.ability.ranks[Upgrades.DAMAGE]]
+        compose.onNodeWithTag("upgrade-map").performTouchInput{
+            val cam=UpgradeMapCamera()
+            click(Offset(cam.sx(target.x,width.toFloat(),height.toFloat(),graph),cam.sy(target.y,width.toFloat(),height.toFloat(),graph)))
+        }
+        compose.onNodeWithTag("upgrade-inspector").assertExists()
         capture("08-upgrade-inspector")
         compose.onNodeWithText("Cards").performClick();capture("09-original-cards")
         compose.runOnIdle{home=true};capture("10-permanent-skill-tree")
