@@ -52,7 +52,6 @@ class ScreenshotsProgression{
     @Test fun progressionViews(){
         var frame by mutableStateOf(TankEvolution.BASIC)
         var stage by mutableStateOf(1)
-        var tree by mutableStateOf(true)
         var home by mutableStateOf(false)
         compose.setContent{
             TesselTheme{
@@ -60,8 +59,7 @@ class ScreenshotsProgression{
                     if(home)SkillTreeScreen(23,SkillGraph.bit(0) or SkillGraph.bit(9),120,true,{}, {},permanent=true)
                     else{
                         val shop=remember(frame,stage){sample(frame,stage)}
-                        if(tree)UpgradeWorkspace(shop,false,{}, {}, {}, {},{}, {_,_->}, {}, {},onCards={tree=false})
-                        else Sheet(true,null){ShopPanel(shop,false,{}, {}, {}, {},onTree={},abilityMode=false,onAbilityMode={tree=it})}
+                        UpgradeWorkspace(shop,false,{}, {}, {}, {},{}, {_,_->}, {}, {})
                     }
                 }
             }
@@ -83,7 +81,9 @@ class ScreenshotsProgression{
         }
         compose.onNodeWithTag("upgrade-inspector").assertExists()
         capture("08-upgrade-inspector")
-        compose.onNodeWithText("Cards").performClick();capture("09-original-cards")
+        compose.onNodeWithText("×").performClick()
+        compose.onNodeWithText("+").performClick();compose.onNodeWithText("+").performClick()
+        compose.onNodeWithTag("upgrade-overview").assertExists();capture("09-zoom-overview")
         compose.runOnIdle{home=true};capture("10-permanent-skill-tree")
     }
 }

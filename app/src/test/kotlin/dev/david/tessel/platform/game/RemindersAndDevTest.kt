@@ -141,18 +141,16 @@ class RemindersAndDevTest {
         settle()
     }
 
-    @Test fun developerShopPresentationUsesSharedPreference(){
+    @Test fun oldShopPreferenceCannotReopenClassicCards(){
         launch(seen=true)
         store.update{it.copy(devUnlocked=true,abilityTreeShop=false)}
-        openSettings()
-        compose.onNodeWithText("Developer Options").performScrollTo().performClick()
         settle()
-        compose.onNodeWithTag("dev-shop-layout").performScrollTo().performClick()
-        settle()
-        assertTrue(store.settings.value.abilityTreeShop)
-        compose.onNodeWithTag("dev-shop-layout").performClick()
-        settle()
-        assertFalse(store.settings.value.abilityTreeShop)
+        game.startDevShop(Difficulty.NORMAL,dev.david.tessel.core.dev.DevScenario(reward=dev.david.tessel.core.dev.DevReward.NONE))
+        waitForMode(Mode.SHOP);settle()
+        compose.onNodeWithTag("upgrade-workspace").assertExists()
+        compose.onNodeWithText("Cards").assertDoesNotExist()
+        compose.onNodeWithText("Passives").assertExists()
+        compose.onNodeWithText("Stats").assertExists()
     }
     @Test fun developerModeUsesVisibleToggleWithoutPin(){
         launch(seen=true)

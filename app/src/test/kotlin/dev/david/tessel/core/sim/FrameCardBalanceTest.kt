@@ -11,6 +11,7 @@ class FrameCardBalanceTest {
             val p=PlayerState().apply{reset(1);evolution[0]=frame}
             val base=when{frame.drones->p.droneImpact(0);frame.melee->p.ramDamage(0);else->p.damage(0)}
             assertTrue(frame.label,Upgrades.offered(Upgrades.DAMAGE,frame))
+            assertEquals(frame.label,frame.melee,Upgrades.offered(Upgrades.RAM_DAMAGE,frame))
             p.levels[0][Upgrades.DAMAGE]=2
             val boosted=when{frame.drones->p.droneImpact(0);frame.melee->p.ramDamage(0);else->p.damage(0)}
             assertEquals(frame.label,base*1.3f,boosted,.001f)

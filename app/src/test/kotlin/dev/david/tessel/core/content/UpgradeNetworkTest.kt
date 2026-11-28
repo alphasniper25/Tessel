@@ -33,6 +33,9 @@ class UpgradeNetworkTest{
         val a=UpgradeNetwork.create(f,caps,setOf(Upgrades.DAMAGE,Upgrades.PIERCE))
         val b=UpgradeNetwork.create(f,caps,setOf(Upgrades.CALIBER,Upgrades.REGEN))
         assertEquals(a.nodes,b.nodes)
+        val late=IntArray(Upgrades.count){if(Upgrades.offered(it,f))Upgrades.runCap(it) else -1}
+        assertEquals(a.nodes,UpgradeNetwork.create(f,late).nodes)
+        assertEquals(a.nodes,UpgradeNetwork.create(f,IntArray(Upgrades.count){-1}).nodes)
         assertTrue(Upgrades.PIERCE in a.ids&&Upgrades.CALIBER in a.ids)
         assertFalse(Upgrades.SHIELD_RECHARGE in a.ids)
         val ram=UpgradeNetwork.create(TankEvolution.RAMMER,caps)
@@ -49,6 +52,32 @@ class UpgradeNetworkTest{
             }
             assertEquals(map.branches.size,map.branches.map{it.family}.toSet().size)
         }
+    }
+    @Test fun everyFrameCatalogRemainsStableEvenWhenAllOffersAreSoldOrLocked(){
+        for(f in TankEvolution.entries){
+            val empty=IntArray(Upgrades.count){-1}
+            val graph=UpgradeNetwork.create(f)
+            assertEquals(graph.nodes,UpgradeNetwork.create(f,empty).nodes)
+            for(id in 0 until Upgrades.count){
+                val caps=empty.copyOf().also{it[id]=Upgrades.runCap(id)}
+                assertEquals(f.label,graph.nodes,UpgradeNetwork.create(f,caps,setOf(id)).nodes)
+            }
+            assertEquals(f.melee,Upgrades.RAM_DAMAGE in graph.ids)
+        }
+    }
+    @Test fun zoomedCameraPreservesScaleAcrossInspectorResizeAndOverviewMapping(){
+        val map=UpgradeNetwork.create(TankEvolution.BASIC)
+        val before=UpgradeMapCamera(3f,0f,0f)
+        val after=before.resized(900f,300f,540f,300f,map)
+        assertEquals(before.scale(900f,300f,map),after.scale(540f,300f,map),.001f)
+        val node=map.nodes.last()
+        val fit=UpgradeMapCamera()
+        val x=fit.sx(node.x,180f,120f,map);val y=fit.sy(node.y,180f,120f,map)
+        assertEquals(node.x,fit.worldX(x,180f,120f,map),.001f)
+        assertEquals(node.y,fit.worldY(y,180f,120f,map),.001f)
+        val cam=UpgradeMapCamera(6f).centerOn(node.x,node.y,540f,300f,map)
+        assertTrue(cam.sx(node.x,540f,300f,map) in 0f..540f)
+        assertTrue(cam.sy(node.y,540f,300f,map) in 0f..300f)
     }
     @Test fun cameraFitAndHitMatchAfterResize(){
         val f=TankEvolution.BASIC
