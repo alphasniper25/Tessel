@@ -96,7 +96,7 @@ data class Settings(
     val menuSounds: Boolean = true,
     val fpsLimit:FpsLimit=FpsLimit.SIXTY,
     val effectsQuality:EffectsQuality=EffectsQuality.MEDIUM,
-    val abilityTreeShop:Boolean=false,
+    val abilityTreeShop:Boolean=true, // Legacy preference retained; live shop always uses the map.
 )
 
 /** Settings in one small preferences file. Writes happen off the main thread. */
@@ -158,7 +158,7 @@ class SettingsStore(context: Context) {
         menuSounds = prefs.getBoolean("menu_sounds",true),
         fpsLimit=enumOr(prefs.getString("fps_limit",null),FpsLimit.SIXTY),
         effectsQuality=enumOr(prefs.getString("effects_quality",null),EffectsQuality.MEDIUM),
-        abilityTreeShop=prefs.getBoolean("ability_tree_shop",false),
+        abilityTreeShop=true, // Old installs cannot reopen the retired card shop.
         showStats = prefs.getBoolean(KEY_STATS, debuggable),
         showLink = prefs.getBoolean(KEY_LINK, true),
         breakEvery = prefs.getInt(KEY_BREAK, 0).coerceIn(0, MAX_BREAK_MINUTES),

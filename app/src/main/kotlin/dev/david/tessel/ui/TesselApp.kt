@@ -63,7 +63,7 @@ import dev.david.tessel.ui.screens.PausePanel
 import dev.david.tessel.ui.screens.PlayPanel
 import dev.david.tessel.ui.screens.RunOverCard
 import dev.david.tessel.ui.screens.SettingsScreen
-import dev.david.tessel.ui.screens.ShopPanel
+import dev.david.tessel.ui.screens.rememberUpgradeMapSession
 import dev.david.tessel.ui.screens.StatsScreen
 import dev.david.tessel.ui.screens.TutorialCard
 import kotlinx.coroutines.delay
@@ -128,6 +128,8 @@ fun TesselApp(
     }
     // Kept after the game clears them, so a closing panel still has something to show.
     var lastShop by remember { mutableStateOf<ShopView?>(null) }
+    val upgradeSession=rememberUpgradeMapSession()
+    LaunchedEffect(mode){if(mode==Mode.HOME||mode==Mode.OVER)upgradeSession.clear()}
     var lastSummary by remember { mutableStateOf<RunSummary?>(null) }
 
     LaunchedEffect(settings) { game.applySettings(settings) }
@@ -224,18 +226,12 @@ fun TesselApp(
             )
         }
 
-        val useMap=settings.abilityTreeShop && (shop?:lastShop)?.ability!=null
-        if(mode==Mode.SHOP&&!treeOpen&&!devOpen&&useMap){
+        // Classic ShopPanel retained for reference; no legacy setting can reopen it.
+        if(mode==Mode.SHOP&&!treeOpen&&!devOpen){
             (shop?:lastShop)?.let{
                 dev.david.tessel.ui.screens.UpgradeWorkspace(it,settings.vibration,game::buy,game::heal,game::reroll,game::nextStage,
                     game::pickPerk,game::setCardLocked,game::buySkill,if(sandbox)game::leaveRun else game::saveForLater,
-                    onCards={store.update{it.copy(abilityTreeShop=false)};game.menuSound()},
-                    onDev=if(it.devPreview&&settings.devUnlocked)({devOpen=true;game.menuSound()})else null)
-            }
-        }
-        Sheet(visible = mode == Mode.SHOP && !treeOpen && !devOpen && !useMap, onDismiss = null) {
-            (shop ?: lastShop)?.let {
-                ShopPanel(it, settings.vibration, game::buy, game::heal, game::reroll, game::nextStage, game::pickPerk, game::setCardLocked, onTree={treeOpen=true;game.menuSound()}, onSave=if(sandbox)game::leaveRun else game::saveForLater, onDevOptions=if(it.devPreview&&settings.devUnlocked)({devOpen=true;game.menuSound()}) else null,abilityMode=false,onAbilityMode={v->store.update{it.copy(abilityTreeShop=v)}})
+                    onDev=if(it.devPreview&&settings.devUnlocked)({devOpen=true;game.menuSound()})else null,session=upgradeSession)
             }
         }
 
@@ -490,7 +486,7 @@ fun TesselApp(
     }
 
     val treeHandlesBack=treeOpen && lobbyState !is LobbyState.Reconnecting && !held && (mode==Mode.HOME||mode==Mode.SHOP||mode==Mode.PAUSED)
-    val mapHandlesBack=mode==Mode.SHOP&&settings.abilityTreeShop&&(shop?:lastShop)?.ability!=null&&!devOpen&&!treeOpen&&!settingsOpen&&!held&&lobbyState !is LobbyState.Reconnecting
+    val mapHandlesBack=mode==Mode.SHOP&&(shop?:lastShop)!=null&&!devOpen&&!treeOpen&&!settingsOpen&&!held&&lobbyState !is LobbyState.Reconnecting
     BackHandler(enabled = !arsenalVisible && !treeHandlesBack && !mapHandlesBack && (profileOpen || devOpen || treeOpen || settingsOpen || lobbyOpen || statsOpen || garageOpen || playOpen || mode != Mode.HOME)) {
         when {
             treeOpen -> treeOpen=false
