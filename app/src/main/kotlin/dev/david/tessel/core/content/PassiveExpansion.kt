@@ -10,8 +10,9 @@ enum class SpecializationFamily(val title:String){
     CANNON("Heavy cannon"), DRONE("Drone command"), MELEE("Impact")
 }
 enum class ExpansionEffect(val title:String){
-    POWER("Weapon power"), TEMPO("Weapon efficiency"), MOBILITY("Movement"), REPAIR("Repair rate")
+    POWER("Weapon power"), TEMPO("Weapon efficiency"), MOBILITY("Movement"), REPAIR("Repair rate"), SIGNATURE("Signature tuning")
 }
+enum class SignatureEffect(val label:String){ RANGE("Projectile range"), CALIBER("Shell diameter"), CRITICAL("Critical multiplier"), DRONE_RADIUS("Drone diameter"), DRONE_POWER("Drone impact"), RAM_POWER("Ram impact"), FIRING("Firing rate") }
 data class ExpansionSector(val id:Int,val title:String,val parent:Int?,val frame:TankEvolution?=null)
 data class ExpansionNode(val id:String,val sector:Int,val path:String,val effect:ExpansionEffect,val price:Int,val name:String){
     val depth get()=path.length
@@ -35,6 +36,21 @@ object PassiveExpansion{
     }
     fun familyId(frame:TankEvolution)=1+family(frame).ordinal
     fun frameId(frame:TankEvolution)=FRAME_BASE+frame.ordinal
+    fun signature(family:SpecializationFamily)=when(family){
+        SpecializationFamily.DRONE->SignatureEffect.DRONE_RADIUS
+        SpecializationFamily.MELEE->SignatureEffect.RAM_POWER
+        SpecializationFamily.CANNON->SignatureEffect.CALIBER
+        SpecializationFamily.PRECISION->SignatureEffect.CRITICAL
+        SpecializationFamily.RAPID->SignatureEffect.FIRING
+        else->SignatureEffect.RANGE
+    }
+    fun signature(frame:TankEvolution)=when(frame){
+        TankEvolution.DREADNOUGHT->SignatureEffect.DRONE_POWER
+        TankEvolution.PRISM->SignatureEffect.RANGE
+        TankEvolution.TEMPEST->SignatureEffect.FIRING
+        else->signature(family(frame))
+    }
+    fun signatureForSector(id:Int):SignatureEffect?=sectors.getOrNull(id)?.let{it.frame?.let(::signature)?:SpecializationFamily.entries.getOrNull(id-1)?.let(::signature)}
     val sectors:List<ExpansionSector> by lazy{
         buildList{
             add(ExpansionSector(UNIVERSAL,"Core expansion",null))
@@ -65,6 +81,7 @@ object PassiveExpansion{
             }
             ExpansionEffect.MOBILITY->"Vector drive"
             ExpansionEffect.REPAIR->"Repair matrix"
+            ExpansionEffect.SIGNATURE->(sector.frame?.label?.plus(" ")?:"")+ (signatureForSector(sector.id)?.label?:"Signature tuning")
         }
     }
     fun node(id:String):ExpansionNode?{
@@ -78,7 +95,8 @@ object PassiveExpansion{
         // Rotate the effect mix across siblings. Each generated child is useful
         // for its family; no reload bonus for a Rammer or bullet-only bonus for a drone.
         val parentHash=hash(if(path.isEmpty())id else id.dropLast(1))
-        val effect=ExpansionEffect.entries[(parentHash%ExpansionEffect.entries.size+(path.lastOrNull()?.let{it-'0'}?:0))%ExpansionEffect.entries.size]
+        val kinds=if(sector==UNIVERSAL)ExpansionEffect.entries.size-1 else ExpansionEffect.entries.size
+        val effect=ExpansionEffect.entries[(parentHash%kinds+(path.lastOrNull()?.let{it-'0'}?:0))%kinds]
         val price=if(path.isEmpty())when{sector==UNIVERSAL->1;sector<FRAME_BASE->2;else->3} else (1+path.length/3).coerceAtMost(12)
         return ExpansionNode(id,sector,path,effect,price,if(path.isEmpty())spec.title+" gateway" else title(effect,spec))
     }
@@ -107,8 +125,8 @@ object PassiveExpansion{
         return owned.asSequence().filter{it.startsWith("$sector:")}.flatMap{children(it).asSequence()}
             .filter{it.id !in owned}.sortedWith(compareBy<ExpansionNode>{it.depth}.thenBy{it.id}).toList()
     }
-    fun percent(count:Int,sector:Int):Float{
-        val ceiling=when{sector==UNIVERSAL->.06f;sector<FRAME_BASE->.08f;else->.10f}
+    fun percent(count:Int,sector:Int,effect:ExpansionEffect=ExpansionEffect.POWER):Float{
+        val ceiling=if(effect==ExpansionEffect.SIGNATURE)when{sector==UNIVERSAL->0f;sector<FRAME_BASE->.04f;else->.06f} else when{sector==UNIVERSAL->.06f;sector<FRAME_BASE->.08f;else->.10f}
         val n=count.coerceIn(0,MAX_COUNT).toFloat()
         return ceiling*n/(n+8f)
     }
@@ -121,11 +139,22 @@ class ExpansionProfile private constructor(private val counts:List<Int>){
         val frame=TankEvolution.entries[i]
         FloatArray(ExpansionEffect.entries.size){k->
             1f+listOf(PassiveExpansion.UNIVERSAL,PassiveExpansion.familyId(frame),PassiveExpansion.frameId(frame)).sumOf{sector->
-                PassiveExpansion.percent(counts[sector*ExpansionEffect.entries.size+k],sector).toDouble()
+                PassiveExpansion.percent(counts[sector*ExpansionEffect.entries.size+k],sector,ExpansionEffect.entries[k]).toDouble()
             }.toFloat()
         }
     }
+    private val signatures=Array(TankEvolution.entries.size){i->
+        val frame=TankEvolution.entries[i]
+        val family=PassiveExpansion.familyId(frame);val exact=PassiveExpansion.frameId(frame)
+        val f=PassiveExpansion.percent(count(family,ExpansionEffect.SIGNATURE),family,ExpansionEffect.SIGNATURE)
+        val e=PassiveExpansion.percent(count(exact,ExpansionEffect.SIGNATURE),exact,ExpansionEffect.SIGNATURE)
+        FloatArray(SignatureEffect.entries.size){k->
+            1f+(if(PassiveExpansion.signature(PassiveExpansion.family(frame)).ordinal==k)f else 0f)+
+                (if(PassiveExpansion.signature(frame).ordinal==k)e else 0f)
+        }
+    }
     fun factor(frame:TankEvolution,effect:ExpansionEffect)=factors[frame.ordinal][effect.ordinal]
+    fun signatureFactor(frame:TankEvolution,effect:SignatureEffect)=signatures[frame.ordinal][effect.ordinal]
     fun count(sector:Int,effect:ExpansionEffect)=counts[sector*ExpansionEffect.entries.size+effect.ordinal]
     fun isEmpty()=counts.all{it==0}
     override fun equals(other:Any?)=other is ExpansionProfile&&counts==other.counts
@@ -142,7 +171,7 @@ class ExpansionProfile private constructor(private val counts:List<Int>){
         }
         fun read(buf:ByteBuffer):ExpansionProfile{
             val counts=List(BYTES){(buf.get().toInt() and 255).also{require(it<=PassiveExpansion.MAX_COUNT)}}
-            require(counts.sum()<=PassiveExpansion.MAX_OWNED)
+            require(counts.sum()<=PassiveExpansion.MAX_OWNED&&counts[ExpansionEffect.SIGNATURE.ordinal]==0)
             // Bound remote profiles and require gateways for every child sector.
             fun unlocked(s:Int)=(0 until ExpansionEffect.entries.size).any{counts[s*ExpansionEffect.entries.size+it]>0}
             for(sector in PassiveExpansion.sectors)if(unlocked(sector.id))require(sector.parent?.let(::unlocked)?:true)

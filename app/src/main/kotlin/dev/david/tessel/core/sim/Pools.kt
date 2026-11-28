@@ -12,6 +12,7 @@ import dev.david.tessel.core.content.SkillGraph
 import dev.david.tessel.core.content.SkillBonus
 import dev.david.tessel.core.content.ExpansionProfile
 import dev.david.tessel.core.content.ExpansionEffect
+import dev.david.tessel.core.content.SignatureEffect
 
 /** Ticks without a hit before Overclock kicks in. */
 const val OVERCLOCK_TICKS = 8 * TICK_HZ
@@ -87,6 +88,7 @@ class PlayerState {
     val startingSkillNodes=LongArray(MAX_PLAYERS)
     val expansionProfiles=Array(MAX_PLAYERS){ExpansionProfile.EMPTY}
     fun expansionFactor(p:Int,effect:ExpansionEffect)=expansionProfiles[p].factor(evolution[p],effect)
+    fun signatureFactor(p:Int,effect:SignatureEffect)=expansionProfiles[p].signatureFactor(evolution[p],effect)
     private val graphMasks=LongArray(MAX_PLAYERS)
     private val graphBonuses=Array(MAX_PLAYERS){IntArray(SkillBonus.entries.size)}
     fun skillMask(p:Int)=graphMasks[p]
@@ -131,20 +133,20 @@ class PlayerState {
         if (has(p, Perks.OVERCLOCK) && sinceHit[p] >= OVERCLOCK_TICKS) r *= 1.3f
         if (has(p, Perks.HEAVY_ROUNDS)) r *= 0.85f
         if (surge[p] > 0) r *= Elite.SURGE_FIRE
-        return r * evolution[p].rate * skillFactor(p,SkillBonus.FIRE_RATE) * expansionFactor(p,ExpansionEffect.TEMPO)
+        return r * evolution[p].rate * skillFactor(p,SkillBonus.FIRE_RATE) * expansionFactor(p,ExpansionEffect.TEMPO) * signatureFactor(p,SignatureEffect.FIRING)
     }
     fun volley(p: Int) = if (evolution[p] == TankEvolution.BASIC) 1 + Upgrades.delta(levels[p], UpgradeStat.VOLLEY).toInt() else evolution[p].barrels
     fun bulletSpeed(p: Int) = scaled(p, UpgradeStat.VELOCITY, Balance.BULLET_SPEED) * evolution[p].velocity
     fun pierce(p: Int) = evolution[p].extraPierce + Upgrades.delta(levels[p], UpgradeStat.PIERCE).toInt() + if (has(p, Perks.HEAVY_ROUNDS)) 1 else 0
-    fun range(p: Int) = scaled(p, UpgradeStat.RANGE, Balance.BULLET_RANGE) * evolution[p].reach * skillFactor(p,SkillBonus.RANGE)
+    fun range(p: Int) = scaled(p, UpgradeStat.RANGE, Balance.BULLET_RANGE) * evolution[p].reach * skillFactor(p,SkillBonus.RANGE) * signatureFactor(p,SignatureEffect.RANGE)
     fun moveSpeed(p: Int) = scaled(p, UpgradeStat.SPEED, Balance.PLAYER_SPEED) * character[p].speedScale * evolution[p].move * (1f + Upgrades.delta(levels[p], UpgradeStat.SPEED_BONUS)) * skillFactor(p,SkillBonus.SPEED) * expansionFactor(p,ExpansionEffect.MOBILITY) * if (has(p, Perks.QUICK_FEET)) 1.15f else 1f
-    fun ramDamage(p: Int) = if(!evolution[p].melee)0f else (character[p].ramBase + Upgrades.delta(levels[p], UpgradeStat.RAM) + evolution[p].ram * (1f + Upgrades.delta(levels[p], UpgradeStat.DAMAGE) + .075f * Upgrades.delta(levels[p], UpgradeStat.RAM))) * skillFactor(p,SkillBonus.DAMAGE) * expansionFactor(p,ExpansionEffect.POWER)
+    fun ramDamage(p: Int) = if(!evolution[p].melee)0f else (character[p].ramBase + Upgrades.delta(levels[p], UpgradeStat.RAM) + evolution[p].ram * (1f + Upgrades.delta(levels[p], UpgradeStat.DAMAGE) + .075f * Upgrades.delta(levels[p], UpgradeStat.RAM))) * skillFactor(p,SkillBonus.DAMAGE) * expansionFactor(p,ExpansionEffect.POWER) * signatureFactor(p,SignatureEffect.RAM_POWER)
     val regenProgress=IntArray(MAX_PLAYERS)
     fun criticalChance(p:Int)=if(evolution[p].melee)0f else ((if(evolution[p].precisionCrit).12f else .05f)+Upgrades.delta(levels[p],UpgradeStat.CRIT_CHANCE)).coerceAtMost(.35f)
-    fun criticalMultiplier(p:Int)=if(evolution[p].melee)1f else (if(evolution[p].precisionCrit)1.75f else 1.5f)+Upgrades.delta(levels[p],UpgradeStat.CRIT_POWER)
+    fun criticalMultiplier(p:Int)=if(evolution[p].melee)1f else ((if(evolution[p].precisionCrit)1.75f else 1.5f)+Upgrades.delta(levels[p],UpgradeStat.CRIT_POWER))*signatureFactor(p,SignatureEffect.CRITICAL)
     fun regenSeconds(p:Int)=regenAt(p,Upgrades.delta(levels[p],UpgradeStat.REGEN).toInt())
     /** Actual interval, allowing a small permanent repair bonus even below a full second. */
-    fun regenIntervalTicks(p:Int)=(regenSeconds(p)*TICK_HZ/expansionFactor(p,ExpansionEffect.REPAIR)).toInt().coerceAtLeast(if(evolution[p].melee)4*TICK_HZ else 6*TICK_HZ)
+    fun regenIntervalTicks(p:Int)=(regenSeconds(p)*TICK_HZ/expansionFactor(p,ExpansionEffect.REPAIR)).toInt().coerceAtLeast(if(evolution[p].melee)3*TICK_HZ else 5*TICK_HZ)
     private fun regenAt(p:Int,level:Int):Int {
         val a=character[p].regenSeconds; val b=evolution[p].regenSeconds
         val base=minOf(if(a==0)20 else a,if(b==0)20 else b)
@@ -157,7 +159,7 @@ class PlayerState {
         val x=ramMoveX[p];val y=ramMoveY[p];val dot=x*dx+y*dy
         return ramMoving(p)&&dot>0f&&dot*dot>=.04f*(x*x+y*y)*(dx*dx+dy*dy)
     }
-    fun droneImpact(p:Int)=evolution[p].droneSpec?.let{damage(p)*it.impact}?:0f
+    fun droneImpact(p:Int)=evolution[p].droneSpec?.let{damage(p)*it.impact*signatureFactor(p,SignatureEffect.DRONE_POWER)}?:0f
     fun droneCommandRange(p:Int,extra:Float=0f):Float {
         val spec=evolution[p].droneSpec?:return 0f
         return (spec.reach*(1f+(Upgrades.delta(levels[p],UpgradeStat.RANGE)+extra)*.5f+skill(p,SkillBonus.RANGE)*.005f)).coerceAtMost(540f)
@@ -200,10 +202,10 @@ class PlayerState {
     }
     fun wealth(p: Int) = Upgrades.delta(levels[p], UpgradeStat.WEALTH)+(if(has(p,Perks.SIPHON)).15f else 0f)
     fun magnet(p: Int) = scaled(p, UpgradeStat.MAGNET, Balance.MAGNET_RADIUS) * skillFactor(p,SkillBonus.PICKUP) * if (has(p, Perks.MAGNET_CORE)) 2f else 1f
-    fun droneRadius(p:Int)=scaled(p,UpgradeStat.CALIBER,DroneWing.RADIUS)
+    fun droneRadius(p:Int)=scaled(p,UpgradeStat.CALIBER,DroneWing.RADIUS)*signatureFactor(p,SignatureEffect.DRONE_RADIUS)
     fun droneTargets(p:Int)=if(evolution[p].drones)(1+Upgrades.delta(levels[p],UpgradeStat.PIERCE).toInt()+if(has(p,Perks.HEAVY_ROUNDS))1 else 0).coerceIn(1,5) else 0
     // Snapshot radius is the current weapon's physical contact radius.
-    fun bulletRadius(p: Int) = if(evolution[p].drones)droneRadius(p) else scaled(p, UpgradeStat.CALIBER, dev.david.tessel.core.content.TankWeaponGeometry.baseRadius(evolution[p]))
+    fun bulletRadius(p: Int) = if(evolution[p].drones)droneRadius(p) else scaled(p, UpgradeStat.CALIBER, dev.david.tessel.core.content.TankWeaponGeometry.baseRadius(evolution[p]))*signatureFactor(p,SignatureEffect.CALIBER)
     // A joining phone uses the actual host radius, not its partial replica ranks.
     val remoteVisualRadius=FloatArray(MAX_PLAYERS)
     fun visualBulletRadius(p:Int)=remoteVisualRadius[p].takeIf{it>0f}?:bulletRadius(p)

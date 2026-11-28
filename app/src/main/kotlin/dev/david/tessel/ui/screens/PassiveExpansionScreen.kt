@@ -48,6 +48,7 @@ private fun effectLabel(n:ExpansionNode):String {
         }
         ExpansionEffect.MOBILITY->"Movement speed"
         ExpansionEffect.REPAIR->"Regeneration rate"
+        ExpansionEffect.SIGNATURE->PassiveExpansion.signatureForSector(n.sector)?.label?:"Signature tuning"
     }
 }
 private fun expansionTint(n:ExpansionNode,dark:Boolean):Color{
@@ -104,7 +105,7 @@ private fun PassiveForest(ledger:Ledger,map:ExpansionMap,selected:String?,onSele
                 val diamond=Path().apply{moveTo(at.x,at.y-rr*.56f);lineTo(at.x+rr*.48f,at.y);lineTo(at.x,at.y+rr*.56f);lineTo(at.x-rr*.48f,at.y);close()}
                 drawPath(diamond,if(own)c.ground else tint.copy(alpha=if(revealed).9f else .5f),style=Stroke(1.3.dp.toPx()))
             }else{
-                val bonus=when(n.effect){ExpansionEffect.POWER->SkillBonus.DAMAGE;ExpansionEffect.TEMPO->SkillBonus.FIRE_RATE;ExpansionEffect.MOBILITY->SkillBonus.SPEED;ExpansionEffect.REPAIR->SkillBonus.HEAL_POWER}
+                val bonus=when(n.effect){ExpansionEffect.POWER->SkillBonus.DAMAGE;ExpansionEffect.TEMPO->SkillBonus.FIRE_RATE;ExpansionEffect.MOBILITY->SkillBonus.SPEED;ExpansionEffect.REPAIR->SkillBonus.HEAL_POWER;ExpansionEffect.SIGNATURE->SkillBonus.LUCK}
                 skillGlyph(bonus,at,rr*.55f,if(own)c.ground else tint)
             }
             // Keep the overview readable: the seven family labels and the
@@ -131,6 +132,8 @@ fun PassiveExpansionScreen(ledger:Ledger,onBuy:(String)->Unit,onBack:()->Unit){
     val owned=ledger.expansions
     var focus by rememberSaveable{mutableStateOf<String?>(null)}
     var selected by rememberSaveable{mutableStateOf(PassiveExpansion.root(0))}
+    var previousOwned by remember{mutableStateOf(owned)}
+    LaunchedEffect(owned){if(focus==null&&selected in owned&&selected !in previousOwned)focus=selected;previousOwned=owned}
     val map=remember(focus,owned){focus?.let{ExpansionMap.branch(it,owned)}?:ExpansionMap.overview()}
     val n=PassiveExpansion.node(selected)?:PassiveExpansion.node(PassiveExpansion.root(0))!!
     val profile=remember(owned){ExpansionProfile.fromOwned(owned)}
@@ -161,8 +164,8 @@ fun PassiveExpansionScreen(ledger:Ledger,onBuy:(String)->Unit,onBack:()->Unit){
                     FitText(scope(n)+" · Depth ${n.depth}",12f,expansionTint(n,c.dark),Modifier.fillMaxWidth())
                     FitText(effectLabel(n),14f,c.ink2,Modifier.fillMaxWidth(),true)
                     val count=profile.count(n.sector,n.effect)
-                    val before=PassiveExpansion.percent(count,n.sector)
-                    val after=PassiveExpansion.percent(if(have)count else count+1,n.sector)
+                    val before=PassiveExpansion.percent(count,n.sector,n.effect)
+                    val after=PassiveExpansion.percent(if(have)count else count+1,n.sector,n.effect)
                     FitText(if(have)"+${percent(before)} sector bonus" else "${percent(before)} → ${percent(after)} sector bonus",20f,c.accent,Modifier.fillMaxWidth(),true)
                     FitText(when{
                         have->"Owned permanently. Applies in future campaigns for the matching tank."
