@@ -49,7 +49,8 @@ private fun sectorTint(sector:SkillSector,dark:Boolean):Color {
  * names or effects. Ownership is the only source of discovery. */
 @Composable
 fun SkillTreeScreen(clearedStage:Int,mask:Long,coins:Int,canSpend:Boolean,
-    onSpend:(Int)->Unit,onBack:()->Unit,backLabel:String="Home",permanent:Boolean=false,embedded:Boolean=false) {
+    onSpend:(Int)->Unit,onBack:()->Unit,backLabel:String="Home",permanent:Boolean=false,embedded:Boolean=false,
+    expansionGems:Int=0,onExpansion:(()->Unit)?=null) {
     val c=Theme.colors
     fun cost(id:Int)=if(permanent)ResearchProgress.price(mask,id) else SkillGraph.price(mask,id)
     fun affordable(id:Int)=if(permanent)ResearchProgress.canBuy(mask,id,clearedStage,coins) else SkillGraph.canBuy(mask,id,clearedStage,coins)
@@ -83,6 +84,7 @@ fun SkillTreeScreen(clearedStage:Int,mask:Long,coins:Int,canSpend:Boolean,
             Text("$count / ${SkillGraph.COUNT} unlocked",Type.subhead,c.ink)
             Spacer(Modifier.width(10.dp))
             if(permanent)Text("$coins Research Cores",Type.subhead,c.accent) else if(backLabel=="Home")Text("Preview",Type.footnote,c.ink2) else CoinAmount(coins,style=Type.headline)
+            if(permanent&&onExpansion!=null){Spacer(Modifier.width(8.dp));SecondaryButton("Gem sectors · $expansionGems",onExpansion)}
         }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(bottom=4.dp).clip(RoundedCornerShape(10.dp)).background(c.surface)) {
             val wide=maxWidth>=580.dp

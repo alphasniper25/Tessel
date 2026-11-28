@@ -69,7 +69,7 @@ private fun better(k:TankMetric,a:Float,b:Float)=if(k in listOf(TankMetric.RELOA
 /** Reusable responsive, bounded-height text and grid sizing. No scrolling
  * is used by upgrade maps, their inspector, or the stats dashboard. */
 @Composable
-private fun FitText(value:String,ideal:Float,color:Color,modifier:Modifier=Modifier,bold:Boolean=false,maxLines:Int=1){
+internal fun FitText(value:String,ideal:Float,color:Color,modifier:Modifier=Modifier,bold:Boolean=false,maxLines:Int=1){
     BoxWithConstraints(modifier){
         val fs=LocalDensity.current.fontScale
         val limit=(maxWidth.value/(max(1,value.length).toFloat()*.53f/maxLines)/fs).coerceAtLeast(8f)
@@ -79,7 +79,7 @@ private fun FitText(value:String,ideal:Float,color:Color,modifier:Modifier=Modif
     }
 }
 @Composable
-private fun SmallButton(text:String,action:()->Unit,modifier:Modifier=Modifier,enabled:Boolean=true,active:Boolean=false){
+internal fun SmallButton(text:String,action:()->Unit,modifier:Modifier=Modifier,enabled:Boolean=true,active:Boolean=false){
     val c=Theme.colors
     Box(modifier.height(40.dp).clip(RoundedCornerShape(8.dp))
         .background(if(active)c.accent.copy(alpha=.20f) else c.track)
@@ -345,7 +345,7 @@ private fun UpgradeInspector(shop:ShopView,id:Int,onClose:()->Unit,onBuy:(Int)->
     if(id !in 0 until Upgrades.count)return
     val offer=shop.offers.firstOrNull{!it.empty&&it.upgradeId==id}
     val owned=data.ranks[id];val cap=Upgrades.runCap(id)
-    val tint=offer?.let{rarityColor(it.rarity,c.dark)}?:familyColor(Upgrades.of(id).family,c.dark)
+    val tint=offer?.let{rarityColor(it.rarity,c.dark)}?:familyColor(Upgrades.family(id,shop.frame),c.dark)
     val canBuy=offer!=null&&offer.affordable&&!offer.maxed&&!shop.selfReady&&shop.perkOffers.isEmpty()
     val changed=if(offer!=null)data.forecasts[offer.slot].let{after->TankMetric.entries.filter{
         val a=data.metrics[it.ordinal];val b=after[it.ordinal];b.isFinite()&&(!a.isFinite()||abs(a-b)>.0001f)
