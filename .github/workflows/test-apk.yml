@@ -1,7 +1,7 @@
-name: TESSEL alpha.16 card rollback test APK
+name: TESSEL alpha.16.3 complete test APK
 on:
   push:
-    branches: [test/alpha16-card-rollback]
+    branches: [test/alpha16-card-rollback, test/alpha16-combat-balance]
 permissions:
   contents: read
 jobs:
@@ -24,14 +24,14 @@ jobs:
           ./gradlew --no-daemon testDebugUnitTest assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: TESSEL-alpha16-card-rollback-debug-intermediate-NOT-UPDATE-SIGNED
+          name: TESSEL-alpha16.3-debug-intermediate-NOT-UPDATE-SIGNED
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 7
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: TESSEL-alpha16-card-rollback-regression
+          name: TESSEL-alpha16.3-apk-regression
           path: app/build/test-results/testDebugUnitTest/
           if-no-files-found: ignore
           retention-days: 7
