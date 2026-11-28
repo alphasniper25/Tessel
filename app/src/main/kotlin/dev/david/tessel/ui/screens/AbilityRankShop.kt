@@ -229,17 +229,35 @@ private fun UpgradeCanvas(shop:ShopView,map:UpgradeNetwork,camera:UpgradeMapCame
                     }
                 }
             }
-            // Category labels stay inside the clear inner ring. Outlines
-            // prevent the connecting strokes from crossing lettering.
+            // Keep the five category labels legible without boxing the map.
+            // Resolve close labels in screen coordinates; their branch nodes
+            // and camera hit-test positions remain untouched.
+            val occupied=mutableListOf<androidx.compose.ui.geometry.Rect>()
             for(b in map.branches){
-                val at=pos(b.labelX,b.labelY)
+                val base=pos(b.labelX,b.labelY)
                 val title=category(b.family,shop.frame).uppercase()
                 val sz=max(8.dp.toPx(),12f*scale)
-                paint.textSize=sz;paint.color=c.surface.toArgb()
+                paint.textSize=sz
+                val half=paint.measureText(title)*.5f+3.dp.toPx()
+                val halfH=sz*.72f
+                if(base.x+half<0||base.x-half>w||base.y+halfH<0||base.y-halfH>h)continue
+                val x=base.x.coerceIn(half,max(half,w-half))
+                val direction=if(base.y>=hub.y)1f else -1f
+                var y=base.y
+                var box=androidx.compose.ui.geometry.Rect(x-half,y-halfH,x+half,y+halfH)
+                repeat(6){
+                    if(occupied.any{it.overlaps(box)}){
+                        y+=direction*(halfH*2f+2.dp.toPx())
+                        box=androidx.compose.ui.geometry.Rect(x-half,y-halfH,x+half,y+halfH)
+                    }
+                }
+                if(box.top<0||box.bottom>h||occupied.any{it.overlaps(box)})continue
+                occupied+=box
+                paint.color=c.surface.toArgb()
                 paint.style=Paint.Style.STROKE;paint.strokeWidth=2.8.dp.toPx()
-                drawContext.canvas.nativeCanvas.drawText(title,at.x,at.y+sz*.34f,paint)
+                drawContext.canvas.nativeCanvas.drawText(title,x,y+sz*.34f,paint)
                 paint.style=Paint.Style.FILL
-                text(title,at,sz,familyColor(b.family,c.dark))
+                text(title,Offset(x,y),sz,familyColor(b.family,c.dark))
             }
             val hr=max(11.dp.toPx(),28f*scale)
             drawCircle(c.ground,hr,hub);drawCircle(c.accent,hr,hub,style=Stroke(1.6.dp.toPx()))

@@ -35,9 +35,9 @@ class ScreenshotsProgression{
         compose.mainClock.advanceTimeBy(1500);compose.waitForIdle()
         File(out,"$name.png").outputStream().use{compose.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG,100,it)}
     }
-    private fun sample(frame:TankEvolution):ShopView{
-        val w=World(seed=42);w.skipTo(27);w.devSetFrame(frame);w.players.coins[0]=750
-        w.players.missionMask[0]=CardMission.allMask;w.devSetUpgrade(Upgrades.DAMAGE,4);w.devSetUpgrade(Upgrades.MAX_HEALTH,2)
+    private fun sample(frame:TankEvolution,stage:Int=27):ShopView{
+        val w=World(seed=42);w.skipTo(stage);w.devSetFrame(frame);w.players.coins[0]=if(stage==1)55 else 750
+        w.players.missionMask[0]=CardMission.allMask;if(stage>1){w.devSetUpgrade(Upgrades.DAMAGE,4);w.devSetUpgrade(Upgrades.MAX_HEALTH,2)}
         w.devOpenShop();w.shop.devReward(w,DevReward.NONE)
         val specialized=when{frame.drones->Upgrades.DRONE_POWER;frame.melee->Upgrades.SHIELD_RECHARGE;frame.precisionCrit->Upgrades.CRITICAL_CHANCE;frame.heavyCannon->Upgrades.CANNON_CYCLE;else->Upgrades.CALIBER}
         w.shop.devStock(w,listOf(CardCode.pack(Upgrades.DAMAGE,CardRarity.LEGENDARY),CardCode.pack(specialized,CardRarity.RARE),CardCode.pack(Upgrades.REGEN,CardRarity.COMMON)))
@@ -51,6 +51,7 @@ class ScreenshotsProgression{
     }
     @Test fun progressionViews(){
         var frame by mutableStateOf(TankEvolution.BASIC)
+        var stage by mutableStateOf(1)
         var tree by mutableStateOf(true)
         var home by mutableStateOf(false)
         compose.setContent{
@@ -58,7 +59,7 @@ class ScreenshotsProgression{
                 Box(Modifier.fillMaxSize()){
                     if(home)SkillTreeScreen(23,SkillGraph.bit(0) or SkillGraph.bit(9),120,true,{}, {},permanent=true)
                     else{
-                        val shop=remember(frame){sample(frame)}
+                        val shop=remember(frame,stage){sample(frame,stage)}
                         if(tree)UpgradeWorkspace(shop,false,{}, {}, {}, {},{}, {_,_->}, {}, {},onCards={tree=false})
                         else Sheet(true,null){ShopPanel(shop,false,{}, {}, {}, {},onTree={},abilityMode=false,onAbilityMode={tree=it})}
                     }
@@ -66,7 +67,7 @@ class ScreenshotsProgression{
             }
         }
         capture("00-basic-upgrade-tree")
-        compose.runOnIdle{frame=TankEvolution.OVERLORD};capture("01-drone-upgrade-tree")
+        compose.runOnIdle{stage=27;frame=TankEvolution.DREADNOUGHT};capture("01-drone-upgrade-tree")
         compose.runOnIdle{frame=TankEvolution.RAMMER};capture("02-rammer-upgrade-map")
         compose.runOnIdle{frame=TankEvolution.RANGER};capture("03-sniper-upgrade-map")
         compose.runOnIdle{frame=TankEvolution.ANNIHILATOR};capture("04-cannon-upgrade-map")

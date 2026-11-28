@@ -43,7 +43,8 @@ class Alpha11ProgressionTest {
     @Test fun stage17WithEveryOriginalUpgradeCappedStillHasThreeCards() {
         val w = World(seed=9)
         w.skipTo(17)
-        for(u in 0 until Upgrades.RESERVE_POWER) w.players.levels[0][u] = Upgrades.of(u).maxLevel
+        // Cap all non-reserve tracks, including later additions such as critical ranks.
+        for(u in 0 until Upgrades.count) if(u !in Upgrades.RESERVE_POWER..Upgrades.RESERVE_DRIVE) w.players.levels[0][u] = Upgrades.of(u).maxLevel
         w.shop.open(w)
         assertEquals(setOf(Upgrades.RESERVE_POWER, Upgrades.RESERVE_HULL, Upgrades.RESERVE_DRIVE),
             (0 until SHOP_SLOTS).map { w.shop.item(0,it) }.toSet())

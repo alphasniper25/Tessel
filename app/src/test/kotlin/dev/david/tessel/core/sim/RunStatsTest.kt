@@ -28,12 +28,15 @@ class RunStatsTest {
         val id = world.enemies.id[slab] and 0xFFFF
         val full = world.enemies.hp[slab]
         world.remoteHit(0, id, 1f, 0f)
-        assertEquals(world.players.damage(0), world.players.dealt[0], 0.001f)
+        val firstDamage=full-world.enemies.hp[slab]
+        val normal=world.players.damage(0)
+        assertTrue(kotlin.math.abs(firstDamage-normal)<.001f || kotlin.math.abs(firstDamage-normal*world.players.criticalMultiplier(0))<.001f)
+        assertEquals(firstDamage, world.players.dealt[0], 0.001f)
 
         // A shot far bigger than what is left counts as what was left.
         world.players.levels[1][Upgrades.DAMAGE] = 60
         world.remoteHit(1, id, 1f, 0f)
-        assertEquals(full - world.players.damage(0), world.players.dealt[1], 0.001f)
+        assertEquals(full - firstDamage, world.players.dealt[1], 0.001f)
         assertEquals(1, world.players.kills[1])
     }
 
