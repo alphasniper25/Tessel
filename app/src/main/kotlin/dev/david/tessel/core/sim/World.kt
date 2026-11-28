@@ -443,6 +443,13 @@ class World(seed: Long = 1L) {
                 pl.coins[p]+=(pl.upgradeSpent[p][u]*.7).toInt()
                 pl.upgradeSpent[p][u]=0;pl.levels[p][u]=0
             }
+            // A Build 47 Basic save can contain a standalone Ram Damage rank.
+            // Return the actual recorded spend, once, without touching mixed hull upgrades.
+            if(!pl.evolution[p].melee&&pl.levels[p][Upgrades.RAM_DAMAGE]>0){
+                val id=Upgrades.RAM_DAMAGE
+                pl.coins[p]=(pl.coins[p].toLong()+pl.upgradeSpent[p][id].coerceAtLeast(0)).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+                pl.upgradeSpent[p][id]=0;pl.levels[p][id]=0
+            }
             pl.appearance[p] = cp.appearance[p]
             pl.missionMask[p] = cp.missionMask[p]
             pl.present[p] = seated(p)

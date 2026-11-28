@@ -102,7 +102,7 @@ object Upgrades {
         if(id==DRONE_POWER || id==DRONE_RELAY) return frame.drones
         if(id==PHASE_CAPACITOR && frame.melee)return false
         if(frame.melee && (id==FIRE_RATE || id==PIERCE || id==RANGE || id==CALIBER || id==CORE_BREAKER)) return false
-        if(!frame.melee && frame!=TankEvolution.BASIC && id==RAM_DAMAGE) return false
+        if(!frame.melee && id==RAM_DAMAGE) return false
         return true
     }
     // The rank ID, price and ownership stay the same when the weapon changes.

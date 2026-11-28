@@ -18,16 +18,19 @@ class UpgradeNetwork(val branches:List<UpgradeBranch>,val width:Float,val height
         const val NODE_RADIUS=11f
         const val STEP=32f
         private const val FIRST_RADIUS=130f
-        private const val STRETCH=1.62f
+        private const val STRETCH=1.24f
         private const val GAP=.115f
         private val order=listOf(CardFamily.GUN,CardFamily.RAM,CardFamily.ECONOMY,CardFamily.MOBILITY,CardFamily.HEALTH)
-        private fun weight(id:Int)=sqrt(Upgrades.runCap(id).toFloat())+1.4f
+        private fun weight(id:Int)=Upgrades.runCap(id).toFloat().pow(.72f)+1.4f
         private fun px(r:Float,a:Float)=r*cos(a)*STRETCH
         private fun py(r:Float,a:Float)=r*sin(a)
-        fun create(frame:TankEvolution,caps:IntArray,offered:Set<Int> = emptySet()):UpgradeNetwork{
+        // Legacy overload: stock, caps and gates never change geometry.
+        @Suppress("UNUSED_PARAMETER")
+        fun create(frame:TankEvolution,caps:IntArray,offered:Set<Int> = emptySet())=create(frame)
+        fun create(frame:TankEvolution):UpgradeNetwork{
             val groups=order.mapNotNull{f->
                 val ids=(0 until Upgrades.count).filter{id->
-                    Upgrades.of(id).family==f&&Upgrades.offered(id,frame)&&(caps.getOrElse(id){-1}>=0||id in offered)
+                    Upgrades.of(id).family==f&&Upgrades.offered(id,frame)
                 }
                 if(ids.isEmpty())null else f to ids
             }
@@ -51,7 +54,7 @@ class UpgradeNetwork(val branches:List<UpgradeBranch>,val width:Float,val height
                     while(nodes.size<cap){
                         val margin=asin(((NODE_RADIUS+5f)/r).coerceIn(0f,.99f))
                         val sep=2f*asin((STEP/(2f*r)).coerceIn(0f,.99f))
-                        val count=minOf(cap-nodes.size,4,max(1,floor((width-2f*margin).coerceAtLeast(0f)/sep+1e-4f).toInt()+1))
+                        val count=minOf(cap-nodes.size,7,max(1,floor((width-2f*margin).coerceAtLeast(0f)/sep+1e-4f).toInt()+1))
                         val row=List(count){k->
                             val a=mid+(k-(count-1)*.5f)*sep
                             UpgradeRankNode(id,0,px(r,a),py(r,a))
@@ -89,10 +92,26 @@ data class UpgradeMapCamera(val zoom:Float=1f,val x:Float=0f,val y:Float=0f){
         val z=(zoom*factor).coerceIn(1f,9f)
         val old=scale(w,h,map);val next=old*z/zoom
         val wx=x+(cx-w/2f)/old;val wy=y+(cy-h/2f)/old
-        val bx=max(0f,map.width/2f-w/(2f*next))+if(z>1f)map.width*.06f else 0f
-        val by=max(0f,map.height/2f-h/(2f*next))+if(z>1f)map.height*.06f else 0f
-        return UpgradeMapCamera(z,(wx-(cx-w/2f+dx)/next).coerceIn(-bx,bx),(wy-(cy-h/2f+dy)/next).coerceIn(-by,by))
+        return UpgradeMapCamera(z,wx-(cx-w/2f+dx)/next,wy-(cy-h/2f+dy)/next).bounded(w,h,map)
     }
+    fun bounded(w:Float,h:Float,map:UpgradeNetwork):UpgradeMapCamera{
+        if(w<=0f||h<=0f)return this
+        val z=zoom.coerceIn(1f,9f)
+        if(z==1f)return UpgradeMapCamera()
+        val sc=copy(zoom=z).scale(w,h,map)
+        val bx=max(0f,map.width/2f-w/(2f*sc))+map.width*.06f
+        val by=max(0f,map.height/2f-h/(2f*sc))+map.height*.06f
+        return UpgradeMapCamera(z,x.coerceIn(-bx,bx),y.coerceIn(-by,by))
+    }
+    fun resized(oldW:Float,oldH:Float,newW:Float,newH:Float,map:UpgradeNetwork):UpgradeMapCamera{
+        if(oldW<=0f||oldH<=0f||newW<=0f||newH<=0f||zoom<=1f)return this
+        val fit=UpgradeMapCamera().scale(newW,newH,map)
+        return copy(zoom=(scale(oldW,oldH,map)/fit).coerceIn(1f,9f)).bounded(newW,newH,map)
+    }
+    fun centerOn(wx:Float,wy:Float,w:Float,h:Float,map:UpgradeNetwork)=
+        copy(x=wx-map.centerX,y=wy-map.centerY).bounded(w,h,map)
+    fun worldX(px:Float,w:Float,h:Float,map:UpgradeNetwork)=map.centerX+x+(px-w/2f)/scale(w,h,map)
+    fun worldY(py:Float,w:Float,h:Float,map:UpgradeNetwork)=map.centerY+y+(py-h/2f)/scale(w,h,map)
     fun hit(map:UpgradeNetwork,w:Float,h:Float,px:Float,py:Float,minRadius:Float):Int?{
         val reach=max(minRadius,UpgradeNetwork.NODE_RADIUS*scale(w,h,map))
         var best=reach*reach;var id:Int?=null
