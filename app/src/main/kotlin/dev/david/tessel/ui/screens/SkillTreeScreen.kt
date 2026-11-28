@@ -49,8 +49,10 @@ private fun sectorTint(sector:SkillSector,dark:Boolean):Color {
  * names or effects. Ownership is the only source of discovery. */
 @Composable
 fun SkillTreeScreen(clearedStage:Int,mask:Long,coins:Int,canSpend:Boolean,
-    onSpend:(Int)->Unit,onBack:()->Unit,backLabel:String="Home") {
+    onSpend:(Int)->Unit,onBack:()->Unit,backLabel:String="Home",permanent:Boolean=false) {
     val c=Theme.colors
+    fun cost(id:Int)=if(permanent)ResearchProgress.price(mask,id) else SkillGraph.price(mask,id)
+    fun affordable(id:Int)=if(permanent)ResearchProgress.canBuy(mask,id,clearedStage,coins) else SkillGraph.canBuy(mask,id,clearedStage,coins)
     var selected by rememberSaveable { mutableIntStateOf(-1) }
     var zoom by rememberSaveable { mutableFloatStateOf(1f) }
     var px by rememberSaveable { mutableFloatStateOf(0f) }
@@ -80,7 +82,7 @@ fun SkillTreeScreen(clearedStage:Int,mask:Long,coins:Int,canSpend:Boolean,
             Spacer(Modifier.weight(1f))
             Text("$count / ${SkillGraph.COUNT} unlocked",Type.subhead,c.ink)
             Spacer(Modifier.width(10.dp))
-            if(backLabel=="Home")Text("Preview",Type.footnote,c.ink2) else CoinAmount(coins,style=Type.headline)
+            if(permanent)Text("$coins Research Cores",Type.subhead,c.accent) else if(backLabel=="Home")Text("Preview",Type.footnote,c.ink2) else CoinAmount(coins,style=Type.headline)
         }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(bottom=4.dp).clip(RoundedCornerShape(10.dp)).background(c.surface)) {
             val wide=maxWidth>=580.dp
@@ -142,7 +144,7 @@ fun SkillTreeScreen(clearedStage:Int,mask:Long,coins:Int,canSpend:Boolean,
                         continue
                     }
                     val own=state==SkillVisibility.OWNED
-                    val buy=canSpend&&SkillGraph.canBuy(mask,n.id,clearedStage,coins)
+                    val buy=canSpend&&affordable(n.id)
                     val tint=if(n.bridge)c.coin else sectorTint(n.sector,c.dark)
                     if(n.id==selected)drawCircle(tint.copy(alpha=.24f),radius+4.dp.toPx(),at)
                     drawCircle(if(own)tint else if(buy)tint.copy(alpha=.17f) else c.ground,radius,at)
@@ -177,8 +179,8 @@ fun SkillTreeScreen(clearedStage:Int,mask:Long,coins:Int,canSpend:Boolean,
             val n=SkillGraph.nodes.getOrNull(selected)?.takeIf{states[it.id]!=SkillVisibility.HIDDEN}
             if(n!=null){
                 val own=states[n.id]==SkillVisibility.OWNED
-                val price=SkillGraph.price(mask,n.id)
-                val ready=canSpend&&SkillGraph.canBuy(mask,n.id,clearedStage,coins)&&pending==null
+                val price=cost(n.id)
+                val ready=canSpend&&affordable(n.id)&&pending==null
                 val shape=RoundedCornerShape(12.dp)
                 val panel=if(wide)Modifier.align(Alignment.CenterEnd).padding(6.dp).width(286.dp).fillMaxHeight(.96f)
                     else Modifier.align(Alignment.BottomCenter).padding(6.dp).fillMaxWidth().fillMaxHeight(.70f)
@@ -199,13 +201,13 @@ fun SkillTreeScreen(clearedStage:Int,mask:Long,coins:Int,canSpend:Boolean,
                     }
                     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical=6.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
                         Text(n.description,Type.subhead,c.ink)
-                        Text(when{own->"UNLOCKED";clearedStage<n.minStage->"LOCKED · STAGE ${n.minStage}";!canSpend->"PURCHASE IN SHOP";coins<price->"NOT ENOUGH COINS";else->"AVAILABLE"},Type.caption,if(own||ready)c.accent else c.ink2)
+                        Text(when{own->"UNLOCKED";clearedStage<n.minStage->"LOCKED · STAGE ${n.minStage}";!canSpend->"PURCHASE IN SHOP";coins<price->if(permanent)"NOT ENOUGH CORES" else "NOT ENOUGH COINS";else->"AVAILABLE"},Type.caption,if(own||ready)c.accent else c.ink2)
                         if(!own){
-                            Row(verticalAlignment=Alignment.CenterVertically){Text("Cost",Type.footnote,c.ink2,Modifier.weight(1f));CoinAmount(price,style=Type.headline)}
+                            Row(verticalAlignment=Alignment.CenterVertically){Text("Cost",Type.footnote,c.ink2,Modifier.weight(1f));if(permanent)Text("$price cores",Type.headline,c.accent) else CoinAmount(price,style=Type.headline)}
                             Text("Unlocking reveals connected nodes.",Type.footnote,c.ink2)
                         }
-                        if(backLabel=="Home")Text("Preview only. Earn run coins to purchase skills.",Type.footnote,c.ink2)
-                        Text("First 6 nodes use base prices. Skills reset on a new run.",Type.caption,c.ink3)
+                        if(permanent)Text("Permanent unlock · begins every new campaign already owned. Earn cores by finishing real runs.",Type.footnote,c.ink2)
+                        else Text("Run coins buy additional skills. Temporary skills reset on a new run.",Type.caption,c.ink3)
                     }
                     PrimaryButton(if(own)"Unlocked" else "Unlock · $price",{if(ready){pending=mask;onSpend(n.id)}},Modifier.fillMaxWidth(),enabled=ready)
                 }

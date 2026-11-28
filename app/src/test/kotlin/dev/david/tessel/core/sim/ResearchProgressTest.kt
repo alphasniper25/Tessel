@@ -1,0 +1,30 @@
+package dev.david.tessel.core.sim
+
+import dev.david.tessel.core.content.*
+import dev.david.tessel.core.stats.*
+import org.junit.Assert.*
+import org.junit.Test
+
+class ResearchProgressTest{
+    private fun run(left:Boolean=false)=RunEntry(1L,Difficulty.NORMAL,11,300,100,50,1000,2,1,-1,left,100,100,0,0,0,1,false)
+    @Test fun accountCurrencyIsEarnedSpentAndSaved(){
+        val l=Ledger()
+        l.record(run(true));assertEquals(0,l.researchCores)
+        l.record(run());assertEquals(30,l.researchCores);assertEquals(10,l.researchStage)
+        val cost=ResearchProgress.price(0L,0)
+        assertTrue(l.buyResearch(0));assertEquals(30-cost,l.researchCores)
+        assertFalse(l.buyResearch(0));assertFalse(l.buyResearch(8))
+        val saved=Ledger.read(l.write())!!
+        assertEquals(l.researchSkills,saved.researchSkills);assertEquals(l.researchCores,saved.researchCores)
+    }
+    @Test fun permanentSkillsSeedOnceAndSurviveSave(){
+        val w=World(seed=1);val p=w.players
+        val mask=SkillGraph.bit(27) or SkillGraph.bit(28)
+        val hp=p.maxHp[0];p.seedResearch(0,mask);p.seedResearch(0,mask)
+        assertEquals(hp+1,p.maxHp[0]);assertEquals(mask,p.skillMask(0))
+        val cp=Checkpoint.read(w.capture().write())!!
+        assertEquals(mask,cp.startingSkillNodes[0])
+        val restored=World(seed=2);restored.restore(cp,2L){true}
+        assertEquals(hp+1,restored.players.maxHp[0]);assertEquals(mask,restored.players.skillMask(0))
+    }
+}

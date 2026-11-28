@@ -56,6 +56,7 @@ class Checkpoint(
     val rerolls = IntArray(MAX_PLAYERS)
     val freeRerollsUsed=IntArray(MAX_PLAYERS)
     val skillNodes=LongArray(MAX_PLAYERS)
+    val startingSkillNodes=LongArray(MAX_PLAYERS)
     val heals = IntArray(MAX_PLAYERS)
     val perks = IntArray(MAX_PLAYERS)
     val perkOffer = Array(MAX_PLAYERS) { IntArray(Perks.OFFERED) { -1 } }
@@ -76,7 +77,7 @@ class Checkpoint(
     val names = Array(MAX_PLAYERS) { "" }
 
     fun write(): ByteArray {
-        val buf = ByteBuffer.allocate(64 + players * (182 + Upgrades.count * 5 + SHOP_SLOTS * 6)).order(ByteOrder.LITTLE_ENDIAN)
+        val buf = ByteBuffer.allocate(80 + players * (190 + Upgrades.count * 5 + SHOP_SLOTS * 6)).order(ByteOrder.LITTLE_ENDIAN)
         buf.put('T'.code.toByte())
         buf.put('C'.code.toByte())
         buf.put(FORMAT.toByte())
@@ -125,6 +126,8 @@ class Checkpoint(
             buf.putLong(skillNodes[p] or SkillGraph.fromLegacy(perks[p]))
             buf.put(freeRerollsUsed[p].coerceIn(0,3).toByte())
         }
+        // Optional backward-readable tail; unchanged old saves have no tail.
+        if(startingSkillNodes.any{it!=0L}){buf.putInt(0x52534348);for(p in 0 until players)buf.putLong(startingSkillNodes[p])}
         val out = ByteArray(buf.position())
         buf.flip()
         buf.get(out)
@@ -225,6 +228,10 @@ class Checkpoint(
                     }
                     // Old unclaimed milestone offers must never become mandatory on upgrade.
                     for(k in cp.perkOffer[p].indices)if(SkillTree.isNode(cp.perkOffer[p][k]))cp.perkOffer[p][k]=-1
+                }
+                if(format==8&&buf.remaining()==4+players*8){
+                    if(buf.int!=0x52534348)return null
+                    for(p in 0 until players)cp.startingSkillNodes[p]=dev.david.tessel.core.content.ResearchProgress.connectedMask(buf.long and cp.skillNodes[p])
                 }
                 cp
             } catch (_: BufferUnderflowException) {

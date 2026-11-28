@@ -19,8 +19,8 @@ android {
         applicationId = "com.kreatonik.tessel"
         minSdk = 26
         targetSdk = 37
-        versionCode = 43
-        versionName = "1.1.0-alpha.16.3"
+        versionCode = 44
+        versionName = "1.1.0-alpha.17"
         resValue("string", "app_name", "Tessel")
     }
 
@@ -57,6 +57,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
         resValues = true
     }
 

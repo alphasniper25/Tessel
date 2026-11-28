@@ -120,8 +120,9 @@ class RunSummary(
     val won: Boolean = false,
     val skillNodes: Long = 0L,
     val coinsInHand: Int = 0,
+    val researchEarned:Int=0,
 ) {
     val you get() = team.firstOrNull { it.you }
 
-    fun withBest(best: Boolean) = RunSummary(seconds, stage, kills, coins, difficulty, players, bosses, team, score, breakdown, killedBy, best, perks, duel, won, skillNodes, coinsInHand)
+    fun withBest(best: Boolean,research:Int=researchEarned) = RunSummary(seconds, stage, kills, coins, difficulty, players, bosses, team, score, breakdown, killedBy, best, perks, duel, won, skillNodes, coinsInHand,research)
 }

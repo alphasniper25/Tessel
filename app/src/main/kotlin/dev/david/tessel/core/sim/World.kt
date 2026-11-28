@@ -394,6 +394,7 @@ class World(seed: Long = 1L) {
             pl.levels[p].copyInto(cp.levels[p])
             cp.perks[p] = pl.perks[p]
             cp.skillNodes[p]=pl.skillMask(p)
+            cp.startingSkillNodes[p]=pl.startingSkillNodes[p]
             cp.character[p] = pl.character[p]
             cp.evolution[p] = pl.evolution[p]
             cp.lastEvolutionStage[p] = pl.lastEvolutionStage[p]
@@ -428,6 +429,7 @@ class World(seed: Long = 1L) {
             cp.levels[p].copyInto(pl.levels[p])
             pl.perks[p] = cp.perks[p]
             pl.setSkills(p,cp.skillNodes[p] or SkillGraph.fromLegacy(cp.perks[p]))
+            pl.startingSkillNodes[p]=cp.startingSkillNodes[p]
             pl.character[p] = cp.character[p]
             pl.evolution[p] = cp.evolution[p]
             pl.lastEvolutionStage[p] = cp.lastEvolutionStage[p]

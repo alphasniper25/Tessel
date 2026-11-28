@@ -189,10 +189,14 @@ fun SettingsScreen(
                     )
                 }
 
-                Updates(updater, onVersionTap = if (settings.devUnlocked) null else onUnlockDev)
-                if (settings.devUnlocked) {
-                    Group("Developer", footer = "Sandbox only. No campaign progress or multiplayer records.") {
-                        NavRow("Developer Options", onDev)
+                Group("Shop",footer="Same three offers, prices, perks and ranks. Switch the presentation at any time."){
+                    ToggleRow("Ability tech tree",settings.abilityTreeShop,{v->onChange{it.copy(abilityTreeShop=v)}})
+                }
+                Updates(updater, onVersionTap = null)
+                if(dev.david.tessel.BuildConfig.DEBUG){
+                    Group("Developer",footer="Test builds only. Sandbox runs never earn permanent rewards."){
+                        ToggleRow("Developer mode",settings.devUnlocked,{v->onChange{it.copy(devUnlocked=v,dev=if(v)it.dev else dev.david.tessel.platform.store.Dev())}})
+                        if(settings.devUnlocked)NavRow("Developer Options",onDev)
                     }
                 }
                 Group(

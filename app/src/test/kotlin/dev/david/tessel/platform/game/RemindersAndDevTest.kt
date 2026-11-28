@@ -140,49 +140,15 @@ class RemindersAndDevTest {
         settle()
     }
 
-    private fun tapVersion(times: Int) {
-        val version = compose.onNodeWithText("Version")
-        version.performScrollTo()
-        repeat(times) {
-            version.performClick()
-            compose.mainClock.advanceTimeBy(150)
-        }
-    }
-
-    @Test
-    fun fiveTapsOnTheVersionAskForTheCodeAndTheRightCodeUnlocks() {
-        launch(seen = true)
+    @Test fun developerModeUsesVisibleToggleWithoutPin(){
+        launch(seen=true)
         openSettings()
-        tapVersion(5)
-        settle(1500)
-        compose.onNodeWithText("Enter the code.").assertExists()
-        for (d in "5144") compose.onNodeWithText(d.toString()).performClick()
+        compose.onNodeWithText("Developer mode").performScrollTo().performClick()
         settle()
         assertTrue(store.settings.value.devUnlocked)
         compose.onNodeWithText("Developer Options").performScrollTo().performClick()
         settle()
         compose.onNodeWithText("Open Shop Preview").assertExists()
-    }
-
-    @Test
-    fun aWrongCodeClearsAndDoesNotUnlock() {
-        launch(seen = true)
-        openSettings()
-        tapVersion(5)
-        settle(1500)
-        for (d in "1111") compose.onNodeWithText(d.toString()).performClick()
-        settle()
-        assertFalse(store.settings.value.devUnlocked)
-        compose.onNodeWithText("That is not it.").assertExists()
-    }
-
-    @Test
-    fun spammingTheVersionDoesNotAskForTheCode() {
-        launch(seen = true)
-        openSettings()
-        tapVersion(12)
-        settle(1500)
-        compose.onNodeWithText("Enter the code.").assertDoesNotExist()
     }
 
     @Test

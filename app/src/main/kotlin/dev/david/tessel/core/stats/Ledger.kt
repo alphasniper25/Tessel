@@ -129,6 +129,22 @@ class Ledger {
     /** Newest first, at most [MAX_RUNS]. */
     val runs = ArrayList<RunEntry>()
     val totals = Totals()
+    var researchCores=0; private set
+    var researchSkills=0L; private set
+    var researchStage=0; private set
+    fun buyResearch(id:Int):Boolean {
+        val rp=dev.david.tessel.core.content.ResearchProgress
+        if(!rp.canBuy(researchSkills,id,researchStage,researchCores))return false
+        researchCores-=rp.price(researchSkills,id)
+        researchSkills=researchSkills or dev.david.tessel.core.content.SkillGraph.bit(id)
+        return true
+    }
+    private fun awardResearch(e:RunEntry){
+        if(e.left)return
+        val rp=dev.david.tessel.core.content.ResearchProgress
+        researchCores=(researchCores.toLong()+rp.reward(e.stage,e.bosses,e.won)).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+        researchStage=maxOf(researchStage,rp.cleared(e.stage,e.won))
+    }
     val best = arrayOfNulls<Best>(Difficulty.entries.size)
 
     // The logbook, indexed by enemy type.
@@ -157,6 +173,7 @@ class Ledger {
         runs.add(0, e)
         while (runs.size > MAX_RUNS) runs.removeAt(runs.size - 1)
         totals.add(e)
+        awardResearch(e)
         if (e.players > 1 || e.left) return false
         val old = best[e.difficulty.ordinal]
         if (old != null && old.score >= e.score) return false
@@ -179,6 +196,7 @@ class Ledger {
     fun copy(): Ledger {
         val c = Ledger()
         c.runs.addAll(runs)
+        c.researchCores=researchCores;c.researchSkills=researchSkills;c.researchStage=researchStage
         c.totals.also { t ->
             val o = totals
             t.runs = o.runs; t.seconds = o.seconds; t.kills = o.kills; t.damage = o.damage; t.shots = o.shots
@@ -195,7 +213,7 @@ class Ledger {
     }
 
     fun write(): ByteArray {
-        val buf = ByteBuffer.allocate(256 + Bestiary.size * 16 + runs.size * RUN_BYTES).order(ByteOrder.LITTLE_ENDIAN)
+        val buf = ByteBuffer.allocate(280 + Bestiary.size * 16 + runs.size * RUN_BYTES).order(ByteOrder.LITTLE_ENDIAN)
         buf.put('T'.code.toByte())
         buf.put('L'.code.toByte())
         buf.put(FORMAT.toByte())
@@ -242,6 +260,7 @@ class Ledger {
         buf.putInt(t.pvpWins)
         buf.putInt(t.completed)
         for (e in runs) buf.put((if (e.won) 1 else 0).toByte())
+        buf.putInt(researchCores);buf.putLong(researchSkills);buf.putInt(researchStage)
         val out = ByteArray(buf.position())
         buf.flip()
         buf.get(out)
@@ -249,7 +268,7 @@ class Ledger {
     }
 
     companion object {
-        const val FORMAT = 1
+        const val FORMAT = 2
         const val MAX_RUNS = 200
 
         /** Room for one entry in [write]. */
@@ -259,7 +278,8 @@ class Ledger {
         fun read(bytes: ByteArray): Ledger? {
             val buf = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
             return try {
-                if (buf.get() != 'T'.code.toByte() || buf.get() != 'L'.code.toByte() || buf.get().toInt() != FORMAT) return null
+                if (buf.get() != 'T'.code.toByte() || buf.get() != 'L'.code.toByte()) return null
+                val format=buf.get().toInt();if(format !in 1..FORMAT)return null
                 val l = Ledger()
                 val t = l.totals
                 t.runs = buf.int; t.seconds = buf.int; t.kills = buf.int; t.damage = buf.int; t.shots = buf.int
@@ -324,6 +344,12 @@ class Ledger {
                         )
                     }
                 }
+                if(format==2){
+                    if(buf.remaining()!=16)return null
+                    l.researchCores=buf.int.coerceAtLeast(0)
+                    l.researchSkills=dev.david.tessel.core.content.ResearchProgress.connectedMask(buf.long)
+                    l.researchStage=buf.int.coerceIn(0,50)
+                }else{for(e in l.runs)l.awardResearch(e)}
                 l
             } catch (_: BufferUnderflowException) {
                 null

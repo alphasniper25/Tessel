@@ -156,6 +156,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     @Volatile var preferredCharacter: CharacterDef = CharacterDef.BALANCED
     @Volatile var preferredLook = TankLook()
 
+    fun researchMask():Long=ledger?.state?.value?.researchSkills?:0L
     fun cardUnlockMask(): Int = ledger?.state?.value?.totals?.let(CardMission::mask) ?: 0
 
     /** Solo runs kept for later. Set before the first run. */
@@ -303,6 +304,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     /** A new solo run in a free slot. With every slot taken it does not start; the menus ask for one to be freed first. */
     private fun beginSolo(difficulty: Difficulty, withDev: Boolean = false, character: CharacterDef = CharacterDef.BALANCED,scenario:DevScenario=DevScenario(),shopPreview:Boolean=false) {
         // A run that uses developer options goes into no save slot and no record.
+        if(withDev&&!dev.david.tessel.BuildConfig.DEBUG)return
         val cheat = withDev // Every sandbox session is isolated, even with default settings.
         val slot = if (cheat) -1 else saves?.free() ?: 0
         if (!cheat && slot < 0) return
@@ -313,6 +315,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         world.players.chooseCharacter(0, character, difficulty.bonusHp)
         world.players.appearance[0] = preferredLook
         world.players.missionMask[0] = cardUnlockMask()
+        if(!cheat)world.players.seedResearch(0,researchMask())
         if (cheat) {
             lastDevScenario=scenario
             if (dev.startStage > 1) world.skipTo(dev.startStage.coerceIn(1,50))
@@ -453,6 +456,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
                 val choice = choices.getOrNull(p) ?: continue
                 world.players.chooseCharacter(p, choice.character, difficulty.bonusHp)
                 world.players.missionMask[p] = choice.missionMask and CardMission.allMask
+                world.players.seedResearch(p,choice.researchSkills)
             }
         }
         for (p in 0 until players) world.players.appearance[p] = choices.getOrNull(p)?.appearance ?: TankLook()
@@ -710,7 +714,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             requestSurfaceRate()
             hud.showLink = s.showLink
             breakEvery = s.breakEvery
-            devUnlocked=s.devUnlocked
+            devUnlocked=dev.david.tessel.BuildConfig.DEBUG && s.devUnlocked
             dev = if(devUnlocked)s.dev else Dev()
             applyDev(live = true)
             if(current==Mode.SHOP&&devRun&&playingAs==Role.SOLO)publishShop()
@@ -963,9 +967,10 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         recorded = true
         val by = Cause.type(run.killedBy)
         if (by >= 0) tally.slain(by, run.stage)
+        val research=if(ledger!=null)dev.david.tessel.core.content.ResearchProgress.reward(run.stage,run.bosses,run.won) else 0
         val best = ledger?.record(entryOf(run, left = false)) ?: false
         flushLog()
-        summaryFlow.value = run.withBest(best)
+        summaryFlow.value = run.withBest(best,research)
     }
 
     private fun entryOf(run: RunSummary, left: Boolean): RunEntry {
@@ -1291,6 +1296,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         val characters = world.players.character.copyOf()
         val appearances = world.players.appearance.copyOf()
         val masks = h.rematchMasks.copyOf()
+        val research=world.players.startingSkillNodes.copyOf()
         // Players who left stay out of the new run too.
         val gone = BooleanArray(world.playerCount) { !world.players.present[it] }
         val setup = duelSetup
@@ -1301,6 +1307,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             for (p in 0 until world.playerCount) {
                 world.players.chooseCharacter(p, characters[p], world.difficulty.bonusHp)
                 world.players.missionMask[p] = masks[p]
+                world.players.seedResearch(p,if(p==0)researchMask() else research[p])
             }
         }
         for (p in 1 until world.playerCount) world.remote[p] = true

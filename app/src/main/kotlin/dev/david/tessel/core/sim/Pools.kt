@@ -82,11 +82,20 @@ class PlayerState {
 
     /** Perks taken, as a mask of [Perks] ids. */
     val perks = IntArray(MAX_PLAYERS)
+    val startingSkillNodes=LongArray(MAX_PLAYERS)
     private val graphMasks=LongArray(MAX_PLAYERS)
     private val graphBonuses=Array(MAX_PLAYERS){IntArray(SkillBonus.entries.size)}
     fun skillMask(p:Int)=graphMasks[p]
     fun skill(p:Int,bonus:SkillBonus)=graphBonuses[p][bonus.ordinal]
     fun setSkills(p:Int,mask:Long){graphMasks[p]=mask and SkillGraph.MASK;SkillGraph.fill(graphMasks[p],graphBonuses[p])}
+    fun seedResearch(p:Int,mask:Long){
+        val valid=dev.david.tessel.core.content.ResearchProgress.connectedMask(mask)
+        startingSkillNodes[p]=valid
+        val before=skill(p,SkillBonus.HEALTH)
+        setSkills(p,skillMask(p) or valid)
+        val gain=skill(p,SkillBonus.HEALTH)-before
+        maxHp[p]+=gain;if(hp[p]>0)hp[p]=(hp[p]+gain).coerceAtMost(maxHp[p])
+    }
     private fun skillFactor(p:Int,bonus:SkillBonus)=1f+skill(p,bonus)*.01f
 
     /** Second Wind spent this stage. */
@@ -214,7 +223,7 @@ class PlayerState {
             levels[i].fill(0)
             missionMask[i] = 0
             perks[i] = 0
-            setSkills(i,0L)
+            startingSkillNodes[i]=0L;setSkills(i,0L)
             windUsed[i] = false
             sinceHit[i] = OVERCLOCK_TICKS
             surge[i] = 0

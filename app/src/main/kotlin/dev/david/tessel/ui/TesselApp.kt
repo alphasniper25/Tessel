@@ -35,8 +35,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.width
-import dev.david.tessel.core.dev.DevAccess
-import dev.david.tessel.core.dev.TapCounter
 import dev.david.tessel.platform.game.GameSurfaceView
 import dev.david.tessel.platform.game.Mode
 import dev.david.tessel.platform.game.Role
@@ -55,7 +53,6 @@ import dev.david.tessel.ui.components.SecondaryButton
 import dev.david.tessel.ui.components.Sheet
 import dev.david.tessel.ui.components.Text
 import dev.david.tessel.ui.screens.BreakPanel
-import dev.david.tessel.ui.screens.CodePanel
 import dev.david.tessel.ui.screens.MinutesPanel
 import dev.david.tessel.ui.screens.DevEnemiesScreen
 import dev.david.tessel.ui.screens.DevScreen
@@ -119,17 +116,7 @@ fun TesselApp(
     var treeOpen by rememberSaveable { mutableStateOf(false) }
     var playOpen by remember { mutableStateOf(false) }
     var devOpen by rememberSaveable { mutableStateOf(false) }
-    var codeOpen by remember { mutableStateOf(false) }
     var minutesOpen by remember { mutableStateOf(false) }
-    // Five taps on the version line, then a second of quiet, ask for the developer code.
-    val taps = remember { TapCounter() }
-    var tapSeq by remember { mutableIntStateOf(0) }
-    LaunchedEffect(settingsOpen,tapSeq) {
-        if(!settingsOpen){taps.reset();codeOpen=false;return@LaunchedEffect}
-        if (tapSeq == 0) return@LaunchedEffect
-        delay(DevAccess.QUIET_MS)
-        if (taps.settle()) codeOpen = true
-    }
     val startTutorial = {
         settingsOpen = false
         profileOpen = false
@@ -325,7 +312,7 @@ fun TesselApp(
         }
 
         AnimatedVisibility(visible=profileOpen && mode==Mode.HOME && !settingsOpen && !statsOpen && !cardsOpen && !devOpen,enter=fadeIn(Springs.ui()),exit=fadeOut(Springs.ui())) {
-            dev.david.tessel.ui.screens.PlayerProfileScreen(profileName,ledger, onName={lobby.setUsername(it);profileName=lobby.myName},onSettings={settingsOpen=true;game.menuSound()},onStats={statsOpen=true;game.menuSound()},onBack={profileOpen=false;game.menuSound()},onDeveloper=if(settings.devUnlocked)({devOpen=true;game.menuSound()}) else null)
+            dev.david.tessel.ui.screens.PlayerProfileScreen(profileName,ledger, onName={lobby.setUsername(it);profileName=lobby.myName},onSettings={settingsOpen=true;game.menuSound()},onStats={statsOpen=true;game.menuSound()},onBack={profileOpen=false;game.menuSound()},onDeveloper=if(dev.david.tessel.BuildConfig.DEBUG&&settings.devUnlocked)({devOpen=true;game.menuSound()}) else null)
         }
 
         // The lobby and settings slide in from the trailing edge and leave the same way.
@@ -412,15 +399,11 @@ fun TesselApp(
                 onTutorial = startTutorial,
                 onDev = { devOpen = true },
                 onEditBreak = { minutesOpen = true },
-                onUnlockDev = {
-                    taps.tap()
-                    tapSeq++
-                },
             )
         }
 
         AnimatedVisibility(
-            visible = devOpen && settings.devUnlocked,
+            visible = dev.david.tessel.BuildConfig.DEBUG && devOpen && settings.devUnlocked,
             enter = slideInHorizontally(Springs.ui()) { it } + fadeIn(Springs.ui()),
             exit = slideOutHorizontally(Springs.ui()) { it } + fadeOut(Springs.ui()),
         ) {
@@ -468,26 +451,17 @@ fun TesselApp(
             )
         }
 
-        Sheet(visible = codeOpen && settingsOpen, onDismiss = { codeOpen = false }) {
-            CodePanel(
-                onUnlock = {
-                    codeOpen = false
-                    store.update { it.copy(devUnlocked = true) }
-                    devOpen = false
-                },
-                onCancel = { codeOpen = false },
-            )
-        }
-
         if(treeOpen && !waitingOnSomeone && (mode==Mode.HOME || mode==Mode.SHOP || mode==Mode.PAUSED)) {
             val currentShop=shop.takeIf { mode==Mode.SHOP }
             val run=runStats.takeIf { mode==Mode.PAUSED }
+            val account=mode==Mode.HOME
             dev.david.tessel.ui.screens.SkillTreeScreen(
-                clearedStage=currentShop?.stage ?: ((run?.stage ?: 1)-1).coerceAtLeast(0),
-                mask=currentShop?.skillNodes ?: run?.skillNodes ?: 0L,
-                coins=currentShop?.coins ?: run?.coinsInHand ?: 0,
-                canSpend=currentShop!=null && !currentShop.selfReady && currentShop.perkOffers.isEmpty(),
-                onSpend=game::buySkill,
+                clearedStage=if(account)ledger.researchStage else currentShop?.stage ?: ((run?.stage ?: 1)-1).coerceAtLeast(0),
+                mask=if(account)ledger.researchSkills else currentShop?.skillNodes ?: run?.skillNodes ?: 0L,
+                coins=if(account)ledger.researchCores else currentShop?.coins ?: run?.coinsInHand ?: 0,
+                canSpend=account || (currentShop!=null && !currentShop.selfReady && currentShop.perkOffers.isEmpty()),
+                onSpend={id->if(account)ledgerStore.buyResearch(id) else game.buySkill(id)},
+                permanent=account,
                 onBack={treeOpen=false;game.menuSound()},
                 backLabel=if(mode==Mode.SHOP)"Shop" else if(mode==Mode.PAUSED)"Pause" else "Home"
             )
@@ -503,7 +477,6 @@ fun TesselApp(
     BackHandler(enabled = !arsenalVisible && !treeHandlesBack && (profileOpen || devOpen || treeOpen || settingsOpen || lobbyOpen || statsOpen || garageOpen || playOpen || mode != Mode.HOME)) {
         when {
             treeOpen -> treeOpen=false
-            codeOpen -> codeOpen = false
             minutesOpen -> minutesOpen = false
             devOpen -> devOpen = false
             settingsOpen -> settingsOpen = false

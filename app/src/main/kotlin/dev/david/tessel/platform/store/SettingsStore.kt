@@ -96,6 +96,7 @@ data class Settings(
     val menuSounds: Boolean = true,
     val fpsLimit:FpsLimit=FpsLimit.SIXTY,
     val effectsQuality:EffectsQuality=EffectsQuality.MEDIUM,
+    val abilityTreeShop:Boolean=false,
 )
 
 /** Settings in one small preferences file. Writes happen off the main thread. */
@@ -107,7 +108,8 @@ class SettingsStore(context: Context) {
     val settings: StateFlow<Settings> = settingsFlow
 
     fun update(change: (Settings) -> Settings) {
-        val next = change(settingsFlow.value)
+        val raw=change(settingsFlow.value)
+        val next=if(dev.david.tessel.BuildConfig.DEBUG)raw else raw.copy(devUnlocked=false,dev=Dev())
         if (next == settingsFlow.value) return
         settingsFlow.value = next
         prefs.edit()
@@ -121,6 +123,7 @@ class SettingsStore(context: Context) {
             .putBoolean("menu_sounds", next.menuSounds)
             .putString("fps_limit",next.fpsLimit.name)
             .putString("effects_quality",next.effectsQuality.name)
+            .putBoolean("ability_tree_shop",next.abilityTreeShop)
             .putBoolean(KEY_STATS, next.showStats)
             .putBoolean(KEY_LINK, next.showLink)
             .putInt(KEY_BREAK, next.breakEvery)
@@ -155,11 +158,12 @@ class SettingsStore(context: Context) {
         menuSounds = prefs.getBoolean("menu_sounds",true),
         fpsLimit=enumOr(prefs.getString("fps_limit",null),FpsLimit.SIXTY),
         effectsQuality=enumOr(prefs.getString("effects_quality",null),EffectsQuality.MEDIUM),
+        abilityTreeShop=prefs.getBoolean("ability_tree_shop",false),
         showStats = prefs.getBoolean(KEY_STATS, debuggable),
         showLink = prefs.getBoolean(KEY_LINK, true),
         breakEvery = prefs.getInt(KEY_BREAK, 0).coerceIn(0, MAX_BREAK_MINUTES),
         tutorialSeen = prefs.getBoolean(KEY_TUTORIAL, false),
-        devUnlocked = prefs.getBoolean(KEY_DEV_UNLOCKED, false),
+        devUnlocked = dev.david.tessel.BuildConfig.DEBUG && prefs.getBoolean(KEY_DEV_UNLOCKED, false),
         tankClass = enumOr(prefs.getString("tank_class", null), CharacterDef.BALANCED),
         cosmeticOwned = prefs.getInt("cosmetic_owned", GarageCatalog.defaultMask),
         tankLook = TankLook.decode(prefs.getString("tank_look", null), prefs.getInt("cosmetic_owned", GarageCatalog.defaultMask)),

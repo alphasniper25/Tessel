@@ -321,10 +321,10 @@ fun DevScreen(
                     }
                 }
 
-                Group("Reset", footer = "Reset puts every option above back to normal. Lock hides this page until the version line is tapped exactly five times and the PIN is entered.") {
+                Group("Reset", footer = "Reset puts every option above back to normal. Turn off developer mode to hide this page.") {
                     Row(Modifier.padding(Space.x3), horizontalArrangement = Arrangement.spacedBy(Space.x3)) {
                         SecondaryButton("Reset Developer Settings", { change { Dev() };frame=TankEvolution.BASIC;skillMask=0L;health="";stock=listOf(-1,-1,-1);reward=DevReward.AUTO;allMissions=true }, Modifier.weight(1f), tint = c.danger)
-                        SecondaryButton("Lock", { onChange { it.copy(devUnlocked = false, dev = Dev()) }; onBack() }, Modifier.width(96.dp))
+                        SecondaryButton("Turn off", { onChange { it.copy(devUnlocked = false, dev = Dev()) }; onBack() }, Modifier.width(96.dp))
                     }
                 }
                 Spacer(Modifier.height(Space.x4))
