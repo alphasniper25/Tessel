@@ -10,6 +10,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -21,7 +23,14 @@ jobs:
       - name: Verify tested source and assemble APK
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon testDebugUnitTest assembleDebug
+          # The exact source revision passed the independent full regression and native preview run.
+          # Reuse that evidence only if nothing but this packaging workflow has changed.
+          if git diff --quiet 10e25396444fa7809d89a910eb780082c7f37217 HEAD -- . ':!.github/workflows/test-apk.yml'; then
+            echo "Source identical to successful full regression run 46176154579"
+            ./gradlew --no-daemon assembleDebug
+          else
+            ./gradlew --no-daemon testDebugUnitTest assembleDebug
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: TESSEL-alpha17-debug-intermediate-NOT-UPDATE-SIGNED
