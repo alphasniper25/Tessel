@@ -2,6 +2,8 @@ package dev.david.tessel.core.stats
 
 import dev.david.tessel.core.content.Bestiary
 import dev.david.tessel.core.content.Difficulty
+import dev.david.tessel.core.content.PassiveExpansion
+import dev.david.tessel.core.content.ExpansionProfile
 import java.nio.BufferUnderflowException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -132,6 +134,15 @@ class Ledger {
     var researchCores=0; private set
     var researchSkills=0L; private set
     var researchStage=0; private set
+    var gems=0; private set
+    var expansions:Set<String> = emptySet(); private set
+    val expansionProfile get()=ExpansionProfile.fromOwned(expansions)
+    fun buyExpansion(id:String):Boolean{
+        if(!PassiveExpansion.canBuy(id,expansions,gems,researchSkills!=0L))return false
+        val n=PassiveExpansion.node(id)?:return false
+        gems-=n.price;expansions=expansions+id
+        return true
+    }
     fun buyResearch(id:Int):Boolean {
         val rp=dev.david.tessel.core.content.ResearchProgress
         if(!rp.canBuy(researchSkills,id,researchStage,researchCores))return false
@@ -174,6 +185,7 @@ class Ledger {
         while (runs.size > MAX_RUNS) runs.removeAt(runs.size - 1)
         totals.add(e)
         awardResearch(e)
+        gems=(gems+PassiveExpansion.reward(e.difficulty,e.stage,e.won,e.left)).coerceAtMost(PassiveExpansion.MAX_GEMS)
         if (e.players > 1 || e.left) return false
         val old = best[e.difficulty.ordinal]
         if (old != null && old.score >= e.score) return false
@@ -197,6 +209,7 @@ class Ledger {
         val c = Ledger()
         c.runs.addAll(runs)
         c.researchCores=researchCores;c.researchSkills=researchSkills;c.researchStage=researchStage
+        c.gems=gems;c.expansions=expansions.toSet()
         c.totals.also { t ->
             val o = totals
             t.runs = o.runs; t.seconds = o.seconds; t.kills = o.kills; t.damage = o.damage; t.shots = o.shots
@@ -213,7 +226,7 @@ class Ledger {
     }
 
     fun write(): ByteArray {
-        val buf = ByteBuffer.allocate(280 + Bestiary.size * 16 + runs.size * RUN_BYTES).order(ByteOrder.LITTLE_ENDIAN)
+        val buf = ByteBuffer.allocate(288 + Bestiary.size * 16 + runs.size * RUN_BYTES + expansions.sumOf{1+it.length}).order(ByteOrder.LITTLE_ENDIAN)
         buf.put('T'.code.toByte())
         buf.put('L'.code.toByte())
         buf.put(FORMAT.toByte())
@@ -261,6 +274,8 @@ class Ledger {
         buf.putInt(t.completed)
         for (e in runs) buf.put((if (e.won) 1 else 0).toByte())
         buf.putInt(researchCores);buf.putLong(researchSkills);buf.putInt(researchStage)
+        buf.putInt(gems);buf.putShort(expansions.size.toShort())
+        for(id in expansions.sorted()){val bytes=id.encodeToByteArray();buf.put(bytes.size.toByte());buf.put(bytes)}
         val out = ByteArray(buf.position())
         buf.flip()
         buf.get(out)
@@ -268,7 +283,7 @@ class Ledger {
     }
 
     companion object {
-        const val FORMAT = 2
+        const val FORMAT = 3
         const val MAX_RUNS = 200
 
         /** Room for one entry in [write]. */
@@ -344,14 +359,33 @@ class Ledger {
                         )
                     }
                 }
-                if(format==2){
-                    if(buf.remaining()!=16)return null
+                if(format>=2){
+                    if(format==2&&buf.remaining()!=16)return null
+                    if(format==3&&buf.remaining()<22)return null
                     l.researchCores=buf.int.coerceAtLeast(0)
                     l.researchSkills=dev.david.tessel.core.content.ResearchProgress.connectedMask(buf.long)
                     l.researchStage=buf.int.coerceIn(0,50)
                 }else{for(e in l.runs)l.awardResearch(e)}
+                if(format==3){
+                    l.gems=buf.int;require(l.gems in 0..PassiveExpansion.MAX_GEMS)
+                    val count=buf.short.toInt() and 65535;require(count<=PassiveExpansion.MAX_OWNED)
+                    val owned=linkedSetOf<String>()
+                    repeat(count){
+                        val size=buf.get().toInt() and 255
+                        require(size in 2..(PassiveExpansion.MAX_DEPTH+4))
+                        val id=ByteArray(size).also{buf.get(it)}.decodeToString()
+                        require(owned.add(id))
+                    }
+                    require(buf.remaining()==0&&PassiveExpansion.validOwnership(owned,l.researchSkills!=0L))
+                    l.expansions=owned.toSet()
+                }else{
+                    // One-time conservative migration credit for historical victories.
+                    l.gems=t.completed.coerceIn(0,PassiveExpansion.MAX_GEMS)
+                }
                 l
             } catch (_: BufferUnderflowException) {
+                null
+            } catch (_: IllegalArgumentException){
                 null
             }
         }

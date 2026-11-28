@@ -43,6 +43,11 @@ class LedgerStore(private val file: File) {
         publish();true
     }
 
+    fun buyExpansion(id:String):Boolean=synchronized(lock){
+        if(!ledger.buyExpansion(id))return@synchronized false
+        publish();true
+    }
+
     /** Counts a finished duel. */
     fun recordDuel(won: Boolean) = synchronized(lock) {
         ledger.recordDuel(won)

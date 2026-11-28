@@ -1,0 +1,152 @@
+package dev.david.tessel.core.content
+
+import java.nio.ByteBuffer
+import kotlin.math.*
+
+/** Append-only sector identifiers. One common sector, seven families, then
+ * one dedicated sector for each stable TankEvolution ordinal. */
+enum class SpecializationFamily(val title:String){
+    BASIC("Basic"), MULTIBARREL("Multibarrel"), RAPID("Rapid fire"), PRECISION("Precision"),
+    CANNON("Heavy cannon"), DRONE("Drone command"), MELEE("Impact")
+}
+enum class ExpansionEffect(val title:String){
+    POWER("Weapon power"), TEMPO("Weapon efficiency"), MOBILITY("Movement"), REPAIR("Repair rate")
+}
+data class ExpansionSector(val id:Int,val title:String,val parent:Int?,val frame:TankEvolution?=null)
+data class ExpansionNode(val id:String,val sector:Int,val path:String,val effect:ExpansionEffect,val price:Int,val name:String){
+    val depth get()=path.length
+}
+object PassiveExpansion{
+    const val MAX_OWNED=4096
+    const val MAX_DEPTH=48
+    const val MAX_GEMS=1000000
+    const val MAX_COUNT=64
+    const val UNIVERSAL=0
+    const val FRAME_BASE=8
+    val sectorCount get()=FRAME_BASE+TankEvolution.entries.size
+    fun family(frame:TankEvolution)=when{
+        frame.melee->SpecializationFamily.MELEE
+        frame.drones->SpecializationFamily.DRONE
+        frame.heavyCannon->SpecializationFamily.CANNON
+        frame.precisionCrit||frame.laser->SpecializationFamily.PRECISION
+        BuildFilter.RAPID.matches(frame)->SpecializationFamily.RAPID
+        frame.barrels>1->SpecializationFamily.MULTIBARREL
+        else->SpecializationFamily.BASIC
+    }
+    fun familyId(frame:TankEvolution)=1+family(frame).ordinal
+    fun frameId(frame:TankEvolution)=FRAME_BASE+frame.ordinal
+    val sectors:List<ExpansionSector> by lazy{
+        buildList{
+            add(ExpansionSector(UNIVERSAL,"Core expansion",null))
+            for(f in SpecializationFamily.entries)add(ExpansionSector(1+f.ordinal,f.title,UNIVERSAL))
+            for(f in TankEvolution.entries)add(ExpansionSector(frameId(f),f.label,familyId(f),f))
+        }
+    }
+    fun root(sector:Int)="$sector:"
+    // Stable JVM String.hashCode, mixed with fixed constants. No random save state.
+    private fun hash(id:String):Int{
+        var h=id.hashCode() xor 0x2a97c4b1
+        h=(h xor (h ushr 16))*0x45d9f3b
+        h=(h xor (h ushr 16))*0x45d9f3b
+        return (h xor (h ushr 16)) and Int.MAX_VALUE
+    }
+    private fun childCount(id:String)=3+hash(id)%2
+    private fun title(effect:ExpansionEffect,sector:ExpansionSector):String{
+        val family=sector.frame?.let(::family)?:SpecializationFamily.entries.getOrNull(sector.id-1)
+        return when(effect){
+            ExpansionEffect.POWER->when(family){
+                SpecializationFamily.DRONE->"Drone impact";SpecializationFamily.MELEE->"Impact force"
+                SpecializationFamily.CANNON->"Shell power";SpecializationFamily.PRECISION->"Precision damage"
+                else->"Power core"
+            }
+            ExpansionEffect.TEMPO->when(family){
+                SpecializationFamily.DRONE->"Replacement efficiency";SpecializationFamily.MELEE->"Shield efficiency"
+                SpecializationFamily.CANNON->"Cannon cycling";else->"Firing efficiency"
+            }
+            ExpansionEffect.MOBILITY->"Vector drive"
+            ExpansionEffect.REPAIR->"Repair matrix"
+        }
+    }
+    fun node(id:String):ExpansionNode?{
+        val parts=id.split(':');if(parts.size!=2)return null
+        val sector=parts[0].toIntOrNull()?:return null
+        val spec=sectors.getOrNull(sector)?:return null
+        val path=parts[1]
+        if(parts[0]!=sector.toString()||path.length>MAX_DEPTH)return null
+        var parent=root(sector)
+        for(c in path){if(c !in '0'..'3'||c-'0'>=childCount(parent))return null;parent+=c}
+        // Rotate the effect mix across siblings. Each generated child is useful
+        // for its family; no reload bonus for a Rammer or bullet-only bonus for a drone.
+        val parentHash=hash(if(path.isEmpty())id else id.dropLast(1))
+        val effect=ExpansionEffect.entries[(parentHash%ExpansionEffect.entries.size+(path.lastOrNull()?.let{it-'0'}?:0))%ExpansionEffect.entries.size]
+        val price=if(path.isEmpty())when{sector==UNIVERSAL->1;sector<FRAME_BASE->2;else->3} else (1+path.length/3).coerceAtMost(12)
+        return ExpansionNode(id,sector,path,effect,price,if(path.isEmpty())spec.title+" gateway" else title(effect,spec))
+    }
+    fun parent(n:ExpansionNode):String?=if(n.path.isNotEmpty())n.id.dropLast(1) else sectors[n.sector].parent?.let(::root)
+    fun children(id:String):List<ExpansionNode>{
+        val n=node(id)?:return emptyList()
+        if(n.depth>=MAX_DEPTH)return emptyList()
+        return (0 until childCount(id)).mapNotNull{node(id+it)}
+    }
+    fun visibleChildren(id:String,owned:Set<String>)=if(id in owned)children(id) else emptyList()
+    fun canBuy(id:String,owned:Set<String>,gems:Int,hasCore:Boolean):Boolean{
+        val n=node(id)?:return false
+        if(!hasCore||id in owned||owned.size>=MAX_OWNED||gems<n.price)return false
+        return parent(n)?.let{it in owned}?:true
+    }
+    fun validOwnership(owned:Set<String>,hasCore:Boolean):Boolean{
+        if(owned.size>MAX_OWNED||(!hasCore&&owned.isNotEmpty()))return false
+        return owned.all{id->node(id)?.let{n->parent(n)?.let{it in owned}?:true}?:false}
+    }
+    fun reward(difficulty:Difficulty,stage:Int,won:Boolean,left:Boolean)=
+        if(won&&!left&&stage>=CoreRules.STAGE)difficulty.ordinal+1 else 0
+    fun sectorOwned(owned:Set<String>,sector:Int)=owned.count{it.startsWith("$sector:")}
+    fun frontier(owned:Set<String>,sector:Int):List<ExpansionNode>{
+        val rootId=root(sector)
+        if(rootId !in owned)return listOfNotNull(node(rootId))
+        return owned.asSequence().filter{it.startsWith("$sector:")}.flatMap{children(it).asSequence()}
+            .filter{it.id !in owned}.sortedWith(compareBy<ExpansionNode>{it.depth}.thenBy{it.id}).toList()
+    }
+    fun percent(count:Int,sector:Int):Float{
+        val ceiling=when{sector==UNIVERSAL->.06f;sector<FRAME_BASE->.08f;else->.10f}
+        val n=count.coerceIn(0,MAX_COUNT).toFloat()
+        return ceiling*n/(n+8f)
+    }
+}
+
+/** Compact immutable, bounded run-start snapshot. The full graph never goes
+ * over the multiplayer wire and cannot create an unbounded combat multiplier. */
+class ExpansionProfile private constructor(private val counts:List<Int>){
+    private val factors=Array(TankEvolution.entries.size){i->
+        val frame=TankEvolution.entries[i]
+        FloatArray(ExpansionEffect.entries.size){k->
+            1f+listOf(PassiveExpansion.UNIVERSAL,PassiveExpansion.familyId(frame),PassiveExpansion.frameId(frame)).sumOf{sector->
+                PassiveExpansion.percent(counts[sector*ExpansionEffect.entries.size+k],sector).toDouble()
+            }.toFloat()
+        }
+    }
+    fun factor(frame:TankEvolution,effect:ExpansionEffect)=factors[frame.ordinal][effect.ordinal]
+    fun count(sector:Int,effect:ExpansionEffect)=counts[sector*ExpansionEffect.entries.size+effect.ordinal]
+    fun isEmpty()=counts.all{it==0}
+    override fun equals(other:Any?)=other is ExpansionProfile&&counts==other.counts
+    override fun hashCode()=counts.hashCode()
+    fun write(buf:ByteBuffer){for(c in counts)buf.put(c.toByte())}
+    companion object{
+        val BYTES get()=PassiveExpansion.sectorCount*ExpansionEffect.entries.size
+        val EMPTY by lazy{ExpansionProfile(List(BYTES){0})}
+        fun fromOwned(owned:Set<String>):ExpansionProfile{
+            val counts=IntArray(BYTES)
+            for(id in owned){val n=PassiveExpansion.node(id)?:continue;val i=n.sector*ExpansionEffect.entries.size+n.effect.ordinal
+                counts[i]=(counts[i]+1).coerceAtMost(PassiveExpansion.MAX_COUNT)}
+            return if(counts.all{it==0})EMPTY else ExpansionProfile(counts.toList())
+        }
+        fun read(buf:ByteBuffer):ExpansionProfile{
+            val counts=List(BYTES){(buf.get().toInt() and 255).also{require(it<=PassiveExpansion.MAX_COUNT)}}
+            require(counts.sum()<=PassiveExpansion.MAX_OWNED)
+            // Bound remote profiles and require gateways for every child sector.
+            fun unlocked(s:Int)=(0 until ExpansionEffect.entries.size).any{counts[s*ExpansionEffect.entries.size+it]>0}
+            for(sector in PassiveExpansion.sectors)if(unlocked(sector.id))require(sector.parent?.let(::unlocked)?:true)
+            return if(counts.all{it==0})EMPTY else ExpansionProfile(counts)
+        }
+    }
+}
