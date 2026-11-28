@@ -315,7 +315,7 @@ class World(seed: Long = 1L) {
                 players.poisonTicks[p]--
                 if(players.poisonTicks[p] % TICK_HZ == 0) poisonTick(p)
             }
-            val regen = players.regenSeconds(p) * TICK_HZ
+            val regen = players.regenIntervalTicks(p)
             if(!duel.on&&!practice&&phase==Phase.FIGHT&&regen>0&&players.alive(p)&&players.hp[p]<players.maxHp[p]){
                 if(++players.regenProgress[p]>=regen){players.hp[p]++;players.regenProgress[p]=0}
             }else if(!players.alive(p)||players.hp[p]>=players.maxHp[p])players.regenProgress[p]=0
@@ -399,6 +399,7 @@ class World(seed: Long = 1L) {
             cp.perks[p] = pl.perks[p]
             cp.skillNodes[p]=pl.skillMask(p)
             cp.startingSkillNodes[p]=pl.startingSkillNodes[p]
+            cp.expansionProfiles[p]=pl.expansionProfiles[p]
             cp.character[p] = pl.character[p]
             cp.evolution[p] = pl.evolution[p]
             cp.lastEvolutionStage[p] = pl.lastEvolutionStage[p]
@@ -434,6 +435,7 @@ class World(seed: Long = 1L) {
             pl.perks[p] = cp.perks[p]
             pl.setSkills(p,cp.skillNodes[p] or SkillGraph.fromLegacy(cp.perks[p]))
             pl.startingSkillNodes[p]=cp.startingSkillNodes[p]
+            pl.expansionProfiles[p]=cp.expansionProfiles[p]
             pl.character[p] = cp.character[p]
             pl.evolution[p] = cp.evolution[p]
             pl.lastEvolutionStage[p] = cp.lastEvolutionStage[p]

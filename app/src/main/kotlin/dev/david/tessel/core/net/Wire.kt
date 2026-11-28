@@ -9,7 +9,7 @@ import java.nio.ByteOrder
  * layout below changes; mismatched phones then refuse each other politely.
  */
 object Wire {
-    const val VERSION = 34 // shared critical ranks and radial upgrade tree
+    const val VERSION = 35 // bounded permanent specialization profiles
 
     const val HELLO = 1
     const val START = 2
@@ -164,6 +164,7 @@ object Wire {
         buf.put(if (choice.ready) 1.toByte() else 0.toByte())
         buf.putShort(choice.appearance.code().toShort())
         buf.putLong(choice.researchSkills and dev.david.tessel.core.content.SkillGraph.MASK)
+        choice.expansion.write(buf)
     }
     private fun getChoice(buf: ByteBuffer): LobbyChoice {
         val c = dev.david.tessel.core.content.CharacterDef.entries.getOrNull(buf.get().toInt()) ?: error("Invalid character")
@@ -171,18 +172,21 @@ object Wire {
         require(mask and dev.david.tessel.core.content.CardMission.allMask.inv() == 0)
         val ready = buf.get().toInt(); require(ready in 0..1)
         val look=dev.david.tessel.core.content.TankLook.fromCode(buf.short.toInt() and 0xFFFF)
-        return LobbyChoice(c,mask,ready==1,look,dev.david.tessel.core.content.ResearchProgress.connectedMask(buf.long))
+        val research=dev.david.tessel.core.content.ResearchProgress.connectedMask(buf.long)
+        val expansion=dev.david.tessel.core.content.ExpansionProfile.read(buf)
+        require(research!=0L||expansion.isEmpty())
+        return LobbyChoice(c,mask,ready==1,look,research,expansion)
     }
     fun lobbySync(): ByteArray { val b = buffer(4); begin(b, LOBBY_SYNC); return finish(b) }
     fun lobbyChoice(epoch: Int, choice: LobbyChoice): ByteArray {
-        val buf = buffer(24); begin(buf, LOBBY_CHOICE); buf.putInt(epoch); putChoice(buf, choice); return finish(buf)
+        val buf = buffer(24+dev.david.tessel.core.content.ExpansionProfile.BYTES); begin(buf, LOBBY_CHOICE); buf.putInt(epoch); putChoice(buf, choice); return finish(buf)
     }
     fun readLobbyChoice(bytes: ByteArray): Pair<Int, LobbyChoice>? = runCatching {
-        require(typeOf(bytes) == LOBBY_CHOICE && bytes.size == 24)
+        require(typeOf(bytes) == LOBBY_CHOICE && bytes.size == 24+dev.david.tessel.core.content.ExpansionProfile.BYTES)
         val b = open(bytes); b.int to getChoice(b)
     }.getOrNull()
     fun lobbyStatus(status: LobbyStatus): ByteArray {
-        val buf = buffer(10 + status.choices.size * 16); begin(buf, LOBBY_STATUS)
+        val buf = buffer(10 + status.choices.size * (16+dev.david.tessel.core.content.ExpansionProfile.BYTES)); begin(buf, LOBBY_STATUS)
         buf.putInt(status.revision); buf.put(status.self.toByte()); buf.put(status.choices.size.toByte())
         for (c in status.choices) putChoice(buf, c)
         return finish(buf)
@@ -190,7 +194,7 @@ object Wire {
     fun readLobbyStatus(bytes: ByteArray): LobbyStatus? = runCatching {
         require(typeOf(bytes) == LOBBY_STATUS && bytes.size >= 10)
         val b = open(bytes); val epoch = b.int; val self = b.get().toInt(); val n = b.get().toInt()
-        require(n in 1..dev.david.tessel.core.sim.MAX_PLAYERS && self in 0 until n && b.remaining() == n * 16)
+        require(n in 1..dev.david.tessel.core.sim.MAX_PLAYERS && self in 0 until n && b.remaining() == n * (16+dev.david.tessel.core.content.ExpansionProfile.BYTES))
         LobbyStatus(epoch, self, List(n) { getChoice(b) })
     }.getOrNull()
 

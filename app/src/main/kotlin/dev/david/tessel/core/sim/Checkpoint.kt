@@ -9,6 +9,7 @@ import dev.david.tessel.core.content.SkillGraph
 import dev.david.tessel.core.content.SkillTree
 import dev.david.tessel.core.content.Scoring
 import dev.david.tessel.core.content.Upgrades
+import dev.david.tessel.core.content.ExpansionProfile
 import java.nio.BufferUnderflowException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -57,6 +58,7 @@ class Checkpoint(
     val freeRerollsUsed=IntArray(MAX_PLAYERS)
     val skillNodes=LongArray(MAX_PLAYERS)
     val startingSkillNodes=LongArray(MAX_PLAYERS)
+    val expansionProfiles=Array(MAX_PLAYERS){ExpansionProfile.EMPTY}
     val heals = IntArray(MAX_PLAYERS)
     val perks = IntArray(MAX_PLAYERS)
     val perkOffer = Array(MAX_PLAYERS) { IntArray(Perks.OFFERED) { -1 } }
@@ -77,10 +79,11 @@ class Checkpoint(
     val names = Array(MAX_PLAYERS) { "" }
 
     fun write(): ByteArray {
-        val buf = ByteBuffer.allocate(80 + players * (190 + Upgrades.count * 5 + SHOP_SLOTS * 6)).order(ByteOrder.LITTLE_ENDIAN)
+        val buf = ByteBuffer.allocate(88 + players * (190 + Upgrades.count * 5 + SHOP_SLOTS * 6 + ExpansionProfile.BYTES)).order(ByteOrder.LITTLE_ENDIAN)
         buf.put('T'.code.toByte())
         buf.put('C'.code.toByte())
-        buf.put(FORMAT.toByte())
+        val expanded=expansionProfiles.take(players).any{!it.isEmpty()}
+        buf.put((if(expanded)EXPANDED_FORMAT else FORMAT).toByte())
         buf.put(difficulty.ordinal.toByte())
         buf.putShort(stage.toShort())
         buf.putInt(tick)
@@ -127,7 +130,8 @@ class Checkpoint(
             buf.put(freeRerollsUsed[p].coerceIn(0,3).toByte())
         }
         // Optional backward-readable tail; unchanged old saves have no tail.
-        if(startingSkillNodes.any{it!=0L}){buf.putInt(0x52534348);for(p in 0 until players)buf.putLong(startingSkillNodes[p])}
+        if(startingSkillNodes.any{it!=0L}||expanded){buf.putInt(0x52534348);for(p in 0 until players)buf.putLong(startingSkillNodes[p])}
+        if(expanded){buf.putInt(0x4558504E);for(p in 0 until players)expansionProfiles[p].write(buf)}
         val out = ByteArray(buf.position())
         buf.flip()
         buf.get(out)
@@ -137,6 +141,7 @@ class Checkpoint(
     companion object {
         /** Bump when the layout changes. Saves from a version before [OLDEST] are dropped rather than misread. */
         const val FORMAT = 8
+        const val EXPANDED_FORMAT=10 // v9 was used by the discarded rework.
         private const val OLDEST = 1
 
         /** Null when [bytes] are not a save this version can read. */
@@ -145,7 +150,7 @@ class Checkpoint(
             return try {
                 if (buf.get() != 'T'.code.toByte() || buf.get() != 'C'.code.toByte()) return null
                 val format = buf.get().toInt()
-                if (format !in OLDEST..9) return null // Read the discarded rework's format 9; write original format 8.
+                if (format !in OLDEST..EXPANDED_FORMAT) return null // Read the discarded rework's format 9; write original format 8.
                 val difficulty = Difficulty.entries.getOrNull(buf.get().toInt()) ?: return null
                 val stage = buf.short.toInt()
                 val tick = buf.int
@@ -229,12 +234,19 @@ class Checkpoint(
                     // Old unclaimed milestone offers must never become mandatory on upgrade.
                     for(k in cp.perkOffer[p].indices)if(SkillTree.isNode(cp.perkOffer[p][k]))cp.perkOffer[p][k]=-1
                 }
-                if(format==8&&buf.remaining()==4+players*8){
+                if(format==EXPANDED_FORMAT){
+                    if(buf.remaining()!=8+players*(8+ExpansionProfile.BYTES)||buf.int!=0x52534348)return null
+                    for(p in 0 until players)cp.startingSkillNodes[p]=dev.david.tessel.core.content.ResearchProgress.connectedMask(buf.long and cp.skillNodes[p])
+                    if(buf.int!=0x4558504E)return null
+                    for(p in 0 until players)cp.expansionProfiles[p]=ExpansionProfile.read(buf)
+                }else if(format==8&&buf.remaining()==4+players*8){
                     if(buf.int!=0x52534348)return null
                     for(p in 0 until players)cp.startingSkillNodes[p]=dev.david.tessel.core.content.ResearchProgress.connectedMask(buf.long and cp.skillNodes[p])
                 }
                 cp
             } catch (_: BufferUnderflowException) {
+                null
+            } catch (_: IllegalArgumentException){
                 null
             }
         }

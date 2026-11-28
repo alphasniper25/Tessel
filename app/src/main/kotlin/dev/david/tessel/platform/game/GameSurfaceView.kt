@@ -3,6 +3,8 @@ package dev.david.tessel.platform.game
 import android.annotation.SuppressLint
 import dev.david.tessel.BuildConfig
 import dev.david.tessel.core.content.ResearchProgress
+import dev.david.tessel.core.content.PassiveExpansion
+import dev.david.tessel.core.content.ExpansionProfile
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.content.res.Configuration
@@ -164,6 +166,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     @Volatile var preferredLook = TankLook()
 
     fun researchMask():Long=ledger?.state?.value?.researchSkills?:0L
+    fun expansionProfile():ExpansionProfile=ledger?.state?.value?.expansionProfile?:ExpansionProfile.EMPTY
     fun cardUnlockMask(): Int = ledger?.state?.value?.totals?.let(CardMission::mask) ?: 0
 
     /** Solo runs kept for later. Set before the first run. */
@@ -322,7 +325,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         world.players.chooseCharacter(0, character, difficulty.bonusHp)
         world.players.appearance[0] = preferredLook
         world.players.missionMask[0] = cardUnlockMask()
-        if(!cheat)world.players.seedResearch(0,researchMask())
+        if(!cheat){world.players.seedResearch(0,researchMask());world.players.expansionProfiles[0]=expansionProfile()}
         if (cheat) {
             lastDevScenario=scenario
             if (dev.startStage > 1) world.skipTo(dev.startStage.coerceIn(1,50))
@@ -464,6 +467,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
                 world.players.chooseCharacter(p, choice.character, difficulty.bonusHp)
                 world.players.missionMask[p] = choice.missionMask and CardMission.allMask
                 world.players.seedResearch(p,choice.researchSkills)
+                world.players.expansionProfiles[p]=choice.expansion
             }
         }
         for (p in 0 until players) world.players.appearance[p] = choices.getOrNull(p)?.appearance ?: TankLook()
@@ -993,7 +997,8 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         val research=if(ledger!=null)ResearchProgress.reward(run.stage,run.bosses,run.won) else 0
         val best = ledger?.record(entryOf(run, left = false)) ?: false
         flushLog()
-        summaryFlow.value = run.withBest(best,research)
+        val gems=if(ledger!=null)PassiveExpansion.reward(run.difficulty,run.stage,run.won,false)else 0
+        summaryFlow.value = run.withBest(best,research,gems)
     }
 
     private fun entryOf(run: RunSummary, left: Boolean): RunEntry {
@@ -1320,6 +1325,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         val appearances = world.players.appearance.copyOf()
         val masks = h.rematchMasks.copyOf()
         val research=world.players.startingSkillNodes.copyOf()
+        val expansions=world.players.expansionProfiles.copyOf()
         // Players who left stay out of the new run too.
         val gone = BooleanArray(world.playerCount) { !world.players.present[it] }
         val setup = duelSetup
@@ -1331,6 +1337,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
                 world.players.chooseCharacter(p, characters[p], world.difficulty.bonusHp)
                 world.players.missionMask[p] = masks[p]
                 world.players.seedResearch(p,if(p==0)researchMask() else research[p])
+                world.players.expansionProfiles[p]=if(p==0)expansionProfile() else expansions[p]
             }
         }
         for (p in 1 until world.playerCount) world.remote[p] = true

@@ -24,7 +24,7 @@ class AbilityShopData(
             fun put(k:TankMetric,v:Float){a[k.ordinal]=v}
             put(TankMetric.HP,p.hp[seat].toFloat());put(TankMetric.MAX_HP,p.maxHp[seat].toFloat())
             put(TankMetric.DAMAGE,when{f.drones->p.droneImpact(seat);f.melee->p.ramDamage(seat);else->p.damage(seat)})
-            put(TankMetric.REGEN,p.regenSeconds(seat).toFloat())
+            put(TankMetric.REGEN,p.regenIntervalTicks(seat)/TICK_HZ.toFloat())
             put(TankMetric.SPEED,p.moveSpeed(seat));put(TankMetric.WEALTH,p.wealth(seat)*100f)
             put(TankMetric.MAGNET,p.magnet(seat))
             put(TankMetric.HEAL,(Upgrades.HEAL_AMOUNT+Upgrades.delta(p.levels[seat],UpgradeStat.HEAL).toInt()+p.skill(seat,SkillBonus.HEAL_POWER)).toFloat())
@@ -52,7 +52,7 @@ class AbilityShopData(
             }
             val metrics=values(pl,seat)
             scratch.evolution[0]=f;scratch.character[0]=pl.character[seat];scratch.perks[0]=pl.perks[seat]
-            scratch.setSkills(0,pl.skillMask(seat));scratch.surge[0]=pl.surge[seat];scratch.sinceHit[0]=pl.sinceHit[seat]
+            scratch.setSkills(0,pl.skillMask(seat));scratch.expansionProfiles[0]=pl.expansionProfiles[seat];scratch.surge[0]=pl.surge[seat];scratch.sinceHit[0]=pl.sinceHit[seat]
             val forecasts=Array(SHOP_SLOTS){slot->
                 val id=w.shop.item(seat,slot);val levels=w.shop.levelsBought(w,seat,slot)
                 ranks.copyInto(scratch.levels[0]);scratch.hp[0]=pl.hp[seat];scratch.maxHp[0]=pl.maxHp[seat]

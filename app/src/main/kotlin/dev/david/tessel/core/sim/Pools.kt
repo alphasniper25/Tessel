@@ -10,6 +10,8 @@ import dev.david.tessel.core.content.Upgrades
 import dev.david.tessel.core.content.UpgradeStat
 import dev.david.tessel.core.content.SkillGraph
 import dev.david.tessel.core.content.SkillBonus
+import dev.david.tessel.core.content.ExpansionProfile
+import dev.david.tessel.core.content.ExpansionEffect
 
 /** Ticks without a hit before Overclock kicks in. */
 const val OVERCLOCK_TICKS = 8 * TICK_HZ
@@ -83,6 +85,8 @@ class PlayerState {
     /** Perks taken, as a mask of [Perks] ids. */
     val perks = IntArray(MAX_PLAYERS)
     val startingSkillNodes=LongArray(MAX_PLAYERS)
+    val expansionProfiles=Array(MAX_PLAYERS){ExpansionProfile.EMPTY}
+    fun expansionFactor(p:Int,effect:ExpansionEffect)=expansionProfiles[p].factor(evolution[p],effect)
     private val graphMasks=LongArray(MAX_PLAYERS)
     private val graphBonuses=Array(MAX_PLAYERS){IntArray(SkillBonus.entries.size)}
     fun skillMask(p:Int)=graphMasks[p]
@@ -119,7 +123,7 @@ class PlayerState {
         if (has(p, Perks.HEAVY_ROUNDS)) d *= 1.3f
         if (has(p, Perks.LAST_STAND) && hp[p] in 1..2) d *= 1.5f
         if (surge[p] > 0) d *= Elite.SURGE_DAMAGE
-        return d * evolution[p].damage * skillFactor(p,SkillBonus.DAMAGE) * if(evolution[p].drones) 1f + Upgrades.delta(levels[p],UpgradeStat.DRONE_POWER) else 1f
+        return d * evolution[p].damage * skillFactor(p,SkillBonus.DAMAGE) * expansionFactor(p,ExpansionEffect.POWER) * if(evolution[p].drones) 1f + Upgrades.delta(levels[p],UpgradeStat.DRONE_POWER) else 1f
     }
 
     fun fireRate(p: Int): Float {
@@ -127,25 +131,27 @@ class PlayerState {
         if (has(p, Perks.OVERCLOCK) && sinceHit[p] >= OVERCLOCK_TICKS) r *= 1.3f
         if (has(p, Perks.HEAVY_ROUNDS)) r *= 0.85f
         if (surge[p] > 0) r *= Elite.SURGE_FIRE
-        return r * evolution[p].rate * skillFactor(p,SkillBonus.FIRE_RATE)
+        return r * evolution[p].rate * skillFactor(p,SkillBonus.FIRE_RATE) * expansionFactor(p,ExpansionEffect.TEMPO)
     }
     fun volley(p: Int) = if (evolution[p] == TankEvolution.BASIC) 1 + Upgrades.delta(levels[p], UpgradeStat.VOLLEY).toInt() else evolution[p].barrels
     fun bulletSpeed(p: Int) = scaled(p, UpgradeStat.VELOCITY, Balance.BULLET_SPEED) * evolution[p].velocity
     fun pierce(p: Int) = evolution[p].extraPierce + Upgrades.delta(levels[p], UpgradeStat.PIERCE).toInt() + if (has(p, Perks.HEAVY_ROUNDS)) 1 else 0
     fun range(p: Int) = scaled(p, UpgradeStat.RANGE, Balance.BULLET_RANGE) * evolution[p].reach * skillFactor(p,SkillBonus.RANGE)
-    fun moveSpeed(p: Int) = scaled(p, UpgradeStat.SPEED, Balance.PLAYER_SPEED) * character[p].speedScale * evolution[p].move * (1f + Upgrades.delta(levels[p], UpgradeStat.SPEED_BONUS)) * skillFactor(p,SkillBonus.SPEED) * if (has(p, Perks.QUICK_FEET)) 1.15f else 1f
-    fun ramDamage(p: Int) = if(!evolution[p].melee)0f else (character[p].ramBase + Upgrades.delta(levels[p], UpgradeStat.RAM) + evolution[p].ram * (1f + Upgrades.delta(levels[p], UpgradeStat.DAMAGE) + .075f * Upgrades.delta(levels[p], UpgradeStat.RAM))) * skillFactor(p,SkillBonus.DAMAGE)
+    fun moveSpeed(p: Int) = scaled(p, UpgradeStat.SPEED, Balance.PLAYER_SPEED) * character[p].speedScale * evolution[p].move * (1f + Upgrades.delta(levels[p], UpgradeStat.SPEED_BONUS)) * skillFactor(p,SkillBonus.SPEED) * expansionFactor(p,ExpansionEffect.MOBILITY) * if (has(p, Perks.QUICK_FEET)) 1.15f else 1f
+    fun ramDamage(p: Int) = if(!evolution[p].melee)0f else (character[p].ramBase + Upgrades.delta(levels[p], UpgradeStat.RAM) + evolution[p].ram * (1f + Upgrades.delta(levels[p], UpgradeStat.DAMAGE) + .075f * Upgrades.delta(levels[p], UpgradeStat.RAM))) * skillFactor(p,SkillBonus.DAMAGE) * expansionFactor(p,ExpansionEffect.POWER)
     val regenProgress=IntArray(MAX_PLAYERS)
     fun criticalChance(p:Int)=if(evolution[p].melee)0f else ((if(evolution[p].precisionCrit).12f else .05f)+Upgrades.delta(levels[p],UpgradeStat.CRIT_CHANCE)).coerceAtMost(.35f)
     fun criticalMultiplier(p:Int)=if(evolution[p].melee)1f else (if(evolution[p].precisionCrit)1.75f else 1.5f)+Upgrades.delta(levels[p],UpgradeStat.CRIT_POWER)
     fun regenSeconds(p:Int)=regenAt(p,Upgrades.delta(levels[p],UpgradeStat.REGEN).toInt())
+    /** Actual interval, allowing a small permanent repair bonus even below a full second. */
+    fun regenIntervalTicks(p:Int)=(regenSeconds(p)*TICK_HZ/expansionFactor(p,ExpansionEffect.REPAIR)).toInt().coerceAtLeast(if(evolution[p].melee)4*TICK_HZ else 6*TICK_HZ)
     private fun regenAt(p:Int,level:Int):Int {
         val a=character[p].regenSeconds; val b=evolution[p].regenSeconds
         val base=minOf(if(a==0)20 else a,if(b==0)20 else b)
         
         return (base-3*level).coerceAtLeast(if(evolution[p].melee)4 else 6)
     }
-    fun shieldTicks(p:Int,extra:Float=0f) = if(!evolution[p].melee)0 else (evolution[p].shieldSeconds*TICK_HZ / (1f+Upgrades.delta(levels[p],UpgradeStat.SHIELD_RECHARGE)+extra)).toInt().coerceAtLeast(30)
+    fun shieldTicks(p:Int,extra:Float=0f) = if(!evolution[p].melee)0 else (evolution[p].shieldSeconds*TICK_HZ / ((1f+Upgrades.delta(levels[p],UpgradeStat.SHIELD_RECHARGE)+extra)*expansionFactor(p,ExpansionEffect.TEMPO))).toInt().coerceAtLeast(30)
     fun ramMoving(p:Int)=ramMoveX[p]*ramMoveX[p]+ramMoveY[p]*ramMoveY[p]>.0001f
     fun ramToward(p:Int,dx:Float,dy:Float):Boolean{
         val x=ramMoveX[p];val y=ramMoveY[p];val dot=x*dx+y*dy
@@ -158,7 +164,7 @@ class PlayerState {
     }
     fun droneReplacementTicks(p:Int,extra:Float=0f,temporary:Boolean=true):Int {
         val spec=evolution[p].droneSpec?:return 0
-        var rate=(1f+Upgrades.delta(levels[p],UpgradeStat.FIRE_RATE)+extra)*character[p].fireScale*skillFactor(p,SkillBonus.FIRE_RATE)
+        var rate=(1f+Upgrades.delta(levels[p],UpgradeStat.FIRE_RATE)+extra)*character[p].fireScale*skillFactor(p,SkillBonus.FIRE_RATE)*expansionFactor(p,ExpansionEffect.TEMPO)
         if(has(p,Perks.HEAVY_ROUNDS))rate*=.85f
         if(temporary&&has(p,Perks.OVERCLOCK)&&sinceHit[p]>=OVERCLOCK_TICKS)rate*=1.3f
         if(temporary&&surge[p]>0)rate*=Elite.SURGE_FIRE
@@ -241,7 +247,7 @@ class PlayerState {
             levels[i].fill(0)
             missionMask[i] = 0
             perks[i] = 0
-            startingSkillNodes[i]=0L;setSkills(i,0L)
+            startingSkillNodes[i]=0L;expansionProfiles[i]=ExpansionProfile.EMPTY;setSkills(i,0L)
             windUsed[i] = false
             sinceHit[i] = OVERCLOCK_TICKS
             surge[i] = 0
