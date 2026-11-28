@@ -87,6 +87,12 @@ class TankArt {
         line.color=ground; line.alpha=alpha; line.strokeWidth=r*.10f
         if(GarageCatalog.items[look.skin].pattern==SkinVisual.STRIPE) c.drawLine(x-r*.55f,y+r*.35f,x+r*.55f,y-r*.35f,line)
         if(GarageCatalog.items[look.skin].pattern==SkinVisual.RING) c.drawCircle(x,y,r*.58f,line)
+        if(evolution.secret){
+            // Consistent geometric chassis trim for all three stage-40 secret frames.
+            line.color=facet;line.alpha=alpha;line.strokeWidth=r*.095f
+            c.drawCircle(x,y,r*.75f,line)
+            line.color=ground;line.strokeWidth=r*.06f;c.drawCircle(x,y,r*.61f,line)
+        }
         if(evolution.melee){
             line.color=if(shieldCooldown==0) facet else body;line.alpha=if(shieldCooldown==0) 255 else 100
             line.strokeWidth=r*.11f;oval.set(x-r*1.35f,y-r*1.35f,x+r*1.35f,y+r*1.35f)

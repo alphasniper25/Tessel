@@ -314,7 +314,9 @@ class World(seed: Long = 1L) {
                 if(players.poisonTicks[p] % TICK_HZ == 0) poisonTick(p)
             }
             val regen = players.regenSeconds(p) * TICK_HZ
-            if (!duel.on && !practice && phase == Phase.FIGHT && regen > 0 && stageTicks % regen == 0 && players.alive(p) && players.hp[p] < players.maxHp[p]) players.hp[p]++
+            if(!duel.on&&!practice&&phase==Phase.FIGHT&&regen>0&&players.alive(p)&&players.hp[p]<players.maxHp[p]){
+                if(++players.regenProgress[p]>=regen){players.hp[p]++;players.regenProgress[p]=0}
+            }else if(!players.alive(p)||players.hp[p]>=players.maxHp[p])players.regenProgress[p]=0
         }
         bumpPlayers()
         if (bossDue > 0 && --bossDue == 0) bringBoss()
@@ -552,7 +554,7 @@ class World(seed: Long = 1L) {
         val e = enemies
         for (j in 0 until e.count) {
             if (e.id[j] and 0xFFFF != id16 || e.hp[j] <= 0f) continue
-            damageEnemy(j, players.damage(p), ux, uy, p)
+            damageEnemy(j, players.damage(p), ux, uy, p,projectile=true)
             return
         }
     }
@@ -1044,10 +1046,10 @@ class World(seed: Long = 1L) {
     private fun hitEnemy(j: Int, bullet: Int) {
         val b = bullets
         val speed = sqrt(b.vx[bullet] * b.vx[bullet] + b.vy[bullet] * b.vy[bullet])
-        damageEnemy(j, b.damage[bullet], b.vx[bullet] / speed, b.vy[bullet] / speed, b.owner[bullet])
+        damageEnemy(j,b.damage[bullet],b.vx[bullet]/speed,b.vy[bullet]/speed,b.owner[bullet],projectile=true)
     }
 
-    internal fun damageEnemy(j: Int, damage: Float, ux: Float, uy: Float, owner: Int) {
+    internal fun damageEnemy(j: Int, damage: Float, ux: Float, uy: Float, owner: Int,projectile:Boolean=false) {
         val e = enemies
         val def = Bestiary.of(e.type[j])
         // A boss cannot be hurt while it walks in, or while the Gyre takes its place, until it starts attacking.
@@ -1057,7 +1059,9 @@ class World(seed: Long = 1L) {
         if (core.docked(j)) return
         val shielded = e.type[j] == Bestiary.APIARY && brains.escorts > 0
         val armored = e.elite[j] == Elite.ARMORED
-        val raw = damage * (if (shielded) SHIELDED_DAMAGE else 1f) * (if (armored) Elite.ARMOR else 1f)
+        val chance=if(projectile&&owner in 0 until playerCount)players.criticalChance(owner) else 0f
+        val crit=if(chance>0f&&rng.nextFloat()<chance)players.criticalMultiplier(owner) else 1f
+        val raw = damage * crit * (if (shielded) SHIELDED_DAMAGE else 1f) * (if (armored) Elite.ARMOR else 1f)
         val dealt=if(e.type[j]==Bestiary.CORE) core.hazards.absorb(raw) else raw
         if(dealt<=0f)return
         // Overkill does not count: a huge shot into a nearly dead enemy dealt what it had left.
@@ -1081,9 +1085,6 @@ class World(seed: Long = 1L) {
         players.kills[owner]++
         val elite = e.elite[j] in 1 until Elite.COUNT
         players.points[owner] += Scoring.kill(e.type[j]) * (if (elite) 3 else 1)
-        if (players.has(owner, Perks.SIPHON) && players.kills[owner] % 25 == 0 && players.hp[owner] in 1 until players.maxHp[owner]) {
-            players.hp[owner]++
-        }
         if (elite && rng.nextFloat() < Elite.SURGE_CHANCE) players.surge[owner] = Elite.SURGE_SECONDS * TICK_HZ
         val drops = (if (def.coinChance >= 1f || rng.nextFloat() < def.coinChance) def.coins else 0) * (if (elite) 2 else 1)
         val fling = if (def.boss) 260f else 150f

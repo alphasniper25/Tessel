@@ -135,12 +135,15 @@ class PlayerState {
     fun range(p: Int) = scaled(p, UpgradeStat.RANGE, Balance.BULLET_RANGE) * evolution[p].reach * skillFactor(p,SkillBonus.RANGE)
     fun moveSpeed(p: Int) = scaled(p, UpgradeStat.SPEED, Balance.PLAYER_SPEED) * character[p].speedScale * evolution[p].move * (1f + Upgrades.delta(levels[p], UpgradeStat.SPEED_BONUS)) * skillFactor(p,SkillBonus.SPEED) * if (has(p, Perks.QUICK_FEET)) 1.15f else 1f
     fun ramDamage(p: Int) = (character[p].ramBase + Upgrades.delta(levels[p], UpgradeStat.RAM) + evolution[p].ram * (1f + Upgrades.delta(levels[p], UpgradeStat.DAMAGE) + .075f * Upgrades.delta(levels[p], UpgradeStat.RAM))) * skillFactor(p,SkillBonus.DAMAGE)
+    val regenProgress=IntArray(MAX_PLAYERS)
+    fun criticalChance(p:Int)=if(evolution[p].precisionCrit)(.12f+Upgrades.delta(levels[p],UpgradeStat.CRIT_CHANCE)).coerceAtMost(.35f) else 0f
+    fun criticalMultiplier(p:Int)=if(evolution[p].precisionCrit)1.75f+Upgrades.delta(levels[p],UpgradeStat.CRIT_POWER) else 1f
     fun regenSeconds(p:Int)=regenAt(p,Upgrades.delta(levels[p],UpgradeStat.REGEN).toInt())
     private fun regenAt(p:Int,level:Int):Int {
         val a=character[p].regenSeconds; val b=evolution[p].regenSeconds
-        val base=if(a==0) b else if(b==0) a else minOf(a,b)
+        val base=minOf(if(a==0)20 else a,if(b==0)20 else b)
         
-        return if(level==0) base else if(base==0) 28-4*level else (base-2*level).coerceAtLeast(if(evolution[p].melee) 2 else 4)
+        return (base-3*level).coerceAtLeast(if(evolution[p].melee)4 else 6)
     }
     fun shieldTicks(p: Int) = (evolution[p].shieldSeconds*TICK_HZ / (1f+Upgrades.delta(levels[p],UpgradeStat.SHIELD_RECHARGE))).toInt().coerceAtLeast(30)
     fun ramMoving(p:Int)=ramMoveX[p]*ramMoveX[p]+ramMoveY[p]*ramMoveY[p]>.0001f
@@ -180,7 +183,7 @@ class PlayerState {
         }
         return useful
     }
-    fun wealth(p: Int) = Upgrades.delta(levels[p], UpgradeStat.WEALTH)
+    fun wealth(p: Int) = Upgrades.delta(levels[p], UpgradeStat.WEALTH)+(if(has(p,Perks.SIPHON)).15f else 0f)
     fun magnet(p: Int) = scaled(p, UpgradeStat.MAGNET, Balance.MAGNET_RADIUS) * skillFactor(p,SkillBonus.PICKUP) * if (has(p, Perks.MAGNET_CORE)) 2f else 1f
     fun bulletRadius(p: Int) = scaled(p, UpgradeStat.CALIBER, Balance.BULLET_RADIUS)
 
@@ -199,7 +202,7 @@ class PlayerState {
             character[i] = CharacterDef.BALANCED
             evolution[i] = TankEvolution.BASIC
             shieldCooldown[i] = 0
-            ramMoveX[i]=0f;ramMoveY[i]=0f
+            ramMoveX[i]=0f;ramMoveY[i]=0f;regenProgress[i]=0
             lastEvolutionStage[i] = 0
             upgradeSpent[i].fill(0)
             appearance[i] = dev.david.tessel.core.content.TankLook()

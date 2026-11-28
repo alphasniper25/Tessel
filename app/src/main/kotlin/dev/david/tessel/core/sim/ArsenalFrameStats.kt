@@ -34,7 +34,7 @@ data class ArsenalFrameStats(val primary:List<ArsenalStat>,val secondary:List<Ar
                         ArsenalStat("Command range","${f(drone.reach)} u"),
                         ArsenalStat("Drone speed","${f(drone.speed)} u/s"),
                         ArsenalStat("Defense","Absorb shots; each block costs 1 drone HP"),
-                        ArsenalStat("Control","All drones attack nearby enemies; aim to focus")
+                        ArsenalStat("Control","Assault, Focus and Guard modes")
                     )
                     "Destroyable units; serial replacement"
                 }
@@ -53,6 +53,8 @@ data class ArsenalFrameStats(val primary:List<ArsenalStat>,val secondary:List<Ar
                         ArsenalStat("Firing pattern",TankWeaponGeometry.pattern(frame)),
                         ArsenalStat("Range","${f(p.range(0))} u"),
                         ArsenalStat("Extra pierce",p.pierce(0).toString()))
+                    if(frame.precisionCrit){extra+=ArsenalStat("Critical chance","${f(p.criticalChance(0)*100)}%");extra+=ArsenalStat("Critical damage","${f(p.criticalMultiplier(0))}x")}
+                    if(frame.laser)extra+=ArsenalStat("Auto aim","Optional live battle control")
                     when{BuildFilter.CANNON.matches(frame)->"Slow reload";BuildFilter.SNIPER.matches(frame)->"Precise aim";BuildFilter.RAPID.matches(frame)->"Lower per-shot power";else->"Positioning and aim"}
                 }
             }

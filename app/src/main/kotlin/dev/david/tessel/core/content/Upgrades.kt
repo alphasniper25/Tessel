@@ -3,7 +3,7 @@ package dev.david.tessel.core.content
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
-enum class UpgradeStat { DAMAGE, DAMAGE_BONUS, FIRE_RATE, VOLLEY, VELOCITY, PIERCE, RANGE, SPEED, SPEED_BONUS, MAX_HP, WEALTH, MAGNET, CALIBER, RAM, HEAL, REGEN, SHIELD_RECHARGE, DRONE_POWER }
+enum class UpgradeStat { DAMAGE, DAMAGE_BONUS, FIRE_RATE, VOLLEY, VELOCITY, PIERCE, RANGE, SPEED, SPEED_BONUS, MAX_HP, WEALTH, MAGNET, CALIBER, RAM, HEAL, REGEN, SHIELD_RECHARGE, DRONE_POWER, CRIT_CHANCE, CRIT_POWER }
 
 data class StatEffect(val stat: UpgradeStat, val amount: Float)
 
@@ -51,6 +51,10 @@ object Upgrades {
     const val PHASE_CAPACITOR=24
     const val GUARDIAN_KIT=25
     const val DRONE_RELAY=26
+    const val CRITICAL_CHANCE=27
+    const val CRITICAL_DAMAGE=28
+    const val CANNON_CYCLE=29
+    const val CANNON_PAYLOAD=30
 
     private val defs = arrayOf(
         UpgradeDef("Damage", "+15% base weapon damage: bullets, drones or ram impact", basePrice = 10, maxLevel = 25, step = 0.15f, stat = UpgradeStat.DAMAGE),
@@ -64,7 +68,7 @@ object Upgrades {
         UpgradeDef("Wealth", "+15% coin value", basePrice = 18, maxLevel = 10, step = 0.15f, family = CardFamily.ECONOMY, stat = UpgradeStat.WEALTH),
         UpgradeDef("Magnet", "+25% coin pickup reach", basePrice = 6, maxLevel = 8, step = 0.25f, family = CardFamily.ECONOMY, stat = UpgradeStat.MAGNET),
         UpgradeDef("Caliber", "+15% bullet size", basePrice = 8, maxLevel = 8, step = 0.15f, stat = UpgradeStat.CALIBER),
-        UpgradeDef("Ram Damage", "+1 retaliation damage; Rammer also gains 7.5% base impact per level", basePrice = 15, maxLevel = 15, step = 1f, family = CardFamily.RAM, stat = UpgradeStat.RAM),
+        UpgradeDef("Ram Damage", "+1 retaliation damage; melee also gains 7.5% base impact per level", basePrice = 15, maxLevel = 15, step = 1f, family = CardFamily.RAM, stat = UpgradeStat.RAM),
         UpgradeDef("Heal Power", "Shop healing restores one more pip", basePrice = 17, maxLevel = 5, step = 1f, family = CardFamily.HEALTH, stat = UpgradeStat.HEAL),
         UpgradeDef("Field Medic", "Shop healing restores two extra pips", basePrice = 22, maxLevel = 1, step = 2f, family = CardFamily.HEALTH, stat = UpgradeStat.HEAL),
         UpgradeDef("Afterburner", "+18% movement speed", basePrice = 46, maxLevel = 1, step = 0.18f, family = CardFamily.MOBILITY, stat = UpgradeStat.SPEED_BONUS),
@@ -80,12 +84,19 @@ object Upgrades {
         UpgradeDef("Phase Capacitor", "+12% firing / drone refill rate; +10% projectile range (half for drones)", basePrice=43,maxLevel=1,step=.12f,stat=UpgradeStat.FIRE_RATE,secondaryStat=UpgradeStat.RANGE,secondaryStep=.10f),
         UpgradeDef("Guardian Kit", "+2 filled HP; +1 HP per shop heal",basePrice=54,maxLevel=1,step=2f,family=CardFamily.HEALTH,stat=UpgradeStat.MAX_HP,secondaryStat=UpgradeStat.HEAL,secondaryStep=1f),
         UpgradeDef("Drone Relay", "+25% drone impact damage",basePrice=72,maxLevel=1,step=.25f,stat=UpgradeStat.DRONE_POWER),
+        UpgradeDef("Critical Chance","+3 percentage points critical hit chance",basePrice=17,maxLevel=5,step=.03f,stat=UpgradeStat.CRIT_CHANCE),
+        UpgradeDef("Critical Damage","+0.15x critical hit multiplier",basePrice=18,maxLevel=5,step=.15f,stat=UpgradeStat.CRIT_POWER),
+        UpgradeDef("Cannon Cycle","+8% cannon firing rate",basePrice=15,maxLevel=5,step=.08f,stat=UpgradeStat.FIRE_RATE),
+        UpgradeDef("Heavy Payload","+8% base cannon damage; +10% projectile size",basePrice=22,maxLevel=5,step=.08f,stat=UpgradeStat.DAMAGE,secondaryStat=UpgradeStat.CALIBER,secondaryStep=.10f),
     )
 
     val count get() = defs.size
     fun firstStage(id:Int)=if(id in RESERVE_POWER..RESERVE_DRIVE)15 else 1
     fun availableAt(id: Int, stage: Int) = id in 0 until count && stage>=firstStage(id)
     fun offered(id: Int, frame: TankEvolution): Boolean {
+        if(id !in 0 until count)return false
+        if(id==CRITICAL_CHANCE||id==CRITICAL_DAMAGE)return frame.precisionCrit
+        if(id==CANNON_CYCLE||id==CANNON_PAYLOAD)return frame.heavyCannon
         if(id==MULTISHOT || id==VELOCITY) return false
         if(id==SHIELD_RECHARGE) return frame.melee
         if(id==DRONE_POWER || id==DRONE_RELAY) return frame.drones
@@ -102,7 +113,7 @@ object Upgrades {
             CORE_BREAKER->"Drone Core Breaker"; RESERVE_POWER->"Reserve Drone Damage"
             else->defs[id].name
         }
-        frame.melee->when(id){DAMAGE->"Ram Impact";RESERVE_POWER->"Reserve Impact";else->defs[id].name}
+        frame.melee->when(id){DAMAGE->"Ram Impact";RESERVE_POWER->"Reserve Impact";RAM_DAMAGE->"Impact Force";else->defs[id].name}
         else->defs[id].name
     }
     fun cardBlurb(id:Int,levels:Int,frame:TankEvolution):String{
@@ -150,6 +161,10 @@ object Upgrades {
 
     /** What [levels] levels bought together add, for a rare upgrade's card. */
     fun blurb(id: Int, levels: Int): String {
+        if(id==CRITICAL_CHANCE)return "+${3*levels} percentage points critical hit chance"
+        if(id==CRITICAL_DAMAGE)return "+${(15*levels)/100f}x critical hit multiplier"
+        if(id==CANNON_CYCLE)return "+${8*levels}% cannon firing rate"
+        if(id==CANNON_PAYLOAD)return "+${8*levels}% base cannon damage; +${10*levels}% projectile size"
         if (levels <= 1) return defs[id].blurb
         if(id==REGEN) return "+$levels regeneration levels"
         if(id==SHIELD_RECHARGE) return "+${12*levels}% shield recharge rate"

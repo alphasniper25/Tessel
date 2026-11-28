@@ -15,6 +15,7 @@ class PlayerInput {
 
     var fire = false
     var ability = false
+    var specialMode=0
 
     /**
      * Set for a player on the other phone: where that phone says it is. The
@@ -32,6 +33,7 @@ class PlayerInput {
         aimY = 0f
         fire = false
         ability = false
+        specialMode=0
         hasPosition = false
     }
 
@@ -42,6 +44,7 @@ class PlayerInput {
         aimY = other.aimY
         fire = other.fire
         ability = other.ability
+        specialMode=other.specialMode
         hasPosition = other.hasPosition
         posX = other.posX
         posY = other.posY

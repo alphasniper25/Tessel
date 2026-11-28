@@ -402,12 +402,23 @@ class Renderer(private val density: Float, palette: Palette) {
             val speed = sqrt(b.vx[i] * b.vx[i] + b.vy[i] * b.vy[i])
             // A short streak behind each shot reads as speed without any blur.
             val laser = b.owner[i] in 0 until w.playerCount && w.players.evolution[b.owner[i]].laser
-            line.color=if(laser) palette.zone(4) else palette.ink
-            val length = (if(laser) 440f else STREAK) * view.scale
-            if (!visible(canvas,x,y,length+b.radius[i]*view.scale)) continue
-            val tail = length / speed.coerceAtLeast(.01f)
-            line.strokeWidth = b.radius[i] * 2f * view.scale
-            canvas.drawLine(x - b.vx[i] * tail, y - b.vy[i] * tail, x, y, line)
+            if(laser){
+                // Render the actual swept pulse segment, not a long fake tail behind the muzzle.
+                val sx=view.screenX(b.prevX[i]);val sy=view.screenY(b.prevY[i])
+                val ex=view.screenX(b.x[i]);val ey=view.screenY(b.y[i])
+                if(!visible(canvas,x,y,220f*view.scale))continue
+                line.color=palette.zone(4);line.alpha=80;line.strokeWidth=10f*view.scale
+                canvas.drawLine(sx,sy,ex,ey,line)
+                line.alpha=230;line.strokeWidth=4f*view.scale;canvas.drawLine(sx,sy,ex,ey,line)
+                line.color=palette.ink;line.alpha=255;line.strokeWidth=1.4f*view.scale;canvas.drawLine(sx,sy,ex,ey,line)
+            }else{
+                line.color=palette.ink;line.alpha=255
+                val length=STREAK*view.scale
+                if(!visible(canvas,x,y,length+b.radius[i]*view.scale))continue
+                val tail=length/speed.coerceAtLeast(.01f)
+                line.strokeWidth=b.radius[i]*2f*view.scale
+                canvas.drawLine(x-b.vx[i]*tail,y-b.vy[i]*tail,x,y,line)
+            }
         }
     }
 

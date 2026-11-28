@@ -30,7 +30,8 @@ class DroneWing {
             if(s==null||!pl.alive(p)||w.duel.on){if(frames[p]>=0)clearOwner(p);continue}
             if(frames[p]!=f.ordinal){clearOwner(p);frames[p]=f.ordinal}
             val base=p*LIMIT;val px=pl.x[p];val py=pl.y[p]
-            val reach=pl.droneCommandRange(p)
+            val mode=inputs[p].specialMode.coerceIn(0,2)
+            val reach=if(mode==2)min(pl.droneCommandRange(p),180f) else pl.droneCommandRange(p)
             if(count(p)<s.cap && nextSpawn[p]>0 && pl.stun[p]==0)nextSpawn[p]--
             if(nextSpawn[p]==0&&pl.stun[p]==0){for(k in 0 until s.cap){val i=base+k;if(hp[i]>0)continue
                 val mount=TankWeaponGeometry.mounts(f)[k]
@@ -41,7 +42,7 @@ class DroneWing {
                 prevX[i]=x[i];prevY[i]=y[i];angle[i]=atan2(dy,dx);hp[i]=s.hp;contact[i]=15;target[i]=-1
                 nextSpawn[p]=pl.droneReplacementTicks(p);break
             }}
-            val input=inputs[p];val manual=input.fire&&pl.stun[p]==0&&input.aimX*input.aimX+input.aimY*input.aimY>.01f
+            val input=inputs[p];val manual=mode!=2&&pl.stun[p]==0&&(mode==1||(input.fire&&input.aimX*input.aimX+input.aimY*input.aimY>.01f))
             val aim=atan2(pl.aimY[p],pl.aimX[p]);val cx=px+cos(aim)*reach*.8f;val cy=py+sin(aim)*reach*.8f
             // Scan once per owner, not once per drone: every unit can attack.
             // A manual aim prefers the aim cone, but never leaves the wing idle

@@ -402,6 +402,7 @@ object Protocol {
         Wire.putUnit(buf, input.aimX)
         Wire.putUnit(buf, input.aimY)
         buf.put((if (input.fire) 1 else 0).toByte())
+        buf.put(input.specialMode.coerceIn(0,2).toByte())
         Wire.putPos(buf, x)
         Wire.putPos(buf, y)
         buf.put(reports.hits.toByte())
@@ -426,6 +427,7 @@ object Protocol {
         into.aimX = Wire.getUnit(buf)
         into.aimY = Wire.getUnit(buf)
         into.fire = buf.get().toInt() != 0
+        into.specialMode=(buf.get().toInt() and 255).coerceIn(0,2)
         into.hasPosition = true
         into.posX = Wire.getPos(buf)
         into.posY = Wire.getPos(buf)
