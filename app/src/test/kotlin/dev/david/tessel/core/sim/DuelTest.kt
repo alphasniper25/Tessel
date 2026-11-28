@@ -88,13 +88,15 @@ class DuelTest {
         val back = Ledger.read(l.write())!!
         assertEquals(2, back.totals.pvpPlayed)
         assertEquals(1, back.totals.pvpWins)
-        // Genuine v1 fixture: remove the 16-byte research trailer and set the format.
-        val v1 = l.write().let { it.copyOf(it.size - 16).also { bytes -> bytes[2] = 1 } }
+        // A genuine v2 has neither the gem balance nor expansion count.
+        val v2 = l.write().let { it.copyOf(it.size - 6).also { bytes -> bytes[2] = 2 } }
+        assertEquals(1, Ledger.read(v2)!!.totals.pvpWins)
+        val v1 = v2.copyOf(v2.size - 16).also { bytes -> bytes[2] = 1 }
         assertEquals(1, Ledger.read(v1)!!.totals.pvpWins)
         // Pre-duel v1 file has neither the duel counters nor completion counter.
         val old = v1.copyOf(v1.size - 12)
         assertEquals(0, Ledger.read(old)!!.totals.pvpWins)
-        // A damaged v2 file must not masquerade as a valid legacy save.
+        // A truncated current ledger must not masquerade as a legacy save.
         assertEquals(null, Ledger.read(l.write().let { it.copyOf(it.size - 8) }))
     }
 

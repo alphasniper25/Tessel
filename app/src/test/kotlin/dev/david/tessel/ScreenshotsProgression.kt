@@ -49,6 +49,22 @@ class ScreenshotsProgression{
         }
         return ShopView(w.stage,p.coins[0],p.hp[0],p.maxHp[0],offers,s.healPrice(w,0),s.healsLeft(0),s.canHeal(w,0),s.rerollPrice(w,0),s.canReroll(w,0),frame=frame,ability=s.abilityData(w,0))
     }
+    @Test fun permanentGemSectorPreviews(){
+        val ledger=dev.david.tessel.core.stats.Ledger()
+        repeat(10){ledger.record(dev.david.tessel.core.stats.RunEntry(1L,Difficulty.IMPOSSIBLE,50,1500,100,100,1000,10,1,-1,false,1000,100,0,0,0,5,true))}
+        check(ledger.buyResearch(0))
+        var state by mutableStateOf(ledger.copy())
+        compose.setContent{TesselTheme{PassiveExpansionScreen(state,{id->if(ledger.buyExpansion(id))state=ledger.copy()}, {})}}
+        capture("11-gem-sector-overview")
+        compose.onNodeWithText("Unlock · 1 gems").performClick()
+        capture("12-gem-core-expansion")
+        check(ledger.expansions.contains(PassiveExpansion.root(0)))
+        val root=PassiveExpansion.root(0)
+        compose.runOnIdle{check(ledger.buyExpansion(PassiveExpansion.children(root).first().id));state=ledger.copy()}
+        capture("13-generated-branch")
+        compose.onNodeWithText("All sectors").performClick()
+        capture("14-unlocked-sector-map")
+    }
     @Test fun progressionViews(){
         var frame by mutableStateOf(TankEvolution.BASIC)
         var stage by mutableStateOf(1)
