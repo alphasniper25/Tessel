@@ -1,0 +1,74 @@
+package dev.david.tessel
+
+import android.graphics.Bitmap
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import dev.david.tessel.core.content.*
+import dev.david.tessel.core.sim.*
+import dev.david.tessel.core.dev.DevReward
+import dev.david.tessel.platform.game.*
+import dev.david.tessel.ui.screens.*
+import dev.david.tessel.ui.components.Sheet
+import dev.david.tessel.ui.theme.TesselTheme
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk=[35],qualifiers="w914dp-h411dp-land-night-420dpi")
+class ScreenshotsProgression{
+    @get:Rule val compose=createAndroidComposeRule<ComponentActivity>()
+    private val out=File(System.getProperty("shots.dir")?:"docs","progression").apply{mkdirs()}
+    private fun capture(name:String){
+        compose.mainClock.advanceTimeBy(1500);compose.waitForIdle()
+        File(out,"$name.png").outputStream().use{compose.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG,100,it)}
+    }
+    private fun sample(frame:TankEvolution):ShopView{
+        val w=World(seed=42);w.skipTo(27);w.devSetFrame(frame);w.players.coins[0]=750
+        w.players.missionMask[0]=CardMission.allMask;w.devSetUpgrade(Upgrades.DAMAGE,4);w.devSetUpgrade(Upgrades.MAX_HEALTH,2)
+        w.devOpenShop();w.shop.devReward(w,DevReward.NONE)
+        val specialized=when{frame.drones->Upgrades.DRONE_POWER;frame.melee->Upgrades.SHIELD_RECHARGE;frame.precisionCrit->Upgrades.CRITICAL_CHANCE;frame.heavyCannon->Upgrades.CANNON_CYCLE;else->Upgrades.CALIBER}
+        w.shop.devStock(w,listOf(CardCode.pack(Upgrades.DAMAGE,CardRarity.LEGENDARY),CardCode.pack(specialized,CardRarity.RARE),CardCode.pack(Upgrades.REGEN,CardRarity.COMMON)))
+        val p=w.players;val s=w.shop
+        val offers=(0 until SHOP_SLOTS).map{slot->
+            val id=s.item(0,slot)
+            if(id<0)ShopOffer(slot,"Empty","",0,0,0,true,false,empty=true)
+            else ShopOffer(slot,Upgrades.cardName(id,frame),Upgrades.cardBlurb(id,s.levelsBought(w,0,slot),frame),p.levels[0][id],Upgrades.runCap(id),s.price(w,0,slot),s.maxed(w,0,slot),s.canBuy(w,0,slot),levels=s.levelsBought(w,0,slot),rarity=s.rarity(0,slot),locked=s.locked(0,slot),upgradeId=id)
+        }
+        return ShopView(w.stage,p.coins[0],p.hp[0],p.maxHp[0],offers,s.healPrice(w,0),s.healsLeft(0),s.canHeal(w,0),s.rerollPrice(w,0),s.canReroll(w,0),frame=frame,ability=s.abilityData(w,0))
+    }
+    @Test fun progressionViews(){
+        var frame by mutableStateOf(TankEvolution.OVERLORD)
+        var tree by mutableStateOf(true)
+        var home by mutableStateOf(false)
+        compose.setContent{
+            TesselTheme{
+                Box(Modifier.fillMaxSize()){
+                    if(home)SkillTreeScreen(23,SkillGraph.bit(0) or SkillGraph.bit(9),120,true,{}, {},permanent=true)
+                    else{
+                        val shop=remember(frame){sample(frame)}
+                        Sheet(true,null){ShopPanel(shop,false,{}, {}, {}, {},onTree={},abilityMode=tree,onAbilityMode={tree=it})}
+                    }
+                }
+            }
+        }
+        capture("01-drone-ability-ranks")
+        compose.runOnIdle{frame=TankEvolution.RAMMER};capture("02-rammer-ability-ranks")
+        compose.runOnIdle{frame=TankEvolution.RANGER};capture("03-sniper-ability-ranks")
+        compose.runOnIdle{frame=TankEvolution.ANNIHILATOR};capture("04-cannon-ability-ranks")
+        compose.onNodeWithText("Stats").performClick();capture("05-live-stats")
+        compose.onNodeWithText("Cards").performClick();capture("06-original-cards")
+        compose.runOnIdle{home=true};capture("07-permanent-skill-tree")
+    }
+}

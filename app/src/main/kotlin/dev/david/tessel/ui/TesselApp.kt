@@ -226,7 +226,7 @@ fun TesselApp(
 
         Sheet(visible = mode == Mode.SHOP && !treeOpen && !devOpen, onDismiss = null) {
             (shop ?: lastShop)?.let {
-                ShopPanel(it, settings.vibration, game::buy, game::heal, game::reroll, game::nextStage, game::pickPerk, game::setCardLocked, onTree={treeOpen=true;game.menuSound()}, onSave=if(it.devPreview)game::leaveRun else game::saveForLater, onDevOptions=if(it.devPreview&&settings.devUnlocked)({devOpen=true;game.menuSound()}) else null,abilityMode=settings.abilityTreeShop,onAbilityMode={v->store.update{it.copy(abilityTreeShop=v)}})
+                ShopPanel(it, settings.vibration, game::buy, game::heal, game::reroll, game::nextStage, game::pickPerk, game::setCardLocked, onTree={treeOpen=true;game.menuSound()}, onSave=if(sandbox)game::leaveRun else game::saveForLater, onDevOptions=if(it.devPreview&&settings.devUnlocked)({devOpen=true;game.menuSound()}) else null,abilityMode=settings.abilityTreeShop,onAbilityMode={v->store.update{it.copy(abilityTreeShop=v)}})
             }
         }
 

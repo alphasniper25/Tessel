@@ -1,6 +1,8 @@
 package dev.david.tessel.platform.game
 
 import android.annotation.SuppressLint
+import dev.david.tessel.BuildConfig
+import dev.david.tessel.core.content.ResearchProgress
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.content.res.Configuration
@@ -309,7 +311,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     /** A new solo run in a free slot. With every slot taken it does not start; the menus ask for one to be freed first. */
     private fun beginSolo(difficulty: Difficulty, withDev: Boolean = false, character: CharacterDef = CharacterDef.BALANCED,scenario:DevScenario=DevScenario(),shopPreview:Boolean=false) {
         // A run that uses developer options goes into no save slot and no record.
-        if(withDev&&!dev.david.tessel.BuildConfig.DEBUG)return
+        if(withDev&&!BuildConfig.DEBUG)return
         val cheat = withDev // Every sandbox session is isolated, even with default settings.
         val slot = if (cheat) -1 else saves?.free() ?: 0
         if (!cheat && slot < 0) return
@@ -719,7 +721,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             requestSurfaceRate()
             hud.showLink = s.showLink
             breakEvery = s.breakEvery
-            devUnlocked=dev.david.tessel.BuildConfig.DEBUG && s.devUnlocked
+            devUnlocked=BuildConfig.DEBUG && s.devUnlocked
             dev = if(devUnlocked)s.dev else Dev()
             applyDev(live = true)
             if(current==Mode.SHOP&&devRun&&playingAs==Role.SOLO)publishShop()
@@ -988,7 +990,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         recorded = true
         val by = Cause.type(run.killedBy)
         if (by >= 0) tally.slain(by, run.stage)
-        val research=if(ledger!=null)dev.david.tessel.core.content.ResearchProgress.reward(run.stage,run.bosses,run.won) else 0
+        val research=if(ledger!=null)ResearchProgress.reward(run.stage,run.bosses,run.won) else 0
         val best = ledger?.record(entryOf(run, left = false)) ?: false
         flushLog()
         summaryFlow.value = run.withBest(best,research)

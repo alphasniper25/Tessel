@@ -1,9 +1,9 @@
-name: TESSEL alpha.16.3 combat and card checks
+name: TESSEL Alpha.17 native previews
 on:
   push:
-    branches: [test/alpha16-combat-balance]
+    branches: [test/alpha17-progression]
 concurrency:
-  group: alpha16-${{ github.ref }}
+  group: alpha17-${{ github.ref }}
   cancel-in-progress: true
 permissions:
   contents: read
@@ -33,7 +33,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: TESSEL-alpha16-combat-balance-regression
+          name: TESSEL-alpha17-source-regression
           path: app/build/test-results/testDebugUnitTest/
           if-no-files-found: ignore
           retention-days: 7
@@ -53,14 +53,16 @@ jobs:
         with:
           packages: 'platform-tools'
       - run: sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0"
-      - name: Capture actual native tank renderer for every evolution
+      - name: Capture native tank geometry and progression views
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon -Pshots testDebugUnitTest --tests '*ScreenshotsTankGeometry*'
+          ./gradlew --no-daemon -Pshots testDebugUnitTest --tests '*ScreenshotsTankGeometry*' --tests '*ScreenshotsProgression*'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: TESSEL-alpha16.3-native-tank-geometry
-          path: docs/tank-geometry/*.png
+          name: TESSEL-alpha17-native-previews
+          path: |
+            docs/tank-geometry/*.png
+            docs/progression/*.png
           if-no-files-found: warn
           retention-days: 30

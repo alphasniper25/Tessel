@@ -104,7 +104,7 @@ class SettingsStore(context: Context) {
     private val prefs = context.getSharedPreferences("tessel", Context.MODE_PRIVATE)
     private val debuggable = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
 
-    private val settingsFlow = MutableStateFlow(readSettings())
+    private val settingsFlow = MutableStateFlow(readSettings().let{if(dev.david.tessel.BuildConfig.DEBUG)it else it.copy(devUnlocked=false,dev=Dev())})
     val settings: StateFlow<Settings> = settingsFlow
 
     fun update(change: (Settings) -> Settings) {
