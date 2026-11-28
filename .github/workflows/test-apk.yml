@@ -1,7 +1,7 @@
-name: TESSEL Alpha.17 build 44
+name: TESSEL Alpha.17.1 build 45
 on:
   push:
-    branches: [test/alpha17-progression]
+    branches: [test/alpha17-weapon-refinement]
 permissions:
   contents: read
 jobs:
@@ -23,24 +23,17 @@ jobs:
       - name: Verify tested source and assemble APK
         run: |
           chmod +x gradlew
-          # The exact source revision passed the independent full regression and native preview run.
-          # Reuse that evidence only if nothing but this packaging workflow has changed.
-          if git diff --quiet 10e25396444fa7809d89a910eb780082c7f37217 HEAD -- . ':!.github/workflows/test-apk.yml'; then
-            echo "Source identical to successful full regression run 46176154579"
-            ./gradlew --no-daemon assembleDebug
-          else
-            ./gradlew --no-daemon testDebugUnitTest assembleDebug
-          fi
+          ./gradlew --no-daemon assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: TESSEL-alpha17-debug-intermediate-NOT-UPDATE-SIGNED
+          name: TESSEL-alpha17.1-debug-intermediate-NOT-UPDATE-SIGNED
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 7
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: TESSEL-alpha17-apk-regression
+          name: TESSEL-alpha17.1-apk-regression
           path: app/build/test-results/testDebugUnitTest/
           if-no-files-found: ignore
           retention-days: 7

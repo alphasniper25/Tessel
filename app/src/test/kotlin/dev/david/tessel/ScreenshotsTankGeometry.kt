@@ -27,7 +27,7 @@ class ScreenshotsTankGeometry {
         for(f in TankEvolution.entries){
             val image=Bitmap.createBitmap(600,220,Bitmap.Config.ARGB_8888)
             val c=Canvas(image);c.drawColor(bg)
-            val x=190f;val y=112f;val r=48f
+            val x=155f;val y=112f;val r=32f
             // Actual game muzzle axes are drawn from the shared geometry,
             // not inferred or artist-added. Rammer and drone frames emit none.
             paint.color=Color.rgb(72,144,133);paint.strokeWidth=2f
@@ -38,8 +38,8 @@ class ScreenshotsTankGeometry {
                 c.drawCircle(tx+m.dx*40f,ty+m.dy*40f,3.8f,paint)
             }
             art.draw(c,x,y,r,1f,0f,CharacterDef.BALANCED,TankLook(),body,facet,bg,evolution=f)
-            paint.color=Color.WHITE;paint.textSize=21f;c.drawText(f.label,335f,97f,paint)
-            paint.color=facet;paint.textSize=15f;c.drawText(TankWeaponGeometry.pattern(f),335f,122f,paint)
+            paint.color=Color.WHITE;paint.textSize=21f;c.drawText(f.label,380f,97f,paint)
+            paint.color=facet;paint.textSize=15f;c.drawText(TankWeaponGeometry.pattern(f),380f,122f,paint)
             val name="%02d-%s.png".format(f.ordinal,f.name.lowercase())
             File(out,name).outputStream().use{image.compress(Bitmap.CompressFormat.PNG,100,it)}
             sc.drawBitmap(image,(f.ordinal%3)*600f,(f.ordinal/3)*220f,null)
@@ -47,5 +47,31 @@ class ScreenshotsTankGeometry {
         }
         File(out,"00-all-tanks-contact-sheet.png").outputStream().use{sheet.compress(Bitmap.CompressFormat.PNG,100,it)}
         sheet.recycle()
+    }
+
+    @Test fun caliberComparison(){
+        val out=File(System.getProperty("shots.dir")?:"docs","tank-geometry").apply{mkdirs()}
+        val art=TankArt();val paint=Paint(Paint.ANTI_ALIAS_FLAG)
+        val bg=Color.rgb(18,26,32);val body=Color.rgb(109,171,178);val facet=Color.rgb(160,209,211)
+        val frames=listOf(TankEvolution.TWIN,TankEvolution.TRIPLET,TankEvolution.FOCUS,TankEvolution.GATLING,TankEvolution.DESTROYER,TankEvolution.ARTILLERY,TankEvolution.ANNIHILATOR,TankEvolution.PRISM,TankEvolution.DREADNOUGHT,TankEvolution.TEMPEST)
+        val image=Bitmap.createBitmap(1500,frames.size*250,Bitmap.Config.ARGB_8888);val c=Canvas(image);c.drawColor(bg)
+        for((i,f) in frames.withIndex()){
+            val p=dev.david.tessel.core.sim.PlayerState().apply{reset(1);evolution[0]=f}
+            val start=p.bulletRadius(0);p.levels[0][Upgrades.CALIBER]=Upgrades.runCap(Upgrades.CALIBER)
+            if(f.heavyCannon)p.levels[0][Upgrades.CANNON_PAYLOAD]=Upgrades.runCap(Upgrades.CANNON_PAYLOAD)
+            val end=p.bulletRadius(0)
+            val y=i*250f+125f
+            paint.color=Color.WHITE;paint.textSize=22f;c.drawText(f.label,25f,y-22f,paint)
+            paint.color=facet;paint.textSize=16f;c.drawText(TankWeaponGeometry.pattern(f),25f,y+4f,paint)
+            for((j,radius) in listOf(start,end).withIndex()){
+                val x=410f+680f*j;val r=32f
+                art.draw(c,x,y,r,1f,0f,CharacterDef.BALANCED,TankLook(),body,facet,bg,evolution=f,projectileRadius=radius)
+                paint.color=facet;paint.textSize=17f;c.drawText(if(j==0)"BASE CALIBER" else "MAX CALIBER",x-55f,y-99f,paint)
+                if(!f.drones&&!f.melee)for(m in TankWeaponGeometry.projectileMounts(f,projectileRadius=radius)){
+                    paint.color=Color.rgb(235,190,115);c.drawCircle(x+r*m.tipX+m.dx*(radius*r/Balance.PLAYER_RADIUS+10f),y+r*m.tipY+m.dy*(radius*r/Balance.PLAYER_RADIUS+10f),radius*r/Balance.PLAYER_RADIUS,paint)
+                }
+            }
+        }
+        File(out,"caliber-and-secret-comparison.png").outputStream().use{image.compress(Bitmap.CompressFormat.PNG,100,it)};image.recycle()
     }
 }

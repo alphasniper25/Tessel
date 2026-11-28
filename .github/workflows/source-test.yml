@@ -1,7 +1,7 @@
-name: TESSEL Alpha.17 native previews
+name: TESSEL Alpha.17.1 regression and native previews
 on:
   push:
-    branches: [test/alpha17-progression]
+    branches: [test/alpha17-weapon-refinement]
 concurrency:
   group: alpha17-${{ github.ref }}
   cancel-in-progress: true
@@ -33,7 +33,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: TESSEL-alpha17-source-regression
+          name: TESSEL-alpha17.1-source-regression
           path: app/build/test-results/testDebugUnitTest/
           if-no-files-found: ignore
           retention-days: 7
@@ -60,7 +60,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: TESSEL-alpha17-native-previews
+          name: TESSEL-alpha17.1-native-previews
           path: |
             docs/tank-geometry/*.png
             docs/progression/*.png

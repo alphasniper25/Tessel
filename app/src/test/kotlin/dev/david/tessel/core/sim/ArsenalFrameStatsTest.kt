@@ -21,7 +21,7 @@ class ArsenalFrameStatsTest {
                 assertEquals(d.cap,detail.getValue("Drone capacity").substringBefore(" ").toInt())
                 assertEquals(d.hp,detail.getValue("Drone health").substringBefore(" ").toInt())
                 assertTrue("Shot damage" !in main && "Barrels" !in detail)
-                assertEquals((d.respawn*TICK_HZ).toInt().coerceAtLeast(30)/TICK_HZ.toFloat(),main.getValue("Replacement").substringBefore(" ").toFloat(),.011f)
+                assertEquals(p.droneReplacementTicks(0)/TICK_HZ.toFloat(),main.getValue("Replacement").substringBefore(" ").toFloat(),.011f)
             }else if(frame.melee){
                 assertEquals(p.ramDamage(0),main.getValue("Ram impact").toFloat(),.011f)
                 assertEquals(p.shieldTicks(0)/TICK_HZ.toFloat(),main.getValue("Shield recharge").substringBefore(" ").toFloat(),.011f)

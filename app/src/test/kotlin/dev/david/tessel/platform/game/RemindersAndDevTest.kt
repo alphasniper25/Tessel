@@ -140,6 +140,19 @@ class RemindersAndDevTest {
         settle()
     }
 
+    @Test fun developerShopPresentationUsesSharedPreference(){
+        launch(seen=true)
+        store.update{it.copy(devUnlocked=true,abilityTreeShop=false)}
+        openSettings()
+        compose.onNodeWithText("Developer Options").performScrollTo().performClick()
+        settle()
+        compose.onNodeWithText("Ability tech tree").performScrollTo().performClick()
+        settle()
+        assertTrue(store.settings.value.abilityTreeShop)
+        compose.onNodeWithText("Ability tech tree").performClick()
+        settle()
+        assertFalse(store.settings.value.abilityTreeShop)
+    }
     @Test fun developerModeUsesVisibleToggleWithoutPin(){
         launch(seen=true)
         openSettings()
