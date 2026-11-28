@@ -132,6 +132,7 @@ fun PassiveExpansionScreen(ledger:Ledger,onBuy:(String)->Unit,onBack:()->Unit){
     val owned=ledger.expansions
     var focus by rememberSaveable{mutableStateOf<String?>(null)}
     var selected by rememberSaveable{mutableStateOf(PassiveExpansion.root(0))}
+    var showTechniques by rememberSaveable{mutableStateOf(false)}
     var previousOwned by remember{mutableStateOf(owned)}
     LaunchedEffect(owned){if(focus==null&&selected in owned&&selected !in previousOwned)focus=selected;previousOwned=owned}
     val map=remember(focus,owned){focus?.let{ExpansionMap.branch(it,owned)}?:ExpansionMap.overview()}
@@ -147,7 +148,8 @@ fun PassiveExpansionScreen(ledger:Ledger,onBuy:(String)->Unit,onBack:()->Unit){
         focus=if(node!=null&&node.path.isNotEmpty())node.id.dropLast(1)else null
         selected=focus?:PassiveExpansion.root(node?.sector?:0)
     }
-    BackHandler{up()}
+    BackHandler{if(showTechniques)showTechniques=false else up()}
+    if(showTechniques){TechniquePanel(ledger,n.sector,onBuy,{showTechniques=false});return}
     Column(Modifier.fillMaxSize().background(c.ground).windowInsetsPadding(WindowInsets.displayCutout).padding(7.dp).testTag("permanent-expansion"),verticalArrangement=Arrangement.spacedBy(5.dp)){
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
             SmallButton(if(focus==null)"Core tree" else "Back",{up()},Modifier.width(83.dp))
@@ -177,6 +179,8 @@ fun PassiveExpansionScreen(ledger:Ledger,onBuy:(String)->Unit,onBack:()->Unit){
                     if(have){
                         SmallButton("Explore branch",{focus=n.id;selected=n.id},Modifier.fillMaxWidth(),enabled=PassiveExpansion.children(n.id).isNotEmpty(),active=true)
                     }else SmallButton("Unlock · ${n.price} gems",{onBuy(n.id)},Modifier.fillMaxWidth(),enabled=canBuy,active=canBuy)
+                    if(n.sector>=PassiveExpansion.FRAME_BASE||n.sector==Techniques.droneSector)
+                        SmallButton(if(n.sector==Techniques.droneSector)"Drone modes" else "Active skill",{showTechniques=true},Modifier.fillMaxWidth())
                 }
             }
             if(maxWidth>=maxHeight*1.35f){

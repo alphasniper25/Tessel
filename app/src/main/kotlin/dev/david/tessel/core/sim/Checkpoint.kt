@@ -59,6 +59,7 @@ class Checkpoint(
     val skillNodes=LongArray(MAX_PLAYERS)
     val startingSkillNodes=LongArray(MAX_PLAYERS)
     val expansionProfiles=Array(MAX_PLAYERS){ExpansionProfile.EMPTY}
+    val techniqueCooldown=IntArray(MAX_PLAYERS)
     val heals = IntArray(MAX_PLAYERS)
     val perks = IntArray(MAX_PLAYERS)
     val perkOffer = Array(MAX_PLAYERS) { IntArray(Perks.OFFERED) { -1 } }
@@ -79,7 +80,7 @@ class Checkpoint(
     val names = Array(MAX_PLAYERS) { "" }
 
     fun write(): ByteArray {
-        val buf = ByteBuffer.allocate(88 + players * (190 + Upgrades.count * 5 + SHOP_SLOTS * 6 + ExpansionProfile.BYTES)).order(ByteOrder.LITTLE_ENDIAN)
+        val buf = ByteBuffer.allocate(88 + players * (190 + Upgrades.count * 5 + SHOP_SLOTS * 6 + ExpansionProfile.BYTES + 2)).order(ByteOrder.LITTLE_ENDIAN)
         buf.put('T'.code.toByte())
         buf.put('C'.code.toByte())
         val expanded=expansionProfiles.take(players).any{!it.isEmpty()}
@@ -131,7 +132,7 @@ class Checkpoint(
         }
         // Optional backward-readable tail; unchanged old saves have no tail.
         if(startingSkillNodes.any{it!=0L}||expanded){buf.putInt(0x52534348);for(p in 0 until players)buf.putLong(startingSkillNodes[p])}
-        if(expanded){buf.putInt(0x4558504E);for(p in 0 until players)expansionProfiles[p].write(buf)}
+        if(expanded){buf.putInt(0x4558504E);for(p in 0 until players){expansionProfiles[p].write(buf);buf.putShort(techniqueCooldown[p].coerceIn(0,6000).toShort())}}
         val out = ByteArray(buf.position())
         buf.flip()
         buf.get(out)
@@ -141,7 +142,7 @@ class Checkpoint(
     companion object {
         /** Bump when the layout changes. Saves from a version before [OLDEST] are dropped rather than misread. */
         const val FORMAT = 8
-        const val EXPANDED_FORMAT=10 // v9 was used by the discarded rework.
+        const val EXPANDED_FORMAT=11 // v10 used the profile without techniques; v9 was the discarded rework.
         private const val OLDEST = 1
 
         /** Null when [bytes] are not a save this version can read. */
@@ -234,11 +235,13 @@ class Checkpoint(
                     // Old unclaimed milestone offers must never become mandatory on upgrade.
                     for(k in cp.perkOffer[p].indices)if(SkillTree.isNode(cp.perkOffer[p][k]))cp.perkOffer[p][k]=-1
                 }
-                if(format==EXPANDED_FORMAT){
-                    if(buf.remaining()!=8+players*(8+ExpansionProfile.BYTES)||buf.int!=0x52534348)return null
+                if(format==10||format==EXPANDED_FORMAT){
+                    val legacy=format==10
+                    val bytes=if(legacy)ExpansionProfile.BASE_BYTES else ExpansionProfile.BYTES+2
+                    if(buf.remaining()!=8+players*(8+bytes)||buf.int!=0x52534348)return null
                     for(p in 0 until players)cp.startingSkillNodes[p]=dev.david.tessel.core.content.ResearchProgress.connectedMask(buf.long and cp.skillNodes[p])
                     if(buf.int!=0x4558504E)return null
-                    for(p in 0 until players)cp.expansionProfiles[p]=ExpansionProfile.read(buf)
+                    for(p in 0 until players){cp.expansionProfiles[p]=ExpansionProfile.read(buf,legacy);if(!legacy)cp.techniqueCooldown[p]=(buf.short.toInt() and 65535).coerceAtMost(6000)}
                 }else if(format==8&&buf.remaining()==4+players*8){
                     if(buf.int!=0x52534348)return null
                     for(p in 0 until players)cp.startingSkillNodes[p]=dev.david.tessel.core.content.ResearchProgress.connectedMask(buf.long and cp.skillNodes[p])

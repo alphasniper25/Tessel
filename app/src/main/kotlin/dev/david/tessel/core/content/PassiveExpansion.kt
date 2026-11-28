@@ -114,7 +114,7 @@ object PassiveExpansion{
     }
     fun validOwnership(owned:Set<String>,hasCore:Boolean):Boolean{
         if(owned.size>MAX_OWNED||(!hasCore&&owned.isNotEmpty()))return false
-        return owned.all{id->node(id)?.let{n->parent(n)?.let{it in owned}?:true}?:false}
+        return owned.all{id->node(id)?.let{n->parent(n)?.let{it in owned}?:true}?: (Techniques.purchase(id)?.parent in owned)}
     }
     fun reward(difficulty:Difficulty,stage:Int,won:Boolean,left:Boolean)=
         if(won&&!left&&stage>=CoreRules.STAGE)difficulty.ordinal+1 else 0
@@ -156,25 +156,33 @@ class ExpansionProfile private constructor(private val counts:List<Int>){
     fun factor(frame:TankEvolution,effect:ExpansionEffect)=factors[frame.ordinal][effect.ordinal]
     fun signatureFactor(frame:TankEvolution,effect:SignatureEffect)=signatures[frame.ordinal][effect.ordinal]
     fun count(sector:Int,effect:ExpansionEffect)=counts[sector*ExpansionEffect.entries.size+effect.ordinal]
+    fun techniqueRank(frame:TankEvolution)=counts[BASE_BYTES+frame.ordinal]
+    fun droneModes()=Techniques.ASSAULT or counts[BASE_BYTES+TankEvolution.entries.size]
     fun isEmpty()=counts.all{it==0}
     override fun equals(other:Any?)=other is ExpansionProfile&&counts==other.counts
     override fun hashCode()=counts.hashCode()
     fun write(buf:ByteBuffer){for(c in counts)buf.put(c.toByte())}
     companion object{
-        val BYTES get()=PassiveExpansion.sectorCount*ExpansionEffect.entries.size
+        val BASE_BYTES get()=PassiveExpansion.sectorCount*ExpansionEffect.entries.size
+        val BYTES get()=BASE_BYTES+TankEvolution.entries.size+1
         val EMPTY by lazy{ExpansionProfile(List(BYTES){0})}
         fun fromOwned(owned:Set<String>):ExpansionProfile{
             val counts=IntArray(BYTES)
             for(id in owned){val n=PassiveExpansion.node(id)?:continue;val i=n.sector*ExpansionEffect.entries.size+n.effect.ordinal
                 counts[i]=(counts[i]+1).coerceAtMost(PassiveExpansion.MAX_COUNT)}
+            for(f in TankEvolution.entries)counts[BASE_BYTES+f.ordinal]=Techniques.rank(f,owned)
+            counts[BASE_BYTES+TankEvolution.entries.size]=Techniques.modes(owned) and Techniques.ASSAULT.inv()
             return if(counts.all{it==0})EMPTY else ExpansionProfile(counts.toList())
         }
-        fun read(buf:ByteBuffer):ExpansionProfile{
-            val counts=List(BYTES){(buf.get().toInt() and 255).also{require(it<=PassiveExpansion.MAX_COUNT)}}
-            require(counts.sum()<=PassiveExpansion.MAX_OWNED&&counts[ExpansionEffect.SIGNATURE.ordinal]==0)
-            // Bound remote profiles and require gateways for every child sector.
+        fun read(buf:ByteBuffer,legacy:Boolean=false):ExpansionProfile{
+            val counts=List(BYTES){i->if(legacy&&i>=BASE_BYTES)0 else (buf.get().toInt() and 255)}
+            require(counts.take(BASE_BYTES).all{it<=PassiveExpansion.MAX_COUNT})
+            require(counts.take(BASE_BYTES).sum()<=PassiveExpansion.MAX_OWNED&&counts[ExpansionEffect.SIGNATURE.ordinal]==0)
             fun unlocked(s:Int)=(0 until ExpansionEffect.entries.size).any{counts[s*ExpansionEffect.entries.size+it]>0}
             for(sector in PassiveExpansion.sectors)if(unlocked(sector.id))require(sector.parent?.let(::unlocked)?:true)
+            for(f in TankEvolution.entries){val rank=counts[BASE_BYTES+f.ordinal];require(rank in 0..Techniques.MAX_RANK);if(rank>0)require(unlocked(PassiveExpansion.frameId(f)))}
+            val modes=counts.last();require(modes and (Techniques.FOCUS or Techniques.GUARD).inv()==0)
+            if(modes!=0)require(unlocked(Techniques.droneSector))
             return if(counts.all{it==0})EMPTY else ExpansionProfile(counts)
         }
     }

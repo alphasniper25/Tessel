@@ -4,6 +4,7 @@ import dev.david.tessel.core.content.Bestiary
 import dev.david.tessel.core.content.Difficulty
 import dev.david.tessel.core.content.PassiveExpansion
 import dev.david.tessel.core.content.ExpansionProfile
+import dev.david.tessel.core.content.Techniques
 import java.nio.BufferUnderflowException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -138,9 +139,14 @@ class Ledger {
     var expansions:Set<String> = emptySet(); private set
     val expansionProfile get()=ExpansionProfile.fromOwned(expansions)
     fun buyExpansion(id:String):Boolean{
-        if(!PassiveExpansion.canBuy(id,expansions,gems,researchSkills!=0L))return false
-        val n=PassiveExpansion.node(id)?:return false
-        gems-=n.price;expansions=expansions+id
+        val price=if(Techniques.purchase(id)!=null){
+            if(!Techniques.canBuy(id,expansions,gems,researchSkills!=0L))return false
+            Techniques.purchase(id)!!.price
+        }else{
+            if(!PassiveExpansion.canBuy(id,expansions,gems,researchSkills!=0L))return false
+            PassiveExpansion.node(id)?.price?:return false
+        }
+        gems-=price;expansions=expansions+id
         return true
     }
     fun buyResearch(id:Int):Boolean {
