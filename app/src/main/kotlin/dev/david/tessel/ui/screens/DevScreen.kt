@@ -60,6 +60,7 @@ import dev.david.tessel.platform.dev.LogExport
 import dev.david.tessel.platform.store.DEV_SPEEDS
 import dev.david.tessel.platform.store.Dev
 import dev.david.tessel.platform.store.Settings
+import dev.david.tessel.platform.net.RelayTransport
 import dev.david.tessel.ui.components.BackButton
 import dev.david.tessel.ui.components.Divider
 import dev.david.tessel.ui.components.Group
@@ -147,10 +148,10 @@ fun DevScreen(
                             BasicTextField(settings.relayAddress,{v->onChange{it.copy(relayAddress=v.trim().take(200))}},singleLine=true,textStyle=Type.subhead.copy(color=c.ink),cursorBrush=SolidColor(c.accent),
                                 modifier=Modifier.fillMaxWidth().depotPanel(c.raised).padding(10.dp),decorationBox={inner->if(settings.relayAddress.isBlank())Text("https://host/tessel",Type.footnote,c.ink3);inner()})
                             ToggleRow("Allow unencrypted HTTP test",settings.allowInsecureRelay,{v->onChange{it.copy(allowInsecureRelay=v)}},detail="Debug only. Room codes and gameplay can be intercepted. Prefer private VPN or trusted HTTPS.")
-                            val endpoint=dev.david.tessel.platform.net.RelayTransport.endpoint(settings.relayAddress,settings.allowInsecureRelay)
+                            val endpoint=RelayTransport.endpoint(settings.relayAddress,settings.allowInsecureRelay)
                             PrimaryButton("Test server",{
                                 probe="Checking…"
-                                dev.david.tessel.platform.net.RelayTransport.probe(settings.relayAddress,settings.allowInsecureRelay){_,message->android.os.Handler(android.os.Looper.getMainLooper()).post{probe=message}}
+                                RelayTransport.probe(settings.relayAddress,settings.allowInsecureRelay){_,message->android.os.Handler(android.os.Looper.getMainLooper()).post{probe=message}}
                             },Modifier.fillMaxWidth(),enabled=endpoint!=null)
                             Text(probe,Type.footnote,c.ink2)
                         }

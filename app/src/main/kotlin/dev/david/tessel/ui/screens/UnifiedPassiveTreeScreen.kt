@@ -46,6 +46,7 @@ fun UnifiedPassiveTreeScreen(ledger:Ledger,onGold:(Int)->Unit,onGem:(String)->Un
 @Composable
 private fun UnifiedPassiveContent(ledger:Ledger,onGold:(Int)->Unit,onGem:(String)->Unit,onBack:()->Unit){
     val c=Theme.colors
+    val gemTint=depotTint(DepotCurrency.GEMS)
     val map=remember(ledger.expansions){PermanentMap.create(ledger.expansions)}
     val profile=remember(ledger.expansions){ledger.expansionProfile}
     var selected by rememberSaveable{mutableStateOf<String?>(null)}
@@ -81,7 +82,7 @@ private fun UnifiedPassiveContent(ledger:Ledger,onGold:(Int)->Unit,onGem:(String
     fun revealed(p:PermanentPoint)=p.core?.let{SkillGraph.visibility(mask,it.id)!=SkillVisibility.HIDDEN}
         ?: (p.id in owned||p.expansion?.let{PassiveExpansion.parent(it)?.let{parent->parent in owned}?:true}==true||p.technique?.parent in owned)
     fun canBuy(p:PermanentPoint)=p.core?.let{ResearchProgress.canBuy(mask,it.id,ledger.researchStage,ledger.gold)}?:ledger.canBuyExpansion(p.id)
-    fun tint(p:PermanentPoint)=p.core?.let{coreColor(it.sector,c.dark)}?:depotTint(DepotCurrency.GEMS)
+    fun tint(p:PermanentPoint)=p.core?.let{coreColor(it.sector,c.dark)}?:gemTint
     fun open(p:PermanentPoint){if(revealed(p)||p.expansion?.path?.isEmpty()==true){selected=p.id;section=p.sector}}
     fun frontier(){
         val candidates=map.points.filter{!isOwned(it)&&revealed(it)}
@@ -134,7 +135,7 @@ private fun UnifiedPassiveContent(ledger:Ledger,onGold:(Int)->Unit,onGem:(String
                 fun p(n:PermanentPoint)=pos(n.x,n.y)
                 fun intersects(a:Offset,b:Offset)=!((a.x<0&&b.x<0)||(a.x>w&&b.x>w)||(a.y<0&&b.y<0)||(a.y>h&&b.y>h))
                 fun edge(a:Offset,b:Offset,col:Color,width:Float){if(intersects(a,b))drawLine(col,a,b,width)}
-                val ring=if(ResearchProgress.edgeReached(mask)||PassiveExpansion.root(0) in owned)depotTint(DepotCurrency.GEMS).copy(alpha=.65f) else c.ink2.copy(alpha=.20f)
+                val ring=if(ResearchProgress.edgeReached(mask)||PassiveExpansion.root(0) in owned)gemTint.copy(alpha=.65f) else c.ink2.copy(alpha=.20f)
                 drawOval(ring,topLeft=pos(-1100f,-620f),size=Size(2200f*sc,1240f*sc),style=Stroke(1.dp.toPx()))
                 for(s in SkillSector.entries){val n=SkillGraph.nodes[s.ordinal*9+8];edge(pos(n.x,n.y),pos(n.x*1.13f,n.y*1.18f),ring,1.5.dp.toPx())}
                 edge(pos(1100f,0f),pos(PermanentMap.GEM_X,0f),ring,1.5.dp.toPx())
