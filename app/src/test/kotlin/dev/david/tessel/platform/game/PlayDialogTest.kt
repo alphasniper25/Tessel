@@ -73,6 +73,11 @@ class PlayDialogTest {
         store.update { it.copy(tutorialSeen = true) }
         val updater = Updater(compose.activity)
         compose.setContent { TesselTheme { TesselApp(game, lobby, store, ledger, saves, updater, null,onArsenalOrientation={orientationRequests.add(it)}) } }
+        // Daily rewards are optional. Dismiss the first-login offer to exercise existing routes.
+        compose.mainClock.advanceTimeBy(1000)
+        compose.onNodeWithTag("daily-supply").assertIsDisplayed()
+        compose.onNodeWithText("‹ Home").performClick()
+        compose.mainClock.advanceTimeBy(1000)
     }
 
     @After
@@ -150,7 +155,7 @@ class PlayDialogTest {
     @Test
     fun skillTreeIsVisibleFromHomeBeforeAnyRunAndCanReturn() {
         compose.mainClock.advanceTimeBy(1000)
-        compose.onNodeWithText("Skill Tree").performClick()
+        compose.onNodeWithText("Passive Tree").performClick()
         compose.waitForIdle()
         compose.onNodeWithText("0 / 60 unlocked").assertIsDisplayed()
         compose.onNodeWithText("6 / 60 discovered").assertIsDisplayed()
@@ -174,7 +179,7 @@ class PlayDialogTest {
     @Test
     fun codexCardCanOpenDetailsAndReturnToList() {
         compose.mainClock.advanceTimeBy(1000)
-        compose.onNodeWithText("Arsenal").performScrollTo().performClick()
+        compose.onNodeWithText("Arsenal").performClick()
         compose.mainClock.advanceTimeBy(1000)
         compose.runOnIdle{assertEquals(true,orientationRequests.last())}
         compose.onNodeWithText("Cards").performClick()
@@ -223,6 +228,27 @@ class PlayDialogTest {
         compose.onNodeWithText("Upgrade Tree").performClick()
         compose.mainClock.advanceTimeBy(1000)
         compose.onNodeWithText("Next Stage").assertIsDisplayed()
+    }
+
+    @Test
+    fun h11DailyAndDepotRoutesAreOptionalAndSeparate(){
+        compose.onNodeWithText("Daily Rewards").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("CLAIM FREE REWARD").performClick()
+        compose.onNodeWithText("NEXT REWARD TOMORROW").assertIsDisplayed()
+        compose.onNodeWithText("‹ Home").performClick()
+        compose.mainClock.advanceTimeBy(1000)
+        compose.onNodeWithText("Shop").performClick()
+        compose.onNodeWithTag("s13-supply-depot").assertIsDisplayed()
+        compose.onNodeWithTag("depot-tab-GOLD").performClick()
+        assertEquals(3,compose.onAllNodesWithText("GOLD PACK").fetchSemanticsNodes().size)
+        compose.onNodeWithText("GEM PACK").assertDoesNotExist()
+        compose.onNodeWithTag("depot-tab-GEMS").performClick()
+        assertEquals(3,compose.onAllNodesWithText("GEM PACK").fetchSemanticsNodes().size)
+        compose.onNodeWithText("GOLD PACK").assertDoesNotExist()
+        compose.onNodeWithText("‹ Home").performClick()
+        compose.mainClock.advanceTimeBy(1000)
+        compose.onNodeWithText("Play").assertIsDisplayed()
     }
 
     @Test

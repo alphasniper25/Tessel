@@ -56,11 +56,11 @@ fun HomeScreen(
         }
         Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){
             Column(Modifier.weight(.24f).fillMaxHeight().depotPanel().padding(5.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
-                DepotNav("Daily rewards",DepotGlyph.GIFT,onDaily,Modifier.weight(1f).fillMaxWidth(),dailyReady)
+                DepotNav("Daily Rewards",DepotGlyph.GIFT,onDaily,Modifier.weight(1f).fillMaxWidth(),dailyReady)
                 DepotNav("Shop",DepotGlyph.SHOP,onShop,Modifier.weight(1f).fillMaxWidth())
-                DepotNav("Tank garage",DepotGlyph.TANK,onGarage,Modifier.weight(1f).fillMaxWidth())
+                DepotNav("Tank Garage",DepotGlyph.TANK,onGarage,Modifier.weight(1f).fillMaxWidth())
                 DepotNav("Statistics",DepotGlyph.STATS,onStats,Modifier.weight(1f).fillMaxWidth())
-                DepotNav("Passive tree",DepotGlyph.TREE,onTree,Modifier.weight(1f).fillMaxWidth())
+                DepotNav("Passive Tree",DepotGlyph.TREE,onTree,Modifier.weight(1f).fillMaxWidth())
                 DepotNav("Arsenal",DepotGlyph.ARSENAL,onCards,Modifier.weight(1f).fillMaxWidth())
             }
             Column(Modifier.weight(.43f).fillMaxHeight().depotPanel().padding(8.dp),
@@ -93,7 +93,7 @@ private fun HomeBattleCard(settings:Settings,coop:Boolean,onPlay:()->Unit,modifi
             }
             TankPreview(settings.tankClass,settings.tankLook,Modifier.weight(.35f).fillMaxHeight())
         }
-        DepotAction(if(coop)"PLAY TOGETHER" else "PLAY",onPlay,Modifier.fillMaxWidth().height(42.dp),primary=!coop)
+        DepotAction(if(coop)"Play Together" else "Play",onPlay,Modifier.fillMaxWidth().height(42.dp),primary=!coop)
     }
 }
 
