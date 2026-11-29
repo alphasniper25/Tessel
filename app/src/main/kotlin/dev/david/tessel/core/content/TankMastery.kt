@@ -1,0 +1,55 @@
+package dev.david.tessel.core.content
+
+/** Three deterministic, frame-local Gem lanes. Existing expansion IDs and
+ * profile counts remain valid. A purchased layer is a gateway, not a buff;
+ * every stat rank adds exactly one existing frame-specific profile count. */
+internal data class MasteryPurchase(val frame:TankEvolution,val effect:ExpansionEffect,val number:Int,val gate:Boolean){
+    val sector get()=PassiveExpansion.frameId(frame)
+    val layer get()=if(gate)number else (number-1)/TankMastery.PER_LAYER+1
+    val id get()=TankMastery.id(frame,effect,number,gate)
+    val label get()=when(effect){
+        ExpansionEffect.POWER->when{frame.drones->"Drone impact";frame.melee->"Ram damage";frame.heavyCannon->"Shell damage";else->"Shot damage"}
+        ExpansionEffect.TEMPO->when{frame.drones->"Drone replacement";frame.melee->"Shield recharge";else->"Reload speed"}
+        else->PassiveExpansion.signature(frame).label
+    }
+    val price get()=if(gate){val n=number-1;6+5*n+n*n/2+frame.tier}
+        else 3+(number-1)/4+2*(layer-1)
+    val name get()=if(gate)"$label · Layer $number" else "$label · Rank $number"
+    val parent get()=when{
+        gate&&number==1->PassiveExpansion.root(sector)
+        gate->TankMastery.id(frame,effect,(number-1)*TankMastery.PER_LAYER)
+        (number-1)%TankMastery.PER_LAYER==0->TankMastery.id(frame,effect,layer,true)
+        else->TankMastery.id(frame,effect,number-1)
+    }
+    fun expansionNode()=ExpansionNode(id,sector,id.substringAfter(':'),effect,price,name)
+}
+internal object TankMastery{
+    const val PER_LAYER=8
+    const val MAX_RANK=64
+    const val MAX_LAYER=MAX_RANK/PER_LAYER
+    val effects=listOf(ExpansionEffect.POWER,ExpansionEffect.TEMPO,ExpansionEffect.SIGNATURE)
+    fun id(frame:TankEvolution,effect:ExpansionEffect,n:Int,gate:Boolean=false)="${PassiveExpansion.frameId(frame)}:m${effect.ordinal}${if(gate)'g' else 'r'}$n"
+    fun roots(frame:TankEvolution)=effects.map{id(frame,it,1,true)}
+    fun purchase(id:String):MasteryPurchase?{
+        val split=id.split(':');if(split.size!=2)return null
+        val frame=TankEvolution.entries.getOrNull((split[0].toIntOrNull()?:return null)-PassiveExpansion.FRAME_BASE)?:return null
+        val path=split[1]
+        if(path.length<4||path[0]!='m')return null
+        val effect=ExpansionEffect.entries.getOrNull(path[1].digitToIntOrNull()?:return null)?:return null
+        if(effect !in effects)return null
+        val gate=when(path[2]){'g'->true;'r'->false;else->return null}
+        val n=path.substring(3).toIntOrNull()?:return null
+        if(n !in 1..(if(gate)MAX_LAYER else MAX_RANK)||id!=id(frame,effect,n,gate))return null
+        return MasteryPurchase(frame,effect,n,gate)
+    }
+    fun children(id:String):List<ExpansionNode>{
+        val n=purchase(id)?:return emptyList()
+        val next=when{
+            n.gate->id(n.frame,n.effect,(n.number-1)*PER_LAYER+1)
+            n.number==MAX_RANK->return emptyList()
+            n.number%PER_LAYER==0->id(n.frame,n.effect,n.number/PER_LAYER+1,true)
+            else->id(n.frame,n.effect,n.number+1)
+        }
+        return listOf(purchase(next)!!.expansionNode())
+    }
+}

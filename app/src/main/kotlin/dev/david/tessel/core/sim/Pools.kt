@@ -15,6 +15,7 @@ import dev.david.tessel.core.content.ExpansionEffect
 import dev.david.tessel.core.content.SignatureEffect
 import dev.david.tessel.core.content.Techniques
 import dev.david.tessel.core.content.TechniqueKind
+import dev.david.tessel.core.content.TechniqueBoost
 
 /** Ticks without a hit before Overclock kicks in. */
 const val OVERCLOCK_TICKS = 8 * TICK_HZ
@@ -93,7 +94,12 @@ class PlayerState {
     val techniqueCooldown=IntArray(MAX_PLAYERS)
     val techniquePreview=BooleanArray(MAX_PLAYERS)
     fun techniqueRank(p:Int)=if(techniquePreview[p])Techniques.MAX_RANK else expansionProfiles[p].techniqueRank(evolution[p])
-    fun counterShots(p:Int)=!evolution[p].drones&&!evolution[p].melee&&techniqueRank(p)>=Techniques.MAX_RANK
+    fun counterShots(p:Int)=!evolution[p].drones&&!evolution[p].melee&&techniqueRank(p)>=Techniques.COUNTER_RANK
+    private fun techniqueMultiplier(p:Int,boost:TechniqueBoost):Float{
+        if(techniqueActive[p]<=0)return 1f
+        val rank=techniqueRank(p);if(rank<=0)return 1f
+        val def=Techniques.of(evolution[p]);return if(def.boost==boost)def.multiplier(rank) else 1f
+    }
     fun droneModes(p:Int)=if(techniquePreview[p])Techniques.ALL_MODES else expansionProfiles[p].droneModes()
     fun droneMode(p:Int,requested:Int)=Techniques.allowedMode(droneModes(p),requested)
     fun expansionFactor(p:Int,effect:ExpansionEffect)=expansionProfiles[p].factor(evolution[p],effect)
@@ -134,7 +140,7 @@ class PlayerState {
         if (has(p, Perks.HEAVY_ROUNDS)) d *= 1.3f
         if (has(p, Perks.LAST_STAND) && hp[p] in 1..2) d *= 1.5f
         if (surge[p] > 0) d *= Elite.SURGE_DAMAGE
-        return d * evolution[p].damage * skillFactor(p,SkillBonus.DAMAGE) * expansionFactor(p,ExpansionEffect.POWER) * if(evolution[p].drones) 1f + Upgrades.delta(levels[p],UpgradeStat.DRONE_POWER) else 1f
+        return d * evolution[p].damage * skillFactor(p,SkillBonus.DAMAGE) * expansionFactor(p,ExpansionEffect.POWER) * techniqueMultiplier(p,TechniqueBoost.POWER) * if(evolution[p].drones) 1f + Upgrades.delta(levels[p],UpgradeStat.DRONE_POWER) else 1f
     }
 
     fun fireRate(p: Int): Float {
@@ -142,12 +148,12 @@ class PlayerState {
         if (has(p, Perks.OVERCLOCK) && sinceHit[p] >= OVERCLOCK_TICKS) r *= 1.3f
         if (has(p, Perks.HEAVY_ROUNDS)) r *= 0.85f
         if (surge[p] > 0) r *= Elite.SURGE_FIRE
-        return r * evolution[p].rate * skillFactor(p,SkillBonus.FIRE_RATE) * expansionFactor(p,ExpansionEffect.TEMPO) * signatureFactor(p,SignatureEffect.FIRING)
+        return r * evolution[p].rate * skillFactor(p,SkillBonus.FIRE_RATE) * expansionFactor(p,ExpansionEffect.TEMPO) * signatureFactor(p,SignatureEffect.FIRING) * techniqueMultiplier(p,TechniqueBoost.TEMPO)
     }
     fun volley(p: Int) = if (evolution[p] == TankEvolution.BASIC) 1 + Upgrades.delta(levels[p], UpgradeStat.VOLLEY).toInt() else evolution[p].barrels
     fun bulletSpeed(p: Int) = scaled(p, UpgradeStat.VELOCITY, Balance.BULLET_SPEED) * evolution[p].velocity
     fun pierce(p: Int) = evolution[p].extraPierce + Upgrades.delta(levels[p], UpgradeStat.PIERCE).toInt() + if (has(p, Perks.HEAVY_ROUNDS)) 1 else 0
-    fun range(p: Int) = scaled(p, UpgradeStat.RANGE, Balance.BULLET_RANGE) * evolution[p].reach * skillFactor(p,SkillBonus.RANGE) * signatureFactor(p,SignatureEffect.RANGE)
+    fun range(p: Int) = scaled(p, UpgradeStat.RANGE, Balance.BULLET_RANGE) * evolution[p].reach * skillFactor(p,SkillBonus.RANGE) * signatureFactor(p,SignatureEffect.RANGE) * techniqueMultiplier(p,TechniqueBoost.RANGE)
     fun moveSpeed(p: Int) = scaled(p, UpgradeStat.SPEED, Balance.PLAYER_SPEED) * character[p].speedScale * evolution[p].move * (1f + Upgrades.delta(levels[p], UpgradeStat.SPEED_BONUS)) * skillFactor(p,SkillBonus.SPEED) * expansionFactor(p,ExpansionEffect.MOBILITY) * if (has(p, Perks.QUICK_FEET)) 1.15f else 1f
     fun ramDamage(p: Int) = if(!evolution[p].melee)0f else (character[p].ramBase + Upgrades.delta(levels[p], UpgradeStat.RAM) + evolution[p].ram * (1f + Upgrades.delta(levels[p], UpgradeStat.DAMAGE) + .075f * Upgrades.delta(levels[p], UpgradeStat.RAM))) * skillFactor(p,SkillBonus.DAMAGE) * expansionFactor(p,ExpansionEffect.POWER) * signatureFactor(p,SignatureEffect.RAM_POWER)
     val regenProgress=IntArray(MAX_PLAYERS)
@@ -168,7 +174,7 @@ class PlayerState {
         val x=ramMoveX[p];val y=ramMoveY[p];val dot=x*dx+y*dy
         return ramMoving(p)&&dot>0f&&dot*dot>=.04f*(x*x+y*y)*(dx*dx+dy*dy)
     }
-    fun droneImpact(p:Int)=evolution[p].droneSpec?.let{damage(p)*it.impact*signatureFactor(p,SignatureEffect.DRONE_POWER)*(if(techniqueActive[p]>0&&techniqueRank(p)>0)1f+(10+5*techniqueRank(p))*.01f else 1f)}?:0f
+    fun droneImpact(p:Int)=evolution[p].droneSpec?.let{damage(p)*it.impact*signatureFactor(p,SignatureEffect.DRONE_POWER)*techniqueMultiplier(p,TechniqueBoost.DRONE_IMPACT)}?:0f
     fun droneCommandRange(p:Int,extra:Float=0f):Float {
         val spec=evolution[p].droneSpec?:return 0f
         return (spec.reach*(1f+(Upgrades.delta(levels[p],UpgradeStat.RANGE)+extra)*.5f+skill(p,SkillBonus.RANGE)*.005f)).coerceAtMost(540f)

@@ -85,6 +85,7 @@ object PassiveExpansion{
         }
     }
     fun node(id:String):ExpansionNode?{
+        TankMastery.purchase(id)?.let{return it.expansionNode()}
         val parts=id.split(':');if(parts.size!=2)return null
         val sector=parts[0].toIntOrNull()?:return null
         val spec=sectors.getOrNull(sector)?:return null
@@ -100,8 +101,9 @@ object PassiveExpansion{
         val price=if(path.isEmpty())when{sector==UNIVERSAL->6;sector<FRAME_BASE->8;else->10} else (3+2*path.length+path.length*path.length/20).coerceAtMost(200)
         return ExpansionNode(id,sector,path,effect,price,if(path.isEmpty())spec.title+" gateway" else title(effect,spec))
     }
-    fun parent(n:ExpansionNode):String?=if(n.path.isNotEmpty())n.id.dropLast(1) else sectors[n.sector].parent?.let(::root)
+    fun parent(n:ExpansionNode):String?=TankMastery.purchase(n.id)?.parent?:if(n.path.isNotEmpty())n.id.dropLast(1) else sectors[n.sector].parent?.let(::root)
     fun children(id:String):List<ExpansionNode>{
+        if(TankMastery.purchase(id)!=null)return TankMastery.children(id)
         val n=node(id)?:return emptyList()
         if(n.depth>=MAX_DEPTH)return emptyList()
         return (0 until childCount(id)).mapNotNull{node(id+it)}
@@ -126,7 +128,7 @@ object PassiveExpansion{
             .filter{it.id !in owned}.sortedWith(compareBy<ExpansionNode>{it.depth}.thenBy{it.id}).toList()
     }
     fun percent(count:Int,sector:Int,effect:ExpansionEffect=ExpansionEffect.POWER):Float{
-        val ceiling=if(effect==ExpansionEffect.SIGNATURE)when{sector==UNIVERSAL->0f;sector<FRAME_BASE->.02f;else->.03f} else when{sector==UNIVERSAL->.03f;sector<FRAME_BASE->.04f;else->.05f}
+        val ceiling=if(effect==ExpansionEffect.SIGNATURE)when{sector==UNIVERSAL->0f;sector<FRAME_BASE->.02f;else->.16f} else when{sector==UNIVERSAL->.03f;sector<FRAME_BASE->.04f;else->.32f}
         val n=count.coerceIn(0,if(sector==UNIVERSAL)GeneralProgress.MAX_EFFECTIVE else MAX_COUNT).toFloat()
         return ceiling*n/(n+24f)
     }
@@ -169,7 +171,7 @@ class ExpansionProfile private constructor(private val counts:List<Int>){
         val EMPTY by lazy{ExpansionProfile(List(BYTES){0})}
         fun fromOwned(owned:Set<String>,ranks:List<Int> = emptyList()):ExpansionProfile{
             val counts=IntArray(BYTES)
-            for(id in owned){val n=PassiveExpansion.node(id)?:continue;val i=n.sector*ExpansionEffect.entries.size+n.effect.ordinal
+            for(id in owned){if(TankMastery.purchase(id)?.gate==true)continue;val n=PassiveExpansion.node(id)?:continue;val i=n.sector*ExpansionEffect.entries.size+n.effect.ordinal
                 counts[i]=(counts[i]+1).coerceAtMost(PassiveExpansion.MAX_COUNT)}
             for(track in GeneralTrack.entries){val effect=track.effect?:continue;val i=effect.ordinal;counts[i]=(counts[i]+(ranks.getOrNull(track.ordinal)?:0).coerceIn(0,GeneralProgress.MAX_EFFECTIVE)).coerceAtMost(GeneralProgress.MAX_EFFECTIVE)}
             for(f in TankEvolution.entries)counts[BASE_BYTES+f.ordinal]=Techniques.rank(f,owned)

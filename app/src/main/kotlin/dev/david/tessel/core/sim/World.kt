@@ -307,8 +307,8 @@ class World(seed: Long = 1L) {
         pl.techniqueActive[p]=def.duration(rank)*TICK_HZ
         events.add(Events.TECHNIQUE,p,pl.x[p],pl.y[p])
         if(def.kind==dev.david.tessel.core.content.TechniqueKind.PULSE){
-            val e=enemies;val reach=85f+15f*rank
-            val hit=pl.ramDamage(p)*(.25f+.10f*rank)
+            val e=enemies;val reach=def.pulseReach(rank)
+            val hit=pl.ramDamage(p)*def.pulseStrength(rank)
             val limit=e.count
             for(j in 0 until limit){
                 if(e.hp[j]<=0f||core.docked(j))continue
@@ -321,8 +321,8 @@ class World(seed: Long = 1L) {
                     damageEnemy(j,hit,0f,0f,p)
                 }else{
                     damageEnemy(j,hit,dx/len,dy/len,p)
-                    e.kx[j]+=dx/len*(95f+20f*rank)/Bestiary.of(e.type[j]).mass
-                    e.ky[j]+=dy/len*(95f+20f*rank)/Bestiary.of(e.type[j]).mass
+                    e.kx[j]+=dx/len*def.pulsePush(rank)/Bestiary.of(e.type[j]).mass
+                    e.ky[j]+=dy/len*def.pulsePush(rank)/Bestiary.of(e.type[j]).mass
                 }
             }
         }
@@ -361,8 +361,10 @@ class World(seed: Long = 1L) {
         coins.remember()
 
         for (p in 0 until playerCount) if (players.present[p]) {
-            if(players.techniqueCooldown[p]>0)players.techniqueCooldown[p]--
+            // Recharge begins after the active interval; prolonged licenses
+            // never turn into permanent automation. Shop time remains paused.
             if(players.techniqueActive[p]>0)players.techniqueActive[p]--
+            else if(players.techniqueCooldown[p]>0)players.techniqueCooldown[p]--
             if(!players.alive(p))players.techniqueActive[p]=0
             updatePlayer(p, inputs[p])
             if(players.shieldCooldown[p] > 0) players.shieldCooldown[p]--

@@ -63,7 +63,9 @@ class DroneWing {
                 val along=dx*pl.aimX[p]+dy*pl.aimY[p]
                 if(manual&&ds<bestAim&&along>0f&&along*along>=ds*.80f){bestAim=ds;aimed=j}
             }
-            val attackTarget=if(aimed>=0)aimed else nearest
+            // Focus is a deliberate directional command. Assault remains the
+            // familiar automatic attack with manual priority; Guard protects.
+            val attackTarget=if(aimed>=0)aimed else if(mode==1)-1 else nearest
             if(pl.stun[p]>0||(mode!=2&&(manual||attackTarget>=0)))guardSlot[p]=-1
             else if((w.tick+p)%6==0)selectGuard(w,p,s)
             for(k in 0 until s.cap){val i=base+k;if(hp[i]<=0)continue

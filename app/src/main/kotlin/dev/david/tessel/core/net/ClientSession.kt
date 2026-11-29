@@ -484,7 +484,7 @@ class ClientSession(val me: Int, private var players: Int, private val send: (By
         // A drone pilot's projectile damage is host-authoritative so delayed
         // drone snapshots cannot produce a false local hit before interception.
         val snap=latest
-        val counter=snap!=null&&!snap.duel&&(0 until MAX_PLAYERS).any{p->snap.present and (1 shl p)!=0&&!snap.evolution[p].drones&&!snap.evolution[p].melee&&snap.techniqueRank[p]>=dev.david.tessel.core.content.Techniques.MAX_RANK}
+        val counter=snap!=null&&!snap.duel&&(0 until MAX_PLAYERS).any{p->snap.present and (1 shl p)!=0&&!snap.evolution[p].drones&&!snap.evolution[p].melee&&snap.techniqueRank[p]>=dev.david.tessel.core.content.Techniques.COUNTER_RANK}
         if(!counter&&snap?.evolution?.get(me)?.drones!=true) for (i in 0 until drift.count) {
             if (renderTick < drift.born[i]) continue
             val dx = drift.x(i, renderTick) - px

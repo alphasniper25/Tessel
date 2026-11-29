@@ -274,7 +274,7 @@ object Protocol {
             s.character[p] = dev.david.tessel.core.content.CharacterDef.fromId(buf.get().toInt())
             s.evolution[p]=TankEvolution.fromId(buf.get().toInt())
             s.shieldCooldown[p]=buf.get().toInt() and 255
-            s.techniqueRank[p]=(buf.get().toInt() and 255).coerceIn(0,3);s.droneModes[p]=(buf.get().toInt() and 7) or 1
+            s.techniqueRank[p]=(buf.get().toInt() and 255).coerceIn(0,dev.david.tessel.core.content.Techniques.MAX_RANK);s.droneModes[p]=(buf.get().toInt() and 7) or 1
             s.techniqueActive[p]=(buf.short.toInt() and 65535).coerceAtMost(6000);s.techniqueCooldown[p]=(buf.short.toInt() and 65535).coerceAtMost(6000)
             val lookCode = buf.short.toInt() and 0xFFFF
             if (s.appearance[p].code() != lookCode) s.appearance[p] = dev.david.tessel.core.content.TankLook.fromCode(lookCode)

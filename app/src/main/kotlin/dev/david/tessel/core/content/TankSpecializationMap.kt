@@ -35,13 +35,16 @@ internal class TankSpecializationMap(val points:List<TankSpecializationPoint>,va
         fun allChildren(frame:TankEvolution,id:String):List<String>{
             if(!belongs(frame,id))return emptyList()
             return buildList{
+                if(id==rootId(frame)){
+                    val roots=TankMastery.roots(frame)
+                    add(roots[0]);add(roots[1]);add(Techniques.rankId(frame,1));add(roots[2])
+                }
                 addAll(PassiveExpansion.children(id).map{it.id})
-                if(id==rootId(frame))add(Techniques.rankId(frame,1))
                 if(frame.drones&&id==familyRoot(frame)){
                     add(Techniques.modeId(1));add(Techniques.modeId(2))
                 }
-                for(rank in 1 until Techniques.MAX_RANK)
-                    if(id==Techniques.rankId(frame,rank))add(Techniques.rankId(frame,rank+1))
+                val rank=Techniques.rankOf(frame,id)
+                if(rank in 1 until Techniques.MAX_RANK)add(Techniques.rankId(frame,rank+1))
             }.distinct()
         }
         /** Start with at most three choices. Retain all legacy purchased
@@ -49,6 +52,14 @@ internal class TankSpecializationMap(val points:List<TankSpecializationPoint>,va
         fun visibleChildren(frame:TankEvolution,id:String,owned:Set<String>):List<String>{
             if(id !in owned)return emptyList()
             val all=allChildren(frame,id)
+            if(id==rootId(frame)){
+                val current=all.take(4)
+                val legacy=all.drop(4)
+                // Existing branches remain navigable; new owners see three
+                // designed choices, not a wall of random old research.
+                if(all.none{it in owned})return current.take(3)
+                return current+if(legacy.any{it in owned})legacy else emptyList()
+            }
             if(all.any{it in owned})return all
             val special=all.filter{Techniques.purchase(it)!=null}
             val passive=all.filter{Techniques.purchase(it)==null}

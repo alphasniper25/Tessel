@@ -8,6 +8,7 @@ import dev.david.tessel.core.content.Difficulty
 import dev.david.tessel.core.content.PassiveExpansion
 import dev.david.tessel.core.content.ExpansionProfile
 import dev.david.tessel.core.content.Techniques
+import dev.david.tessel.core.content.TankMastery
 import dev.david.tessel.core.content.TankEvolution
 import dev.david.tessel.core.content.Upgrades
 import dev.david.tessel.core.content.GeneralProgress
@@ -188,7 +189,7 @@ class Ledger {
         if(!canBuyRepeat(t))return false
         if(!infiniteGold)researchCores-=repeatPrice(rank(t));repeatRanks[t.ordinal]++;return true
     }
-    fun tankResearchPrice(id:String):Int?=Techniques.purchase(id)?.price?.let{it*3}?:PassiveExpansion.node(id)?.price?.let{it*2}
+    fun tankResearchPrice(id:String):Int?=Techniques.purchase(id)?.price?:TankMastery.purchase(id)?.price?:PassiveExpansion.node(id)?.price?.let{it*2}
     /** One explicit transaction for the frame gateway and any missing family
      * prerequisite. Existing family/root purchases are never charged twice.
      * Research unlocks do not change the campaign's evolution rules. */
