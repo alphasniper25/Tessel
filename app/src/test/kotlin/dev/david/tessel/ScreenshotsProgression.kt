@@ -154,8 +154,26 @@ class ScreenshotsProgression{
         compose.onNodeWithTag("upgrade-inspector").assertExists()
         capture("08-upgrade-inspector")
         compose.onNodeWithText("×").performClick()
-        compose.onNodeWithText("+").performClick();compose.onNodeWithText("+").performClick()
-        compose.onNodeWithTag("upgrade-overview").assertExists();capture("09-zoom-overview")
+        compose.onNodeWithTag("upgrade-overview").assertDoesNotExist()
+        compose.onNodeWithText("+").assertDoesNotExist()
+        compose.onNodeWithText("Fit").assertDoesNotExist()
+        // Dragging cannot pan the map off-screen. Tap the same node again after
+        // the attempted drag, then cycle offers without shifting the map.
+        compose.onNodeWithTag("upgrade-map").performTouchInput{
+            swipe(Offset(width*.5f,height*.5f),Offset(width*.86f,height*.12f),400)
+        }
+        compose.onNodeWithTag("upgrade-map").performTouchInput{
+            val cam=UpgradeMapCamera()
+            click(Offset(cam.sx(target.x,width.toFloat(),height.toFloat(),graph),cam.sy(target.y,width.toFloat(),height.toFloat(),graph)))
+        }
+        compose.onNodeWithTag("upgrade-inspector").assertExists()
+        compose.onNodeWithText("Offers").performClick()
+        compose.onNodeWithTag("upgrade-inspector").assertExists()
+        compose.onNodeWithTag("upgrade-overview").assertDoesNotExist()
+        capture("09-full-tree-with-offer")
+        compose.onNodeWithText("×").performClick()
+        compose.runOnIdle{stage=28};capture("29-full-tree-next-stage")
+        compose.onNodeWithTag("upgrade-overview").assertDoesNotExist()
         compose.runOnIdle{home=true};capture("10-permanent-skill-tree")
     }
 }

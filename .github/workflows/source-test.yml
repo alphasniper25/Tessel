@@ -1,9 +1,9 @@
-name: TESSEL Alpha.18.2 Build 50 multiplayer reliability and APK
+name: TESSEL Alpha.18.3 full-fit upgrade tree regression
 on:
   push:
-    branches: [test/alpha18.2-multiplayer]
+    branches: [test/alpha18.3-tree-fit]
 concurrency:
-  group: alpha18-multiplayer-${{ github.ref }}
+  group: alpha18-tree-fit-${{ github.ref }}
   cancel-in-progress: true
 permissions:
   contents: read
@@ -33,11 +33,11 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: TESSEL-alpha18.2-android-regression
+          name: TESSEL-alpha18.3-android-regression
           path: app/build/test-results/testDebugUnitTest/
           if-no-files-found: ignore
           retention-days: 7
-      # Owner authorized debug assembly after all validation jobs pass. Permanent signing stays local.
+      # Source-only follow-up: no APK assembly or signing.
 
 
   tank-screenshots:
@@ -60,7 +60,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: TESSEL-alpha18.2-native-previews
+          name: TESSEL-alpha18.3-native-previews
           path: |
             docs/tank-geometry/*.png
             docs/progression/*.png
@@ -84,45 +84,12 @@ jobs:
           cd ..
           test -f server/AGENTS.md
           mkdir -p handoff
-          git archive --format=zip --prefix=TESSEL-server/ --output=handoff/TESSEL-alpha18.2-Ubuntu-Hermes.zip HEAD:server
+          git archive --format=zip --prefix=TESSEL-server/ --output=handoff/TESSEL-alpha18.3-Ubuntu-Hermes.zip HEAD:server
           git rev-parse HEAD > handoff/SOURCE-COMMIT.txt
           sha256sum handoff/*.zip > handoff/SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: TESSEL-alpha18.2-Ubuntu-Hermes-handoff
+          name: TESSEL-alpha18.3-Ubuntu-Hermes-handoff
           path: handoff/
           if-no-files-found: error
           retention-days: 30
-
-  intermediate-apk:
-    needs: [source-test, tank-screenshots, ubuntu-relay]
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '21'
-      - uses: android-actions/setup-android@v4
-        with:
-          packages: 'platform-tools'
-      - run: sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0"
-      - name: Assemble authorized intermediate APK and archive exact source
-        run: |
-          chmod +x gradlew
-          ./gradlew --no-daemon assembleDebug
-          mkdir -p intermediate
-          cp app/build/outputs/apk/debug/app-debug.apk intermediate/TESSEL-alpha18.2-build50-CI-INTERMEDIATE.apk
-          sha256sum intermediate/*.apk
-          "${ANDROID_HOME}/build-tools/37.0.0/apksigner" verify --print-certs intermediate/TESSEL-alpha18.2-build50-CI-INTERMEDIATE.apk
-          git archive --format=zip --prefix=TESSEL-alpha18.2/ --output=intermediate/TESSEL-alpha18.2-build50-repository.zip HEAD
-          git rev-parse HEAD > intermediate/SOURCE-COMMIT.txt
-          sha256sum intermediate/*.zip > intermediate/SHA256SUMS.txt
-      - uses: actions/upload-artifact@v4
-        with:
-          name: TESSEL-alpha18.2-build50-INTERMEDIATE-not-for-install
-          path: intermediate/
-          if-no-files-found: error
-          retention-days: 7
-      # Original permanent signing certificate must be verified before APK delivery.

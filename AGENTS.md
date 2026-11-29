@@ -102,3 +102,6 @@
 
 ## Build 50 authorized reliability follow-up
 Owner authorizes debug assembly after regression, screenshots, and relay tests. Relay v2 changes only server framing; do not alter game Wire 36, local Pipe, HostSession, ClientSession or 60 Hz simulation. Never discard an accepted frame containing unique events. Maintain pinned signing identity and package. Re-deploy matching Hermes relay v2. No live ads, billing or account sign-in.
+
+## Alpha.18.3 — full-fit in-run tree (source only)
+Preserve Build 50. Remove the in-run upgrade overview overlay and zoom/pan controls. Always fit the complete compatible rank graph to actual canvas dimensions, including inspector resize. Offers selects inspector without camera motion. Legacy camera state is ignored; graph geometry, rank gates, offers, purchases, heal/reroll, passives, stats and all network/game logic remain unchanged. No APK until separately authorized.

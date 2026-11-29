@@ -8,7 +8,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
@@ -16,7 +15,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -27,7 +25,6 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -35,7 +32,6 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.david.tessel.core.content.*
@@ -151,76 +147,31 @@ fun TankShopStats(shop:ShopView,modifier:Modifier=Modifier){
         }
     }
 }
-/** One camera per active run, retained across tabs, stages and overlays. */
+/** Selection persists across tabs and stages. The live upgrade map always fits its viewport. */
 class UpgradeMapSession{
     var frame by mutableIntStateOf(-1);private set
-    var camera by mutableStateOf(UpgradeMapCamera())
     var selected by mutableIntStateOf(-1)
-    fun useFrame(f:TankEvolution){if(frame!=f.ordinal){frame=f.ordinal;camera=UpgradeMapCamera();selected=-1}}
-    fun clear(){frame=-1;camera=UpgradeMapCamera();selected=-1}
+    fun useFrame(f:TankEvolution){if(frame!=f.ordinal){frame=f.ordinal;selected=-1}}
+    fun clear(){frame=-1;selected=-1}
     companion object{
         val StateSaver=listSaver<UpgradeMapSession,Float>(
-            save={listOf(it.frame.toFloat(),it.camera.zoom,it.camera.x,it.camera.y,it.selected.toFloat())},
-            restore={v->UpgradeMapSession().apply{frame=v[0].toInt();camera=UpgradeMapCamera(v[1],v[2],v[3]);selected=v[4].toInt()}})
+            // Keep the old saved-state shape, but discard legacy zoom and pan.
+            save={listOf(it.frame.toFloat(),1f,0f,0f,it.selected.toFloat())},
+            restore={v->UpgradeMapSession().apply{frame=v[0].toInt();selected=v[4].toInt()}})
     }
 }
 @Composable
 fun rememberUpgradeMapSession()=rememberSaveable(saver=UpgradeMapSession.StateSaver){UpgradeMapSession()}
 
-/** Separate complete overview; the camera never removes nodes from this view. */
 @Composable
-private fun UpgradeOverview(shop:ShopView,map:UpgradeNetwork,camera:UpgradeMapCamera,viewport:IntSize,onCamera:(UpgradeMapCamera)->Unit,modifier:Modifier=Modifier){
-    val c=Theme.colors;val data=shop.ability?:return
-    val current by rememberUpdatedState(camera)
-    val update by rememberUpdatedState(onCamera)
-    val liveMap by rememberUpdatedState(map)
-    val liveViewport by rememberUpdatedState(viewport)
-    val offerIds=shop.offers.filter{!it.empty&&!it.maxed}.map{it.upgradeId}.toSet()
-    Column(modifier.clip(RoundedCornerShape(8.dp)).background(c.ground.copy(alpha=.96f)).border(1.dp,c.line,RoundedCornerShape(8.dp)).padding(4.dp)){
-        FitText("OVERVIEW",10f,c.ink2,Modifier.fillMaxWidth(),true)
-        Canvas(Modifier.fillMaxWidth().weight(1f).testTag("upgrade-overview").semantics{contentDescription="Full upgrade map overview. Tap to move the viewport."}
-            .pointerInput(Unit){detectTapGestures{at->
-                val m=liveMap;val w=liveViewport.width.toFloat();val h=liveViewport.height.toFloat()
-                val fit=UpgradeMapCamera()
-                if(w>0f&&h>0f)update(current.centerOn(fit.worldX(at.x,size.width.toFloat(),size.height.toFloat(),m),fit.worldY(at.y,size.width.toFloat(),size.height.toFloat(),m),w,h,m))
-            }}){
-            val fit=UpgradeMapCamera()
-            fun pos(x:Float,y:Float)=Offset(fit.sx(x,size.width,size.height,map),fit.sy(y,size.width,size.height,map))
-            for(b in map.branches){
-                val tint=familyColor(b.family,c.dark)
-                drawLine(tint.copy(alpha=.6f),pos(0f,0f),pos(b.x,b.y),.65.dp.toPx())
-                for(lane in b.lanes){
-                    val first=lane.nodes.first()
-                    drawLine(tint.copy(alpha=.45f),pos(b.x,b.y),pos(first.x,first.y),.5.dp.toPx())
-                    for((a,z) in lane.nodes.zipWithNext())drawLine(tint.copy(alpha=.35f),pos(a.x,a.y),pos(z.x,z.y),.5.dp.toPx())
-                    for(n in lane.nodes)drawCircle(tint.copy(alpha=if(n.rank<=data.ranks[n.id]||n.id in offerIds).95f else .43f),if(n.id in offerIds)1.4.dp.toPx() else .85.dp.toPx(),pos(n.x,n.y))
-                }
-            }
-            drawCircle(c.accent,2.dp.toPx(),pos(0f,0f))
-            val w=viewport.width.toFloat();val h=viewport.height.toFloat()
-            if(w>0f&&h>0f){
-                val a=pos(camera.worldX(0f,w,h,map),camera.worldY(0f,w,h,map))
-                val b=pos(camera.worldX(w,w,h,map),camera.worldY(h,w,h,map))
-                clipRect{
-                    val area=Size((b.x-a.x).coerceAtLeast(0f),(b.y-a.y).coerceAtLeast(0f))
-                    drawRect(c.accent.copy(alpha=.10f),a,area)
-                    drawRect(c.accent,a,area,style=Stroke(1.dp.toPx()))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun UpgradeCanvas(shop:ShopView,map:UpgradeNetwork,camera:UpgradeMapCamera,selected:Int,onCamera:(UpgradeMapCamera)->Unit,onInspect:(Int)->Unit,modifier:Modifier=Modifier){
+private fun UpgradeCanvas(shop:ShopView,map:UpgradeNetwork,selected:Int,onInspect:(Int)->Unit,modifier:Modifier=Modifier){
+    // Never use a zoomed or panned camera in the in-run shop. The graph is
+    // measured against the actual drawable viewport, including inspector resize.
+    val camera=remember{UpgradeMapCamera()}
     val c=Theme.colors;val data=shop.ability?:return
     val art=remember{TankArt()}
     val paint=remember{Paint(Paint.ANTI_ALIAS_FLAG).apply{typeface=Typeface.DEFAULT_BOLD;textAlign=Paint.Align.CENTER}}
-    val liveCam by rememberUpdatedState(camera)
-    val liveMap by rememberUpdatedState(map)
     val liveInspect by rememberUpdatedState(onInspect)
-    val moveCamera by rememberUpdatedState(onCamera)
-    var viewport by remember{mutableStateOf(IntSize.Zero)}
     val offers=shop.offers.filter{!it.empty&&!it.maxed}.associateBy{it.upgradeId}
     val pulse=remember{Animatable(0f)}
     var previous by remember(shop.frame){mutableStateOf(data.ranks.copyOf())}
@@ -232,28 +183,19 @@ private fun UpgradeCanvas(shop:ShopView,map:UpgradeNetwork,camera:UpgradeMapCame
     }
     Column(modifier.clip(RoundedCornerShape(10.dp)).background(c.surface)){
         Row(Modifier.fillMaxWidth().padding(4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
-            fun zoom(f:Float){val w=viewport.width.toFloat();val h=viewport.height.toFloat();moveCamera(liveCam.gesture(w,h,liveMap,w/2,h/2,0f,0f,f))}
-            SmallButton("−",{zoom(.75f)},Modifier.width(42.dp))
-            SmallButton("+",{zoom(1.33f)},Modifier.width(42.dp))
-            SmallButton("Fit",{moveCamera(UpgradeMapCamera())},Modifier.width(48.dp))
+            FitText("Full tree · ${shop.frame.label}",14f,c.ink,Modifier.weight(1f),true)
             if(offers.isNotEmpty())SmallButton("Offers",{
                 val available=offers.values.sortedBy{it.slot}
                 val next=available[(available.indexOfFirst{it.upgradeId==selected}+1)%available.size]
-                val node=map.lanes.firstOrNull{it.id==next.upgradeId}?.nodes?.getOrNull(data.ranks[next.upgradeId].coerceAtMost(Upgrades.runCap(next.upgradeId)-1))
-                if(node!=null){val w=viewport.width.toFloat();val h=viewport.height.toFloat();moveCamera(liveCam.copy(zoom=max(liveCam.zoom,2.4f)).centerOn(node.x,node.y,w,h,map));liveInspect(next.upgradeId)}
-            },Modifier.width(60.dp))
-            FitText("${(camera.zoom*100).roundToInt()}% · ${shop.frame.label}",12f,c.ink2,Modifier.weight(1f))
+                liveInspect(next.upgradeId)
+            },Modifier.width(72.dp))
             FitText("${offers.values.count{it.affordable}} affordable · ${offers.size}/3 offers",12f,c.accent,Modifier.width(146.dp))
         }
         Box(Modifier.weight(1f).fillMaxWidth()){
-        Canvas(Modifier.fillMaxSize().onSizeChanged{next->
-            if(viewport!=next&&viewport!=IntSize.Zero)moveCamera(liveCam.resized(viewport.width.toFloat(),viewport.height.toFloat(),next.width.toFloat(),next.height.toFloat(),liveMap))
-            viewport=next
-        }.testTag("upgrade-map")
-            .semantics{contentDescription="Upgrade map for ${shop.frame.label}. ${map.nodes.size} ranks. Drag and pinch to zoom."
+        Canvas(Modifier.fillMaxSize().testTag("upgrade-map")
+            .semantics{contentDescription="Full upgrade map for ${shop.frame.label}. All ${map.nodes.size} ranks visible. Tap to inspect."
                 customActions=map.lanes.map{lane->CustomAccessibilityAction("Inspect "+Upgrades.cardName(lane.id,shop.frame)){liveInspect(lane.id);true}}}
-            .pointerInput(Unit){detectTransformGestures{centroid,pan,z,_->moveCamera(liveCam.gesture(size.width.toFloat(),size.height.toFloat(),liveMap,centroid.x,centroid.y,pan.x,pan.y,z))}}
-            .pointerInput(Unit){detectTapGestures{at->liveInspect(liveCam.hit(liveMap,size.width.toFloat(),size.height.toFloat(),at.x,at.y,10.dp.toPx())?:-1)}}){
+            .pointerInput(map){detectTapGestures{at->liveInspect(camera.hit(map,size.width.toFloat(),size.height.toFloat(),at.x,at.y,10.dp.toPx())?:-1)}}){
             val w=size.width;val h=size.height;val scale=camera.scale(w,h,map)
             fun pos(x:Float,y:Float)=Offset(camera.sx(x,w,h,map),camera.sy(y,w,h,map))
             fun text(v:String,at:Offset,sz:Float,tint:Color){
@@ -283,7 +225,6 @@ private fun UpgradeCanvas(shop:ShopView,map:UpgradeNetwork,camera:UpgradeMapCame
                     }
                     for(n in lane.nodes){
                         val at=pos(n.x,n.y)
-                        if(at.x+r<0||at.x-r>w||at.y+r<0||at.y-r>h)continue
                         val own=n.rank<=owned
                         val offered=offer!=null&&n.rank>owned&&n.rank<=owned+offer.levels
                         val col=if(offered)offeredTint else tint
@@ -330,7 +271,6 @@ private fun UpgradeCanvas(shop:ShopView,map:UpgradeNetwork,camera:UpgradeMapCame
             drawCircle(c.ground,hr,hub);drawCircle(c.accent,hr,hub,style=Stroke(1.6.dp.toPx()))
             art.draw(drawContext.canvas.nativeCanvas,hub.x,hub.y,hr*.42f,.8f,-.6f,shop.character,shop.look,c.ink.toArgb(),c.accentFacet.toArgb(),c.ground.toArgb(),evolution=shop.frame,projectileRadius=data.metrics[TankMetric.SIZE.ordinal].takeIf{it.isFinite()}?.div(2f)?:TankWeaponGeometry.baseRadius(shop.frame))
         }
-        if(camera.zoom>1.05f)UpgradeOverview(shop,map,camera,viewport,onCamera,Modifier.align(Alignment.TopEnd).padding(5.dp).size(width=102.dp,height=86.dp))
         }
         Row(Modifier.fillMaxWidth().padding(horizontal=7.dp,vertical=3.dp),horizontalArrangement=Arrangement.SpaceBetween){
             FitText("${map.ids.sumOf{data.ranks[it]}} owned · ${map.nodes.size} ranks",11f,c.ink2)
@@ -409,20 +349,18 @@ fun AbilityRankShop(shop:ShopView,onBuy:(Int)->Unit,onLock:(Int,Boolean)->Unit,s
     if(shop.ability==null)return
     val map=remember(shop.frame){UpgradeNetwork.create(shop.frame)}
     LaunchedEffect(shop.frame){session.useFrame(shop.frame)}
-    val camera=if(session.frame==shop.frame.ordinal)session.camera else UpgradeMapCamera()
     val selected=if(session.frame==shop.frame.ordinal)session.selected else -1
     fun choose(id:Int){session.useFrame(shop.frame);session.selected=id}
-    fun move(cam:UpgradeMapCamera){session.useFrame(shop.frame);session.camera=cam}
     BackHandler(enabled=selected>=0){session.selected=-1}
     BoxWithConstraints(Modifier.fillMaxSize().testTag("upgrade-network")){
         val inspect=selected in map.ids
         if(maxWidth>=maxHeight*1.35f){
             Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                UpgradeCanvas(shop,map,camera,selected,{move(it)},{choose(it)},Modifier.weight(if(inspect).63f else 1f).fillMaxHeight())
+                UpgradeCanvas(shop,map,selected,{choose(it)},Modifier.weight(if(inspect).63f else 1f).fillMaxHeight())
                 if(inspect)UpgradeInspector(shop,selected,{session.selected=-1},onBuy,onLock,Modifier.weight(.37f).fillMaxHeight())
             }
         }else Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(6.dp)){
-            UpgradeCanvas(shop,map,camera,selected,{move(it)},{choose(it)},Modifier.weight(if(inspect).54f else 1f).fillMaxWidth())
+            UpgradeCanvas(shop,map,selected,{choose(it)},Modifier.weight(if(inspect).54f else 1f).fillMaxWidth())
             if(inspect)UpgradeInspector(shop,selected,{session.selected=-1},onBuy,onLock,Modifier.weight(.46f).fillMaxWidth())
         }
     }

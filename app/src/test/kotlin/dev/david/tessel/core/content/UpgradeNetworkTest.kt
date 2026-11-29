@@ -79,6 +79,21 @@ class UpgradeNetworkTest{
         assertTrue(cam.sx(node.x,540f,300f,map) in 0f..540f)
         assertTrue(cam.sy(node.y,540f,300f,map) in 0f..300f)
     }
+    @Test fun fullFitKeepsEveryRankAndGlowInsideAllRepresentativeViewports(){
+        val viewports=listOf(1450f to 420f,900f to 300f,520f to 250f,330f to 170f,400f to 250f,390f to 350f)
+        for(frame in TankEvolution.entries){
+            val map=UpgradeNetwork.create(frame)
+            for((w,h) in viewports){
+                val cam=UpgradeMapCamera()
+                val radius=UpgradeNetwork.NODE_RADIUS*cam.scale(w,h,map)*2.05f
+                for(node in map.nodes){
+                    val x=cam.sx(node.x,w,h,map);val y=cam.sy(node.y,w,h,map)
+                    assertTrue("${frame.label} rank ${node.rank} at ${w}x${h}: $x,$y r=$radius",x-radius>=-.01f&&x+radius<=w+.01f&&y-radius>=-.01f&&y+radius<=h+.01f)
+                    assertEquals(node.id,cam.hit(map,w,h,x,y,0f))
+                }
+            }
+        }
+    }
     @Test fun cameraFitAndHitMatchAfterResize(){
         val f=TankEvolution.BASIC
         val caps=IntArray(Upgrades.count){if(Upgrades.offered(it,f))Upgrades.runCap(it) else -1}

@@ -1,0 +1,2 @@
+# Alpha.18.3 / Build 51 reserved
+Owner screenshots show rank branches clipped at 174% zoom. This source-only fix removes the minimap and camera panning/zooming in the in-run upgrade shop, preserves the native radial graph and purchase inspector, and always fits it to the available canvas. Includes every-frame bounds/hit tests and native screenshot navigation regression. Existing local and online transport, save data, game wire 36 and server relay v2 unchanged. Build 50 is preserved.
