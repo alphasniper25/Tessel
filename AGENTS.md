@@ -108,3 +108,6 @@ Preserve Build 50. Remove the in-run upgrade overview overlay and zoom/pan contr
 
 ## Alpha.18.3 Build 51 continuation
 Restore manual in-run upgrade camera controls, remove minimap, only viewport clipping. Unified permanent Gold/Gem tree and provisional balance. Preserve save IDs and existing ownership. Existing local transport unchanged. HTTP(S) URL optional WebSocket transport keeps relay v2/wire 36. Never bypass TLS verification; HTTP explicit debug/private testing only. Owner authorized next debug APK, gate on all tests and pinned permanent signing identity.
+
+## Alpha.18.4 Build 52 — Self-signed HTTPS IP endpoint
+Owner requests self-signed HTTPS on public IP, port 443 or explicit 433. Preserve Build 51, gameplay and local transport, wire 36 / relay 2. Add debug-only per-URL SHA-256 leaf fingerprint validation; check certificate validity and SAN, never a trust-all manager or silent downgrade. Ordinary CA validation when pin blank; clear pin on address change. Server instructions SELF_SIGNED.md. Owner requested APK; build only after all regression jobs, verify pinned permanent signer before distribution.

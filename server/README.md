@@ -14,3 +14,6 @@ Deploy the matching v2 relay. It uses per-recipient acknowledgement windows, bou
 
 ## Build 51: HTTP(S) URL support
 See [WEB_GATEWAY.md](WEB_GATEWAY.md) for the path-based `/tessel` WebSocket gateway, standalone non-root service installer and `probe_web.py`. Existing TLS relay v2 / wire 36 remains supported; no change to local Nearby networking.
+
+## Build 52
+See [SELF_SIGNED.md](SELF_SIGNED.md) for certificate generation, TCP 443 or explicit 433, and self-signed HTTPS fingerprint onboarding. The relay protocol is unchanged.

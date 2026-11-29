@@ -9,10 +9,11 @@ import javax.net.ssl.SSLSocket
 import javax.net.ssl.SSLSocketFactory
 import javax.net.ssl.SSLException
 
-/** TLS-only private relay. Hostname and Android trust-chain validation are mandatory. */
+/** Private relay: normal TLS trust or an explicitly pinned test certificate. */
 internal class RelayTransport(
     private val address: String, private val operation: Int, private val name: String,
     private val installId: Long, private val roomCode: String = "", private val allowHttp:Boolean=false,
+    private val certificatePin:String="",
     private val event: (RelayEvent) -> Unit,
 ) {
     companion object {
@@ -32,21 +33,26 @@ internal class RelayTransport(
         fun endpoint(address:String,allowHttp:Boolean=false):Pair<String,Int>?=uri(address,allowHttp)?.let{u->
             u.host to if(u.port!=-1)u.port else when(u.scheme){"https"->443;"http"->80;else->8765}
         }
-        private fun open(address:String,allowHttp:Boolean,onSocket:(Socket)->Unit):Pair<Socket,RelayChannel>{
+        private fun open(address:String,allowHttp:Boolean,certificatePin:String,onSocket:(Socket)->Unit):Pair<Socket,RelayChannel>{
             val u=uri(address,allowHttp)?:throw IOException("Use https://host/tessel or tls://host:8765; HTTP requires debug opt-in")
             val (host,port)=endpoint(address,allowHttp)!!
+            if(certificatePin.isNotBlank()&&(u.scheme=="http"||!dev.david.tessel.BuildConfig.DEBUG||RelayCertificate.normalize(certificatePin)==null))throw RelayFailure("Invalid certificate fingerprint. Use HTTPS and the 64 hex digits supplied by Hermes.")
             val raw=Socket().apply{tcpNoDelay=true;keepAlive=true;sendBufferSize=64*1024;receiveBufferSize=64*1024}
             onSocket(raw)
             try{
                 raw.connect(InetSocketAddress(host,port),7000)
                 raw.soTimeout=8000
                 val socket:Socket=if(u.scheme=="http")raw else{
-                    val factory=SSLSocketFactory.getDefault() as SSLSocketFactory
+                    val factory=if(certificatePin.isBlank())SSLSocketFactory.getDefault() as SSLSocketFactory else RelayCertificate.factory(certificatePin,host)
                     val tls=factory.createSocket(raw,host,port,true) as SSLSocket
                     onSocket(tls)
                     tls.soTimeout=8000;tls.tcpNoDelay=true
+                    tls.enabledProtocols=tls.supportedProtocols.filter{it=="TLSv1.2"||it=="TLSv1.3"}.toTypedArray()
                     tls.sslParameters=tls.sslParameters.apply{endpointIdentificationAlgorithm="HTTPS"}
-                    tls.startHandshake();tls
+                    tls.startHandshake()
+                    // Enforce again after the handshake (including resumed sessions).
+                    if(certificatePin.isNotBlank())RelayCertificate.verify(tls.session.peerCertificates.first() as java.security.cert.X509Certificate,certificatePin,host)
+                    tls
                 }
                 val channel=if(u.scheme=="tls")RawRelayChannel(socket.inputStream,socket.outputStream) else WebRelayChannel(socket.inputStream,socket.outputStream,u,port)
                 socket.soTimeout=15000
@@ -62,7 +68,8 @@ internal class RelayTransport(
         private fun DataInputStream.text():String {val n=readUnsignedShort();require(n<=256);return ByteArray(n).also{readFully(it)}.decodeToString()}
         internal fun explain(e:Throwable):String=when(e){
             is UnknownHostException->"Server name not found. Check the hostname, DNS or VPN."
-            is SSLException->"TLS certificate not trusted or hostname mismatch. Ask the server operator to check the certificate."
+            is SSLException->"TLS rejected. For a self-signed server, paste Hermes’ SHA-256 certificate fingerprint in Developer Options. Check IP, validity and fingerprint if already pinned."
+            is java.security.cert.CertificateException->"Server certificate does not match the saved fingerprint, IP or validity period. Check with Hermes."
             is SocketTimeoutException->"Server timed out. Check signal, VPN, port and server status."
             is NoRouteToHostException->"No route to server. Enable Wi-Fi or mobile data and check VPN."
             is ConnectException->"Server refused connection. Check the address, port and whether Hermes started the service."
@@ -72,10 +79,10 @@ internal class RelayTransport(
             is IOException->if(e.message?.contains("WebSocket")==true)"WebSocket route rejected. Check server URL and /tessel gateway." else "Unable to connect. Check the server address, network and protocol version."
             else->"Unable to connect. Check the server address, network and protocol version."
         }
-        fun probe(address:String,allowHttp:Boolean=false,onResult:(Boolean,String)->Unit){
+        fun probe(address:String,allowHttp:Boolean=false,certificatePin:String="",onResult:(Boolean,String)->Unit){
             Thread({
                 val result=runCatching{
-                    val (socket,channel)=open(address,allowHttp,{})
+                    val (socket,channel)=open(address,allowHttp,certificatePin,{})
                     socket.use{
                         socket.soTimeout=5000
                         val started=System.nanoTime()
@@ -83,7 +90,7 @@ internal class RelayTransport(
                         val b=channel.read()
                         if(b.firstOrNull()==107.toByte())throw RelayFailure(DataInputStream(ByteArrayInputStream(b,1,b.size-1)).text())
                         if(!b.contentEquals(byteArrayOf(101,VERSION.toByte(),Wire.VERSION.toByte())))throw RelayFailure("Version mismatch. Update the Ubuntu relay and both phones.")
-                        (if(address.startsWith("http://"))"Unencrypted test · relay RTT " else "TLS verified · relay RTT ")+((System.nanoTime()-started)/1_000_000L)+" ms"
+                        (if(address.startsWith("http://"))"Unencrypted test · relay RTT " else if(certificatePin.isNotBlank())"Pinned TLS verified · relay RTT " else "TLS verified · relay RTT ")+((System.nanoTime()-started)/1_000_000L)+" ms"
                     }
                 }
                 onResult(result.isSuccess,result.getOrElse{explain(it)})
@@ -101,7 +108,7 @@ internal class RelayTransport(
     private fun run(){
         var writer:Thread?=null
         try{
-            val (s,channel)=open(address,allowHttp){candidate->socket=candidate;if(closed)candidate.close()}
+            val (s,channel)=open(address,allowHttp,certificatePin){candidate->socket=candidate;if(closed)candidate.close()}
             if(closed)return
             channel.write(frame{writeByte(operation);writeByte(VERSION);writeByte(Wire.VERSION);text(name);writeLong(installId);if(operation==JOIN)text(roomCode)});channel.flush()
             writer=Thread({

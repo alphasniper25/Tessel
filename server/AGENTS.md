@@ -8,3 +8,6 @@
 
 ## Build 51 web gateway deployment
 If the owner wants a site URL ending in /tessel, read WEB_GATEWAY.md and use web_gateway.py plus deploy/install_web.sh. Run test_relay.py and test_web_gateway.py. HTTPS must validate the certificate; use explicit unencrypted HTTP only on approved private/VPN test networks. Verify the exact URL with probe_web.py, not just the health endpoint. Return that tested URL and whether it is secure. Do not silently downgrade HTTPS.
+
+## Build 52 self-signed IP HTTPS
+Owner requests a public IP URL on HTTPS port 443 (or explicit :433). Read SELF_SIGNED.md. Generate a local certificate with deploy/create_selfsigned.sh; no public CA, no domain. Keep HTTPS encryption and exact SHA-256 pin validation. Send the actual URL and fingerprint to the owner, never the private key. Test the exact public endpoint with probe_web.py --ca-file. Do not bypass certificate checks or replace an existing 443 service without permission.

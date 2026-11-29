@@ -48,3 +48,6 @@ Run all tests. Verify the exact URL from both phones; report TLS or unencrypted 
 
 ## Persistent loopback WebSocket gateway
 For an existing Nginx/Apache reverse proxy, run `sudo bash deploy/install_web.sh`, then `sudo systemctl enable --now tessel-web`. Default bind is 127.0.0.1:8080. Verify the approved proxy URL with `python3 probe_web.py https://HOST/tessel` (for an authorized private HTTP test, `python3 probe_web.py http://HOST/tessel --allow-http`). Keep the original raw TLS relay separate. Both phones must use the same gateway URL.
+
+## Self-signed public IP HTTPS (Build 52+)
+Read [SELF_SIGNED.md](SELF_SIGNED.md). Use the generated IP certificate, trusted fingerprint in Developer Options and exact HTTPS URL. No public CA/domain or Android CA installation required. Normal HTTPS still works without a pin.

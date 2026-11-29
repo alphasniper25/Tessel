@@ -61,6 +61,7 @@ import dev.david.tessel.platform.store.DEV_SPEEDS
 import dev.david.tessel.platform.store.Dev
 import dev.david.tessel.platform.store.Settings
 import dev.david.tessel.platform.net.RelayTransport
+import dev.david.tessel.platform.net.RelayCertificate
 import dev.david.tessel.ui.components.BackButton
 import dev.david.tessel.ui.components.Divider
 import dev.david.tessel.ui.components.Group
@@ -141,18 +142,22 @@ fun DevScreen(
                 verticalArrangement = Arrangement.spacedBy(Space.x6),
             ) {
                 if(!inRun){
-                    Group("Multiplayer server",footer="HTTPS requires a trusted certificate. HTTP is unencrypted and only for controlled test networks. Never use it for accounts or payments."){
-                        var probe by remember(settings.relayAddress,settings.allowInsecureRelay){mutableStateOf("Not tested")}
+                    Group("Multiplayer server",footer="Self-signed HTTPS: paste the SHA-256 fingerprint from Hermes once. No CA or domain needed. HTTP is unencrypted; private testing only."){
+                        var probe by remember(settings.relayAddress,settings.allowInsecureRelay,settings.relayCertificatePin){mutableStateOf("Not tested")}
                         Column(Modifier.padding(Space.x3),verticalArrangement=Arrangement.spacedBy(6.dp)){
                             Text("Server URL",Type.subhead,c.ink)
                             BasicTextField(settings.relayAddress,{v->onChange{it.copy(relayAddress=v.trim().take(200))}},singleLine=true,textStyle=Type.subhead.copy(color=c.ink),cursorBrush=SolidColor(c.accent),
                                 modifier=Modifier.fillMaxWidth().depotPanel(c.raised).padding(10.dp),decorationBox={inner->if(settings.relayAddress.isBlank())Text("https://host/tessel",Type.footnote,c.ink3);inner()})
+                            Text("Self-signed certificate fingerprint (optional)",Type.subhead,c.ink)
+                            BasicTextField(settings.relayCertificatePin,{v->onChange{it.copy(relayCertificatePin=v.take(160))}},singleLine=true,textStyle=Type.footnote.copy(color=c.ink),cursorBrush=SolidColor(c.accent),
+                                modifier=Modifier.fillMaxWidth().depotPanel(c.raised).padding(10.dp),decorationBox={inner->if(settings.relayCertificatePin.isBlank())Text("Paste SHA-256 from Hermes",Type.footnote,c.ink3);inner()})
+                            Text(if(settings.relayCertificatePin.isBlank())"Standard HTTPS trust (no pin)" else if(RelayCertificate.normalize(settings.relayCertificatePin)!=null)"Certificate fingerprint set · verify with server operator" else "Fingerprint must contain 64 hex digits",Type.footnote,if(settings.relayCertificatePin.isNotBlank()&&RelayCertificate.normalize(settings.relayCertificatePin)==null)c.danger else c.ink2)
                             ToggleRow("Allow unencrypted HTTP test",settings.allowInsecureRelay,{v->onChange{it.copy(allowInsecureRelay=v)}},detail="Debug only. Room codes and gameplay can be intercepted. Prefer private VPN or trusted HTTPS.")
                             val endpoint=RelayTransport.endpoint(settings.relayAddress,settings.allowInsecureRelay)
                             PrimaryButton("Test server",{
                                 probe="Checking…"
-                                RelayTransport.probe(settings.relayAddress,settings.allowInsecureRelay){_,message->android.os.Handler(android.os.Looper.getMainLooper()).post{probe=message}}
-                            },Modifier.fillMaxWidth(),enabled=endpoint!=null)
+                                RelayTransport.probe(settings.relayAddress,settings.allowInsecureRelay,settings.relayCertificatePin){_,message->android.os.Handler(android.os.Looper.getMainLooper()).post{probe=message}}
+                            },Modifier.fillMaxWidth(),enabled=endpoint!=null&&(settings.relayCertificatePin.isBlank()||RelayCertificate.normalize(settings.relayCertificatePin)!=null))
                             Text(probe,Type.footnote,c.ink2)
                         }
                     }

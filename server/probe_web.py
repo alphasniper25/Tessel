@@ -3,13 +3,16 @@
 import argparse
 import asyncio
 import base64
+import hashlib
+import hmac
+import re
 import os
 import ssl
 from urllib.parse import urlparse
 from web_gateway import ws_frame, ws_read, accept_key
 from relay import PROBE, OK, RELAY, WIRE
 
-async def probe(url, allow_http=False):
+async def probe(url, allow_http=False, ca_file=None, fingerprint=None):
     u=urlparse(url)
     if (u.scheme not in ("https","http") or not u.hostname or u.username or u.password or u.query or u.fragment):
         raise ValueError("Use https://HOST/tessel (or explicit private HTTP test)")
@@ -22,9 +25,19 @@ async def probe(url, allow_http=False):
     host=u.hostname
     if ":" in host:
         host="["+host+"]"
-    ctx=ssl.create_default_context() if u.scheme=="https" else None
+    if u.scheme!="https" and (ca_file or fingerprint):
+        raise ValueError("Certificate checks require HTTPS")
+    if fingerprint:
+        fingerprint=re.sub(r"[:\s]", "", fingerprint).lower()
+        if not re.fullmatch(r"[0-9a-f]{64}", fingerprint):
+            raise ValueError("Expected 64 hexadecimal fingerprint digits")
+    ctx=ssl.create_default_context(cafile=ca_file) if u.scheme=="https" else None
     r,w=await asyncio.wait_for(asyncio.open_connection(u.hostname,port,ssl=ctx),8)
     try:
+        if fingerprint:
+            actual=hashlib.sha256(w.get_extra_info('ssl_object').getpeercert(binary_form=True)).hexdigest()
+            if not hmac.compare_digest(fingerprint,actual):
+                raise ValueError('Certificate fingerprint mismatch')
         key=base64.b64encode(os.urandom(16)).decode("ascii")
         w.write(("GET "+path+" HTTP/1.1\r\nHost: "+host+":"+str(port)+"\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: "+key+"\r\nSec-WebSocket-Version: 13\r\n\r\n").encode("ascii"))
         await w.drain()
@@ -47,5 +60,7 @@ if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("url")
     p.add_argument("--allow-http",action="store_true")
+    p.add_argument("--ca-file",help="Public self-signed server certificate PEM; validates chain and IP/hostname")
+    p.add_argument("--fingerprint",help="Optional expected SHA-256 leaf fingerprint (64 hex digits, colons allowed)")
     args=p.parse_args()
-    asyncio.run(probe(args.url,args.allow_http))
+    asyncio.run(probe(args.url,args.allow_http,args.ca_file,args.fingerprint))
