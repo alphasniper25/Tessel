@@ -921,5 +921,353 @@
     "counterRank": 3,
     "focusPrice": 4,
     "guardPrice": 5
+  },
+  "permanent": {
+    "nodes": {
+      "NODE_0": {
+        "amount": 1,
+        "minStage": 3,
+        "basePrice": 48
+      },
+      "NODE_1": {
+        "amount": 1,
+        "minStage": 7,
+        "basePrice": 58
+      },
+      "NODE_2": {
+        "amount": 5,
+        "minStage": 7,
+        "basePrice": 58
+      },
+      "NODE_3": {
+        "amount": 1,
+        "minStage": 13,
+        "basePrice": 75
+      },
+      "NODE_4": {
+        "amount": 5,
+        "minStage": 13,
+        "basePrice": 75
+      },
+      "NODE_5": {
+        "amount": 5,
+        "minStage": 13,
+        "basePrice": 75
+      },
+      "NODE_6": {
+        "amount": 5,
+        "minStage": 23,
+        "basePrice": 95
+      },
+      "NODE_7": {
+        "amount": 5,
+        "minStage": 23,
+        "basePrice": 95
+      },
+      "NODE_8": {
+        "amount": 10,
+        "minStage": 35,
+        "basePrice": 125
+      },
+      "NODE_9": {
+        "amount": 2,
+        "minStage": 3,
+        "basePrice": 48
+      },
+      "NODE_10": {
+        "amount": 2,
+        "minStage": 7,
+        "basePrice": 58
+      },
+      "NODE_11": {
+        "amount": 5,
+        "minStage": 7,
+        "basePrice": 58
+      },
+      "NODE_12": {
+        "amount": 2,
+        "minStage": 13,
+        "basePrice": 75
+      },
+      "NODE_13": {
+        "amount": 1,
+        "minStage": 13,
+        "basePrice": 75
+      },
+      "NODE_14": {
+        "amount": 5,
+        "minStage": 13,
+        "basePrice": 75
+      },
+      "NODE_15": {
+        "amount": 1,
+        "minStage": 23,
+        "basePrice": 95
+      },
+      "NODE_16": {
+        "amount": 5,
+        "minStage": 23,
+        "basePrice": 95
+      },
+      "NODE_17": {
+        "amount": 2,
+        "minStage": 35,
+        "basePrice": 125
+      },
+      "NODE_18": {
+        "amount": 5,
+        "minStage": 3,
+        "basePrice": 48
+      },
+      "NODE_19": {
+        "amount": 5,
+        "minStage": 7,
+        "basePrice": 58
+      },
+      "NODE_20": {
+        "amount": 5,
+        "minStage": 7,
+        "basePrice": 58
+      },
+      "NODE_21": {
+        "amount": 5,
+        "minStage": 13,
+        "basePrice": 75
+      },
+      "NODE_22": {
+        "amount": 5,
+        "minStage": 13,
+        "basePrice": 75
+      },
+      "NODE_23": {
+        "amount": 3,
+        "minStage": 13,
+        "basePrice": 75
+      },
+      "NODE_24": {
+        "amount": 5,
+        "minStage": 23,
+        "basePrice": 95
+      },
+      "NODE_25": {
+        "amount": 2,
+        "minStage": 23,
+        "basePrice": 95
+      },
+      "NODE_26": {
+        "amount": 10,
+        "minStage": 35,
+        "basePrice": 125
+      },
+      "NODE_27": {
+        "amount": 1,
+        "minStage": 3,
+        "basePrice": 48
+      },
+      "NODE_28": {
+        "amount": 1,
+        "minStage": 7,
+        "basePrice": 58
+      },
+      "NODE_29": {
+        "amount": 3,
+        "minStage": 7,
+        "basePrice": 58
+      },
+      "NODE_30": {
+        "amount": 1,
+        "minStage": 13,
+        "basePrice": 75
+      },
+      "NODE_31": {
+        "amount": 1,
+        "minStage": 13,
+        "basePrice": 75
+      },
+      "NODE_32": {
+        "amount": 1,
+        "minStage": 13,
+        "basePrice": 75
+      },
+      "NODE_33": {
+        "amount": 5,
+        "minStage": 23,
+        "basePrice": 95
+      },
+      "NODE_34": {
+        "amount": 1,
+        "minStage": 23,
+        "basePrice": 95
+      },
+      "NODE_35": {
+        "amount": 2,
+        "minStage": 35,
+        "basePrice": 125
+      },
+      "NODE_36": {
+        "amount": 2,
+        "minStage": 3,
+        "basePrice": 48
+      },
+      "NODE_37": {
+        "amount": 5,
+        "minStage": 7,
+        "basePrice": 58
+      },
+      "NODE_38": {
+        "amount": 2,
+        "minStage": 7,
+        "basePrice": 58
+      },
+      "NODE_39": {
+        "amount": 2,
+        "minStage": 13,
+        "basePrice": 75
+      },
+      "NODE_40": {
+        "amount": 8,
+        "minStage": 13,
+        "basePrice": 75
+      },
+      "NODE_41": {
+        "amount": 2,
+        "minStage": 13,
+        "basePrice": 75
+      },
+      "NODE_42": {
+        "amount": 3,
+        "minStage": 23,
+        "basePrice": 95
+      },
+      "NODE_43": {
+        "amount": 10,
+        "minStage": 23,
+        "basePrice": 95
+      },
+      "NODE_44": {
+        "amount": 4,
+        "minStage": 35,
+        "basePrice": 125
+      },
+      "NODE_45": {
+        "amount": 2,
+        "minStage": 3,
+        "basePrice": 48
+      },
+      "NODE_46": {
+        "amount": 2,
+        "minStage": 7,
+        "basePrice": 58
+      },
+      "NODE_47": {
+        "amount": 3,
+        "minStage": 7,
+        "basePrice": 58
+      },
+      "NODE_48": {
+        "amount": 3,
+        "minStage": 13,
+        "basePrice": 75
+      },
+      "NODE_49": {
+        "amount": 4,
+        "minStage": 13,
+        "basePrice": 75
+      },
+      "NODE_50": {
+        "amount": 3,
+        "minStage": 13,
+        "basePrice": 75
+      },
+      "NODE_51": {
+        "amount": 4,
+        "minStage": 23,
+        "basePrice": 95
+      },
+      "NODE_52": {
+        "amount": 4,
+        "minStage": 23,
+        "basePrice": 95
+      },
+      "NODE_53": {
+        "amount": 5,
+        "minStage": 35,
+        "basePrice": 125
+      },
+      "NODE_54": {
+        "amount": 5,
+        "minStage": 17,
+        "basePrice": 85
+      },
+      "NODE_55": {
+        "amount": 1,
+        "minStage": 17,
+        "basePrice": 85
+      },
+      "NODE_56": {
+        "amount": 5,
+        "minStage": 17,
+        "basePrice": 85
+      },
+      "NODE_57": {
+        "amount": 1,
+        "minStage": 17,
+        "basePrice": 85
+      },
+      "NODE_58": {
+        "amount": 2,
+        "minStage": 17,
+        "basePrice": 85
+      },
+      "NODE_59": {
+        "amount": 2,
+        "minStage": 17,
+        "basePrice": 85
+      }
+    },
+    "originalPrices": {
+      "goldScale": 3,
+      "priceDivisor": 6,
+      "ownershipStep": 4,
+      "minimum": 8
+    },
+    "repeatGold": {
+      "base": 120,
+      "linear": 20,
+      "quadraticDivisor": 8
+    },
+    "layerGems": {
+      "base": 6,
+      "linear": 4,
+      "quadraticDivisor": 3
+    },
+    "accountBonuses": {
+      "refreshCeilingBp": 1500,
+      "fortuneCeilingBp": 2000,
+      "tradeCeilingBp": 1500,
+      "halfRank": 24
+    },
+    "research": {
+      "universalGate": 6,
+      "familyGate": 8,
+      "frameGate": 10,
+      "basePrice": 3,
+      "priceStep": 2,
+      "quadraticDivisor": 20,
+      "priceCap": 200,
+      "halfCount": 24.0,
+      "familySignature": 0.02,
+      "frameSignature": 0.16,
+      "universalEffect": 0.03,
+      "familyEffect": 0.04,
+      "frameEffect": 0.32,
+      "gatewayMultiplier": 2
+    }
+  },
+  "shop": {
+    "passivePrices": {
+      "ownershipGrowth": 1.055,
+      "grace": 6
+    }
   }
 }

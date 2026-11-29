@@ -1,5 +1,7 @@
 package dev.david.tessel.core.stats
 
+import dev.david.tessel.core.balance.GameBalance as B
+
 import dev.david.tessel.core.content.Bestiary
 import dev.david.tessel.core.content.GarageCatalog
 import dev.david.tessel.core.content.DepotCatalog
@@ -189,7 +191,7 @@ class Ledger {
         if(!canBuyRepeat(t))return false
         if(!infiniteGold)researchCores-=repeatPrice(rank(t));repeatRanks[t.ordinal]++;return true
     }
-    fun tankResearchPrice(id:String):Int?=Techniques.purchase(id)?.price?:TankMastery.purchase(id)?.price?:PassiveExpansion.node(id)?.price?.let{it*2}
+    fun tankResearchPrice(id:String):Int?=Techniques.purchase(id)?.price?:TankMastery.purchase(id)?.price?:PassiveExpansion.node(id)?.price?.let{it*B.Permanent.Research.gatewayMultiplier}
     /** One explicit transaction for the frame gateway and any missing family
      * prerequisite. Existing family/root purchases are never charged twice.
      * Research unlocks do not change the campaign's evolution rules. */

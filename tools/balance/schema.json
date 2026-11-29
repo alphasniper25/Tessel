@@ -1297,6 +1297,599 @@
         "guardPrice"
       ],
       "additionalProperties": false
+    },
+    "permanent": {
+      "type": "object",
+      "properties": {
+        "nodes": {
+          "type": "object",
+          "properties": {
+            "NODE_0": {
+              "$ref": "#/$defs/PassiveNodeTuning"
+            },
+            "NODE_1": {
+              "$ref": "#/$defs/PassiveNodeTuning"
+            },
+            "NODE_2": {
+              "$ref": "#/$defs/PassiveNodeTuning"
+            },
+            "NODE_3": {
+              "$ref": "#/$defs/PassiveNodeTuning"
+            },
+            "NODE_4": {
+              "$ref": "#/$defs/PassiveNodeTuning"
+            },
+            "NODE_5": {
+              "$ref": "#/$defs/PassiveNodeTuning"
+            },
+            "NODE_6": {
+              "$ref": "#/$defs/PassiveNodeTuning"
+            },
+            "NODE_7": {
+              "$ref": "#/$defs/PassiveNodeTuning"
+            },
+            "NODE_8": {
+              "$ref": "#/$defs/PassiveNodeTuning"
+            },
+            "NODE_9": {
+              "$ref": "#/$defs/PassiveNodeTuning"
+            },
+            "NODE_10": {
+              "$ref": "#/$defs/PassiveNodeTuning"
+            },
+            "NODE_11": {
+              "$ref": "#/$defs/PassiveNodeTuning"
+            },
+            "NODE_12": {
+              "$ref": "#/$defs/PassiveNodeTuning"
+            },
+            "NODE_13": {
+              "$ref": "#/$defs/PassiveNodeTuning"
+            },
+            "NODE_14": {
+              "$ref": "#/$defs/PassiveNodeTuning"
+            },
+            "NODE_15": {
+              "$ref": "#/$defs/PassiveNodeTuning"
+            },
+            "NODE_16": {
+              "$ref": "#/$defs/PassiveNodeTuning"
+            },
+            "NODE_17": {
+              "$ref": "#/$defs/PassiveNodeTuning"
+            },
+            "NODE_18": {
+              "$ref": "#/$defs/PassiveNodeTuning"
+            },
+            "NODE_19": {
+              "$ref": "#/$defs/PassiveNodeTuning"
+            },
+            "NODE_20": {
+              "$ref": "#/$defs/PassiveNodeTuning"
+            },
+            "NODE_21": {
+              "$ref": "#/$defs/PassiveNodeTuning"
+            },
+            "NODE_22": {
+              "$ref": "#/$defs/PassiveNodeTuning"
+            },
+            "NODE_23": {
+              "$ref": "#/$defs/PassiveNodeTuning"
+            },
+            "NODE_24": {
+              "$ref": "#/$defs/PassiveNodeTuning"
+            },
+            "NODE_25": {
+              "$ref": "#/$defs/PassiveNodeTuning"
+            },
+            "NODE_26": {
+              "$ref": "#/$defs/PassiveNodeTuning"
+            },
+            "NODE_27": {
+              "$ref": "#/$defs/PassiveNodeTuning"
+            },
+            "NODE_28": {
+              "$ref": "#/$defs/PassiveNodeTuning"
+            },
+            "NODE_29": {
+              "$ref": "#/$defs/PassiveNodeTuning"
+            },
+            "NODE_30": {
+              "$ref": "#/$defs/PassiveNodeTuning"
+            },
+            "NODE_31": {
+              "$ref": "#/$defs/PassiveNodeTuning"
+            },
+            "NODE_32": {
+              "$ref": "#/$defs/PassiveNodeTuning"
+            },
+            "NODE_33": {
+              "$ref": "#/$defs/PassiveNodeTuning"
+            },
+            "NODE_34": {
+              "$ref": "#/$defs/PassiveNodeTuning"
+            },
+            "NODE_35": {
+              "$ref": "#/$defs/PassiveNodeTuning"
+            },
+            "NODE_36": {
+              "$ref": "#/$defs/PassiveNodeTuning"
+            },
+            "NODE_37": {
+              "$ref": "#/$defs/PassiveNodeTuning"
+            },
+            "NODE_38": {
+              "$ref": "#/$defs/PassiveNodeTuning"
+            },
+            "NODE_39": {
+              "$ref": "#/$defs/PassiveNodeTuning"
+            },
+            "NODE_40": {
+              "$ref": "#/$defs/PassiveNodeTuning"
+            },
+            "NODE_41": {
+              "$ref": "#/$defs/PassiveNodeTuning"
+            },
+            "NODE_42": {
+              "$ref": "#/$defs/PassiveNodeTuning"
+            },
+            "NODE_43": {
+              "$ref": "#/$defs/PassiveNodeTuning"
+            },
+            "NODE_44": {
+              "$ref": "#/$defs/PassiveNodeTuning"
+            },
+            "NODE_45": {
+              "$ref": "#/$defs/PassiveNodeTuning"
+            },
+            "NODE_46": {
+              "$ref": "#/$defs/PassiveNodeTuning"
+            },
+            "NODE_47": {
+              "$ref": "#/$defs/PassiveNodeTuning"
+            },
+            "NODE_48": {
+              "$ref": "#/$defs/PassiveNodeTuning"
+            },
+            "NODE_49": {
+              "$ref": "#/$defs/PassiveNodeTuning"
+            },
+            "NODE_50": {
+              "$ref": "#/$defs/PassiveNodeTuning"
+            },
+            "NODE_51": {
+              "$ref": "#/$defs/PassiveNodeTuning"
+            },
+            "NODE_52": {
+              "$ref": "#/$defs/PassiveNodeTuning"
+            },
+            "NODE_53": {
+              "$ref": "#/$defs/PassiveNodeTuning"
+            },
+            "NODE_54": {
+              "$ref": "#/$defs/PassiveNodeTuning"
+            },
+            "NODE_55": {
+              "$ref": "#/$defs/PassiveNodeTuning"
+            },
+            "NODE_56": {
+              "$ref": "#/$defs/PassiveNodeTuning"
+            },
+            "NODE_57": {
+              "$ref": "#/$defs/PassiveNodeTuning"
+            },
+            "NODE_58": {
+              "$ref": "#/$defs/PassiveNodeTuning"
+            },
+            "NODE_59": {
+              "$ref": "#/$defs/PassiveNodeTuning"
+            }
+          },
+          "required": [
+            "NODE_0",
+            "NODE_1",
+            "NODE_2",
+            "NODE_3",
+            "NODE_4",
+            "NODE_5",
+            "NODE_6",
+            "NODE_7",
+            "NODE_8",
+            "NODE_9",
+            "NODE_10",
+            "NODE_11",
+            "NODE_12",
+            "NODE_13",
+            "NODE_14",
+            "NODE_15",
+            "NODE_16",
+            "NODE_17",
+            "NODE_18",
+            "NODE_19",
+            "NODE_20",
+            "NODE_21",
+            "NODE_22",
+            "NODE_23",
+            "NODE_24",
+            "NODE_25",
+            "NODE_26",
+            "NODE_27",
+            "NODE_28",
+            "NODE_29",
+            "NODE_30",
+            "NODE_31",
+            "NODE_32",
+            "NODE_33",
+            "NODE_34",
+            "NODE_35",
+            "NODE_36",
+            "NODE_37",
+            "NODE_38",
+            "NODE_39",
+            "NODE_40",
+            "NODE_41",
+            "NODE_42",
+            "NODE_43",
+            "NODE_44",
+            "NODE_45",
+            "NODE_46",
+            "NODE_47",
+            "NODE_48",
+            "NODE_49",
+            "NODE_50",
+            "NODE_51",
+            "NODE_52",
+            "NODE_53",
+            "NODE_54",
+            "NODE_55",
+            "NODE_56",
+            "NODE_57",
+            "NODE_58",
+            "NODE_59"
+          ],
+          "additionalProperties": false,
+          "x-index": [
+            "NODE_0",
+            "NODE_1",
+            "NODE_2",
+            "NODE_3",
+            "NODE_4",
+            "NODE_5",
+            "NODE_6",
+            "NODE_7",
+            "NODE_8",
+            "NODE_9",
+            "NODE_10",
+            "NODE_11",
+            "NODE_12",
+            "NODE_13",
+            "NODE_14",
+            "NODE_15",
+            "NODE_16",
+            "NODE_17",
+            "NODE_18",
+            "NODE_19",
+            "NODE_20",
+            "NODE_21",
+            "NODE_22",
+            "NODE_23",
+            "NODE_24",
+            "NODE_25",
+            "NODE_26",
+            "NODE_27",
+            "NODE_28",
+            "NODE_29",
+            "NODE_30",
+            "NODE_31",
+            "NODE_32",
+            "NODE_33",
+            "NODE_34",
+            "NODE_35",
+            "NODE_36",
+            "NODE_37",
+            "NODE_38",
+            "NODE_39",
+            "NODE_40",
+            "NODE_41",
+            "NODE_42",
+            "NODE_43",
+            "NODE_44",
+            "NODE_45",
+            "NODE_46",
+            "NODE_47",
+            "NODE_48",
+            "NODE_49",
+            "NODE_50",
+            "NODE_51",
+            "NODE_52",
+            "NODE_53",
+            "NODE_54",
+            "NODE_55",
+            "NODE_56",
+            "NODE_57",
+            "NODE_58",
+            "NODE_59"
+          ],
+          "x-source": "SkillGraph.kt"
+        },
+        "originalPrices": {
+          "type": "object",
+          "properties": {
+            "goldScale": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "description": "Multiplier for the full permanent node Gold quote."
+            },
+            "priceDivisor": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "description": "Divisor converting base coin price to Gold."
+            },
+            "ownershipStep": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 60,
+              "description": "Owned nodes per Gold surcharge increment."
+            },
+            "minimum": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "description": "Minimum quote before the Gold multiplier."
+            }
+          },
+          "required": [
+            "goldScale",
+            "priceDivisor",
+            "ownershipStep",
+            "minimum"
+          ],
+          "additionalProperties": false
+        },
+        "repeatGold": {
+          "type": "object",
+          "properties": {
+            "base": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000,
+              "description": "Base Gold per repeat rank."
+            },
+            "linear": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000,
+              "description": "Linear Gold increase per owned rank."
+            },
+            "quadraticDivisor": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000,
+              "description": "Squared rank divided by this amount."
+            }
+          },
+          "required": [
+            "base",
+            "linear",
+            "quadraticDivisor"
+          ],
+          "additionalProperties": false
+        },
+        "layerGems": {
+          "type": "object",
+          "properties": {
+            "base": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000,
+              "description": "Initial Gem gateway cost."
+            },
+            "linear": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000,
+              "description": "Gem increase per previously unlocked layer."
+            },
+            "quadraticDivisor": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000,
+              "description": "Squared gate count divided by this amount."
+            }
+          },
+          "required": [
+            "base",
+            "linear",
+            "quadraticDivisor"
+          ],
+          "additionalProperties": false
+        },
+        "accountBonuses": {
+          "type": "object",
+          "properties": {
+            "refreshCeilingBp": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2000,
+              "description": "Maximum Gem gate discount in basis points."
+            },
+            "fortuneCeilingBp": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 6000,
+              "description": "Maximum earned Gold bonus in basis points."
+            },
+            "tradeCeilingBp": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2000,
+              "description": "Maximum Gold price discount in basis points."
+            },
+            "halfRank": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "description": "Rank at half of each account bonus ceiling."
+            }
+          },
+          "required": [
+            "refreshCeilingBp",
+            "fortuneCeilingBp",
+            "tradeCeilingBp",
+            "halfRank"
+          ],
+          "additionalProperties": false
+        },
+        "research": {
+          "type": "object",
+          "properties": {
+            "universalGate": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000,
+              "description": "Universal gateway base price."
+            },
+            "familyGate": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000,
+              "description": "Shared family gateway base price."
+            },
+            "frameGate": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000,
+              "description": "Frame gateway base price."
+            },
+            "basePrice": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000,
+              "description": "Initial expansion branch price."
+            },
+            "priceStep": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100,
+              "description": "Linear price per depth."
+            },
+            "quadraticDivisor": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000,
+              "description": "Divisor on squared depth."
+            },
+            "priceCap": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000,
+              "description": "Maximum legacy node base price."
+            },
+            "halfCount": {
+              "type": "number",
+              "minimum": 0.1,
+              "maximum": 1000,
+              "description": "Ranks at half of the sector stat ceiling."
+            },
+            "familySignature": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "Shared family signature ceiling."
+            },
+            "frameSignature": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "Frame signature ceiling."
+            },
+            "universalEffect": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "Universal stat ceiling."
+            },
+            "familyEffect": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "Family stat ceiling."
+            },
+            "frameEffect": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "Frame stat ceiling."
+            },
+            "gatewayMultiplier": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20,
+              "description": "Legacy tank research Gem purchase multiplier, including gateway bundles."
+            }
+          },
+          "required": [
+            "universalGate",
+            "familyGate",
+            "frameGate",
+            "basePrice",
+            "priceStep",
+            "quadraticDivisor",
+            "priceCap",
+            "halfCount",
+            "familySignature",
+            "frameSignature",
+            "universalEffect",
+            "familyEffect",
+            "frameEffect",
+            "gatewayMultiplier"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "nodes",
+        "originalPrices",
+        "repeatGold",
+        "layerGems",
+        "accountBonuses",
+        "research"
+      ],
+      "additionalProperties": false
+    },
+    "shop": {
+      "type": "object",
+      "properties": {
+        "passivePrices": {
+          "type": "object",
+          "properties": {
+            "ownershipGrowth": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 1.15,
+              "description": "Price growth per owned temporary passive after grace.",
+              "x-kotlin": "Double"
+            },
+            "grace": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 60,
+              "description": "Number of owned passives before surcharge."
+            }
+          },
+          "required": [
+            "ownershipGrowth",
+            "grace"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "passivePrices"
+      ],
+      "additionalProperties": false
     }
   },
   "required": [
@@ -1304,7 +1897,9 @@
     "reserved",
     "global",
     "tanks",
-    "abilities"
+    "abilities",
+    "permanent",
+    "shop"
   ],
   "additionalProperties": false,
   "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1665,6 +2260,35 @@
         "third",
         "linearDivisor",
         "quadraticDivisor"
+      ],
+      "additionalProperties": false
+    },
+    "PassiveNodeTuning": {
+      "type": "object",
+      "properties": {
+        "amount": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 40,
+          "description": "Effect amount in stat-specific points, pips, or percent."
+        },
+        "minStage": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50,
+          "description": "Minimum cleared stage to buy this passive."
+        },
+        "basePrice": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000,
+          "description": "Coin price anchor before stage inflation; also feeds permanent Gold price."
+        }
+      },
+      "required": [
+        "amount",
+        "minStage",
+        "basePrice"
       ],
       "additionalProperties": false
     }

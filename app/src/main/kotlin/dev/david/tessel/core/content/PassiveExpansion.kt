@@ -1,5 +1,7 @@
 package dev.david.tessel.core.content
 
+import dev.david.tessel.core.balance.GameBalance as B
+
 import java.nio.ByteBuffer
 import kotlin.math.*
 
@@ -98,7 +100,7 @@ object PassiveExpansion{
         val parentHash=hash(if(path.isEmpty())id else id.dropLast(1))
         val kinds=if(sector==UNIVERSAL)ExpansionEffect.entries.size-1 else ExpansionEffect.entries.size
         val effect=ExpansionEffect.entries[(parentHash%kinds+(path.lastOrNull()?.let{it-'0'}?:0))%kinds]
-        val price=if(path.isEmpty())when{sector==UNIVERSAL->6;sector<FRAME_BASE->8;else->10} else (3+2*path.length+path.length*path.length/20).coerceAtMost(200)
+        val price=if(path.isEmpty())when{sector==UNIVERSAL->B.Permanent.Research.universalGate;sector<FRAME_BASE->B.Permanent.Research.familyGate;else->B.Permanent.Research.frameGate} else (B.Permanent.Research.basePrice+B.Permanent.Research.priceStep*path.length+path.length*path.length/B.Permanent.Research.quadraticDivisor).coerceAtMost(B.Permanent.Research.priceCap)
         return ExpansionNode(id,sector,path,effect,price,if(path.isEmpty())spec.title+" gateway" else title(effect,spec))
     }
     fun parent(n:ExpansionNode):String?=TankMastery.purchase(n.id)?.parent?:if(n.path.isNotEmpty())n.id.dropLast(1) else sectors[n.sector].parent?.let(::root)
@@ -128,9 +130,9 @@ object PassiveExpansion{
             .filter{it.id !in owned}.sortedWith(compareBy<ExpansionNode>{it.depth}.thenBy{it.id}).toList()
     }
     fun percent(count:Int,sector:Int,effect:ExpansionEffect=ExpansionEffect.POWER):Float{
-        val ceiling=if(effect==ExpansionEffect.SIGNATURE)when{sector==UNIVERSAL->0f;sector<FRAME_BASE->.02f;else->.16f} else when{sector==UNIVERSAL->.03f;sector<FRAME_BASE->.04f;else->.32f}
+        val ceiling=if(effect==ExpansionEffect.SIGNATURE)when{sector==UNIVERSAL->0f;sector<FRAME_BASE->B.Permanent.Research.familySignature;else->B.Permanent.Research.frameSignature} else when{sector==UNIVERSAL->B.Permanent.Research.universalEffect;sector<FRAME_BASE->B.Permanent.Research.familyEffect;else->B.Permanent.Research.frameEffect}
         val n=count.coerceIn(0,if(sector==UNIVERSAL)GeneralProgress.MAX_EFFECTIVE else MAX_COUNT).toFloat()
-        return ceiling*n/(n+24f)
+        return ceiling*n/(n+B.Permanent.Research.halfCount)
     }
 }
 

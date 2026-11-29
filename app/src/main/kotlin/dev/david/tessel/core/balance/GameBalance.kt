@@ -2,7 +2,7 @@
 package dev.david.tessel.core.balance
 
 object GameBalance {
-    const val CHECKSUM = "be745a52c6c6866bd860cb9ccee623a6f5dc96846328a1fb48e05d617bd6c55e"
+    const val CHECKSUM = "4b09627c9e5a9ef779660984bec748bf87d5e9069898b03fbbb9505fc985eb3f"
     class DifficultyTuning(
         val spawn: Float,
         val speed: Float,
@@ -56,6 +56,11 @@ object GameBalance {
         val third: Int,
         val linearDivisor: Int,
         val quadraticDivisor: Int,
+    )
+    class PassiveNodeTuning(
+        val amount: Int,
+        val minStage: Int,
+        val basePrice: Int,
     )
     const val schemaVersion: Int = 1
     object Global {
@@ -300,5 +305,126 @@ object GameBalance {
         const val counterRank: Int = 3
         const val focusPrice: Int = 4
         const val guardPrice: Int = 5
+    }
+    object Permanent {
+        object Nodes {
+            val NODE_0 = PassiveNodeTuning(1, 3, 48)
+            val NODE_1 = PassiveNodeTuning(1, 7, 58)
+            val NODE_2 = PassiveNodeTuning(5, 7, 58)
+            val NODE_3 = PassiveNodeTuning(1, 13, 75)
+            val NODE_4 = PassiveNodeTuning(5, 13, 75)
+            val NODE_5 = PassiveNodeTuning(5, 13, 75)
+            val NODE_6 = PassiveNodeTuning(5, 23, 95)
+            val NODE_7 = PassiveNodeTuning(5, 23, 95)
+            val NODE_8 = PassiveNodeTuning(10, 35, 125)
+            val NODE_9 = PassiveNodeTuning(2, 3, 48)
+            val NODE_10 = PassiveNodeTuning(2, 7, 58)
+            val NODE_11 = PassiveNodeTuning(5, 7, 58)
+            val NODE_12 = PassiveNodeTuning(2, 13, 75)
+            val NODE_13 = PassiveNodeTuning(1, 13, 75)
+            val NODE_14 = PassiveNodeTuning(5, 13, 75)
+            val NODE_15 = PassiveNodeTuning(1, 23, 95)
+            val NODE_16 = PassiveNodeTuning(5, 23, 95)
+            val NODE_17 = PassiveNodeTuning(2, 35, 125)
+            val NODE_18 = PassiveNodeTuning(5, 3, 48)
+            val NODE_19 = PassiveNodeTuning(5, 7, 58)
+            val NODE_20 = PassiveNodeTuning(5, 7, 58)
+            val NODE_21 = PassiveNodeTuning(5, 13, 75)
+            val NODE_22 = PassiveNodeTuning(5, 13, 75)
+            val NODE_23 = PassiveNodeTuning(3, 13, 75)
+            val NODE_24 = PassiveNodeTuning(5, 23, 95)
+            val NODE_25 = PassiveNodeTuning(2, 23, 95)
+            val NODE_26 = PassiveNodeTuning(10, 35, 125)
+            val NODE_27 = PassiveNodeTuning(1, 3, 48)
+            val NODE_28 = PassiveNodeTuning(1, 7, 58)
+            val NODE_29 = PassiveNodeTuning(3, 7, 58)
+            val NODE_30 = PassiveNodeTuning(1, 13, 75)
+            val NODE_31 = PassiveNodeTuning(1, 13, 75)
+            val NODE_32 = PassiveNodeTuning(1, 13, 75)
+            val NODE_33 = PassiveNodeTuning(5, 23, 95)
+            val NODE_34 = PassiveNodeTuning(1, 23, 95)
+            val NODE_35 = PassiveNodeTuning(2, 35, 125)
+            val NODE_36 = PassiveNodeTuning(2, 3, 48)
+            val NODE_37 = PassiveNodeTuning(5, 7, 58)
+            val NODE_38 = PassiveNodeTuning(2, 7, 58)
+            val NODE_39 = PassiveNodeTuning(2, 13, 75)
+            val NODE_40 = PassiveNodeTuning(8, 13, 75)
+            val NODE_41 = PassiveNodeTuning(2, 13, 75)
+            val NODE_42 = PassiveNodeTuning(3, 23, 95)
+            val NODE_43 = PassiveNodeTuning(10, 23, 95)
+            val NODE_44 = PassiveNodeTuning(4, 35, 125)
+            val NODE_45 = PassiveNodeTuning(2, 3, 48)
+            val NODE_46 = PassiveNodeTuning(2, 7, 58)
+            val NODE_47 = PassiveNodeTuning(3, 7, 58)
+            val NODE_48 = PassiveNodeTuning(3, 13, 75)
+            val NODE_49 = PassiveNodeTuning(4, 13, 75)
+            val NODE_50 = PassiveNodeTuning(3, 13, 75)
+            val NODE_51 = PassiveNodeTuning(4, 23, 95)
+            val NODE_52 = PassiveNodeTuning(4, 23, 95)
+            val NODE_53 = PassiveNodeTuning(5, 35, 125)
+            val NODE_54 = PassiveNodeTuning(5, 17, 85)
+            val NODE_55 = PassiveNodeTuning(1, 17, 85)
+            val NODE_56 = PassiveNodeTuning(5, 17, 85)
+            val NODE_57 = PassiveNodeTuning(1, 17, 85)
+            val NODE_58 = PassiveNodeTuning(2, 17, 85)
+            val NODE_59 = PassiveNodeTuning(2, 17, 85)
+            private val rows = arrayOf(
+                NODE_0, NODE_1, NODE_2, NODE_3, NODE_4, NODE_5,
+                NODE_6, NODE_7, NODE_8, NODE_9, NODE_10, NODE_11,
+                NODE_12, NODE_13, NODE_14, NODE_15, NODE_16, NODE_17,
+                NODE_18, NODE_19, NODE_20, NODE_21, NODE_22, NODE_23,
+                NODE_24, NODE_25, NODE_26, NODE_27, NODE_28, NODE_29,
+                NODE_30, NODE_31, NODE_32, NODE_33, NODE_34, NODE_35,
+                NODE_36, NODE_37, NODE_38, NODE_39, NODE_40, NODE_41,
+                NODE_42, NODE_43, NODE_44, NODE_45, NODE_46, NODE_47,
+                NODE_48, NODE_49, NODE_50, NODE_51, NODE_52, NODE_53,
+                NODE_54, NODE_55, NODE_56, NODE_57, NODE_58, NODE_59,
+            )
+            operator fun get(id: Int) = rows[id]
+        }
+        object OriginalPrices {
+            const val goldScale: Int = 3
+            const val priceDivisor: Int = 6
+            const val ownershipStep: Int = 4
+            const val minimum: Int = 8
+        }
+        object RepeatGold {
+            const val base: Int = 120
+            const val linear: Int = 20
+            const val quadraticDivisor: Int = 8
+        }
+        object LayerGems {
+            const val base: Int = 6
+            const val linear: Int = 4
+            const val quadraticDivisor: Int = 3
+        }
+        object AccountBonuses {
+            const val refreshCeilingBp: Int = 1500
+            const val fortuneCeilingBp: Int = 2000
+            const val tradeCeilingBp: Int = 1500
+            const val halfRank: Int = 24
+        }
+        object Research {
+            const val universalGate: Int = 6
+            const val familyGate: Int = 8
+            const val frameGate: Int = 10
+            const val basePrice: Int = 3
+            const val priceStep: Int = 2
+            const val quadraticDivisor: Int = 20
+            const val priceCap: Int = 200
+            const val halfCount: Float = 24.0f
+            const val familySignature: Float = 0.02f
+            const val frameSignature: Float = 0.16f
+            const val universalEffect: Float = 0.03f
+            const val familyEffect: Float = 0.04f
+            const val frameEffect: Float = 0.32f
+            const val gatewayMultiplier: Int = 2
+        }
+    }
+    object Shop {
+        object PassivePrices {
+            const val ownershipGrowth: Double = 1.055
+            const val grace: Int = 6
+        }
     }
 }

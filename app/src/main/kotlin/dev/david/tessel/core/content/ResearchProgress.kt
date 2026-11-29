@@ -1,12 +1,14 @@
 package dev.david.tessel.core.content
 
+import dev.david.tessel.core.balance.GameBalance as B
+
 /** Account currency is separate from coins and garage credits. Only completed
  * scored runs award it; the same stable skill IDs seed a fresh campaign. */
 object ResearchProgress {
     fun cleared(stage:Int,won:Boolean)=if(won)50 else (stage-1).coerceIn(0,49)
     fun reward(stage:Int,bosses:Int,won:Boolean,left:Boolean=false):Int =
         if(left)0 else (cleared(stage,won)*2+bosses.coerceIn(0,10)*5+if(won)25 else 0)
-    fun price(mask:Long,id:Int):Int = 3*((SkillGraph.nodes[id].price+5)/6 + SkillGraph.count(mask)/4).coerceAtLeast(8)
+    fun price(mask:Long,id:Int):Int = B.Permanent.OriginalPrices.goldScale*((SkillGraph.nodes[id].price+B.Permanent.OriginalPrices.priceDivisor-1)/B.Permanent.OriginalPrices.priceDivisor + SkillGraph.count(mask)/B.Permanent.OriginalPrices.ownershipStep).coerceAtLeast(B.Permanent.OriginalPrices.minimum)
     fun edgeReached(mask:Long)=SkillSector.entries.any{SkillGraph.owns(mask,it.ordinal*9+8)}
     /** Permanent bonuses are deliberately smaller; temporary purchases retain their full value. */
     fun fillPermanent(mask:Long,out:IntArray){

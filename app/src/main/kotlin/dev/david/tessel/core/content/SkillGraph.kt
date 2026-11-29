@@ -1,5 +1,7 @@
 package dev.david.tessel.core.content
 
+import dev.david.tessel.core.balance.GameBalance as B
+
 import kotlin.math.*
 
 /** Stable node IDs. The center is a free navigation hub, not a purchased node.
@@ -55,21 +57,19 @@ object SkillGraph {
     const val MASK=(1L shl COUNT)-1L
     const val WIDTH=2080f
     const val HEIGHT=1200f
-    private data class Spec(val name:String,val effect:SkillBonus,val amount:Int)
-    private fun s(name:String,effect:SkillBonus,amount:Int)=Spec(name,effect,amount)
+    private data class Spec(val name:String,val effect:SkillBonus)
+    private fun s(name:String,effect:SkillBonus)=Spec(name,effect)
     private val sectors=listOf(
-        listOf(s("Quick Refresh",SkillBonus.FREE_REFRESH,1),s("Double Refresh",SkillBonus.FREE_REFRESH,1),s("Efficient Cycle",SkillBonus.REROLL_DISCOUNT,5),s("Triple Refresh",SkillBonus.FREE_REFRESH,1),s("Fast Refit",SkillBonus.REROLL_DISCOUNT,5),s("Shop Circuit",SkillBonus.REROLL_DISCOUNT,5),s("Lean Rotation",SkillBonus.REROLL_DISCOUNT,5),s("Recycling",SkillBonus.REROLL_DISCOUNT,5),s("Perfect Cycle",SkillBonus.REROLL_DISCOUNT,10)),
-        listOf(s("Lucky Find",SkillBonus.LUCK,2),s("Fortune Hunter",SkillBonus.LUCK,2),s("Treasure Magnet",SkillBonus.PICKUP,5),s("Golden Chance",SkillBonus.LUCK,2),s("Rare Signal",SkillBonus.LUCK,1),s("Salvage Field",SkillBonus.PICKUP,5),s("Fate Shift",SkillBonus.LUCK,1),s("Prospector",SkillBonus.PICKUP,5),s("Jackpot",SkillBonus.LUCK,2)),
-        listOf(s("Haggling",SkillBonus.CARD_DISCOUNT,5),s("Wholesale",SkillBonus.CARD_DISCOUNT,5),s("Medical Deal",SkillBonus.HEAL_DISCOUNT,5),s("Master Trader",SkillBonus.CARD_DISCOUNT,5),s("Supply Cache",SkillBonus.HEAL_DISCOUNT,5),s("Market Access",SkillBonus.CARD_DISCOUNT,3),s("Field Contract",SkillBonus.HEAL_DISCOUNT,5),s("Bulk Purchase",SkillBonus.CARD_DISCOUNT,2),s("Quartermaster",SkillBonus.HEAL_DISCOUNT,10)),
-        listOf(s("Field Medic",SkillBonus.HEAL_POWER,1),s("Reinforced Hull",SkillBonus.HEALTH,1),s("First Aid",SkillBonus.HEAL_DISCOUNT,3),s("Alloy Plating",SkillBonus.HEALTH,1),s("Repair Kit",SkillBonus.HEAL_POWER,1),s("Composite Hull",SkillBonus.HEALTH,1),s("Trauma Care",SkillBonus.HEAL_DISCOUNT,5),s("Heavy Plating",SkillBonus.HEALTH,1),s("Titan Core",SkillBonus.HEALTH,2)),
-        listOf(s("Thrusters",SkillBonus.SPEED,2),s("Tractor Beam",SkillBonus.PICKUP,5),s("Agility",SkillBonus.SPEED,2),s("Vector Drive",SkillBonus.SPEED,2),s("Attractor",SkillBonus.PICKUP,8),s("Quick Turn",SkillBonus.SPEED,2),s("Afterburner",SkillBonus.SPEED,3),s("Salvage Sweep",SkillBonus.PICKUP,10),s("Hyperdrive",SkillBonus.SPEED,4)),
-        listOf(s("Power Cell",SkillBonus.DAMAGE,2),s("Pulse Control",SkillBonus.FIRE_RATE,2),s("Impact Core",SkillBonus.DAMAGE,3),s("Overdrive",SkillBonus.FIRE_RATE,3),s("Targeting Array",SkillBonus.RANGE,4),s("High Energy",SkillBonus.DAMAGE,3),s("Rapid Reactor",SkillBonus.FIRE_RATE,4),s("Amplifier",SkillBonus.DAMAGE,4),s("Apex Reactor",SkillBonus.DAMAGE,5))
+        listOf(s("Quick Refresh",SkillBonus.FREE_REFRESH),s("Double Refresh",SkillBonus.FREE_REFRESH),s("Efficient Cycle",SkillBonus.REROLL_DISCOUNT),s("Triple Refresh",SkillBonus.FREE_REFRESH),s("Fast Refit",SkillBonus.REROLL_DISCOUNT),s("Shop Circuit",SkillBonus.REROLL_DISCOUNT),s("Lean Rotation",SkillBonus.REROLL_DISCOUNT),s("Recycling",SkillBonus.REROLL_DISCOUNT),s("Perfect Cycle",SkillBonus.REROLL_DISCOUNT)),
+        listOf(s("Lucky Find",SkillBonus.LUCK),s("Fortune Hunter",SkillBonus.LUCK),s("Treasure Magnet",SkillBonus.PICKUP),s("Golden Chance",SkillBonus.LUCK),s("Rare Signal",SkillBonus.LUCK),s("Salvage Field",SkillBonus.PICKUP),s("Fate Shift",SkillBonus.LUCK),s("Prospector",SkillBonus.PICKUP),s("Jackpot",SkillBonus.LUCK)),
+        listOf(s("Haggling",SkillBonus.CARD_DISCOUNT),s("Wholesale",SkillBonus.CARD_DISCOUNT),s("Medical Deal",SkillBonus.HEAL_DISCOUNT),s("Master Trader",SkillBonus.CARD_DISCOUNT),s("Supply Cache",SkillBonus.HEAL_DISCOUNT),s("Market Access",SkillBonus.CARD_DISCOUNT),s("Field Contract",SkillBonus.HEAL_DISCOUNT),s("Bulk Purchase",SkillBonus.CARD_DISCOUNT),s("Quartermaster",SkillBonus.HEAL_DISCOUNT)),
+        listOf(s("Field Medic",SkillBonus.HEAL_POWER),s("Reinforced Hull",SkillBonus.HEALTH),s("First Aid",SkillBonus.HEAL_DISCOUNT),s("Alloy Plating",SkillBonus.HEALTH),s("Repair Kit",SkillBonus.HEAL_POWER),s("Composite Hull",SkillBonus.HEALTH),s("Trauma Care",SkillBonus.HEAL_DISCOUNT),s("Heavy Plating",SkillBonus.HEALTH),s("Titan Core",SkillBonus.HEALTH)),
+        listOf(s("Thrusters",SkillBonus.SPEED),s("Tractor Beam",SkillBonus.PICKUP),s("Agility",SkillBonus.SPEED),s("Vector Drive",SkillBonus.SPEED),s("Attractor",SkillBonus.PICKUP),s("Quick Turn",SkillBonus.SPEED),s("Afterburner",SkillBonus.SPEED),s("Salvage Sweep",SkillBonus.PICKUP),s("Hyperdrive",SkillBonus.SPEED)),
+        listOf(s("Power Cell",SkillBonus.DAMAGE),s("Pulse Control",SkillBonus.FIRE_RATE),s("Impact Core",SkillBonus.DAMAGE),s("Overdrive",SkillBonus.FIRE_RATE),s("Targeting Array",SkillBonus.RANGE),s("High Energy",SkillBonus.DAMAGE),s("Rapid Reactor",SkillBonus.FIRE_RATE),s("Amplifier",SkillBonus.DAMAGE),s("Apex Reactor",SkillBonus.DAMAGE))
     )
-    private val bridges=listOf(s("Scavenger",SkillBonus.PICKUP,5),s("Rare Market",SkillBonus.LUCK,1),s("Field Supplies",SkillBonus.HEAL_DISCOUNT,5),s("Light Armor",SkillBonus.HEALTH,1),s("Kinetic Drive",SkillBonus.SPEED,2),s("Rapid Refit",SkillBonus.FIRE_RATE,2))
+    private val bridges=listOf(s("Scavenger",SkillBonus.PICKUP),s("Rare Market",SkillBonus.LUCK),s("Field Supplies",SkillBonus.HEAL_DISCOUNT),s("Light Armor",SkillBonus.HEALTH),s("Kinetic Drive",SkillBonus.SPEED),s("Rapid Refit",SkillBonus.FIRE_RATE))
     private val radii=floatArrayOf(180f,310f,310f,450f,450f,450f,610f,610f,780f)
     private val angleOffset=floatArrayOf(0f,-13f,13f,-18f,0f,18f,-13f,13f,0f)
-    private val stages=intArrayOf(3,7,7,13,13,13,23,23,35)
-    private val bases=intArrayOf(48,58,58,75,75,75,95,95,125)
     private fun position(radius:Float,angle:Float):Pair<Float,Float>{
         val a=angle*PI.toFloat()/180f
         return radius*cos(a)*1.25f to radius*sin(a)*.67f
@@ -80,14 +80,16 @@ object SkillGraph {
             val k=sector.ordinal
             for(i in 0..8){
                 val spec=sectors[k][i]
+                val tuning = B.Permanent.Nodes[k*9+i]
                 val (x,y)=position(radii[i],-150f+k*60f+angleOffset[i])
-                add(SkillNode(k*9+i,spec.name,sector,spec.effect,spec.amount,stages[i],price(bases[i],stages[i]),x,y))
+                add(SkillNode(k*9+i,spec.name,sector,spec.effect,tuning.amount,tuning.minStage,price(tuning.basePrice,tuning.minStage),x,y))
             }
         }
         for(k in 0..5){
             val spec=bridges[k]
+            val tuning = B.Permanent.Nodes[54+k]
             val (x,y)=position(470f,-120f+k*60f)
-            add(SkillNode(54+k,spec.name,SkillSector.entries[k],spec.effect,spec.amount,17,price(85,17),x,y,true))
+            add(SkillNode(54+k,spec.name,SkillSector.entries[k],spec.effect,tuning.amount,tuning.minStage,price(tuning.basePrice,tuning.minStage),x,y,true))
         }
     }
     val edges:List<SkillEdge> = buildList {
@@ -115,7 +117,7 @@ object SkillGraph {
         val n=nodes.getOrNull(id)?:return false
         return !owns(mask,id) && stage>=n.minStage && connected(mask,id)
     }
-    private val ownershipMultipliers=DoubleArray(COUNT+1){1.055.pow((it-6).coerceAtLeast(0))}
+    private val ownershipMultipliers=DoubleArray(COUNT+1){B.Shop.PassivePrices.ownershipGrowth.pow((it-B.Shop.PassivePrices.grace).coerceAtLeast(0))}
     fun price(mask:Long,id:Int):Int=(nodes[id].price*ownershipMultipliers[count(mask)]).roundToInt()
     fun canBuy(mask:Long,id:Int,stage:Int,coins:Int)=eligible(mask,id,stage) && coins>=price(mask,id)
     fun neighbors(id:Int):List<SkillNode> = if(id in 0 until COUNT)nodes.filter{adjacency[id] and bit(it.id)!=0L}else emptyList()

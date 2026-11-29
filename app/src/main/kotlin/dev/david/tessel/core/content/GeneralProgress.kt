@@ -1,5 +1,7 @@
 package dev.david.tessel.core.content
 
+import dev.david.tessel.core.balance.GameBalance as B
+
 /** Append-only track ordinals. The first four counters are exactly the v5
  * ledger lanes; the three new account-economy lanes do not enter Wire 36.
  * All six core sectors have their own major terminal Gem gate. */
@@ -24,18 +26,18 @@ object GeneralProgress{
     fun valid(rank:Int,gates:Int)=rank in 0..MAX_RANK&&gates in (layer(rank)+if(rank%PER_LAYER==0)0 else 1)..(layer(rank)+if(rank<MAX_RANK)1 else 0)
     fun goldPrice(rank:Int):Int{
         val n=rank.toLong().coerceIn(0,MAX_RANK.toLong())
-        return (120+20*n+n*n/8).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+        return (B.Permanent.RepeatGold.base+B.Permanent.RepeatGold.linear*n+n*n/B.Permanent.RepeatGold.quadraticDivisor).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
     }
     fun gemPrice(gates:Int):Int{
         val n=gates.toLong().coerceIn(0,MAX_RANK.toLong()/PER_LAYER+1)
-        return (6+4*n+n*n/3).coerceAtMost(PassiveExpansion.MAX_GEMS.toLong()).toInt()
+        return (B.Permanent.LayerGems.base+B.Permanent.LayerGems.linear*n+n*n/B.Permanent.LayerGems.quadraticDivisor).coerceAtMost(PassiveExpansion.MAX_GEMS.toLong()).toInt()
     }
     /** Provisional basis-point account bonuses: diminishing returns, small
      * independent ceilings. Exact account prices are calculated by Ledger. */
     fun accountBonusBp(track:GeneralTrack,rank:Int):Int{
-        val cap=when(track){GeneralTrack.REFRESH->1500;GeneralTrack.FORTUNE->2000;GeneralTrack.TRADE->1500;else->0}
+        val cap=when(track){GeneralTrack.REFRESH->B.Permanent.AccountBonuses.refreshCeilingBp;GeneralTrack.FORTUNE->B.Permanent.AccountBonuses.fortuneCeilingBp;GeneralTrack.TRADE->B.Permanent.AccountBonuses.tradeCeilingBp;else->0}
         val n=rank.coerceIn(0,MAX_EFFECTIVE)
-        return cap*n/(n+24)
+        return cap*n/(n+B.Permanent.AccountBonuses.halfRank)
     }
     fun discount(price:Int,bp:Int)=((price.toLong()*(10000-bp.coerceIn(0,2000))+9999)/10000).coerceIn(1,Int.MAX_VALUE.toLong()).toInt()
     fun goldPrice(rank:Int,tradeRank:Int)=discount(goldPrice(rank),accountBonusBp(GeneralTrack.TRADE,tradeRank))
