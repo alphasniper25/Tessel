@@ -1,0 +1,138 @@
+{
+  "schemaVersion": 1,
+  "reserved": {
+    "cosmeticRotation": {
+      "active": false
+    },
+    "repeatableAchievements": {
+      "active": false
+    },
+    "dailyTasks": {
+      "active": false
+    },
+    "achievementRewardScaling": {
+      "active": false
+    }
+  },
+  "global": {
+    "base": {
+      "playerSpeed": 195.0,
+      "playerHp": 10,
+      "invulnSeconds": 0.85,
+      "fireRate": 3.2,
+      "bulletSpeed": 700.0,
+      "bulletRange": 600.0,
+      "bulletRadius": 4.0,
+      "bulletDamage": 1.65,
+      "multishotSpread": 0.12,
+      "knockback": 140.0,
+      "hitShove": 320.0,
+      "hitShoveRadius": 110.0,
+      "magnetRadius": 90.0,
+      "downedSpeed": 0.4,
+      "reviveReach": 56.0,
+      "reviveSeconds": 2.5,
+      "stageSeconds": 25,
+      "clearSeconds": 3,
+      "enemySpeedStart": 0.72,
+      "enemySpeedPerStage": 0.06,
+      "enemySpeedMax": 1.2,
+      "enemySpeedInStage": 0.08,
+      "enemyHpPerStage": 0.18,
+      "enemyHpFromStage": 4,
+      "hostileRadius": 5.5,
+      "hostileSeconds": 7.0,
+      "hostileSpeedPerStage": 0.02,
+      "hostileSpeedMax": 1.4,
+      "attackRatePerStage": 0.03,
+      "attackRateMax": 1.6,
+      "tellSeconds": 0.45,
+      "dashWindup": 0.7,
+      "dashSpeed": 560.0,
+      "dashSeconds": 0.6,
+      "dashRecover": 0.9,
+      "crowdPerPlayer": 0.5,
+      "hpPerPlayer": 0.08,
+      "bossHpPerPlayer": 0.65,
+      "softCap": 250,
+      "softCapPerPlayer": 18,
+      "bossStageSpawns": 0.35,
+      "bossHpPerRound": 1.5
+    },
+    "spawning": {
+      "headStart": 2.5,
+      "firstAt": 1.0,
+      "safeDistance": 380.0,
+      "pipsFrom": 9.0,
+      "debutBoost": 1.8
+    },
+    "combat": {
+      "coinDrag": 0.9,
+      "magnetAccel": 1800.0,
+      "magnetTopSpeed": 900.0,
+      "bossDelayTicks": 90,
+      "shieldedDamage": 0.3,
+      "shockwaveDamage": 4.0,
+      "graze": 0.75
+    },
+    "campaign": {
+      "twinStage": 30,
+      "twinHpShare": 0.6,
+      "twinFireShare": 0.65
+    },
+    "difficulties": {
+      "EASY": {
+        "spawn": 0.6,
+        "speed": 0.75,
+        "toughness": 0.55,
+        "bossToughness": 0.45,
+        "shotSpeed": 0.75,
+        "attackRate": 0.6,
+        "bonusHp": 4,
+        "coinValue": 1.1,
+        "score": 0.6
+      },
+      "NORMAL": {
+        "spawn": 0.78,
+        "speed": 0.87,
+        "toughness": 0.8,
+        "bossToughness": 0.59,
+        "shotSpeed": 0.9,
+        "attackRate": 0.85,
+        "bonusHp": 2,
+        "coinValue": 1.02,
+        "score": 1.0
+      },
+      "HARD": {
+        "spawn": 1.2,
+        "speed": 1.06,
+        "toughness": 1.15,
+        "bossToughness": 1.15,
+        "shotSpeed": 1.05,
+        "attackRate": 1.1,
+        "bonusHp": 0,
+        "coinValue": 1.0,
+        "score": 1.5
+      },
+      "IMPOSSIBLE": {
+        "spawn": 1.6,
+        "speed": 1.2,
+        "toughness": 1.5,
+        "bossToughness": 1.6,
+        "shotSpeed": 1.2,
+        "attackRate": 1.35,
+        "bonusHp": -2,
+        "coinValue": 0.97,
+        "score": 2.2
+      }
+    },
+    "spawnCurve": {
+      "base": 0.9,
+      "perStage": 0.45,
+      "latePerStage": 0.14,
+      "lateStart": 10,
+      "waveStart": 0.8,
+      "waveGain": 0.4
+    }
+  }
+}

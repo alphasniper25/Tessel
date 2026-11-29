@@ -1,22 +1,24 @@
 package dev.david.tessel.core.sim
 
+import dev.david.tessel.core.balance.GameBalance as B
+
 import dev.david.tessel.core.content.Balance
 import dev.david.tessel.core.content.CoreRules
 import dev.david.tessel.core.content.Difficulty
 import dev.david.tessel.core.content.Bestiary
 import dev.david.tessel.core.rng.Rng
 
-private const val HEAD_START = 2.5f
-private const val FIRST_AT = 1f
-private const val SAFE_DISTANCE = 380f
+private const val HEAD_START = B.Global.Spawning.headStart
+private const val FIRST_AT = B.Global.Spawning.firstAt
+private const val SAFE_DISTANCE = B.Global.Spawning.safeDistance
 private const val EDGE_PAD = 8f
 private const val PERIMETER = 2 * (ARENA_W + ARENA_H)
 
 /** Pips join partway through the first stage. */
-private const val PIPS_FROM = 9f
+private const val PIPS_FROM = B.Global.Spawning.pipsFrom
 
 /** In the stage a new kind first turns up, it turns up a lot, so it gets noticed. */
-private const val DEBUT_BOOST = 1.8f
+private const val DEBUT_BOOST = B.Global.Spawning.debutBoost
 
 /**
  * Decides what walks in and when. It earns a threat budget every tick, picks
@@ -71,7 +73,7 @@ class Director {
     }
 
     /** Threat per second; one Dot costs one. */
-    fun ratePerSecond(stage: Int, progress: Float) = (0.9f + 0.45f * (stage - 1) + 0.14f * maxOf(0,stage-10)) * (0.8f + 0.4f * progress)
+    fun ratePerSecond(stage: Int, progress: Float) = (B.Global.SpawnCurve.base + B.Global.SpawnCurve.perStage * (stage - 1) + B.Global.SpawnCurve.latePerStage * maxOf(0,stage-B.Global.SpawnCurve.lateStart)) * (B.Global.SpawnCurve.waveStart + B.Global.SpawnCurve.waveGain * progress)
 
     /** How likely [type] is to be picked at [seconds] into [stage]; 0 when it is not on offer yet. */
     fun weight(type: Int, stage: Int, seconds: Float): Float {

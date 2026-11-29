@@ -101,3 +101,13 @@ tasks.register<Copy>("distApk") {
     into(rootProject.layout.projectDirectory.dir("dist"))
     rename { "tesselv${android.defaultConfig.versionName}.apk" }
 }
+
+// The checked-in output also supports standalone kotlinc. Android builds refresh it before compilation.
+val generateBalance by tasks.registering(Exec::class) {
+    workingDir(rootProject.projectDir)
+    val generator = rootProject.file("tools/balance/generate.py")
+    inputs.files(generator, rootProject.file("tools/balance/schema.json"), file("src/main/assets/balance/tessel_balance.json"))
+    outputs.file(file("src/main/kotlin/dev/david/tessel/core/balance/GameBalance.kt"))
+    commandLine(providers.environmentVariable("PYTHON").getOrElse(if (System.getProperty("os.name").startsWith("Windows")) "python" else "python3"), generator)
+}
+tasks.named("preBuild") { dependsOn(generateBalance) }

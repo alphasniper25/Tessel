@@ -1,5 +1,7 @@
 package dev.david.tessel.core.content
 
+import dev.david.tessel.core.balance.GameBalance as B
+
 /**
  * Chosen before a run. Each setting scales how many enemies come, how fast
  * they move, how much they take, how hard bosses are, how fast and how often
@@ -25,22 +27,22 @@ enum class Difficulty(
 ) {
     EASY(
         "Easy", "Slower, softer enemies and more starting health.",
-        spawn = 0.6f, speed = 0.75f, toughness = 0.55f, bossToughness = 0.45f,
-        shotSpeed = 0.75f, attackRate = 0.6f, bonusHp = 4, coinValue = 1.10f, score = 0.6f,
+        spawn = B.Global.Difficulties.EASY.spawn, speed = B.Global.Difficulties.EASY.speed, toughness = B.Global.Difficulties.EASY.toughness, bossToughness = B.Global.Difficulties.EASY.bossToughness,
+        shotSpeed = B.Global.Difficulties.EASY.shotSpeed, attackRate = B.Global.Difficulties.EASY.attackRate, bonusHp = B.Global.Difficulties.EASY.bonusHp, coinValue = B.Global.Difficulties.EASY.coinValue, score = B.Global.Difficulties.EASY.score,
     ),
     NORMAL(
         "Normal", "A fair fight.",
-        spawn = 0.78f, speed = 0.87f, toughness = 0.80f, bossToughness = 0.59f,
-        shotSpeed = 0.9f, attackRate = 0.85f, bonusHp = 2, coinValue = 1.02f, score = 1f,
+        spawn = B.Global.Difficulties.NORMAL.spawn, speed = B.Global.Difficulties.NORMAL.speed, toughness = B.Global.Difficulties.NORMAL.toughness, bossToughness = B.Global.Difficulties.NORMAL.bossToughness,
+        shotSpeed = B.Global.Difficulties.NORMAL.shotSpeed, attackRate = B.Global.Difficulties.NORMAL.attackRate, bonusHp = B.Global.Difficulties.NORMAL.bonusHp, coinValue = B.Global.Difficulties.NORMAL.coinValue, score = B.Global.Difficulties.NORMAL.score,
     ),
     HARD(
         "Hard", "More enemies, faster and tougher. Less health.",
-        spawn = 1.2f, speed = 1.06f, toughness = 1.15f, bossToughness = 1.15f,
-        shotSpeed = 1.05f, attackRate = 1.1f, bonusHp = 0, coinValue = 1.0f, score = 1.5f,
+        spawn = B.Global.Difficulties.HARD.spawn, speed = B.Global.Difficulties.HARD.speed, toughness = B.Global.Difficulties.HARD.toughness, bossToughness = B.Global.Difficulties.HARD.bossToughness,
+        shotSpeed = B.Global.Difficulties.HARD.shotSpeed, attackRate = B.Global.Difficulties.HARD.attackRate, bonusHp = B.Global.Difficulties.HARD.bonusHp, coinValue = B.Global.Difficulties.HARD.coinValue, score = B.Global.Difficulties.HARD.score,
     ),
     IMPOSSIBLE(
         "Impossible", "Everything at once. Eight health. Good luck.",
-        spawn = 1.6f, speed = 1.2f, toughness = 1.5f, bossToughness = 1.6f,
-        shotSpeed = 1.2f, attackRate = 1.35f, bonusHp = -2, coinValue = 0.97f, score = 2.2f,
+        spawn = B.Global.Difficulties.IMPOSSIBLE.spawn, speed = B.Global.Difficulties.IMPOSSIBLE.speed, toughness = B.Global.Difficulties.IMPOSSIBLE.toughness, bossToughness = B.Global.Difficulties.IMPOSSIBLE.bossToughness,
+        shotSpeed = B.Global.Difficulties.IMPOSSIBLE.shotSpeed, attackRate = B.Global.Difficulties.IMPOSSIBLE.attackRate, bonusHp = B.Global.Difficulties.IMPOSSIBLE.bonusHp, coinValue = B.Global.Difficulties.IMPOSSIBLE.coinValue, score = B.Global.Difficulties.IMPOSSIBLE.score,
     ),
 }

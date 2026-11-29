@@ -1,5 +1,7 @@
 package dev.david.tessel.core.sim
 
+import dev.david.tessel.core.balance.GameBalance as B
+
 import dev.david.tessel.core.content.TankEvolution
 import dev.david.tessel.core.content.SkillGraph
 import dev.david.tessel.core.content.Balance
@@ -54,24 +56,24 @@ private const val BULLET_MARGIN = 24f
 
 /** A bullet checks for hits at least this often along its path, so fast shots cannot skip a small enemy. */
 private const val SUBSTEP = 8f
-private const val COIN_DRAG = 0.9f
-private const val MAGNET_ACCEL = 1800f
-private const val MAGNET_TOP_SPEED = 900f
+private const val COIN_DRAG = B.Global.Combat.coinDrag
+private const val MAGNET_ACCEL = B.Global.Combat.magnetAccel
+private const val MAGNET_TOP_SPEED = B.Global.Combat.magnetTopSpeed
 private const val TWO_PI = (2 * PI).toFloat()
 
 
 /** The boss walks in this long after a boss stage begins. */
-private const val BOSS_DELAY_TICKS = 90
+private const val BOSS_DELAY_TICKS = B.Global.Combat.bossDelayTicks
 
 /** While its drones fly, the Apiary takes this share of each hit. */
-private const val SHIELDED_DAMAGE = 0.3f
-private const val SHOCKWAVE_DAMAGE = 4f
+private const val SHIELDED_DAMAGE = B.Global.Combat.shieldedDamage
+private const val SHOCKWAVE_DAMAGE = B.Global.Combat.shockwaveDamage
 
 val INVULN_TICKS = (Balance.INVULN_SECONDS * TICK_HZ).toInt()
 val HOSTILE_TICKS = (Balance.HOSTILE_SECONDS * TICK_HZ).toInt()
 
 /** A shot has to reach this far into the player's body to count; grazes are free. */
-const val GRAZE = 0.75f
+const val GRAZE = B.Global.Combat.graze
 val REVIVE_TICKS = (Balance.REVIVE_SECONDS * TICK_HZ).toInt()
 
 enum class Phase {

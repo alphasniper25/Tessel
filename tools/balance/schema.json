@@ -1,0 +1,685 @@
+{
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1,
+      "const": 1
+    },
+    "reserved": {
+      "type": "object",
+      "properties": {
+        "cosmeticRotation": {
+          "type": "object",
+          "properties": {
+            "active": {
+              "type": "boolean",
+              "const": false,
+              "description": "Four-hour cosmetic rotation is reserved. No runtime consumer."
+            }
+          },
+          "required": [
+            "active"
+          ],
+          "additionalProperties": false
+        },
+        "repeatableAchievements": {
+          "type": "object",
+          "properties": {
+            "active": {
+              "type": "boolean",
+              "const": false,
+              "description": "Repeatable achievements is reserved. No runtime consumer."
+            }
+          },
+          "required": [
+            "active"
+          ],
+          "additionalProperties": false
+        },
+        "dailyTasks": {
+          "type": "object",
+          "properties": {
+            "active": {
+              "type": "boolean",
+              "const": false,
+              "description": "Daily tasks is reserved. No runtime consumer."
+            }
+          },
+          "required": [
+            "active"
+          ],
+          "additionalProperties": false
+        },
+        "achievementRewardScaling": {
+          "type": "object",
+          "properties": {
+            "active": {
+              "type": "boolean",
+              "const": false,
+              "description": "Achievement reward scaling is reserved. No runtime consumer."
+            }
+          },
+          "required": [
+            "active"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "cosmeticRotation",
+        "repeatableAchievements",
+        "dailyTasks",
+        "achievementRewardScaling"
+      ],
+      "additionalProperties": false
+    },
+    "global": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "type": "object",
+          "properties": {
+            "playerSpeed": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 10000,
+              "description": "Balance.PLAYER_SPEED — player speed."
+            },
+            "playerHp": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000,
+              "description": "Balance.PLAYER_HP — player hp."
+            },
+            "invulnSeconds": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 300,
+              "description": "Balance.INVULN_SECONDS — invuln seconds."
+            },
+            "fireRate": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 10000,
+              "description": "Balance.FIRE_RATE — fire rate."
+            },
+            "bulletSpeed": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 10000,
+              "description": "Balance.BULLET_SPEED — bullet speed."
+            },
+            "bulletRange": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 10000,
+              "description": "Balance.BULLET_RANGE — bullet range."
+            },
+            "bulletRadius": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 20,
+              "description": "Balance.BULLET_RADIUS — bullet radius."
+            },
+            "bulletDamage": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 10000,
+              "description": "Balance.BULLET_DAMAGE — bullet damage."
+            },
+            "multishotSpread": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 10000,
+              "description": "Balance.MULTISHOT_SPREAD — multishot spread."
+            },
+            "knockback": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 10000,
+              "description": "Balance.KNOCKBACK — knockback."
+            },
+            "hitShove": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 10000,
+              "description": "Balance.HIT_SHOVE — hit shove."
+            },
+            "hitShoveRadius": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 10000,
+              "description": "Balance.HIT_SHOVE_RADIUS — hit shove radius."
+            },
+            "magnetRadius": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 10000,
+              "description": "Balance.MAGNET_RADIUS — magnet radius."
+            },
+            "downedSpeed": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 10000,
+              "description": "Balance.DOWNED_SPEED — downed speed."
+            },
+            "reviveReach": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 10000,
+              "description": "Balance.REVIVE_REACH — revive reach."
+            },
+            "reviveSeconds": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 300,
+              "description": "Balance.REVIVE_SECONDS — revive seconds."
+            },
+            "stageSeconds": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 300,
+              "description": "Balance.STAGE_SECONDS — stage seconds."
+            },
+            "clearSeconds": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 300,
+              "description": "Balance.CLEAR_SECONDS — clear seconds."
+            },
+            "enemySpeedStart": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 10000,
+              "description": "Balance.ENEMY_SPEED_START — enemy speed start."
+            },
+            "enemySpeedPerStage": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 10000,
+              "description": "Balance.ENEMY_SPEED_PER_STAGE — enemy speed per stage."
+            },
+            "enemySpeedMax": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 10000,
+              "description": "Balance.ENEMY_SPEED_MAX — enemy speed max."
+            },
+            "enemySpeedInStage": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 10000,
+              "description": "Balance.ENEMY_SPEED_IN_STAGE — enemy speed in stage."
+            },
+            "enemyHpPerStage": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 10000,
+              "description": "Balance.ENEMY_HP_PER_STAGE — enemy hp per stage."
+            },
+            "enemyHpFromStage": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000,
+              "description": "Balance.ENEMY_HP_FROM_STAGE — enemy hp from stage."
+            },
+            "hostileRadius": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 10000,
+              "description": "Balance.HOSTILE_RADIUS — hostile radius."
+            },
+            "hostileSeconds": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 300,
+              "description": "Balance.HOSTILE_SECONDS — hostile seconds."
+            },
+            "hostileSpeedPerStage": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 10000,
+              "description": "Balance.HOSTILE_SPEED_PER_STAGE — hostile speed per stage."
+            },
+            "hostileSpeedMax": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 10000,
+              "description": "Balance.HOSTILE_SPEED_MAX — hostile speed max."
+            },
+            "attackRatePerStage": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 10000,
+              "description": "Balance.ATTACK_RATE_PER_STAGE — attack rate per stage."
+            },
+            "attackRateMax": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 10000,
+              "description": "Balance.ATTACK_RATE_MAX — attack rate max."
+            },
+            "tellSeconds": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 300,
+              "description": "Balance.TELL_SECONDS — tell seconds."
+            },
+            "dashWindup": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 10000,
+              "description": "Balance.DASH_WINDUP — dash windup."
+            },
+            "dashSpeed": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 10000,
+              "description": "Balance.DASH_SPEED — dash speed."
+            },
+            "dashSeconds": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 300,
+              "description": "Balance.DASH_SECONDS — dash seconds."
+            },
+            "dashRecover": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 10000,
+              "description": "Balance.DASH_RECOVER — dash recover."
+            },
+            "crowdPerPlayer": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 10000,
+              "description": "Balance.CROWD_PER_PLAYER — crowd per player."
+            },
+            "hpPerPlayer": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 10000,
+              "description": "Balance.HP_PER_PLAYER — hp per player."
+            },
+            "bossHpPerPlayer": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 10000,
+              "description": "Balance.BOSS_HP_PER_PLAYER — boss hp per player."
+            },
+            "softCap": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 400,
+              "description": "Balance.SOFT_CAP — soft cap."
+            },
+            "softCapPerPlayer": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 57,
+              "description": "Balance.SOFT_CAP_PER_PLAYER — soft cap per player."
+            },
+            "bossStageSpawns": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 10000,
+              "description": "Balance.BOSS_STAGE_SPAWNS — boss stage spawns."
+            },
+            "bossHpPerRound": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 10000,
+              "description": "Balance.BOSS_HP_PER_ROUND — boss hp per round."
+            }
+          },
+          "required": [
+            "playerSpeed",
+            "playerHp",
+            "invulnSeconds",
+            "fireRate",
+            "bulletSpeed",
+            "bulletRange",
+            "bulletRadius",
+            "bulletDamage",
+            "multishotSpread",
+            "knockback",
+            "hitShove",
+            "hitShoveRadius",
+            "magnetRadius",
+            "downedSpeed",
+            "reviveReach",
+            "reviveSeconds",
+            "stageSeconds",
+            "clearSeconds",
+            "enemySpeedStart",
+            "enemySpeedPerStage",
+            "enemySpeedMax",
+            "enemySpeedInStage",
+            "enemyHpPerStage",
+            "enemyHpFromStage",
+            "hostileRadius",
+            "hostileSeconds",
+            "hostileSpeedPerStage",
+            "hostileSpeedMax",
+            "attackRatePerStage",
+            "attackRateMax",
+            "tellSeconds",
+            "dashWindup",
+            "dashSpeed",
+            "dashSeconds",
+            "dashRecover",
+            "crowdPerPlayer",
+            "hpPerPlayer",
+            "bossHpPerPlayer",
+            "softCap",
+            "softCapPerPlayer",
+            "bossStageSpawns",
+            "bossHpPerRound"
+          ],
+          "additionalProperties": false
+        },
+        "spawning": {
+          "type": "object",
+          "properties": {
+            "headStart": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 10000,
+              "description": "Director.HEAD_START — head start."
+            },
+            "firstAt": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 10000,
+              "description": "Director.FIRST_AT — first at."
+            },
+            "safeDistance": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 10000,
+              "description": "Director.SAFE_DISTANCE — safe distance."
+            },
+            "pipsFrom": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 10000,
+              "description": "Director.PIPS_FROM — pips from."
+            },
+            "debutBoost": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 10000,
+              "description": "Director.DEBUT_BOOST — debut boost."
+            }
+          },
+          "required": [
+            "headStart",
+            "firstAt",
+            "safeDistance",
+            "pipsFrom",
+            "debutBoost"
+          ],
+          "additionalProperties": false
+        },
+        "combat": {
+          "type": "object",
+          "properties": {
+            "coinDrag": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "World.COIN_DRAG — coin drag."
+            },
+            "magnetAccel": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 10000,
+              "description": "World.MAGNET_ACCEL — magnet accel."
+            },
+            "magnetTopSpeed": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 10000,
+              "description": "World.MAGNET_TOP_SPEED — magnet top speed."
+            },
+            "bossDelayTicks": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000,
+              "description": "World.BOSS_DELAY_TICKS — boss delay ticks."
+            },
+            "shieldedDamage": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "World.SHIELDED_DAMAGE — shielded damage."
+            },
+            "shockwaveDamage": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 10000,
+              "description": "World.SHOCKWAVE_DAMAGE — shockwave damage."
+            },
+            "graze": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "World.GRAZE — graze."
+            }
+          },
+          "required": [
+            "coinDrag",
+            "magnetAccel",
+            "magnetTopSpeed",
+            "bossDelayTicks",
+            "shieldedDamage",
+            "shockwaveDamage",
+            "graze"
+          ],
+          "additionalProperties": false
+        },
+        "campaign": {
+          "type": "object",
+          "properties": {
+            "twinStage": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000,
+              "description": "CampaignScaling.TWIN_STAGE — twin stage."
+            },
+            "twinHpShare": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "CampaignScaling.TWIN_HP_SHARE — twin hp share."
+            },
+            "twinFireShare": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "CampaignScaling.TWIN_FIRE_SHARE — twin fire share."
+            }
+          },
+          "required": [
+            "twinStage",
+            "twinHpShare",
+            "twinFireShare"
+          ],
+          "additionalProperties": false
+        },
+        "difficulties": {
+          "type": "object",
+          "properties": {
+            "EASY": {
+              "$ref": "#/$defs/DifficultyTuning"
+            },
+            "NORMAL": {
+              "$ref": "#/$defs/DifficultyTuning"
+            },
+            "HARD": {
+              "$ref": "#/$defs/DifficultyTuning"
+            },
+            "IMPOSSIBLE": {
+              "$ref": "#/$defs/DifficultyTuning"
+            }
+          },
+          "required": [
+            "EASY",
+            "NORMAL",
+            "HARD",
+            "IMPOSSIBLE"
+          ],
+          "additionalProperties": false,
+          "x-index": [
+            "EASY",
+            "NORMAL",
+            "HARD",
+            "IMPOSSIBLE"
+          ],
+          "x-source": "Difficulty.kt"
+        },
+        "spawnCurve": {
+          "type": "object",
+          "properties": {
+            "base": {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 100,
+              "description": "Initial threat budget per second."
+            },
+            "perStage": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 10,
+              "description": "Additional threat per stage."
+            },
+            "latePerStage": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 10,
+              "description": "Extra threat growth beyond lateStart."
+            },
+            "lateStart": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "description": "Last stage before additional growth."
+            },
+            "waveStart": {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 5,
+              "description": "Wave start threat multiplier."
+            },
+            "waveGain": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 5,
+              "description": "Additional threat multiplier at wave end."
+            }
+          },
+          "required": [
+            "base",
+            "perStage",
+            "latePerStage",
+            "lateStart",
+            "waveStart",
+            "waveGain"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "base",
+        "spawning",
+        "combat",
+        "campaign",
+        "difficulties",
+        "spawnCurve"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "reserved",
+    "global"
+  ],
+  "additionalProperties": false,
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "DifficultyTuning": {
+      "type": "object",
+      "properties": {
+        "spawn": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 8,
+          "description": "Multiplier for spawn at this difficulty."
+        },
+        "speed": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 8,
+          "description": "Multiplier for speed at this difficulty."
+        },
+        "toughness": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 8,
+          "description": "Multiplier for toughness at this difficulty."
+        },
+        "bossToughness": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 8,
+          "description": "Multiplier for bossToughness at this difficulty."
+        },
+        "shotSpeed": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 8,
+          "description": "Multiplier for shotSpeed at this difficulty."
+        },
+        "attackRate": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 8,
+          "description": "Multiplier for attackRate at this difficulty."
+        },
+        "bonusHp": {
+          "type": "integer",
+          "minimum": -8,
+          "maximum": 40,
+          "description": "Starting HP adjustment in pips."
+        },
+        "coinValue": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 8,
+          "description": "Multiplier for coinValue at this difficulty."
+        },
+        "score": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 8,
+          "description": "Multiplier for score at this difficulty."
+        }
+      },
+      "required": [
+        "spawn",
+        "speed",
+        "toughness",
+        "bossToughness",
+        "shotSpeed",
+        "attackRate",
+        "bonusHp",
+        "coinValue",
+        "score"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

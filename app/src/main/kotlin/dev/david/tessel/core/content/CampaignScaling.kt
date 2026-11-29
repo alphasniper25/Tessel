@@ -1,10 +1,12 @@
 package dev.david.tessel.core.content
 
+import dev.david.tessel.core.balance.GameBalance as B
+
 /** Tunable campaign-only pacing; duel and tutorial retain their own damage rules. */
 object CampaignScaling {
-    const val TWIN_STAGE=30
-    const val TWIN_HP_SHARE=.60f
-    const val TWIN_FIRE_SHARE=.65f
+    const val TWIN_STAGE= B.Global.Campaign.twinStage
+    const val TWIN_HP_SHARE= B.Global.Campaign.twinHpShare
+    const val TWIN_FIRE_SHARE= B.Global.Campaign.twinFireShare
     /** Modest late-game relief offsets reduced purchasing power; no dynamic skill adjustment. */
     fun enemyHullFactor(stage:Int)=1f-.10f*((stage-20).coerceIn(0,30)/30f)
     fun bossHullFactor(stage:Int)=1f-.07f*((stage-20).coerceIn(0,30)/30f)
