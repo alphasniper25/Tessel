@@ -32,7 +32,7 @@ internal fun TankResearchPanel(frame:TankEvolution,ledger:Ledger,onBuy:(String)-
             val p=focus?:root
             add(p)
             if(p in owned)addAll(PassiveExpansion.children(p).map{it.id})
-            if(sector==exact&&focus==null)addAll((1..Techniques.MAX_RANK).map{Techniques.rankId(frame,it)})
+            if(sector==exact&&focus==null)addAll(Techniques.visibleRanks(frame,owned).map{Techniques.rankId(frame,it)})
             if(sector==Techniques.droneSector&&focus==null)addAll(listOf(Techniques.modeId(1),Techniques.modeId(2)))
         }.distinct()
     }
@@ -77,8 +77,8 @@ internal fun TankResearchPanel(frame:TankEvolution,ledger:Ledger,onBuy:(String)-
                 val after=PassiveExpansion.percent(count+if(have)0 else 1,node.sector,node.effect)
                 node.effect.title+" · "+String.format(Locale.US,"%.2f%% → %.2f%%",before*100,after*100)
             }else if(technique!=null&&technique.id.contains("tech")){
-                Techniques.of(frame).description(technique.id.takeLast(1).toIntOrNull()?:1)
-            }else if(current==Techniques.modeId(1))"Focus: prioritize targets in the aiming direction."
+                Techniques.of(frame).description(Techniques.rankOf(frame,technique.id))
+            }else if(current==Techniques.modeId(1))"Focus: attack in the aiming direction; otherwise follow the command point."
             else "Guard: drones intercept incoming projectiles."
             FitText(text,12f,c.ink2,Modifier.fillMaxWidth(),maxLines=3)
             DepotAction(if(have)"Owned" else "Unlock · $price Gems",{onBuy(current)},Modifier.fillMaxWidth().height(40.dp),enabled=can,primary=can,currency=DepotCurrency.GEMS)

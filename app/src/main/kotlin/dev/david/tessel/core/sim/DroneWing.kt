@@ -52,8 +52,8 @@ class DroneWing {
             val input=inputs[p];val manual=mode!=2&&pl.stun[p]==0&&(mode==1||(input.fire&&input.aimX*input.aimX+input.aimY*input.aimY>.01f))
             val aim=atan2(pl.aimY[p],pl.aimX[p]);val cx=px+cos(aim)*reach*.8f;val cy=py+sin(aim)*reach*.8f
             // Scan once per owner, not once per drone: every unit can attack.
-            // A manual aim prefers the aim cone, but never leaves the wing idle
-            // when a different attackable enemy is already inside command range.
+            // Assault retains its nearby fallback. Focus is a deliberate
+            // directional command, with the target point as the fallback.
             var nearest=-1;var aimed=-1
             var best=reach*reach;var bestAim=reach*reach
             if(pl.stun[p]==0)for(j in 0 until e.count){

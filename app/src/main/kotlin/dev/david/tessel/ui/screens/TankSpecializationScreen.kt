@@ -17,6 +17,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
@@ -172,8 +173,14 @@ private fun TankSpecializationContent(ledger:Ledger,onUnlock:(TankEvolution)->Bo
                     val tint=if(known)gem else c.ink3
                     if(p.key==selection||available)drawCircle(tint.copy(alpha=.18f),r*1.35f,at)
                     if(p.root)drawCircle(tint.copy(alpha=.11f),r*1.7f,at,style=Stroke(.8.dp.toPx()))
-                    drawCircle(if(have)tint.copy(alpha=.30f) else c.ground,r,at)
-                    drawCircle(tint.copy(alpha=if(have||available||p.key==selection)1f else .38f),r,at,style=Stroke((if(p.key==selection)2f else 1.2f).dp.toPx()))
+                    if(TankMastery.purchase(p.id)?.gate==true){
+                        val diamond=Path().apply{moveTo(at.x,at.y-r);lineTo(at.x+r,at.y);lineTo(at.x,at.y+r);lineTo(at.x-r,at.y);close()}
+                        drawPath(diamond,if(have)tint.copy(alpha=.30f) else c.ground)
+                        drawPath(diamond,tint.copy(alpha=if(have||available||p.key==selection)1f else .38f),style=Stroke((if(p.key==selection)2f else 1.2f).dp.toPx()))
+                    }else{
+                        drawCircle(if(have)tint.copy(alpha=.30f) else c.ground,r,at)
+                        drawCircle(tint.copy(alpha=if(have||available||p.key==selection)1f else .38f),r,at,style=Stroke((if(p.key==selection)2f else 1.2f).dp.toPx()))
+                    }
                     if(p.root&&known&&r>=8.dp.toPx()){
                         val pose=bounds[p.frame.ordinal].fit(r*1.65f,r*1.65f)
                         art.draw(drawContext.canvas.nativeCanvas,at.x-r*.825f+pose.x,at.y-r*.825f+pose.y,pose.radius,
@@ -215,20 +222,32 @@ private fun TankSpecializationContent(ledger:Ledger,onUnlock:(TankEvolution)->Bo
                     FitText(if(!known)"UNDISCOVERED" else if(have)"PERMANENTLY OWNED" else "$price Gems",15f,if(have)c.accent else gem,Modifier.fillMaxWidth(),true)
                     val detail=when{
                         !known->"Discover this tank during a real campaign first."
-                        node.root->if(have)"Specialization unlocked. Purchase connected research nodes with Gems." else "Unlock research for this tank. Includes any missing shared family gateway; it does not change campaign evolution or starting tanks."
+                        node.root->if(have){
+                            val rank=profile.techniqueRank(node.frame)
+                            "Three Gem mastery tracks · 8 ranks per layer. Ability $rank / ${Techniques.MAX_RANK}. "+if(node.frame.drones)"Assault is free; Focus/Guard in Family." else "Research affects this tank only."
+                        }else "Unlock research for this tank. Includes any missing shared family gateway; it does not change campaign evolution or starting tanks."
                         else->{
                             val n=PassiveExpansion.node(node.id)
                             val tech=Techniques.purchase(node.id)
+                            val mastery=TankMastery.purchase(node.id)
                             when{
+                                mastery?.gate==true->"Open the next eight Gem-funded ${mastery.label.lowercase()} ranks. Finish them before unlocking another layer. The gate itself grants no stat bonus."
+                                mastery!=null->{
+                                    val count=profile.count(mastery.sector,mastery.effect)
+                                    val before=PassiveExpansion.percent(count,mastery.sector,mastery.effect)
+                                    val after=PassiveExpansion.percent(count+if(have)0 else 1,mastery.sector,mastery.effect)
+                                    if(!have&&count>=PassiveExpansion.MAX_COUNT)"Effective stat cap reached. This rank is progression only."
+                                    else String.format(Locale.US,"%s: %.2f%% → %.2f%% · Rank %d / %d",mastery.label,before*100,after*100,mastery.number,TankMastery.MAX_RANK)
+                                }
                                 n!=null->{
                                     val count=profile.count(n.sector,n.effect)
                                     val before=PassiveExpansion.percent(count,n.sector,n.effect)
                                     val after=PassiveExpansion.percent(count+if(have)0 else 1,n.sector,n.effect)
                                     String.format(Locale.US,"%s: %.3f%% → %.3f%%",n.effect.title,before*100,after*100)
                                 }
-                                tech!=null&&node.id.contains(":tech")->Techniques.of(node.frame).description(node.id.takeLast(1).toIntOrNull()?:1)
-                                node.id==Techniques.modeId(1)->"Focus: prioritize targets in the aiming direction."
-                                else->"Guard: drones intercept incoming projectiles."
+                                tech!=null&&node.id.contains(":tech")->Techniques.of(node.frame).description(Techniques.rankOf(node.frame,node.id))
+                                node.id==Techniques.modeId(1)->"Focus: attack in the aiming direction. If no target is in the cone, follow the command point."
+                                else->"Guard: one drone prioritizes intercepting incoming shots, while the rest attack nearby enemies."
                             }
                         }
                     }
@@ -251,6 +270,6 @@ private fun TankSpecializationContent(ledger:Ledger,onUnlock:(TankEvolution)->Bo
                 }
             }
         }
-        FitText("Gem research only · Drag / pinch · Arrows jump between tanks · Family retains shared research",11f,c.ink2,Modifier.fillMaxWidth(),maxLines=2)
+        FitText("Gem mastery · Ability ranks · Drag / pinch · Family: shared research and drone modes",11f,c.ink2,Modifier.fillMaxWidth(),maxLines=2)
     }
 }

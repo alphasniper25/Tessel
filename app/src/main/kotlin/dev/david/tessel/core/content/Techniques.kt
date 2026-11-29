@@ -8,7 +8,7 @@ import java.util.Locale
 enum class TechniqueKind { AUTO_AIM, PULSE, WING_SURGE }
 enum class TechniqueBoost { POWER, TEMPO, RANGE, DRONE_IMPACT, PULSE }
 data class TechniqueDef(val name:String,val kind:TechniqueKind,val seconds:Int,val cooldown:Int,
-    val boost:TechniqueBoost){
+    val boost:TechniqueBoost=when(kind){TechniqueKind.AUTO_AIM->TechniqueBoost.POWER;TechniqueKind.PULSE->TechniqueBoost.PULSE;TechniqueKind.WING_SURGE->TechniqueBoost.DRONE_IMPACT}){
     fun duration(rank:Int):Int{
         if(rank<=0)return 0
         if(kind==TechniqueKind.PULSE)return 1
