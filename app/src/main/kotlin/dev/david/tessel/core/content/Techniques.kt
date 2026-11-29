@@ -8,7 +8,7 @@ import java.util.Locale
 enum class TechniqueKind { AUTO_AIM, PULSE, WING_SURGE }
 enum class TechniqueBoost { POWER, TEMPO, RANGE, DRONE_IMPACT, PULSE }
 data class TechniqueDef(val name:String,val kind:TechniqueKind,val seconds:Int,val cooldown:Int,
-    val boost:TechniqueBoost=when(kind){TechniqueKind.AUTO_AIM->TechniqueBoost.POWER;TechniqueKind.PULSE->TechniqueBoost.PULSE;TechniqueKind.WING_SURGE->TechniqueBoost.DRONE_IMPACT}){
+    val boost:TechniqueBoost=when(kind){TechniqueKind.AUTO_AIM->TechniqueBoost.POWER;TechniqueKind.PULSE->TechniqueBoost.PULSE;TechniqueKind.WING_SURGE->TechniqueBoost.DRONE_IMPACT},val strengthCeilingBp:Int=2200){
     fun duration(rank:Int):Int{
         if(rank<=0)return 0
         if(kind==TechniqueKind.PULSE)return 1
@@ -20,7 +20,7 @@ data class TechniqueDef(val name:String,val kind:TechniqueKind,val seconds:Int,v
     fun recovery(rank:Int)=maxOf((cooldown-(rank.coerceIn(1,Techniques.MAX_RANK)-1)/12).coerceAtLeast(18),
         ceil(duration(rank)*1.6f).toInt())
     fun boostBp(rank:Int):Int{
-        val ceiling=when(boost){TechniqueBoost.POWER->3200;TechniqueBoost.TEMPO->3000;TechniqueBoost.RANGE->2500;TechniqueBoost.DRONE_IMPACT->3500;else->0}
+        val ceiling=if(boost==TechniqueBoost.PULSE)0 else strengthCeilingBp
         val r=rank.coerceIn(0,Techniques.MAX_RANK)
         return ceiling*r/(r+28)
     }
@@ -61,7 +61,16 @@ object Techniques{
             PassiveExpansion.family(f)==SpecializationFamily.RAPID->TechniqueBoost.TEMPO
             else->TechniqueBoost.POWER
         }
-        TechniqueDef(names[f.ordinal],kind,if(f.melee)1 else 3,if(f.secret)40 else if(f.melee)30 else 36,boost)
+        val ceiling=when{
+            f.melee->0
+            f.drones->3500
+            f.precisionCrit||f.laser->2500
+            f.heavyCannon->3200
+            boost==TechniqueBoost.TEMPO->3000
+            f.barrels>1->1800
+            else->2200
+        }
+        TechniqueDef(names[f.ordinal],kind,if(f.melee)1 else 3,if(f.secret)40 else if(f.melee)30 else 36,boost,ceiling)
     }
     fun of(frame:TankEvolution)=defs[frame.ordinal]
     fun rankId(frame:TankEvolution,rank:Int)="${PassiveExpansion.frameId(frame)}:tech$rank"
@@ -72,9 +81,9 @@ object Techniques{
     }
     fun rankPrice(frame:TankEvolution,rank:Int):Int{
         require(rank in 1..MAX_RANK)
-        val n=rank-1
-        return (if(frame.drones)when(rank){1->3;2->5;3->7;else->7+2*(rank-3)+n*n/40}
-            else when(rank){1->5;2->9;3->14;else->14+2*(rank-3)+n*n/40})+(if(frame.secret)3 else 0)
+        val n=(rank-3).coerceAtLeast(0)
+        return (if(frame.drones)when(rank){1->3;2->5;3->7;else->7+n/3+n*n/450}
+            else when(rank){1->5;2->9;3->14;else->14+n/3+n*n/350})+(if(frame.secret)3 else 0)
     }
     fun purchase(id:String):TechniquePurchase?{
         if(id==modeId(1))return TechniquePurchase(id,droneSector,"Focus mode",4,PassiveExpansion.root(droneSector))

@@ -135,6 +135,26 @@ class ScreenshotsProgression{
         compose.onNodeWithText("‹ Passives").performClick()
         compose.onNodeWithTag("unified-passive-map").assertIsDisplayed()
     }
+    @Test fun abilityMasteryPreviews(){
+        val l=dev.david.tessel.core.stats.Ledger()
+        l.setTestWallet(true,true)
+        val frame=TankEvolution.BASIC
+        check(l.unlockTank(frame))
+        val gate=TankMastery.id(frame,ExpansionEffect.POWER,1,true)
+        check(l.buyTankResearch(frame,gate))
+        repeat(8){check(l.buyTankResearch(frame,TankMastery.id(frame,ExpansionEffect.POWER,it+1)))}
+        repeat(24){check(l.buyTankResearch(frame,Techniques.rankId(frame,it+1)))}
+        val tally=dev.david.tessel.core.stats.Tally()
+        tally.discover(TankEvolution.OVERSEER);l.merge(tally)
+        check(l.unlockTank(TankEvolution.OVERSEER))
+        check(l.buyTankResearch(TankEvolution.OVERSEER,Techniques.rankId(TankEvolution.OVERSEER,1)))
+        var state by mutableStateOf(l.copy())
+        compose.setContent{TesselTheme{
+            TankSpecializationScreen(state,{f->l.unlockTank(f).also{state=l.copy()}},{f,id->l.buyTankResearch(f,id).also{state=l.copy()}},{})
+        }}
+        capture("50-mastery-and-ability-map")
+        compose.onNodeWithText("Fit all").performClick();capture("51-tank-mastery-overview")
+    }
     @Test fun techniqueNativePreviews(){
         val ledger=dev.david.tessel.core.stats.Ledger()
         repeat(20){ledger.record(dev.david.tessel.core.stats.RunEntry(1L,Difficulty.IMPOSSIBLE,50,1500,100,100,1000,10,1,-1,false,1000,100,0,0,0,5,true))}

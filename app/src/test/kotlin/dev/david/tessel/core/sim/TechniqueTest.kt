@@ -84,7 +84,7 @@ class TechniqueTest{
         p.expansionProfiles[0]=ExpansionProfile.fromOwned(owned)
         assertEquals(1,p.droneMode(0,1));assertEquals(2,p.droneMode(0,2))
         val old=p.droneImpact(0)
-        assertTrue(w.activateTechnique(0));assertEquals(old*1.2f,p.droneImpact(0),.001f)
+        assertTrue(w.activateTechnique(0));assertEquals(old*Techniques.of(f).multiplier(2),p.droneImpact(0),.001f)
         p.techniqueActive[0]=0;assertEquals(old,p.droneImpact(0),.001f)
         val cp=Checkpoint.read(w.capture().write())!!
         assertEquals(p.techniqueCooldown[0],cp.techniqueCooldown[0])
@@ -92,6 +92,103 @@ class TechniqueTest{
         assertEquals(2,restored.players.techniqueRank(0));assertEquals(7,restored.players.droneModes(0))
         assertFalse(restored.activateTechnique(0))
     }
+    @Test fun everyFrameRankIsBoundedAndMeaningfullyProgresses(){
+        assertEquals(96,Techniques.MAX_RANK)
+        for(f in TankEvolution.entries){
+            val def=Techniques.of(f)
+            assertEquals(if(f.melee)1 else 3,def.duration(1))
+            var duration=0;var strength=0;var price=0
+            for(rank in 1..Techniques.MAX_RANK){
+                val active=def.duration(rank)
+                val recovery=def.recovery(rank)
+                val boost=def.boostBp(rank)
+                val cost=Techniques.rankPrice(f,rank)
+                assertTrue(f.label,active>=duration&&active*TICK_HZ<=Techniques.MAX_TIMER_TICKS)
+                assertTrue(f.label,recovery*TICK_HZ<=Techniques.MAX_TIMER_TICKS)
+                assertTrue(f.label,active.toDouble()/(active+recovery)<=.385)
+                assertTrue(f.label,boost>=strength&&boost<=3500)
+                assertTrue(f.label,cost>=price&&cost<=80)
+                assertTrue(f.label,def.pulseReach(rank)<=160f&&def.pulseStrength(rank)<=.80f)
+                val id=Techniques.rankId(f,rank)
+                val expected=if(rank==1)PassiveExpansion.root(PassiveExpansion.frameId(f)) else Techniques.rankId(f,rank-1)
+                assertEquals(expected,Techniques.purchase(id)!!.parent)
+                assertEquals(rank,Techniques.rankOf(f,id))
+                duration=active;strength=boost;price=cost
+            }
+            if(!f.melee){assertEquals(60,def.duration(96));assertTrue(def.multiplier(1)<1.02f);assertTrue(def.multiplier(96)>1.10f)}
+            assertNull(Techniques.purchase(Techniques.rankId(f,97)))
+        }
+    }
+
+    @Test fun maximumRankSurvivesLedgerProfileSnapshotAndCheckpoint(){
+        val l=Ledger();l.setTestWallet(true,true)
+        val f=TankEvolution.BASIC
+        assertTrue(l.unlockTank(f))
+        assertFalse(l.buyTankResearch(f,Techniques.rankId(f,2)))
+        for(rank in 1..Techniques.MAX_RANK)assertTrue(l.buyTankResearch(f,Techniques.rankId(f,rank)))
+        val restored=Ledger.read(l.write())!!
+        assertEquals(l.expansions,restored.expansions)
+        assertEquals(96,restored.expansionProfile.techniqueRank(f))
+        val choice=LobbyChoice(expansion=restored.expansionProfile)
+        assertEquals(17 to choice,Wire.readLobbyChoice(Wire.lobbyChoice(17,choice)))
+        val w=World(seed=7);w.spawning=false
+        val p=w.players;p.expansionProfiles[0]=restored.expansionProfile
+        val before=p.damage(0)
+        assertTrue(w.activateTechnique(0))
+        assertEquals(before*Techniques.of(f).multiplier(96),p.damage(0),.001f)
+        assertTrue(p.counterShots(0))
+        val buf=Wire.buffer(MAX_MESSAGE*2);Protocol.writeSnapshot(buf,w,false,false,0,Events(),Events(),Events(),1,Echo())
+        val snap=Snapshot();Protocol.readSnapshot(Wire.open(Wire.finish(buf)),snap)
+        assertEquals(96,snap.techniqueRank[0])
+        assertEquals(3600,snap.techniqueActive[0])
+        assertEquals(p.techniqueCooldown[0],snap.techniqueCooldown[0])
+        val cp=Checkpoint.read(w.capture().write())!!
+        assertEquals(96,cp.expansionProfiles[0].techniqueRank(f))
+        assertEquals(p.techniqueCooldown[0],cp.techniqueCooldown[0])
+        val cold=World(seed=8);cold.restore(cp,8L){true}
+        assertEquals(0,cold.players.techniqueActive[0])
+        assertFalse(cold.activateTechnique(0))
+    }
+
+    @Test fun rankThreeInterceptionRemainsLicensedAndRecoveryStartsAfterUse(){
+        val w=World(seed=6);w.spawning=false
+        val p=w.players;p.expansionProfiles[0]=profile(TankEvolution.BASIC,3)
+        assertTrue(p.counterShots(0));assertTrue(w.activateTechnique(0))
+        val cooldown=p.techniqueCooldown[0]
+        val inputs=Array(MAX_PLAYERS){PlayerInput()}
+        repeat(30){w.step(inputs)}
+        assertEquals(cooldown,p.techniqueCooldown[0])
+        p.techniqueActive[0]=1;w.step(inputs)
+        assertEquals(0,p.techniqueActive[0]);assertEquals(cooldown,p.techniqueCooldown[0])
+        w.step(inputs);assertEquals(cooldown-1,p.techniqueCooldown[0])
+        p.expansionProfiles[0]=profile(TankEvolution.BASIC,2)
+        assertFalse(p.counterShots(0))
+    }
+
+    @Test fun activeBoostsAreSpecificToTheTankFamilyAndExpire(){
+        for(f in listOf(TankEvolution.BASIC,TankEvolution.TWIN,TankEvolution.MACHINE,TankEvolution.SNIPER,TankEvolution.DESTROYER,TankEvolution.OVERLORD)){
+            val w=World(seed=3);w.spawning=false;w.devSetFrame(f)
+            val p=w.players;p.expansionProfiles[0]=profile(f,24)
+            val damage=p.damage(0);val rate=p.fireRate(0);val range=p.range(0);val impact=p.droneImpact(0)
+            val def=Techniques.of(f);val multiplier=def.multiplier(24)
+            assertTrue(w.activateTechnique(0))
+            assertEquals(f.label,damage*(if(def.boost==TechniqueBoost.POWER)multiplier else 1f),p.damage(0),.001f)
+            assertEquals(f.label,rate*(if(def.boost==TechniqueBoost.TEMPO)multiplier else 1f),p.fireRate(0),.001f)
+            assertEquals(f.label,range*(if(def.boost==TechniqueBoost.RANGE)multiplier else 1f),p.range(0),.001f)
+            assertEquals(f.label,impact*(if(def.boost==TechniqueBoost.DRONE_IMPACT)multiplier else 1f),p.droneImpact(0),.001f)
+            p.techniqueActive[0]=0
+            assertEquals(damage,p.damage(0),.001f);assertEquals(rate,p.fireRate(0),.001f)
+            assertEquals(range,p.range(0),.001f);assertEquals(impact,p.droneImpact(0),.001f)
+        }
+    }
+
+    @Test fun droneAutomationLicensesStayCheap(){
+        assertEquals(Techniques.ASSAULT,ExpansionProfile.EMPTY.droneModes())
+        assertEquals(4,Techniques.purchase(Techniques.modeId(1))!!.price)
+        assertEquals(5,Techniques.purchase(Techniques.modeId(2))!!.price)
+        assertEquals(3,Techniques.rankPrice(TankEvolution.OVERSEER,1))
+    }
+
     @Test fun hostRejectsLockedPausedAndStaleFrameActionsAndSendsState(){
         val w=World(seed=12);w.reset(2,12L);w.spawning=false
         val host=HostSession(w){_,_,_->true};host.connect(1)

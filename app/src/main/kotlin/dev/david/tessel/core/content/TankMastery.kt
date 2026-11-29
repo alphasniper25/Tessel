@@ -13,7 +13,7 @@ internal data class MasteryPurchase(val frame:TankEvolution,val effect:Expansion
         else->PassiveExpansion.signature(frame).label
     }
     val price get()=if(gate){val n=number-1;6+5*n+n*n/2+frame.tier}
-        else 3+(number-1)/4+2*(layer-1)
+        else 3+(number-1)/8+(layer-1)
     val name get()=if(gate)"$label · Layer $number" else "$label · Rank $number"
     val parent get()=when{
         gate&&number==1->PassiveExpansion.root(sector)
