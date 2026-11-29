@@ -200,16 +200,16 @@ private fun LandscapeLogbook(ledger:Ledger,onBack:()->Unit,onTap:()->Unit){
 @Composable
 private fun LogbookDetails(modifier:Modifier,information:@Composable ColumnScope.()->Unit,demonstration:@Composable ColumnScope.()->Unit){
     val c=Theme.colors
-    BoxWithConstraints(modifier.fillMaxWidth().testTag("logbook-detail-layout")){
+    BoxWithConstraints(modifier.fillMaxWidth()){
         if(maxWidth>=550.dp){
-            Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(7.dp)){
+            Row(Modifier.fillMaxSize().testTag("logbook-detail-layout"),horizontalArrangement=Arrangement.spacedBy(7.dp)){
                 Column(Modifier.weight(1.02f).fillMaxHeight().depotPanel().verticalScroll(rememberScrollState()).padding(9.dp),
                     verticalArrangement=Arrangement.spacedBy(7.dp),content=information)
                 Column(Modifier.weight(.98f).fillMaxHeight().depotPanel().verticalScroll(rememberScrollState()).padding(9.dp),
                     verticalArrangement=Arrangement.spacedBy(7.dp),content=demonstration)
             }
         }else{
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(6.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
+            Column(Modifier.fillMaxSize().testTag("logbook-detail-layout").verticalScroll(rememberScrollState()).padding(6.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
                 information();demonstration()
             }
         }
