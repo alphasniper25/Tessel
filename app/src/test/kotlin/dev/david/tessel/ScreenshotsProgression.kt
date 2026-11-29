@@ -33,9 +33,8 @@ class ScreenshotsProgression{
     @get:Rule val compose=createAndroidComposeRule<ComponentActivity>()
     private val out=File(System.getProperty("shots.dir")?:"docs","progression").apply{mkdirs()}
     private fun inspectTankType(label:String){
-        compose.onNodeWithTag("tank-specialization-map").performSemanticsAction(SemanticsActions.CustomActions){actions->
-            check(actions.first{it.label=="Inspect $label"}.action())
-        }
+        val actions=compose.onNodeWithTag("tank-specialization-map").fetchSemanticsNode().config[SemanticsActions.CustomActions]
+        compose.runOnIdle{check(actions.first{it.label=="Inspect $label"}.action())}
         compose.waitForIdle()
     }
     private fun capture(name:String){
