@@ -63,7 +63,8 @@ class PassiveExpansionTest{
     }
     @Test fun priorLedgerVersionGetsOneTimeVictoryCreditAndRetainsCoreSkills(){
         val l=richLedger()
-        val v3=l.write()
+        val v4=l.write()
+        val v3=v4.copyOf(v4.size-17).also{it[2]=3}
         val v2=v3.copyOf(v3.size-6).also{it[2]=2}
         val migrated=Ledger.read(v2)!!
         assertEquals(20,migrated.gems);assertEquals(l.researchSkills,migrated.researchSkills)

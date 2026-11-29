@@ -2,41 +2,23 @@ package dev.david.tessel.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.displayCutout
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import dev.david.tessel.core.content.AccountProgress
+import dev.david.tessel.core.content.DepotCurrency
 import dev.david.tessel.core.stats.Ledger
 import dev.david.tessel.platform.store.Settings
-import dev.david.tessel.ui.components.PrimaryButton
-import dev.david.tessel.ui.components.SecondaryButton
 import dev.david.tessel.ui.components.ShardMark
-import dev.david.tessel.ui.components.Text
-import dev.david.tessel.ui.theme.Space
 import dev.david.tessel.ui.theme.Theme
-import dev.david.tessel.ui.theme.Type
 
+/** H11: existing native tank art, utility rail, separate solo and co-op launch cards. */
 @Composable
 fun HomeScreen(
     settings: Settings,
@@ -51,56 +33,67 @@ fun HomeScreen(
     onTree: () -> Unit = {},
     onProfile: () -> Unit = onSettings,
     playerName: String = "Player",
+    onShop: () -> Unit = {},
+    onDaily: () -> Unit = {},
+    dailyReady:Boolean=false,
 ) {
-    val c = Theme.colors
+    val c=Theme.colors
+    val best=ledger.bestOverall()
+    val xp=AccountProgress.xp(ledger.totals)
     Column(Modifier.fillMaxSize().background(c.ground).windowInsetsPadding(WindowInsets.displayCutout)
-        .padding(horizontal=Space.x4,vertical=Space.x2)){
-        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-            Spacer(Modifier.size(1.dp))
-            Spacer(Modifier.weight(1f))
+        .padding(8.dp).testTag("h11-home"),verticalArrangement=Arrangement.spacedBy(7.dp)){
+        Row(Modifier.fillMaxWidth().height(48.dp).depotPanel().padding(horizontal=6.dp),
+            horizontalArrangement=Arrangement.spacedBy(5.dp),verticalAlignment=Alignment.CenterVertically){
+            ShardMark(Modifier.size(29.dp).semantics{contentDescription="Tessel logo"}.then(if(onLogo!=null)Modifier.clickable{onLogo()}else Modifier))
+            Column(Modifier.weight(1f)){
+                FitText("TESSEL",24f,c.ink,Modifier.fillMaxWidth(),true)
+                FitText("ARENA SURVIVAL / ALPHA 18",10f,c.accent,Modifier.fillMaxWidth())
+            }
+            DepotWallet(DepotCurrency.GOLD,ledger.gold,Modifier.widthIn(min=65.dp,max=105.dp),onShop)
+            DepotWallet(DepotCurrency.GEMS,ledger.gems,Modifier.widthIn(min=58.dp,max=85.dp),onShop)
             ProfileButton(playerName,onProfile)
+            DepotAction("Settings",onSettings,Modifier.width(64.dp).height(42.dp))
         }
-        Row(Modifier.weight(1f).fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
-            horizontalArrangement=Arrangement.spacedBy(Space.x4)) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            // With developer options on, the logo is a shortcut to them.
-            ShardMark(
-                Modifier
-                    .size(48.dp)
-                    .semantics { contentDescription = "Tessel logo" }
-                    .then(if (onLogo == null) Modifier else Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onLogo() }),
-            )
-            Spacer(Modifier.height(Space.x2))
-            Text("TESSEL", Type.largeTitle, c.ink)
-            Text("ARENA SURVIVAL  /  ALPHA 16",Type.caption,c.accent)
-            Spacer(Modifier.height(Space.x2))
-            val best = ledger.bestOverall()
-            val line = if (best == null) {
-                "No runs yet"
-            } else {
-                "Best: ${grouped(best.score)}  ·  Stage ${best.stage} in ${clock(best.seconds)}"
+        Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){
+            Column(Modifier.weight(.24f).fillMaxHeight().depotPanel().padding(5.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                DepotNav("Daily rewards",DepotGlyph.GIFT,onDaily,Modifier.weight(1f).fillMaxWidth(),dailyReady)
+                DepotNav("Shop",DepotGlyph.SHOP,onShop,Modifier.weight(1f).fillMaxWidth())
+                DepotNav("Tank garage",DepotGlyph.TANK,onGarage,Modifier.weight(1f).fillMaxWidth())
+                DepotNav("Statistics",DepotGlyph.STATS,onStats,Modifier.weight(1f).fillMaxWidth())
+                DepotNav("Passive tree",DepotGlyph.TREE,onTree,Modifier.weight(1f).fillMaxWidth())
+                DepotNav("Arsenal",DepotGlyph.ARSENAL,onCards,Modifier.weight(1f).fillMaxWidth())
             }
-            Text(line, Type.subhead.merge(Type.numbers), c.ink2)
-            val xp = dev.david.tessel.core.content.AccountProgress.xp(ledger.totals)
-            Text("Level ${dev.david.tessel.core.content.AccountProgress.level(xp)} · $xp XP", Type.subhead.merge(Type.numbers), c.ink2)
-            CharacterPreview(settings.tankClass, settings.tankLook, settings.difficulty, Modifier.padding(top=8.dp), compact = true)
-        }
-
-        Column(Modifier.weight(1.15f), verticalArrangement = Arrangement.spacedBy(Space.x2)) {
-            PrimaryButton("Play", onPlay, Modifier.fillMaxWidth().height(56.dp))
-            // Keep Play outside the overflow area, even on very short displays.
-            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(Space.x2)) {
-                SecondaryButton("Play Together", onTogether, Modifier.fillMaxWidth())
-                Row(horizontalArrangement = Arrangement.spacedBy(Space.x2)) {
-                    SecondaryButton("Tank Garage", onGarage, Modifier.weight(1f))
-                    SecondaryButton("Skill Tree",onTree,Modifier.weight(1f))
+            Column(Modifier.weight(.43f).fillMaxHeight().depotPanel().padding(8.dp),
+                horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(3.dp)){
+                FitText("ACTIVE TANK",12f,c.accent,Modifier.fillMaxWidth(),true)
+                Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){
+                    TankPreview(settings.tankClass,settings.tankLook,Modifier.fillMaxSize())
                 }
-                SecondaryButton("Arsenal", onCards, Modifier.fillMaxWidth())
-                SecondaryButton("Statistics",onStats,Modifier.fillMaxWidth())
+                FitText(settings.tankClass.label.uppercase(),23f,c.ink,Modifier.fillMaxWidth(),true)
+                FitText("Level ${AccountProgress.level(xp)} · $xp XP",12f,c.ink2,Modifier.fillMaxWidth())
+                FitText(best?.let{"Best: ${grouped(it.score)} · Stage ${it.stage}"}?:"No campaign record yet",12f,c.ink2,Modifier.fillMaxWidth())
+            }
+            Column(Modifier.weight(.33f).fillMaxHeight(),verticalArrangement=Arrangement.spacedBy(7.dp)){
+                HomeBattleCard(settings,false,onPlay,Modifier.weight(1f).fillMaxWidth())
+                HomeBattleCard(settings,true,onTogether,Modifier.weight(1f).fillMaxWidth())
             }
         }
+    }
+}
+
+@Composable
+private fun HomeBattleCard(settings:Settings,coop:Boolean,onPlay:()->Unit,modifier:Modifier){
+    val c=Theme.colors
+    Column(modifier.depotPanel(if(coop)c.raised else c.surface).padding(7.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+        FitText(if(coop)"02 / CO-OP" else "01 / SOLO",10f,c.accent,Modifier.fillMaxWidth(),true)
+        Row(Modifier.weight(1f).fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+            Column(Modifier.weight(.65f)){
+                FitText(if(coop)"Play together" else "Campaign",22f,c.ink,Modifier.fillMaxWidth(),true,maxLines=2)
+                FitText(if(coop)"Team survival" else "Survive. Evolve. Conquer.",12f,c.ink2,Modifier.fillMaxWidth(),maxLines=2)
+            }
+            TankPreview(settings.tankClass,settings.tankLook,Modifier.weight(.35f).fillMaxHeight())
         }
+        DepotAction(if(coop)"PLAY TOGETHER" else "PLAY",onPlay,Modifier.fillMaxWidth().height(42.dp),primary=!coop)
     }
 }
 

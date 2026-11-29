@@ -49,20 +49,20 @@ fun CharacterPreview(character: CharacterDef, look: TankLook, difficulty: Diffic
 }
 
 @Composable
-fun GarageScreen(settings: Settings, ledger: Ledger, onChange: ((Settings) -> Settings) -> Unit, onBack: () -> Unit) {
+fun GarageScreen(settings: Settings, ledger: Ledger, onChange: ((Settings) -> Settings) -> Unit, onBack: () -> Unit, onShop: () -> Unit = onBack) {
     val c = Theme.colors
     var tab by remember { mutableIntStateOf(0) }
     var previewId by remember { mutableIntStateOf(-1) }
-    var filter by remember { mutableIntStateOf(0) }
+    var filter by remember { mutableIntStateOf(1) }
     val slot = CosmeticSlot.entries[tab]
     val selected = GarageCatalog.items.getOrNull(previewId)?.takeIf { it.slot == slot }
-    val balance = GarageCatalog.balance(ledger.totals, settings.cosmeticOwned)
+    val balance = ledger.gold
     val look = if (selected == null) settings.tankLook else settings.tankLook.equip(selected.id, settings.cosmeticOwned or (1 shl selected.id))
     Column(Modifier.fillMaxSize().background(c.ground).windowInsetsPadding(WindowInsets.displayCutout).padding(horizontal=16.dp)) {
         Row(Modifier.fillMaxWidth().height(52.dp), verticalAlignment = Alignment.CenterVertically) {
             BackButton("Home", onBack)
             Spacer(Modifier.weight(1f))
-            Text("$balance credits", Type.headline, c.coin)
+            Text("$balance gold", Type.headline, c.coin)
         }
         Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Starting tank", Type.headline, c.ink)
@@ -73,10 +73,11 @@ fun GarageScreen(settings: Settings, ledger: Ledger, onChange: ((Settings) -> Se
                     Text(settings.tankClass.label, Type.title3, c.ink)
                     Text("HP ${(Balance.PLAYER_HP + settings.difficulty.bonusHp + settings.tankClass.extraHp).coerceAtLeast(1)} · Damage ${(settings.tankClass.damageScale*100).toInt()}% · Speed ${(settings.tankClass.speedScale*100).toInt()}% · Fire ${(settings.tankClass.fireScale*100).toInt()}%", Type.subhead, c.ink)
                     Text(settings.tankClass.description, Type.footnote, c.ink2)
-                    Text("Cosmetics do not change stats. Credits are earned from finished runs, kills, survival and bosses.", Type.footnote, c.ink3)
+                    Text("Cosmetics do not change stats. Buy new cosmetics in the Supply Depot, then equip them here.", Type.footnote, c.ink3)
                 }
             }
-            Text("Cosmetic shop",Type.title3,c.ink)
+            Text("Cosmetic loadout",Type.title3,c.ink)
+            SecondaryButton("Open Supply Depot",onShop,Modifier.fillMaxWidth())
             Segmented(listOf("Body", "Turret", "Paint", "Skin"), tab, { tab=it; previewId=-1 })
             Segmented(listOf("All","Owned","Unowned"),filter,{ filter=it;previewId=-1 })
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -90,17 +91,17 @@ fun GarageScreen(settings: Settings, ledger: Ledger, onChange: ((Settings) -> Se
                         .background(c.surface,RoundedCornerShape(10.dp)).clickable { previewId=item.id }.padding(6.dp), horizontalAlignment=Alignment.CenterHorizontally) {
                         TankPreview(settings.tankClass, settings.tankLook.equip(item.id, settings.cosmeticOwned or (1 shl item.id)), Modifier.size(54.dp))
                         Text(item.label, Type.subhead, c.ink, maxLines=1)
-                        Text(if(equipped) "Equipped" else if(isOwned) "Owned" else "${item.cost} credits", Type.footnote, c.ink2)
+                        Text(if(equipped) "Equipped" else if(isOwned) "Owned" else DepotCatalog.cosmetic(item.id)?.let{"${it.price} ${it.currency.label}"}?:"Locked", Type.footnote, c.ink2)
                     }
                 }
             }
         }
         if(selected!=null) {
                 val owned=GarageCatalog.owned(settings.cosmeticOwned,selected.id)
-                PrimaryButton(if(owned) "Equip ${selected.label}" else "Buy & equip · ${selected.cost}", {
-                    onChange { old -> val mask=GarageCatalog.purchase(ledger.totals,old.cosmeticOwned,selected.id)
-                        old.copy(cosmeticOwned=mask,tankLook=old.tankLook.equip(selected.id,mask)) }
-                }, Modifier.fillMaxWidth(), enabled=owned || balance>=selected.cost)
+                PrimaryButton(if(owned) "Equip ${selected.label}" else "Find in Supply Depot", {
+                    if(owned)onChange { old -> old.copy(tankLook=old.tankLook.equip(selected.id,old.cosmeticOwned)) }
+                    else onShop()
+                }, Modifier.fillMaxWidth())
             }
         Spacer(Modifier.height(8.dp))
     }

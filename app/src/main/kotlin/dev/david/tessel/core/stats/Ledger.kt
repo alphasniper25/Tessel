@@ -1,6 +1,9 @@
 package dev.david.tessel.core.stats
 
 import dev.david.tessel.core.content.Bestiary
+import dev.david.tessel.core.content.GarageCatalog
+import dev.david.tessel.core.content.DepotCatalog
+import dev.david.tessel.core.content.DepotCurrency
 import dev.david.tessel.core.content.Difficulty
 import dev.david.tessel.core.content.PassiveExpansion
 import dev.david.tessel.core.content.ExpansionProfile
@@ -132,12 +135,51 @@ class Ledger {
     /** Newest first, at most [MAX_RUNS]. */
     val runs = ArrayList<RunEntry>()
     val totals = Totals()
+    // Keep the serialized research balance and legacy accessor for compatibility.
     var researchCores=0; private set
+    val gold get()=researchCores
+    var cosmeticOwned=GarageCatalog.defaultMask; private set
+    var garageMigrated=false; private set
+    var lastDailyDay=-1L; private set
+    var dailyIndex=0; private set
     var researchSkills=0L; private set
     var researchStage=0; private set
     var gems=0; private set
     var expansions:Set<String> = emptySet(); private set
     val expansionProfile get()=ExpansionProfile.fromOwned(expansions)
+
+    /** Merge legacy available garage credits into gold once. Ownership is now ledger-authoritative. */
+    fun migrateGarage(oldMask:Int):Boolean {
+        if(garageMigrated)return false
+        val valid=GarageCatalog.items.fold(GarageCatalog.defaultMask){m,item->if(GarageCatalog.owned(oldMask,item.id))m or (1 shl item.id) else m}
+        cosmeticOwned=valid
+        researchCores=(gold.toLong()+GarageCatalog.balance(totals,valid)).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+        garageMigrated=true
+        return true
+    }
+    fun ownsCosmetic(id:Int)=GarageCatalog.owned(cosmeticOwned,id)
+    fun buyCosmetic(id:Int):Boolean {
+        if(!garageMigrated||ownsCosmetic(id))return false
+        val offer=DepotCatalog.cosmetic(id)?:return false
+        when(offer.currency){
+            DepotCurrency.GOLD->{if(gold<offer.price)return false;researchCores-=offer.price}
+            DepotCurrency.GEMS->{if(gems<offer.price)return false;gems-=offer.price}
+        }
+        cosmeticOwned=cosmeticOwned or (1 shl id)
+        return true
+    }
+    fun canClaimDaily(day:Long)=day>=0&&day>lastDailyDay
+    /** Local test entitlement, not an authenticated time source. Release callers must be gated. */
+    fun claimDaily(day:Long):Boolean {
+        if(!canClaimDaily(day))return false
+        val reward=DepotCatalog.daily[dailyIndex]
+        if(reward.gems>PassiveExpansion.MAX_GEMS-gems||reward.gold>Int.MAX_VALUE-gold)return false
+        researchCores+=reward.gold;gems+=reward.gems
+        lastDailyDay=day;dailyIndex=(dailyIndex+1)%DepotCatalog.daily.size
+        return true
+    }
+    /** Erasing run history must not silently erase previously purchased cosmetics or reopen a daily claim. */
+    fun clearedHistory()=Ledger().also{it.cosmeticOwned=cosmeticOwned;it.garageMigrated=garageMigrated;it.lastDailyDay=lastDailyDay;it.dailyIndex=dailyIndex}
     fun buyExpansion(id:String):Boolean{
         val price=if(Techniques.purchase(id)!=null){
             if(!Techniques.canBuy(id,expansions,gems,researchSkills!=0L))return false
@@ -216,6 +258,7 @@ class Ledger {
         c.runs.addAll(runs)
         c.researchCores=researchCores;c.researchSkills=researchSkills;c.researchStage=researchStage
         c.gems=gems;c.expansions=expansions.toSet()
+        c.cosmeticOwned=cosmeticOwned;c.garageMigrated=garageMigrated;c.lastDailyDay=lastDailyDay;c.dailyIndex=dailyIndex
         c.totals.also { t ->
             val o = totals
             t.runs = o.runs; t.seconds = o.seconds; t.kills = o.kills; t.damage = o.damage; t.shots = o.shots
@@ -282,6 +325,7 @@ class Ledger {
         buf.putInt(researchCores);buf.putLong(researchSkills);buf.putInt(researchStage)
         buf.putInt(gems);buf.putShort(expansions.size.toShort())
         for(id in expansions.sorted()){val bytes=id.encodeToByteArray();buf.put(bytes.size.toByte());buf.put(bytes)}
+        buf.putInt(cosmeticOwned);buf.put(if(garageMigrated)1.toByte() else 0.toByte());buf.putLong(lastDailyDay);buf.putInt(dailyIndex)
         val out = ByteArray(buf.position())
         buf.flip()
         buf.get(out)
@@ -289,7 +333,7 @@ class Ledger {
     }
 
     companion object {
-        const val FORMAT = 3
+        const val FORMAT = 4
         const val MAX_RUNS = 200
 
         /** Room for one entry in [write]. */
@@ -367,12 +411,12 @@ class Ledger {
                 }
                 if(format>=2){
                     if(format==2&&buf.remaining()!=16)return null
-                    if(format==3&&buf.remaining()<22)return null
+                    if(format>=3&&buf.remaining()<22+(if(format>=4)17 else 0))return null
                     l.researchCores=buf.int.coerceAtLeast(0)
                     l.researchSkills=dev.david.tessel.core.content.ResearchProgress.connectedMask(buf.long)
                     l.researchStage=buf.int.coerceIn(0,50)
                 }else{for(e in l.runs)l.awardResearch(e)}
-                if(format==3){
+                if(format>=3){
                     l.gems=buf.int;require(l.gems in 0..PassiveExpansion.MAX_GEMS)
                     val count=buf.short.toInt() and 65535;require(count<=PassiveExpansion.MAX_OWNED)
                     val owned=linkedSetOf<String>()
@@ -382,11 +426,18 @@ class Ledger {
                         val id=ByteArray(size).also{buf.get(it)}.decodeToString()
                         require(owned.add(id))
                     }
-                    require(buf.remaining()==0&&PassiveExpansion.validOwnership(owned,l.researchSkills!=0L))
+                    require(buf.remaining()==(if(format>=4)17 else 0)&&PassiveExpansion.validOwnership(owned,l.researchSkills!=0L))
                     l.expansions=owned.toSet()
                 }else{
                     // One-time conservative migration credit for historical victories.
                     l.gems=t.completed.coerceIn(0,PassiveExpansion.MAX_GEMS)
+                }
+                if(format>=4){
+                    val mask=buf.int;val flag=buf.get().toInt();require(flag in 0..1)
+                    val validMask=GarageCatalog.items.fold(0){m,item->m or (1 shl item.id)}
+                    require(mask and validMask==mask && mask and GarageCatalog.defaultMask==GarageCatalog.defaultMask)
+                    l.cosmeticOwned=mask;l.garageMigrated=flag==1;l.lastDailyDay=buf.long;l.dailyIndex=buf.int
+                    require(l.lastDailyDay>=-1L&&l.dailyIndex in DepotCatalog.daily.indices&&buf.remaining()==0)
                 }
                 l
             } catch (_: BufferUnderflowException) {

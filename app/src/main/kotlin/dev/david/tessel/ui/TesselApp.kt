@@ -116,6 +116,14 @@ fun TesselApp(
     var statsOpen by rememberSaveable { mutableStateOf(false) }
     var cardsOpen by rememberSaveable { mutableStateOf(false) }
     var garageOpen by rememberSaveable { mutableStateOf(false) }
+    var depotOpen by rememberSaveable { mutableStateOf(false) }
+    var dailyOpen by rememberSaveable { mutableStateOf(false) }
+    var promptedDay by rememberSaveable { mutableStateOf(-1L) }
+    var today by remember { mutableStateOf(System.currentTimeMillis()/86_400_000L) }
+    LaunchedEffect(Unit){while(true){today=System.currentTimeMillis()/86_400_000L;delay(30_000)}}
+    LaunchedEffect(ledger.cosmeticOwned,ledger.garageMigrated){
+        if(ledger.garageMigrated)store.update{old->old.copy(cosmeticOwned=ledger.cosmeticOwned,tankLook=dev.david.tessel.core.content.TankLook.decode(old.tankLook.encode(),ledger.cosmeticOwned))}
+    }
     var treeOpen by rememberSaveable { mutableStateOf(false) }
     var expansionOpen by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(treeOpen,mode){if(!treeOpen||mode!=Mode.HOME)expansionOpen=false}
@@ -138,7 +146,7 @@ fun TesselApp(
     LaunchedEffect(settings) { game.applySettings(settings) }
     LaunchedEffect(shop) { shop?.let { lastShop = it } }
     // Opening the tree is always a deliberate player action.
-    LaunchedEffect(mode) { treeOpen=false;if(mode!=Mode.HOME){profileOpen=false;cardsOpen=false} }
+    LaunchedEffect(mode) { treeOpen=false;if(mode!=Mode.HOME){profileOpen=false;cardsOpen=false;depotOpen=false;dailyOpen=false} }
     val arsenalVisible=cardsOpen && mode==Mode.HOME
     val orientationRequest by rememberUpdatedState(onArsenalOrientation)
     LaunchedEffect(arsenalVisible){orientationRequest(arsenalVisible)}
@@ -156,10 +164,17 @@ fun TesselApp(
             profileOpen = false
             cardsOpen = false
             garageOpen = false
+            depotOpen = false
+            dailyOpen = false
             treeOpen = false
             statsOpen = false
             lobbyOpen = true
         }
+    }
+
+    val dailyEligible=dev.david.tessel.BuildConfig.DEBUG&&settings.tutorialSeen&&onStart==null&&mode==Mode.HOME&&!settingsOpen&&!lobbyOpen&&!statsOpen&&!cardsOpen&&!garageOpen&&!treeOpen&&!playOpen&&!profileOpen&&!depotOpen&&!devOpen
+    LaunchedEffect(dailyEligible,today,ledger.lastDailyDay){
+        if(dailyEligible&&ledger.canClaimDaily(today)&&promptedDay!=today){promptedDay=today;dailyOpen=true}
     }
 
     val leaveCoop = {
@@ -285,7 +300,7 @@ fun TesselApp(
         }
 
         AnimatedVisibility(
-            visible = mode == Mode.HOME && !settingsOpen && !lobbyOpen && !statsOpen && !cardsOpen && !garageOpen && !treeOpen && !playOpen && !profileOpen,
+            visible = mode == Mode.HOME && !settingsOpen && !lobbyOpen && !statsOpen && !cardsOpen && !garageOpen && !treeOpen && !playOpen && !profileOpen && !depotOpen && !dailyOpen,
             enter = fadeIn(Springs.ui()),
             exit = fadeOut(Springs.ui()),
         ) {
@@ -297,6 +312,9 @@ fun TesselApp(
                 onStats = { game.menuSound();statsOpen = true },
                 onCards = { game.menuSound();cardsOpen = true },
                 onGarage = { game.menuSound();garageOpen = true },
+                onShop = { game.menuSound();depotOpen=true },
+                onDaily = { game.menuSound();dailyOpen=true;promptedDay=today },
+                dailyReady=dev.david.tessel.BuildConfig.DEBUG&&ledger.canClaimDaily(today),
                 onTree = { game.menuSound();treeOpen=true },
                 onSettings = { game.menuSound();settingsOpen = true },
                 onProfile = { game.menuSound();profileOpen=true },
@@ -380,12 +398,22 @@ fun TesselApp(
         }
 
         AnimatedVisibility(visible = garageOpen && mode == Mode.HOME, enter = fadeIn(Springs.ui()), exit = fadeOut(Springs.ui())) {
-            dev.david.tessel.ui.screens.GarageScreen(settings, ledger, store::update, onBack = { garageOpen = false })
+            dev.david.tessel.ui.screens.GarageScreen(settings, ledger, store::update, onBack = { garageOpen = false },onShop={garageOpen=false;depotOpen=true;game.menuSound()})
+        }
+
+        if(depotOpen&&mode==Mode.HOME){
+            dev.david.tessel.ui.screens.SupplyDepotScreen(settings,ledger,onBack={depotOpen=false;game.menuSound()},onCosmetic={id->
+                val own=ledgerStore.state.value.ownsCosmetic(id)||ledgerStore.buyCosmetic(id)
+                if(own){val mask=ledgerStore.state.value.cosmeticOwned;store.update{old->old.copy(cosmeticOwned=mask,tankLook=old.tankLook.equip(id,mask))};game.menuSound()}
+            })
+        }
+        if(dailyOpen&&mode==Mode.HOME){
+            dev.david.tessel.ui.screens.DailySupplyScreen(ledger,today,onClaim={if(ledgerStore.claimDaily(today))game.menuSound()},onBack={dailyOpen=false;game.menuSound()})
         }
 
         // A new install offers the tutorial once. Drawn after the home screen, or that would cover it.
         Sheet(
-            visible = onStart == null && !settings.tutorialSeen && mode == Mode.HOME && !settingsOpen && !lobbyOpen && !statsOpen && !cardsOpen && !garageOpen && !playOpen && !profileOpen && !treeOpen,
+            visible = onStart == null && !settings.tutorialSeen && mode == Mode.HOME && !settingsOpen && !lobbyOpen && !statsOpen && !cardsOpen && !garageOpen && !playOpen && !profileOpen && !treeOpen && !depotOpen && !dailyOpen,
             onDismiss = { store.update { it.copy(tutorialSeen = true) } },
         ) {
             Column(
@@ -485,7 +513,7 @@ fun TesselApp(
             else dev.david.tessel.ui.screens.SkillTreeScreen(
                 clearedStage=if(account)ledger.researchStage else currentShop?.stage ?: ((run?.stage ?: 1)-1).coerceAtLeast(0),
                 mask=if(account)ledger.researchSkills else currentShop?.skillNodes ?: run?.skillNodes ?: 0L,
-                coins=if(account)ledger.researchCores else currentShop?.coins ?: run?.coinsInHand ?: 0,
+                coins=if(account)ledger.gold else currentShop?.coins ?: run?.coinsInHand ?: 0,
                 canSpend=account || (currentShop!=null && !currentShop.selfReady && currentShop.perkOffers.isEmpty()),
                 onSpend={id->if(account)ledgerStore.buyResearch(id) else game.buySkill(id)},
                 permanent=account,
@@ -503,7 +531,7 @@ fun TesselApp(
 
     val treeHandlesBack=treeOpen && lobbyState !is LobbyState.Reconnecting && !held && (mode==Mode.HOME||mode==Mode.SHOP||mode==Mode.PAUSED)
     val mapHandlesBack=mode==Mode.SHOP&&(shop?:lastShop)!=null&&!devOpen&&!treeOpen&&!settingsOpen&&!held&&lobbyState !is LobbyState.Reconnecting
-    BackHandler(enabled = !arsenalVisible && !treeHandlesBack && !mapHandlesBack && (profileOpen || devOpen || treeOpen || settingsOpen || lobbyOpen || statsOpen || garageOpen || playOpen || mode != Mode.HOME)) {
+    BackHandler(enabled = !arsenalVisible && !treeHandlesBack && !mapHandlesBack && (profileOpen || devOpen || treeOpen || settingsOpen || lobbyOpen || statsOpen || garageOpen || depotOpen || dailyOpen || playOpen || mode != Mode.HOME)) {
         when {
             treeOpen -> treeOpen=false
             minutesOpen -> minutesOpen = false
@@ -513,6 +541,8 @@ fun TesselApp(
             profileOpen -> profileOpen=false
             cardsOpen -> cardsOpen = false
             garageOpen -> garageOpen = false
+            depotOpen -> depotOpen = false
+            dailyOpen -> dailyOpen = false
             playOpen -> playOpen = false
             lobbyOpen -> {
                 lobby.leave()

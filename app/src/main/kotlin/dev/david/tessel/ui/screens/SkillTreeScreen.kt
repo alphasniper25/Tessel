@@ -83,7 +83,7 @@ fun SkillTreeScreen(clearedStage:Int,mask:Long,coins:Int,canSpend:Boolean,
             Spacer(Modifier.weight(1f))
             Text("$count / ${SkillGraph.COUNT} unlocked",Type.subhead,c.ink)
             Spacer(Modifier.width(10.dp))
-            if(permanent)Text("$coins Research Cores",Type.subhead,c.accent) else if(backLabel=="Home")Text("Preview",Type.footnote,c.ink2) else CoinAmount(coins,style=Type.headline)
+            if(permanent)Text("$coins Gold",Type.subhead,c.accent) else if(backLabel=="Home")Text("Preview",Type.footnote,c.ink2) else CoinAmount(coins,style=Type.headline)
             if(permanent&&onExpansion!=null){Spacer(Modifier.width(8.dp));SecondaryButton("Gem sectors · $expansionGems",onExpansion)}
         }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(bottom=4.dp).clip(RoundedCornerShape(10.dp)).background(c.surface)) {

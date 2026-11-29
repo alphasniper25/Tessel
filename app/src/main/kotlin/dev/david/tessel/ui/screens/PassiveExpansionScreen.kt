@@ -171,7 +171,7 @@ fun PassiveExpansionScreen(ledger:Ledger,onBuy:(String)->Unit,onBack:()->Unit){
                     FitText(if(have)"+${percent(before)} sector bonus" else "${percent(before)} → ${percent(after)} sector bonus",20f,c.accent,Modifier.fillMaxWidth(),true)
                     FitText(when{
                         have->"Owned permanently. Applies in future campaigns for the matching tank."
-                        ledger.researchSkills==0L->"Unlock a core passive with Research Cores first."
+                        ledger.researchSkills==0L->"Unlock a core passive with Gold first."
                         parent!=null&&parent !in owned->"Unlock the connected gateway first."
                         ledger.gems<n.price->"Needs ${n.price} gems. Win the campaign to earn more."
                         else->"Purchase to reveal ${PassiveExpansion.children(n.id).size} additional connected upgrades."

@@ -80,6 +80,30 @@ class ScreenshotsProgression{
         compose.onNodeWithText("Unlock · 5").performClick();capture("16-rammer-active-skill-owned")
         compose.runOnIdle{sector=Techniques.droneSector};capture("17-drone-modes")
     }
+    @Test fun homeAndDepotNativePreviews(){
+        val ledger=dev.david.tessel.core.stats.Ledger()
+        repeat(5){ledger.record(dev.david.tessel.core.stats.RunEntry(1L,Difficulty.IMPOSSIBLE,50,1500,100,100,1000,10,1,-1,false,1000,100,0,0,0,5,true))}
+        ledger.migrateGarage(GarageCatalog.defaultMask)
+        var screen by mutableIntStateOf(0)
+        var state by mutableStateOf(ledger.copy())
+        val settings=dev.david.tessel.platform.store.Settings()
+        compose.setContent{TesselTheme{
+            when(screen){
+                0->HomeScreen(settings,state,{}, {}, {}, {},onShop={screen=1},onDaily={screen=2},dailyReady=true)
+                1->SupplyDepotScreen(settings,state,{screen=0},{id->if(ledger.buyCosmetic(id))state=ledger.copy()})
+                else->DailySupplyScreen(state,100L,{if(ledger.claimDaily(100L))state=ledger.copy()},{screen=0})
+            }
+        }}
+        compose.onNodeWithTag("h11-home").assertExists();capture("18-h11-home")
+        compose.onNodeWithText("Shop").performClick();compose.onNodeWithTag("s13-supply-depot").assertExists();capture("19-s13-featured")
+        compose.onNodeWithTag("depot-tab-GOLD").performClick();capture("20-gold-only")
+        compose.onNodeWithTag("depot-tab-GEMS").performClick();capture("21-gems-only")
+        compose.onNodeWithTag("depot-tab-SKINS").performClick();capture("22-skins")
+        compose.onNodeWithTag("depot-tab-PARTS").performClick();capture("23-parts")
+        compose.onNodeWithTag("depot-tab-FREE").performClick();capture("24-free-rewards")
+        compose.runOnIdle{screen=2};capture("25-daily-supply")
+        compose.onNodeWithText("CLAIM FREE REWARD").performClick();compose.onNodeWithText("NEXT REWARD TOMORROW").assertExists()
+    }
     @Test fun progressionViews(){
         var frame by mutableStateOf(TankEvolution.BASIC)
         var stage by mutableStateOf(1)

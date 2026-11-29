@@ -38,6 +38,18 @@ class LedgerStore(private val file: File) {
         best
     }
 
+    fun migrateGarage(mask:Int)=synchronized(lock){if(ledger.migrateGarage(mask))publish()}
+
+    fun buyCosmetic(id:Int):Boolean=synchronized(lock){
+        if(!ledger.buyCosmetic(id))return@synchronized false
+        publish();true
+    }
+
+    fun claimDaily(day:Long):Boolean=synchronized(lock){
+        if(!dev.david.tessel.BuildConfig.DEBUG||!ledger.claimDaily(day))return@synchronized false
+        publish();true
+    }
+
     fun buyResearch(id:Int):Boolean=synchronized(lock){
         if(!ledger.buyResearch(id))return@synchronized false
         publish();true
@@ -66,7 +78,7 @@ class LedgerStore(private val file: File) {
 
     /** Wipes everything: history, totals and logbook. */
     fun erase() = synchronized(lock) {
-        ledger = Ledger()
+        ledger = ledger.clearedHistory()
         publish()
     }
 

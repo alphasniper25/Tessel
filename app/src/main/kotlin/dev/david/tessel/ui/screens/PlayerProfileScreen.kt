@@ -104,7 +104,7 @@ fun PlayerProfileScreen(initialName:String,ledger:Ledger,onName:(String)->Unit,o
                 SecondaryButton("Settings",onSettings,Modifier.fillMaxWidth())
                 if(onDeveloper!=null)SecondaryButton("Developer Options",onDeveloper,Modifier.fillMaxWidth())
                 SecondaryButton("Statistics",onStats,Modifier.fillMaxWidth())
-                Text("${GarageCatalog.earned(ledger.totals)} lifetime garage credits earned",Type.footnote,c.ink2)
+                Text("${ledger.gold} Gold · ${ledger.gems} Gems",Type.footnote,c.ink2)
             }
         }
     }

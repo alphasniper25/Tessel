@@ -35,6 +35,9 @@ class MainActivity : ComponentActivity() {
         LogExport.installCrashNote(this)
         val store = SettingsStore(this)
         val ledger = LedgerStore(java.io.File(filesDir, "ledger.dat"))
+        ledger.migrateGarage(store.settings.value.cosmeticOwned)
+        val owned=ledger.state.value.cosmeticOwned
+        store.update{old->old.copy(cosmeticOwned=owned,tankLook=dev.david.tessel.core.content.TankLook.decode(old.tankLook.encode(),owned))}
         val saves = SoloSaves(filesDir)
         game = GameSurfaceView(this)
         game.ledger = ledger
