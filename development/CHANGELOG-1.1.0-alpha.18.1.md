@@ -9,3 +9,6 @@ Build 48 passed Android regression, native previews and intermediate APK assembl
 - Cash prices, bundle and effect cards, and opt-in rewarded ads are previews only: no purchase, advertisement, effect entitlement or reward callback enabled. Limits configured 3 gold ads/day and 1 gem ad/day; future service must enforce. No live purchase or ad SDK enabled.
 - New economy tests and native preview test added; regression and visual outputs not yet verified.
 - Build 49 reserved, source-only workflow; signing remains gated by pinned certificate and official verification.
+
+## Build authorization
+Owner explicitly authorized Build 49 APK after successful source regression and native screenshots (run 46239240891). Preserve Google sign-in and Google Play placeholders, Settings developer toggle and Developer Options. CI repeats validation before intermediate debug assembly. Permanent signing and installation compatibility remain separate mandatory gates.
