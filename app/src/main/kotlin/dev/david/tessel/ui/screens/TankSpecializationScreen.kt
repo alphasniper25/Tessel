@@ -203,7 +203,17 @@ private fun TankSpecializationContent(ledger:Ledger,onUnlock:(TankEvolution)->Bo
                         drawLine(color,Offset(u.x,mid),Offset(v.x,mid),lineWidth)
                         drawLine(color,Offset(v.x,mid),Offset(v.x,bottom),lineWidth)
                     }else{
-                        drawLine(color,u,v,lineWidth)
+                        // Stop at the visible card edges, not at their centers.
+                        // Translucent owned cards must never show lines over art or labels.
+                        fun boundary(p:TankSpecializationPoint,center:Offset,toward:Offset):Offset{
+                            val dx=toward.x-center.x;val dy=toward.y-center.y
+                            val hw=(if(p.root)TankSpecializationMap.ROOT_W else TankSpecializationMap.NODE_W)*sc*.5f
+                            val hh=(if(p.root)TankSpecializationMap.ROOT_H else TankSpecializationMap.NODE_H)*sc*.5f
+                            val t=min(if(abs(dx)>1e-5f)hw/abs(dx) else Float.POSITIVE_INFINITY,
+                                if(abs(dy)>1e-5f)hh/abs(dy) else Float.POSITIVE_INFINITY).coerceIn(0f,1f)
+                            return Offset(center.x+dx*t,center.y+dy*t)
+                        }
+                        drawLine(color,boundary(a,u,v),boundary(b,v,u),lineWidth)
                     }
                 }
                 for(p in map.points){
@@ -301,14 +311,18 @@ private fun TankSpecializationContent(ledger:Ledger,onUnlock:(TankEvolution)->Bo
                     if(known){
                         val explore=legacyAnchor!=null&&have&&node.id!=legacyAnchor&&TankSpecializationMap.allChildren(node.frame,node.id).isNotEmpty()
                         DepotAction(if(explore)"Explore branch" else if(have)"Owned" else if(node.root)"Unlock tank · $price" else "Unlock · $price",
-                            {if(explore)openLegacy(node.id) else if(node.root)onUnlock(node.frame) else onBuy(node.frame,node.id)},
+                            {if(explore)openLegacy(node.id) else if(node.root){
+                                if(onUnlock(node.frame)){cx=330f;cy=0f;zoom=1f}
+                            }else onBuy(node.frame,node.id)},
                             Modifier.fillMaxWidth().height(38.dp),enabled=available||explore,primary=available||explore,currency=if(explore||have)null else DepotCurrency.GEMS)
                         if(node.root&&have&&legacyAnchor==null){
-                            Row(Modifier.fillMaxWidth().height(31.dp),horizontalArrangement=Arrangement.spacedBy(4.dp)){
-                                SmallButton("Legacy",{openLegacy(node.id)},Modifier.weight(1f))
-                                SmallButton(if(frame.drones)"Drone modes" else "Shared legacy",
-                                    {openLegacy(TankSpecializationMap.familyRoot(frame))},Modifier.weight(1f),
-                                    enabled=TankSpecializationMap.familyRoot(frame) in owned)
+                            val familyRoot=TankSpecializationMap.familyRoot(frame)
+                            val oldFrame=owned.any{id->id.startsWith(node.id)&&id!=node.id&&id.substringAfter(':').all{it in '0'..'3'}}
+                            val oldFamily=familyRoot in owned&&(frame.drones||owned.any{id->id.startsWith(familyRoot)&&id!=familyRoot})
+                            if(oldFrame||oldFamily)Row(Modifier.fillMaxWidth().height(31.dp),horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                                if(oldFrame)SmallButton("Legacy",{openLegacy(node.id)},Modifier.weight(1f))
+                                if(oldFamily)SmallButton(if(frame.drones)"Drone modes" else "Shared legacy",
+                                    {openLegacy(familyRoot)},Modifier.weight(1f))
                             }
                         }
                     }
