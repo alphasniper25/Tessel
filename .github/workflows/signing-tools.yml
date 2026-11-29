@@ -15,8 +15,10 @@ jobs:
           mkdir -p output
           cp "$ANDROID_HOME/build-tools/37.0.0/lib/apksigner.jar" output/
           cp "$ANDROID_HOME/build-tools/37.0.0/zipalign" output/
+          cp "$ANDROID_HOME/build-tools/37.0.0/aapt2" output/
+          sha256sum output/*
       - uses: actions/upload-artifact@v4
         with:
           name: android-signing-tools
           path: output/
-          retention-days: 1
+          retention-days: 3
