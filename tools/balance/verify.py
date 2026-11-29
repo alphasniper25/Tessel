@@ -23,7 +23,8 @@ def execute(jar, name):
 
 def check_baseline(compiler, tmp):
     jar = tmp / "baseline-comparison.jar"
-    checks = [("BalanceGolden", "golden.sha256"), ("CompatibilityGolden", "compatibility.sha256")]
+    checks = [("BalanceGolden", "golden.sha256"), ("CompatibilityGolden", "compatibility.sha256"),
+              ("ShopQuoteGolden", "shop-quotes.txt")]
     compile_probe(compiler, CORE, [GOLD / (name + ".kt") for name, _ in checks], jar)
     for name, filename in checks:
         result = execute(jar, name)
