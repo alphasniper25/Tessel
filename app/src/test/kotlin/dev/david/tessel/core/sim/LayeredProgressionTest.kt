@@ -53,8 +53,84 @@ class LayeredProgressionTest{
         val r=Ledger.read(l.write())!!
         assertTrue(r.knowsTank(f));assertTrue(r.knowsCard(Upgrades.DAMAGE));assertEquals(l.expansions,r.expansions)
         assertNotNull(Wire.readLobbyChoice(Wire.lobbyChoice(1,LobbyChoice(expansion=l.expansionProfile))))
-        val v4=Ledger().write().let{it.copyOf(it.size-Ledger.V5_TAIL).also{b->b[2]=4}}
+        val v4=Ledger().write().let{it.copyOf(it.size-Ledger.V6_TAIL).also{b->b[2]=4}}
         assertTrue(Ledger.read(v4)!!.knowsTank(TankEvolution.BASIC))
+    }
+    @Test fun everyMajorCoreEndHasItsOwnGateAndSevenLanesAreIndependent(){
+        val l=rich()
+        assertEquals(SkillSector.entries.toSet(),GeneralTrack.entries.map{it.sector}.toSet())
+        assertEquals(7,GeneralTrack.entries.size)
+        val empty=GeneralMap.create(emptyList(),emptyList())
+        for(t in GeneralTrack.entries){
+            assertTrue(empty.edges.contains(GeneralEdge(GeneralMap.coreId(t.coreId),GeneralMap.id(t,0,-1))))
+            assertFalse(l.canBuyLayer(t));assertFalse(l.canBuyRepeat(t))
+        }
+        for(sector in SkillSector.entries)for(i in listOf(0,1,3,6,8))
+            assertTrue(l.buyResearch(sector.ordinal*9+i))
+        for(t in GeneralTrack.entries){
+            val gold=l.gold;val gems=l.gems;val price=l.layerPrice(0)
+            assertTrue(t.name,l.buyLayer(t))
+            assertEquals(gems-price,l.gems);assertEquals(gold,l.gold)
+            assertFalse(l.buyLayer(t))
+            repeat(8){val cost=l.repeatPrice(l.rank(t));val before=l.gold;assertTrue(l.buyRepeat(t));assertEquals(before-cost,l.gold)}
+            assertFalse(l.buyRepeat(t));assertTrue(l.canBuyLayer(t))
+        }
+        val read=Ledger.read(l.write())!!
+        for(t in GeneralTrack.entries){assertEquals(8,read.rank(t));assertEquals(1,read.gates(t))}
+        val map=GeneralMap.create(GeneralTrack.entries.map{l.rank(it)},GeneralTrack.entries.map{l.gates(it)})
+        for(p in empty.points)assertEquals(p,map.byId[p.id])
+        assertEquals(map.points.size,map.points.distinctBy{it.id}.size)
+        assertTrue(map.edges.all{it.a in map.byId&&it.b in map.byId})
+        assertEquals(l.expansionProfile,read.expansionProfile)
+        assertNotNull(Wire.readLobbyChoice(Wire.lobbyChoice(1,LobbyChoice(researchSkills=l.researchSkills,expansion=l.expansionProfile))))
+    }
+    @Test fun v5MigrationPreservesFourLanesAndExistingPurchases(){
+        val l=rich()
+        val f=TankEvolution.BASIC
+        assertTrue(l.unlockTank(f))
+        val root=TankSpecializationMap.rootId(f)
+        assertTrue(l.buyTankResearch(f,PassiveExpansion.children(root).first().id))
+        for(sector in SkillSector.entries)for(i in listOf(0,1,3,6,8))assertTrue(l.buyResearch(sector.ordinal*9+i))
+        for(t in GeneralTrack.entries.take(GeneralProgress.LEGACY_TRACKS)){
+            assertTrue(l.buyLayer(t));repeat(3){assertTrue(l.buyRepeat(t))}
+        }
+        val old=l.write().let{it.copyOf(it.size-(Ledger.V6_TAIL-Ledger.V5_TAIL)).also{b->b[2]=5}}
+        val restored=Ledger.read(old)!!
+        assertEquals(l.gold,restored.gold);assertEquals(l.gems,restored.gems)
+        assertEquals(l.expansions,restored.expansions)
+        assertEquals(l.researchSkills,restored.researchSkills)
+        assertEquals(l.expansionProfile,restored.expansionProfile)
+        for(t in GeneralTrack.entries){
+            assertEquals(if(t.ordinal<4)3 else 0,restored.rank(t))
+            assertEquals(if(t.ordinal<4)1 else 0,restored.gates(t))
+        }
+        val corrupt=old.copyOf(old.size-1);assertNull(Ledger.read(corrupt))
+    }
+    @Test fun economyLanesHaveRealAccountBenefitsWithoutChangingRunProfile(){
+        val l=rich()
+        for(t in GeneralTrack.entries.filter{it.accountOnly}){
+            val sector=t.sector
+            for(i in listOf(0,1,3,6,8))assertTrue(l.buyResearch(sector.ordinal*9+i))
+            assertTrue(l.buyLayer(t));repeat(8){assertTrue(l.buyRepeat(t))}
+        }
+        assertTrue(l.expansionProfile.isEmpty())
+        assertTrue(l.layerPrice(10)<GeneralProgress.gemPrice(10))
+        assertTrue(l.repeatPrice(100)<GeneralProgress.goldPrice(100))
+        val entry=RunEntry(2L,Difficulty.IMPOSSIBLE,50,1200,100,100,1000,10,1,-1,false,1000,100,0,0,0,5,true)
+        val before=l.gold
+        l.record(entry)
+        assertTrue(l.gold-before>ResearchProgress.reward(50,10,true))
+        val copy=Ledger.read(l.write())!!
+        assertEquals(l.layerPrice(10),copy.layerPrice(10));assertEquals(l.repeatPrice(100),copy.repeatPrice(100))
+    }
+    @Test fun finishedLaneRetainsLastRankAndDoesNotShowExtraGate(){
+        val rank=GeneralProgress.MAX_RANK
+        val gates=rank/GeneralProgress.PER_LAYER
+        val map=GeneralMap.create(listOf(rank),listOf(gates),GeneralTrack.DAMAGE,gates)
+        assertNotNull(map.byId[GeneralMap.id(GeneralTrack.DAMAGE,gates-1,7)])
+        assertNull(map.byId[GeneralMap.id(GeneralTrack.DAMAGE,gates,-1)])
+        assertFalse(GeneralProgress.canRank(rank,gates,Int.MAX_VALUE))
+        assertFalse(GeneralProgress.canGate(SkillGraph.MASK,GeneralTrack.DAMAGE,rank,gates,Int.MAX_VALUE))
     }
     private fun counterWorld(power:Float,licensed:Boolean):World{
         val w=World(seed=2);w.spawning=false

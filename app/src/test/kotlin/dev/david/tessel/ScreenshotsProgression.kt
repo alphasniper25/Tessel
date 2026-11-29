@@ -86,7 +86,7 @@ class ScreenshotsProgression{
         }}
         capture("30-general-passive-core")
         compose.onNodeWithText("Fit all").performClick();capture("31-general-passive-layer")
-        compose.onNodeWithText("Frontier").performClick();capture("32-damage-frontier")
+        compose.onNodeWithText("›").performClick();capture("32-damage-frontier")
         compose.onNodeWithText("Home").performClick();capture("33-discovery-logbook")
         compose.onNodeWithTag("logbook-tank-"+TankEvolution.BASIC.ordinal).performClick()
         compose.onNodeWithText("Tank research · Gems").assertDoesNotExist()
@@ -96,6 +96,44 @@ class ScreenshotsProgression{
         compose.onNodeWithText("Logbook").performClick()
         compose.onNodeWithText("Enemies").performClick();capture("35-enemy-logbook")
         compose.onNodeWithTag("logbook-enemy-"+Bestiary.FANNER).performClick();capture("36-enemy-attack-preview")
+    }
+    @Test fun sevenGateAndSeparateTankTreePreviews(){
+        val l=dev.david.tessel.core.stats.Ledger()
+        l.record(dev.david.tessel.core.stats.RunEntry(1L,Difficulty.IMPOSSIBLE,50,1500,100,100,1000,10,1,-1,false,1000,100,0,0,0,5,true))
+        l.grantTestCurrency(1_000_000,100_000)
+        for(sector in SkillSector.entries)for(i in listOf(0,1,3,6,8))check(l.buyResearch(sector.ordinal*9+i))
+        val tally=dev.david.tessel.core.stats.Tally()
+        tally.discover(TankEvolution.TWIN);l.merge(tally)
+        var state by mutableStateOf(l.copy())
+        var tanks by mutableStateOf(false)
+        compose.setContent{TesselTheme{
+            if(tanks)TankSpecializationScreen(state,{frame->l.unlockTank(frame).also{state=l.copy()}},{frame,id->l.buyTankResearch(frame,id).also{state=l.copy()}},{tanks=false})
+            else GeneralPassiveTreeScreen(state,{id->if(l.buyResearch(id))state=l.copy()},{track->if(l.buyLayer(track))state=l.copy()},{track->if(l.buyRepeat(track))state=l.copy()},{},onTanks={tanks=true})
+        }}
+        compose.onNodeWithText("Fit all").performClick();capture("42-all-major-gem-gates")
+        compose.runOnIdle{check(l.buyLayer(GeneralTrack.FORTUNE));repeat(3){check(l.buyRepeat(GeneralTrack.FORTUNE))};state=l.copy()}
+        repeat(6){compose.onNodeWithText("›").performClick()}
+        capture("43-fortune-repeat-branch")
+        compose.onNodeWithText("Tanks").performClick()
+        compose.onNodeWithTag("tank-specialization-map").assertIsDisplayed()
+        capture("44-tank-research-locked")
+        compose.onNodeWithText("Unlock tank · "+l.tankRootPrice(TankEvolution.BASIC)).performClick()
+        compose.runOnIdle{check(TankSpecializationMap.rootId(TankEvolution.BASIC) in l.expansions)}
+        capture("45-tank-unlocked-starter-choices")
+        compose.runOnIdle{
+            check(l.buyTankResearch(TankEvolution.BASIC,TankSpecializationMap.visibleChildren(TankEvolution.BASIC,TankSpecializationMap.rootId(TankEvolution.BASIC),l.expansions).first()))
+            state=l.copy()
+        }
+        capture("46-tank-progressive-reveal")
+        compose.onNodeWithText("Fit all").performClick();capture("47-tank-all-33-roots")
+        compose.onNodeWithText("Tank ›").performClick()
+        compose.onNodeWithText("Twin").assertExists()
+        capture("48-tank-navigation-twin")
+        compose.onNodeWithText("Tank ›").performClick()
+        compose.onNodeWithText("UNDISCOVERED").assertExists()
+        capture("49-undiscovered-tank-research")
+        compose.onNodeWithText("‹ Passives").performClick()
+        compose.onNodeWithTag("unified-passive-map").assertIsDisplayed()
     }
     @Test fun techniqueNativePreviews(){
         val ledger=dev.david.tessel.core.stats.Ledger()

@@ -541,7 +541,7 @@ class Ledger {
                     val tanks=(1L shl TankEvolution.entries.size)-1
                     val cards=(1L shl Upgrades.count)-1
                     l.discoveredTanks=buf.long and tanks or 1L;l.discoveredCards=buf.long and cards;l.discoveredPerks=buf.int and ((1 shl dev.david.tessel.core.content.Perks.count)-1)
-                    for(i in 0 until if(format>=6)GeneralTrack.entries.size else GeneralProgress.LEGACY_TRACKS){
+                    for(i in 0 until (if(format>=6)GeneralTrack.entries.size else GeneralProgress.LEGACY_TRACKS)){
                         val rank=buf.int;val gate=buf.int;require(GeneralProgress.valid(rank,gate))
                         require(rank==0&&gate==0||dev.david.tessel.core.content.SkillGraph.owns(l.researchSkills,GeneralTrack.entries[i].coreId))
                         l.repeatRanks[i]=rank;l.repeatGates[i]=gate
