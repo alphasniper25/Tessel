@@ -63,6 +63,12 @@ class LedgerStore(private val file: File) {
     fun buyLayer(track:dev.david.tessel.core.content.GeneralTrack)=synchronized(lock){if(!ledger.buyLayer(track))false else{publish();true}}
     fun buyRepeat(track:dev.david.tessel.core.content.GeneralTrack)=synchronized(lock){if(!ledger.buyRepeat(track))false else{publish();true}}
     fun buyTankResearch(frame:dev.david.tessel.core.content.TankEvolution,id:String)=synchronized(lock){if(!ledger.buyTankResearch(frame,id))false else{publish();true}}
+    fun setTestWallet(gold:Boolean,gems:Boolean)=synchronized(lock){
+        val enabled=dev.david.tessel.BuildConfig.DEBUG
+        if(ledger.infiniteGold!=(enabled&&gold)||ledger.infiniteGems!=(enabled&&gems)){
+            ledger.setTestWallet(enabled&&gold,enabled&&gems);flow.value=ledger.copy()
+        }
+    }
     fun grantTestCurrency(gold:Int,gems:Int)=synchronized(lock){if(dev.david.tessel.BuildConfig.DEBUG){ledger.grantTestCurrency(gold,gems);publish()}}
 
     /** Counts a finished duel. */
@@ -83,7 +89,7 @@ class LedgerStore(private val file: File) {
 
     /** Wipes everything: history, totals and logbook. */
     fun erase() = synchronized(lock) {
-        ledger = ledger.clearedHistory()
+        ledger = ledger.clearedHistory().also{it.setTestWallet(ledger.infiniteGold,ledger.infiniteGems)}
         publish()
     }
 

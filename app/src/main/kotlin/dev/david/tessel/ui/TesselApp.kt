@@ -141,7 +141,7 @@ fun TesselApp(
     LaunchedEffect(mode){if(mode==Mode.HOME||mode==Mode.OVER)upgradeSession.clear()}
     var lastSummary by remember { mutableStateOf<RunSummary?>(null) }
 
-    LaunchedEffect(settings) { game.applySettings(settings);lobby.configureLocal(settings.nearbyBluetooth,settings.nearbyWifi,settings.nfcPairing) }
+    LaunchedEffect(settings) { game.applySettings(settings);lobby.configureLocal(settings.nearbyBluetooth,settings.nearbyWifi,settings.nfcPairing);ledgerStore.setTestWallet(settings.devUnlocked&&settings.dev.infiniteGold,settings.devUnlocked&&settings.dev.infiniteGems) }
     LaunchedEffect(shop) { shop?.let { lastShop = it } }
     // Opening the tree is always a deliberate player action.
     LaunchedEffect(mode) { treeOpen=false;if(mode!=Mode.HOME){profileOpen=false;cardsOpen=false;depotOpen=false;dailyOpen=false} }
@@ -474,7 +474,6 @@ fun TesselApp(
                 sandbox=sandbox,
                 liveShop=shop.takeIf{mode==Mode.SHOP&&it?.devPreview==true},
                 onWallet=game::devWallet,
-                onCredits={gold,gems->if(settings.devUnlocked&&mode==Mode.HOME)ledgerStore.grantTestCurrency(gold,gems)},
                 backLabel=if(settingsOpen)"Settings" else if(mode==Mode.SHOP)"Shop" else "Profile",
                 onSound=game::devSound,onHaptic=game::devHaptic,
                 onResult={ difficulty,scenario,won->

@@ -440,6 +440,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             world.devDamage[k] = t.damage
         }
         world.devBoss = d.boss
+        world.devAllBosses = d.allBosses
         world.devElites = d.elites
         world.devAllow(if (d.off.isEmpty()) null else BooleanArray(Bestiary.size) { it !in d.off })
         if (!solo) return

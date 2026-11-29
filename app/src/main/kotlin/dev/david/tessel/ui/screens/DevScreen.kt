@@ -61,8 +61,6 @@ import dev.david.tessel.platform.dev.LogExport
 import dev.david.tessel.platform.store.DEV_SPEEDS
 import dev.david.tessel.platform.store.Dev
 import dev.david.tessel.platform.store.Settings
-import dev.david.tessel.platform.net.RelayTransport
-import dev.david.tessel.platform.net.RelayCertificate
 import dev.david.tessel.ui.components.BackButton
 import dev.david.tessel.ui.components.Divider
 import dev.david.tessel.ui.components.Group
@@ -99,7 +97,6 @@ fun DevScreen(
     onHaptic:(Int)->Unit,
     liveShop:ShopView?=null,
     onWallet:(Int,Int)->Unit={_,_->},
-    onCredits:(Int,Int)->Unit={_,_->},
     backLabel:String="Settings",
     sandbox:Boolean=false,
     onBack: () -> Unit,
@@ -115,10 +112,9 @@ fun DevScreen(
     var skillMask by remember { mutableStateOf(0L) }
     var health by remember { mutableStateOf("") }
     var stock by remember { mutableStateOf(listOf(-1,-1,-1)) }
-    var reward by remember { mutableStateOf(DevReward.AUTO) }
     var allMissions by remember { mutableStateOf(true) }
     androidx.compose.runtime.LaunchedEffect(frame){stock=stock.map{raw->if(CardCode.item(raw)>=0&&!Upgrades.offered(CardCode.item(raw),frame))-1 else raw}}
-    fun scenario()=DevScenario(frame,skillMask,health.toIntOrNull()?:-1,stock,reward,allMissions,character)
+    fun scenario()=DevScenario(frame,skillMask,health.toIntOrNull()?:-1,stock,DevReward.NONE,allMissions,character)
 
     Column(
         Modifier
@@ -145,42 +141,9 @@ fun DevScreen(
                 verticalArrangement = Arrangement.spacedBy(Space.x6),
             ) {
                 if(!inRun){
-                    Group("Multiplayer server",footer="Self-signed HTTPS: paste the SHA-256 fingerprint from Hermes once. No CA or domain needed. HTTP is unencrypted; private testing only."){
-                        var probe by remember(settings.relayAddress,settings.allowInsecureRelay,settings.relayCertificatePin){mutableStateOf("Not tested")}
-                        Column(Modifier.padding(Space.x3),verticalArrangement=Arrangement.spacedBy(6.dp)){
-                            Text("Server URL",Type.subhead,c.ink)
-                            BasicTextField(settings.relayAddress,{v->onChange{it.copy(relayAddress=v.trim().take(200))}},singleLine=true,textStyle=Type.subhead.copy(color=c.ink),cursorBrush=SolidColor(c.accent),
-                                modifier=Modifier.fillMaxWidth().depotPanel(c.raised).padding(10.dp),decorationBox={inner->if(settings.relayAddress.isBlank())Text("https://host/tessel",Type.footnote,c.ink3);inner()})
-                            Text("Self-signed certificate fingerprint (optional)",Type.subhead,c.ink)
-                            BasicTextField(settings.relayCertificatePin,{v->onChange{it.copy(relayCertificatePin=v.take(160))}},singleLine=true,textStyle=Type.footnote.copy(color=c.ink),cursorBrush=SolidColor(c.accent),
-                                modifier=Modifier.fillMaxWidth().depotPanel(c.raised).padding(10.dp),decorationBox={inner->if(settings.relayCertificatePin.isBlank())Text("Paste SHA-256 from Hermes",Type.footnote,c.ink3);inner()})
-                            Text(if(settings.relayCertificatePin.isBlank())"Standard HTTPS trust (no pin)" else if(RelayCertificate.normalize(settings.relayCertificatePin)!=null)"Certificate fingerprint set · verify with server operator" else "Fingerprint must contain 64 hex digits",Type.footnote,if(settings.relayCertificatePin.isNotBlank()&&RelayCertificate.normalize(settings.relayCertificatePin)==null)c.danger else c.ink2)
-                            ToggleRow("Allow unencrypted HTTP test",settings.allowInsecureRelay,{v->onChange{it.copy(allowInsecureRelay=v)}},detail="Debug only. Room codes and gameplay can be intercepted. Prefer private VPN or trusted HTTPS.")
-                            val endpoint=RelayTransport.endpoint(settings.relayAddress,settings.allowInsecureRelay)
-                            PrimaryButton("Test server",{
-                                probe="Checking…"
-                                RelayTransport.probe(settings.relayAddress,settings.allowInsecureRelay,settings.relayCertificatePin){_,message->android.os.Handler(android.os.Looper.getMainLooper()).post{probe=message}}
-                            },Modifier.fillMaxWidth(),enabled=endpoint!=null&&(settings.relayCertificatePin.isBlank()||RelayCertificate.normalize(settings.relayCertificatePin)!=null))
-                            Text(probe,Type.footnote,c.ink2)
-                        }
-                    }
-                }
-                if(!inRun){
-                    Group("Test wallet credits",footer="Debug account only. Adds local test Gold and Gems; does not award campaign score or change server data."){
-                        var gold by rememberSaveable{mutableStateOf("1000")}
-                        var gems by rememberSaveable{mutableStateOf("20")}
-                        var message by remember{mutableStateOf("")}
-                        Column(Modifier.padding(Space.x3),verticalArrangement=Arrangement.spacedBy(6.dp)){
-                            Text("Gold to add",Type.subhead,c.coin)
-                            NumberEntry(gold,{gold=it},Modifier.fillMaxWidth())
-                            Text("Gems to add",Type.subhead,c.accent)
-                            NumberEntry(gems,{gems=it},Modifier.fillMaxWidth())
-                            PrimaryButton("Grant test credits",{
-                                val g=(gold.toIntOrNull()?:0).coerceIn(0,1000000);val m=(gems.toIntOrNull()?:0).coerceIn(0,100000)
-                                onCredits(g,m);message="Added $g Gold and $m Gems"
-                            },Modifier.fillMaxWidth(),enabled=(gold.toIntOrNull()?:0)>0||(gems.toIntOrNull()?:0)>0)
-                            if(message.isNotEmpty())Text(message,Type.footnote,c.accent)
-                        }
+                    Group("Test wallet",footer="Debug only. Unlimited spending does not change the stored balances. Unlocks purchased during testing stay on this test account. Turn off to restore normal balances."){
+                        ToggleRow("Infinite Gold",dev.infiniteGold,{v->change{it.copy(infiniteGold=v)}})
+                        ToggleRow("Infinite Gems",dev.infiniteGems,{v->change{it.copy(infiniteGems=v)}})
                     }
                 }
                 if(liveShop?.devPreview==true){
@@ -257,6 +220,7 @@ fun DevScreen(
                 }
 
                 Group("Starting Upgrades", footer = "Levels a trial run begins with. Only for Try a Run With These.") {
+                    SecondaryButton("Set all to zero",{change{it.copy(upgrades=emptyMap())}},Modifier.fillMaxWidth().padding(Space.x3))
                     for (id in 0 until Upgrades.count) {
                         val def = Upgrades.of(id)
                         val level = dev.upgrades[id] ?: 0
@@ -273,6 +237,7 @@ fun DevScreen(
                                 Text(def.name, Type.body, c.ink)
                                 Text(def.blurb, Type.footnote, c.ink3, maxLines = 1)
                             }
+                            Nudge("0") { set(0) }
                             Nudge("-1") { set(level - 1) }
                             NumberEntry(level.toString(),{set(it.toIntOrNull()?:0)},Modifier.width(58.dp))
                             Nudge("+1") { set(level + 1) }
@@ -294,11 +259,7 @@ fun DevScreen(
                     }
                     ToggleRow("All mission cards unlocked",allMissions,{allMissions=it})
                     Column(Modifier.padding(Space.x3),verticalArrangement=Arrangement.spacedBy(6.dp)){
-                        Text("Shop reward / evolution",Type.headline,c.ink)
-                        Text("Normal uses the selected stage; None opens a plain shop. Evolution forces a valid evolution choice where available.",Type.footnote,c.ink2)
-                        Segmented(DevReward.entries.map{it.label},reward.ordinal,{reward=DevReward.entries[it]})
-                        val evolutionNames=TankEvolution.options(frame,dev.startStage).map{it.label}
-                        if(reward==DevReward.EVOLUTION)Text(if(evolutionNames.isEmpty())"This frame has no further evolution. Select another starting frame." else "Preview choices: "+evolutionNames.joinToString(" · "),Type.footnote,c.accent)
+                        Text("Shop preview stock",Type.headline,c.ink)
                         for(slot in 0..2){
                             val raw=stock[slot];val id=CardCode.item(raw)
                             var defaultRarity by remember(slot,frame){mutableStateOf(CardRarity.COMMON)}
@@ -373,7 +334,7 @@ fun DevScreen(
 
                 Group("Reset", footer = "Reset puts every option above back to normal. Turn off developer mode to hide this page.") {
                     Row(Modifier.padding(Space.x3), horizontalArrangement = Arrangement.spacedBy(Space.x3)) {
-                        SecondaryButton("Reset Developer Settings", { change { Dev() };frame=TankEvolution.BASIC;skillMask=0L;health="";stock=listOf(-1,-1,-1);reward=DevReward.AUTO;allMissions=true }, Modifier.weight(1f), tint = c.danger)
+                        SecondaryButton("Reset Developer Settings", { change { Dev() };frame=TankEvolution.BASIC;skillMask=0L;health="";stock=listOf(-1,-1,-1);allMissions=true }, Modifier.weight(1f), tint = c.danger)
                         SecondaryButton("Turn off", { onChange { it.copy(devUnlocked = false, dev = Dev()) }; onBack() }, Modifier.width(96.dp))
                     }
                 }

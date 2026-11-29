@@ -24,6 +24,9 @@ data class Dev(
     val off: Set<Int> = emptySet(),
     /** A boss kind that comes in every stage, or -1. */
     val boss: Int = -1,
+    val allBosses:Boolean=false,
+    val infiniteGold:Boolean=false,
+    val infiniteGems:Boolean=false,
     val tweaks: Map<Int, Tweak> = emptyMap(),
     /** Upgrade levels to start a trial run with, by upgrade id. */
     val upgrades: Map<Int, Int> = emptyMap(),
@@ -40,7 +43,7 @@ data class Dev(
     val active get() = this != Dev()
 
     /** Anything that changes how a run plays once it is going; a start stage or coins only matter at the start. */
-    val changesTheRun get() = invincible || noSpawns || speed != 1f || off.isNotEmpty() || boss >= 0 || elites || tweaks.values.any { it != Tweak() }
+    val changesTheRun get() = invincible || noSpawns || speed != 1f || off.isNotEmpty() || boss >= 0 || allBosses || elites || tweaks.values.any { it != Tweak() }
 
     fun tweak(kind: Int) = tweaks[kind] ?: Tweak()
 }
@@ -146,6 +149,9 @@ class SettingsStore(context: Context) {
             .putBoolean(KEY_DEV_UNLOCKED, next.devUnlocked)
             .putString(KEY_DEV_OFF, next.dev.off.joinToString(","))
             .putInt(KEY_DEV_BOSS, next.dev.boss)
+            .putBoolean("dev_all_bosses",next.dev.allBosses)
+            .putBoolean("dev_infinite_gold",next.dev.infiniteGold)
+            .putBoolean("dev_infinite_gems",next.dev.infiniteGems)
             .putString(KEY_DEV_TWEAKS, encodeTweaks(next.dev.tweaks))
             .putBoolean(KEY_DEV_ELITES, next.dev.elites)
             .putString(KEY_DEV_PERKS, next.dev.perks.joinToString(","))
@@ -192,6 +198,9 @@ class SettingsStore(context: Context) {
         dev = Dev(
             off = prefs.getString(KEY_DEV_OFF, null).orEmpty().split(',').mapNotNull { it.toIntOrNull() }.toSet(),
             boss = prefs.getInt(KEY_DEV_BOSS, -1),
+            allBosses=prefs.getBoolean("dev_all_bosses",false),
+            infiniteGold=prefs.getBoolean("dev_infinite_gold",false),
+            infiniteGems=prefs.getBoolean("dev_infinite_gems",false),
             tweaks = decodeTweaks(prefs.getString(KEY_DEV_TWEAKS, null)),
             elites = prefs.getBoolean(KEY_DEV_ELITES, false),
             perks = prefs.getString(KEY_DEV_PERKS, null).orEmpty().split(',').mapNotNull { it.toIntOrNull() }.toSet(),

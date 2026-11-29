@@ -123,6 +123,7 @@ class World(seed: Long = 1L) {
 
     /** A boss kind that comes in every stage, or -1 for the usual order. */
     var devBoss = -1
+    var devAllBosses=false
 
     fun devAllow(kinds: BooleanArray?) {
         director.allow = kinds
@@ -204,7 +205,7 @@ class World(seed: Long = 1L) {
 
     /** Starts the chosen boss walking in at the start of a run. */
     fun bringDevBoss() {
-        if (devBoss >= 0) bossDue = BOSS_DELAY_TICKS
+        if (devBoss >= 0 || devAllBosses) bossDue = BOSS_DELAY_TICKS
     }
 
     var tick = 0
@@ -351,8 +352,6 @@ class World(seed: Long = 1L) {
         if (phase == Phase.FIGHT) {
             stageTicks++
             if (stageTicks >= STAGE_TICKS && !isBossStage() && !practice && !duel.on) endFight()
-        } else {
-            clearTicks++
         }
 
         players.remember()
@@ -405,7 +404,14 @@ class World(seed: Long = 1L) {
                 phase = Phase.OVER
                 events.add(Events.RUN_OVER, 0)
             }
-            phase == Phase.CLEAR && ((enemies.count == 0 && coins.count == 0) || clearTicks >= CLEAR_TICKS) -> openShop()
+            phase == Phase.CLEAR -> {
+                if(enemies.count>0)clearTicks=0
+                else {
+                    // No enemy remains (including split children). Start the invisible cleanup delay.
+                    if(clearTicks==0){for(i in 0 until hostile.count)events.add(Events.HOSTILE_GONE,hostile.id[i]);hostile.clear()}
+                    if(++clearTicks>=CLEAR_TICKS)openShop()
+                }
+            }
         }
     }
 
@@ -564,7 +570,7 @@ class World(seed: Long = 1L) {
         shownBossHealth = bossHealth
     }
 
-    fun isBossStage() = devBoss >= 0 || stage % Bestiary.BOSS_EVERY == 0
+    fun isBossStage() = devAllBosses || devBoss >= 0 || stage % Bestiary.BOSS_EVERY == 0
 
     /** Type of the boss on the field, or -1. */
     fun bossType(): Int = if (boss >= 0) enemies.type[boss] else shownBossType
@@ -747,6 +753,16 @@ class World(seed: Long = 1L) {
     }
 
     private fun bringBoss() {
+        if(devAllBosses){
+            val kinds=Bestiary.bossOrder.toList()+Bestiary.CORE
+            for((n,type) in kinds.withIndex()){
+                val r=Bestiary.of(type).radius
+                val x=(n+1)*ARENA_W/(kinds.size+1f)
+                val i=spawnEnemy(type,x,-r-8f)
+                if(i>=0){if(type==Bestiary.CORE)core.begin();events.add(Events.BOSS_IN,type,x,0f)}
+            }
+            findBoss();return
+        }
         val round = (stage / Bestiary.BOSS_EVERY - 1).coerceAtLeast(0)
         val type = when {
             devBoss >= 0 -> devBoss
@@ -1174,8 +1190,9 @@ class World(seed: Long = 1L) {
             events.add(Events.BOSS_DOWN, e.type[j], e.x[j], e.y[j])
             if (e.type[j] == Bestiary.CORE || e.elite[j] == Elite.TETHERED) {
                 core.died(j)
-            } else if (phase == Phase.FIGHT && (0 until e.count).none { it!=j && e.hp[it]>0f && Bestiary.of(e.type[it]).boss }) {
-                // The rest of the stage's enemies scatter once the boss falls.
+            }
+            if ((devAllBosses||e.type[j]!=Bestiary.CORE&&e.elite[j]!=Elite.TETHERED) && phase == Phase.FIGHT && (0 until e.count).none { it!=j && e.hp[it]>0f && Bestiary.of(e.type[it]).boss }) {
+                // All remaining ordinary enemies must still be defeated.
                 endFight()
             }
         }
@@ -1548,7 +1565,7 @@ class World(seed: Long = 1L) {
         return best
     }
 
-    /** Sweeps the arena: stragglers and loose coins vanish, the shop opens. */
+    /** Opens the shop only after the arena is empty and the quiet delay has elapsed. */
     private fun openShop() {
         val e = enemies
         for (i in 0 until e.count) events.add(Events.ENEMY_GONE, e.type[i], e.x[i], e.y[i], 0f, 0f, e.angle[i], e.id[i])

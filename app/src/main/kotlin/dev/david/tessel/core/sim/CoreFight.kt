@@ -152,6 +152,8 @@ class CoreFight(private val w: World) {
         e.maxHp[j] = hp
         strike = STRIKE_NONE
         w.events.add(Events.CORE_CHANGE, Bestiary.CORE, e.x[j], e.y[j])
+        // In the all-boss developer trial the eight escorts are already independent enemies.
+        if(w.devAllBosses)return true
         for (k in 0 until SLOTS) {
             val type = Bestiary.bossOrder[k]
             val i = w.spawnEnemy(type, slotX(k), slotY(k))
@@ -379,7 +381,7 @@ class CoreFight(private val w: World) {
         }
         if (!coreAlive && alive == 0 && w.phase == Phase.FIGHT) {
             active = false
-            w.win()
+            if(!w.devAllBosses)w.win()
         }
     }
 

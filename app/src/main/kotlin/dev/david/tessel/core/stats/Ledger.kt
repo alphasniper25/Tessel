@@ -152,14 +152,18 @@ class Ledger {
     val totals = Totals()
     // Keep the serialized research balance and legacy accessor for compatibility.
     var researchCores=0; private set
-    val gold get()=researchCores
+    internal var infiniteGold=false;private set
+    internal var infiniteGems=false;private set
+    fun setTestWallet(gold:Boolean,gems:Boolean){infiniteGold=gold;infiniteGems=gems}
+    val gold get()=if(infiniteGold)Int.MAX_VALUE else researchCores
     var cosmeticOwned=GarageCatalog.defaultMask; private set
     var garageMigrated=false; private set
     var lastDailyDay=-1L; private set
     var dailyIndex=0; private set
     var researchSkills=0L; private set
     var researchStage=0; private set
-    var gems=0; private set
+    private var gemBalance=0
+    val gems get()=if(infiniteGems)Int.MAX_VALUE else gemBalance
     var expansions:Set<String> = emptySet(); private set
     var discoveredTanks=1L;private set
     var discoveredCards=0L;private set
@@ -176,11 +180,11 @@ class Ledger {
     fun canBuyRepeat(t:GeneralTrack)=GeneralProgress.canRank(rank(t),gates(t),gold)
     fun buyLayer(t:GeneralTrack):Boolean{
         if(!canBuyLayer(t))return false
-        gems-=GeneralProgress.gemPrice(gates(t));repeatGates[t.ordinal]++;return true
+        if(!infiniteGems)gemBalance-=GeneralProgress.gemPrice(gates(t));repeatGates[t.ordinal]++;return true
     }
     fun buyRepeat(t:GeneralTrack):Boolean{
         if(!canBuyRepeat(t))return false
-        researchCores-=GeneralProgress.goldPrice(rank(t));repeatRanks[t.ordinal]++;return true
+        if(!infiniteGold)researchCores-=GeneralProgress.goldPrice(rank(t));repeatRanks[t.ordinal]++;return true
     }
     fun tankResearchPrice(id:String):Int?=Techniques.purchase(id)?.price?.let{it*3}?:PassiveExpansion.node(id)?.price?.let{it*2}
     fun canBuyTankResearch(frame:TankEvolution,id:String):Boolean{
@@ -194,12 +198,12 @@ class Ledger {
     }
     fun buyTankResearch(frame:TankEvolution,id:String):Boolean{
         if(!canBuyTankResearch(frame,id))return false
-        gems-=tankResearchPrice(id)!!;expansions=expansions+id;return true
+        if(!infiniteGems)gemBalance-=tankResearchPrice(id)!!;expansions=expansions+id;return true
     }
     /** Explicit local debug test entitlement; caller also checks developer mode. */
     fun grantTestCurrency(gold:Int,gem:Int){
         researchCores=(researchCores.toLong()+gold.coerceIn(0,1_000_000)).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
-        gems=(gems.toLong()+gem.coerceIn(0,100_000)).coerceAtMost(PassiveExpansion.MAX_GEMS.toLong()).toInt()
+        gemBalance=(gemBalance.toLong()+gem.coerceIn(0,100_000)).coerceAtMost(PassiveExpansion.MAX_GEMS.toLong()).toInt()
     }
 
     /** Merge legacy available garage credits into gold once. Ownership is now ledger-authoritative. */
@@ -207,7 +211,7 @@ class Ledger {
         if(garageMigrated)return false
         val valid=GarageCatalog.items.fold(GarageCatalog.defaultMask){m,item->if(GarageCatalog.owned(oldMask,item.id))m or (1 shl item.id) else m}
         cosmeticOwned=valid
-        researchCores=(gold.toLong()+GarageCatalog.balance(totals,valid)).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+        researchCores=(researchCores.toLong()+GarageCatalog.balance(totals,valid)).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
         garageMigrated=true
         return true
     }
@@ -216,8 +220,8 @@ class Ledger {
         if(!garageMigrated||ownsCosmetic(id))return false
         val offer=DepotCatalog.cosmetic(id)?:return false
         when(offer.currency){
-            DepotCurrency.GOLD->{if(gold<offer.price)return false;researchCores-=offer.price}
-            DepotCurrency.GEMS->{if(gems<offer.price)return false;gems-=offer.price}
+            DepotCurrency.GOLD->{if(gold<offer.price)return false;if(!infiniteGold)researchCores-=offer.price}
+            DepotCurrency.GEMS->{if(gems<offer.price)return false;if(!infiniteGems)gemBalance-=offer.price}
         }
         cosmeticOwned=cosmeticOwned or (1 shl id)
         return true
@@ -227,8 +231,8 @@ class Ledger {
     fun claimDaily(day:Long):Boolean {
         if(!canClaimDaily(day))return false
         val reward=DepotCatalog.daily[dailyIndex]
-        if(reward.gems>PassiveExpansion.MAX_GEMS-gems||reward.gold>Int.MAX_VALUE-gold)return false
-        researchCores+=reward.gold;gems+=reward.gems
+        if(reward.gems>PassiveExpansion.MAX_GEMS-gemBalance||reward.gold>Int.MAX_VALUE-researchCores)return false
+        researchCores+=reward.gold;gemBalance+=reward.gems
         lastDailyDay=day;dailyIndex=(dailyIndex+1)%DepotCatalog.daily.size
         return true
     }
@@ -248,13 +252,13 @@ class Ledger {
             if(!PassiveExpansion.canBuy(id,expansions,gems,researchSkills!=0L))return false
             PassiveExpansion.node(id)?.price?:return false
         }
-        gems-=price;expansions=expansions+id
+        if(!infiniteGems)gemBalance-=price;expansions=expansions+id
         return true
     }
     fun buyResearch(id:Int):Boolean {
         val rp=dev.david.tessel.core.content.ResearchProgress
-        if(!rp.canBuy(researchSkills,id,researchStage,researchCores))return false
-        researchCores-=rp.price(researchSkills,id)
+        if(!rp.canBuy(researchSkills,id,researchStage,gold))return false
+        if(!infiniteGold)researchCores-=rp.price(researchSkills,id)
         researchSkills=researchSkills or dev.david.tessel.core.content.SkillGraph.bit(id)
         return true
     }
@@ -293,7 +297,7 @@ class Ledger {
         while (runs.size > MAX_RUNS) runs.removeAt(runs.size - 1)
         totals.add(e)
         awardResearch(e)
-        gems=(gems+PassiveExpansion.reward(e.difficulty,e.stage,e.won,e.left)).coerceAtMost(PassiveExpansion.MAX_GEMS)
+        gemBalance=(gemBalance+PassiveExpansion.reward(e.difficulty,e.stage,e.won,e.left)).coerceAtMost(PassiveExpansion.MAX_GEMS)
         if (e.players > 1 || e.left) return false
         val old = best[e.difficulty.ordinal]
         if (old != null && old.score >= e.score) return false
@@ -318,7 +322,7 @@ class Ledger {
         val c = Ledger()
         c.runs.addAll(runs)
         c.researchCores=researchCores;c.researchSkills=researchSkills;c.researchStage=researchStage
-        c.gems=gems;c.expansions=expansions.toSet()
+        c.gemBalance=gemBalance;c.expansions=expansions.toSet();c.setTestWallet(infiniteGold,infiniteGems)
         c.discoveredTanks=discoveredTanks;c.discoveredCards=discoveredCards;c.discoveredPerks=discoveredPerks
         repeatRanks.copyInto(c.repeatRanks);repeatGates.copyInto(c.repeatGates)
         c.cosmeticOwned=cosmeticOwned;c.garageMigrated=garageMigrated;c.lastDailyDay=lastDailyDay;c.dailyIndex=dailyIndex
@@ -386,7 +390,7 @@ class Ledger {
         buf.putInt(t.completed)
         for (e in runs) buf.put((if (e.won) 1 else 0).toByte())
         buf.putInt(researchCores);buf.putLong(researchSkills);buf.putInt(researchStage)
-        buf.putInt(gems);buf.putShort(expansions.size.toShort())
+        buf.putInt(gemBalance);buf.putShort(expansions.size.toShort())
         for(id in expansions){val bytes=id.encodeToByteArray();buf.put(bytes.size.toByte());buf.put(bytes)}
         buf.putInt(cosmeticOwned);buf.put(if(garageMigrated)1.toByte() else 0.toByte());buf.putLong(lastDailyDay);buf.putInt(dailyIndex)
         buf.putLong(discoveredTanks);buf.putLong(discoveredCards);buf.putInt(discoveredPerks)
@@ -483,7 +487,7 @@ class Ledger {
                     l.researchStage=buf.int.coerceIn(0,50)
                 }else{for(e in l.runs)l.awardResearch(e)}
                 if(format>=3){
-                    l.gems=buf.int;require(l.gems in 0..PassiveExpansion.MAX_GEMS)
+                    l.gemBalance=buf.int;require(l.gems in 0..PassiveExpansion.MAX_GEMS)
                     val count=buf.short.toInt() and 65535;require(count<=PassiveExpansion.MAX_OWNED)
                     val owned=linkedSetOf<String>()
                     repeat(count){
@@ -496,7 +500,7 @@ class Ledger {
                     l.expansions=owned.toSet()
                 }else{
                     // One-time conservative migration credit for historical victories.
-                    l.gems=t.completed.coerceIn(0,PassiveExpansion.MAX_GEMS)
+                    l.gemBalance=t.completed.coerceIn(0,PassiveExpansion.MAX_GEMS)
                 }
                 if(format>=4){
                     val mask=buf.int;val flag=buf.get().toInt();require(flag in 0..1)

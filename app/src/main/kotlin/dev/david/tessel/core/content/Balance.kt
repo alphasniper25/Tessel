@@ -44,7 +44,7 @@ object Balance {
     const val STAGE_SECONDS = 25
 
     /** After a stage ends the stragglers get this long before the shop opens anyway. */
-    const val CLEAR_SECONDS = 4
+    const val CLEAR_SECONDS = 3
 
     // Enemy speed starts well below the listed speeds and grows each stage,
     // plus a little within a stage, up to a ceiling.

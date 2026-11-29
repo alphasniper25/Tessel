@@ -80,18 +80,19 @@ internal fun DevEnemyOptions(settings:Settings,onChange:((Settings)->Settings)->
     val regular=kinds.filter{!Bestiary.of(it).boss}
     Column(Modifier.fillMaxWidth().padding(Space.x3),verticalArrangement=Arrangement.spacedBy(Space.x2)){
                 Text(
-                    "Untick a kind and it stays out. Once any is off, only the ticked kinds come, from stage 1. A boss comes in every stage, one at a time. Tap a row's name to change its speed, health and damage.",
+                    "Untick a kind and it stays out. Once any is off, only the ticked kinds come, from stage 1. Choose one boss or all bosses at once in a solo trial. Tap a row's name to change its speed, health and damage.",
                     Type.footnote,
                     c.ink3,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(Space.x3)) {
                     SecondaryButton("All On", { change { it.copy(off = emptySet()) } }, Modifier.weight(1f))
                     SecondaryButton("All Off", { change { it.copy(off = regular.toSet()) } }, Modifier.weight(1f))
-                    SecondaryButton("No Boss", { change { it.copy(boss = -1) } }, Modifier.weight(1f))
+                    SecondaryButton("Normal bosses", { change { it.copy(boss = -1,allBosses=false) } }, Modifier.weight(1f))
                 }
+                SecondaryButton(if(dev.allBosses)"All bosses: ON" else "All bosses: OFF",{change{it.copy(allBosses=!it.allBosses,boss=-1)}},Modifier.fillMaxWidth(),tint=if(dev.allBosses)c.accent else c.ink)
                 for (k in kinds) {
                     val def = Bestiary.of(k)
-                    val ticked = if (def.boss) dev.boss == k else k !in dev.off
+                    val ticked = if (def.boss) dev.allBosses || dev.boss == k else k !in dev.off
                     val t = dev.tweak(k)
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(Corner.button)).background(c.surface)) {
                         Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -102,7 +103,7 @@ internal fun DevEnemyOptions(settings:Settings,onChange:((Settings)->Settings)->
                                     .focusRing(tick, corner = 0.dp)
                                     .clickable(tick, indication = null, role = Role.Checkbox) {
                                         change {
-                                            if (def.boss) it.copy(boss = if (ticked) -1 else k)
+                                            if (def.boss) it.copy(boss = if (ticked&&!dev.allBosses) -1 else k,allBosses=false)
                                             else it.copy(off = if (ticked) it.off + k else it.off - k)
                                         }
                                     },

@@ -115,7 +115,7 @@ internal fun DepotWallet(currency:DepotCurrency,amount:Int,modifier:Modifier=Mod
     Row(modifier.height(36.dp).depotPanel(c.raised).then(if(onClick!=null)Modifier.clickable(role=Role.Button){onClick()}else Modifier)
         .padding(horizontal=6.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
         Glyph(if(currency==DepotCurrency.GOLD)DepotGlyph.GOLD else DepotGlyph.GEM,color,Modifier.size(16.dp))
-        FitText(amount.toString(),15f,color,Modifier.weight(1f,fill=false),true)
+        FitText(if(amount==Int.MAX_VALUE)"∞" else amount.toString(),15f,color,Modifier.weight(1f,fill=false),true)
     }
 }
 @Composable
