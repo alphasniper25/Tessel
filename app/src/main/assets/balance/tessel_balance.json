@@ -2335,5 +2335,137 @@
       "upperHealthShare": 0.66,
       "lowerHealthShare": 0.33
     }
+  },
+  "economy": {
+    "clearBands": {
+      "STAGE_1": {
+        "through": 1,
+        "base": 34,
+        "bonusCap": 32,
+        "killBonus": 0.28,
+        "pickupShare": 0.65
+      },
+      "STAGE_5": {
+        "through": 5,
+        "base": 30,
+        "bonusCap": 30,
+        "killBonus": 0.27,
+        "pickupShare": 0.55
+      },
+      "STAGE_15": {
+        "through": 15,
+        "base": 24,
+        "bonusCap": 26,
+        "killBonus": 0.25,
+        "pickupShare": 0.35
+      },
+      "STAGE_30": {
+        "through": 30,
+        "base": 20,
+        "bonusCap": 23,
+        "killBonus": 0.22,
+        "pickupShare": 0.22
+      },
+      "STAGE_50": {
+        "through": 50,
+        "base": 17,
+        "bonusCap": 19,
+        "killBonus": 0.2,
+        "pickupShare": 0.16
+      }
+    },
+    "priceGrowth": 1.075,
+    "pickupGrowth": 1.065,
+    "skillPriceScale": 1.12,
+    "pickupAllowance": 75,
+    "excessStart": 10,
+    "excessRamp": 20,
+    "excessReductionPercent": 75,
+    "difficultyRewards": {
+      "EASY": {
+        "clearMultiplier": 0.93,
+        "victoryGems": 1
+      },
+      "NORMAL": {
+        "clearMultiplier": 1.0,
+        "victoryGems": 2
+      },
+      "HARD": {
+        "clearMultiplier": 1.05,
+        "victoryGems": 3
+      },
+      "IMPOSSIBLE": {
+        "clearMultiplier": 1.1,
+        "victoryGems": 4
+      }
+    },
+    "accountGold": {
+      "perStage": 2,
+      "perBoss": 5,
+      "bossLimit": 10,
+      "victory": 25
+    },
+    "daily": {
+      "DAY_1": {
+        "gold": 100,
+        "gems": 0
+      },
+      "DAY_2": {
+        "gold": 150,
+        "gems": 0
+      },
+      "DAY_3": {
+        "gold": 200,
+        "gems": 0
+      },
+      "DAY_4": {
+        "gold": 250,
+        "gems": 0
+      },
+      "DAY_5": {
+        "gold": 300,
+        "gems": 0
+      },
+      "DAY_6": {
+        "gold": 400,
+        "gems": 0
+      },
+      "DAY_7": {
+        "gold": 0,
+        "gems": 3
+      }
+    },
+    "cosmeticGems": {
+      "indigo": 8,
+      "rose": 10
+    },
+    "cosmeticCosts": {
+      "ITEM_0": 0,
+      "ITEM_1": 40,
+      "ITEM_2": 60,
+      "ITEM_3": 80,
+      "ITEM_4": 0,
+      "ITEM_5": 45,
+      "ITEM_6": 75,
+      "ITEM_7": 0,
+      "ITEM_8": 25,
+      "ITEM_9": 25,
+      "ITEM_10": 35,
+      "ITEM_11": 35,
+      "ITEM_12": 0,
+      "ITEM_13": 50,
+      "ITEM_14": 90,
+      "ITEM_15": 55,
+      "ITEM_16": 55,
+      "ITEM_17": 110,
+      "ITEM_18": 60,
+      "ITEM_19": 75,
+      "ITEM_20": 55,
+      "ITEM_21": 75,
+      "ITEM_22": 55,
+      "ITEM_23": 80,
+      "ITEM_24": 85,
+      "ITEM_25": 85
+    }
   }
 }

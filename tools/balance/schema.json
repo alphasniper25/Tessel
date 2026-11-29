@@ -2824,6 +2824,433 @@
         "phases"
       ],
       "additionalProperties": false
+    },
+    "economy": {
+      "type": "object",
+      "properties": {
+        "clearBands": {
+          "type": "object",
+          "properties": {
+            "STAGE_1": {
+              "$ref": "#/$defs/ClearRewardBand"
+            },
+            "STAGE_5": {
+              "$ref": "#/$defs/ClearRewardBand"
+            },
+            "STAGE_15": {
+              "$ref": "#/$defs/ClearRewardBand"
+            },
+            "STAGE_30": {
+              "$ref": "#/$defs/ClearRewardBand"
+            },
+            "STAGE_50": {
+              "$ref": "#/$defs/ClearRewardBand"
+            }
+          },
+          "required": [
+            "STAGE_1",
+            "STAGE_5",
+            "STAGE_15",
+            "STAGE_30",
+            "STAGE_50"
+          ],
+          "additionalProperties": false,
+          "x-index": [
+            "STAGE_1",
+            "STAGE_5",
+            "STAGE_15",
+            "STAGE_30",
+            "STAGE_50"
+          ],
+          "x-source": "CampaignEconomy.kt"
+        },
+        "priceGrowth": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 1.17,
+          "description": "In-run coin price inflation multiplier per stage.",
+          "x-kotlin": "Double"
+        },
+        "pickupGrowth": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 1.17,
+          "description": "Dropped coin value multiplier per stage.",
+          "x-kotlin": "Double"
+        },
+        "skillPriceScale": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 3,
+          "description": "Original passive coin base price multiplier.",
+          "x-kotlin": "Double"
+        },
+        "pickupAllowance": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000,
+          "description": "Stage one full-value pickup allowance."
+        },
+        "excessStart": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50,
+          "description": "First stage of diminishing excess pickup payout."
+        },
+        "excessRamp": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50,
+          "description": "Stages for excess-payout reduction to reach its maximum."
+        },
+        "excessReductionPercent": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "Maximum percentage-point reduction in marginal pickup reward."
+        },
+        "difficultyRewards": {
+          "type": "object",
+          "properties": {
+            "EASY": {
+              "$ref": "#/$defs/DifficultyReward"
+            },
+            "NORMAL": {
+              "$ref": "#/$defs/DifficultyReward"
+            },
+            "HARD": {
+              "$ref": "#/$defs/DifficultyReward"
+            },
+            "IMPOSSIBLE": {
+              "$ref": "#/$defs/DifficultyReward"
+            }
+          },
+          "required": [
+            "EASY",
+            "NORMAL",
+            "HARD",
+            "IMPOSSIBLE"
+          ],
+          "additionalProperties": false,
+          "x-index": [
+            "EASY",
+            "NORMAL",
+            "HARD",
+            "IMPOSSIBLE"
+          ],
+          "x-source": "CampaignEconomy.kt / PassiveExpansion.kt"
+        },
+        "accountGold": {
+          "type": "object",
+          "properties": {
+            "perStage": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000,
+              "description": "Gold per cleared campaign stage."
+            },
+            "perBoss": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000,
+              "description": "Gold per credited boss."
+            },
+            "bossLimit": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 50,
+              "description": "Maximum bosses credited per run."
+            },
+            "victory": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100000,
+              "description": "Extra victory Gold."
+            }
+          },
+          "required": [
+            "perStage",
+            "perBoss",
+            "bossLimit",
+            "victory"
+          ],
+          "additionalProperties": false
+        },
+        "daily": {
+          "type": "object",
+          "properties": {
+            "DAY_1": {
+              "$ref": "#/$defs/DailyReward"
+            },
+            "DAY_2": {
+              "$ref": "#/$defs/DailyReward"
+            },
+            "DAY_3": {
+              "$ref": "#/$defs/DailyReward"
+            },
+            "DAY_4": {
+              "$ref": "#/$defs/DailyReward"
+            },
+            "DAY_5": {
+              "$ref": "#/$defs/DailyReward"
+            },
+            "DAY_6": {
+              "$ref": "#/$defs/DailyReward"
+            },
+            "DAY_7": {
+              "$ref": "#/$defs/DailyReward"
+            }
+          },
+          "required": [
+            "DAY_1",
+            "DAY_2",
+            "DAY_3",
+            "DAY_4",
+            "DAY_5",
+            "DAY_6",
+            "DAY_7"
+          ],
+          "additionalProperties": false,
+          "x-index": [
+            "DAY_1",
+            "DAY_2",
+            "DAY_3",
+            "DAY_4",
+            "DAY_5",
+            "DAY_6",
+            "DAY_7"
+          ],
+          "x-source": "DepotCatalog.kt"
+        },
+        "cosmeticGems": {
+          "type": "object",
+          "properties": {
+            "indigo": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000,
+              "description": "Gem shop price for Indigo paint, ID 24."
+            },
+            "rose": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000,
+              "description": "Gem shop price for Rose paint, ID 25."
+            }
+          },
+          "required": [
+            "indigo",
+            "rose"
+          ],
+          "additionalProperties": false
+        },
+        "cosmeticCosts": {
+          "type": "object",
+          "properties": {
+            "ITEM_0": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 0,
+              "description": "Garage cost of Class hull; used as Gold shop price unless paid in Gems."
+            },
+            "ITEM_1": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000,
+              "description": "Garage cost of Square; used as Gold shop price unless paid in Gems."
+            },
+            "ITEM_2": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000,
+              "description": "Garage cost of Diamond; used as Gold shop price unless paid in Gems."
+            },
+            "ITEM_3": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000,
+              "description": "Garage cost of Hexagon; used as Gold shop price unless paid in Gems."
+            },
+            "ITEM_4": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 0,
+              "description": "Garage cost of Standard; used as Gold shop price unless paid in Gems."
+            },
+            "ITEM_5": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000,
+              "description": "Garage cost of Long; used as Gold shop price unless paid in Gems."
+            },
+            "ITEM_6": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000,
+              "description": "Garage cost of Twin; used as Gold shop price unless paid in Gems."
+            },
+            "ITEM_7": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 0,
+              "description": "Garage cost of Original; used as Gold shop price unless paid in Gems."
+            },
+            "ITEM_8": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000,
+              "description": "Garage cost of Mint; used as Gold shop price unless paid in Gems."
+            },
+            "ITEM_9": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000,
+              "description": "Garage cost of Blue; used as Gold shop price unless paid in Gems."
+            },
+            "ITEM_10": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000,
+              "description": "Garage cost of Amber; used as Gold shop price unless paid in Gems."
+            },
+            "ITEM_11": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000,
+              "description": "Garage cost of Purple; used as Gold shop price unless paid in Gems."
+            },
+            "ITEM_12": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 0,
+              "description": "Garage cost of Plain; used as Gold shop price unless paid in Gems."
+            },
+            "ITEM_13": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000,
+              "description": "Garage cost of Stripe; used as Gold shop price unless paid in Gems."
+            },
+            "ITEM_14": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000,
+              "description": "Garage cost of Ring; used as Gold shop price unless paid in Gems."
+            },
+            "ITEM_15": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000,
+              "description": "Garage cost of Round; used as Gold shop price unless paid in Gems."
+            },
+            "ITEM_16": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000,
+              "description": "Garage cost of Stub; used as Gold shop price unless paid in Gems."
+            },
+            "ITEM_17": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000,
+              "description": "Garage cost of Long twin; used as Gold shop price unless paid in Gems."
+            },
+            "ITEM_18": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000,
+              "description": "Garage cost of Graphite; used as Gold shop price unless paid in Gems."
+            },
+            "ITEM_19": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000,
+              "description": "Garage cost of Copper; used as Gold shop price unless paid in Gems."
+            },
+            "ITEM_20": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000,
+              "description": "Garage cost of Ice; used as Gold shop price unless paid in Gems."
+            },
+            "ITEM_21": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000,
+              "description": "Garage cost of Crimson; used as Gold shop price unless paid in Gems."
+            },
+            "ITEM_22": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000,
+              "description": "Garage cost of Lime; used as Gold shop price unless paid in Gems."
+            },
+            "ITEM_23": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000,
+              "description": "Garage cost of Ivory; used as Gold shop price unless paid in Gems."
+            },
+            "ITEM_24": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000,
+              "description": "Garage cost of Indigo; used as Gold shop price unless paid in Gems."
+            },
+            "ITEM_25": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000,
+              "description": "Garage cost of Rose; used as Gold shop price unless paid in Gems."
+            }
+          },
+          "required": [
+            "ITEM_0",
+            "ITEM_1",
+            "ITEM_2",
+            "ITEM_3",
+            "ITEM_4",
+            "ITEM_5",
+            "ITEM_6",
+            "ITEM_7",
+            "ITEM_8",
+            "ITEM_9",
+            "ITEM_10",
+            "ITEM_11",
+            "ITEM_12",
+            "ITEM_13",
+            "ITEM_14",
+            "ITEM_15",
+            "ITEM_16",
+            "ITEM_17",
+            "ITEM_18",
+            "ITEM_19",
+            "ITEM_20",
+            "ITEM_21",
+            "ITEM_22",
+            "ITEM_23",
+            "ITEM_24",
+            "ITEM_25"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "clearBands",
+        "priceGrowth",
+        "pickupGrowth",
+        "skillPriceScale",
+        "pickupAllowance",
+        "excessStart",
+        "excessRamp",
+        "excessReductionPercent",
+        "difficultyRewards",
+        "accountGold",
+        "daily",
+        "cosmeticGems",
+        "cosmeticCosts"
+      ],
+      "additionalProperties": false
     }
   },
   "required": [
@@ -2834,7 +3261,8 @@
     "abilities",
     "permanent",
     "shop",
-    "enemies"
+    "enemies",
+    "economy"
   ],
   "additionalProperties": false,
   "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -3452,6 +3880,95 @@
         "trailEvery",
         "contactDamage",
         "projectileDamage"
+      ],
+      "additionalProperties": false
+    },
+    "ClearRewardBand": {
+      "type": "object",
+      "properties": {
+        "through": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50,
+          "description": "Stage number at the interpolation anchor."
+        },
+        "base": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000,
+          "description": "Unscaled in-run clear reward."
+        },
+        "bonusCap": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000,
+          "description": "Unscaled maximum performance bonus."
+        },
+        "killBonus": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 5,
+          "description": "Additional scaled coins per kill.",
+          "x-kotlin": "Double"
+        },
+        "pickupShare": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Share of collected coins credited to the performance bonus."
+        }
+      },
+      "required": [
+        "through",
+        "base",
+        "bonusCap",
+        "killBonus",
+        "pickupShare"
+      ],
+      "additionalProperties": false
+    },
+    "DifficultyReward": {
+      "type": "object",
+      "properties": {
+        "clearMultiplier": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 5,
+          "description": "In-run clear reward factor for this difficulty.",
+          "x-kotlin": "Double"
+        },
+        "victoryGems": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000,
+          "description": "Permanent Gems paid for a completed campaign."
+        }
+      },
+      "required": [
+        "clearMultiplier",
+        "victoryGems"
+      ],
+      "additionalProperties": false
+    },
+    "DailyReward": {
+      "type": "object",
+      "properties": {
+        "gold": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100000,
+          "description": "Permanent Gold claim for this day."
+        },
+        "gems": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100000,
+          "description": "Permanent Gems claim for this day."
+        }
+      },
+      "required": [
+        "gold",
+        "gems"
       ],
       "additionalProperties": false
     }

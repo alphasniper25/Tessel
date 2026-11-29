@@ -1,5 +1,7 @@
 package dev.david.tessel.core.content
 
+import dev.david.tessel.core.balance.GameBalance as B
+
 import dev.david.tessel.core.stats.Totals
 
 enum class CosmeticSlot { BODY, TURRET, PAINT, SKIN }
@@ -11,22 +13,22 @@ data class Cosmetic(val id: Int, val slot: CosmeticSlot, val label: String, val 
 object GarageCatalog {
     // Stable IDs, append only. Each slot's zero-cost first item is the default.
     val items = listOf(
-        Cosmetic(0, CosmeticSlot.BODY, "Class hull", 0), Cosmetic(1, CosmeticSlot.BODY, "Square", 40, hull = HullVisual.SQUARE), Cosmetic(2, CosmeticSlot.BODY, "Diamond", 60, hull = HullVisual.DIAMOND), Cosmetic(3, CosmeticSlot.BODY, "Hexagon", 80, hull = HullVisual.HEXAGON),
-        Cosmetic(4, CosmeticSlot.TURRET, "Standard", 0), Cosmetic(5, CosmeticSlot.TURRET, "Long", 45, barrelLength = 1.55f), Cosmetic(6, CosmeticSlot.TURRET, "Twin", 75, barrels = 2),
-        Cosmetic(7, CosmeticSlot.PAINT, "Original", 0), Cosmetic(8, CosmeticSlot.PAINT, "Mint", 25, 0xFF76CF8A.toInt()), Cosmetic(9, CosmeticSlot.PAINT, "Blue", 25, 0xFF8EB5FF.toInt()), Cosmetic(10, CosmeticSlot.PAINT, "Amber", 35, 0xFFF2C14E.toInt()), Cosmetic(11, CosmeticSlot.PAINT, "Purple", 35, 0xFFCBA1FA.toInt()),
-        Cosmetic(12, CosmeticSlot.SKIN, "Plain", 0), Cosmetic(13, CosmeticSlot.SKIN, "Stripe", 50, pattern = SkinVisual.STRIPE), Cosmetic(14, CosmeticSlot.SKIN, "Ring", 90, pattern = SkinVisual.RING),
+        Cosmetic(0, CosmeticSlot.BODY, "Class hull", B.Economy.CosmeticCosts.ITEM_0), Cosmetic(1, CosmeticSlot.BODY, "Square", B.Economy.CosmeticCosts.ITEM_1, hull = HullVisual.SQUARE), Cosmetic(2, CosmeticSlot.BODY, "Diamond", B.Economy.CosmeticCosts.ITEM_2, hull = HullVisual.DIAMOND), Cosmetic(3, CosmeticSlot.BODY, "Hexagon", B.Economy.CosmeticCosts.ITEM_3, hull = HullVisual.HEXAGON),
+        Cosmetic(4, CosmeticSlot.TURRET, "Standard", B.Economy.CosmeticCosts.ITEM_4), Cosmetic(5, CosmeticSlot.TURRET, "Long", B.Economy.CosmeticCosts.ITEM_5, barrelLength = 1.55f), Cosmetic(6, CosmeticSlot.TURRET, "Twin", B.Economy.CosmeticCosts.ITEM_6, barrels = 2),
+        Cosmetic(7, CosmeticSlot.PAINT, "Original", B.Economy.CosmeticCosts.ITEM_7), Cosmetic(8, CosmeticSlot.PAINT, "Mint", B.Economy.CosmeticCosts.ITEM_8, 0xFF76CF8A.toInt()), Cosmetic(9, CosmeticSlot.PAINT, "Blue", B.Economy.CosmeticCosts.ITEM_9, 0xFF8EB5FF.toInt()), Cosmetic(10, CosmeticSlot.PAINT, "Amber", B.Economy.CosmeticCosts.ITEM_10, 0xFFF2C14E.toInt()), Cosmetic(11, CosmeticSlot.PAINT, "Purple", B.Economy.CosmeticCosts.ITEM_11, 0xFFCBA1FA.toInt()),
+        Cosmetic(12, CosmeticSlot.SKIN, "Plain", B.Economy.CosmeticCosts.ITEM_12), Cosmetic(13, CosmeticSlot.SKIN, "Stripe", B.Economy.CosmeticCosts.ITEM_13, pattern = SkinVisual.STRIPE), Cosmetic(14, CosmeticSlot.SKIN, "Ring", B.Economy.CosmeticCosts.ITEM_14, pattern = SkinVisual.RING),
         // Appended IDs preserve existing ownership bits and four-nibble wire appearance.
-        Cosmetic(15,CosmeticSlot.BODY,"Round",55,hull=HullVisual.CIRCLE),
-        Cosmetic(16,CosmeticSlot.TURRET,"Stub",55,barrelLength=.90f),
-        Cosmetic(17,CosmeticSlot.TURRET,"Long twin",110,barrelLength=1.65f,barrels=2),
-        Cosmetic(18,CosmeticSlot.PAINT,"Graphite",60,0xFF8995A1.toInt()),
-        Cosmetic(19,CosmeticSlot.PAINT,"Copper",75,0xFFC78962.toInt()),
-        Cosmetic(20,CosmeticSlot.PAINT,"Ice",55,0xFFA8DFEC.toInt()),
-        Cosmetic(21,CosmeticSlot.PAINT,"Crimson",75,0xFFE88088.toInt()),
-        Cosmetic(22,CosmeticSlot.PAINT,"Lime",55,0xFFC5D779.toInt()),
-        Cosmetic(23,CosmeticSlot.PAINT,"Ivory",80,0xFFE3DCC9.toInt()),
-        Cosmetic(24,CosmeticSlot.PAINT,"Indigo",85,0xFF888DD9.toInt()),
-        Cosmetic(25,CosmeticSlot.PAINT,"Rose",85,0xFFD59AB4.toInt())
+        Cosmetic(15,CosmeticSlot.BODY,"Round",B.Economy.CosmeticCosts.ITEM_15,hull=HullVisual.CIRCLE),
+        Cosmetic(16,CosmeticSlot.TURRET,"Stub",B.Economy.CosmeticCosts.ITEM_16,barrelLength=.90f),
+        Cosmetic(17,CosmeticSlot.TURRET,"Long twin",B.Economy.CosmeticCosts.ITEM_17,barrelLength=1.65f,barrels=2),
+        Cosmetic(18,CosmeticSlot.PAINT,"Graphite",B.Economy.CosmeticCosts.ITEM_18,0xFF8995A1.toInt()),
+        Cosmetic(19,CosmeticSlot.PAINT,"Copper",B.Economy.CosmeticCosts.ITEM_19,0xFFC78962.toInt()),
+        Cosmetic(20,CosmeticSlot.PAINT,"Ice",B.Economy.CosmeticCosts.ITEM_20,0xFFA8DFEC.toInt()),
+        Cosmetic(21,CosmeticSlot.PAINT,"Crimson",B.Economy.CosmeticCosts.ITEM_21,0xFFE88088.toInt()),
+        Cosmetic(22,CosmeticSlot.PAINT,"Lime",B.Economy.CosmeticCosts.ITEM_22,0xFFC5D779.toInt()),
+        Cosmetic(23,CosmeticSlot.PAINT,"Ivory",B.Economy.CosmeticCosts.ITEM_23,0xFFE3DCC9.toInt()),
+        Cosmetic(24,CosmeticSlot.PAINT,"Indigo",B.Economy.CosmeticCosts.ITEM_24,0xFF888DD9.toInt()),
+        Cosmetic(25,CosmeticSlot.PAINT,"Rose",B.Economy.CosmeticCosts.ITEM_25,0xFFD59AB4.toInt())
     )
     init { require(items.size <= 32 && items.indices.all { items[it].id == it }) }
     // Local slot indexes are stable as long as new items are appended to the catalog.

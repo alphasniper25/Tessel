@@ -2,7 +2,7 @@
 package dev.david.tessel.core.balance
 
 object GameBalance {
-    const val CHECKSUM = "9c15b7c301e35aeb1a67b0746410eef0c3ac69fc2d69b974b8923f3316e2450a"
+    const val CHECKSUM = "4d0ae7077bf199b580caf40cbf3a91e4cc75ad2aa135150b55e51da65e1ebe74"
     class DifficultyTuning(
         val spawn: Float,
         val speed: Float,
@@ -96,6 +96,21 @@ object GameBalance {
         val trailEvery: Int,
         val contactDamage: Int,
         val projectileDamage: Int,
+    )
+    class ClearRewardBand(
+        val through: Int,
+        val base: Int,
+        val bonusCap: Int,
+        val killBonus: Double,
+        val pickupShare: Float,
+    )
+    class DifficultyReward(
+        val clearMultiplier: Double,
+        val victoryGems: Int,
+    )
+    class DailyReward(
+        val gold: Int,
+        val gems: Int,
     )
     const val schemaVersion: Int = 1
     object Global {
@@ -639,6 +654,88 @@ object GameBalance {
         object Phases {
             const val upperHealthShare: Float = 0.66f
             const val lowerHealthShare: Float = 0.33f
+        }
+    }
+    object Economy {
+        object ClearBands {
+            val STAGE_1 = ClearRewardBand(1, 34, 32, 0.28, 0.65f)
+            val STAGE_5 = ClearRewardBand(5, 30, 30, 0.27, 0.55f)
+            val STAGE_15 = ClearRewardBand(15, 24, 26, 0.25, 0.35f)
+            val STAGE_30 = ClearRewardBand(30, 20, 23, 0.22, 0.22f)
+            val STAGE_50 = ClearRewardBand(50, 17, 19, 0.2, 0.16f)
+            private val rows = arrayOf(
+                STAGE_1, STAGE_5, STAGE_15, STAGE_30, STAGE_50,
+            )
+            operator fun get(id: Int) = rows[id]
+        }
+        const val priceGrowth: Double = 1.075
+        const val pickupGrowth: Double = 1.065
+        const val skillPriceScale: Double = 1.12
+        const val pickupAllowance: Int = 75
+        const val excessStart: Int = 10
+        const val excessRamp: Int = 20
+        const val excessReductionPercent: Int = 75
+        object DifficultyRewards {
+            val EASY = DifficultyReward(0.93, 1)
+            val NORMAL = DifficultyReward(1.0, 2)
+            val HARD = DifficultyReward(1.05, 3)
+            val IMPOSSIBLE = DifficultyReward(1.1, 4)
+            private val rows = arrayOf(
+                EASY, NORMAL, HARD, IMPOSSIBLE,
+            )
+            operator fun get(id: Int) = rows[id]
+        }
+        object AccountGold {
+            const val perStage: Int = 2
+            const val perBoss: Int = 5
+            const val bossLimit: Int = 10
+            const val victory: Int = 25
+        }
+        object Daily {
+            val DAY_1 = DailyReward(100, 0)
+            val DAY_2 = DailyReward(150, 0)
+            val DAY_3 = DailyReward(200, 0)
+            val DAY_4 = DailyReward(250, 0)
+            val DAY_5 = DailyReward(300, 0)
+            val DAY_6 = DailyReward(400, 0)
+            val DAY_7 = DailyReward(0, 3)
+            private val rows = arrayOf(
+                DAY_1, DAY_2, DAY_3, DAY_4, DAY_5, DAY_6,
+                DAY_7,
+            )
+            operator fun get(id: Int) = rows[id]
+        }
+        object CosmeticGems {
+            const val indigo: Int = 8
+            const val rose: Int = 10
+        }
+        object CosmeticCosts {
+            const val ITEM_0: Int = 0
+            const val ITEM_1: Int = 40
+            const val ITEM_2: Int = 60
+            const val ITEM_3: Int = 80
+            const val ITEM_4: Int = 0
+            const val ITEM_5: Int = 45
+            const val ITEM_6: Int = 75
+            const val ITEM_7: Int = 0
+            const val ITEM_8: Int = 25
+            const val ITEM_9: Int = 25
+            const val ITEM_10: Int = 35
+            const val ITEM_11: Int = 35
+            const val ITEM_12: Int = 0
+            const val ITEM_13: Int = 50
+            const val ITEM_14: Int = 90
+            const val ITEM_15: Int = 55
+            const val ITEM_16: Int = 55
+            const val ITEM_17: Int = 110
+            const val ITEM_18: Int = 60
+            const val ITEM_19: Int = 75
+            const val ITEM_20: Int = 55
+            const val ITEM_21: Int = 75
+            const val ITEM_22: Int = 55
+            const val ITEM_23: Int = 80
+            const val ITEM_24: Int = 85
+            const val ITEM_25: Int = 85
         }
     }
 }

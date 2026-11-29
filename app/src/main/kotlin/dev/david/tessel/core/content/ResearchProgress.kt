@@ -7,7 +7,7 @@ import dev.david.tessel.core.balance.GameBalance as B
 object ResearchProgress {
     fun cleared(stage:Int,won:Boolean)=if(won)50 else (stage-1).coerceIn(0,49)
     fun reward(stage:Int,bosses:Int,won:Boolean,left:Boolean=false):Int =
-        if(left)0 else (cleared(stage,won)*2+bosses.coerceIn(0,10)*5+if(won)25 else 0)
+        if(left)0 else (cleared(stage,won)*B.Economy.AccountGold.perStage+bosses.coerceIn(0,B.Economy.AccountGold.bossLimit)*B.Economy.AccountGold.perBoss+if(won)B.Economy.AccountGold.victory else 0)
     fun price(mask:Long,id:Int):Int = B.Permanent.OriginalPrices.goldScale*((SkillGraph.nodes[id].price+B.Permanent.OriginalPrices.priceDivisor-1)/B.Permanent.OriginalPrices.priceDivisor + SkillGraph.count(mask)/B.Permanent.OriginalPrices.ownershipStep).coerceAtLeast(B.Permanent.OriginalPrices.minimum)
     fun edgeReached(mask:Long)=SkillSector.entries.any{SkillGraph.owns(mask,it.ordinal*9+8)}
     /** Permanent bonuses are deliberately smaller; temporary purchases retain their full value. */

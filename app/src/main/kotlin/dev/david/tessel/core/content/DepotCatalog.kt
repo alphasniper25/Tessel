@@ -1,5 +1,7 @@
 package dev.david.tessel.core.content
 
+import dev.david.tessel.core.balance.GameBalance as B
+
 /** Prices are provisional test values. No cash, advertising or external entitlement is granted here. */
 enum class DepotCurrency(val label:String){ GOLD("Gold"), GEMS("Gems") }
 data class DepotCosmetic(val id:Int,val currency:DepotCurrency,val price:Int)
@@ -12,8 +14,8 @@ object DepotCatalog{
     const val GEM_AD_REWARD=1
     val cosmetics=GarageCatalog.items.filter{it.cost>0}.map{
         when(it.id){
-            24->DepotCosmetic(it.id,DepotCurrency.GEMS,8)
-            25->DepotCosmetic(it.id,DepotCurrency.GEMS,10)
+            24->DepotCosmetic(it.id,DepotCurrency.GEMS,B.Economy.CosmeticGems.indigo)
+            25->DepotCosmetic(it.id,DepotCurrency.GEMS,B.Economy.CosmeticGems.rose)
             else->DepotCosmetic(it.id,DepotCurrency.GOLD,it.cost)
         }
     }
@@ -27,5 +29,5 @@ object DepotCatalog{
         DepotPack(DepotCurrency.GEMS,150,"€9.99")
     )
     fun packs(currency:DepotCurrency)=packs.filter{it.currency==currency}
-    val daily=listOf(DailySupply(100),DailySupply(150),DailySupply(200),DailySupply(250),DailySupply(300),DailySupply(400),DailySupply(gems=3))
+    val daily=List(7) { day -> B.Economy.Daily[day].let { DailySupply(it.gold, it.gems) } }
 }

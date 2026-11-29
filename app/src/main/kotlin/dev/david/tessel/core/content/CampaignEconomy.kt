@@ -1,5 +1,7 @@
 package dev.david.tessel.core.content
 
+import dev.david.tessel.core.balance.GameBalance as B
+
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
@@ -7,15 +9,15 @@ import kotlin.math.roundToInt
  * same gentler denomination curve. Early affordability is retained; late
  * performance bonuses are deliberately smaller in real purchasing power. */
 object CampaignEconomy {
-    const val PRICE_GROWTH=1.075
-    const val PICKUP_GROWTH=1.065
+    const val PRICE_GROWTH=B.Economy.priceGrowth
+    const val PICKUP_GROWTH=B.Economy.pickupGrowth
     data class Band(val through:Int,val base:Int,val bonusCap:Int,val killBonus:Double,val pickupShare:Float)
     val bands=listOf(
-        Band(1,34,32,.28,.65f),
-        Band(5,30,30,.27,.55f),
-        Band(15,24,26,.25,.35f),
-        Band(30,20,23,.22,.22f),
-        Band(50,17,19,.20,.16f)
+        B.Economy.ClearBands.STAGE_1.let { Band(it.through, it.base, it.bonusCap, it.killBonus, it.pickupShare) },
+        B.Economy.ClearBands.STAGE_5.let { Band(it.through, it.base, it.bonusCap, it.killBonus, it.pickupShare) },
+        B.Economy.ClearBands.STAGE_15.let { Band(it.through, it.base, it.bonusCap, it.killBonus, it.pickupShare) },
+        B.Economy.ClearBands.STAGE_30.let { Band(it.through, it.base, it.bonusCap, it.killBonus, it.pickupShare) },
+        B.Economy.ClearBands.STAGE_50.let { Band(it.through, it.base, it.bonusCap, it.killBonus, it.pickupShare) }
     )
     // Interpolate anchors; no abrupt income cliff when a player enters a new zone.
     private val stageBands=Array(50){i->
@@ -32,14 +34,14 @@ object CampaignEconomy {
     fun pickupBase(stage:Int)=PICKUP_GROWTH.pow(stage.coerceIn(1,50)-1).toFloat()
     fun clearReward(stage:Int,collected:Int,kills:Int,difficulty:Difficulty):Int{
         val b=band(stage);val scale=priceScale(stage)
-        val multiplier=when(difficulty){Difficulty.EASY->.93;Difficulty.NORMAL->1.0;Difficulty.HARD->1.05;Difficulty.IMPOSSIBLE->1.10}
+        val multiplier=B.Economy.DifficultyRewards[difficulty.ordinal].clearMultiplier
         val extra=collected.coerceAtLeast(0)*b.pickupShare+kills.coerceAtLeast(0)*b.killBonus*scale
         return ((b.base*scale+extra.coerceAtMost(b.bonusCap*scale))*multiplier).roundToInt().coerceAtLeast(1)
     }
     // Each seat receives full pickup value up to a generous wave allowance.
     // Extra pickups still pay, but the marginal rate gradually falls from stage 10.
-    private val pickupAllowances=LongArray(50){i->(75*priceScale(i+1)).roundToInt().toLong()}
-    private val excessRates=IntArray(50){i->100-((i+1-10).coerceIn(0,20)*75/20)}
+    private val pickupAllowances=LongArray(50){i->(B.Economy.pickupAllowance*priceScale(i+1)).roundToInt().toLong()}
+    private val excessRates=IntArray(50){i->100-((i+1-B.Economy.excessStart).coerceIn(0,B.Economy.excessRamp)*B.Economy.excessReductionPercent/B.Economy.excessRamp)}
     fun pickupAllowance(stage:Int)=pickupAllowances[stage.coerceIn(1,50)-1]
     fun pickupPayout(stage:Int,raw:Long):Long{
         val value=raw.coerceAtLeast(0L)
@@ -50,5 +52,5 @@ object CampaignEconomy {
     }
     /** Base skill prices are stage-gated; the common ownership surcharge
      * is applied by SkillGraph, regardless of which route was chosen. */
-    fun skillPrice(base:Int,stage:Int)=(base*priceScale(stage)*1.12).roundToInt()
+    fun skillPrice(base:Int,stage:Int)=(base*priceScale(stage)*B.Economy.skillPriceScale).roundToInt()
 }

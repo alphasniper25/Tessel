@@ -121,7 +121,7 @@ object PassiveExpansion{
         return owned.all{id->node(id)?.let{n->parent(n)?.let{it in owned||(n.sector!=UNIVERSAL&&n.path.isEmpty()&&it==root(UNIVERSAL))}?:true}?: (Techniques.purchase(id)?.parent in owned)}
     }
     fun reward(difficulty:Difficulty,stage:Int,won:Boolean,left:Boolean)=
-        if(won&&!left&&stage>=CoreRules.STAGE)difficulty.ordinal+1 else 0
+        if(won&&!left&&stage>=CoreRules.STAGE)B.Economy.DifficultyRewards[difficulty.ordinal].victoryGems else 0
     fun sectorOwned(owned:Set<String>,sector:Int)=owned.count{it.startsWith("$sector:")}
     fun frontier(owned:Set<String>,sector:Int):List<ExpansionNode>{
         val rootId=root(sector)
