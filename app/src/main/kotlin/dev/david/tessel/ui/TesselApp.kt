@@ -21,8 +21,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -85,7 +83,6 @@ fun TesselApp(
     soloSaves: SoloSaves,
     updater: Updater,
     onStart: (() -> Unit)?,
-    onArsenalOrientation:(Boolean)->Unit={},
 ) {
     val c = Theme.colors
     val settings by store.settings.collectAsState()
@@ -145,10 +142,7 @@ fun TesselApp(
     LaunchedEffect(shop) { shop?.let { lastShop = it } }
     // Opening the tree is always a deliberate player action.
     LaunchedEffect(mode) { treeOpen=false;if(mode!=Mode.HOME){profileOpen=false;cardsOpen=false;depotOpen=false;dailyOpen=false} }
-    val arsenalVisible=cardsOpen && mode==Mode.HOME
-    val orientationRequest by rememberUpdatedState(onArsenalOrientation)
-    LaunchedEffect(arsenalVisible){orientationRequest(arsenalVisible)}
-    DisposableEffect(Unit){onDispose{orientationRequest(false)}}
+    val logbookVisible=cardsOpen && mode==Mode.HOME
     LaunchedEffect(lobbyOpen) { if(!lobbyOpen)profileName=lobby.myName }
     LaunchedEffect(summary) { summary?.let { lastSummary = it } }
     LaunchedEffect(Unit) { onStart?.invoke() }
@@ -390,10 +384,10 @@ fun TesselApp(
             )
         }
 
-        // Portrait-only route: dispose the detail preview immediately on exit,
-        // rather than keeping it running through a landscape rotation animation.
-        if(arsenalVisible) {
-            CardCollectionScreen(ledger,onBack={cardsOpen=false;game.menuSound()},onTap=game::menuSound,onTankResearch={frame,id->ledgerStore.buyTankResearch(frame,id)})
+        // Keep the entire app in landscape. Dispose the informational logbook
+        // and its combat preview immediately on exit.
+        if(logbookVisible) {
+            CardCollectionScreen(ledger,onBack={cardsOpen=false;game.menuSound()},onTap=game::menuSound)
         }
 
         AnimatedVisibility(visible = garageOpen && mode == Mode.HOME, enter = fadeIn(Springs.ui()), exit = fadeOut(Springs.ui())) {
@@ -529,7 +523,7 @@ fun TesselApp(
 
     val treeHandlesBack=treeOpen && lobbyState !is LobbyState.Reconnecting && !held && (mode==Mode.HOME||mode==Mode.SHOP||mode==Mode.PAUSED)
     val mapHandlesBack=mode==Mode.SHOP&&(shop?:lastShop)!=null&&!devOpen&&!treeOpen&&!settingsOpen&&!held&&lobbyState !is LobbyState.Reconnecting
-    BackHandler(enabled = !arsenalVisible && !treeHandlesBack && !mapHandlesBack && (profileOpen || devOpen || treeOpen || settingsOpen || lobbyOpen || statsOpen || garageOpen || depotOpen || dailyOpen || playOpen || mode != Mode.HOME)) {
+    BackHandler(enabled = !logbookVisible && !treeHandlesBack && !mapHandlesBack && (profileOpen || devOpen || treeOpen || settingsOpen || lobbyOpen || statsOpen || garageOpen || depotOpen || dailyOpen || playOpen || mode != Mode.HOME)) {
         when {
             treeOpen -> treeOpen=false
             minutesOpen -> minutesOpen = false

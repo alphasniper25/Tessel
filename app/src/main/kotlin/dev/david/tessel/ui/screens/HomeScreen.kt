@@ -48,7 +48,7 @@ fun HomeScreen(
             ShardMark(Modifier.size(29.dp).semantics{contentDescription="Tessel logo"}.then(if(onLogo!=null)Modifier.clickable{onLogo()}else Modifier))
             Column(Modifier.weight(1f)){
                 FitText("TESSEL",24f,c.ink,Modifier.fillMaxWidth(),true)
-                FitText("ARENA SURVIVAL / ALPHA 18",10f,c.accent,Modifier.fillMaxWidth())
+                FitText("KIRIGITO STUDIOS · ALPHA 18",10f,c.accent,Modifier.fillMaxWidth())
             }
             DepotWallet(DepotCurrency.GOLD,ledger.gold,Modifier.widthIn(min=65.dp,max=105.dp),onShop)
             DepotWallet(DepotCurrency.GEMS,ledger.gems,Modifier.widthIn(min=58.dp,max=85.dp),onShop)
@@ -56,15 +56,15 @@ fun HomeScreen(
             DepotAction("Settings",onSettings,Modifier.width(64.dp).height(42.dp))
         }
         Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){
-            Column(Modifier.weight(.24f).fillMaxHeight().depotPanel().padding(5.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+            Column(Modifier.weight(.26f).fillMaxHeight().depotPanel().padding(5.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
                 DepotNav("Daily Rewards",DepotGlyph.GIFT,onDaily,Modifier.weight(1f).fillMaxWidth(),dailyReady)
-                DepotNav("Passive Tree",DepotGlyph.TREE,onTree,Modifier.weight(1f).fillMaxWidth())
+                DepotNav("Progression",DepotGlyph.TREE,onTree,Modifier.weight(1f).fillMaxWidth())
                 DepotNav("Tank Garage",DepotGlyph.TANK,onGarage,Modifier.weight(1f).fillMaxWidth())
-                DepotNav("Logbook",DepotGlyph.ARSENAL,onCards,Modifier.weight(1f).fillMaxWidth())
                 DepotNav("Statistics",DepotGlyph.STATS,onStats,Modifier.weight(1f).fillMaxWidth())
+                DepotNav("Logbook",DepotGlyph.ARSENAL,onCards,Modifier.weight(1f).fillMaxWidth())
                 DepotNav("Shop",DepotGlyph.SHOP,onShop,Modifier.weight(1f).fillMaxWidth())
             }
-            Column(Modifier.weight(.43f).fillMaxHeight().depotPanel().padding(8.dp),
+            Column(Modifier.weight(.42f).fillMaxHeight().depotPanel().padding(8.dp),
                 horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(3.dp)){
                 FitText("ACTIVE TANK",12f,c.accent,Modifier.fillMaxWidth(),true)
                 Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){
@@ -74,7 +74,7 @@ fun HomeScreen(
                 FitText("Level ${AccountProgress.level(xp)} · $xp XP",12f,c.ink2,Modifier.fillMaxWidth())
                 FitText(best?.let{"Best: ${grouped(it.score)} · Stage ${it.stage}"}?:"No campaign record yet",12f,c.ink2,Modifier.fillMaxWidth())
             }
-            Column(Modifier.weight(.33f).fillMaxHeight(),verticalArrangement=Arrangement.spacedBy(7.dp)){
+            Column(Modifier.weight(.32f).fillMaxHeight(),verticalArrangement=Arrangement.spacedBy(7.dp)){
                 HomeBattleCard(settings,false,onPlay,Modifier.weight(1f).fillMaxWidth())
                 HomeBattleCard(settings,true,onTogether,Modifier.weight(1f).fillMaxWidth())
             }

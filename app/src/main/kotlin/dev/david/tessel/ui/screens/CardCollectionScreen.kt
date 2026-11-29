@@ -47,7 +47,12 @@ private fun f(v:Float)=String.format(Locale.US,"%.2f",v).trimEnd('0').trimEnd('.
 private fun familyName(f:CardFamily)=f.name.lowercase().replaceFirstChar { it.uppercase() }
 
 @Composable
-fun CardCollectionScreen(ledger:Ledger,onBack:()->Unit,onTap:()->Unit={},onTankResearch:(TankEvolution,String)->Unit={_,_->}) {
+fun CardCollectionScreen(ledger:Ledger,onBack:()->Unit,onTap:()->Unit={}) {
+    AdaptiveMenu{LandscapeLogbook(ledger,onBack,onTap)}
+}
+
+@Composable
+private fun LandscapeLogbook(ledger:Ledger,onBack:()->Unit,onTap:()->Unit){
     val c=Theme.colors
     val totals=ledger.totals
     val xp=AccountProgress.xp(totals)
@@ -62,38 +67,47 @@ fun CardCollectionScreen(ledger:Ledger,onBack:()->Unit,onTap:()->Unit={},onTankR
     var frameId by rememberSaveable{mutableIntStateOf(-1)}
     var cardId by rememberSaveable{mutableIntStateOf(-1)}
     var enemyId by rememberSaveable{mutableIntStateOf(-1)}
-    var research by rememberSaveable{mutableStateOf(false)}
     val tankScroll=rememberLazyListState()
     val cardScroll=rememberLazyListState()
     val missionScroll=rememberLazyListState()
     val detail=frameId>=0 || cardId>=0 || enemyId>=0
-    val back={onTap();if(research){research=false}else if(detail){frameId=-1;cardId=-1;enemyId=-1}else onBack()}
+    val back={onTap();if(detail){frameId=-1;cardId=-1;enemyId=-1}else onBack()}
     BackHandler(onBack=back)
-    BoxWithConstraints(Modifier.fillMaxSize().background(c.ground).windowInsetsPadding(WindowInsets.displayCutout)){
-        val columns=if(maxWidth>=650.dp)2 else 1
-        Column(Modifier.fillMaxHeight().widthIn(max=900.dp).fillMaxWidth().align(Alignment.TopCenter).padding(horizontal=Space.x3)){
-        Row(Modifier.fillMaxWidth().height(52.dp),verticalAlignment=Alignment.CenterVertically){
-            BackButton(if(research)"Tank" else if(detail)"Logbook" else "Home",back)
-            Spacer(Modifier.weight(1f))
-            Text("LOGBOOK · LV $level",Type.caption,c.ink2)
+    BoxWithConstraints(Modifier.fillMaxSize().background(c.ground).testTag("landscape-logbook")){
+        val wide=maxWidth>=700.dp
+        val columns=if(maxWidth>=900.dp)3 else if(maxWidth>=550.dp)2 else 1
+        val tabs=listOf("Tanks","Cards","Missions","Enemies","Perks")
+        Column(Modifier.fillMaxSize().padding(horizontal=8.dp,vertical=5.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
+        Row(Modifier.fillMaxWidth().height(46.dp).depotPanel().padding(horizontal=5.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
+            BackButton(if(detail)"Logbook" else "Home",back)
+            if(wide&&!detail){
+                FitText("LOGBOOK · LV $level",13f,c.ink2,Modifier.width(130.dp),true)
+                Segmented(tabs,tab,{tab=it;onTap()},Modifier.weight(1f))
+            }else{
+                Spacer(Modifier.weight(1f))
+                Text("LOGBOOK · LV $level",Type.caption,c.ink2)
+            }
         }
         if(frameId>=0&&ledger.knowsTank(TankEvolution.fromId(frameId))){
             val frame=TankEvolution.fromId(frameId)
-            if(research)TankResearchPanel(frame,ledger,{id->onTankResearch(frame,id)},Modifier.weight(1f))
-            else TankDetails(frame,Modifier.weight(1f),{research=true})
+            TankDetails(frame,Modifier.weight(1f))
         }else if(cardId>=0&&ledger.knowsCard(cardId)){
             CardDetails(cardId,ledger,Modifier.weight(1f))
         }else if(enemyId>=0&&ledger.seen.getOrElse(enemyId){false}){
             EnemyDetails(enemyId,ledger,Modifier.weight(1f))
         }else{
-            Segmented(listOf("Tanks","Cards","Missions","Enemies","Perks"),tab,{tab=it;onTap()})
-            Spacer(Modifier.height(6.dp))
+            if(!wide)Segmented(tabs,tab,{tab=it;onTap()})
             if(tab==0){
-                FilterBar(BuildFilter.entries.map{it.label},build,{build=it})
-                Spacer(Modifier.height(4.dp))
-                FilterBar(listOf("All tiers","Basic","Tier 1","Tier 2","Tier 3","Tier 4"),tier,{tier=it})
+                val tiers=listOf("All tiers","Basic","Tier 1","Tier 2","Tier 3","Tier 4")
+                if(wide)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){
+                    Box(Modifier.weight(1.05f)){FilterBar(BuildFilter.entries.map{it.label},build,{build=it})}
+                    Box(Modifier.weight(1f)){FilterBar(tiers,tier,{tier=it})}
+                }else{
+                    FilterBar(BuildFilter.entries.map{it.label},build,{build=it})
+                    FilterBar(tiers,tier,{tier=it})
+                }
                 val filtered=TankEvolution.entries.filter { if(!ledger.knowsTank(it))build==0&&tier==0 else BuildFilter.entries[build].matches(it) && (tier==0 || it.tier==tier-1) }
-                Text("${TankEvolution.entries.count{ledger.knowsTank(it)}} / ${TankEvolution.entries.size} tanks discovered · Play as a tank to reveal its research",Type.footnote,c.ink2,Modifier.padding(vertical=4.dp))
+                Text("${TankEvolution.entries.count{ledger.knowsTank(it)}} / ${TankEvolution.entries.size} tanks discovered · Play as a tank to reveal its entry",Type.footnote,c.ink2,Modifier.padding(vertical=4.dp))
                 LazyColumn(Modifier.weight(1f).fillMaxWidth(),state=tankScroll,verticalArrangement=Arrangement.spacedBy(6.dp)){
                     items(filtered.chunked(columns),key={it.first().ordinal}){row->
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
@@ -181,29 +195,43 @@ fun CardCollectionScreen(ledger:Ledger,onBack:()->Unit,onTap:()->Unit={},onTankR
     }
 }
 
+/** Side-by-side information and live preview on landscape screens, with
+ * independent scrolling so a long specification never squeezes the preview. */
 @Composable
-private fun TankDetails(frame:TankEvolution,modifier:Modifier,onResearch:()->Unit) {
+private fun LogbookDetails(modifier:Modifier,information:@Composable ColumnScope.()->Unit,demonstration:@Composable ColumnScope.()->Unit){
     val c=Theme.colors
-    val spec=remember(frame){ArsenalFrameStats.forFrame(frame)}
-    LazyColumn(modifier.fillMaxWidth().testTag("tank-details"),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(bottom=18.dp)){
-        item {
-            Column(verticalArrangement=Arrangement.spacedBy(5.dp)){
-                Text(frame.label,Type.largeTitle,c.ink)
-                Text(CodexCatalog.role(frame),Type.subhead,c.accent)
-                Text(frame.detail,Type.body,c.ink2)
+    BoxWithConstraints(modifier.fillMaxWidth().testTag("logbook-detail-layout")){
+        if(maxWidth>=550.dp){
+            Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(7.dp)){
+                Column(Modifier.weight(1.02f).fillMaxHeight().depotPanel().verticalScroll(rememberScrollState()).padding(9.dp),
+                    verticalArrangement=Arrangement.spacedBy(7.dp),content=information)
+                Column(Modifier.weight(.98f).fillMaxHeight().depotPanel().verticalScroll(rememberScrollState()).padding(9.dp),
+                    verticalArrangement=Arrangement.spacedBy(7.dp),content=demonstration)
+            }
+        }else{
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(6.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
+                information();demonstration()
             }
         }
-        item { PrimaryButton("Tank research · Gems",onResearch,Modifier.fillMaxWidth()) }
-        item { TankDiagram(frame,spec.primary) }
-        item { Text("Base values before difficulty, character passives and purchased upgrades.",Type.caption,c.ink3) }
-        item { CodexCombatPreview(frame) }
-        item {
-            Text("Specifications",Type.headline,c.ink)
-            Spacer(Modifier.height(5.dp))
-            for(stat in spec.secondary){DetailStat(stat.label,stat.value);Divider()}
-            DetailStat("Limitation",spec.limitation)
-        }
     }
+}
+
+@Composable
+private fun TankDetails(frame:TankEvolution,modifier:Modifier) {
+    val c=Theme.colors
+    val spec=remember(frame){ArsenalFrameStats.forFrame(frame)}
+    LogbookDetails(modifier.testTag("tank-details"),information={
+        Text(frame.label,Type.largeTitle,c.ink)
+        Text(CodexCatalog.role(frame),Type.subhead,c.accent)
+        Text(frame.detail,Type.body,c.ink2)
+        TankDiagram(frame,spec.primary)
+        Text("Base values before difficulty, character passives and purchased upgrades.",Type.caption,c.ink3)
+    },demonstration={
+        CodexCombatPreview(frame)
+        Text("Specifications",Type.headline,c.ink)
+        for(stat in spec.secondary){DetailStat(stat.label,stat.value);Divider()}
+        DetailStat("Limitation",spec.limitation)
+    })
 }
 
 /** A common schematic template; values and labels are selected by actual frame type. */
@@ -328,25 +356,23 @@ private fun EnemyLogbook(ledger:Ledger,onSelect:(Int)->Unit,modifier:Modifier,co
 @Composable
 private fun EnemyDetails(id:Int,ledger:Ledger,modifier:Modifier){
     val c=Theme.colors;val def=Bestiary.of(id)
-    LazyColumn(modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(9.dp)){
-        item{
-            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                EnemyMark(id,size=56.dp)
-                Column{Text(def.name,Type.largeTitle,c.ink);Text(def.blurb,Type.body,c.ink2)}
-            }
+    LogbookDetails(modifier,information={
+        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+            EnemyMark(id,size=56.dp)
+            Column{Text(def.name,Type.largeTitle,c.ink);Text(def.blurb,Type.body,c.ink2)}
         }
-        item{CodexCombatPreview(TankEvolution.BASIC,enemyType=id)}
-        item{
-            DetailStat("First encountered","Stage ${ledger.firstStage[id]}")
-            DetailStat("Defeated",ledger.defeated[id].toString())
-            DetailStat("Killed you",ledger.killedYou[id].toString())
-            DetailStat("Movement",def.move.name.lowercase().replace('_',' '))
-            DetailStat("Attack",if(def.boss)"Unique boss pattern" else def.attack.name.lowercase().replace('_',' '))
-            DetailStat("Base HP",f(def.hp))
-            Text("Isolated attack demonstration · no rewards or progress",Type.caption,c.ink2)
-        }
-    }
+        DetailStat("First encountered","Stage ${ledger.firstStage[id]}")
+        DetailStat("Defeated",ledger.defeated[id].toString())
+        DetailStat("Killed you",ledger.killedYou[id].toString())
+        DetailStat("Movement",def.move.name.lowercase().replace('_',' '))
+        DetailStat("Attack",if(def.boss)"Unique boss pattern" else def.attack.name.lowercase().replace('_',' '))
+        DetailStat("Base HP",f(def.hp))
+    },demonstration={
+        CodexCombatPreview(TankEvolution.BASIC,enemyType=id)
+        Text("Isolated attack demonstration · no rewards or progress",Type.caption,c.ink2)
+    })
 }
+
 @Composable
 private fun PerkLogbook(ledger:Ledger,modifier:Modifier){
     val c=Theme.colors

@@ -91,7 +91,7 @@ private fun GeneralPassiveContent(ledger:Ledger,onGold:(Int)->Unit,onLayer:(Gene
     Column(Modifier.fillMaxSize().background(c.ground).windowInsetsPadding(WindowInsets.displayCutout).padding(7.dp).testTag("unified-passive-tree"),verticalArrangement=Arrangement.spacedBy(5.dp)){
         Row(Modifier.fillMaxWidth().height(43.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
             SmallButton("Home",onBack,Modifier.width(64.dp))
-            FitText("PASSIVE TREE",20f,c.ink,Modifier.weight(1f),true)
+            FitText("PROGRESSION",20f,c.ink,Modifier.weight(1f),true)
             FitText("${SkillGraph.count(mask)} / 60 core · ${ranks.sum()} repeat ranks",12f,c.ink2,Modifier.weight(1f))
             DepotWallet(DepotCurrency.GOLD,ledger.gold,Modifier.width(100.dp))
             DepotWallet(DepotCurrency.GEMS,ledger.gems,Modifier.width(75.dp))

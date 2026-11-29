@@ -203,8 +203,10 @@ fun SettingsScreen(
                 ) {
                     Column(Modifier.padding(horizontal = Space.x4, vertical = Space.x3), verticalArrangement = Arrangement.spacedBy(Space.x1)) {
                         Text("Tessel", Type.headline, c.ink)
-                        Text("A personal project by David Steenvoorden.", Type.body, c.ink2)
-                        Text("Built together with Claude Code.", Type.body, c.ink2)
+                        Text("Kirigito Studios featuring Pekeko", Type.headline, c.accent)
+                        Text("Game development", Type.footnote, c.ink2)
+                        Text("Original prototype by David Steenvoorden.", Type.body, c.ink2)
+                        Text("Original prototype built together with Claude Code.", Type.footnote, c.ink2)
                     }
                 }
                 Spacer(Modifier.height(Space.x4))

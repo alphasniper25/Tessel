@@ -50,7 +50,6 @@ class PlayDialogTest {
     private lateinit var dir: File
     private lateinit var game: GameSurfaceView
     private lateinit var saves: SoloSaves
-    private val orientationRequests=mutableListOf<Boolean>()
     private fun tapSkill(id:Int){
         val n=SkillGraph.nodes[id]
         compose.onNodeWithTag("skill-map").performTouchInput {
@@ -75,7 +74,7 @@ class PlayDialogTest {
         val store = SettingsStore(compose.activity)
         store.update { it.copy(tutorialSeen = true) }
         val updater = Updater(compose.activity)
-        compose.setContent { TesselTheme { TesselApp(game, lobby, store, ledger, saves, updater, null,onArsenalOrientation={orientationRequests.add(it)}) } }
+        compose.setContent { TesselTheme { TesselApp(game, lobby, store, ledger, saves, updater, null) } }
         // Daily rewards are optional. Dismiss the first-login offer to exercise existing routes.
         compose.mainClock.advanceTimeBy(1000)
         compose.onNodeWithTag("daily-supply").assertIsDisplayed()
@@ -158,7 +157,7 @@ class PlayDialogTest {
     @Test
     fun skillTreeIsVisibleFromHomeBeforeAnyRunAndCanReturn() {
         compose.mainClock.advanceTimeBy(1000)
-        compose.onNodeWithText("Passive Tree").performClick()
+        compose.onNodeWithText("Progression").performClick()
         compose.waitForIdle()
         compose.onNodeWithTag("unified-passive-map").assertIsDisplayed()
         compose.onNodeWithText("0 / 60 core · 0 repeat ranks").assertIsDisplayed()
@@ -192,11 +191,23 @@ class PlayDialogTest {
     }
 
     @Test
+    fun homeNavigationOrderAndStudioCredits(){
+        val order=listOf("Daily Rewards","Progression","Tank Garage","Statistics","Logbook","Shop")
+        val bounds=order.map{compose.onNodeWithText(it).getUnclippedBoundsInRoot()}
+        for(i in 0 until bounds.lastIndex)assertTrue("${order[i]} before ${order[i+1]}",bounds[i].bottom<=bounds[i+1].top)
+        compose.onNodeWithText("Settings").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Kirigito Studios featuring Pekeko").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Original prototype by David Steenvoorden.").assertIsDisplayed()
+        compose.onNodeWithText("A personal project by David Steenvoorden.").assertDoesNotExist()
+    }
+
+    @Test
     fun codexCardCanOpenDetailsAndReturnToList() {
         compose.mainClock.advanceTimeBy(1000)
         compose.onNodeWithText("Logbook").performClick()
         compose.mainClock.advanceTimeBy(1000)
-        compose.runOnIdle{assertEquals(true,orientationRequests.last())}
+        compose.onNodeWithTag("landscape-logbook").assertIsDisplayed()
         compose.onNodeWithText("Cards").performClick()
         compose.waitForIdle()
         compose.onNodeWithText("Damage").performClick()
@@ -205,10 +216,10 @@ class PlayDialogTest {
         compose.onNodeWithText("Logbook").performClick()
         compose.waitForIdle()
         compose.onNodeWithText("Cards").assertIsDisplayed()
-        compose.runOnIdle{assertEquals(true,orientationRequests.last())}
+        compose.onNodeWithTag("landscape-logbook").assertIsDisplayed()
         compose.onNodeWithText("Home").performClick()
         compose.mainClock.advanceTimeBy(1000)
-        compose.runOnIdle{assertEquals(false,orientationRequests.last())}
+        compose.onNodeWithTag("h11-home").assertIsDisplayed()
     }
 
     @Test

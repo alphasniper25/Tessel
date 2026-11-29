@@ -10,7 +10,7 @@ import dev.david.tessel.platform.game.ScreenFit
 
 /** Uniform, bounded density adjustment for compact landscape screens. Native
  * measurement and hit testing use the same density. Keep fontScale and
- * cutout insets; gameplay and the portrait Arsenal never use this wrapper. */
+ * cutout insets; gameplay never uses this wrapper. */
 @Composable
 internal fun AdaptiveMenu(content:@Composable ()->Unit){
     BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout)){
