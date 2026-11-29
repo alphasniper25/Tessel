@@ -108,7 +108,7 @@ class CoopLoopTest {
         for (c in clients) {
             val s = c.latest
             val playing = s != null && !s.paused && s.phase != Phase.SHOP && s.phase != Phase.OVER
-            if (playing) c.tick(sticks[c.me], now)
+            if (playing) c.tick(sticks[c.me], now) else c.idlePulse(now)
             c.frame(now)
         }
     }
@@ -251,6 +251,19 @@ class CoopLoopTest {
         client.action(Wire.READY)
         run(0.3f)
         assertEquals(Phase.SHOP, world.phase)
+        client.action(Wire.READY,1)
+        run(0.3f)
+        assertEquals(0,host.ready and (1 shl CLIENT))
+        client.action(Wire.READY,1) // Duplicate unready is harmless.
+        run(0.3f)
+        assertEquals(0,host.ready and (1 shl CLIENT))
+        run(35f,hostDrivesBot=false)
+        assertEquals(Phase.SHOP,world.phase)
+        assertTrue(client.roundTripMillis in 0..250)
+        assertTrue(host.roundTripMillis(CLIENT) in 0..250)
+        assertTrue(client.spreadMillis in 0..250)
+        client.action(Wire.READY)
+        run(0.3f)
         host.markReady(HOST_PLAYER)
         run(0.3f)
         assertEquals(2, world.stage)

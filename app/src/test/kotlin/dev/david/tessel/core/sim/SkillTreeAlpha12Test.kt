@@ -141,6 +141,10 @@ class SkillTreeAlpha12Test {
         assertEquals(0L,w.players.skillMask(0))
         host.markReady(1);host.receive(1,Wire.action(Wire.BUY_SKILL,9),4L)
         assertFalse(SkillGraph.owns(w.players.skillMask(1),9))
+        host.receive(1,Wire.action(Wire.READY,1),5L)
+        host.receive(1,Wire.action(Wire.READY,1),6L)
+        host.receive(1,Wire.action(Wire.BUY_SKILL,9),7L)
+        assertTrue(SkillGraph.owns(w.players.skillMask(1),9))
         host.close()
     }
     @Test fun discountsDoNotRewriteLockedQuotes(){

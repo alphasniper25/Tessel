@@ -140,15 +140,18 @@ class ScreenshotsProgression{
         val lobby=dev.david.tessel.platform.net.CoopLobby(compose.activity,game)
         var settings by mutableStateOf(dev.david.tessel.platform.store.Settings())
         compose.setContent{TesselTheme{
-            LobbyScreen(lobby,dev.david.tessel.platform.net.LobbyState.Idle,null,settings,{},onChange={change->settings=change(settings)})
+            LobbyScreen(lobby,dev.david.tessel.platform.net.LobbyState.Idle,null,settings,{},onChange={change->settings=change(settings)},serverProbe={it(false,"Test server unavailable")})
         }}
         compose.onNodeWithTag("unified-multiplayer-hub").assertExists()
+        compose.onNodeWithText("Play nearby").performClick()
         capture("26-unified-local-hub")
         compose.onNodeWithText("Bluetooth").performClick()
         compose.runOnIdle{check(!settings.nearbyBluetooth)}
         capture("27-local-disabled")
         compose.onNodeWithText("Server play").performClick()
-        compose.onNodeWithText("Ubuntu test server").assertExists()
+        compose.onNodeWithText("No saved co-op game").assertExists()
+        compose.onNodeWithTag("room-code-field").performScrollTo().performTextInput("ABC234")
+        compose.onNodeWithTag("room-code-field").assertTextContains("ABC234")
         compose.onNodeWithText("CREATE ROOM").assertIsNotEnabled()
         capture("28-unified-server-hub")
     }

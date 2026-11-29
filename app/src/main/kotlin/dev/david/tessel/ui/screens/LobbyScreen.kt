@@ -98,13 +98,13 @@ import kotlinx.coroutines.delay
 /** Combined P01/P02: the same connection hub for local and TLS relay sessions. */
 @Composable
 fun LobbyScreen(lobby:CoopLobby,state:LobbyState,saved:Checkpoint?,settings:Settings,onBack:()->Unit,
-    onChange:((Settings)->Settings)->Unit={}){
+    onChange:((Settings)->Settings)->Unit={},serverProbe:((Boolean,String)->Unit)->Unit={result->RelayTransport.probe(DefaultRelay.URL,false,DefaultRelay.PIN,result)}){
     AdaptiveMenu{
-        UnifiedMultiplayerHub(lobby,state,saved,settings,onBack,onChange)
+        UnifiedMultiplayerHub(lobby,state,saved,settings,onBack,onChange,serverProbe)
     }
 }
 @Composable
-private fun UnifiedMultiplayerHub(lobby:CoopLobby,state:LobbyState,saved:Checkpoint?,settings:Settings,onBack:()->Unit,onChange:((Settings)->Settings)->Unit){
+private fun UnifiedMultiplayerHub(lobby:CoopLobby,state:LobbyState,saved:Checkpoint?,settings:Settings,onBack:()->Unit,onChange:((Settings)->Settings)->Unit,serverProbe:((Boolean,String)->Unit)->Unit){
     val c=Theme.colors;val context=LocalContext.current
     var online by rememberSaveable{mutableStateOf(lobby.isRelay||state is LobbyState.Idle)}
     val address=DefaultRelay.URL;val pin=DefaultRelay.PIN
@@ -143,7 +143,7 @@ private fun UnifiedMultiplayerHub(lobby:CoopLobby,state:LobbyState,saved:Checkpo
         while(true){
             checking=true
             val result=suspendCancellableCoroutine<Pair<Boolean,String>>{continuation->
-                RelayTransport.probe(address,false,pin){ok,detail->if(continuation.isActive)continuation.resume(ok to detail)}
+                serverProbe{ok,detail->if(continuation.isActive)continuation.resume(ok to detail)}
             }
             verified=result.first;probe=result.second;checking=false
             delay(if(verified)30_000L else 6_000L)

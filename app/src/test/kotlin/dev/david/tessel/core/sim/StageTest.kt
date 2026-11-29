@@ -22,23 +22,40 @@ class StageTest {
     }
 
     @Test
-    fun anEmptyArenaGoesStraightToTheShopWhenTheClockRunsOut() {
-        stepUntil(STAGE_TICKS * 2) { world.phase == Phase.SHOP }
+    fun anEmptyArenaWaitsThreeSecondsAfterWaveEnds() {
+        val ticks=stepUntil(STAGE_TICKS * 2) { world.phase == Phase.SHOP }
+        assertEquals(STAGE_TICKS + Balance.CLEAR_SECONDS*TICK_HZ - 1,ticks)
         assertEquals(Phase.SHOP, world.phase)
         assertEquals(STAGE_TICKS, world.stageTicks)
     }
 
     @Test
-    fun stragglersGetAFewSecondsThenVanish() {
-        stepUntil(STAGE_TICKS) { world.stageTicks == STAGE_TICKS - 1 }
-        world.players.x[0] = 100f
-        world.players.y[0] = 100f
-        world.spawnEnemy(Bestiary.SLAB, ARENA_W + 60f, ARENA_H + 60f)
-        val ticks = stepUntil(TICK_HZ * 20) { world.phase == Phase.SHOP }
-        // One tick to run the clock out, then the grace period.
-        assertEquals(1 + Balance.CLEAR_SECONDS * TICK_HZ, ticks)
-        assertEquals(0, world.enemies.count)
-        assertTrue(world.events.has(Events.ENEMY_GONE))
+    fun stragglersNeverVanishAndShopWaitsForFinalEnemy(){
+        world.invincible=true
+        stepUntil(STAGE_TICKS){world.stageTicks==STAGE_TICKS-1}
+        val j=world.spawnEnemy(Bestiary.SLAB,ARENA_W*.75f,ARENA_H*.75f)
+        assertTrue(j>=0)
+        repeat(TICK_HZ*20){world.step(idle)}
+        assertEquals(Phase.CLEAR,world.phase)
+        assertEquals(1,world.enemies.count)
+        world.enemies.hp[0]=0f
+        repeat(Balance.CLEAR_SECONDS*TICK_HZ-1){world.step(idle)}
+        assertEquals(Phase.CLEAR,world.phase)
+        world.step(idle)
+        assertEquals(Phase.SHOP,world.phase)
+        assertEquals(0,world.enemies.count)
+        assertFalse(world.events.has(Events.ENEMY_GONE))
+    }
+
+    @Test
+    fun allBossesCanCoexistInDeveloperTrial(){
+        world.invincible=true
+        world.devAllBosses=true
+        world.bringDevBoss()
+        repeat(TICK_HZ*10){world.step(idle)}
+        val types=(0 until world.enemies.count).map{world.enemies.type[it]}.toSet()
+        assertTrue(types.containsAll(Bestiary.bossOrder.toList()+Bestiary.CORE))
+        assertEquals(Phase.FIGHT,world.phase)
     }
 
     @Test

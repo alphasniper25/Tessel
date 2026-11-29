@@ -27,6 +27,19 @@ class DepotEconomyTest{
         assertEquals(3,DepotCatalog.packs(DepotCurrency.GOLD).size);assertEquals(3,DepotCatalog.packs(DepotCurrency.GEMS).size)
         assertEquals(3,DepotCatalog.GOLD_AD_LIMIT);assertEquals(1,DepotCatalog.GEM_AD_LIMIT)
     }
+    @Test fun unlimitedTestWalletDoesNotSerializeFakeBalances(){
+        val l=Ledger();l.migrateGarage(GarageCatalog.defaultMask)
+        val gold=l.gold;val gems=l.gems
+        l.setTestWallet(true,true)
+        assertEquals(Int.MAX_VALUE,l.gold);assertEquals(Int.MAX_VALUE,l.gems)
+        assertTrue(l.buyCosmetic(1));assertTrue(l.buyCosmetic(24))
+        assertFalse(l.buyCosmetic(24))
+        val saved=Ledger.read(l.write())!!
+        assertEquals(gold,saved.gold);assertEquals(gems,saved.gems)
+        assertTrue(saved.ownsCosmetic(1));assertTrue(saved.ownsCosmetic(24))
+        l.setTestWallet(false,false)
+        assertEquals(gold,l.gold);assertEquals(gems,l.gems)
+    }
     @Test fun dailyLocalClaimsPersistAndCannotRepeatOrGoBackwards(){
         var l=Ledger();assertTrue(l.claimDaily(100L));assertEquals(100,l.gold)
         assertFalse(l.claimDaily(100L));assertFalse(l.claimDaily(99L))
