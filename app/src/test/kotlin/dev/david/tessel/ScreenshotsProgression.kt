@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import dev.david.tessel.core.content.*
 import dev.david.tessel.core.sim.*
@@ -31,6 +32,12 @@ import java.io.File
 class ScreenshotsProgression{
     @get:Rule val compose=createAndroidComposeRule<ComponentActivity>()
     private val out=File(System.getProperty("shots.dir")?:"docs","progression").apply{mkdirs()}
+    private fun inspectTankType(label:String){
+        compose.onNodeWithTag("tank-specialization-map").performSemanticsAction(SemanticsActions.CustomActions){actions->
+            check(actions.first{it.label=="Inspect $label"}.action())
+        }
+        compose.waitForIdle()
+    }
     private fun capture(name:String){
         compose.mainClock.advanceTimeBy(1500);compose.waitForIdle()
         File(out,"$name.png").outputStream().use{compose.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG,100,it)}
@@ -116,6 +123,8 @@ class ScreenshotsProgression{
         capture("43-fortune-repeat-branch")
         compose.onNodeWithText("Tanks").performClick()
         compose.onNodeWithTag("tank-specialization-map").assertIsDisplayed()
+        capture("47-tank-all-33-roots")
+        inspectTankType("Basic")
         capture("44-tank-research-locked")
         compose.onNodeWithText("Unlock tank · "+l.tankRootPrice(TankEvolution.BASIC)).performClick()
         compose.runOnIdle{check(TankSpecializationMap.rootId(TankEvolution.BASIC) in l.expansions)}
@@ -125,13 +134,19 @@ class ScreenshotsProgression{
             state=l.copy()
         }
         capture("46-tank-progressive-reveal")
-        compose.onNodeWithText("Fit all").performClick();capture("47-tank-all-33-roots")
-        compose.onNodeWithText("Tank ›").performClick()
+        compose.onNodeWithText("All tanks").performClick()
+        inspectTankType("Twin")
         compose.onNodeWithText("Twin").assertExists()
-        capture("48-tank-navigation-twin")
+        compose.onNodeWithText("Unlock tank · "+l.tankRootPrice(TankEvolution.TWIN)).performClick()
+        capture("48-twin-independent-research")
         compose.onNodeWithText("Tank ›").performClick()
+        compose.onNodeWithText("Machine Gun").assertExists()
+        compose.onNodeWithText("Unlock tank · "+l.tankRootPrice(TankEvolution.MACHINE)).performClick()
+        capture("49-machine-gun-independent-research")
+        compose.onNodeWithText("All tanks").performClick()
+        inspectTankType("???")
         compose.onNodeWithText("UNDISCOVERED").assertExists()
-        capture("49-undiscovered-tank-research")
+        capture("52-secret-tank-research")
         compose.onNodeWithText("‹ Passives").performClick()
         compose.onNodeWithTag("unified-passive-map").assertIsDisplayed()
     }
@@ -152,8 +167,14 @@ class ScreenshotsProgression{
         compose.setContent{TesselTheme{
             TankSpecializationScreen(state,{f->l.unlockTank(f).also{state=l.copy()}},{f,id->l.buyTankResearch(f,id).also{state=l.copy()}},{})
         }}
+        inspectTankType("Basic")
         capture("50-mastery-and-ability-map")
-        compose.onNodeWithText("Fit all").performClick();capture("51-tank-mastery-overview")
+        compose.onNodeWithText("Latest").performClick()
+        capture("53-deep-ability-frontier")
+        compose.onNodeWithText("All tanks").performClick();capture("51-tank-mastery-overview")
+        inspectTankType("Overseer")
+        compose.onNodeWithText("Drone modes").performClick()
+        capture("54-legacy-drone-commands")
     }
     @Test fun techniqueNativePreviews(){
         val ledger=dev.david.tessel.core.stats.Ledger()

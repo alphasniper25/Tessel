@@ -70,3 +70,11 @@ Home menu and informational landscape Logbook were committed in 38370c7e8a95d859
 
 ## Release gate
 Each phase: committed source, review diff, pure core tests and native UI tests, test migration from Build 53, preserve server compatibility or coordinate changes, document known limitations. No APK at any phase unless owner explicitly requests it.
+
+## Build 55 follow-up — individual tank-type tech tree
+Playable Build 54 (780bd837844a18c87d415ae04080effc5215fc2f) remains immutable. Follow-up branch: test/alpha18.7-tank-type-tree. No APK authorized by this layout request.
+- [x] Replace ordinal grid of anonymous circles with actual connected TankEvolution parent hierarchy; regular tank names and art visible, secret tank placeholders retained.
+- [x] Every actual tank type has its own separate, spaced four-lane research graph (damage, reload/replacement/shield, ability, signature). Locked tanks expose only the root; three starter choices after Gem unlock, fourth after first purchase; owned and next connected ranks stay visible in stable horizontal lanes.
+- [x] Type navigation arrows, All tanks, Fit all, Latest frontier, drag/pinch; root and upgrade cards with exact Gem quote and ownership.
+- [x] Ordinary tank research roots can be bought directly with Gems without prior campaign discovery. Secret types still need discovery. Campaign evolution and starting-tank eligibility unchanged. Existing research IDs, family gateway prerequisites/quotes and paid legacy branches retained; legacy/shared purchases and drone modes remain accessible through secondary controls, not class navigation.
+- [ ] Validate all 33 layouts, per-type purchase independence, old ownership, native preview and full regression. No balance JSON or server changes. Phase 2B shop economy remains next after layout validation.

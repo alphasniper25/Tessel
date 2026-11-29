@@ -117,8 +117,8 @@ private fun TankSpecializationContent(ledger:Ledger,onUnlock:(TankEvolution)->Bo
     fun parentBranch(){
         val id=legacyAnchor
         if(id==null){allTanks();return}
-        val parent=TankSpecializationMap.parent(id)?.takeIf{
-            it in owned&&it!=TankSpecializationMap.rootId(frame)&&it!=TankSpecializationMap.familyRoot(frame)&&TankSpecializationMap.belongs(frame,it)}
+        if(id==TankSpecializationMap.rootId(frame)||id==TankSpecializationMap.familyRoot(frame)){openType(index);return}
+        val parent=TankSpecializationMap.parent(id)?.takeIf{it in owned&&TankSpecializationMap.belongs(frame,it)}
         if(parent!=null)openLegacy(parent) else openType(index)
     }
     fun latest(){
