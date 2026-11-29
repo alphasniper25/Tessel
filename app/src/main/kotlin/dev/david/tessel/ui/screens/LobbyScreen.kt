@@ -102,6 +102,7 @@ private fun UnifiedMultiplayerHub(lobby:CoopLobby,state:LobbyState,saved:Checkpo
     var wifi by remember{mutableStateOf(Readiness.wifiOn(context))}
     var location by remember{mutableStateOf(Readiness.locationOk(context))}
     var nfc by remember{mutableStateOf(TapReader.state(context))}
+    var network by remember{mutableStateOf(Readiness.internet(context))}
     val services=remember{Readiness.playServices(context)}
     var room by rememberSaveable{mutableStateOf("")}
     var probe by remember(settings.relayAddress){mutableStateOf("Not connected")}
@@ -113,9 +114,11 @@ private fun UnifiedMultiplayerHub(lobby:CoopLobby,state:LobbyState,saved:Checkpo
     LaunchedEffect(Unit){
         while(true){
             missing=Readiness.missingPermissions(context);bluetooth=Readiness.bluetoothOn(context);wifi=Readiness.wifiOn(context);location=Readiness.locationOk(context);nfc=TapReader.state(context)
+            network=Readiness.internet(context)
             delay(1000)
         }
     }
+    LaunchedEffect(network){if(!network.canAttempt){verified=false;probe=network.detail;probing=false}else if(probe.startsWith("No active network"))probe="Not connected · retry"}
     LaunchedEffect(online){lobby.selectOnline(online)}
     val ask=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){missing=Readiness.missingPermissions(context)}
     fun open(action:String){
@@ -144,8 +147,8 @@ private fun UnifiedMultiplayerHub(lobby:CoopLobby,state:LobbyState,saved:Checkpo
             HubMode("02 / ONLINE","Server play",DepotGlyph.SERVER,online,{if(!online){lobby.dismiss();online=true}},Modifier.weight(1f).fillMaxHeight())
             Column(Modifier.weight(1f).fillMaxHeight().depotPanel().padding(6.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
                 FitText("CONNECTION STATUS",10f,c.accent,Modifier.fillMaxWidth(),true)
-                FitText(if(online)probe else "Bluetooth · "+if(bluetooth&&settings.nearbyBluetooth)"On" else "Off",13f,if(online&&verified||!online&&bluetooth&&settings.nearbyBluetooth)c.accent else c.ink2,Modifier.weight(1f).fillMaxWidth(),true,maxLines=2)
-                FitText(if(online)"Private test server" else "Wi-Fi · "+if(wifi&&settings.nearbyWifi)"On" else "Off",12f,c.ink2,Modifier.weight(1f).fillMaxWidth(),maxLines=2)
+                FitText(if(online)if(!network.canAttempt)network.detail else probe else "Bluetooth · "+if(bluetooth&&settings.nearbyBluetooth)"On" else "Off",13f,if(online&&verified||!online&&bluetooth&&settings.nearbyBluetooth)c.accent else c.ink2,Modifier.weight(1f).fillMaxWidth(),true,maxLines=2)
+                FitText(if(online)network.detail else "Wi-Fi · "+if(wifi&&settings.nearbyWifi)"On" else "Off",12f,c.ink2,Modifier.weight(1f).fillMaxWidth(),maxLines=2)
             }
         }
         Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
@@ -170,7 +173,11 @@ private fun UnifiedMultiplayerHub(lobby:CoopLobby,state:LobbyState,saved:Checkpo
                     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(4.dp)){
                         if(games.isEmpty())FitText(when{
                             !services->"Google Play services unavailable for nearby discovery."
-                            !localReady->"Enable both local methods and grant nearby permissions."
+                            !settings.nearbyBluetooth||!settings.nearbyWifi->"Enable both Bluetooth and Wi-Fi in the connection settings. Local play does not require internet."
+                            missing.isNotEmpty()->"Nearby access is missing. Tap Allow nearby access. If denied permanently, allow it in Android app settings."
+                            !bluetooth->"Turn on Bluetooth in Android settings."
+                            !wifi->"Turn on Wi-Fi in Android settings. A connected router is not required."
+                            !location->"Enable Location for nearby discovery on this Android version."
                             searching?.problem!=null->searching.problem
                             searching!=null->if(searching.invite!=null)"Joining ${searching.invite}…" else "Scanning for nearby hosts…"
                             else->"Tap Refresh to find a friend's room."
@@ -200,23 +207,24 @@ private fun UnifiedMultiplayerHub(lobby:CoopLobby,state:LobbyState,saved:Checkpo
                         modifier=Modifier.fillMaxWidth().depotPanel(c.raised).padding(7.dp),decorationBox={inner->if(settings.relayAddress.isBlank())Text("tls://hostname:8765",Type.footnote,c.ink3);inner()})
                     DepotAction(if(probing)"CHECKING…" else "CONNECT",{
                         val address=settings.relayAddress;probing=true
-                        dev.david.tessel.platform.net.RelayTransport.probe(address){ok,message->main.post{if(currentAddress==address)currentProbe(ok,message)}}
-                    },Modifier.fillMaxWidth().height(39.dp),enabled=!probing&&dev.david.tessel.platform.net.RelayTransport.endpoint(settings.relayAddress)!=null)
-                    FitText(probe,11f,if(verified)c.accent else c.ink2,Modifier.fillMaxWidth(),maxLines=3)
+                        dev.david.tessel.platform.net.RelayTransport.probe(address){ok,message->main.post{if(currentAddress==address)currentProbe(ok&&Readiness.internet(context).canAttempt,if(Readiness.internet(context).canAttempt)message else Readiness.internet(context).detail)}}
+                    },Modifier.fillMaxWidth().height(39.dp),enabled=network.canAttempt&&!probing&&dev.david.tessel.platform.net.RelayTransport.endpoint(settings.relayAddress)!=null)
+                    FitText(if(!network.canAttempt)network.detail else if(!verified&&settings.relayAddress.isNotBlank()&&dev.david.tessel.platform.net.RelayTransport.endpoint(settings.relayAddress)==null)"Use tls://hostname:8765 (no path or credentials)." else probe,11f,if(!network.canAttempt)c.danger else if(verified)c.accent else c.ink2,Modifier.fillMaxWidth(),maxLines=4)
+                    if(network!=dev.david.tessel.platform.net.InternetReadiness.READY)DepotAction("Network settings",{open(AndroidSettings.ACTION_WIRELESS_SETTINGS)},Modifier.fillMaxWidth().height(34.dp))
                 }
                 Column(Modifier.weight(.65f).fillMaxHeight(),verticalArrangement=Arrangement.spacedBy(6.dp)){
                     Column(Modifier.weight(1f).fillMaxWidth().depotPanel().padding(8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
                         FitText("01 / HOST",11f,c.accent,Modifier.fillMaxWidth(),true)
                         FitText("Create a room",22f,c.ink,Modifier.fillMaxWidth(),true)
                         FitText("Private code · Up to 8 players · Host phone runs the match.",12f,c.ink2,Modifier.weight(1f).fillMaxWidth(),maxLines=2)
-                        DepotAction("CREATE ROOM",{lobby.hostOnline(settings.relayAddress)},Modifier.fillMaxWidth().height(37.dp),enabled=verified,primary=true)
+                        DepotAction("CREATE ROOM",{lobby.hostOnline(settings.relayAddress)},Modifier.fillMaxWidth().height(37.dp),enabled=verified&&network.canAttempt,primary=true)
                     }
                     Column(Modifier.weight(1f).fillMaxWidth().depotPanel().padding(8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
                         FitText("02 / JOIN",11f,c.accent,Modifier.fillMaxWidth(),true)
                         FitText("Join a friend",21f,c.ink,Modifier.fillMaxWidth(),true)
                         BasicTextField(room,{v->room=v.uppercase().filter{it in "ABCDEFGHJKMNPQRSTUVWXYZ23456789"}.take(6)},singleLine=true,textStyle=Type.headline.copy(color=c.ink,letterSpacing=.15.em),cursorBrush=SolidColor(c.accent),
                             modifier=Modifier.fillMaxWidth().weight(1f).depotPanel(c.raised).padding(7.dp),decorationBox={inner->if(room.isEmpty())Text("ROOM CODE",Type.footnote,c.ink3);inner()})
-                        DepotAction("JOIN ROOM",{lobby.joinOnline(settings.relayAddress,room)},Modifier.fillMaxWidth().height(37.dp),enabled=verified&&room.length==6)
+                        DepotAction("JOIN ROOM",{lobby.joinOnline(settings.relayAddress,room)},Modifier.fillMaxWidth().height(37.dp),enabled=verified&&network.canAttempt&&room.length==6)
                     }
                 }
             }

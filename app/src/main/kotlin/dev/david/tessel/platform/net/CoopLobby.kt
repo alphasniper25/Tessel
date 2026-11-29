@@ -199,6 +199,7 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
     fun hostOnline(address:String){openRelay(address,true,"")}
     fun joinOnline(address:String,room:String){openRelay(address,false,room)}
     private fun openRelay(address:String,asHost:Boolean,room:String){
+        if(!Readiness.internet(activity).canAttempt){stateFlow.value=LobbyState.Ended(Readiness.internet(activity).detail,"No network");return}
         if(RelayTransport.endpoint(address)==null){stateFlow.value=LobbyState.Ended("Enter tls://hostname:8765.","Invalid server address");return}
         reset();onlineSelected=true;hosting=asHost
         if(asHost)readyLobby.set(0,readyLobby.revision,LobbyChoice(game.preferredCharacter,game.cardUnlockMask(),false,game.preferredLook,game.researchMask(),game.expansionProfile()))
@@ -226,7 +227,7 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
                 val seat=seatOf(endpoint(event.id));if(seat>0){seats[seat]=null;readyLobby.clear(seat);membershipChanged()}
             }
             is RelayEvent.Error->end(event.message,"Server connection ended")
-            RelayEvent.Locked->{relayLocked=true;val start=pendingStart;pendingStart=null;start?.invoke()}
+            RelayEvent.Locked->{relayLocked=true;val start=pendingStart;pendingStart=null;if(start!=null&&readyLobby.allReady(activeLobbySeats()))start() else end("Room membership or readiness changed. Create a new room and ready everyone again.","Room changed")}
         }
     }
 
@@ -472,7 +473,9 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
         val ends = ArrayList<String>()
         hostEndpoint?.let { ends += it }
         for (s in seats) s?.endpoint?.let { ends += it }
-        for (to in ends) sendBytes(to,bye)
+        val online=relay
+        if(online==null)for (to in ends) sendBytes(to,bye)
+        else {relay=null;online.finish()}
         // Give the goodbye a moment to go out before the links close.
         main.postDelayed({ ends.forEach { disconnectEndpoint(it) } }, 300)
         hostEndpoint = null
@@ -795,12 +798,13 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
                     end("$hostName saved the game. It carries on at stage ${Wire.readSaved(bytes)} when they host it again and you join.", SAVED_TITLE)
                 }
                 Wire.DIRECT_OFFER -> {
-                    if (hosting || !directAllowed) return
+                    if (isRelay || hosting || !directAllowed) return
                     val offer = Wire.readDirectOffer(bytes)
                     // The offer can overtake the start; then it waits for it.
                     if (playing) dial(offer) else savedOffer = offer
                 }
                 Wire.DIRECT_ON -> {
+                    if(isRelay)return
                     val token = Wire.readDirectOn(bytes)
                     if (hosting) {
                         val s = seats.getOrNull(seatOf(endpointId)) ?: return
@@ -880,6 +884,7 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
         val ends = seats.mapNotNull { it?.endpoint }
         closePipes()
         for (to in ends) sendBytes(to,note)
+        relay?.let{online->relay=null;online.finish()}
         // Give the message a moment to go out before the links close.
         main.postDelayed({ ends.forEach { disconnectEndpoint(it) } }, 300)
         seats.fill(null)
@@ -1149,8 +1154,8 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
     private fun describe(e: Exception): String {
         val status = statusOf(e)
         return when {
-            status == ConnectionsStatusCodes.STATUS_BLUETOOTH_ERROR -> "Bluetooth is not working. Turn it off and on again."
-            status in 8030..8049 -> "Tessel needs permission to find nearby devices."
+            status == ConnectionsStatusCodes.STATUS_BLUETOOTH_ERROR -> "Bluetooth is not working. Turn it off and on in Android Settings, then retry."
+            status in 8030..8049 -> "Nearby permissions missing. Open Manage permissions, allow nearby devices and retry."
             else -> "Could not start (error $status). Check that Bluetooth and Wi-Fi are on."
         }
     }

@@ -14,7 +14,7 @@ async def main():
         await write_frame(w,bytes([PROBE,RELAY,WIRE]))
         data=await read_frame(r,5)
         if data != bytes([OK,RELAY,WIRE]): raise SystemExit("Version/relay check failed")
-        print("TLS verified; relay 1 / game wire 36 reachable")
+        print("TLS verified; relay 2 / game wire 36 reachable")
     finally:
         w.close(); await w.wait_closed()
 

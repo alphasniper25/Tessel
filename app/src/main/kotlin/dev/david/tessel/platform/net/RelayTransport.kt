@@ -7,6 +7,7 @@ import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLSocket
 import javax.net.ssl.SSLSocketFactory
+import javax.net.ssl.SSLException
 
 /** TLS-only private relay. Hostname and Android trust-chain validation are mandatory. */
 internal class RelayTransport(
@@ -16,6 +17,7 @@ internal class RelayTransport(
 ) {
     companion object {
         const val CREATE=2;const val JOIN=3
+        const val VERSION=2
         private const val PROBE=1
         private const val MAX=262144
         fun endpoint(address:String):Pair<String,Int>?=runCatching{
@@ -27,17 +29,19 @@ internal class RelayTransport(
         }.getOrNull()
         private fun open(address:String,onSocket:(Socket)->Unit):SSLSocket{
             val (host,port)=endpoint(address)?:throw IOException("Use tls://hostname:8765")
-            val raw=Socket()
+            val raw=Socket().apply{tcpNoDelay=true;keepAlive=true;sendBufferSize=64*1024;receiveBufferSize=64*1024}
             onSocket(raw)
             try{
-                raw.connect(InetSocketAddress(host,port),8000)
+                raw.connect(InetSocketAddress(host,port),7000)
+                raw.soTimeout=8000
                 val factory=SSLSocketFactory.getDefault() as SSLSocketFactory
                 val tls=factory.createSocket(raw,host,port,true) as SSLSocket
                 onSocket(tls)
-                tls.soTimeout=60000
+                tls.soTimeout=8000
                 tls.tcpNoDelay=true
                 tls.sslParameters=tls.sslParameters.apply{endpointIdentificationAlgorithm="HTTPS"}
                 tls.startHandshake()
+                tls.soTimeout=15000
                 return tls
             }catch(e:Exception){runCatching{raw.close()};throw e}
         }
@@ -56,24 +60,41 @@ internal class RelayTransport(
         }
         private fun DataOutputStream.text(s:String){val b=s.encodeToByteArray();require(b.size<=256);writeShort(b.size);write(b)}
         private fun DataInputStream.text():String {val n=readUnsignedShort();require(n<=256);return ByteArray(n).also{readFully(it)}.decodeToString()}
+        internal fun explain(e:Throwable):String=when(e){
+            is UnknownHostException->"Server name not found. Check the hostname, DNS or VPN."
+            is SSLException->"TLS certificate not trusted or hostname mismatch. Ask the server operator to check the certificate."
+            is SocketTimeoutException->"Server timed out. Check signal, VPN, port and server status."
+            is NoRouteToHostException->"No route to server. Enable Wi-Fi or mobile data and check VPN."
+            is ConnectException->"Server refused connection. Check the address, port and whether Hermes started the service."
+            is RelayFailure->e.message?:"Server rejected connection."
+            is EOFException->"Connection closed. Check Wi-Fi/mobile data or ask the host for a new room."
+            is SocketException->"Network connection lost. Check Wi-Fi/mobile data and try again."
+            else->"Unable to connect. Check the server address, network and protocol version."
+        }
         fun probe(address:String,onResult:(Boolean,String)->Unit){
             Thread({
                 val result=runCatching{
-                    val started=System.nanoTime()
                     open(address,{}).use{socket->
-                        write(DataOutputStream(socket.outputStream),byteArrayOf(PROBE.toByte(),1,Wire.VERSION.toByte()))
+                        socket.soTimeout=5000
+                        val started=System.nanoTime()
+                        write(DataOutputStream(socket.outputStream),byteArrayOf(PROBE.toByte(),VERSION.toByte(),Wire.VERSION.toByte()))
                         val b=read(DataInputStream(socket.inputStream))
-                        require(b.contentEquals(byteArrayOf(101,1,Wire.VERSION.toByte()))){"Relay/game protocol mismatch"}
+                        if(b.firstOrNull()==107.toByte())throw RelayFailure(DataInputStream(ByteArrayInputStream(b,1,b.size-1)).text())
+                        if(!b.contentEquals(byteArrayOf(101,VERSION.toByte(),Wire.VERSION.toByte())))throw RelayFailure("Version mismatch. Update the Ubuntu relay and both phones.")
+                        "TLS verified · relay RTT "+((System.nanoTime()-started)/1_000_000L)+" ms"
                     }
-                    "TLS verified · "+((System.nanoTime()-started)/1_000_000L)+" ms setup"
                 }
-                onResult(result.isSuccess,result.getOrElse{"Connection failed · check address, certificate and server"})
+                onResult(result.isSuccess,result.getOrElse{explain(it)})
             },"relay-probe").apply{isDaemon=true;start()}
         }
     }
     @Volatile private var socket:Socket?=null
     @Volatile private var closed=false
-    private val queue=ArrayBlockingQueue<ByteArray>(64)
+    private val queue=ArrayBlockingQueue<ByteArray>(96)
+    private val window=RelayWindow(if(operation==CREATE)3 else 4)
+    @Volatile private var finishing=false
+    @Volatile private var established=false
+    private val sendLock=Any()
     fun start(){Thread({run()},"relay-read").apply{isDaemon=true;start()}}
     private fun run(){
         var writer:Thread?=null
@@ -82,44 +103,80 @@ internal class RelayTransport(
             if(closed)return
             val out=DataOutputStream(BufferedOutputStream(s.outputStream))
             val input=DataInputStream(BufferedInputStream(s.inputStream))
-            write(out,frame{writeByte(operation);writeByte(1);writeByte(Wire.VERSION);text(name);writeLong(installId);if(operation==JOIN)text(roomCode)})
+            write(out,frame{writeByte(operation);writeByte(VERSION);writeByte(Wire.VERSION);text(name);writeLong(installId);if(operation==JOIN)text(roomCode)})
             writer=Thread({
                 try{
+                    var lastPing=System.nanoTime()
                     while(!closed){
-                        val data=queue.poll(15,TimeUnit.SECONDS)?:byteArrayOf(7)
-                        write(out,data)
+                        val data=queue.poll(300,TimeUnit.MILLISECONDS)
+                        if(data!=null){
+                            out.writeInt(data.size);out.write(data)
+                            var terminal=data[0]==6.toByte()
+                            repeat(3){
+                                if(!terminal){
+                                    val next=queue.poll()
+                                    if(next!=null){out.writeInt(next.size);out.write(next);terminal=next[0]==6.toByte()}
+                                }
+                            }
+                            out.flush()
+                            if(terminal)break
+                        }
+                        val now=System.nanoTime()
+                        if(now-lastPing>=3_000_000_000L){write(out,byteArrayOf(7));lastPing=now}
+                        if(window.expired(now))throw SocketTimeoutException("Delivery acknowledgement timeout")
                     }
                 }catch(_:Exception){runCatching{s.close()}}
             },"relay-write").apply{isDaemon=true;start()}
             while(!closed){
                 val packet=read(input);val b=DataInputStream(ByteArrayInputStream(packet))
                 val e=when(b.readUnsignedByte()){
-                    102->RelayEvent.Created(b.text())
-                    103->RelayEvent.Joined(b.text(),b.text())
+                    102->{established=true;RelayEvent.Created(b.text())}
+                    103->{established=true;RelayEvent.Joined(b.text(),b.text())}
                     104->RelayEvent.Peer(b.readInt(),b.text(),b.readLong())
-                    105->RelayEvent.Data(b.readInt(),ByteArray(b.available()).also{b.readFully(it)})
+                    105->{
+                        val sender=b.readInt();val seq=b.readInt()
+                        val payload=ByteArray(b.available()).also{b.readFully(it)}
+                        if(!closed&&!finishing){
+                            event(RelayEvent.Data(sender,payload))
+                            if(seq!=0&&!queue.offer(frame{writeByte(8);writeInt(sender);writeInt(seq)}))throw IOException("Receipt queue full")
+                        }
+                        null
+                    }
                     106->RelayEvent.Gone(b.readInt())
-                    107->RelayEvent.Error(b.text())
+                    107,111->RelayEvent.Error(b.text())
                     108->RelayEvent.Locked
                     109->null
+                    110->{window.acknowledge(b.readInt(),b.readInt());null}
                     else->throw IOException("Unknown relay message")
                 }
-                if(e!=null&&!closed)event(e)
+                if(e!=null&&!closed&&!finishing)event(e)
                 if(e is RelayEvent.Error)return
             }
-        }catch(_:Exception){
-            if(!closed)event(RelayEvent.Error("Server connection closed or unavailable. Check the test server and TLS certificate."))
+        }catch(e:Exception){
+            if(!closed&&!finishing)event(RelayEvent.Error(explain(e)))
         }finally{close();writer?.interrupt()}
     }
-    fun send(target:Int,bytes:ByteArray,latest:Boolean=false):Boolean{
-        if(closed||bytes.size>MAX-5||bytes.size<4)return false
-        if(latest&&queue.size>8)return false
-        val ok=queue.offer(frame{writeByte(4);writeInt(target);write(bytes)})
-        if(!ok&&!latest){runCatching{socket?.close()}}
-        return ok
+    fun send(target:Int,bytes:ByteArray,latest:Boolean=false):Boolean=synchronized(sendLock){
+        if(closed||finishing||bytes.size>MAX-9||bytes.size<4)return@synchronized false
+        if(latest&&queue.size>24)return@synchronized false
+        val seq=if(latest)window.reserve(target,System.nanoTime())?:return@synchronized false else 0
+        val ok=queue.offer(frame{writeByte(4);writeInt(target);writeInt(seq);write(bytes)})
+        if(!ok){
+            if(latest)window.acknowledge(target,seq) else runCatching{socket?.close()}
+        }
+        ok
     }
-    fun lock():Boolean=(!closed&&queue.offer(byteArrayOf(5))).also{if(!it&&!closed)runCatching{socket?.close()}}
-    fun close(){closed=true;runCatching{socket?.close()};queue.clear()}
+    fun lock():Boolean=(!closed&&!finishing&&queue.offer(byteArrayOf(5))).also{if(!it&&!closed)runCatching{socket?.close()}}
+    /** Flush previously accepted game frames before closing the session. */
+    fun finish(){
+        synchronized(sendLock){
+            if(closed||finishing)return
+            if(!established){close();return}
+            finishing=true
+            if(!queue.offer(byteArrayOf(6)))close()
+        }
+    }
+    fun close(){closed=true;runCatching{socket?.close()};queue.clear();window.clear()}
 }
 internal sealed interface RelayEvent{
     data class Created(val code:String):RelayEvent
@@ -130,3 +187,5 @@ internal sealed interface RelayEvent{
     data class Error(val message:String):RelayEvent
     data object Locked:RelayEvent
 }
+
+private class RelayFailure(message:String):IOException(message)
