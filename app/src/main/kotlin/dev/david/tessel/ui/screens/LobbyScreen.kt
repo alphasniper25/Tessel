@@ -97,6 +97,7 @@ fun LobbyScreen(lobby:CoopLobby,state:LobbyState,saved:Checkpoint?,settings:Sett
 private fun UnifiedMultiplayerHub(lobby:CoopLobby,state:LobbyState,saved:Checkpoint?,settings:Settings,onBack:()->Unit,onChange:((Settings)->Settings)->Unit){
     val c=Theme.colors;val context=LocalContext.current
     var online by rememberSaveable{mutableStateOf(lobby.isRelay)}
+    val allowHttp=dev.david.tessel.BuildConfig.DEBUG&&settings.devUnlocked&&settings.allowInsecureRelay
     var missing by remember{mutableStateOf(Readiness.missingPermissions(context))}
     var bluetooth by remember{mutableStateOf(Readiness.bluetoothOn(context))}
     var wifi by remember{mutableStateOf(Readiness.wifiOn(context))}
@@ -105,9 +106,9 @@ private fun UnifiedMultiplayerHub(lobby:CoopLobby,state:LobbyState,saved:Checkpo
     var network by remember{mutableStateOf(Readiness.internet(context))}
     val services=remember{Readiness.playServices(context)}
     var room by rememberSaveable{mutableStateOf("")}
-    var probe by remember(settings.relayAddress){mutableStateOf("Not connected")}
-    var verified by remember(settings.relayAddress){mutableStateOf(false)}
-    var probing by remember(settings.relayAddress){mutableStateOf(false)}
+    var probe by remember(settings.relayAddress,allowHttp){mutableStateOf("Not connected")}
+    var verified by remember(settings.relayAddress,allowHttp){mutableStateOf(false)}
+    var probing by remember(settings.relayAddress,allowHttp){mutableStateOf(false)}
     val currentAddress by androidx.compose.runtime.rememberUpdatedState(settings.relayAddress)
     val currentProbe by androidx.compose.runtime.rememberUpdatedState<(Boolean,String)->Unit>({ok,detail->verified=ok;probe=detail;probing=false})
     val main=remember{android.os.Handler(android.os.Looper.getMainLooper())}
@@ -134,7 +135,7 @@ private fun UnifiedMultiplayerHub(lobby:CoopLobby,state:LobbyState,saved:Checkpo
         Row(Modifier.fillMaxWidth().height(46.dp).depotPanel().padding(horizontal=5.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
             DepotAction("‹ Home",onBack,Modifier.width(75.dp).height(38.dp))
             FitText(if(inPrep)"MATCH PREPARATION" else "PLAY TOGETHER",23f,c.ink,Modifier.weight(1f),true)
-            FitText(if(online)"ONLINE / TLS" else "LOCAL MULTIPLAYER",12f,if(online)c.ink2 else c.accent,Modifier.widthIn(max=140.dp),true)
+            FitText(if(online)if(settings.relayAddress.startsWith("http://"))"ONLINE / HTTP TEST" else "ONLINE / TLS" else "LOCAL MULTIPLAYER",12f,if(online)c.ink2 else c.accent,Modifier.widthIn(max=140.dp),true)
         }
         if(inPrep){
             Column(Modifier.weight(1f).fillMaxWidth().depotPanel().verticalScroll(rememberScrollState()).padding(12.dp)){
@@ -203,13 +204,14 @@ private fun UnifiedMultiplayerHub(lobby:CoopLobby,state:LobbyState,saved:Checkpo
                     FitText("SERVER SETTINGS",12f,c.accent,Modifier.fillMaxWidth(),true)
                     Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){Glyph(DepotGlyph.SERVER,c.accent,Modifier.size(54.dp))}
                     FitText("Ubuntu test server",17f,c.ink,Modifier.fillMaxWidth(),true)
+                    if(settings.relayAddress.startsWith("http://"))FitText("UNENCRYPTED TEST ONLY · use a private network",10f,c.danger,Modifier.fillMaxWidth(),true,maxLines=2)
                     BasicTextField(settings.relayAddress,{v->onChange{it.copy(relayAddress=v.trim().take(200))}},singleLine=true,textStyle=Type.subhead.copy(color=c.ink),cursorBrush=SolidColor(c.accent),
-                        modifier=Modifier.fillMaxWidth().depotPanel(c.raised).padding(7.dp),decorationBox={inner->if(settings.relayAddress.isBlank())Text("tls://hostname:8765",Type.footnote,c.ink3);inner()})
+                        modifier=Modifier.fillMaxWidth().depotPanel(c.raised).padding(7.dp),decorationBox={inner->if(settings.relayAddress.isBlank())Text("https://host/tessel",Type.footnote,c.ink3);inner()})
                     DepotAction(if(probing)"CHECKING…" else "CONNECT",{
                         val address=settings.relayAddress;probing=true
-                        dev.david.tessel.platform.net.RelayTransport.probe(address){ok,message->main.post{if(currentAddress==address)currentProbe(ok&&Readiness.internet(context).canAttempt,if(Readiness.internet(context).canAttempt)message else Readiness.internet(context).detail)}}
-                    },Modifier.fillMaxWidth().height(39.dp),enabled=network.canAttempt&&!probing&&dev.david.tessel.platform.net.RelayTransport.endpoint(settings.relayAddress)!=null)
-                    FitText(if(!network.canAttempt)network.detail else if(!verified&&settings.relayAddress.isNotBlank()&&dev.david.tessel.platform.net.RelayTransport.endpoint(settings.relayAddress)==null)"Use tls://hostname:8765 (no path or credentials)." else probe,11f,if(!network.canAttempt)c.danger else if(verified)c.accent else c.ink2,Modifier.fillMaxWidth(),maxLines=4)
+                        dev.david.tessel.platform.net.RelayTransport.probe(address,allowHttp){ok,message->main.post{if(currentAddress==address)currentProbe(ok&&Readiness.internet(context).canAttempt,if(Readiness.internet(context).canAttempt)message else Readiness.internet(context).detail)}}
+                    },Modifier.fillMaxWidth().height(39.dp),enabled=network.canAttempt&&!probing&&dev.david.tessel.platform.net.RelayTransport.endpoint(settings.relayAddress,allowHttp)!=null)
+                    FitText(if(!network.canAttempt)network.detail else if(!verified&&settings.relayAddress.isNotBlank()&&dev.david.tessel.platform.net.RelayTransport.endpoint(settings.relayAddress,allowHttp)==null)"Use https://host/tessel or tls://host:8765. HTTP requires Developer Options." else probe,11f,if(!network.canAttempt)c.danger else if(verified)c.accent else c.ink2,Modifier.fillMaxWidth(),maxLines=4)
                     if(network!=dev.david.tessel.platform.net.InternetReadiness.READY)DepotAction("Network settings",{open(AndroidSettings.ACTION_WIRELESS_SETTINGS)},Modifier.fillMaxWidth().height(34.dp))
                 }
                 Column(Modifier.weight(.65f).fillMaxHeight(),verticalArrangement=Arrangement.spacedBy(6.dp)){
@@ -217,14 +219,14 @@ private fun UnifiedMultiplayerHub(lobby:CoopLobby,state:LobbyState,saved:Checkpo
                         FitText("01 / HOST",11f,c.accent,Modifier.fillMaxWidth(),true)
                         FitText("Create a room",22f,c.ink,Modifier.fillMaxWidth(),true)
                         FitText("Private code · Up to 8 players · Host phone runs the match.",12f,c.ink2,Modifier.weight(1f).fillMaxWidth(),maxLines=2)
-                        DepotAction("CREATE ROOM",{lobby.hostOnline(settings.relayAddress)},Modifier.fillMaxWidth().height(37.dp),enabled=verified&&network.canAttempt,primary=true)
+                        DepotAction("CREATE ROOM",{lobby.hostOnline(settings.relayAddress,allowHttp)},Modifier.fillMaxWidth().height(37.dp),enabled=verified&&network.canAttempt,primary=true)
                     }
                     Column(Modifier.weight(1f).fillMaxWidth().depotPanel().padding(8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
                         FitText("02 / JOIN",11f,c.accent,Modifier.fillMaxWidth(),true)
                         FitText("Join a friend",21f,c.ink,Modifier.fillMaxWidth(),true)
                         BasicTextField(room,{v->room=v.uppercase().filter{it in "ABCDEFGHJKMNPQRSTUVWXYZ23456789"}.take(6)},singleLine=true,textStyle=Type.headline.copy(color=c.ink,letterSpacing=.15.em),cursorBrush=SolidColor(c.accent),
                             modifier=Modifier.fillMaxWidth().weight(1f).depotPanel(c.raised).padding(7.dp),decorationBox={inner->if(room.isEmpty())Text("ROOM CODE",Type.footnote,c.ink3);inner()})
-                        DepotAction("JOIN ROOM",{lobby.joinOnline(settings.relayAddress,room)},Modifier.fillMaxWidth().height(37.dp),enabled=verified&&network.canAttempt&&room.length==6)
+                        DepotAction("JOIN ROOM",{lobby.joinOnline(settings.relayAddress,room,allowHttp)},Modifier.fillMaxWidth().height(37.dp),enabled=verified&&network.canAttempt&&room.length==6)
                     }
                 }
             }

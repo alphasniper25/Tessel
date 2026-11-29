@@ -101,7 +101,7 @@ class PlayerState {
     private val graphBonuses=Array(MAX_PLAYERS){IntArray(SkillBonus.entries.size)}
     fun skillMask(p:Int)=graphMasks[p]
     fun skill(p:Int,bonus:SkillBonus)=graphBonuses[p][bonus.ordinal]
-    fun setSkills(p:Int,mask:Long){graphMasks[p]=mask and SkillGraph.MASK;SkillGraph.fill(graphMasks[p],graphBonuses[p])}
+    fun setSkills(p:Int,mask:Long){graphMasks[p]=mask and SkillGraph.MASK;dev.david.tessel.core.content.ResearchProgress.fillCombined(graphMasks[p],startingSkillNodes[p],graphBonuses[p])}
     fun seedResearch(p:Int,mask:Long){
         val valid=dev.david.tessel.core.content.ResearchProgress.connectedMask(mask)
         startingSkillNodes[p]=valid

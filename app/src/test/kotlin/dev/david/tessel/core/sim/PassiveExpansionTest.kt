@@ -11,7 +11,7 @@ class PassiveExpansionTest{
     private fun run(d:Difficulty=Difficulty.NORMAL,stage:Int=50,won:Boolean=true,left:Boolean=false,players:Int=1)=RunEntry(
         endedAt=1,difficulty=d,stage=stage,seconds=1400,score=100,kills=100,coins=1000,bosses=10,players=players,killedBy=-1,left=left,
         damage=1000,shots=100,hitsTaken=0,downed=0,revives=0,upgrades=10,won=won)
-    private fun richLedger():Ledger=Ledger().also{l->repeat(20){l.record(run(Difficulty.IMPOSSIBLE))};assertTrue(l.buyResearch(0))}
+    private fun richLedger(victories:Int=40):Ledger=Ledger().also{l->repeat(victories){l.record(run(Difficulty.IMPOSSIBLE))};listOf(0,1,3,6,8).forEach{assertTrue(l.buyResearch(it))}}
     private fun ownedTree(frame:TankEvolution):Set<String>{
         val roots=listOf(PassiveExpansion.root(0),PassiveExpansion.root(PassiveExpansion.familyId(frame)),PassiveExpansion.root(PassiveExpansion.frameId(frame)))
         val owned=roots.toMutableSet()
@@ -28,13 +28,24 @@ class PassiveExpansionTest{
         assertEquals(0,l.gems)
         l.record(run(Difficulty.IMPOSSIBLE));assertEquals(4,l.gems)
         val root=PassiveExpansion.root(0);val family=PassiveExpansion.root(PassiveExpansion.familyId(TankEvolution.OVERLORD))
-        assertFalse(l.buyExpansion(root));assertTrue(l.buyResearch(0))
-        assertFalse(l.buyExpansion(family));assertTrue(l.buyExpansion(root));assertEquals(3,l.gems)
-        assertFalse(l.buyExpansion(root));assertTrue(l.buyExpansion(family));assertEquals(1,l.gems)
+        assertFalse(l.buyExpansion(root))
+        assertTrue(l.buyResearch(0))
+        repeat(10){l.record(run(Difficulty.IMPOSSIBLE))}
+        assertFalse(l.buyExpansion(root)) // must reach the outer gold ring even with sufficient gems
+        listOf(1,3,6,8).forEach{assertTrue(l.buyResearch(it))}
+        assertTrue(ResearchProgress.edgeReached(l.researchSkills))
+        assertFalse(l.buyExpansion(family))
+        val rootCost=PassiveExpansion.node(root)!!.price
+        var expected=l.gems-rootCost
+        assertTrue(l.buyExpansion(root));assertEquals(expected,l.gems)
+        assertFalse(l.buyExpansion(root))
+        expected-=PassiveExpansion.node(family)!!.price
+        assertTrue(l.buyExpansion(family));assertEquals(expected,l.gems)
         val children=PassiveExpansion.visibleChildren(family,l.expansions)
         assertTrue(children.size in 3..4)
-        assertTrue(l.buyExpansion(children.first().id));assertEquals(0,l.gems)
-        assertEquals(0,Ledger.read(l.write())!!.gems)
+        expected-=children.first().price
+        assertTrue(l.buyExpansion(children.first().id));assertEquals(expected,l.gems)
+        assertEquals(expected,Ledger.read(l.write())!!.gems)
         assertEquals(l.expansions,Ledger.read(l.write())!!.expansions)
         assertEquals(l.expansionProfile,Ledger.read(l.write())!!.expansionProfile)
     }
@@ -62,7 +73,7 @@ class PassiveExpansionTest{
         assertTrue(branch.edges.all{e->branch.points.any{it.id==e.a}&&branch.points.any{it.id==e.b}})
     }
     @Test fun priorLedgerVersionGetsOneTimeVictoryCreditAndRetainsCoreSkills(){
-        val l=richLedger()
+        val l=richLedger(20)
         val v4=l.write()
         val v3=v4.copyOf(v4.size-17).also{it[2]=3}
         val v2=v3.copyOf(v3.size-6).also{it[2]=2}

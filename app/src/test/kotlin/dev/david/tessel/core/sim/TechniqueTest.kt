@@ -33,7 +33,7 @@ class TechniqueTest{
         val l=Ledger()
         repeat(15){l.record(RunEntry(1L,Difficulty.IMPOSSIBLE,50,1400,100,100,1000,10,1,-1,false,1000,100,0,0,0,5,true))}
         val f=TankEvolution.RAMMER
-        assertTrue(l.buyResearch(0))
+        listOf(0,1,3,6,8).forEach{assertTrue(l.buyResearch(it))}
         assertFalse(l.buyExpansion(Techniques.rankId(f,1)))
         assertTrue(l.buyExpansion(PassiveExpansion.root(0)))
         assertTrue(l.buyExpansion(PassiveExpansion.root(PassiveExpansion.familyId(f))))

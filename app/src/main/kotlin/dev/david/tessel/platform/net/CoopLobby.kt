@@ -196,16 +196,16 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
         nearby.sendPayload(to,Payload.fromBytes(bytes));return true
     }
     private fun disconnectEndpoint(to:String){if(!to.startsWith("relay:"))nearby.disconnectFromEndpoint(to)}
-    fun hostOnline(address:String){openRelay(address,true,"")}
-    fun joinOnline(address:String,room:String){openRelay(address,false,room)}
-    private fun openRelay(address:String,asHost:Boolean,room:String){
+    fun hostOnline(address:String,allowHttp:Boolean=false){openRelay(address,true,"",allowHttp)}
+    fun joinOnline(address:String,room:String,allowHttp:Boolean=false){openRelay(address,false,room,allowHttp)}
+    private fun openRelay(address:String,asHost:Boolean,room:String,allowHttp:Boolean){
         if(!Readiness.internet(activity).canAttempt){stateFlow.value=LobbyState.Ended(Readiness.internet(activity).detail,"No network");return}
-        if(RelayTransport.endpoint(address)==null){stateFlow.value=LobbyState.Ended("Enter tls://hostname:8765.","Invalid server address");return}
+        if(RelayTransport.endpoint(address,allowHttp)==null){stateFlow.value=LobbyState.Ended("Enter https://hostname/tessel or tls://hostname:8765. HTTP requires debug opt-in.","Invalid server address");return}
         reset();onlineSelected=true;hosting=asHost
         if(asHost)readyLobby.set(0,readyLobby.revision,LobbyChoice(game.preferredCharacter,game.cardUnlockMask(),false,game.preferredLook,game.researchMask(),game.expansionProfile()))
         stateFlow.value=LobbyState.Connecting("Ubuntu server")
         lateinit var connection:RelayTransport
-        connection=RelayTransport(address,if(asHost)RelayTransport.CREATE else RelayTransport.JOIN,myName,myId,room){
+        connection=RelayTransport(address,if(asHost)RelayTransport.CREATE else RelayTransport.JOIN,myName,myId,room,allowHttp){
             e->main.post{if(relay===connection)runCatching{relayEvent(e)}.onFailure{end("Invalid server message.","Server connection ended")}}
         }
         relay=connection;updateTap();connection.start()

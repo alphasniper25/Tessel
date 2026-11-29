@@ -12,7 +12,9 @@ class ResearchProgressTest{
         l.record(run(true));assertEquals(0,l.researchCores)
         l.record(run());assertEquals(30,l.researchCores);assertEquals(10,l.researchStage)
         val cost=ResearchProgress.price(0L,0)
-        assertTrue(l.buyResearch(0));assertEquals(30-cost,l.researchCores)
+        assertTrue(cost>30)
+        assertFalse(l.buyResearch(0));l.record(run())
+        assertTrue(l.buyResearch(0));assertEquals(60-cost,l.researchCores)
         assertFalse(l.buyResearch(0));assertFalse(l.buyResearch(8))
         val saved=Ledger.read(l.write())!!
         assertEquals(l.researchSkills,saved.researchSkills);assertEquals(l.researchCores,saved.researchCores)

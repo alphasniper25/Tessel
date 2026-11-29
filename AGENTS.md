@@ -105,3 +105,6 @@ Owner authorizes debug assembly after regression, screenshots, and relay tests. 
 
 ## Alpha.18.3 — full-fit in-run tree (source only)
 Preserve Build 50. Remove the in-run upgrade overview overlay and zoom/pan controls. Always fit the complete compatible rank graph to actual canvas dimensions, including inspector resize. Offers selects inspector without camera motion. Legacy camera state is ignored; graph geometry, rank gates, offers, purchases, heal/reroll, passives, stats and all network/game logic remain unchanged. No APK until separately authorized.
+
+## Alpha.18.3 Build 51 continuation
+Restore manual in-run upgrade camera controls, remove minimap, only viewport clipping. Unified permanent Gold/Gem tree and provisional balance. Preserve save IDs and existing ownership. Existing local transport unchanged. HTTP(S) URL optional WebSocket transport keeps relay v2/wire 36. Never bypass TLS verification; HTTP explicit debug/private testing only. Owner authorized next debug APK, gate on all tests and pinned permanent signing identity.

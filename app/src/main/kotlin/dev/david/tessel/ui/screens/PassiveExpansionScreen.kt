@@ -139,7 +139,7 @@ fun PassiveExpansionScreen(ledger:Ledger,onBuy:(String)->Unit,onBack:()->Unit){
     val n=PassiveExpansion.node(selected)?:PassiveExpansion.node(PassiveExpansion.root(0))!!
     val profile=remember(owned){ExpansionProfile.fromOwned(owned)}
     val have=selected in owned
-    val canBuy=PassiveExpansion.canBuy(selected,owned,ledger.gems,ledger.researchSkills!=0L)
+    val canBuy=ledger.canBuyExpansion(selected)
     val parent=PassiveExpansion.parent(n)
     fun up(){
         val f=focus
@@ -171,6 +171,7 @@ fun PassiveExpansionScreen(ledger:Ledger,onBuy:(String)->Unit,onBack:()->Unit){
                     FitText(if(have)"+${percent(before)} sector bonus" else "${percent(before)} → ${percent(after)} sector bonus",20f,c.accent,Modifier.fillMaxWidth(),true)
                     FitText(when{
                         have->"Owned permanently. Applies in future campaigns for the matching tank."
+                        !ResearchProgress.edgeReached(ledger.researchSkills)&&selected==PassiveExpansion.root(0)->"Reach an outer Gold node first."
                         ledger.researchSkills==0L->"Unlock a core passive with Gold first."
                         parent!=null&&parent !in owned->"Unlock the connected gateway first."
                         ledger.gems<n.price->"Needs ${n.price} gems. Win the campaign to earn more."

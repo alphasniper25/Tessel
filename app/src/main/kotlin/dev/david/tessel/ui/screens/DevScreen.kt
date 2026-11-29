@@ -139,6 +139,23 @@ fun DevScreen(
                 Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(top = Space.x2),
                 verticalArrangement = Arrangement.spacedBy(Space.x6),
             ) {
+                if(!inRun){
+                    Group("Multiplayer server",footer="HTTPS requires a trusted certificate. HTTP is unencrypted and only for controlled test networks. Never use it for accounts or payments."){
+                        var probe by remember(settings.relayAddress,settings.allowInsecureRelay){mutableStateOf("Not tested")}
+                        Column(Modifier.padding(Space.x3),verticalArrangement=Arrangement.spacedBy(6.dp)){
+                            Text("Server URL",Type.subhead,c.ink)
+                            BasicTextField(settings.relayAddress,{v->onChange{it.copy(relayAddress=v.trim().take(200))}},singleLine=true,textStyle=Type.subhead.copy(color=c.ink),cursorBrush=SolidColor(c.accent),
+                                modifier=Modifier.fillMaxWidth().depotPanel(c.raised).padding(10.dp),decorationBox={inner->if(settings.relayAddress.isBlank())Text("https://host/tessel",Type.footnote,c.ink3);inner()})
+                            ToggleRow("Allow unencrypted HTTP test",settings.allowInsecureRelay,{v->onChange{it.copy(allowInsecureRelay=v)}},detail="Debug only. Room codes and gameplay can be intercepted. Prefer private VPN or trusted HTTPS.")
+                            val endpoint=dev.david.tessel.platform.net.RelayTransport.endpoint(settings.relayAddress,settings.allowInsecureRelay)
+                            PrimaryButton("Test server",{
+                                probe="Checking…"
+                                dev.david.tessel.platform.net.RelayTransport.probe(settings.relayAddress,settings.allowInsecureRelay){_,message->android.os.Handler(android.os.Looper.getMainLooper()).post{probe=message}}
+                            },Modifier.fillMaxWidth(),enabled=endpoint!=null)
+                            Text(probe,Type.footnote,c.ink2)
+                        }
+                    }
+                }
                 if(liveShop?.devPreview==true){
                     Group("Live shop state",footer="Updates the currently open test shop, without restarting it."){
                         var coins by remember(liveShop.coins){mutableStateOf(liveShop.coins.toString())}

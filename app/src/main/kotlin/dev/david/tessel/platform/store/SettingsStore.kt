@@ -100,6 +100,7 @@ data class Settings(
     val nearbyWifi:Boolean=true,
     val nfcPairing:Boolean=true,
     val relayAddress:String="",
+    val allowInsecureRelay:Boolean=false,
     val abilityTreeShop:Boolean=true, // Legacy preference retained; live shop always uses the map.
 )
 
@@ -108,12 +109,12 @@ class SettingsStore(context: Context) {
     private val prefs = context.getSharedPreferences("tessel", Context.MODE_PRIVATE)
     private val debuggable = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
 
-    private val settingsFlow = MutableStateFlow(readSettings().let{if(dev.david.tessel.BuildConfig.DEBUG)it else it.copy(devUnlocked=false,dev=Dev())})
+    private val settingsFlow = MutableStateFlow(readSettings().let{if(dev.david.tessel.BuildConfig.DEBUG)it else it.copy(devUnlocked=false,dev=Dev(),allowInsecureRelay=false)})
     val settings: StateFlow<Settings> = settingsFlow
 
     fun update(change: (Settings) -> Settings) {
         val raw=change(settingsFlow.value)
-        val next=if(dev.david.tessel.BuildConfig.DEBUG)raw else raw.copy(devUnlocked=false,dev=Dev())
+        val next=if(dev.david.tessel.BuildConfig.DEBUG)raw else raw.copy(devUnlocked=false,dev=Dev(),allowInsecureRelay=false)
         if (next == settingsFlow.value) return
         settingsFlow.value = next
         prefs.edit()
@@ -132,6 +133,7 @@ class SettingsStore(context: Context) {
             .putBoolean("nearby_wifi",next.nearbyWifi)
             .putBoolean("nfc_pairing",next.nfcPairing)
             .putString("relay_address",next.relayAddress)
+            .putBoolean("allow_insecure_relay",next.allowInsecureRelay)
             .putBoolean(KEY_STATS, next.showStats)
             .putBoolean(KEY_LINK, next.showLink)
             .putInt(KEY_BREAK, next.breakEvery)
@@ -170,6 +172,7 @@ class SettingsStore(context: Context) {
         nearbyWifi=prefs.getBoolean("nearby_wifi",true),
         nfcPairing=prefs.getBoolean("nfc_pairing",true),
         relayAddress=prefs.getString("relay_address","").orEmpty().take(200),
+        allowInsecureRelay=dev.david.tessel.BuildConfig.DEBUG&&prefs.getBoolean("allow_insecure_relay",false),
         abilityTreeShop=true, // Old installs cannot reopen the retired card shop.
         showStats = prefs.getBoolean(KEY_STATS, debuggable),
         showLink = prefs.getBoolean(KEY_LINK, true),

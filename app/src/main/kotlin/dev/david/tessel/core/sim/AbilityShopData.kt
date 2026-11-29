@@ -52,7 +52,7 @@ class AbilityShopData(
             }
             val metrics=values(pl,seat)
             scratch.evolution[0]=f;scratch.character[0]=pl.character[seat];scratch.perks[0]=pl.perks[seat]
-            scratch.setSkills(0,pl.skillMask(seat));scratch.expansionProfiles[0]=pl.expansionProfiles[seat];scratch.surge[0]=pl.surge[seat];scratch.sinceHit[0]=pl.sinceHit[seat]
+            scratch.startingSkillNodes[0]=pl.startingSkillNodes[seat];scratch.setSkills(0,pl.skillMask(seat));scratch.expansionProfiles[0]=pl.expansionProfiles[seat];scratch.surge[0]=pl.surge[seat];scratch.sinceHit[0]=pl.sinceHit[seat]
             val forecasts=Array(SHOP_SLOTS){slot->
                 val id=w.shop.item(seat,slot);val levels=w.shop.levelsBought(w,seat,slot)
                 ranks.copyInto(scratch.levels[0]);scratch.hp[0]=pl.hp[seat];scratch.maxHp[0]=pl.maxHp[seat]

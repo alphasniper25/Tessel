@@ -488,8 +488,8 @@ class World(seed: Long = 1L) {
             pl.revived[p] = cp.revived[p]
             cp.levels[p].copyInto(pl.levels[p])
             pl.perks[p] = cp.perks[p]
-            pl.setSkills(p,cp.skillNodes[p] or SkillGraph.fromLegacy(cp.perks[p]))
             pl.startingSkillNodes[p]=cp.startingSkillNodes[p]
+            pl.setSkills(p,cp.skillNodes[p] or SkillGraph.fromLegacy(cp.perks[p]))
             pl.expansionProfiles[p]=cp.expansionProfiles[p]
             pl.techniqueCooldown[p]=cp.techniqueCooldown[p];pl.techniqueActive[p]=0
             pl.character[p] = cp.character[p]

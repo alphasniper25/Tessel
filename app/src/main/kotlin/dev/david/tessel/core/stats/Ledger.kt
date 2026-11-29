@@ -180,7 +180,13 @@ class Ledger {
     }
     /** Erasing run history must not silently erase previously purchased cosmetics or reopen a daily claim. */
     fun clearedHistory()=Ledger().also{it.cosmeticOwned=cosmeticOwned;it.garageMigrated=garageMigrated;it.lastDailyDay=lastDailyDay;it.dailyIndex=dailyIndex}
+    fun canBuyExpansion(id:String):Boolean{
+        if(id==PassiveExpansion.root(0)&&id !in expansions&&!dev.david.tessel.core.content.ResearchProgress.edgeReached(researchSkills))return false
+        return if(Techniques.purchase(id)!=null)Techniques.canBuy(id,expansions,gems,researchSkills!=0L)
+        else PassiveExpansion.canBuy(id,expansions,gems,researchSkills!=0L)
+    }
     fun buyExpansion(id:String):Boolean{
+        if(!canBuyExpansion(id))return false
         val price=if(Techniques.purchase(id)!=null){
             if(!Techniques.canBuy(id,expansions,gems,researchSkills!=0L))return false
             Techniques.purchase(id)!!.price
@@ -324,7 +330,7 @@ class Ledger {
         for (e in runs) buf.put((if (e.won) 1 else 0).toByte())
         buf.putInt(researchCores);buf.putLong(researchSkills);buf.putInt(researchStage)
         buf.putInt(gems);buf.putShort(expansions.size.toShort())
-        for(id in expansions.sorted()){val bytes=id.encodeToByteArray();buf.put(bytes.size.toByte());buf.put(bytes)}
+        for(id in expansions){val bytes=id.encodeToByteArray();buf.put(bytes.size.toByte());buf.put(bytes)}
         buf.putInt(cosmeticOwned);buf.put(if(garageMigrated)1.toByte() else 0.toByte());buf.putLong(lastDailyDay);buf.putInt(dailyIndex)
         val out = ByteArray(buf.position())
         buf.flip()

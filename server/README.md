@@ -11,3 +11,6 @@ Deployment instructions: deploy/README.md. No live server is included or deploye
 
 ## Build 50 networking update
 Deploy the matching v2 relay. It uses per-recipient acknowledgement windows, bounded buffers and graceful close. The local protocol is unchanged. Read TROUBLESHOOTING.md for connection errors and test guidance.
+
+## Build 51: HTTP(S) URL support
+See [WEB_GATEWAY.md](WEB_GATEWAY.md) for the path-based `/tessel` WebSocket gateway, standalone non-root service installer and `probe_web.py`. Existing TLS relay v2 / wire 36 remains supported; no change to local Nearby networking.

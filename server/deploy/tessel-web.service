@@ -1,0 +1,29 @@
+[Unit]
+Description=TESSEL private WebSocket gateway and relay
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=tessel-relay
+Group=tessel-relay
+EnvironmentFile=/etc/tessel-web/web.env
+ExecStart=/usr/bin/python3 -B /opt/tessel-web/web_gateway.py --bind ${BIND} --port ${PORT} --path ${PATH_ROUTE}
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateDevices=true
+RestrictSUIDSGID=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+CapabilityBoundingSet=
+UMask=0077
+MemoryMax=512M
+TasksMax=64
+
+[Install]
+WantedBy=multi-user.target

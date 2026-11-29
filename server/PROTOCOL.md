@@ -15,3 +15,6 @@ After handshake:
 - Only valid directional wire types; latest input/snapshot/packed snapshot only after lock. No server compression (game already compresses). Bounded TCP buffers; outbound queue <=64 entries / 1 MiB per connection; 1000 frames/s and 8 MiB/s inbound. 20 s read timeout, client keepalive every 3 s even during traffic; 12 s unacknowledged window timeout.
 
 Host-phone authoritative private test only. Up to eight players and 32 rooms, 128 connected sockets. Locked room disconnect terminates online session; no seamless online rejoin. No trusted progression, server simulation or public matchmaking.
+
+## Optional WebSocket transport (Build 51)
+HTTP/1.1 Upgrade on the configured path (default /tessel). Exactly one binary WebSocket message contains one relay v2 body, without the outer 4-byte length prefix. Client masks frames; server frames are unmasked. No extension/compression negotiation, no fragmentation, no HTTP polling. The web gateway translates framing to the existing relay. HTTPS is normally preferred and requires trusted certificate validation. Unencrypted HTTP is explicit debug/private-network testing only.

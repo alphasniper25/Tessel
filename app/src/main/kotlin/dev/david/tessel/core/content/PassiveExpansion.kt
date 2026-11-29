@@ -18,8 +18,8 @@ data class ExpansionNode(val id:String,val sector:Int,val path:String,val effect
     val depth get()=path.length
 }
 object PassiveExpansion{
-    const val MAX_OWNED=4096
-    const val MAX_DEPTH=48
+    const val MAX_OWNED=16384
+    const val MAX_DEPTH=96
     const val MAX_GEMS=1000000
     const val MAX_COUNT=64
     const val UNIVERSAL=0
@@ -97,7 +97,7 @@ object PassiveExpansion{
         val parentHash=hash(if(path.isEmpty())id else id.dropLast(1))
         val kinds=if(sector==UNIVERSAL)ExpansionEffect.entries.size-1 else ExpansionEffect.entries.size
         val effect=ExpansionEffect.entries[(parentHash%kinds+(path.lastOrNull()?.let{it-'0'}?:0))%kinds]
-        val price=if(path.isEmpty())when{sector==UNIVERSAL->1;sector<FRAME_BASE->2;else->3} else (1+path.length/3).coerceAtMost(12)
+        val price=if(path.isEmpty())when{sector==UNIVERSAL->6;sector<FRAME_BASE->8;else->10} else (3+2*path.length+path.length*path.length/20).coerceAtMost(200)
         return ExpansionNode(id,sector,path,effect,price,if(path.isEmpty())spec.title+" gateway" else title(effect,spec))
     }
     fun parent(n:ExpansionNode):String?=if(n.path.isNotEmpty())n.id.dropLast(1) else sectors[n.sector].parent?.let(::root)
@@ -126,9 +126,9 @@ object PassiveExpansion{
             .filter{it.id !in owned}.sortedWith(compareBy<ExpansionNode>{it.depth}.thenBy{it.id}).toList()
     }
     fun percent(count:Int,sector:Int,effect:ExpansionEffect=ExpansionEffect.POWER):Float{
-        val ceiling=if(effect==ExpansionEffect.SIGNATURE)when{sector==UNIVERSAL->0f;sector<FRAME_BASE->.04f;else->.06f} else when{sector==UNIVERSAL->.06f;sector<FRAME_BASE->.08f;else->.10f}
+        val ceiling=if(effect==ExpansionEffect.SIGNATURE)when{sector==UNIVERSAL->0f;sector<FRAME_BASE->.02f;else->.03f} else when{sector==UNIVERSAL->.03f;sector<FRAME_BASE->.04f;else->.05f}
         val n=count.coerceIn(0,MAX_COUNT).toFloat()
-        return ceiling*n/(n+8f)
+        return ceiling*n/(n+24f)
     }
 }
 

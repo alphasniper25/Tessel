@@ -6,7 +6,23 @@ object ResearchProgress {
     fun cleared(stage:Int,won:Boolean)=if(won)50 else (stage-1).coerceIn(0,49)
     fun reward(stage:Int,bosses:Int,won:Boolean,left:Boolean=false):Int =
         if(left)0 else (cleared(stage,won)*2+bosses.coerceIn(0,10)*5+if(won)25 else 0)
-    fun price(mask:Long,id:Int):Int = ((SkillGraph.nodes[id].price+5)/6 + SkillGraph.count(mask)/4).coerceAtLeast(8)
+    fun price(mask:Long,id:Int):Int = 3*((SkillGraph.nodes[id].price+5)/6 + SkillGraph.count(mask)/4).coerceAtLeast(8)
+    fun edgeReached(mask:Long)=SkillSector.entries.any{SkillGraph.owns(mask,it.ordinal*9+8)}
+    /** Permanent bonuses are deliberately smaller; temporary purchases retain their full value. */
+    fun fillPermanent(mask:Long,out:IntArray){
+        SkillGraph.fill(mask,out)
+        for(b in SkillBonus.entries){val n=out[b.ordinal];out[b.ordinal]=when(b){
+            SkillBonus.FREE_REFRESH,SkillBonus.HEAL_POWER->n.coerceAtMost(1)
+            SkillBonus.HEALTH->((n+1)/2).coerceAtMost(3)
+            else->(n+1)/2
+        }}
+    }
+    fun bonuses(mask:Long)=IntArray(SkillBonus.entries.size).also{fillPermanent(mask,it)}
+    fun fillCombined(mask:Long,starting:Long,out:IntArray){
+        val permanent=mask and starting
+        SkillGraph.fill(mask and permanent.inv(),out)
+        if(permanent!=0L){val base=bonuses(permanent);for(i in out.indices)out[i]+=base[i]}
+    }
     fun canBuy(mask:Long,id:Int,stage:Int,cores:Int)=
         SkillGraph.eligible(mask,id,stage)&&cores>=price(mask,id)
     /** Lobby input cannot introduce disconnected permanent skills. */

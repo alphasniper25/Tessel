@@ -51,24 +51,27 @@ class ScreenshotsProgression{
     }
     @Test fun permanentGemSectorPreviews(){
         val ledger=dev.david.tessel.core.stats.Ledger()
-        repeat(10){ledger.record(dev.david.tessel.core.stats.RunEntry(1L,Difficulty.IMPOSSIBLE,50,1500,100,100,1000,10,1,-1,false,1000,100,0,0,0,5,true))}
-        check(ledger.buyResearch(0))
+        repeat(20){ledger.record(dev.david.tessel.core.stats.RunEntry(1L,Difficulty.IMPOSSIBLE,50,1500,100,100,1000,10,1,-1,false,1000,100,0,0,0,5,true))}
+        listOf(0,1,3,6,8).forEach{check(ledger.buyResearch(it))}
         var state by mutableStateOf(ledger.copy())
-        compose.setContent{TesselTheme{PassiveExpansionScreen(state,{id->if(ledger.buyExpansion(id))state=ledger.copy()}, {})}}
-        capture("11-gem-sector-overview")
-        compose.onNodeWithText("Unlock · 1 gems").performClick()
-        capture("12-gem-core-expansion")
+        compose.setContent{TesselTheme{UnifiedPassiveTreeScreen(state,{id->if(ledger.buyResearch(id))state=ledger.copy()},{id->if(ledger.buyExpansion(id))state=ledger.copy()}, {})}}
+        compose.onNodeWithTag("unified-passive-map").assertExists()
+        capture("11-unified-gold-core")
+        compose.onNodeWithText("Fit all").performClick();capture("12-unified-entire-map")
+        compose.onNodeWithText("›").performClick()
+        compose.onNodeWithTag("unified-passive-inspector").assertExists()
+        compose.onNodeWithText("Unlock · "+PassiveExpansion.node(PassiveExpansion.root(0))!!.price).performClick()
         check(ledger.expansions.contains(PassiveExpansion.root(0)))
+        capture("13-unified-gem-expansion")
         val root=PassiveExpansion.root(0)
         compose.runOnIdle{check(ledger.buyExpansion(PassiveExpansion.children(root).first().id));state=ledger.copy()}
-        capture("13-generated-branch")
-        compose.onNodeWithText("All sectors").performClick()
-        capture("14-unlocked-sector-map")
+        compose.onNodeWithText("×").performClick()
+        compose.onNodeWithText("Fit all").performClick();capture("14-unified-generated-branches")
     }
     @Test fun techniqueNativePreviews(){
         val ledger=dev.david.tessel.core.stats.Ledger()
-        repeat(15){ledger.record(dev.david.tessel.core.stats.RunEntry(1L,Difficulty.IMPOSSIBLE,50,1500,100,100,1000,10,1,-1,false,1000,100,0,0,0,5,true))}
-        check(ledger.buyResearch(0));check(ledger.buyExpansion(PassiveExpansion.root(0)))
+        repeat(20){ledger.record(dev.david.tessel.core.stats.RunEntry(1L,Difficulty.IMPOSSIBLE,50,1500,100,100,1000,10,1,-1,false,1000,100,0,0,0,5,true))}
+        listOf(0,1,3,6,8).forEach{check(ledger.buyResearch(it))};check(ledger.buyExpansion(PassiveExpansion.root(0)))
         val ram=TankEvolution.RAMMER
         check(ledger.buyExpansion(PassiveExpansion.root(PassiveExpansion.familyId(ram))))
         check(ledger.buyExpansion(PassiveExpansion.root(PassiveExpansion.frameId(ram))))

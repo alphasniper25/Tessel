@@ -125,8 +125,6 @@ fun TesselApp(
         if(ledger.garageMigrated)store.update{old->old.copy(cosmeticOwned=ledger.cosmeticOwned,tankLook=dev.david.tessel.core.content.TankLook.decode(old.tankLook.encode(),ledger.cosmeticOwned))}
     }
     var treeOpen by rememberSaveable { mutableStateOf(false) }
-    var expansionOpen by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(treeOpen,mode){if(!treeOpen||mode!=Mode.HOME)expansionOpen=false}
     var playOpen by remember { mutableStateOf(false) }
     var devOpen by rememberSaveable { mutableStateOf(false) }
     var minutesOpen by remember { mutableStateOf(false) }
@@ -510,7 +508,7 @@ fun TesselApp(
             val currentShop=shop.takeIf { mode==Mode.SHOP }
             val run=runStats.takeIf { mode==Mode.PAUSED }
             val account=mode==Mode.HOME
-            if(account&&expansionOpen)dev.david.tessel.ui.screens.PassiveExpansionScreen(ledger,{id->ledgerStore.buyExpansion(id)},{expansionOpen=false;game.menuSound()})
+            if(account)dev.david.tessel.ui.screens.UnifiedPassiveTreeScreen(ledger,{id->ledgerStore.buyResearch(id)},{id->ledgerStore.buyExpansion(id)},{treeOpen=false;game.menuSound()})
             else dev.david.tessel.ui.screens.SkillTreeScreen(
                 clearedStage=if(account)ledger.researchStage else currentShop?.stage ?: ((run?.stage ?: 1)-1).coerceAtLeast(0),
                 mask=if(account)ledger.researchSkills else currentShop?.skillNodes ?: run?.skillNodes ?: 0L,
@@ -518,7 +516,6 @@ fun TesselApp(
                 canSpend=account || (currentShop!=null && !currentShop.selfReady && currentShop.perkOffers.isEmpty()),
                 onSpend={id->if(account)ledgerStore.buyResearch(id) else game.buySkill(id)},
                 permanent=account,
-                expansionGems=ledger.gems,onExpansion=if(account)({expansionOpen=true;game.menuSound()})else null,
                 onBack={treeOpen=false;game.menuSound()},
                 backLabel=if(mode==Mode.SHOP)"Shop" else if(mode==Mode.PAUSED)"Pause" else "Home"
             )
