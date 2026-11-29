@@ -1,5 +1,7 @@
 package dev.david.tessel.core.net
 
+import dev.david.tessel.core.sim.MAX_PLAYERS
+
 import dev.david.tessel.core.content.Balance
 import dev.david.tessel.core.content.Bestiary
 import dev.david.tessel.core.sim.ARENA_H
