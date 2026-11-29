@@ -58,11 +58,11 @@ fun HomeScreen(
         Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){
             Column(Modifier.weight(.24f).fillMaxHeight().depotPanel().padding(5.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
                 DepotNav("Daily Rewards",DepotGlyph.GIFT,onDaily,Modifier.weight(1f).fillMaxWidth(),dailyReady)
-                DepotNav("Shop",DepotGlyph.SHOP,onShop,Modifier.weight(1f).fillMaxWidth())
-                DepotNav("Tank Garage",DepotGlyph.TANK,onGarage,Modifier.weight(1f).fillMaxWidth())
-                DepotNav("Statistics",DepotGlyph.STATS,onStats,Modifier.weight(1f).fillMaxWidth())
                 DepotNav("Passive Tree",DepotGlyph.TREE,onTree,Modifier.weight(1f).fillMaxWidth())
+                DepotNav("Tank Garage",DepotGlyph.TANK,onGarage,Modifier.weight(1f).fillMaxWidth())
                 DepotNav("Arsenal",DepotGlyph.ARSENAL,onCards,Modifier.weight(1f).fillMaxWidth())
+                DepotNav("Statistics",DepotGlyph.STATS,onStats,Modifier.weight(1f).fillMaxWidth())
+                DepotNav("Shop",DepotGlyph.SHOP,onShop,Modifier.weight(1f).fillMaxWidth())
             }
             Column(Modifier.weight(.43f).fillMaxHeight().depotPanel().padding(8.dp),
                 horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(3.dp)){
