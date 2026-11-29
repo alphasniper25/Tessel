@@ -1527,13 +1527,13 @@ class World(seed: Long = 1L) {
         if(value<=0)return
         val paid=if(practice||duel.on)value else {
             val before=rawStagePickups[p]
-            val after=before+value
+            val after=before.coerceAtMost(Long.MAX_VALUE - value) + value
             rawStagePickups[p]=after
             (dev.david.tessel.core.content.CampaignEconomy.pickupPayout(stage,after)-
                 dev.david.tessel.core.content.CampaignEconomy.pickupPayout(stage,before)).toInt()
         }
-        players.coins[p]+=paid
-        players.earned[p]+=paid
+        players.coins[p] = CampaignEconomy.addCoins(players.coins[p], paid)
+        players.earned[p] = CampaignEconomy.addCoins(players.earned[p], paid)
     }
     private fun credit(p: Int, value: Int) {
         val pl = players
@@ -1590,8 +1590,8 @@ class World(seed: Long = 1L) {
         players.techniqueActive.fill(0)
         if (!practice && !duel.on) for (p in 0 until playerCount) if (players.present[p]) {
             val bonus = dev.david.tessel.core.content.StageRewards.coins(stage, players.earned[p] - stageEarned[p], players.kills[p] - stageKills[p], difficulty)
-            players.coins[p] += bonus
-            players.earned[p] += bonus
+            players.coins[p] = CampaignEconomy.addCoins(players.coins[p], bonus)
+            players.earned[p] = CampaignEconomy.addCoins(players.earned[p], bonus)
             val growth=CampaignScaling.hullGrowth(stage)
             players.maxHp[p]+=growth
             if(players.hp[p]>0)players.hp[p]=min(players.maxHp[p],players.hp[p]+growth+CampaignScaling.repair(stage))

@@ -96,7 +96,7 @@ class Shop {
             // Refund legacy multishot; pre-evolution gun cards have a use in melee except these incompatible effects.
             for(u in 0 until Upgrades.count) if(!Upgrades.offered(u,next) && pl.levels[p][u]>0){
                 // Refund actual spend; legacy saves estimate from uninflated base prices.
-                pl.coins[p] += (pl.upgradeSpent[p][u]*B.Shop.refundShare).toInt()
+                pl.coins[p] = dev.david.tessel.core.content.CampaignEconomy.addCoins(pl.coins[p], (pl.upgradeSpent[p][u]*B.Shop.refundShare).toInt())
                 pl.upgradeSpent[p][u]=0
                 pl.levels[p][u]=0
             }

@@ -8,17 +8,21 @@ import dev.david.tessel.core.rng.Rng
 enum class CardFamily { GUN, HEALTH, RAM, MOBILITY, ECONOMY }
 
 enum class CharacterDef(
-    val label: String, val description: String, val extraHp: Int,
-    val damageScale: Float, val speedScale: Float, val ramBase: Float,
-    private val weights: List<Int>,
-    val fireScale: Float = 1f, val regenSeconds: Int = 0,
+    val label: String, val description: String, tuning: B.CharacterTuning,
 ) {
-    BALANCED("Balanced", "All-rounder with 10% shop discount; even card weights.", 0, 1f, 1f, 0f, listOf(10,10,10,10,10)),
-    VANGUARD("Vanguard", "+3 HP; regenerates 1 HP every 20 seconds of combat; slower fire and movement.", 3, 0.95f, 0.92f, 0f, listOf(12,30,8,10,10), fireScale = 0.95f, regenSeconds = 20),
-    STRIKER("Striker", "-1 HP; +35% bullet damage; slightly slower fire.", -1, 1.35f, 1f, 0f, listOf(28,8,8,10,10), fireScale = 0.95f),
+    BALANCED("Balanced", "All-rounder with 10% shop discount; even card weights.", B.Global.Characters.BALANCED),
+    VANGUARD("Vanguard", "+3 HP; regenerates 1 HP every 20 seconds of combat; slower fire and movement.", B.Global.Characters.VANGUARD),
+    STRIKER("Striker", "-1 HP; +35% bullet damage; slightly slower fire.", B.Global.Characters.STRIKER),
     // Keep the old serialized RAM ID so existing profiles and saves remain readable.
-    RAM("Rapid", "-1 HP; +50% fire rate; +10% movement speed; lighter shots.", -1, 0.85f, 1.1f, 0f, listOf(28,8,8,18,10), fireScale = 1.5f);
+    RAM("Rapid", "-1 HP; +50% fire rate; +10% movement speed; lighter shots.", B.Global.Characters.RAM);
 
+    val extraHp = tuning.extraHp
+    val damageScale = tuning.damageScale
+    val speedScale = tuning.speedScale
+    val ramBase = tuning.ramBase
+    val fireScale = tuning.fireScale
+    val regenSeconds = tuning.regenSeconds
+    private val weights = intArrayOf(tuning.gun, tuning.health, tuning.ram, tuning.mobility, tuning.economy)
     fun weight(family: CardFamily) = weights[family.ordinal]
     companion object { fun fromId(id: Int) = entries.getOrElse(id) { BALANCED } }
 }

@@ -139,16 +139,16 @@ class PlayerState {
 
     fun damage(p: Int): Float {
         var d = scaled(p, UpgradeStat.DAMAGE, Balance.BULLET_DAMAGE) * character[p].damageScale * (1f + Upgrades.delta(levels[p], UpgradeStat.DAMAGE_BONUS))
-        if (has(p, Perks.HEAVY_ROUNDS)) d *= 1.3f
-        if (has(p, Perks.LAST_STAND) && hp[p] in 1..2) d *= 1.5f
+        if (has(p, Perks.HEAVY_ROUNDS)) d *= B.Tanks.Perks.heavyRoundsDamage
+        if (has(p, Perks.LAST_STAND) && hp[p] in 1..2) d *= B.Tanks.Perks.lastStandDamage
         if (surge[p] > 0) d *= Elite.SURGE_DAMAGE
         return d * evolution[p].damage * skillFactor(p,SkillBonus.DAMAGE) * expansionFactor(p,ExpansionEffect.POWER) * techniqueMultiplier(p,TechniqueBoost.POWER) * if(evolution[p].drones) 1f + Upgrades.delta(levels[p],UpgradeStat.DRONE_POWER) else 1f
     }
 
     fun fireRate(p: Int): Float {
         var r = scaled(p, UpgradeStat.FIRE_RATE, Balance.FIRE_RATE) * character[p].fireScale
-        if (has(p, Perks.OVERCLOCK) && sinceHit[p] >= OVERCLOCK_TICKS) r *= 1.3f
-        if (has(p, Perks.HEAVY_ROUNDS)) r *= 0.85f
+        if (has(p, Perks.OVERCLOCK) && sinceHit[p] >= OVERCLOCK_TICKS) r *= B.Tanks.Perks.overclockRate
+        if (has(p, Perks.HEAVY_ROUNDS)) r *= B.Tanks.Perks.heavyRoundsFire
         if (surge[p] > 0) r *= Elite.SURGE_FIRE
         return r * evolution[p].rate * skillFactor(p,SkillBonus.FIRE_RATE) * expansionFactor(p,ExpansionEffect.TEMPO) * signatureFactor(p,SignatureEffect.FIRING) * techniqueMultiplier(p,TechniqueBoost.TEMPO)
     }
@@ -156,7 +156,7 @@ class PlayerState {
     fun bulletSpeed(p: Int) = scaled(p, UpgradeStat.VELOCITY, Balance.BULLET_SPEED) * evolution[p].velocity
     fun pierce(p: Int) = evolution[p].extraPierce + Upgrades.delta(levels[p], UpgradeStat.PIERCE).toInt() + if (has(p, Perks.HEAVY_ROUNDS)) 1 else 0
     fun range(p: Int) = scaled(p, UpgradeStat.RANGE, Balance.BULLET_RANGE) * evolution[p].reach * skillFactor(p,SkillBonus.RANGE) * signatureFactor(p,SignatureEffect.RANGE) * techniqueMultiplier(p,TechniqueBoost.RANGE)
-    fun moveSpeed(p: Int) = scaled(p, UpgradeStat.SPEED, Balance.PLAYER_SPEED) * character[p].speedScale * evolution[p].move * (1f + Upgrades.delta(levels[p], UpgradeStat.SPEED_BONUS)) * skillFactor(p,SkillBonus.SPEED) * expansionFactor(p,ExpansionEffect.MOBILITY) * if (has(p, Perks.QUICK_FEET)) 1.15f else 1f
+    fun moveSpeed(p: Int) = scaled(p, UpgradeStat.SPEED, Balance.PLAYER_SPEED) * character[p].speedScale * evolution[p].move * (1f + Upgrades.delta(levels[p], UpgradeStat.SPEED_BONUS)) * skillFactor(p,SkillBonus.SPEED) * expansionFactor(p,ExpansionEffect.MOBILITY) * if (has(p, Perks.QUICK_FEET)) B.Tanks.Perks.quickFeetMove else 1f
     fun ramDamage(p: Int) = if(!evolution[p].melee)0f else (character[p].ramBase + Upgrades.delta(levels[p], UpgradeStat.RAM) + evolution[p].ram * (1f + Upgrades.delta(levels[p], UpgradeStat.DAMAGE) + B.Tanks.Combat.ramStatShare * Upgrades.delta(levels[p], UpgradeStat.RAM))) * skillFactor(p,SkillBonus.DAMAGE) * expansionFactor(p,ExpansionEffect.POWER) * signatureFactor(p,SignatureEffect.RAM_POWER)
     val regenProgress=IntArray(MAX_PLAYERS)
     fun criticalChance(p:Int)=if(evolution[p].melee)0f else ((if(evolution[p].precisionCrit)B.Tanks.Combat.precisionCritChance else B.Tanks.Combat.critChance)+Upgrades.delta(levels[p],UpgradeStat.CRIT_CHANCE)).coerceAtMost(B.Tanks.Combat.maxCritChance)
@@ -184,8 +184,8 @@ class PlayerState {
     fun droneReplacementTicks(p:Int,extra:Float=0f,temporary:Boolean=true):Int {
         val spec=evolution[p].droneSpec?:return 0
         var rate=(1f+Upgrades.delta(levels[p],UpgradeStat.FIRE_RATE)+extra)*character[p].fireScale*skillFactor(p,SkillBonus.FIRE_RATE)*expansionFactor(p,ExpansionEffect.TEMPO)
-        if(has(p,Perks.HEAVY_ROUNDS))rate*=.85f
-        if(temporary&&has(p,Perks.OVERCLOCK)&&sinceHit[p]>=OVERCLOCK_TICKS)rate*=1.3f
+        if(has(p,Perks.HEAVY_ROUNDS))rate*=B.Tanks.Perks.heavyRoundsFire
+        if(temporary&&has(p,Perks.OVERCLOCK)&&sinceHit[p]>=OVERCLOCK_TICKS)rate*=B.Tanks.Perks.overclockRate
         if(temporary&&surge[p]>0)rate*=Elite.SURGE_FIRE
         return (spec.respawn*TICK_HZ/rate.coerceIn(.5f,3f)).toInt().coerceAtLeast(B.Tanks.Combat.minRefillTicks)
     }
@@ -217,8 +217,8 @@ class PlayerState {
         }
         return useful
     }
-    fun wealth(p: Int) = Upgrades.delta(levels[p], UpgradeStat.WEALTH)+(if(has(p,Perks.SIPHON)).15f else 0f)
-    fun magnet(p: Int) = scaled(p, UpgradeStat.MAGNET, Balance.MAGNET_RADIUS) * skillFactor(p,SkillBonus.PICKUP) * if (has(p, Perks.MAGNET_CORE)) 2f else 1f
+    fun wealth(p: Int) = Upgrades.delta(levels[p], UpgradeStat.WEALTH)+(if(has(p,Perks.SIPHON))B.Tanks.Perks.siphonShare else 0f)
+    fun magnet(p: Int) = scaled(p, UpgradeStat.MAGNET, Balance.MAGNET_RADIUS) * skillFactor(p,SkillBonus.PICKUP) * if (has(p, Perks.MAGNET_CORE)) B.Tanks.Perks.magnetFactor else 1f
     fun droneRadius(p:Int)=scaled(p,UpgradeStat.CALIBER,DroneWing.RADIUS)*signatureFactor(p,SignatureEffect.DRONE_RADIUS)
     fun droneTargets(p:Int)=if(evolution[p].drones)(1+Upgrades.delta(levels[p],UpgradeStat.PIERCE).toInt()+if(has(p,Perks.HEAVY_ROUNDS))1 else 0).coerceIn(1,5) else 0
     // Snapshot radius is the current weapon's physical contact radius.

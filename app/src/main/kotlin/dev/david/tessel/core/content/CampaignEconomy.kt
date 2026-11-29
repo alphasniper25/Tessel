@@ -9,6 +9,9 @@ import kotlin.math.roundToInt
  * same gentler denomination curve. Early affordability is retained; late
  * performance bonuses are deliberately smaller in real purchasing power. */
 object CampaignEconomy {
+    fun addCoins(balance: Int, income: Int): Int =
+        (balance.toLong() + income).coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
+
     const val PRICE_GROWTH=B.Economy.priceGrowth
     const val PICKUP_GROWTH=B.Economy.pickupGrowth
     data class Band(val through:Int,val base:Int,val bonusCap:Int,val killBonus:Double,val pickupShare:Float)

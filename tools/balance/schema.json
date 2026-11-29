@@ -83,38 +83,38 @@
           "properties": {
             "playerSpeed": {
               "type": "number",
-              "minimum": 0.001,
-              "maximum": 10000,
+              "minimum": 10,
+              "maximum": 1000,
               "description": "Balance.PLAYER_SPEED — player speed."
             },
             "playerHp": {
               "type": "integer",
               "minimum": 1,
-              "maximum": 10000,
+              "maximum": 100,
               "description": "Balance.PLAYER_HP — player hp."
             },
             "invulnSeconds": {
               "type": "number",
-              "minimum": 0.001,
-              "maximum": 300,
+              "minimum": 0.02,
+              "maximum": 60,
               "description": "Balance.INVULN_SECONDS — invuln seconds."
             },
             "fireRate": {
               "type": "number",
-              "minimum": 0.001,
-              "maximum": 10000,
+              "minimum": 0.05,
+              "maximum": 30,
               "description": "Balance.FIRE_RATE — fire rate."
             },
             "bulletSpeed": {
               "type": "number",
-              "minimum": 0.001,
-              "maximum": 10000,
+              "minimum": 20,
+              "maximum": 2000,
               "description": "Balance.BULLET_SPEED — bullet speed."
             },
             "bulletRange": {
               "type": "number",
-              "minimum": 0.001,
-              "maximum": 10000,
+              "minimum": 20,
+              "maximum": 3000,
               "description": "Balance.BULLET_RANGE — bullet range."
             },
             "bulletRadius": {
@@ -131,8 +131,8 @@
             },
             "multishotSpread": {
               "type": "number",
-              "minimum": 0.001,
-              "maximum": 10000,
+              "minimum": 0,
+              "maximum": 3.14,
               "description": "Balance.MULTISHOT_SPREAD — multishot spread."
             },
             "knockback": {
@@ -161,8 +161,8 @@
             },
             "downedSpeed": {
               "type": "number",
-              "minimum": 0.001,
-              "maximum": 10000,
+              "minimum": 0.01,
+              "maximum": 1,
               "description": "Balance.DOWNED_SPEED — downed speed."
             },
             "reviveReach": {
@@ -173,8 +173,8 @@
             },
             "reviveSeconds": {
               "type": "number",
-              "minimum": 0.001,
-              "maximum": 300,
+              "minimum": 0.1,
+              "maximum": 100,
               "description": "Balance.REVIVE_SECONDS — revive seconds."
             },
             "stageSeconds": {
@@ -186,25 +186,25 @@
             "clearSeconds": {
               "type": "integer",
               "minimum": 1,
-              "maximum": 300,
+              "maximum": 100,
               "description": "Balance.CLEAR_SECONDS — clear seconds."
             },
             "enemySpeedStart": {
               "type": "number",
-              "minimum": 0.001,
-              "maximum": 10000,
+              "minimum": 0.01,
+              "maximum": 10,
               "description": "Balance.ENEMY_SPEED_START — enemy speed start."
             },
             "enemySpeedPerStage": {
               "type": "number",
-              "minimum": 0.001,
-              "maximum": 10000,
+              "minimum": 0,
+              "maximum": 1,
               "description": "Balance.ENEMY_SPEED_PER_STAGE — enemy speed per stage."
             },
             "enemySpeedMax": {
               "type": "number",
-              "minimum": 0.001,
-              "maximum": 10000,
+              "minimum": 0.1,
+              "maximum": 10,
               "description": "Balance.ENEMY_SPEED_MAX — enemy speed max."
             },
             "enemySpeedInStage": {
@@ -215,14 +215,14 @@
             },
             "enemyHpPerStage": {
               "type": "number",
-              "minimum": 0.001,
-              "maximum": 10000,
+              "minimum": 0,
+              "maximum": 1,
               "description": "Balance.ENEMY_HP_PER_STAGE — enemy hp per stage."
             },
             "enemyHpFromStage": {
               "type": "integer",
               "minimum": 1,
-              "maximum": 10000,
+              "maximum": 50,
               "description": "Balance.ENEMY_HP_FROM_STAGE — enemy hp from stage."
             },
             "hostileRadius": {
@@ -233,14 +233,14 @@
             },
             "hostileSeconds": {
               "type": "number",
-              "minimum": 0.001,
-              "maximum": 300,
+              "minimum": 0.02,
+              "maximum": 60,
               "description": "Balance.HOSTILE_SECONDS — hostile seconds."
             },
             "hostileSpeedPerStage": {
               "type": "number",
-              "minimum": 0.001,
-              "maximum": 10000,
+              "minimum": 0,
+              "maximum": 1,
               "description": "Balance.HOSTILE_SPEED_PER_STAGE — hostile speed per stage."
             },
             "hostileSpeedMax": {
@@ -251,8 +251,8 @@
             },
             "attackRatePerStage": {
               "type": "number",
-              "minimum": 0.001,
-              "maximum": 10000,
+              "minimum": 0,
+              "maximum": 1,
               "description": "Balance.ATTACK_RATE_PER_STAGE — attack rate per stage."
             },
             "attackRateMax": {
@@ -263,14 +263,14 @@
             },
             "tellSeconds": {
               "type": "number",
-              "minimum": 0.001,
-              "maximum": 300,
+              "minimum": 0.02,
+              "maximum": 30,
               "description": "Balance.TELL_SECONDS — tell seconds."
             },
             "dashWindup": {
               "type": "number",
-              "minimum": 0.001,
-              "maximum": 10000,
+              "minimum": 0.02,
+              "maximum": 30,
               "description": "Balance.DASH_WINDUP — dash windup."
             },
             "dashSpeed": {
@@ -287,8 +287,8 @@
             },
             "dashRecover": {
               "type": "number",
-              "minimum": 0.001,
-              "maximum": 10000,
+              "minimum": 0.02,
+              "maximum": 30,
               "description": "Balance.DASH_RECOVER — dash recover."
             },
             "crowdPerPlayer": {
@@ -323,8 +323,8 @@
             },
             "bossStageSpawns": {
               "type": "number",
-              "minimum": 0.001,
-              "maximum": 10000,
+              "minimum": 0,
+              "maximum": 5,
               "description": "Balance.BOSS_STAGE_SPAWNS — boss stage spawns."
             },
             "bossHpPerRound": {
@@ -486,7 +486,7 @@
             "twinStage": {
               "type": "integer",
               "minimum": 1,
-              "maximum": 10000,
+              "maximum": 50,
               "description": "CampaignScaling.TWIN_STAGE — twin stage."
             },
             "twinHpShare": {
@@ -673,6 +673,37 @@
             "waveGain"
           ],
           "additionalProperties": false
+        },
+        "characters": {
+          "type": "object",
+          "properties": {
+            "BALANCED": {
+              "$ref": "#/$defs/CharacterTuning"
+            },
+            "VANGUARD": {
+              "$ref": "#/$defs/CharacterTuning"
+            },
+            "STRIKER": {
+              "$ref": "#/$defs/CharacterTuning"
+            },
+            "RAM": {
+              "$ref": "#/$defs/CharacterTuning"
+            }
+          },
+          "required": [
+            "BALANCED",
+            "VANGUARD",
+            "STRIKER",
+            "RAM"
+          ],
+          "additionalProperties": false,
+          "x-index": [
+            "BALANCED",
+            "VANGUARD",
+            "STRIKER",
+            "RAM"
+          ],
+          "x-source": "BuildCatalog.kt"
         }
       },
       "required": [
@@ -681,7 +712,8 @@
         "combat",
         "campaign",
         "difficulties",
-        "spawnCurve"
+        "spawnCurve",
+        "characters"
       ],
       "additionalProperties": false
     },
@@ -1083,13 +1115,71 @@
             "tiersPerArmor"
           ],
           "additionalProperties": false
+        },
+        "perks": {
+          "type": "object",
+          "properties": {
+            "overclockRate": {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 4,
+              "description": "Rate multiplier during Overclock."
+            },
+            "heavyRoundsFire": {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 4,
+              "description": "Heavy rounds firing and replacement rate multiplier."
+            },
+            "heavyRoundsDamage": {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 5,
+              "description": "Heavy rounds damage multiplier."
+            },
+            "lastStandDamage": {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 5,
+              "description": "Low-health Last Stand damage multiplier."
+            },
+            "quickFeetMove": {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 5,
+              "description": "Quick Feet speed multiplier."
+            },
+            "siphonShare": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 2,
+              "description": "Additional pickup value from Siphon."
+            },
+            "magnetFactor": {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 10,
+              "description": "Magnet Core pickup radius multiplier."
+            }
+          },
+          "required": [
+            "overclockRate",
+            "heavyRoundsFire",
+            "heavyRoundsDamage",
+            "lastStandDamage",
+            "quickFeetMove",
+            "siphonShare",
+            "magnetFactor"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
         "frames",
         "drones",
         "combat",
-        "hull"
+        "hull",
+        "perks"
       ],
       "additionalProperties": false
     },
@@ -2394,8 +2484,8 @@
         },
         "levelGrowth": {
           "type": "number",
-          "minimum": 0.001,
-          "maximum": 10000,
+          "minimum": 1,
+          "maximum": 1.75,
           "description": "Upgrades.LEVEL_GROWTH — level growth.",
           "x-kotlin": "Double"
         },
@@ -2419,8 +2509,8 @@
         },
         "rerollStep": {
           "type": "integer",
-          "minimum": 1,
-          "maximum": 10000,
+          "minimum": 0,
+          "maximum": 1000,
           "description": "Upgrades.REROLL_STEP — reroll step."
         },
         "reserveGrowth": {
@@ -2816,14 +2906,14 @@
             },
             "strikeGap": {
               "type": "number",
-              "minimum": 0.001,
-              "maximum": 10000,
+              "minimum": 0.05,
+              "maximum": 100,
               "description": "CoreRules.STRIKE_GAP — strike gap."
             },
             "strikeGapMin": {
               "type": "number",
-              "minimum": 0.001,
-              "maximum": 10000,
+              "minimum": 0.05,
+              "maximum": 100,
               "description": "CoreRules.STRIKE_GAP_MIN — strike gap min."
             },
             "hurryPerSecond": {
@@ -2852,14 +2942,14 @@
             },
             "theftGap": {
               "type": "number",
-              "minimum": 0.001,
-              "maximum": 10000,
+              "minimum": 0.05,
+              "maximum": 100,
               "description": "CoreRules.THEFT_GAP — theft gap."
             },
             "theftGapMin": {
               "type": "number",
-              "minimum": 0.001,
-              "maximum": 10000,
+              "minimum": 0.05,
+              "maximum": 100,
               "description": "CoreRules.THEFT_GAP_MIN — theft gap min."
             },
             "theftGapShrink": {
@@ -2883,18 +2973,18 @@
             "recallBelow": {
               "type": "number",
               "minimum": 0,
-              "maximum": 1,
+              "maximum": 0.99,
               "description": "CoreRules.RECALL_BELOW — recall below."
             },
             "mendPerSecond": {
               "type": "number",
               "minimum": 0.001,
-              "maximum": 10000,
+              "maximum": 1,
               "description": "CoreRules.MEND_PER_SECOND — mend per second."
             },
             "readyAt": {
               "type": "number",
-              "minimum": 0,
+              "minimum": 0.01,
               "maximum": 1,
               "description": "CoreRules.READY_AT — ready at."
             },
@@ -2938,8 +3028,8 @@
           "properties": {
             "health": {
               "type": "number",
-              "minimum": 0.001,
-              "maximum": 10000,
+              "minimum": 0.1,
+              "maximum": 20,
               "description": "Perks.HEALTH — health."
             },
             "armor": {
@@ -2950,8 +3040,8 @@
             },
             "speed": {
               "type": "number",
-              "minimum": 0.001,
-              "maximum": 10000,
+              "minimum": 0.1,
+              "maximum": 10,
               "description": "Perks.SPEED — speed."
             },
             "surgeChance": {
@@ -2968,14 +3058,14 @@
             },
             "surgeFire": {
               "type": "number",
-              "minimum": 0.001,
-              "maximum": 10000,
+              "minimum": 0.01,
+              "maximum": 10,
               "description": "Perks.SURGE_FIRE — surge fire."
             },
             "surgeDamage": {
               "type": "number",
-              "minimum": 0.001,
-              "maximum": 10000,
+              "minimum": 0.01,
+              "maximum": 10,
               "description": "Perks.SURGE_DAMAGE — surge damage."
             },
             "firstStage": {
@@ -4659,6 +4749,91 @@
       "required": [
         "gold",
         "gems"
+      ],
+      "additionalProperties": false
+    },
+    "CharacterTuning": {
+      "type": "object",
+      "properties": {
+        "extraHp": {
+          "type": "integer",
+          "minimum": -8,
+          "maximum": 50,
+          "description": "Starting HP adjustment in pips."
+        },
+        "damageScale": {
+          "type": "number",
+          "minimum": 0.01,
+          "maximum": 5,
+          "description": "Class damage multiplier."
+        },
+        "speedScale": {
+          "type": "number",
+          "minimum": 0.01,
+          "maximum": 5,
+          "description": "Class movement multiplier."
+        },
+        "ramBase": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 500,
+          "description": "Class base retaliation damage."
+        },
+        "fireScale": {
+          "type": "number",
+          "minimum": 0.01,
+          "maximum": 5,
+          "description": "Firing and replacement rate multiplier."
+        },
+        "regenSeconds": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 60,
+          "description": "Class repair interval, zero selects shared default."
+        },
+        "gun": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "Relative draw weight for the gun card family."
+        },
+        "health": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "Relative draw weight for the health card family."
+        },
+        "ram": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "Relative draw weight for the ram card family."
+        },
+        "mobility": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "Relative draw weight for the mobility card family."
+        },
+        "economy": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "Relative draw weight for the economy card family."
+        }
+      },
+      "required": [
+        "extraHp",
+        "damageScale",
+        "speedScale",
+        "ramBase",
+        "fireScale",
+        "regenSeconds",
+        "gun",
+        "health",
+        "ram",
+        "mobility",
+        "economy"
       ],
       "additionalProperties": false
     }

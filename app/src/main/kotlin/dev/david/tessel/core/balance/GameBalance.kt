@@ -2,7 +2,7 @@
 package dev.david.tessel.core.balance
 
 object GameBalance {
-    const val CHECKSUM = "59e1d4bf8f1b7045df58dc9a591f7c82a809c3a80b88571e05a2bff63f8da843"
+    const val CHECKSUM = "488cef0cf1194a9ee68ae95e127f908798a664bd7fbafc977da622f21ef9093b"
     class DifficultyTuning(
         val spawn: Float,
         val speed: Float,
@@ -113,6 +113,19 @@ object GameBalance {
         val gold: Int,
         val gems: Int,
     )
+    class CharacterTuning(
+        val extraHp: Int,
+        val damageScale: Float,
+        val speedScale: Float,
+        val ramBase: Float,
+        val fireScale: Float,
+        val regenSeconds: Int,
+        val gun: Int,
+        val health: Int,
+        val ram: Int,
+        val mobility: Int,
+        val economy: Int,
+    )
     const val schemaVersion: Int = 1
     object Global {
         object Base {
@@ -210,6 +223,16 @@ object GameBalance {
             const val waveStart: Float = 0.8f
             const val waveGain: Float = 0.4f
         }
+        object Characters {
+            val BALANCED = CharacterTuning(0, 1.0f, 1.0f, 0.0f, 1.0f, 0, 10, 10, 10, 10, 10)
+            val VANGUARD = CharacterTuning(3, 0.95f, 0.92f, 0.0f, 0.95f, 20, 12, 30, 8, 10, 10)
+            val STRIKER = CharacterTuning(-1, 1.35f, 1.0f, 0.0f, 0.95f, 0, 28, 8, 8, 10, 10)
+            val RAM = CharacterTuning(-1, 0.85f, 1.1f, 0.0f, 1.5f, 0, 28, 8, 8, 18, 10)
+            private val rows = arrayOf(
+                BALANCED, VANGUARD, STRIKER, RAM,
+            )
+            operator fun get(id: Int) = rows[id]
+        }
     }
     object Tanks {
         object Frames {
@@ -289,6 +312,15 @@ object GameBalance {
             const val splashShare: Float = 0.25f
             const val armorBase: Int = 1
             const val tiersPerArmor: Int = 2
+        }
+        object Perks {
+            const val overclockRate: Float = 1.3f
+            const val heavyRoundsFire: Float = 0.85f
+            const val heavyRoundsDamage: Float = 1.3f
+            const val lastStandDamage: Float = 1.5f
+            const val quickFeetMove: Float = 1.15f
+            const val siphonShare: Float = 0.15f
+            const val magnetFactor: Float = 2.0f
         }
     }
     object Abilities {

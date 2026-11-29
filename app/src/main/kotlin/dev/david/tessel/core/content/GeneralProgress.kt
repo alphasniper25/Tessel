@@ -24,13 +24,14 @@ object GeneralProgress{
     val tracks=GeneralTrack.entries
     fun layer(rank:Int)=rank/PER_LAYER
     fun valid(rank:Int,gates:Int)=rank in 0..MAX_RANK&&gates in (layer(rank)+if(rank%PER_LAYER==0)0 else 1)..(layer(rank)+if(rank<MAX_RANK)1 else 0)
-    fun goldPrice(rank:Int):Int{
-        val n=rank.toLong().coerceIn(0,MAX_RANK.toLong())
-        return (B.Permanent.RepeatGold.base+B.Permanent.RepeatGold.linear*n+n*n/B.Permanent.RepeatGold.quadraticDivisor).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+    private fun quadraticPrice(n: Long, base: Int, linear: Int, divisor: Int, cap: Int): Int =
+        (base + linear * n + n * n / divisor).coerceAtMost(cap.toLong()).toInt()
+
+    fun goldPrice(rank: Int): Int = with(B.Permanent.RepeatGold) {
+        quadraticPrice(rank.coerceIn(0, MAX_RANK).toLong(), base, linear, quadraticDivisor, Int.MAX_VALUE)
     }
-    fun gemPrice(gates:Int):Int{
-        val n=gates.toLong().coerceIn(0,MAX_RANK.toLong()/PER_LAYER+1)
-        return (B.Permanent.LayerGems.base+B.Permanent.LayerGems.linear*n+n*n/B.Permanent.LayerGems.quadraticDivisor).coerceAtMost(PassiveExpansion.MAX_GEMS.toLong()).toInt()
+    fun gemPrice(gates: Int): Int = with(B.Permanent.LayerGems) {
+        quadraticPrice(gates.coerceIn(0, MAX_RANK / PER_LAYER + 1).toLong(), base, linear, quadraticDivisor, PassiveExpansion.MAX_GEMS)
     }
     /** Provisional basis-point account bonuses: diminishing returns, small
      * independent ceilings. Exact account prices are calculated by Ledger. */

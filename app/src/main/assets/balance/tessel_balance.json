@@ -145,6 +145,60 @@
       "lateStart": 10,
       "waveStart": 0.8,
       "waveGain": 0.4
+    },
+    "characters": {
+      "BALANCED": {
+        "extraHp": 0,
+        "damageScale": 1.0,
+        "speedScale": 1.0,
+        "ramBase": 0.0,
+        "fireScale": 1.0,
+        "regenSeconds": 0,
+        "gun": 10,
+        "health": 10,
+        "ram": 10,
+        "mobility": 10,
+        "economy": 10
+      },
+      "VANGUARD": {
+        "extraHp": 3,
+        "damageScale": 0.95,
+        "speedScale": 0.92,
+        "ramBase": 0.0,
+        "fireScale": 0.95,
+        "regenSeconds": 20,
+        "gun": 12,
+        "health": 30,
+        "ram": 8,
+        "mobility": 10,
+        "economy": 10
+      },
+      "STRIKER": {
+        "extraHp": -1,
+        "damageScale": 1.35,
+        "speedScale": 1.0,
+        "ramBase": 0.0,
+        "fireScale": 0.95,
+        "regenSeconds": 0,
+        "gun": 28,
+        "health": 8,
+        "ram": 8,
+        "mobility": 10,
+        "economy": 10
+      },
+      "RAM": {
+        "extraHp": -1,
+        "damageScale": 0.85,
+        "speedScale": 1.1,
+        "ramBase": 0.0,
+        "fireScale": 1.5,
+        "regenSeconds": 0,
+        "gun": 28,
+        "health": 8,
+        "ram": 8,
+        "mobility": 18,
+        "economy": 10
+      }
     }
   },
   "tanks": {
@@ -653,6 +707,15 @@
       "splashShare": 0.25,
       "armorBase": 1,
       "tiersPerArmor": 2
+    },
+    "perks": {
+      "overclockRate": 1.3,
+      "heavyRoundsFire": 0.85,
+      "heavyRoundsDamage": 1.3,
+      "lastStandDamage": 1.5,
+      "quickFeetMove": 1.15,
+      "siphonShare": 0.15,
+      "magnetFactor": 2.0
     }
   },
   "abilities": {

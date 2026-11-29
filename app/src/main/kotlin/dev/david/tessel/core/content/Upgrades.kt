@@ -12,15 +12,15 @@ data class StatEffect(val stat: UpgradeStat, val amount: Float)
 class UpgradeDef(
     val name: String,
     val blurb: String,
-    val basePrice: Int,
-    val maxLevel: Int,
-    /** What one level adds: a share of the base value, or a whole count for counted upgrades. */
-    val step: Float,
+    tuning: B.UpgradeTuning,
     val family: CardFamily = CardFamily.GUN,
-    val secondaryStep: Float = 0f,
     val stat: UpgradeStat,
     val secondaryStat: UpgradeStat? = null,
 ) {
+    val basePrice = tuning.basePrice
+    val maxLevel = tuning.maxLevel
+    val step = tuning.step
+    val secondaryStep = tuning.secondaryStep
     val effects = if (secondaryStat == null) listOf(StatEffect(stat, step)) else listOf(StatEffect(stat, step), StatEffect(secondaryStat, secondaryStep))
 }
 
@@ -59,37 +59,37 @@ object Upgrades {
     const val CANNON_PAYLOAD=30
 
     private val defs = arrayOf(
-        UpgradeDef("Damage", "+15% base weapon damage: bullets, drones or ram impact", basePrice = B.Shop.Upgrades.DAMAGE.basePrice, maxLevel = B.Shop.Upgrades.DAMAGE.maxLevel, step = B.Shop.Upgrades.DAMAGE.step, stat = UpgradeStat.DAMAGE, secondaryStep = B.Shop.Upgrades.DAMAGE.secondaryStep),
-        UpgradeDef("Fire Rate", "+10% shot or drone replacement rate", basePrice = B.Shop.Upgrades.FIRE_RATE.basePrice, maxLevel = B.Shop.Upgrades.FIRE_RATE.maxLevel, step = B.Shop.Upgrades.FIRE_RATE.step, stat = UpgradeStat.FIRE_RATE, secondaryStep = B.Shop.Upgrades.FIRE_RATE.secondaryStep),
-        UpgradeDef("Multishot", "One more bullet per shot", basePrice = B.Shop.Upgrades.MULTISHOT.basePrice, maxLevel = B.Shop.Upgrades.MULTISHOT.maxLevel, step = B.Shop.Upgrades.MULTISHOT.step, stat = UpgradeStat.VOLLEY, secondaryStep = B.Shop.Upgrades.MULTISHOT.secondaryStep),
-        UpgradeDef("Velocity", "+10% bullet speed", basePrice = B.Shop.Upgrades.VELOCITY.basePrice, maxLevel = B.Shop.Upgrades.VELOCITY.maxLevel, step = B.Shop.Upgrades.VELOCITY.step, stat = UpgradeStat.VELOCITY, secondaryStep = B.Shop.Upgrades.VELOCITY.secondaryStep),
-        UpgradeDef("Pierce", "Bullets go through one more enemy", basePrice = B.Shop.Upgrades.PIERCE.basePrice, maxLevel = B.Shop.Upgrades.PIERCE.maxLevel, step = B.Shop.Upgrades.PIERCE.step, stat = UpgradeStat.PIERCE, secondaryStep = B.Shop.Upgrades.PIERCE.secondaryStep),
-        UpgradeDef("Range", "+12% bullet range; drones gain half as much command range", basePrice = B.Shop.Upgrades.RANGE.basePrice, maxLevel = B.Shop.Upgrades.RANGE.maxLevel, step = B.Shop.Upgrades.RANGE.step, stat = UpgradeStat.RANGE, secondaryStep = B.Shop.Upgrades.RANGE.secondaryStep),
-        UpgradeDef("Speed", "+6% move speed", basePrice = B.Shop.Upgrades.SPEED.basePrice, maxLevel = B.Shop.Upgrades.SPEED.maxLevel, step = B.Shop.Upgrades.SPEED.step, family = CardFamily.MOBILITY, stat = UpgradeStat.SPEED, secondaryStep = B.Shop.Upgrades.SPEED.secondaryStep),
-        UpgradeDef("Max Health", "One more health pip, filled", basePrice = B.Shop.Upgrades.MAX_HEALTH.basePrice, maxLevel = B.Shop.Upgrades.MAX_HEALTH.maxLevel, step = B.Shop.Upgrades.MAX_HEALTH.step, family = CardFamily.HEALTH, stat = UpgradeStat.MAX_HP, secondaryStep = B.Shop.Upgrades.MAX_HEALTH.secondaryStep),
-        UpgradeDef("Wealth", "+15% coin value", basePrice = B.Shop.Upgrades.WEALTH.basePrice, maxLevel = B.Shop.Upgrades.WEALTH.maxLevel, step = B.Shop.Upgrades.WEALTH.step, family = CardFamily.ECONOMY, stat = UpgradeStat.WEALTH, secondaryStep = B.Shop.Upgrades.WEALTH.secondaryStep),
-        UpgradeDef("Magnet", "+25% coin pickup reach", basePrice = B.Shop.Upgrades.MAGNET.basePrice, maxLevel = B.Shop.Upgrades.MAGNET.maxLevel, step = B.Shop.Upgrades.MAGNET.step, family = CardFamily.ECONOMY, stat = UpgradeStat.MAGNET, secondaryStep = B.Shop.Upgrades.MAGNET.secondaryStep),
-        UpgradeDef("Caliber", "+15% bullet size", basePrice = B.Shop.Upgrades.CALIBER.basePrice, maxLevel = B.Shop.Upgrades.CALIBER.maxLevel, step = B.Shop.Upgrades.CALIBER.step, stat = UpgradeStat.CALIBER, secondaryStep = B.Shop.Upgrades.CALIBER.secondaryStep),
-        UpgradeDef("Ram Damage", "+1 retaliation damage; melee also gains 7.5% base impact per level", basePrice = B.Shop.Upgrades.RAM_DAMAGE.basePrice, maxLevel = B.Shop.Upgrades.RAM_DAMAGE.maxLevel, step = B.Shop.Upgrades.RAM_DAMAGE.step, family = CardFamily.RAM, stat = UpgradeStat.RAM, secondaryStep = B.Shop.Upgrades.RAM_DAMAGE.secondaryStep),
-        UpgradeDef("Heal Power", "Shop healing restores one more pip", basePrice = B.Shop.Upgrades.HEAL_POWER.basePrice, maxLevel = B.Shop.Upgrades.HEAL_POWER.maxLevel, step = B.Shop.Upgrades.HEAL_POWER.step, family = CardFamily.HEALTH, stat = UpgradeStat.HEAL, secondaryStep = B.Shop.Upgrades.HEAL_POWER.secondaryStep),
-        UpgradeDef("Field Medic", "Shop healing restores two extra pips", basePrice = B.Shop.Upgrades.FIELD_MEDIC.basePrice, maxLevel = B.Shop.Upgrades.FIELD_MEDIC.maxLevel, step = B.Shop.Upgrades.FIELD_MEDIC.step, family = CardFamily.HEALTH, stat = UpgradeStat.HEAL, secondaryStep = B.Shop.Upgrades.FIELD_MEDIC.secondaryStep),
-        UpgradeDef("Afterburner", "+18% movement speed", basePrice = B.Shop.Upgrades.AFTERBURNER.basePrice, maxLevel = B.Shop.Upgrades.AFTERBURNER.maxLevel, step = B.Shop.Upgrades.AFTERBURNER.step, family = CardFamily.MOBILITY, stat = UpgradeStat.SPEED_BONUS, secondaryStep = B.Shop.Upgrades.AFTERBURNER.secondaryStep),
-        UpgradeDef("Titan Plating", "+4 max HP, filled; +3 retaliation damage", basePrice = B.Shop.Upgrades.TITAN_PLATING.basePrice, maxLevel = B.Shop.Upgrades.TITAN_PLATING.maxLevel, step = B.Shop.Upgrades.TITAN_PLATING.step, family = CardFamily.RAM, secondaryStep = B.Shop.Upgrades.TITAN_PLATING.secondaryStep, stat = UpgradeStat.MAX_HP, secondaryStat = UpgradeStat.RAM),
-        UpgradeDef("Core Breaker", "+80% bullet or drone impact damage", basePrice = B.Shop.Upgrades.CORE_BREAKER.basePrice, maxLevel = B.Shop.Upgrades.CORE_BREAKER.maxLevel, step = B.Shop.Upgrades.CORE_BREAKER.step, family = CardFamily.GUN, stat = UpgradeStat.DAMAGE_BONUS, secondaryStep = B.Shop.Upgrades.CORE_BREAKER.secondaryStep),
-        UpgradeDef("Regeneration", "Recover health during combat; each level shortens the interval", basePrice = B.Shop.Upgrades.REGEN.basePrice, maxLevel = B.Shop.Upgrades.REGEN.maxLevel, step = B.Shop.Upgrades.REGEN.step, family=CardFamily.HEALTH, stat=UpgradeStat.REGEN, secondaryStep = B.Shop.Upgrades.REGEN.secondaryStep),
-        UpgradeDef("Shield Recharge", "12% faster impact shield recovery", basePrice = B.Shop.Upgrades.SHIELD_RECHARGE.basePrice, maxLevel = B.Shop.Upgrades.SHIELD_RECHARGE.maxLevel, step = B.Shop.Upgrades.SHIELD_RECHARGE.step, family=CardFamily.RAM, stat=UpgradeStat.SHIELD_RECHARGE, secondaryStep = B.Shop.Upgrades.SHIELD_RECHARGE.secondaryStep),
-        UpgradeDef("Drone Power", "+10% drone impact damage", basePrice = B.Shop.Upgrades.DRONE_POWER.basePrice, maxLevel = B.Shop.Upgrades.DRONE_POWER.maxLevel, step = B.Shop.Upgrades.DRONE_POWER.step, stat=UpgradeStat.DRONE_POWER, secondaryStep = B.Shop.Upgrades.DRONE_POWER.secondaryStep),
-        UpgradeDef("Reserve Power", "+3% base damage / Rammer impact", basePrice = B.Shop.Upgrades.RESERVE_POWER.basePrice, maxLevel = B.Shop.Upgrades.RESERVE_POWER.maxLevel, step = B.Shop.Upgrades.RESERVE_POWER.step, stat=UpgradeStat.DAMAGE, secondaryStep = B.Shop.Upgrades.RESERVE_POWER.secondaryStep),
-        UpgradeDef("Reserve Hull", "+1 filled health pip", basePrice = B.Shop.Upgrades.RESERVE_HULL.basePrice, maxLevel = B.Shop.Upgrades.RESERVE_HULL.maxLevel, step = B.Shop.Upgrades.RESERVE_HULL.step, family=CardFamily.HEALTH, stat=UpgradeStat.MAX_HP, secondaryStep = B.Shop.Upgrades.RESERVE_HULL.secondaryStep),
-        UpgradeDef("Reserve Drive", "+1.5% movement speed", basePrice = B.Shop.Upgrades.RESERVE_DRIVE.basePrice, maxLevel = B.Shop.Upgrades.RESERVE_DRIVE.maxLevel, step = B.Shop.Upgrades.RESERVE_DRIVE.step, family=CardFamily.MOBILITY, stat=UpgradeStat.SPEED, secondaryStep = B.Shop.Upgrades.RESERVE_DRIVE.secondaryStep),
-        UpgradeDef("Scavenger", "+30% pickup radius; +10% coin value", basePrice = B.Shop.Upgrades.SCAVENGER.basePrice, maxLevel = B.Shop.Upgrades.SCAVENGER.maxLevel, step = B.Shop.Upgrades.SCAVENGER.step, family=CardFamily.ECONOMY, stat=UpgradeStat.MAGNET,secondaryStat=UpgradeStat.WEALTH,secondaryStep = B.Shop.Upgrades.SCAVENGER.secondaryStep),
-        UpgradeDef("Phase Capacitor", "+12% firing / drone refill rate; +10% projectile range (half for drones)", basePrice = B.Shop.Upgrades.PHASE_CAPACITOR.basePrice,maxLevel = B.Shop.Upgrades.PHASE_CAPACITOR.maxLevel,step = B.Shop.Upgrades.PHASE_CAPACITOR.step,stat=UpgradeStat.FIRE_RATE,secondaryStat=UpgradeStat.RANGE,secondaryStep = B.Shop.Upgrades.PHASE_CAPACITOR.secondaryStep),
-        UpgradeDef("Guardian Kit", "+2 filled HP; +1 HP per shop heal",basePrice = B.Shop.Upgrades.GUARDIAN_KIT.basePrice,maxLevel = B.Shop.Upgrades.GUARDIAN_KIT.maxLevel,step = B.Shop.Upgrades.GUARDIAN_KIT.step,family=CardFamily.HEALTH,stat=UpgradeStat.MAX_HP,secondaryStat=UpgradeStat.HEAL,secondaryStep = B.Shop.Upgrades.GUARDIAN_KIT.secondaryStep),
-        UpgradeDef("Drone Relay", "+25% drone impact damage",basePrice = B.Shop.Upgrades.DRONE_RELAY.basePrice,maxLevel = B.Shop.Upgrades.DRONE_RELAY.maxLevel,step = B.Shop.Upgrades.DRONE_RELAY.step,stat=UpgradeStat.DRONE_POWER, secondaryStep = B.Shop.Upgrades.DRONE_RELAY.secondaryStep),
-        UpgradeDef("Critical Chance","+3 percentage points critical hit chance",basePrice = B.Shop.Upgrades.CRITICAL_CHANCE.basePrice,maxLevel = B.Shop.Upgrades.CRITICAL_CHANCE.maxLevel,step = B.Shop.Upgrades.CRITICAL_CHANCE.step,stat=UpgradeStat.CRIT_CHANCE, secondaryStep = B.Shop.Upgrades.CRITICAL_CHANCE.secondaryStep),
-        UpgradeDef("Critical Damage","+0.15x critical hit multiplier",basePrice = B.Shop.Upgrades.CRITICAL_DAMAGE.basePrice,maxLevel = B.Shop.Upgrades.CRITICAL_DAMAGE.maxLevel,step = B.Shop.Upgrades.CRITICAL_DAMAGE.step,stat=UpgradeStat.CRIT_POWER, secondaryStep = B.Shop.Upgrades.CRITICAL_DAMAGE.secondaryStep),
-        UpgradeDef("Cannon Cycle","+8% cannon firing rate",basePrice = B.Shop.Upgrades.CANNON_CYCLE.basePrice,maxLevel = B.Shop.Upgrades.CANNON_CYCLE.maxLevel,step = B.Shop.Upgrades.CANNON_CYCLE.step,stat=UpgradeStat.FIRE_RATE, secondaryStep = B.Shop.Upgrades.CANNON_CYCLE.secondaryStep),
-        UpgradeDef("Heavy Payload","+8% base cannon damage; +10% projectile size",basePrice = B.Shop.Upgrades.CANNON_PAYLOAD.basePrice,maxLevel = B.Shop.Upgrades.CANNON_PAYLOAD.maxLevel,step = B.Shop.Upgrades.CANNON_PAYLOAD.step,stat=UpgradeStat.DAMAGE,secondaryStat=UpgradeStat.CALIBER,secondaryStep = B.Shop.Upgrades.CANNON_PAYLOAD.secondaryStep),
+        UpgradeDef("Damage", "+15% base weapon damage: bullets, drones or ram impact", B.Shop.Upgrades.DAMAGE, stat = UpgradeStat.DAMAGE),
+        UpgradeDef("Fire Rate", "+10% shot or drone replacement rate", B.Shop.Upgrades.FIRE_RATE, stat = UpgradeStat.FIRE_RATE),
+        UpgradeDef("Multishot", "One more bullet per shot", B.Shop.Upgrades.MULTISHOT, stat = UpgradeStat.VOLLEY),
+        UpgradeDef("Velocity", "+10% bullet speed", B.Shop.Upgrades.VELOCITY, stat = UpgradeStat.VELOCITY),
+        UpgradeDef("Pierce", "Bullets go through one more enemy", B.Shop.Upgrades.PIERCE, stat = UpgradeStat.PIERCE),
+        UpgradeDef("Range", "+12% bullet range; drones gain half as much command range", B.Shop.Upgrades.RANGE, stat = UpgradeStat.RANGE),
+        UpgradeDef("Speed", "+6% move speed", B.Shop.Upgrades.SPEED, family = CardFamily.MOBILITY, stat = UpgradeStat.SPEED),
+        UpgradeDef("Max Health", "One more health pip, filled", B.Shop.Upgrades.MAX_HEALTH, family = CardFamily.HEALTH, stat = UpgradeStat.MAX_HP),
+        UpgradeDef("Wealth", "+15% coin value", B.Shop.Upgrades.WEALTH, family = CardFamily.ECONOMY, stat = UpgradeStat.WEALTH),
+        UpgradeDef("Magnet", "+25% coin pickup reach", B.Shop.Upgrades.MAGNET, family = CardFamily.ECONOMY, stat = UpgradeStat.MAGNET),
+        UpgradeDef("Caliber", "+15% bullet size", B.Shop.Upgrades.CALIBER, stat = UpgradeStat.CALIBER),
+        UpgradeDef("Ram Damage", "+1 retaliation damage; melee also gains 7.5% base impact per level", B.Shop.Upgrades.RAM_DAMAGE, family = CardFamily.RAM, stat = UpgradeStat.RAM),
+        UpgradeDef("Heal Power", "Shop healing restores one more pip", B.Shop.Upgrades.HEAL_POWER, family = CardFamily.HEALTH, stat = UpgradeStat.HEAL),
+        UpgradeDef("Field Medic", "Shop healing restores two extra pips", B.Shop.Upgrades.FIELD_MEDIC, family = CardFamily.HEALTH, stat = UpgradeStat.HEAL),
+        UpgradeDef("Afterburner", "+18% movement speed", B.Shop.Upgrades.AFTERBURNER, family = CardFamily.MOBILITY, stat = UpgradeStat.SPEED_BONUS),
+        UpgradeDef("Titan Plating", "+4 max HP, filled; +3 retaliation damage", B.Shop.Upgrades.TITAN_PLATING, family = CardFamily.RAM, stat = UpgradeStat.MAX_HP, secondaryStat = UpgradeStat.RAM),
+        UpgradeDef("Core Breaker", "+80% bullet or drone impact damage", B.Shop.Upgrades.CORE_BREAKER, family = CardFamily.GUN, stat = UpgradeStat.DAMAGE_BONUS),
+        UpgradeDef("Regeneration", "Recover health during combat; each level shortens the interval", B.Shop.Upgrades.REGEN, family=CardFamily.HEALTH, stat=UpgradeStat.REGEN),
+        UpgradeDef("Shield Recharge", "12% faster impact shield recovery", B.Shop.Upgrades.SHIELD_RECHARGE, family=CardFamily.RAM, stat=UpgradeStat.SHIELD_RECHARGE),
+        UpgradeDef("Drone Power", "+10% drone impact damage", B.Shop.Upgrades.DRONE_POWER, stat=UpgradeStat.DRONE_POWER),
+        UpgradeDef("Reserve Power", "+3% base damage / Rammer impact", B.Shop.Upgrades.RESERVE_POWER, stat=UpgradeStat.DAMAGE),
+        UpgradeDef("Reserve Hull", "+1 filled health pip", B.Shop.Upgrades.RESERVE_HULL, family=CardFamily.HEALTH, stat=UpgradeStat.MAX_HP),
+        UpgradeDef("Reserve Drive", "+1.5% movement speed", B.Shop.Upgrades.RESERVE_DRIVE, family=CardFamily.MOBILITY, stat=UpgradeStat.SPEED),
+        UpgradeDef("Scavenger", "+30% pickup radius; +10% coin value", B.Shop.Upgrades.SCAVENGER, family=CardFamily.ECONOMY, stat=UpgradeStat.MAGNET,secondaryStat=UpgradeStat.WEALTH),
+        UpgradeDef("Phase Capacitor", "+12% firing / drone refill rate; +10% projectile range (half for drones)", B.Shop.Upgrades.PHASE_CAPACITOR,stat=UpgradeStat.FIRE_RATE,secondaryStat=UpgradeStat.RANGE),
+        UpgradeDef("Guardian Kit", "+2 filled HP; +1 HP per shop heal", B.Shop.Upgrades.GUARDIAN_KIT,family=CardFamily.HEALTH,stat=UpgradeStat.MAX_HP,secondaryStat=UpgradeStat.HEAL),
+        UpgradeDef("Drone Relay", "+25% drone impact damage", B.Shop.Upgrades.DRONE_RELAY,stat=UpgradeStat.DRONE_POWER),
+        UpgradeDef("Critical Chance","+3 percentage points critical hit chance", B.Shop.Upgrades.CRITICAL_CHANCE,stat=UpgradeStat.CRIT_CHANCE),
+        UpgradeDef("Critical Damage","+0.15x critical hit multiplier", B.Shop.Upgrades.CRITICAL_DAMAGE,stat=UpgradeStat.CRIT_POWER),
+        UpgradeDef("Cannon Cycle","+8% cannon firing rate", B.Shop.Upgrades.CANNON_CYCLE,stat=UpgradeStat.FIRE_RATE),
+        UpgradeDef("Heavy Payload","+8% base cannon damage; +10% projectile size", B.Shop.Upgrades.CANNON_PAYLOAD,stat=UpgradeStat.DAMAGE,secondaryStat=UpgradeStat.CALIBER),
     )
 
     val count get() = defs.size
