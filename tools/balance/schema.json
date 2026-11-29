@@ -17,10 +17,18 @@
               "type": "boolean",
               "const": false,
               "description": "Four-hour cosmetic rotation is reserved. No runtime consumer."
+            },
+            "intervalHours": {
+              "type": "integer",
+              "minimum": 4,
+              "maximum": 4,
+              "const": 4,
+              "description": "Four-hour cadence reserved for future implementation; currently inactive."
             }
           },
           "required": [
-            "active"
+            "active",
+            "intervalHours"
           ],
           "additionalProperties": false
         },
@@ -704,6 +712,99 @@
             "RAM"
           ],
           "x-source": "BuildCatalog.kt"
+        },
+        "score": {
+          "type": "object",
+          "properties": {
+            "perSecond": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000,
+              "description": "Scoring.PER_SECOND — per second."
+            },
+            "perStage": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000,
+              "description": "Scoring.PER_STAGE — per stage."
+            },
+            "perUpgrade": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000,
+              "description": "Scoring.PER_UPGRADE — per upgrade."
+            },
+            "perBoss": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000,
+              "description": "Scoring.PER_BOSS — per boss."
+            },
+            "perRevive": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000,
+              "description": "Scoring.PER_REVIVE — per revive."
+            },
+            "perCost": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 10000,
+              "description": "Scoring.PER_COST — per cost."
+            }
+          },
+          "required": [
+            "perSecond",
+            "perStage",
+            "perUpgrade",
+            "perBoss",
+            "perRevive",
+            "perCost"
+          ],
+          "additionalProperties": false
+        },
+        "evolution": {
+          "type": "object",
+          "properties": {
+            "tierOne": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "description": "First evolution stage."
+            },
+            "tierTwo": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "description": "Second evolution stage."
+            },
+            "tierThree": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "description": "Third evolution stage."
+            },
+            "tierFour": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "description": "Fourth evolution stage."
+            },
+            "secretStage": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "description": "Secret branch stage for Basic."
+            }
+          },
+          "required": [
+            "tierOne",
+            "tierTwo",
+            "tierThree",
+            "tierFour",
+            "secretStage"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
@@ -713,7 +814,9 @@
         "campaign",
         "difficulties",
         "spawnCurve",
-        "characters"
+        "characters",
+        "score",
+        "evolution"
       ],
       "additionalProperties": false
     },
@@ -3580,6 +3683,170 @@
             "sower"
           ],
           "additionalProperties": false
+        },
+        "coreHazards": {
+          "type": "object",
+          "properties": {
+            "initialBeamDelay": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 60,
+              "description": "Initial delay before beam, in seconds."
+            },
+            "shieldHullShare": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "Shield capacity as a share of boss hull."
+            },
+            "shieldQuietSeconds": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "description": "Quiet time before shield regeneration."
+            },
+            "shieldRefillSeconds": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "description": "Time to regenerate an empty shield."
+            },
+            "reinforcementHullShare": {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 0.99,
+              "description": "Remaining hull fraction that triggers the reinforcement wave."
+            },
+            "hiddenSeconds": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 60,
+              "description": "Time hidden during the reinforcement wave."
+            },
+            "beamInterval": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "description": "Seconds until the next beam opportunity."
+            },
+            "beamLead": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1000,
+              "description": "Beam starts this far short of the target."
+            },
+            "beamSeconds": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 60,
+              "description": "Beam attack duration."
+            },
+            "beamSpeed": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 1000,
+              "description": "Beam tracking speed in arena units per second."
+            },
+            "trailStep": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 90,
+              "description": "Ticks between beam trail points."
+            },
+            "trailLife": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 60,
+              "description": "Lifetime of a beam trail point in seconds."
+            },
+            "easyHit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "description": "Beam damage on Easy."
+            },
+            "otherHit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "description": "Beam damage on other difficulties."
+            }
+          },
+          "required": [
+            "initialBeamDelay",
+            "shieldHullShare",
+            "shieldQuietSeconds",
+            "shieldRefillSeconds",
+            "reinforcementHullShare",
+            "hiddenSeconds",
+            "beamInterval",
+            "beamLead",
+            "beamSeconds",
+            "beamSpeed",
+            "trailStep",
+            "trailLife",
+            "easyHit",
+            "otherHit"
+          ],
+          "additionalProperties": false
+        },
+        "strikeDamage": {
+          "type": "object",
+          "properties": {
+            "easy": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "description": "Grid strike HP loss on Easy."
+            },
+            "normalAndHard": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "description": "Grid strike HP loss on Normal and Hard."
+            },
+            "impossible": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "description": "Grid strike HP loss on Impossible."
+            }
+          },
+          "required": [
+            "easy",
+            "normalAndHard",
+            "impossible"
+          ],
+          "additionalProperties": false
+        },
+        "status": {
+          "type": "object",
+          "properties": {
+            "burnSeconds": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 60,
+              "description": "Burn damage-over-time duration."
+            },
+            "poisonSeconds": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 60,
+              "description": "Poison damage-over-time duration."
+            },
+            "freezeSeconds": {
+              "type": "number",
+              "minimum": 0.02,
+              "maximum": 10,
+              "description": "Freeze stun duration in seconds."
+            }
+          },
+          "required": [
+            "burnSeconds",
+            "poisonSeconds",
+            "freezeSeconds"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
@@ -3587,7 +3854,10 @@
         "core",
         "elites",
         "phases",
-        "bossPatterns"
+        "bossPatterns",
+        "coreHazards",
+        "strikeDamage",
+        "status"
       ],
       "additionalProperties": false
     },

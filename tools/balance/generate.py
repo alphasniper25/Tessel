@@ -128,6 +128,12 @@ def check_relationships(data, schema):
     for key, row in data["global"]["difficulties"].items():
         require(base["playerHp"] + row["bonusHp"] > 0, f"global.difficulties.{key}.bonusHp", "starting health must be positive")
 
+    characters = data["global"]["characters"].values()
+    require(base["playerHp"] + min(d["bonusHp"] for d in data["global"]["difficulties"].values()) + min(c["extraHp"] for c in characters) > 0,
+            "global.characters", "a difficulty and character combination would start dead")
+    stages = list(data["global"]["evolution"][name] for name in ("tierOne", "tierTwo", "tierThree", "tierFour", "secretStage"))
+    require(all(stage % 5 == 0 for stage in stages) and sorted(set(stages)) == stages,
+            "global.evolution", "evolution gates must be increasing boss stages")
     shop, economy = data["shop"], data["economy"]
     tiers = shop["rarities"]
     require(sum(r["weight"] for r in tiers.values()) == 100, "shop.rarities", "weights must sum to 100")

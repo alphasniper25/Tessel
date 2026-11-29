@@ -1,5 +1,7 @@
 package dev.david.tessel.core.content
 
+import dev.david.tessel.core.balance.GameBalance as B
+
 /** Read-only classification for the codex; no progression or serialized IDs change. */
 enum class BuildFilter(val label:String) {
     ALL("All"), TWIN("Twin"), RAPID("Rapid"), CANNON("Cannon"), SNIPER("Sniper"),
@@ -19,7 +21,7 @@ enum class BuildFilter(val label:String) {
 object CodexCatalog {
     fun legacy(id:Int)=id==Upgrades.MULTISHOT || id==Upgrades.VELOCITY
     fun firstStage(id:Int)=Upgrades.firstStage(id)
-    fun unlockStage(frame:TankEvolution)=if(frame.secret)40 else when(frame.tier){0->1;1->5;2->15;3->25;else->35}
+    fun unlockStage(frame:TankEvolution)=if(frame.secret)B.Global.Evolution.secretStage else when(frame.tier){0->1;1->B.Global.Evolution.tierOne;2->B.Global.Evolution.tierTwo;3->B.Global.Evolution.tierThree;else->B.Global.Evolution.tierFour}
     fun compatible(id:Int,filter:BuildFilter)=!legacy(id) && TankEvolution.entries.any { filter.matches(it) && Upgrades.offered(id,it) }
     fun role(frame:TankEvolution)=when {
         frame.laser -> "Railgun · extreme range"

@@ -18,7 +18,7 @@ data class ArsenalFrameStats(val primary:List<ArsenalStat>,val secondary:List<Ar
             }
             val main=mutableListOf(ArsenalStat("Base HP",p.maxHp[0].toString()),ArsenalStat("Movement","${f(p.moveSpeed(0))} u/s"))
             val extra=mutableListOf(
-                ArsenalStat("Unlock",if(frame.tier==0)"Starting frame" else if(frame.secret)"Clear stage 40 as Basic" else "Clear stage ${CodexCatalog.unlockStage(frame)}"),
+                ArsenalStat("Unlock",if(frame.tier==0)"Starting frame" else if(frame.secret)"Clear stage ${TankEvolution.SECRET_STAGE} as Basic" else "Clear stage ${CodexCatalog.unlockStage(frame)}"),
                 ArsenalStat("Hull bonus","+${frame.hullBonus} HP")
             )
             if(frame.parent>=0)extra.add(1,ArsenalStat("Evolves from",TankEvolution.fromId(frame.parent).label))

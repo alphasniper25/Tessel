@@ -62,8 +62,8 @@ object CoreRules {
 
     /** Health a strike takes, by difficulty. */
     fun strikeDamage(d: Difficulty) = when (d) {
-        Difficulty.EASY -> 1
-        Difficulty.NORMAL, Difficulty.HARD -> 2
-        Difficulty.IMPOSSIBLE -> 3
+        Difficulty.EASY -> B.Enemies.StrikeDamage.easy
+        Difficulty.NORMAL, Difficulty.HARD -> B.Enemies.StrikeDamage.normalAndHard
+        Difficulty.IMPOSSIBLE -> B.Enemies.StrikeDamage.impossible
     }
 }

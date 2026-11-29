@@ -2,7 +2,7 @@
 package dev.david.tessel.core.balance
 
 object GameBalance {
-    const val CHECKSUM = "488cef0cf1194a9ee68ae95e127f908798a664bd7fbafc977da622f21ef9093b"
+    const val CHECKSUM = "2257cbce73da6c8bd6081a08944b8133729196ca7a501a6ac31d431d589f975b"
     class DifficultyTuning(
         val spawn: Float,
         val speed: Float,
@@ -232,6 +232,21 @@ object GameBalance {
                 BALANCED, VANGUARD, STRIKER, RAM,
             )
             operator fun get(id: Int) = rows[id]
+        }
+        object Score {
+            const val perSecond: Int = 2
+            const val perStage: Int = 120
+            const val perUpgrade: Int = 40
+            const val perBoss: Int = 800
+            const val perRevive: Int = 150
+            const val perCost: Float = 3.0f
+        }
+        object Evolution {
+            const val tierOne: Int = 5
+            const val tierTwo: Int = 15
+            const val tierThree: Int = 25
+            const val tierFour: Int = 35
+            const val secretStage: Int = 40
         }
     }
     object Tanks {
@@ -781,6 +796,32 @@ object GameBalance {
                 const val fanSeconds: Float = 1.6f
                 const val fanSpeed: Float = 190.0f
             }
+        }
+        object CoreHazards {
+            const val initialBeamDelay: Int = 4
+            const val shieldHullShare: Float = 0.1f
+            const val shieldQuietSeconds: Int = 5
+            const val shieldRefillSeconds: Int = 12
+            const val reinforcementHullShare: Float = 0.5f
+            const val hiddenSeconds: Int = 3
+            const val beamInterval: Int = 12
+            const val beamLead: Float = 170.0f
+            const val beamSeconds: Int = 3
+            const val beamSpeed: Float = 210.0f
+            const val trailStep: Int = 8
+            const val trailLife: Int = 2
+            const val easyHit: Int = 3
+            const val otherHit: Int = 5
+        }
+        object StrikeDamage {
+            const val easy: Int = 1
+            const val normalAndHard: Int = 2
+            const val impossible: Int = 3
+        }
+        object Status {
+            const val burnSeconds: Int = 2
+            const val poisonSeconds: Int = 3
+            const val freezeSeconds: Float = 0.45f
         }
     }
     object Economy {

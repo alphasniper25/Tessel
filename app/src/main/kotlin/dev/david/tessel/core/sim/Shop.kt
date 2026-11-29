@@ -74,8 +74,8 @@ class Shop {
     private fun offerEvolution(w: World,p: Int): Boolean {
         val out=evolutions[p]; out.fill(-1)
         val frame=w.players.evolution[p]
-        if(frame==TankEvolution.BASIC && w.stage!=5 && w.stage!=15 && w.stage!=25 && w.stage!=40) return false
-        if(frame!=TankEvolution.BASIC && w.stage!=15 && w.stage!=25 && w.stage!=35) return false
+        if(frame==TankEvolution.BASIC && w.stage!=B.Global.Evolution.tierOne && w.stage!=B.Global.Evolution.tierTwo && w.stage!=B.Global.Evolution.tierThree && w.stage!=B.Global.Evolution.secretStage) return false
+        if(frame!=TankEvolution.BASIC && w.stage!=B.Global.Evolution.tierTwo && w.stage!=B.Global.Evolution.tierThree && w.stage!=B.Global.Evolution.tierFour) return false
         if(w.devBoss>=0 || w.stage%Bestiary.BOSS_EVERY!=0 || frame.tier>=TankEvolution.targetTier(w.stage) || w.players.lastEvolutionStage[p]==w.stage) return false
         val options=TankEvolution.options(frame,w.stage)
         for(i in options.indices) out[i]=TankEvolution.REWARD_BASE+options[i].ordinal
@@ -309,7 +309,7 @@ class Shop {
             if(offerEvolution(w,p)) offers[p].fill(-1)
             // One-time migration: an alpha.10 shop with no remaining cards can
             // immediately offer new reserves instead of requiring a paid refresh.
-            if(cp.loadedUpgradeCount <= Upgrades.RESERVE_POWER && w.stage >= 15 &&
+            if(cp.loadedUpgradeCount <= Upgrades.RESERVE_POWER && Upgrades.availableAt(Upgrades.RESERVE_POWER, w.stage) &&
                 (0 until SHOP_SLOTS).all { maxed(w,p,it) }) restock(w,p)
             // Old saved offers may contain retired cards.
             for(slot in 0 until SHOP_SLOTS) if(item(p,slot)>=0 && (!Upgrades.availableAt(item(p,slot),w.stage) || !Upgrades.offered(item(p,slot),w.players.evolution[p]) || !CardMission.eligible(item(p,slot),w.players.missionMask[p],rarity(p,slot)))) {

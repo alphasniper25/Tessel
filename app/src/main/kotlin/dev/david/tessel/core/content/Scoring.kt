@@ -1,5 +1,7 @@
 package dev.david.tessel.core.content
 
+import dev.david.tessel.core.balance.GameBalance as B
+
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -10,14 +12,14 @@ import kotlin.math.roundToInt
  * a long one on Easy. Every figure lives here.
  */
 object Scoring {
-    const val PER_SECOND = 2
-    const val PER_STAGE = 120
-    const val PER_UPGRADE = 40
-    const val PER_BOSS = 800
-    const val PER_REVIVE = 150
+    const val PER_SECOND = B.Global.Score.perSecond
+    const val PER_STAGE = B.Global.Score.perStage
+    const val PER_UPGRADE = B.Global.Score.perUpgrade
+    const val PER_BOSS = B.Global.Score.perBoss
+    const val PER_REVIVE = B.Global.Score.perRevive
 
     /** Points a kill is worth for each point of spawn cost. The pieces of a split cost nothing and still give one. */
-    const val PER_COST = 3f
+    const val PER_COST = B.Global.Score.perCost
 
     /** What one kill of [type] is worth. A boss gives nothing here; beating it is [PER_BOSS]. */
     fun kill(type: Int): Int {

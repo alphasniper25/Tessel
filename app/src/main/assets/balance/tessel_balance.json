@@ -2,7 +2,8 @@
   "schemaVersion": 1,
   "reserved": {
     "cosmeticRotation": {
-      "active": false
+      "active": false,
+      "intervalHours": 4
     },
     "repeatableAchievements": {
       "active": false
@@ -199,6 +200,21 @@
         "mobility": 18,
         "economy": 10
       }
+    },
+    "score": {
+      "perSecond": 2,
+      "perStage": 120,
+      "perUpgrade": 40,
+      "perBoss": 800,
+      "perRevive": 150,
+      "perCost": 3.0
+    },
+    "evolution": {
+      "tierOne": 5,
+      "tierTwo": 15,
+      "tierThree": 25,
+      "tierFour": 35,
+      "secretStage": 40
     }
   },
   "tanks": {
@@ -2522,6 +2538,32 @@
         "fanSeconds": 1.6,
         "fanSpeed": 190.0
       }
+    },
+    "coreHazards": {
+      "initialBeamDelay": 4,
+      "shieldHullShare": 0.1,
+      "shieldQuietSeconds": 5,
+      "shieldRefillSeconds": 12,
+      "reinforcementHullShare": 0.5,
+      "hiddenSeconds": 3,
+      "beamInterval": 12,
+      "beamLead": 170.0,
+      "beamSeconds": 3,
+      "beamSpeed": 210.0,
+      "trailStep": 8,
+      "trailLife": 2,
+      "easyHit": 3,
+      "otherHit": 5
+    },
+    "strikeDamage": {
+      "easy": 1,
+      "normalAndHard": 2,
+      "impossible": 3
+    },
+    "status": {
+      "burnSeconds": 2,
+      "poisonSeconds": 3,
+      "freezeSeconds": 0.45
     }
   },
   "economy": {

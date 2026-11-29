@@ -74,14 +74,14 @@ enum class TankEvolution(
         const val REWARD_BASE = 32
         const val REWARD_SLOTS = 5
         const val STAY_BASIC = 31
-        const val SECRET_STAGE = 40
+        const val SECRET_STAGE = B.Global.Evolution.secretStage
         private val children = Array(entries.size) { id -> entries.filter { it.parent == id }.toTypedArray() }
         fun fromId(id: Int) = entries.getOrElse(id) { BASIC }
         fun options(frame: TankEvolution, stage: Int = 0): Array<TankEvolution> = when {
             frame==BASIC && stage>=SECRET_STAGE -> children[0].filter { it.secret }.toTypedArray()
             else -> children[frame.ordinal].filter { !it.secret }.toTypedArray()
         }
-        fun targetTier(stage: Int) = when { stage >= 35 -> 4; stage >= 25 -> 3; stage >= 15 -> 2; stage >= 5 -> 1; else -> 0 }
+        fun targetTier(stage: Int) = when { stage >= B.Global.Evolution.tierFour -> 4; stage >= B.Global.Evolution.tierThree -> 3; stage >= B.Global.Evolution.tierTwo -> 2; stage >= B.Global.Evolution.tierOne -> 1; else -> 0 }
         fun fromReward(id: Int) = entries.getOrNull(id - REWARD_BASE)?.takeIf { it != BASIC }
         fun validReward(id: Int) = id == STAY_BASIC || id in 0 until Perks.count || fromReward(id) != null
         fun rewardName(id: Int) = if(id==STAY_BASIC) "Stay Basic" else fromReward(id)?.label ?: Perks.of(id).name
