@@ -99,7 +99,7 @@ fun CardCollectionScreen(ledger:Ledger,onBack:()->Unit,onTap:()->Unit={},onTankR
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                             for(frame in row){
                                 val known=ledger.knowsTank(frame)
-                                Row(Modifier.weight(1f).heightIn(min=72.dp).background(c.surface,RoundedCornerShape(8.dp)).clickable(enabled=known){onTap();frameId=frame.ordinal}.padding(horizontal=10.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                                Row(Modifier.weight(1f).heightIn(min=72.dp).background(c.surface,RoundedCornerShape(8.dp)).testTag("logbook-tank-"+frame.ordinal).clickable(enabled=known){onTap();frameId=frame.ordinal}.padding(horizontal=10.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
                                     if(known)TankPreview(CharacterDef.BALANCED,TankLook(),Modifier.size(60.dp),frame) else MysteryMark(Modifier.size(60.dp))
                                     Column(Modifier.weight(1f)){
                                         Text(if(known)frame.label else "???",Type.headline,if(known)c.ink else c.ink3,maxLines=2)
@@ -149,6 +149,7 @@ fun CardCollectionScreen(ledger:Ledger,onBack:()->Unit,onTap:()->Unit={},onTankR
                                     if(!known){
                                         Text("???",Type.headline,c.ink3)
                                         Text(if(tab==2)"Unknown mission reward" else "Purchase this upgrade in a campaign to discover it.",Type.footnote,c.ink2)
+                                        if(tab==2&&mission!=null){Text(mission.goal,Type.footnote,c.ink2);Text("${mission.progress(totals).coerceAtMost(mission.target)} / ${mission.target}",Type.caption,c.ink2)}
                                     }else{
                                     Text(when{legacy->"LEGACY";locked->"LOCKED";mission!=null->mission.rarity.label.uppercase();Upgrades.firstStage(id)==15->"STAGE 15+";else->familyName(def.family).uppercase()},Type.caption,if(locked||legacy)c.ink3 else c.accent)
                                     Row(verticalAlignment=Alignment.CenterVertically){
@@ -305,11 +306,11 @@ private fun EnemyLogbook(ledger:Ledger,onSelect:(Int)->Unit,modifier:Modifier,co
         item{Text("${ledger.seen.count{it}} / ${Bestiary.size} enemies discovered",Type.footnote,c.ink2)}
         for(boss in listOf(false,true)){
             item{Text(if(boss)"BOSSES" else "ENEMIES",Type.caption,c.accent)}
-            items((0 until Bestiary.size).filter{Bestiary.of(it).boss==boss}.chunked(columns)){row->
+            items((0 until Bestiary.size).filter{Bestiary.of(it).boss==boss}.sortedByDescending{ledger.seen[it]}.chunked(columns)){row->
                 Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
                     for(id in row){
                         val known=ledger.seen[id]
-                        Row(Modifier.weight(1f).background(c.surface,RoundedCornerShape(8.dp)).clickable(enabled=known){onSelect(id)}.padding(9.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                        Row(Modifier.weight(1f).background(c.surface,RoundedCornerShape(8.dp)).testTag("logbook-enemy-"+id).clickable(enabled=known){onSelect(id)}.padding(9.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
                             if(known)EnemyMark(id,size=42.dp) else MysteryMark(Modifier.size(42.dp))
                             Column(Modifier.weight(1f)){
                                 Text(if(known)Bestiary.of(id).name else "???",Type.headline,if(known)c.ink else c.ink3)

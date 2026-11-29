@@ -88,13 +88,13 @@ class ScreenshotsProgression{
         compose.onNodeWithText("Fit all").performClick();capture("31-general-passive-layer")
         compose.onNodeWithText("Frontier").performClick();capture("32-damage-frontier")
         compose.onNodeWithText("Home").performClick();capture("33-discovery-logbook")
-        compose.onNodeWithText(TankEvolution.BASIC.label).performClick()
+        compose.onNodeWithTag("logbook-tank-"+TankEvolution.BASIC.ordinal).performClick()
         compose.onNodeWithText("Tank research · Gems").performClick()
         compose.onNodeWithTag("tank-research").assertExists();capture("34-tank-gem-research")
-        compose.onNodeWithText("Tank").performClick()
+        compose.onAllNodesWithText("Tank").onFirst().performClick()
         compose.onNodeWithText("Logbook").performClick()
         compose.onNodeWithText("Enemies").performClick();capture("35-enemy-logbook")
-        compose.onNodeWithText(Bestiary.of(Bestiary.FANNER).name).performScrollTo().performClick();capture("36-enemy-attack-preview")
+        compose.onNodeWithTag("logbook-enemy-"+Bestiary.FANNER).performClick();capture("36-enemy-attack-preview")
     }
     @Test fun techniqueNativePreviews(){
         val ledger=dev.david.tessel.core.stats.Ledger()
