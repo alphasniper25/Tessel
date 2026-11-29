@@ -1,5 +1,7 @@
 package dev.david.tessel.core.content
 
+import dev.david.tessel.core.balance.GameBalance as B
+
 import dev.david.tessel.core.rng.Rng
 
 /** Stable IDs: append new entries; never reorder the serialized ones. */
@@ -23,12 +25,12 @@ enum class CharacterDef(
 
 /** Rarity is sampled independently of family and character; levels are capped by remaining room. */
 enum class CardRarity(val label: String, val weight: Int, val levels: Int, val premium: Double) {
-    COMMON("Common",50,1,1.0), UNCOMMON("Uncommon",27,2,1.03),
-    RARE("Rare",15,3,1.10), EPIC("Epic",7,4,1.15), LEGENDARY("Legendary",1,5,1.20);
+    COMMON("Common", B.Shop.Rarities.COMMON.weight, B.Shop.Rarities.COMMON.levels, B.Shop.Rarities.COMMON.premium), UNCOMMON("Uncommon", B.Shop.Rarities.UNCOMMON.weight, B.Shop.Rarities.UNCOMMON.levels, B.Shop.Rarities.UNCOMMON.premium),
+    RARE("Rare", B.Shop.Rarities.RARE.weight, B.Shop.Rarities.RARE.levels, B.Shop.Rarities.RARE.premium), EPIC("Epic", B.Shop.Rarities.EPIC.weight, B.Shop.Rarities.EPIC.levels, B.Shop.Rarities.EPIC.premium), LEGENDARY("Legendary", B.Shop.Rarities.LEGENDARY.weight, B.Shop.Rarities.LEGENDARY.levels, B.Shop.Rarities.LEGENDARY.premium);
     companion object {
         fun fromId(id: Int) = entries.getOrElse(id) { COMMON }
         fun roll(rng: Rng, luck: Int = 0): CardRarity {
-            val shift = luck.coerceIn(0, 12)
+            val shift = luck.coerceIn(0, B.Shop.maxLuckShift)
             var ticket = rng.int(1, 100)
             for (tier in entries) {
                 val weight = tier.weight + when (tier) { COMMON -> -2 * shift; EPIC, LEGENDARY -> shift; else -> 0 }

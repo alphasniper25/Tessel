@@ -1285,6 +1285,304 @@
     "passivePrices": {
       "ownershipGrowth": 1.055,
       "grace": 6
+    },
+    "upgrades": {
+      "DAMAGE": {
+        "secondaryStep": 0.0,
+        "basePrice": 10,
+        "maxLevel": 25,
+        "step": 0.15,
+        "runCap": 12,
+        "firstStage": 1
+      },
+      "FIRE_RATE": {
+        "secondaryStep": 0.0,
+        "basePrice": 13,
+        "maxLevel": 20,
+        "step": 0.1,
+        "runCap": 10,
+        "firstStage": 1
+      },
+      "MULTISHOT": {
+        "secondaryStep": 0.0,
+        "basePrice": 31,
+        "maxLevel": 8,
+        "step": 1.0,
+        "runCap": 8,
+        "firstStage": 1
+      },
+      "VELOCITY": {
+        "secondaryStep": 0.0,
+        "basePrice": 7,
+        "maxLevel": 10,
+        "step": 0.1,
+        "runCap": 10,
+        "firstStage": 1
+      },
+      "PIERCE": {
+        "secondaryStep": 0.0,
+        "basePrice": 28,
+        "maxLevel": 5,
+        "step": 1.0,
+        "runCap": 3,
+        "firstStage": 1
+      },
+      "RANGE": {
+        "secondaryStep": 0.0,
+        "basePrice": 7,
+        "maxLevel": 10,
+        "step": 0.12,
+        "runCap": 10,
+        "firstStage": 1
+      },
+      "SPEED": {
+        "secondaryStep": 0.0,
+        "basePrice": 10,
+        "maxLevel": 10,
+        "step": 0.06,
+        "runCap": 10,
+        "firstStage": 1
+      },
+      "MAX_HEALTH": {
+        "secondaryStep": 0.0,
+        "basePrice": 21,
+        "maxLevel": 10,
+        "step": 1.0,
+        "runCap": 7,
+        "firstStage": 1
+      },
+      "WEALTH": {
+        "secondaryStep": 0.0,
+        "basePrice": 18,
+        "maxLevel": 10,
+        "step": 0.15,
+        "runCap": 5,
+        "firstStage": 1
+      },
+      "MAGNET": {
+        "secondaryStep": 0.0,
+        "basePrice": 6,
+        "maxLevel": 8,
+        "step": 0.25,
+        "runCap": 8,
+        "firstStage": 1
+      },
+      "CALIBER": {
+        "secondaryStep": 0.0,
+        "basePrice": 8,
+        "maxLevel": 8,
+        "step": 0.15,
+        "runCap": 8,
+        "firstStage": 1
+      },
+      "RAM_DAMAGE": {
+        "secondaryStep": 0.0,
+        "basePrice": 15,
+        "maxLevel": 15,
+        "step": 1.0,
+        "runCap": 15,
+        "firstStage": 1
+      },
+      "HEAL_POWER": {
+        "secondaryStep": 0.0,
+        "basePrice": 17,
+        "maxLevel": 5,
+        "step": 1.0,
+        "runCap": 5,
+        "firstStage": 1
+      },
+      "FIELD_MEDIC": {
+        "secondaryStep": 0.0,
+        "basePrice": 22,
+        "maxLevel": 1,
+        "step": 2.0,
+        "runCap": 1,
+        "firstStage": 1
+      },
+      "AFTERBURNER": {
+        "secondaryStep": 0.0,
+        "basePrice": 46,
+        "maxLevel": 1,
+        "step": 0.18,
+        "runCap": 1,
+        "firstStage": 1
+      },
+      "TITAN_PLATING": {
+        "secondaryStep": 3.0,
+        "basePrice": 112,
+        "maxLevel": 1,
+        "step": 4.0,
+        "runCap": 1,
+        "firstStage": 1
+      },
+      "CORE_BREAKER": {
+        "secondaryStep": 0.0,
+        "basePrice": 168,
+        "maxLevel": 1,
+        "step": 0.8,
+        "runCap": 1,
+        "firstStage": 1
+      },
+      "REGEN": {
+        "secondaryStep": 0.0,
+        "basePrice": 20,
+        "maxLevel": 3,
+        "step": 1.0,
+        "runCap": 3,
+        "firstStage": 1
+      },
+      "SHIELD_RECHARGE": {
+        "secondaryStep": 0.0,
+        "basePrice": 23,
+        "maxLevel": 4,
+        "step": 0.12,
+        "runCap": 4,
+        "firstStage": 1
+      },
+      "DRONE_POWER": {
+        "secondaryStep": 0.0,
+        "basePrice": 18,
+        "maxLevel": 5,
+        "step": 0.1,
+        "runCap": 5,
+        "firstStage": 1
+      },
+      "RESERVE_POWER": {
+        "secondaryStep": 0.0,
+        "basePrice": 30,
+        "maxLevel": 40,
+        "step": 0.03,
+        "runCap": 40,
+        "firstStage": 15
+      },
+      "RESERVE_HULL": {
+        "secondaryStep": 0.0,
+        "basePrice": 52,
+        "maxLevel": 12,
+        "step": 1.0,
+        "runCap": 12,
+        "firstStage": 15
+      },
+      "RESERVE_DRIVE": {
+        "secondaryStep": 0.0,
+        "basePrice": 28,
+        "maxLevel": 30,
+        "step": 0.015,
+        "runCap": 30,
+        "firstStage": 15
+      },
+      "SCAVENGER": {
+        "secondaryStep": 0.1,
+        "basePrice": 30,
+        "maxLevel": 1,
+        "step": 0.3,
+        "runCap": 1,
+        "firstStage": 1
+      },
+      "PHASE_CAPACITOR": {
+        "secondaryStep": 0.1,
+        "basePrice": 43,
+        "maxLevel": 1,
+        "step": 0.12,
+        "runCap": 1,
+        "firstStage": 1
+      },
+      "GUARDIAN_KIT": {
+        "secondaryStep": 1.0,
+        "basePrice": 54,
+        "maxLevel": 1,
+        "step": 2.0,
+        "runCap": 1,
+        "firstStage": 1
+      },
+      "DRONE_RELAY": {
+        "secondaryStep": 0.0,
+        "basePrice": 72,
+        "maxLevel": 1,
+        "step": 0.25,
+        "runCap": 1,
+        "firstStage": 1
+      },
+      "CRITICAL_CHANCE": {
+        "secondaryStep": 0.0,
+        "basePrice": 17,
+        "maxLevel": 5,
+        "step": 0.03,
+        "runCap": 5,
+        "firstStage": 1
+      },
+      "CRITICAL_DAMAGE": {
+        "secondaryStep": 0.0,
+        "basePrice": 18,
+        "maxLevel": 5,
+        "step": 0.15,
+        "runCap": 5,
+        "firstStage": 1
+      },
+      "CANNON_CYCLE": {
+        "secondaryStep": 0.0,
+        "basePrice": 15,
+        "maxLevel": 5,
+        "step": 0.08,
+        "runCap": 5,
+        "firstStage": 1
+      },
+      "CANNON_PAYLOAD": {
+        "secondaryStep": 0.1,
+        "basePrice": 22,
+        "maxLevel": 5,
+        "step": 0.08,
+        "runCap": 5,
+        "firstStage": 1
+      }
+    },
+    "levelGrowth": 1.23,
+    "healAmount": 3,
+    "healsPerShop": 2,
+    "rerollBase": 3,
+    "rerollStep": 2,
+    "reserveGrowth": 1.16,
+    "healBase": 8,
+    "rarities": {
+      "COMMON": {
+        "weight": 50,
+        "levels": 1,
+        "premium": 1.0
+      },
+      "UNCOMMON": {
+        "weight": 27,
+        "levels": 2,
+        "premium": 1.03
+      },
+      "RARE": {
+        "weight": 15,
+        "levels": 3,
+        "premium": 1.1
+      },
+      "EPIC": {
+        "weight": 7,
+        "levels": 4,
+        "premium": 1.15
+      },
+      "LEGENDARY": {
+        "weight": 1,
+        "levels": 5,
+        "premium": 1.2
+      }
+    },
+    "maxLuckShift": 12,
+    "hagglerMultiplier": 0.9,
+    "balancedMultiplier": 0.9,
+    "refundShare": 0.7,
+    "missions": {
+      "FIELD_MEDIC": 500,
+      "AFTERBURNER": 15,
+      "TITAN_PLATING": 20,
+      "CORE_BREAKER": 1,
+      "SCAVENGER": 1000,
+      "PHASE_CAPACITOR": 10000,
+      "GUARDIAN_KIT": 5,
+      "DRONE_RELAY": 25
     }
   }
 }

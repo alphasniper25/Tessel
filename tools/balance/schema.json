@@ -2001,10 +2001,361 @@
             "grace"
           ],
           "additionalProperties": false
+        },
+        "upgrades": {
+          "type": "object",
+          "properties": {
+            "DAMAGE": {
+              "$ref": "#/$defs/UpgradeTuning"
+            },
+            "FIRE_RATE": {
+              "$ref": "#/$defs/UpgradeTuning"
+            },
+            "MULTISHOT": {
+              "$ref": "#/$defs/UpgradeTuning"
+            },
+            "VELOCITY": {
+              "$ref": "#/$defs/UpgradeTuning"
+            },
+            "PIERCE": {
+              "$ref": "#/$defs/UpgradeTuning"
+            },
+            "RANGE": {
+              "$ref": "#/$defs/UpgradeTuning"
+            },
+            "SPEED": {
+              "$ref": "#/$defs/UpgradeTuning"
+            },
+            "MAX_HEALTH": {
+              "$ref": "#/$defs/UpgradeTuning"
+            },
+            "WEALTH": {
+              "$ref": "#/$defs/UpgradeTuning"
+            },
+            "MAGNET": {
+              "$ref": "#/$defs/UpgradeTuning"
+            },
+            "CALIBER": {
+              "$ref": "#/$defs/UpgradeTuning"
+            },
+            "RAM_DAMAGE": {
+              "$ref": "#/$defs/UpgradeTuning"
+            },
+            "HEAL_POWER": {
+              "$ref": "#/$defs/UpgradeTuning"
+            },
+            "FIELD_MEDIC": {
+              "$ref": "#/$defs/UpgradeTuning"
+            },
+            "AFTERBURNER": {
+              "$ref": "#/$defs/UpgradeTuning"
+            },
+            "TITAN_PLATING": {
+              "$ref": "#/$defs/UpgradeTuning"
+            },
+            "CORE_BREAKER": {
+              "$ref": "#/$defs/UpgradeTuning"
+            },
+            "REGEN": {
+              "$ref": "#/$defs/UpgradeTuning"
+            },
+            "SHIELD_RECHARGE": {
+              "$ref": "#/$defs/UpgradeTuning"
+            },
+            "DRONE_POWER": {
+              "$ref": "#/$defs/UpgradeTuning"
+            },
+            "RESERVE_POWER": {
+              "$ref": "#/$defs/UpgradeTuning"
+            },
+            "RESERVE_HULL": {
+              "$ref": "#/$defs/UpgradeTuning"
+            },
+            "RESERVE_DRIVE": {
+              "$ref": "#/$defs/UpgradeTuning"
+            },
+            "SCAVENGER": {
+              "$ref": "#/$defs/UpgradeTuning"
+            },
+            "PHASE_CAPACITOR": {
+              "$ref": "#/$defs/UpgradeTuning"
+            },
+            "GUARDIAN_KIT": {
+              "$ref": "#/$defs/UpgradeTuning"
+            },
+            "DRONE_RELAY": {
+              "$ref": "#/$defs/UpgradeTuning"
+            },
+            "CRITICAL_CHANCE": {
+              "$ref": "#/$defs/UpgradeTuning"
+            },
+            "CRITICAL_DAMAGE": {
+              "$ref": "#/$defs/UpgradeTuning"
+            },
+            "CANNON_CYCLE": {
+              "$ref": "#/$defs/UpgradeTuning"
+            },
+            "CANNON_PAYLOAD": {
+              "$ref": "#/$defs/UpgradeTuning"
+            }
+          },
+          "required": [
+            "DAMAGE",
+            "FIRE_RATE",
+            "MULTISHOT",
+            "VELOCITY",
+            "PIERCE",
+            "RANGE",
+            "SPEED",
+            "MAX_HEALTH",
+            "WEALTH",
+            "MAGNET",
+            "CALIBER",
+            "RAM_DAMAGE",
+            "HEAL_POWER",
+            "FIELD_MEDIC",
+            "AFTERBURNER",
+            "TITAN_PLATING",
+            "CORE_BREAKER",
+            "REGEN",
+            "SHIELD_RECHARGE",
+            "DRONE_POWER",
+            "RESERVE_POWER",
+            "RESERVE_HULL",
+            "RESERVE_DRIVE",
+            "SCAVENGER",
+            "PHASE_CAPACITOR",
+            "GUARDIAN_KIT",
+            "DRONE_RELAY",
+            "CRITICAL_CHANCE",
+            "CRITICAL_DAMAGE",
+            "CANNON_CYCLE",
+            "CANNON_PAYLOAD"
+          ],
+          "additionalProperties": false,
+          "x-index": [
+            "DAMAGE",
+            "FIRE_RATE",
+            "MULTISHOT",
+            "VELOCITY",
+            "PIERCE",
+            "RANGE",
+            "SPEED",
+            "MAX_HEALTH",
+            "WEALTH",
+            "MAGNET",
+            "CALIBER",
+            "RAM_DAMAGE",
+            "HEAL_POWER",
+            "FIELD_MEDIC",
+            "AFTERBURNER",
+            "TITAN_PLATING",
+            "CORE_BREAKER",
+            "REGEN",
+            "SHIELD_RECHARGE",
+            "DRONE_POWER",
+            "RESERVE_POWER",
+            "RESERVE_HULL",
+            "RESERVE_DRIVE",
+            "SCAVENGER",
+            "PHASE_CAPACITOR",
+            "GUARDIAN_KIT",
+            "DRONE_RELAY",
+            "CRITICAL_CHANCE",
+            "CRITICAL_DAMAGE",
+            "CANNON_CYCLE",
+            "CANNON_PAYLOAD"
+          ],
+          "x-source": "Upgrades.kt"
+        },
+        "levelGrowth": {
+          "type": "number",
+          "minimum": 0.001,
+          "maximum": 10000,
+          "description": "Upgrades.LEVEL_GROWTH — level growth.",
+          "x-kotlin": "Double"
+        },
+        "healAmount": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000,
+          "description": "Upgrades.HEAL_AMOUNT — heal amount."
+        },
+        "healsPerShop": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 127,
+          "description": "Upgrades.HEALS_PER_SHOP — heals per shop."
+        },
+        "rerollBase": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000,
+          "description": "Upgrades.REROLL_BASE — reroll base."
+        },
+        "rerollStep": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000,
+          "description": "Upgrades.REROLL_STEP — reroll step."
+        },
+        "reserveGrowth": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 1.5,
+          "description": "Reserve price multiplier per owned rank.",
+          "x-kotlin": "Double"
+        },
+        "healBase": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000,
+          "description": "Base price of one heal in coins."
+        },
+        "rarities": {
+          "type": "object",
+          "properties": {
+            "COMMON": {
+              "$ref": "#/$defs/RarityTuning"
+            },
+            "UNCOMMON": {
+              "$ref": "#/$defs/RarityTuning"
+            },
+            "RARE": {
+              "$ref": "#/$defs/RarityTuning"
+            },
+            "EPIC": {
+              "$ref": "#/$defs/RarityTuning"
+            },
+            "LEGENDARY": {
+              "$ref": "#/$defs/RarityTuning"
+            }
+          },
+          "required": [
+            "COMMON",
+            "UNCOMMON",
+            "RARE",
+            "EPIC",
+            "LEGENDARY"
+          ],
+          "additionalProperties": false,
+          "x-index": [
+            "COMMON",
+            "UNCOMMON",
+            "RARE",
+            "EPIC",
+            "LEGENDARY"
+          ],
+          "x-source": "BuildCatalog.kt"
+        },
+        "maxLuckShift": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 50,
+          "description": "Maximum percentage-point shift to each of Epic and Legendary."
+        },
+        "hagglerMultiplier": {
+          "type": "number",
+          "minimum": 0.01,
+          "maximum": 1,
+          "description": "Haggler quote multiplier.",
+          "x-kotlin": "Double"
+        },
+        "balancedMultiplier": {
+          "type": "number",
+          "minimum": 0.01,
+          "maximum": 1,
+          "description": "Balanced class quote multiplier.",
+          "x-kotlin": "Double"
+        },
+        "refundShare": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Share of recorded spend refunded on incompatible evolution.",
+          "x-kotlin": "Double"
+        },
+        "missions": {
+          "type": "object",
+          "properties": {
+            "FIELD_MEDIC": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000000,
+              "description": "Collect 500 coins across runs; lifetime threshold in the existing mission metric."
+            },
+            "AFTERBURNER": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000000,
+              "description": "Reach stage 15 in a run; lifetime threshold in the existing mission metric."
+            },
+            "TITAN_PLATING": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000000,
+              "description": "Defeat 20 bosses across runs; lifetime threshold in the existing mission metric."
+            },
+            "CORE_BREAKER": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000000,
+              "description": "Complete the 50-stage campaign; lifetime threshold in the existing mission metric."
+            },
+            "SCAVENGER": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000000,
+              "description": "Defeat 1,000 enemies across runs; lifetime threshold in the existing mission metric."
+            },
+            "PHASE_CAPACITOR": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000000,
+              "description": "Fire 10,000 shots or make drone contacts across runs; lifetime threshold in the existing mission metric."
+            },
+            "GUARDIAN_KIT": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000000,
+              "description": "Revive five teammates across runs; lifetime threshold in the existing mission metric."
+            },
+            "DRONE_RELAY": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000000,
+              "description": "Reach stage 25 in a run; lifetime threshold in the existing mission metric."
+            }
+          },
+          "required": [
+            "FIELD_MEDIC",
+            "AFTERBURNER",
+            "TITAN_PLATING",
+            "CORE_BREAKER",
+            "SCAVENGER",
+            "PHASE_CAPACITOR",
+            "GUARDIAN_KIT",
+            "DRONE_RELAY"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
-        "passivePrices"
+        "passivePrices",
+        "upgrades",
+        "levelGrowth",
+        "healAmount",
+        "healsPerShop",
+        "rerollBase",
+        "rerollStep",
+        "reserveGrowth",
+        "healBase",
+        "rarities",
+        "maxLuckShift",
+        "hagglerMultiplier",
+        "balancedMultiplier",
+        "refundShare",
+        "missions"
       ],
       "additionalProperties": false
     }
@@ -2406,6 +2757,86 @@
         "amount",
         "minStage",
         "basePrice"
+      ],
+      "additionalProperties": false
+    },
+    "UpgradeTuning": {
+      "type": "object",
+      "properties": {
+        "basePrice": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000,
+          "description": "Base coin price for a single rank before multipliers."
+        },
+        "maxLevel": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 127,
+          "description": "Maximum stored upgrade level."
+        },
+        "runCap": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 127,
+          "description": "Maximum level offered during a normal run."
+        },
+        "step": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10,
+          "description": "Stat increase per paid rank in the primary stat units."
+        },
+        "secondaryStep": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10,
+          "description": "Increase in the secondary stat per rank."
+        },
+        "firstStage": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50,
+          "description": "First stage where a new offer can be drawn."
+        }
+      },
+      "required": [
+        "basePrice",
+        "maxLevel",
+        "runCap",
+        "step",
+        "secondaryStep",
+        "firstStage"
+      ],
+      "additionalProperties": false
+    },
+    "RarityTuning": {
+      "type": "object",
+      "properties": {
+        "weight": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "Initial percent probability."
+        },
+        "levels": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8,
+          "description": "Maximum ranks bought together in one card."
+        },
+        "premium": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 4,
+          "description": "Multiplier applied after summing constituent rank prices.",
+          "x-kotlin": "Double"
+        }
+      },
+      "required": [
+        "weight",
+        "levels",
+        "premium"
       ],
       "additionalProperties": false
     }

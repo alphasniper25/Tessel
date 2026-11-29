@@ -2,7 +2,7 @@
 package dev.david.tessel.core.balance
 
 object GameBalance {
-    const val CHECKSUM = "c7a11fee8f8c51601d4e247bca049a5ae38f34f9bbc3ad335c1ff8fe9307f205"
+    const val CHECKSUM = "8327318135087a7c3479866106f5f58f1e768d809f9a250ff2490921924ca86e"
     class DifficultyTuning(
         val spawn: Float,
         val speed: Float,
@@ -61,6 +61,19 @@ object GameBalance {
         val amount: Int,
         val minStage: Int,
         val basePrice: Int,
+    )
+    class UpgradeTuning(
+        val basePrice: Int,
+        val maxLevel: Int,
+        val runCap: Int,
+        val step: Float,
+        val secondaryStep: Float,
+        val firstStage: Int,
+    )
+    class RarityTuning(
+        val weight: Int,
+        val levels: Int,
+        val premium: Double,
     )
     const val schemaVersion: Int = 1
     object Global {
@@ -442,6 +455,80 @@ object GameBalance {
         object PassivePrices {
             const val ownershipGrowth: Double = 1.055
             const val grace: Int = 6
+        }
+        object Upgrades {
+            val DAMAGE = UpgradeTuning(10, 25, 12, 0.15f, 0.0f, 1)
+            val FIRE_RATE = UpgradeTuning(13, 20, 10, 0.1f, 0.0f, 1)
+            val MULTISHOT = UpgradeTuning(31, 8, 8, 1.0f, 0.0f, 1)
+            val VELOCITY = UpgradeTuning(7, 10, 10, 0.1f, 0.0f, 1)
+            val PIERCE = UpgradeTuning(28, 5, 3, 1.0f, 0.0f, 1)
+            val RANGE = UpgradeTuning(7, 10, 10, 0.12f, 0.0f, 1)
+            val SPEED = UpgradeTuning(10, 10, 10, 0.06f, 0.0f, 1)
+            val MAX_HEALTH = UpgradeTuning(21, 10, 7, 1.0f, 0.0f, 1)
+            val WEALTH = UpgradeTuning(18, 10, 5, 0.15f, 0.0f, 1)
+            val MAGNET = UpgradeTuning(6, 8, 8, 0.25f, 0.0f, 1)
+            val CALIBER = UpgradeTuning(8, 8, 8, 0.15f, 0.0f, 1)
+            val RAM_DAMAGE = UpgradeTuning(15, 15, 15, 1.0f, 0.0f, 1)
+            val HEAL_POWER = UpgradeTuning(17, 5, 5, 1.0f, 0.0f, 1)
+            val FIELD_MEDIC = UpgradeTuning(22, 1, 1, 2.0f, 0.0f, 1)
+            val AFTERBURNER = UpgradeTuning(46, 1, 1, 0.18f, 0.0f, 1)
+            val TITAN_PLATING = UpgradeTuning(112, 1, 1, 4.0f, 3.0f, 1)
+            val CORE_BREAKER = UpgradeTuning(168, 1, 1, 0.8f, 0.0f, 1)
+            val REGEN = UpgradeTuning(20, 3, 3, 1.0f, 0.0f, 1)
+            val SHIELD_RECHARGE = UpgradeTuning(23, 4, 4, 0.12f, 0.0f, 1)
+            val DRONE_POWER = UpgradeTuning(18, 5, 5, 0.1f, 0.0f, 1)
+            val RESERVE_POWER = UpgradeTuning(30, 40, 40, 0.03f, 0.0f, 15)
+            val RESERVE_HULL = UpgradeTuning(52, 12, 12, 1.0f, 0.0f, 15)
+            val RESERVE_DRIVE = UpgradeTuning(28, 30, 30, 0.015f, 0.0f, 15)
+            val SCAVENGER = UpgradeTuning(30, 1, 1, 0.3f, 0.1f, 1)
+            val PHASE_CAPACITOR = UpgradeTuning(43, 1, 1, 0.12f, 0.1f, 1)
+            val GUARDIAN_KIT = UpgradeTuning(54, 1, 1, 2.0f, 1.0f, 1)
+            val DRONE_RELAY = UpgradeTuning(72, 1, 1, 0.25f, 0.0f, 1)
+            val CRITICAL_CHANCE = UpgradeTuning(17, 5, 5, 0.03f, 0.0f, 1)
+            val CRITICAL_DAMAGE = UpgradeTuning(18, 5, 5, 0.15f, 0.0f, 1)
+            val CANNON_CYCLE = UpgradeTuning(15, 5, 5, 0.08f, 0.0f, 1)
+            val CANNON_PAYLOAD = UpgradeTuning(22, 5, 5, 0.08f, 0.1f, 1)
+            private val rows = arrayOf(
+                DAMAGE, FIRE_RATE, MULTISHOT, VELOCITY, PIERCE, RANGE,
+                SPEED, MAX_HEALTH, WEALTH, MAGNET, CALIBER, RAM_DAMAGE,
+                HEAL_POWER, FIELD_MEDIC, AFTERBURNER, TITAN_PLATING, CORE_BREAKER, REGEN,
+                SHIELD_RECHARGE, DRONE_POWER, RESERVE_POWER, RESERVE_HULL, RESERVE_DRIVE, SCAVENGER,
+                PHASE_CAPACITOR, GUARDIAN_KIT, DRONE_RELAY, CRITICAL_CHANCE, CRITICAL_DAMAGE, CANNON_CYCLE,
+                CANNON_PAYLOAD,
+            )
+            operator fun get(id: Int) = rows[id]
+        }
+        const val levelGrowth: Double = 1.23
+        const val healAmount: Int = 3
+        const val healsPerShop: Int = 2
+        const val rerollBase: Int = 3
+        const val rerollStep: Int = 2
+        const val reserveGrowth: Double = 1.16
+        const val healBase: Int = 8
+        object Rarities {
+            val COMMON = RarityTuning(50, 1, 1.0)
+            val UNCOMMON = RarityTuning(27, 2, 1.03)
+            val RARE = RarityTuning(15, 3, 1.1)
+            val EPIC = RarityTuning(7, 4, 1.15)
+            val LEGENDARY = RarityTuning(1, 5, 1.2)
+            private val rows = arrayOf(
+                COMMON, UNCOMMON, RARE, EPIC, LEGENDARY,
+            )
+            operator fun get(id: Int) = rows[id]
+        }
+        const val maxLuckShift: Int = 12
+        const val hagglerMultiplier: Double = 0.9
+        const val balancedMultiplier: Double = 0.9
+        const val refundShare: Double = 0.7
+        object Missions {
+            const val FIELD_MEDIC: Int = 500
+            const val AFTERBURNER: Int = 15
+            const val TITAN_PLATING: Int = 20
+            const val CORE_BREAKER: Int = 1
+            const val SCAVENGER: Int = 1000
+            const val PHASE_CAPACITOR: Int = 10000
+            const val GUARDIAN_KIT: Int = 5
+            const val DRONE_RELAY: Int = 25
         }
     }
 }

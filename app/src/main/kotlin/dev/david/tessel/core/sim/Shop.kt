@@ -1,5 +1,7 @@
 package dev.david.tessel.core.sim
 
+import dev.david.tessel.core.balance.GameBalance as B
+
 import dev.david.tessel.core.content.TankEvolution
 import dev.david.tessel.core.content.Bestiary
 import dev.david.tessel.core.content.CardFamily
@@ -94,7 +96,7 @@ class Shop {
             // Refund legacy multishot; pre-evolution gun cards have a use in melee except these incompatible effects.
             for(u in 0 until Upgrades.count) if(!Upgrades.offered(u,next) && pl.levels[p][u]>0){
                 // Refund actual spend; legacy saves estimate from uninflated base prices.
-                pl.coins[p] += (pl.upgradeSpent[p][u]*.7).toInt()
+                pl.coins[p] += (pl.upgradeSpent[p][u]*B.Shop.refundShare).toInt()
                 pl.upgradeSpent[p][u]=0
                 pl.levels[p][u]=0
             }
@@ -203,8 +205,8 @@ class Shop {
         var total = 0.0
         for (k in 0 until levelsBought(w, p, slot)) total += Upgrades.price(u, w.players.levels[p][u] + k, w.stage)
         total *= rarity(p, slot).premium
-        if (w.players.has(p, Perks.HAGGLER)) total *= 0.9
-        if(w.players.character[p] == dev.david.tessel.core.content.CharacterDef.BALANCED) total *= 0.9
+        if (w.players.has(p, Perks.HAGGLER)) total *= B.Shop.hagglerMultiplier
+        if(w.players.character[p] == dev.david.tessel.core.content.CharacterDef.BALANCED) total *= B.Shop.balancedMultiplier
         total *= 1.0 - w.players.skill(p,SkillBonus.CARD_DISCOUNT)*.01
         return total.roundToInt().coerceAtLeast(1)
     }
