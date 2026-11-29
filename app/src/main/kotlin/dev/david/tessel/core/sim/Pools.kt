@@ -1,5 +1,7 @@
 package dev.david.tessel.core.sim
 
+import dev.david.tessel.core.balance.GameBalance as B
+
 import dev.david.tessel.core.content.TankEvolution
 import dev.david.tessel.core.content.droneSpec
 import dev.david.tessel.core.content.Balance
@@ -155,20 +157,20 @@ class PlayerState {
     fun pierce(p: Int) = evolution[p].extraPierce + Upgrades.delta(levels[p], UpgradeStat.PIERCE).toInt() + if (has(p, Perks.HEAVY_ROUNDS)) 1 else 0
     fun range(p: Int) = scaled(p, UpgradeStat.RANGE, Balance.BULLET_RANGE) * evolution[p].reach * skillFactor(p,SkillBonus.RANGE) * signatureFactor(p,SignatureEffect.RANGE) * techniqueMultiplier(p,TechniqueBoost.RANGE)
     fun moveSpeed(p: Int) = scaled(p, UpgradeStat.SPEED, Balance.PLAYER_SPEED) * character[p].speedScale * evolution[p].move * (1f + Upgrades.delta(levels[p], UpgradeStat.SPEED_BONUS)) * skillFactor(p,SkillBonus.SPEED) * expansionFactor(p,ExpansionEffect.MOBILITY) * if (has(p, Perks.QUICK_FEET)) 1.15f else 1f
-    fun ramDamage(p: Int) = if(!evolution[p].melee)0f else (character[p].ramBase + Upgrades.delta(levels[p], UpgradeStat.RAM) + evolution[p].ram * (1f + Upgrades.delta(levels[p], UpgradeStat.DAMAGE) + .075f * Upgrades.delta(levels[p], UpgradeStat.RAM))) * skillFactor(p,SkillBonus.DAMAGE) * expansionFactor(p,ExpansionEffect.POWER) * signatureFactor(p,SignatureEffect.RAM_POWER)
+    fun ramDamage(p: Int) = if(!evolution[p].melee)0f else (character[p].ramBase + Upgrades.delta(levels[p], UpgradeStat.RAM) + evolution[p].ram * (1f + Upgrades.delta(levels[p], UpgradeStat.DAMAGE) + B.Tanks.Combat.ramStatShare * Upgrades.delta(levels[p], UpgradeStat.RAM))) * skillFactor(p,SkillBonus.DAMAGE) * expansionFactor(p,ExpansionEffect.POWER) * signatureFactor(p,SignatureEffect.RAM_POWER)
     val regenProgress=IntArray(MAX_PLAYERS)
-    fun criticalChance(p:Int)=if(evolution[p].melee)0f else ((if(evolution[p].precisionCrit).12f else .05f)+Upgrades.delta(levels[p],UpgradeStat.CRIT_CHANCE)).coerceAtMost(.35f)
-    fun criticalMultiplier(p:Int)=if(evolution[p].melee)1f else ((if(evolution[p].precisionCrit)1.75f else 1.5f)+Upgrades.delta(levels[p],UpgradeStat.CRIT_POWER))*signatureFactor(p,SignatureEffect.CRITICAL)
+    fun criticalChance(p:Int)=if(evolution[p].melee)0f else ((if(evolution[p].precisionCrit)B.Tanks.Combat.precisionCritChance else B.Tanks.Combat.critChance)+Upgrades.delta(levels[p],UpgradeStat.CRIT_CHANCE)).coerceAtMost(B.Tanks.Combat.maxCritChance)
+    fun criticalMultiplier(p:Int)=if(evolution[p].melee)1f else ((if(evolution[p].precisionCrit)B.Tanks.Combat.precisionCritMultiplier else B.Tanks.Combat.critMultiplier)+Upgrades.delta(levels[p],UpgradeStat.CRIT_POWER))*signatureFactor(p,SignatureEffect.CRITICAL)
     fun regenSeconds(p:Int)=regenAt(p,Upgrades.delta(levels[p],UpgradeStat.REGEN).toInt())
     /** Actual interval, allowing a small permanent repair bonus even below a full second. */
     fun regenIntervalTicks(p:Int)=(regenSeconds(p)*TICK_HZ/expansionFactor(p,ExpansionEffect.REPAIR)).toInt().coerceAtLeast(if(evolution[p].melee)3*TICK_HZ else 5*TICK_HZ)
     private fun regenAt(p:Int,level:Int):Int {
         val a=character[p].regenSeconds; val b=evolution[p].regenSeconds
-        val base=minOf(if(a==0)20 else a,if(b==0)20 else b)
+        val base=minOf(if(a==0)B.Tanks.Combat.defaultRegen else a,if(b==0)B.Tanks.Combat.defaultRegen else b)
         
-        return (base-3*level).coerceAtLeast(if(evolution[p].melee)4 else 6)
+        return (base-B.Tanks.Combat.regenStep*level).coerceAtLeast(if(evolution[p].melee)4 else 6)
     }
-    fun shieldTicks(p:Int,extra:Float=0f) = if(!evolution[p].melee)0 else (evolution[p].shieldSeconds*TICK_HZ / ((1f+Upgrades.delta(levels[p],UpgradeStat.SHIELD_RECHARGE)+extra)*expansionFactor(p,ExpansionEffect.TEMPO))).toInt().coerceAtLeast(30)
+    fun shieldTicks(p:Int,extra:Float=0f) = if(!evolution[p].melee)0 else (evolution[p].shieldSeconds*TICK_HZ / ((1f+Upgrades.delta(levels[p],UpgradeStat.SHIELD_RECHARGE)+extra)*expansionFactor(p,ExpansionEffect.TEMPO))).toInt().coerceAtLeast(B.Tanks.Combat.minShieldTicks)
     fun ramMoving(p:Int)=ramMoveX[p]*ramMoveX[p]+ramMoveY[p]*ramMoveY[p]>.0001f
     fun ramToward(p:Int,dx:Float,dy:Float):Boolean{
         val x=ramMoveX[p];val y=ramMoveY[p];val dot=x*dx+y*dy
@@ -177,7 +179,7 @@ class PlayerState {
     fun droneImpact(p:Int)=evolution[p].droneSpec?.let{damage(p)*it.impact*signatureFactor(p,SignatureEffect.DRONE_POWER)*techniqueMultiplier(p,TechniqueBoost.DRONE_IMPACT)}?:0f
     fun droneCommandRange(p:Int,extra:Float=0f):Float {
         val spec=evolution[p].droneSpec?:return 0f
-        return (spec.reach*(1f+(Upgrades.delta(levels[p],UpgradeStat.RANGE)+extra)*.5f+skill(p,SkillBonus.RANGE)*.005f)).coerceAtMost(540f)
+        return (spec.reach*(1f+(Upgrades.delta(levels[p],UpgradeStat.RANGE)+extra)*.5f+skill(p,SkillBonus.RANGE)*.005f)).coerceAtMost(B.Tanks.Combat.maxDroneRange)
     }
     fun droneReplacementTicks(p:Int,extra:Float=0f,temporary:Boolean=true):Int {
         val spec=evolution[p].droneSpec?:return 0
@@ -185,7 +187,7 @@ class PlayerState {
         if(has(p,Perks.HEAVY_ROUNDS))rate*=.85f
         if(temporary&&has(p,Perks.OVERCLOCK)&&sinceHit[p]>=OVERCLOCK_TICKS)rate*=1.3f
         if(temporary&&surge[p]>0)rate*=Elite.SURGE_FIRE
-        return (spec.respawn*TICK_HZ/rate.coerceIn(.5f,3f)).toInt().coerceAtLeast(18)
+        return (spec.respawn*TICK_HZ/rate.coerceIn(.5f,3f)).toInt().coerceAtLeast(B.Tanks.Combat.minRefillTicks)
     }
     fun usefulCardLevels(p:Int,id:Int,requested:Int):Int {
         if(requested<=0||!Upgrades.offered(id,evolution[p]))return 0
@@ -195,7 +197,7 @@ class PlayerState {
         }
         if(id==Upgrades.CRITICAL_CHANCE){
             val step=Upgrades.amount(id,UpgradeStat.CRIT_CHANCE)
-            return (1..requested).lastOrNull{(criticalChance(p)+step*it).coerceAtMost(.35f)>(criticalChance(p)+step*(it-1)).coerceAtMost(.35f)+.0001f}?:0
+            return (1..requested).lastOrNull{(criticalChance(p)+step*it).coerceAtMost(B.Tanks.Combat.maxCritChance)>(criticalChance(p)+step*(it-1)).coerceAtMost(B.Tanks.Combat.maxCritChance)+.0001f}?:0
         }
         if(evolution[p].drones&&id==Upgrades.PIERCE)return minOf(requested,(5-droneTargets(p)).coerceAtLeast(0))
         if(id==Upgrades.REGEN){

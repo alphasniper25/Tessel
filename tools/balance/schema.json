@@ -600,12 +600,321 @@
         "spawnCurve"
       ],
       "additionalProperties": false
+    },
+    "tanks": {
+      "type": "object",
+      "properties": {
+        "frames": {
+          "type": "object",
+          "properties": {
+            "BASIC": {
+              "$ref": "#/$defs/FrameTuning"
+            },
+            "TWIN": {
+              "$ref": "#/$defs/FrameTuning"
+            },
+            "MACHINE": {
+              "$ref": "#/$defs/FrameTuning"
+            },
+            "SNIPER": {
+              "$ref": "#/$defs/FrameTuning"
+            },
+            "RAMMER": {
+              "$ref": "#/$defs/FrameTuning"
+            },
+            "TRIPLET": {
+              "$ref": "#/$defs/FrameTuning"
+            },
+            "QUAD": {
+              "$ref": "#/$defs/FrameTuning"
+            },
+            "MINIGUN": {
+              "$ref": "#/$defs/FrameTuning"
+            },
+            "DESTROYER": {
+              "$ref": "#/$defs/FrameTuning"
+            },
+            "ASSASSIN": {
+              "$ref": "#/$defs/FrameTuning"
+            },
+            "OVERSEER": {
+              "$ref": "#/$defs/FrameTuning"
+            },
+            "SMASHER": {
+              "$ref": "#/$defs/FrameTuning"
+            },
+            "FORTRESS": {
+              "$ref": "#/$defs/FrameTuning"
+            },
+            "FOCUS": {
+              "$ref": "#/$defs/FrameTuning"
+            },
+            "FAN": {
+              "$ref": "#/$defs/FrameTuning"
+            },
+            "CROSSFIRE": {
+              "$ref": "#/$defs/FrameTuning"
+            },
+            "QUAD_GUARD": {
+              "$ref": "#/$defs/FrameTuning"
+            },
+            "GATLING": {
+              "$ref": "#/$defs/FrameTuning"
+            },
+            "SUPPRESSOR": {
+              "$ref": "#/$defs/FrameTuning"
+            },
+            "ANNIHILATOR": {
+              "$ref": "#/$defs/FrameTuning"
+            },
+            "ARTILLERY": {
+              "$ref": "#/$defs/FrameTuning"
+            },
+            "RANGER": {
+              "$ref": "#/$defs/FrameTuning"
+            },
+            "MARKSMAN": {
+              "$ref": "#/$defs/FrameTuning"
+            },
+            "OVERLORD": {
+              "$ref": "#/$defs/FrameTuning"
+            },
+            "SWARM": {
+              "$ref": "#/$defs/FrameTuning"
+            },
+            "SPIKE": {
+              "$ref": "#/$defs/FrameTuning"
+            },
+            "BLITZ": {
+              "$ref": "#/$defs/FrameTuning"
+            },
+            "LANDMINE": {
+              "$ref": "#/$defs/FrameTuning"
+            },
+            "GUARDIAN": {
+              "$ref": "#/$defs/FrameTuning"
+            },
+            "MOTHERSHIP": {
+              "$ref": "#/$defs/FrameTuning"
+            },
+            "PRISM": {
+              "$ref": "#/$defs/FrameTuning"
+            },
+            "DREADNOUGHT": {
+              "$ref": "#/$defs/FrameTuning"
+            },
+            "TEMPEST": {
+              "$ref": "#/$defs/FrameTuning"
+            }
+          },
+          "required": [
+            "BASIC",
+            "TWIN",
+            "MACHINE",
+            "SNIPER",
+            "RAMMER",
+            "TRIPLET",
+            "QUAD",
+            "MINIGUN",
+            "DESTROYER",
+            "ASSASSIN",
+            "OVERSEER",
+            "SMASHER",
+            "FORTRESS",
+            "FOCUS",
+            "FAN",
+            "CROSSFIRE",
+            "QUAD_GUARD",
+            "GATLING",
+            "SUPPRESSOR",
+            "ANNIHILATOR",
+            "ARTILLERY",
+            "RANGER",
+            "MARKSMAN",
+            "OVERLORD",
+            "SWARM",
+            "SPIKE",
+            "BLITZ",
+            "LANDMINE",
+            "GUARDIAN",
+            "MOTHERSHIP",
+            "PRISM",
+            "DREADNOUGHT",
+            "TEMPEST"
+          ],
+          "additionalProperties": false,
+          "x-index": [
+            "BASIC",
+            "TWIN",
+            "MACHINE",
+            "SNIPER",
+            "RAMMER",
+            "TRIPLET",
+            "QUAD",
+            "MINIGUN",
+            "DESTROYER",
+            "ASSASSIN",
+            "OVERSEER",
+            "SMASHER",
+            "FORTRESS",
+            "FOCUS",
+            "FAN",
+            "CROSSFIRE",
+            "QUAD_GUARD",
+            "GATLING",
+            "SUPPRESSOR",
+            "ANNIHILATOR",
+            "ARTILLERY",
+            "RANGER",
+            "MARKSMAN",
+            "OVERLORD",
+            "SWARM",
+            "SPIKE",
+            "BLITZ",
+            "LANDMINE",
+            "GUARDIAN",
+            "MOTHERSHIP",
+            "PRISM",
+            "DREADNOUGHT",
+            "TEMPEST"
+          ],
+          "x-source": "TankEvolution.kt"
+        },
+        "drones": {
+          "type": "object",
+          "properties": {
+            "OVERSEER": {
+              "$ref": "#/$defs/DroneTuning"
+            },
+            "OVERLORD": {
+              "$ref": "#/$defs/DroneTuning"
+            },
+            "SWARM": {
+              "$ref": "#/$defs/DroneTuning"
+            },
+            "MOTHERSHIP": {
+              "$ref": "#/$defs/DroneTuning"
+            },
+            "DREADNOUGHT": {
+              "$ref": "#/$defs/DroneTuning"
+            }
+          },
+          "required": [
+            "OVERSEER",
+            "OVERLORD",
+            "SWARM",
+            "MOTHERSHIP",
+            "DREADNOUGHT"
+          ],
+          "additionalProperties": false,
+          "x-index": [
+            "OVERSEER",
+            "OVERLORD",
+            "SWARM",
+            "MOTHERSHIP",
+            "DREADNOUGHT"
+          ],
+          "x-source": "DroneSpec.kt"
+        },
+        "combat": {
+          "type": "object",
+          "properties": {
+            "precisionCritChance": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "Base critical probability for precision frames."
+            },
+            "critChance": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "Base critical probability for other shooters and drones."
+            },
+            "maxCritChance": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "Maximum effective critical probability."
+            },
+            "precisionCritMultiplier": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 10,
+              "description": "Precision frame critical damage multiplier."
+            },
+            "critMultiplier": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 10,
+              "description": "Other non-melee critical damage multiplier."
+            },
+            "ramStatShare": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "Additional ram base damage per retaliation stat."
+            },
+            "defaultRegen": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 120,
+              "description": "Repair interval in seconds for unspecified frame or class timers."
+            },
+            "regenStep": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 20,
+              "description": "Seconds removed per regeneration rank."
+            },
+            "minShieldTicks": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 600,
+              "description": "Shortest shield recovery in ticks."
+            },
+            "maxDroneRange": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 2000,
+              "description": "Maximum drone command range in arena units."
+            },
+            "minRefillTicks": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 600,
+              "description": "Shortest drone replacement interval in ticks."
+            }
+          },
+          "required": [
+            "precisionCritChance",
+            "critChance",
+            "maxCritChance",
+            "precisionCritMultiplier",
+            "critMultiplier",
+            "ramStatShare",
+            "defaultRegen",
+            "regenStep",
+            "minShieldTicks",
+            "maxDroneRange",
+            "minRefillTicks"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "frames",
+        "drones",
+        "combat"
+      ],
+      "additionalProperties": false
     }
   },
   "required": [
     "schemaVersion",
     "reserved",
-    "global"
+    "global",
+    "tanks"
   ],
   "additionalProperties": false,
   "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -678,6 +987,155 @@
         "bonusHp",
         "coinValue",
         "score"
+      ],
+      "additionalProperties": false
+    },
+    "FrameTuning": {
+      "type": "object",
+      "properties": {
+        "barrels": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 8,
+          "description": "Authored barrel count; geometry and family classification require the existing count."
+        },
+        "damage": {
+          "type": "number",
+          "minimum": 0.001,
+          "maximum": 50,
+          "description": "Per-projectile or drone base damage multiplier."
+        },
+        "rate": {
+          "type": "number",
+          "minimum": 0.01,
+          "maximum": 10,
+          "description": "Volley fire rate multiplier."
+        },
+        "spread": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 3.15,
+          "description": "Nominal angular separation in radians; fan templates consume this value."
+        },
+        "reach": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 10,
+          "description": "Projectile range multiplier."
+        },
+        "velocity": {
+          "type": "number",
+          "minimum": 0.01,
+          "maximum": 30,
+          "description": "Projectile velocity multiplier."
+        },
+        "move": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 6,
+          "description": "Frame movement speed multiplier."
+        },
+        "extraPierce": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 48,
+          "description": "Added penetrations per projectile."
+        },
+        "ram": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 500,
+          "description": "Base moving impact damage."
+        },
+        "shieldSeconds": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10,
+          "description": "Time between shield activations in seconds."
+        },
+        "regenSeconds": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 120,
+          "description": "Frame repair interval in seconds. Zero uses the shared interval."
+        }
+      },
+      "required": [
+        "barrels",
+        "damage",
+        "rate",
+        "spread",
+        "reach",
+        "velocity",
+        "move",
+        "extraPierce",
+        "ram",
+        "shieldSeconds",
+        "regenSeconds"
+      ],
+      "additionalProperties": false
+    },
+    "DroneTuning": {
+      "type": "object",
+      "properties": {
+        "cap": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8,
+          "description": "Maximum living drones per owner."
+        },
+        "hp": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "Hit points per drone."
+        },
+        "respawn": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 10,
+          "description": "Base replacement interval in seconds."
+        },
+        "speed": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 1500,
+          "description": "Travel speed in arena units per second."
+        },
+        "reach": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 1000,
+          "description": "Command range in arena units."
+        },
+        "orbit": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 400,
+          "description": "Orbit radius in arena units."
+        },
+        "contact": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 10,
+          "description": "Delay between impacts in seconds."
+        },
+        "impact": {
+          "type": "number",
+          "minimum": 0.01,
+          "maximum": 50,
+          "description": "Contact damage multiplier."
+        }
+      },
+      "required": [
+        "cap",
+        "hp",
+        "respawn",
+        "speed",
+        "reach",
+        "orbit",
+        "contact",
+        "impact"
       ],
       "additionalProperties": false
     }

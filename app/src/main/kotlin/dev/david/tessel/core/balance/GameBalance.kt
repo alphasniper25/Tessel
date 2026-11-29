@@ -2,7 +2,7 @@
 package dev.david.tessel.core.balance
 
 object GameBalance {
-    const val CHECKSUM = "a7738b45990306c545b5dda72482f9aa92849a9bfd967e91f38fd160d6b82540"
+    const val CHECKSUM = "c245f9b051459189d9c35e3fbf4b99c0e9c9420d0737542a1d17770b1324e059"
     class DifficultyTuning(
         val spawn: Float,
         val speed: Float,
@@ -13,6 +13,29 @@ object GameBalance {
         val bonusHp: Int,
         val coinValue: Float,
         val score: Float,
+    )
+    class FrameTuning(
+        val barrels: Int,
+        val damage: Float,
+        val rate: Float,
+        val spread: Float,
+        val reach: Float,
+        val velocity: Float,
+        val move: Float,
+        val extraPierce: Int,
+        val ram: Float,
+        val shieldSeconds: Float,
+        val regenSeconds: Int,
+    )
+    class DroneTuning(
+        val cap: Int,
+        val hp: Int,
+        val respawn: Float,
+        val speed: Float,
+        val reach: Float,
+        val orbit: Float,
+        val contact: Float,
+        val impact: Float,
     )
     const val schemaVersion: Int = 1
     object Global {
@@ -98,6 +121,76 @@ object GameBalance {
             const val lateStart: Int = 10
             const val waveStart: Float = 0.8f
             const val waveGain: Float = 0.4f
+        }
+    }
+    object Tanks {
+        object Frames {
+            val BASIC = FrameTuning(1, 1.0f, 1.0f, 0.12f, 1.0f, 1.0f, 1.0f, 0, 0.0f, 0.0f, 0)
+            val TWIN = FrameTuning(2, 0.7616f, 1.05f, 0.0f, 1.0f, 1.0f, 1.0f, 0, 0.0f, 0.0f, 0)
+            val MACHINE = FrameTuning(1, 0.767f, 2.1f, 0.12f, 1.0f, 1.0f, 1.0f, 0, 0.0f, 0.0f, 0)
+            val SNIPER = FrameTuning(1, 2.15f, 0.58f, 0.12f, 1.55f, 1.4f, 1.0f, 1, 0.0f, 0.0f, 0)
+            val RAMMER = FrameTuning(0, 1.0f, 1.0f, 0.12f, 1.0f, 1.0f, 1.2f, 0, 42.0f, 1.15f, 10)
+            val TRIPLET = FrameTuning(3, 0.6496f, 1.05f, 0.0f, 1.0f, 1.0f, 1.0f, 0, 0.0f, 0.0f, 0)
+            val QUAD = FrameTuning(4, 0.5824f, 1.0f, 0.32f, 1.0f, 1.0f, 1.0f, 0, 0.0f, 0.0f, 0)
+            val MINIGUN = FrameTuning(1, 0.7198f, 2.75f, 0.12f, 1.0f, 1.0f, 1.0f, 0, 0.0f, 0.0f, 0)
+            val DESTROYER = FrameTuning(1, 6.726f, 0.31f, 0.12f, 1.15f, 0.24f, 1.0f, 2, 0.0f, 0.0f, 0)
+            val ASSASSIN = FrameTuning(1, 3.2f, 0.48f, 0.12f, 1.8f, 1.55f, 1.0f, 2, 0.0f, 0.0f, 0)
+            val OVERSEER = FrameTuning(2, 0.8f, 1.0f, 0.12f, 1.0f, 1.0f, 1.0f, 0, 0.0f, 0.0f, 0)
+            val SMASHER = FrameTuning(0, 1.0f, 1.0f, 0.12f, 1.0f, 1.0f, 1.3f, 0, 58.0f, 0.95f, 10)
+            val FORTRESS = FrameTuning(0, 1.0f, 1.0f, 0.12f, 1.0f, 1.0f, 1.12f, 0, 65.0f, 1.05f, 8)
+            val FOCUS = FrameTuning(3, 0.784f, 1.08f, 0.0f, 1.0f, 1.0f, 1.0f, 1, 0.0f, 0.0f, 0)
+            val FAN = FrameTuning(3, 0.8288f, 1.08f, 0.45f, 1.0f, 1.0f, 1.0f, 0, 0.0f, 0.0f, 0)
+            val CROSSFIRE = FrameTuning(4, 0.7168f, 1.08f, 1.5707964f, 1.0f, 1.0f, 1.0f, 0, 0.0f, 0.0f, 0)
+            val QUAD_GUARD = FrameTuning(4, 0.6608f, 1.08f, 0.0f, 1.0f, 1.0f, 1.0f, 0, 0.0f, 0.0f, 0)
+            val GATLING = FrameTuning(2, 0.4956f, 2.75f, 0.42f, 1.0f, 1.0f, 1.0f, 0, 0.0f, 0.0f, 0)
+            val SUPPRESSOR = FrameTuning(1, 0.826f, 3.0f, 0.12f, 1.0f, 1.0f, 1.0f, 1, 0.0f, 0.0f, 0)
+            val ANNIHILATOR = FrameTuning(1, 10.62f, 0.27f, 0.12f, 1.0f, 0.18f, 1.0f, 3, 0.0f, 0.0f, 0)
+            val ARTILLERY = FrameTuning(2, 4.484f, 0.34f, 0.0f, 1.3f, 0.28f, 1.0f, 2, 0.0f, 0.0f, 0)
+            val RANGER = FrameTuning(1, 4.1f, 0.48f, 0.12f, 2.15f, 1.7f, 1.0f, 3, 0.0f, 0.0f, 0)
+            val MARKSMAN = FrameTuning(1, 2.8f, 0.72f, 0.12f, 1.65f, 1.5f, 1.0f, 2, 0.0f, 0.0f, 0)
+            val OVERLORD = FrameTuning(4, 0.5f, 1.05f, 0.12f, 1.0f, 1.0f, 1.0f, 0, 0.0f, 0.0f, 0)
+            val SWARM = FrameTuning(3, 0.45f, 1.45f, 0.12f, 1.0f, 1.0f, 1.0f, 0, 0.0f, 0.0f, 0)
+            val SPIKE = FrameTuning(0, 1.0f, 1.0f, 0.12f, 1.0f, 1.0f, 1.32f, 0, 84.0f, 0.9f, 10)
+            val BLITZ = FrameTuning(0, 1.0f, 1.0f, 0.12f, 1.0f, 1.0f, 1.4f, 0, 68.0f, 0.75f, 10)
+            val LANDMINE = FrameTuning(0, 1.0f, 1.0f, 0.12f, 1.0f, 1.0f, 1.13f, 0, 97.0f, 1.05f, 8)
+            val GUARDIAN = FrameTuning(0, 1.0f, 1.0f, 0.12f, 1.0f, 1.0f, 1.15f, 0, 77.0f, 0.85f, 8)
+            val MOTHERSHIP = FrameTuning(8, 0.36f, 1.12f, 0.12f, 1.0f, 1.0f, 1.0f, 0, 0.0f, 0.0f, 14)
+            val PRISM = FrameTuning(1, 11.0f, 0.82f, 0.12f, 3.5f, 16.0f, 1.0f, 48, 0.0f, 0.0f, 8)
+            val DREADNOUGHT = FrameTuning(8, 0.53f, 1.25f, 0.12f, 1.35f, 1.0f, 1.0f, 0, 0.0f, 0.0f, 8)
+            val TEMPEST = FrameTuning(8, 0.82f, 1.85f, 0.28f, 1.0f, 1.0f, 1.0f, 0, 0.0f, 0.0f, 8)
+            private val rows = arrayOf(
+                BASIC, TWIN, MACHINE, SNIPER, RAMMER, TRIPLET,
+                QUAD, MINIGUN, DESTROYER, ASSASSIN, OVERSEER, SMASHER,
+                FORTRESS, FOCUS, FAN, CROSSFIRE, QUAD_GUARD, GATLING,
+                SUPPRESSOR, ANNIHILATOR, ARTILLERY, RANGER, MARKSMAN, OVERLORD,
+                SWARM, SPIKE, BLITZ, LANDMINE, GUARDIAN, MOTHERSHIP,
+                PRISM, DREADNOUGHT, TEMPEST,
+            )
+            operator fun get(id: Int) = rows[id]
+        }
+        object Drones {
+            val OVERSEER = DroneTuning(4, 3, 0.78f, 285.0f, 340.0f, 65.0f, 0.52f, 4.745f)
+            val OVERLORD = DroneTuning(6, 4, 0.83f, 305.0f, 355.0f, 78.0f, 0.46f, 5.85f)
+            val SWARM = DroneTuning(8, 2, 0.62f, 365.0f, 335.0f, 90.0f, 0.42f, 7.15f)
+            val MOTHERSHIP = DroneTuning(8, 6, 0.57f, 335.0f, 410.0f, 98.0f, 0.36f, 7.15f)
+            val DREADNOUGHT = DroneTuning(8, 7, 0.44f, 375.0f, 465.0f, 106.0f, 0.35f, 8.58f)
+            private val rows = arrayOf(
+                OVERSEER, OVERLORD, SWARM, MOTHERSHIP, DREADNOUGHT,
+            )
+            operator fun get(id: Int) = rows[id]
+        }
+        object Combat {
+            const val precisionCritChance: Float = 0.12f
+            const val critChance: Float = 0.05f
+            const val maxCritChance: Float = 0.35f
+            const val precisionCritMultiplier: Float = 1.75f
+            const val critMultiplier: Float = 1.5f
+            const val ramStatShare: Float = 0.075f
+            const val defaultRegen: Int = 20
+            const val regenStep: Int = 3
+            const val minShieldTicks: Int = 30
+            const val maxDroneRange: Float = 540.0f
+            const val minRefillTicks: Int = 18
         }
     }
 }
