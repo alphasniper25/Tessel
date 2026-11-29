@@ -908,13 +908,403 @@
         "combat"
       ],
       "additionalProperties": false
+    },
+    "abilities": {
+      "type": "object",
+      "properties": {
+        "profiles": {
+          "type": "object",
+          "properties": {
+            "BASIC": {
+              "$ref": "#/$defs/TechniqueProfile"
+            },
+            "MULTIBARREL": {
+              "$ref": "#/$defs/TechniqueProfile"
+            },
+            "RAPID": {
+              "$ref": "#/$defs/TechniqueProfile"
+            },
+            "PRECISION": {
+              "$ref": "#/$defs/TechniqueProfile"
+            },
+            "MELEE": {
+              "$ref": "#/$defs/TechniqueProfile"
+            },
+            "CANNON": {
+              "$ref": "#/$defs/TechniqueProfile"
+            },
+            "DRONE": {
+              "$ref": "#/$defs/TechniqueProfile"
+            }
+          },
+          "required": [
+            "BASIC",
+            "MULTIBARREL",
+            "RAPID",
+            "PRECISION",
+            "MELEE",
+            "CANNON",
+            "DRONE"
+          ],
+          "additionalProperties": false,
+          "x-index": [
+            "BASIC",
+            "MULTIBARREL",
+            "RAPID",
+            "PRECISION",
+            "MELEE",
+            "CANNON",
+            "DRONE"
+          ],
+          "x-source": "Techniques.kt"
+        },
+        "frames": {
+          "type": "object",
+          "properties": {
+            "BASIC": {
+              "$ref": "#/$defs/AbilityTuning"
+            },
+            "TWIN": {
+              "$ref": "#/$defs/AbilityTuning"
+            },
+            "MACHINE": {
+              "$ref": "#/$defs/AbilityTuning"
+            },
+            "SNIPER": {
+              "$ref": "#/$defs/AbilityTuning"
+            },
+            "RAMMER": {
+              "$ref": "#/$defs/AbilityTuning"
+            },
+            "TRIPLET": {
+              "$ref": "#/$defs/AbilityTuning"
+            },
+            "QUAD": {
+              "$ref": "#/$defs/AbilityTuning"
+            },
+            "MINIGUN": {
+              "$ref": "#/$defs/AbilityTuning"
+            },
+            "DESTROYER": {
+              "$ref": "#/$defs/AbilityTuning"
+            },
+            "ASSASSIN": {
+              "$ref": "#/$defs/AbilityTuning"
+            },
+            "OVERSEER": {
+              "$ref": "#/$defs/AbilityTuning"
+            },
+            "SMASHER": {
+              "$ref": "#/$defs/AbilityTuning"
+            },
+            "FORTRESS": {
+              "$ref": "#/$defs/AbilityTuning"
+            },
+            "FOCUS": {
+              "$ref": "#/$defs/AbilityTuning"
+            },
+            "FAN": {
+              "$ref": "#/$defs/AbilityTuning"
+            },
+            "CROSSFIRE": {
+              "$ref": "#/$defs/AbilityTuning"
+            },
+            "QUAD_GUARD": {
+              "$ref": "#/$defs/AbilityTuning"
+            },
+            "GATLING": {
+              "$ref": "#/$defs/AbilityTuning"
+            },
+            "SUPPRESSOR": {
+              "$ref": "#/$defs/AbilityTuning"
+            },
+            "ANNIHILATOR": {
+              "$ref": "#/$defs/AbilityTuning"
+            },
+            "ARTILLERY": {
+              "$ref": "#/$defs/AbilityTuning"
+            },
+            "RANGER": {
+              "$ref": "#/$defs/AbilityTuning"
+            },
+            "MARKSMAN": {
+              "$ref": "#/$defs/AbilityTuning"
+            },
+            "OVERLORD": {
+              "$ref": "#/$defs/AbilityTuning"
+            },
+            "SWARM": {
+              "$ref": "#/$defs/AbilityTuning"
+            },
+            "SPIKE": {
+              "$ref": "#/$defs/AbilityTuning"
+            },
+            "BLITZ": {
+              "$ref": "#/$defs/AbilityTuning"
+            },
+            "LANDMINE": {
+              "$ref": "#/$defs/AbilityTuning"
+            },
+            "GUARDIAN": {
+              "$ref": "#/$defs/AbilityTuning"
+            },
+            "MOTHERSHIP": {
+              "$ref": "#/$defs/AbilityTuning"
+            },
+            "PRISM": {
+              "$ref": "#/$defs/AbilityTuning"
+            },
+            "DREADNOUGHT": {
+              "$ref": "#/$defs/AbilityTuning"
+            },
+            "TEMPEST": {
+              "$ref": "#/$defs/AbilityTuning"
+            }
+          },
+          "required": [
+            "BASIC",
+            "TWIN",
+            "MACHINE",
+            "SNIPER",
+            "RAMMER",
+            "TRIPLET",
+            "QUAD",
+            "MINIGUN",
+            "DESTROYER",
+            "ASSASSIN",
+            "OVERSEER",
+            "SMASHER",
+            "FORTRESS",
+            "FOCUS",
+            "FAN",
+            "CROSSFIRE",
+            "QUAD_GUARD",
+            "GATLING",
+            "SUPPRESSOR",
+            "ANNIHILATOR",
+            "ARTILLERY",
+            "RANGER",
+            "MARKSMAN",
+            "OVERLORD",
+            "SWARM",
+            "SPIKE",
+            "BLITZ",
+            "LANDMINE",
+            "GUARDIAN",
+            "MOTHERSHIP",
+            "PRISM",
+            "DREADNOUGHT",
+            "TEMPEST"
+          ],
+          "additionalProperties": false,
+          "x-index": [
+            "BASIC",
+            "TWIN",
+            "MACHINE",
+            "SNIPER",
+            "RAMMER",
+            "TRIPLET",
+            "QUAD",
+            "MINIGUN",
+            "DESTROYER",
+            "ASSASSIN",
+            "OVERSEER",
+            "SMASHER",
+            "FORTRESS",
+            "FOCUS",
+            "FAN",
+            "CROSSFIRE",
+            "QUAD_GUARD",
+            "GATLING",
+            "SUPPRESSOR",
+            "ANNIHILATOR",
+            "ARTILLERY",
+            "RANGER",
+            "MARKSMAN",
+            "OVERLORD",
+            "SWARM",
+            "SPIKE",
+            "BLITZ",
+            "LANDMINE",
+            "GUARDIAN",
+            "MOTHERSHIP",
+            "PRISM",
+            "DREADNOUGHT",
+            "TEMPEST"
+          ],
+          "x-source": "Techniques.kt"
+        },
+        "curves": {
+          "type": "object",
+          "properties": {
+            "durationLinear": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000,
+              "description": "Linear hundredths of a second per rank beyond one."
+            },
+            "durationQuadratic": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000,
+              "description": "Quadratic coefficient before integer scaling by 100 twice."
+            },
+            "maxSeconds": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 60,
+              "description": "Maximum timed active seconds."
+            },
+            "cooldownRanksPerSecond": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 96,
+              "description": "Ranks needed to remove one second of cooldown."
+            },
+            "minRecovery": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "description": "Minimum post-effect cooldown in seconds."
+            },
+            "recoveryRatio": {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 5,
+              "description": "Minimum cooldown as a multiple of duration."
+            },
+            "strengthHalfRank": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "description": "Rank at half the strength ceiling."
+            },
+            "pulseHalfRank": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 500,
+              "description": "Rank at half of the additional radius, force and damage."
+            },
+            "pulseBaseReach": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 1000,
+              "description": "Base pulse radius in arena units."
+            },
+            "pulseBonusReach": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1000,
+              "description": "Maximum additional pulse radius."
+            },
+            "pulseBasePower": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 2,
+              "description": "Initial share of ram damage."
+            },
+            "pulseBonusPower": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 2,
+              "description": "Maximum extra share of ram damage."
+            },
+            "pulseBasePush": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 2000,
+              "description": "Initial knockback speed."
+            },
+            "pulseBonusPush": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 2000,
+              "description": "Maximum additional knockback speed."
+            }
+          },
+          "required": [
+            "durationLinear",
+            "durationQuadratic",
+            "maxSeconds",
+            "cooldownRanksPerSecond",
+            "minRecovery",
+            "recoveryRatio",
+            "strengthHalfRank",
+            "pulseHalfRank",
+            "pulseBaseReach",
+            "pulseBonusReach",
+            "pulseBasePower",
+            "pulseBonusPower",
+            "pulseBasePush",
+            "pulseBonusPush"
+          ],
+          "additionalProperties": false
+        },
+        "prices": {
+          "type": "object",
+          "properties": {
+            "DRONE": {
+              "$ref": "#/$defs/AbilityPriceCurve"
+            },
+            "STANDARD": {
+              "$ref": "#/$defs/AbilityPriceCurve"
+            }
+          },
+          "required": [
+            "DRONE",
+            "STANDARD"
+          ],
+          "additionalProperties": false,
+          "x-index": [
+            "DRONE",
+            "STANDARD"
+          ],
+          "x-source": "Techniques.kt"
+        },
+        "secretSurcharge": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000,
+          "description": "Extra Gems per rank for secret frames."
+        },
+        "counterRank": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 96,
+          "description": "Minimum shooter license rank for interception."
+        },
+        "focusPrice": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000,
+          "description": "One-time Focus command price in Gems."
+        },
+        "guardPrice": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000,
+          "description": "One-time Guard command price in Gems."
+        }
+      },
+      "required": [
+        "profiles",
+        "frames",
+        "curves",
+        "prices",
+        "secretSurcharge",
+        "counterRank",
+        "focusPrice",
+        "guardPrice"
+      ],
+      "additionalProperties": false
     }
   },
   "required": [
     "schemaVersion",
     "reserved",
     "global",
-    "tanks"
+    "tanks",
+    "abilities"
   ],
   "additionalProperties": false,
   "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1136,6 +1526,145 @@
         "orbit",
         "contact",
         "impact"
+      ],
+      "additionalProperties": false
+    },
+    "TechniqueProfile": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "maxLength": 70,
+          "description": "Typed combat action.",
+          "enum": [
+            "AUTO_AIM",
+            "PULSE",
+            "WING_SURGE"
+          ]
+        },
+        "boost": {
+          "type": "string",
+          "maxLength": 70,
+          "description": "Stat modified while active.",
+          "enum": [
+            "POWER",
+            "TEMPO",
+            "RANGE",
+            "DRONE_IMPACT",
+            "PULSE"
+          ]
+        },
+        "strengthCeilingBp": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000,
+          "description": "Asymptotic bonus in basis points."
+        },
+        "baseSeconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 60,
+          "description": "Rank one active duration."
+        },
+        "cooldownSeconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "Initial recovery after effect ends."
+        }
+      },
+      "required": [
+        "kind",
+        "boost",
+        "strengthCeilingBp",
+        "baseSeconds",
+        "cooldownSeconds"
+      ],
+      "additionalProperties": false
+    },
+    "AbilityTuning": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "maxLength": 70,
+          "description": "Displayed technique name."
+        },
+        "profile": {
+          "type": "string",
+          "maxLength": 70,
+          "description": "Reference to an ability profile.",
+          "enum": [
+            "BASIC",
+            "MULTIBARREL",
+            "RAPID",
+            "PRECISION",
+            "MELEE",
+            "CANNON",
+            "DRONE"
+          ]
+        },
+        "cooldownOverride": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "Frame recovery in seconds; zero inherits profile."
+        },
+        "strengthOverrideBp": {
+          "type": "integer",
+          "minimum": -1,
+          "maximum": 10000,
+          "description": "Frame strength ceiling in basis points; -1 inherits profile."
+        }
+      },
+      "required": [
+        "name",
+        "profile",
+        "cooldownOverride",
+        "strengthOverrideBp"
+      ],
+      "additionalProperties": false
+    },
+    "AbilityPriceCurve": {
+      "type": "object",
+      "properties": {
+        "first": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000,
+          "description": "Gem price at rank one."
+        },
+        "second": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000,
+          "description": "Gem price at rank two."
+        },
+        "third": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000,
+          "description": "Gem price at rank three and base of later curve."
+        },
+        "linearDivisor": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000,
+          "description": "Ranks per additional linear Gem."
+        },
+        "quadraticDivisor": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000,
+          "description": "Divisor of squared ranks beyond rank three."
+        }
+      },
+      "required": [
+        "first",
+        "second",
+        "third",
+        "linearDivisor",
+        "quadraticDivisor"
       ],
       "additionalProperties": false
     }

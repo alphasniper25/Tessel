@@ -2,7 +2,7 @@
 package dev.david.tessel.core.balance
 
 object GameBalance {
-    const val CHECKSUM = "c245f9b051459189d9c35e3fbf4b99c0e9c9420d0737542a1d17770b1324e059"
+    const val CHECKSUM = "be745a52c6c6866bd860cb9ccee623a6f5dc96846328a1fb48e05d617bd6c55e"
     class DifficultyTuning(
         val spawn: Float,
         val speed: Float,
@@ -36,6 +36,26 @@ object GameBalance {
         val orbit: Float,
         val contact: Float,
         val impact: Float,
+    )
+    class TechniqueProfile(
+        val kind: String,
+        val boost: String,
+        val strengthCeilingBp: Int,
+        val baseSeconds: Int,
+        val cooldownSeconds: Int,
+    )
+    class AbilityTuning(
+        val name: String,
+        val profile: String,
+        val cooldownOverride: Int,
+        val strengthOverrideBp: Int,
+    )
+    class AbilityPriceCurve(
+        val first: Int,
+        val second: Int,
+        val third: Int,
+        val linearDivisor: Int,
+        val quadraticDivisor: Int,
     )
     const val schemaVersion: Int = 1
     object Global {
@@ -192,5 +212,93 @@ object GameBalance {
             const val maxDroneRange: Float = 540.0f
             const val minRefillTicks: Int = 18
         }
+    }
+    object Abilities {
+        object Profiles {
+            val BASIC = TechniqueProfile("AUTO_AIM", "POWER", 2200, 3, 36)
+            val MULTIBARREL = TechniqueProfile("AUTO_AIM", "POWER", 1800, 3, 36)
+            val RAPID = TechniqueProfile("AUTO_AIM", "TEMPO", 3000, 3, 36)
+            val PRECISION = TechniqueProfile("AUTO_AIM", "RANGE", 2500, 3, 36)
+            val MELEE = TechniqueProfile("PULSE", "PULSE", 0, 1, 30)
+            val CANNON = TechniqueProfile("AUTO_AIM", "POWER", 3200, 3, 36)
+            val DRONE = TechniqueProfile("WING_SURGE", "DRONE_IMPACT", 3500, 3, 36)
+            private val rows = arrayOf(
+                BASIC, MULTIBARREL, RAPID, PRECISION, MELEE, CANNON,
+                DRONE,
+            )
+            operator fun get(id: Int) = rows[id]
+        }
+        object Frames {
+            val BASIC = AbilityTuning("Target Assist", "BASIC", 0, -1)
+            val TWIN = AbilityTuning("Twin Lock", "MULTIBARREL", 0, -1)
+            val MACHINE = AbilityTuning("Rapid Lock", "RAPID", 0, -1)
+            val SNIPER = AbilityTuning("Deadeye", "PRECISION", 0, -1)
+            val RAMMER = AbilityTuning("Pulse", "MELEE", 0, -1)
+            val TRIPLET = AbilityTuning("Triple Lock", "MULTIBARREL", 0, -1)
+            val QUAD = AbilityTuning("Wide Lock", "MULTIBARREL", 0, -1)
+            val MINIGUN = AbilityTuning("Rapid Track", "RAPID", 0, -1)
+            val DESTROYER = AbilityTuning("Shell Lock", "CANNON", 0, -1)
+            val ASSASSIN = AbilityTuning("Precision Lock", "PRECISION", 0, -1)
+            val OVERSEER = AbilityTuning("Wing Surge", "DRONE", 0, -1)
+            val SMASHER = AbilityTuning("Shock Pulse", "MELEE", 0, -1)
+            val FORTRESS = AbilityTuning("Repulse", "MELEE", 0, -1)
+            val FOCUS = AbilityTuning("Convergence", "MULTIBARREL", 0, -1)
+            val FAN = AbilityTuning("Fan Lock", "MULTIBARREL", 0, -1)
+            val CROSSFIRE = AbilityTuning("Cross Lock", "MULTIBARREL", 0, -1)
+            val QUAD_GUARD = AbilityTuning("Guard Lock", "MULTIBARREL", 0, -1)
+            val GATLING = AbilityTuning("Gatling Track", "RAPID", 0, -1)
+            val SUPPRESSOR = AbilityTuning("Suppress", "RAPID", 0, -1)
+            val ANNIHILATOR = AbilityTuning("Siege Lock", "CANNON", 0, -1)
+            val ARTILLERY = AbilityTuning("Battery Lock", "CANNON", 0, -1)
+            val RANGER = AbilityTuning("Long Lock", "PRECISION", 0, -1)
+            val MARKSMAN = AbilityTuning("Marksman Lock", "PRECISION", 0, -1)
+            val OVERLORD = AbilityTuning("Overlord Surge", "DRONE", 0, -1)
+            val SWARM = AbilityTuning("Swarm Surge", "DRONE", 0, -1)
+            val SPIKE = AbilityTuning("Spike Pulse", "MELEE", 0, -1)
+            val BLITZ = AbilityTuning("Blitz Pulse", "MELEE", 0, -1)
+            val LANDMINE = AbilityTuning("Seismic Pulse", "MELEE", 0, -1)
+            val GUARDIAN = AbilityTuning("Guardian Pulse", "MELEE", 0, -1)
+            val MOTHERSHIP = AbilityTuning("Fleet Surge", "DRONE", 0, -1)
+            val PRISM = AbilityTuning("Prism Lock", "PRECISION", 40, -1)
+            val DREADNOUGHT = AbilityTuning("Dread Surge", "DRONE", 40, -1)
+            val TEMPEST = AbilityTuning("Tempest Lock", "MULTIBARREL", 40, -1)
+            private val rows = arrayOf(
+                BASIC, TWIN, MACHINE, SNIPER, RAMMER, TRIPLET,
+                QUAD, MINIGUN, DESTROYER, ASSASSIN, OVERSEER, SMASHER,
+                FORTRESS, FOCUS, FAN, CROSSFIRE, QUAD_GUARD, GATLING,
+                SUPPRESSOR, ANNIHILATOR, ARTILLERY, RANGER, MARKSMAN, OVERLORD,
+                SWARM, SPIKE, BLITZ, LANDMINE, GUARDIAN, MOTHERSHIP,
+                PRISM, DREADNOUGHT, TEMPEST,
+            )
+            operator fun get(id: Int) = rows[id]
+        }
+        object Curves {
+            const val durationLinear: Int = 18
+            const val durationQuadratic: Int = 45
+            const val maxSeconds: Int = 60
+            const val cooldownRanksPerSecond: Int = 12
+            const val minRecovery: Int = 18
+            const val recoveryRatio: Float = 1.6f
+            const val strengthHalfRank: Int = 28
+            const val pulseHalfRank: Float = 24.0f
+            const val pulseBaseReach: Float = 85.0f
+            const val pulseBonusReach: Float = 75.0f
+            const val pulseBasePower: Float = 0.15f
+            const val pulseBonusPower: Float = 0.65f
+            const val pulseBasePush: Float = 70.0f
+            const val pulseBonusPush: Float = 135.0f
+        }
+        object Prices {
+            val DRONE = AbilityPriceCurve(3, 5, 7, 3, 450)
+            val STANDARD = AbilityPriceCurve(5, 9, 14, 3, 350)
+            private val rows = arrayOf(
+                DRONE, STANDARD,
+            )
+            operator fun get(id: Int) = rows[id]
+        }
+        const val secretSurcharge: Int = 3
+        const val counterRank: Int = 3
+        const val focusPrice: Int = 4
+        const val guardPrice: Int = 5
     }
 }

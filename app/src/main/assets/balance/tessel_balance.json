@@ -632,5 +632,294 @@
       "maxDroneRange": 540.0,
       "minRefillTicks": 18
     }
+  },
+  "abilities": {
+    "profiles": {
+      "BASIC": {
+        "kind": "AUTO_AIM",
+        "boost": "POWER",
+        "strengthCeilingBp": 2200,
+        "baseSeconds": 3,
+        "cooldownSeconds": 36
+      },
+      "MULTIBARREL": {
+        "kind": "AUTO_AIM",
+        "boost": "POWER",
+        "strengthCeilingBp": 1800,
+        "baseSeconds": 3,
+        "cooldownSeconds": 36
+      },
+      "RAPID": {
+        "kind": "AUTO_AIM",
+        "boost": "TEMPO",
+        "strengthCeilingBp": 3000,
+        "baseSeconds": 3,
+        "cooldownSeconds": 36
+      },
+      "PRECISION": {
+        "kind": "AUTO_AIM",
+        "boost": "RANGE",
+        "strengthCeilingBp": 2500,
+        "baseSeconds": 3,
+        "cooldownSeconds": 36
+      },
+      "MELEE": {
+        "kind": "PULSE",
+        "boost": "PULSE",
+        "strengthCeilingBp": 0,
+        "baseSeconds": 1,
+        "cooldownSeconds": 30
+      },
+      "CANNON": {
+        "kind": "AUTO_AIM",
+        "boost": "POWER",
+        "strengthCeilingBp": 3200,
+        "baseSeconds": 3,
+        "cooldownSeconds": 36
+      },
+      "DRONE": {
+        "kind": "WING_SURGE",
+        "boost": "DRONE_IMPACT",
+        "strengthCeilingBp": 3500,
+        "baseSeconds": 3,
+        "cooldownSeconds": 36
+      }
+    },
+    "frames": {
+      "BASIC": {
+        "name": "Target Assist",
+        "profile": "BASIC",
+        "cooldownOverride": 0,
+        "strengthOverrideBp": -1
+      },
+      "TWIN": {
+        "name": "Twin Lock",
+        "profile": "MULTIBARREL",
+        "cooldownOverride": 0,
+        "strengthOverrideBp": -1
+      },
+      "MACHINE": {
+        "name": "Rapid Lock",
+        "profile": "RAPID",
+        "cooldownOverride": 0,
+        "strengthOverrideBp": -1
+      },
+      "SNIPER": {
+        "name": "Deadeye",
+        "profile": "PRECISION",
+        "cooldownOverride": 0,
+        "strengthOverrideBp": -1
+      },
+      "RAMMER": {
+        "name": "Pulse",
+        "profile": "MELEE",
+        "cooldownOverride": 0,
+        "strengthOverrideBp": -1
+      },
+      "TRIPLET": {
+        "name": "Triple Lock",
+        "profile": "MULTIBARREL",
+        "cooldownOverride": 0,
+        "strengthOverrideBp": -1
+      },
+      "QUAD": {
+        "name": "Wide Lock",
+        "profile": "MULTIBARREL",
+        "cooldownOverride": 0,
+        "strengthOverrideBp": -1
+      },
+      "MINIGUN": {
+        "name": "Rapid Track",
+        "profile": "RAPID",
+        "cooldownOverride": 0,
+        "strengthOverrideBp": -1
+      },
+      "DESTROYER": {
+        "name": "Shell Lock",
+        "profile": "CANNON",
+        "cooldownOverride": 0,
+        "strengthOverrideBp": -1
+      },
+      "ASSASSIN": {
+        "name": "Precision Lock",
+        "profile": "PRECISION",
+        "cooldownOverride": 0,
+        "strengthOverrideBp": -1
+      },
+      "OVERSEER": {
+        "name": "Wing Surge",
+        "profile": "DRONE",
+        "cooldownOverride": 0,
+        "strengthOverrideBp": -1
+      },
+      "SMASHER": {
+        "name": "Shock Pulse",
+        "profile": "MELEE",
+        "cooldownOverride": 0,
+        "strengthOverrideBp": -1
+      },
+      "FORTRESS": {
+        "name": "Repulse",
+        "profile": "MELEE",
+        "cooldownOverride": 0,
+        "strengthOverrideBp": -1
+      },
+      "FOCUS": {
+        "name": "Convergence",
+        "profile": "MULTIBARREL",
+        "cooldownOverride": 0,
+        "strengthOverrideBp": -1
+      },
+      "FAN": {
+        "name": "Fan Lock",
+        "profile": "MULTIBARREL",
+        "cooldownOverride": 0,
+        "strengthOverrideBp": -1
+      },
+      "CROSSFIRE": {
+        "name": "Cross Lock",
+        "profile": "MULTIBARREL",
+        "cooldownOverride": 0,
+        "strengthOverrideBp": -1
+      },
+      "QUAD_GUARD": {
+        "name": "Guard Lock",
+        "profile": "MULTIBARREL",
+        "cooldownOverride": 0,
+        "strengthOverrideBp": -1
+      },
+      "GATLING": {
+        "name": "Gatling Track",
+        "profile": "RAPID",
+        "cooldownOverride": 0,
+        "strengthOverrideBp": -1
+      },
+      "SUPPRESSOR": {
+        "name": "Suppress",
+        "profile": "RAPID",
+        "cooldownOverride": 0,
+        "strengthOverrideBp": -1
+      },
+      "ANNIHILATOR": {
+        "name": "Siege Lock",
+        "profile": "CANNON",
+        "cooldownOverride": 0,
+        "strengthOverrideBp": -1
+      },
+      "ARTILLERY": {
+        "name": "Battery Lock",
+        "profile": "CANNON",
+        "cooldownOverride": 0,
+        "strengthOverrideBp": -1
+      },
+      "RANGER": {
+        "name": "Long Lock",
+        "profile": "PRECISION",
+        "cooldownOverride": 0,
+        "strengthOverrideBp": -1
+      },
+      "MARKSMAN": {
+        "name": "Marksman Lock",
+        "profile": "PRECISION",
+        "cooldownOverride": 0,
+        "strengthOverrideBp": -1
+      },
+      "OVERLORD": {
+        "name": "Overlord Surge",
+        "profile": "DRONE",
+        "cooldownOverride": 0,
+        "strengthOverrideBp": -1
+      },
+      "SWARM": {
+        "name": "Swarm Surge",
+        "profile": "DRONE",
+        "cooldownOverride": 0,
+        "strengthOverrideBp": -1
+      },
+      "SPIKE": {
+        "name": "Spike Pulse",
+        "profile": "MELEE",
+        "cooldownOverride": 0,
+        "strengthOverrideBp": -1
+      },
+      "BLITZ": {
+        "name": "Blitz Pulse",
+        "profile": "MELEE",
+        "cooldownOverride": 0,
+        "strengthOverrideBp": -1
+      },
+      "LANDMINE": {
+        "name": "Seismic Pulse",
+        "profile": "MELEE",
+        "cooldownOverride": 0,
+        "strengthOverrideBp": -1
+      },
+      "GUARDIAN": {
+        "name": "Guardian Pulse",
+        "profile": "MELEE",
+        "cooldownOverride": 0,
+        "strengthOverrideBp": -1
+      },
+      "MOTHERSHIP": {
+        "name": "Fleet Surge",
+        "profile": "DRONE",
+        "cooldownOverride": 0,
+        "strengthOverrideBp": -1
+      },
+      "PRISM": {
+        "name": "Prism Lock",
+        "profile": "PRECISION",
+        "cooldownOverride": 40,
+        "strengthOverrideBp": -1
+      },
+      "DREADNOUGHT": {
+        "name": "Dread Surge",
+        "profile": "DRONE",
+        "cooldownOverride": 40,
+        "strengthOverrideBp": -1
+      },
+      "TEMPEST": {
+        "name": "Tempest Lock",
+        "profile": "MULTIBARREL",
+        "cooldownOverride": 40,
+        "strengthOverrideBp": -1
+      }
+    },
+    "curves": {
+      "durationLinear": 18,
+      "durationQuadratic": 45,
+      "maxSeconds": 60,
+      "cooldownRanksPerSecond": 12,
+      "minRecovery": 18,
+      "recoveryRatio": 1.6,
+      "strengthHalfRank": 28,
+      "pulseHalfRank": 24.0,
+      "pulseBaseReach": 85.0,
+      "pulseBonusReach": 75.0,
+      "pulseBasePower": 0.15,
+      "pulseBonusPower": 0.65,
+      "pulseBasePush": 70.0,
+      "pulseBonusPush": 135.0
+    },
+    "prices": {
+      "DRONE": {
+        "first": 3,
+        "second": 5,
+        "third": 7,
+        "linearDivisor": 3,
+        "quadraticDivisor": 450
+      },
+      "STANDARD": {
+        "first": 5,
+        "second": 9,
+        "third": 14,
+        "linearDivisor": 3,
+        "quadraticDivisor": 350
+      }
+    },
+    "secretSurcharge": 3,
+    "counterRank": 3,
+    "focusPrice": 4,
+    "guardPrice": 5
   }
 }
