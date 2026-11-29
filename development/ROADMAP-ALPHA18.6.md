@@ -18,7 +18,8 @@ Status: source implemented; regression validation pending at initial commit.
 - [ ] Owner playtest before any APK release.
 
 ## Phase 2 — map geometry, evolution art, separate progression navigation
-- [ ] In-run upgrade graph: derive deterministic non-crossing layout per compatible frame, avoid edges passing through other nodes, use dedicated family junction routes; preserve ranks, purchase IDs, zoom/pan, stable positions across roll/purchase and offers. Automated segment intersection and bounds tests across all 33 variants.
+- [x] In-run upgrade graph: implemented deterministic shared inner family arcs and separate radial entrances, with safe row transitions. Exact committed Kotlin geometry passed 33/33 variants, 680,687 segment-pair checks, 1,178,905 unrelated rank clearance checks (minimum 16.2828 world units), unique connected paths, stable offer/stock geometry and 198/198 viewport fits. Source commit 98571c001679311ff44c9a6f19ae10c8e699685b.
+  - [ ] Integrated Android regression/native screenshot review: [source-only validation run](https://github.com/alphasniper25/Tessel/actions/runs/46295956993). No APK generated.
 - [ ] Correct evolution-card tank preview using same barrel transforms as actual render/garage; inspect all variants (including twin, machine gun, sniper, rammer, drones). Do not alter live tank geometry unless a real underlying error is demonstrated.
 - [ ] Home navigation: rename Passive Tree to Progression (proposed), retain second position; Logbook above Shop, Statistics separate.
 - [ ] Restore landscape-only Logbook; preserve discovered entries, enemy previews, unknown/secret protection; remove all research buying links.
