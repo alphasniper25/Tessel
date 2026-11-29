@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+"""Compile production core, compare baseline outputs, then prove edited JSON reaches live callers."""
+import argparse
+import difflib
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+
+from generate import ASSET, OUTPUT, ROOT, SCHEMA, generate, load
+
+CORE = ROOT / "app/src/main/kotlin/dev/david/tessel/core"
+GOLD = ROOT / "development/balance"
+
+
+def compile_probe(compiler, core, probes, jar):
+    subprocess.run([compiler, str(core), *map(str,probes), "-include-runtime", "-d", str(jar)], check=True)
+
+
+def execute(jar, name):
+    return subprocess.check_output(["java", "-cp", str(jar), "dev.david.tessel.core.sim." + name + "Kt"], text=True)
+
+
+def check_baseline(compiler, tmp):
+    jar = tmp / "baseline-comparison.jar"
+    checks = [("BalanceGolden", "golden.sha256"), ("CompatibilityGolden", "compatibility.sha256")]
+    compile_probe(compiler, CORE, [GOLD / (name + ".kt") for name, _ in checks], jar)
+    for name, filename in checks:
+        result = execute(jar, name)
+        expected = (GOLD / filename).read_text()
+        if result != expected:
+            raise ValueError("".join(difflib.unified_diff(expected.splitlines(True), result.splitlines(True), filename, "candidate")))
+        print(result, end="")
+
+
+def check_edited_config(compiler, tmp):
+    asset = load(ASSET)
+    asset["global"]["base"]["stageSeconds"] = 27
+    asset["tanks"]["frames"]["BASIC"]["damage"] = 2.0
+    asset["abilities"]["frames"]["BASIC"]["cooldownOverride"] = 47
+    asset["permanent"]["repeatGold"]["base"] = 122
+    asset["permanent"]["mastery"]["gateBase"] = 7
+    asset["shop"]["upgrades"]["DAMAGE"]["basePrice"] = 19
+    asset["enemies"]["types"]["DOT"]["hp"] = 9.0
+    asset["economy"]["daily"]["DAY_1"]["gold"] = 303
+    staged = tmp / "core"
+    shutil.copytree(CORE, staged)
+    (staged / OUTPUT.relative_to(CORE)).write_text(generate(asset, load(SCHEMA)))
+    jar = tmp / "edit-probe.jar"
+    compile_probe(compiler, staged, [GOLD / "EditedConfigProbe.kt"], jar)
+    print(execute(jar, "EditedConfigProbe"), end="")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--kotlinc", default="kotlinc")
+    parser.add_argument("--mutations", action="store_true", help="also compile a deliberately altered asset in an isolated temporary directory")
+    args = parser.parse_args()
+    with tempfile.TemporaryDirectory() as directory:
+        tmp = Path(directory)
+        check_baseline(args.kotlinc, tmp)
+        if args.mutations:
+            check_edited_config(args.kotlinc, tmp)

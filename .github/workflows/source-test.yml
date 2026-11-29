@@ -8,6 +8,28 @@ concurrency:
 permissions:
   contents: read
 jobs:
+  balance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Validate schema, checked-in bindings and invalid edits
+        run: |
+          python3 -B tools/balance/generate.py --check
+          python3 -B -m unittest discover -s tools/balance
+      - name: Compile baseline probes and edited configuration
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fLsS --retry 3 https://github.com/JetBrains/kotlin/releases/download/v2.2.10/kotlin-compiler-2.2.10.zip -o kotlin.zip
+          echo "302d1d8e671e5c3207e6ed62ff11fb555462a628e22a1158254dcaaf7e7394bc  kotlin.zip" | sha256sum --check
+          unzip -q kotlin.zip
+          cd "$GITHUB_WORKSPACE"
+          python3 -B tools/balance/verify.py --kotlinc "$RUNNER_TEMP/kotlinc/bin/kotlinc" --mutations
+
   source-test:
     runs-on: ubuntu-latest
     timeout-minutes: 20

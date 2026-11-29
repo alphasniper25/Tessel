@@ -103,7 +103,7 @@ tasks.register<Copy>("distApk") {
 }
 
 // The checked-in output also supports standalone kotlinc. Android builds refresh it before compilation.
-val generateBalance by tasks.registering(Exec::class) {
+val generateBalance = tasks.register<Exec>("generateBalance") {
     workingDir(rootProject.projectDir)
     val generator = rootProject.file("tools/balance/generate.py")
     inputs.files(generator, rootProject.file("tools/balance/schema.json"), file("src/main/assets/balance/tessel_balance.json"))
