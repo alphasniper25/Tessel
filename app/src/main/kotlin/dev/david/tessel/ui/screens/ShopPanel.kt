@@ -249,7 +249,7 @@ private fun Tile(
             .padding(horizontal = Space.x3, vertical = 10.dp),
     ) {
         if (eyebrow != null) Text(eyebrow, Type.footnote, tint ?: c.ink2, maxLines = 1)
-        if(evolution!=null) TankPreview(dev.david.tessel.core.content.CharacterDef.BALANCED, dev.david.tessel.core.content.TankLook(), Modifier.fillMaxWidth().height(36.dp), evolution)
+        if(evolution!=null) EvolutionTankPreview(dev.david.tessel.core.content.CharacterDef.BALANCED, dev.david.tessel.core.content.TankLook(), evolution, Modifier.fillMaxWidth().height(48.dp))
         Text(name, Type.headline, c.ink, maxLines = 2)
         Text(blurb, Type.footnote, c.ink2, maxLines = 3)
         Spacer(Modifier.weight(1f))

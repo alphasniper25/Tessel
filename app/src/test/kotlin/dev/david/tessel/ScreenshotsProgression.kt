@@ -155,6 +155,38 @@ class ScreenshotsProgression{
         compose.onNodeWithText("CREATE ROOM").assertIsNotEnabled()
         capture("28-unified-server-hub")
     }
+    @Test fun uprightEvolutionChoices(){
+        var choiceFrame by mutableStateOf(TankEvolution.BASIC)
+        var stage by mutableStateOf(5)
+        var picked by mutableIntStateOf(-1)
+        compose.setContent{
+            TesselTheme{
+                val shop=remember(choiceFrame,stage){
+                    val offers=TankEvolution.options(choiceFrame,stage).mapIndexed{slot,f->
+                        PerkOffer(slot,f.label,f.detail,f,id=TankEvolution.REWARD_BASE+f.ordinal)
+                    }+listOf(PerkOffer(4,"Stay Basic","Keep your current frame.",id=TankEvolution.STAY_BASIC))
+                    ShopView(stage,97,14,15,emptyList(),8,2,false,12,true,coop=true,
+                        teamSize=2,perkOffers=offers,frame=choiceFrame)
+                }
+                UpgradeWorkspace(shop,false,{},{},{},{},{picked=it},{_,_->},{},{})
+            }
+        }
+        compose.onNodeWithText("Choose your tank evolution").assertExists()
+        compose.onNodeWithTag("evolution-preview-"+TankEvolution.TWIN.ordinal).assertIsDisplayed()
+        compose.onNodeWithTag("evolution-preview-"+TankEvolution.MACHINE.ordinal).assertIsDisplayed()
+        compose.onNodeWithTag("evolution-preview-"+TankEvolution.SNIPER.ordinal).assertIsDisplayed()
+        compose.onNodeWithTag("evolution-preview-"+TankEvolution.RAMMER.ordinal).assertIsDisplayed()
+        capture("37-evolution-stage5-upright")
+        compose.onAllNodesWithText("Evolve")[0].performClick()
+        compose.runOnIdle{check(picked==0);choiceFrame=TankEvolution.TRIPLET;stage=25}
+        capture("38-evolution-parallel-and-fan")
+        compose.runOnIdle{choiceFrame=TankEvolution.OVERSEER;stage=25}
+        capture("39-evolution-drone-choices")
+        compose.runOnIdle{choiceFrame=TankEvolution.DESTROYER;stage=25}
+        capture("40-evolution-heavy-cannons")
+        compose.runOnIdle{choiceFrame=TankEvolution.BASIC;stage=40}
+        capture("41-evolution-late-choices")
+    }
     @Test fun progressionViews(){
         var frame by mutableStateOf(TankEvolution.BASIC)
         var stage by mutableStateOf(1)

@@ -392,8 +392,8 @@ private fun RewardChoices(shop:ShopView,onPerk:(Int)->Unit){
             for(row in choices.chunked(columns))Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
                 for(offer in row)Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(10.dp)).background(c.raised).border(1.dp,c.perk,RoundedCornerShape(10.dp)).padding(7.dp)){
                     FitText(offer.name,16f,c.ink,Modifier.fillMaxWidth(),true,maxLines=2)
-                    if(offer.evolution!=null)TankPreview(shop.character,shop.look,Modifier.weight(.46f).fillMaxWidth(),offer.evolution)
-                    FitText(offer.blurb,13f,c.ink2,Modifier.weight(if(offer.evolution==null)1f else .54f).fillMaxWidth(),maxLines=5)
+                    if(offer.evolution!=null)EvolutionTankPreview(shop.character,shop.look,offer.evolution,Modifier.weight(.64f).fillMaxWidth().padding(vertical=3.dp))
+                    FitText(offer.blurb,13f,c.ink2,Modifier.weight(if(offer.evolution==null)1f else .36f).fillMaxWidth(),maxLines=5)
                     SmallButton(if(offer.evolution!=null)"Evolve" else "Take",{onPerk(offer.slot)},Modifier.fillMaxWidth(),enabled=!shop.selfReady,active=true)
                 }
                 repeat(columns-row.size){Spacer(Modifier.weight(1f))}

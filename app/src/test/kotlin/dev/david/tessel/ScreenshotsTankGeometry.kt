@@ -49,6 +49,28 @@ class ScreenshotsTankGeometry {
         sheet.recycle()
     }
 
+    @Test fun uprightEvolutionPortraitGallery(){
+        val out=File(System.getProperty("shots.dir")?:"docs","tank-geometry").apply{mkdirs()}
+        val art=TankArt()
+        val bg=Color.rgb(31,35,40);val body=Color.rgb(211,214,216);val facet=Color.rgb(242,244,245)
+        val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.WHITE;textSize=18f}
+        val sheet=Bitmap.createBitmap(1500,1980,Bitmap.Config.ARGB_8888)
+        val c=Canvas(sheet);c.drawColor(bg)
+        for(f in TankEvolution.entries){
+            val x=(f.ordinal%5)*300f;val y=(f.ordinal/5)*270f
+            c.save()
+            c.translate(x,y)
+            val bounds=EvolutionPreviewGeometry.bounds(f)
+            val pose=bounds.fit(280f,210f)
+            c.translate(10f,8f)
+            art.draw(c,pose.x,pose.y,pose.radius,pose.aimX,pose.aimY,
+                CharacterDef.BALANCED,TankLook(),body,facet,bg,evolution=f)
+            c.drawText(f.label,8f,238f,paint)
+            c.restore()
+        }
+        File(out,"evolution-upright-all-33.png").outputStream().use{sheet.compress(Bitmap.CompressFormat.PNG,100,it)}
+        sheet.recycle()
+    }
     @Test fun nativeDroneArtGallery(){
         val out=File(System.getProperty("shots.dir")?:"docs","tank-geometry").apply{mkdirs()}
         val art=dev.david.tessel.platform.game.DroneArt()
