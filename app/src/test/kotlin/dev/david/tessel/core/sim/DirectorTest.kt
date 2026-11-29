@@ -22,10 +22,18 @@ class DirectorTest {
 
     /** Fights through the current stage and leaves the shop. */
     private fun World.finishStage() {
-        while (phase != Phase.SHOP) {
+        // The spawn-only fixture has no shooter. Resolve live enemies after spawning ends.
+        val deadline = tick + STAGE_TICKS + (Balance.CLEAR_SECONDS + 2) * TICK_HZ
+        while (phase != Phase.SHOP && tick < deadline) {
             players.hp[0] = Balance.PLAYER_HP
+            if (phase == Phase.CLEAR) {
+                for (i in enemies.count - 1 downTo 0) {
+                    if (enemies.hp[i] > 0f) damageEnemy(i, Float.MAX_VALUE, 0f, 0f, 0)
+                }
+            }
             step(idle)
         }
+        assertEquals("The cleared stage must reach the shop", Phase.SHOP, phase)
         nextStage()
     }
 
