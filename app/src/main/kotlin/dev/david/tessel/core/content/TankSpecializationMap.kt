@@ -1,44 +1,68 @@
 package dev.david.tessel.core.content
 
-import kotlin.math.*
-
-/** A stable, spaced map of every tank. Only owned parents reveal children.
- * Draw two generations per cell; an explicit focus opens deeper windows in
- * the same tank cell. This keeps even a 16k-node save inexpensive to navigate.
- * Existing PassiveExpansion and Techniques IDs remain the purchase authority. */
-internal data class TankSpecializationPoint(val frame:TankEvolution,val id:String,val x:Float,val y:Float,
-    val root:Boolean=false,val depth:Int=0){
+/** Presentation only: one real evolution hierarchy and one spacious research
+ * graph per exact TankEvolution. Stable purchase IDs and balance stay in the
+ * existing content/ledger classes. Evolution links are navigation, not gates. */
+internal data class TankSpecializationPoint(
+    val frame:TankEvolution,val id:String,val x:Float,val y:Float,
+    val root:Boolean=false,val depth:Int=0,val lane:Int=-1
+){
     val key get()=key(frame,id)
     companion object{fun key(frame:TankEvolution,id:String)="${frame.ordinal}|$id"}
 }
 internal data class TankSpecializationEdge(val a:String,val b:String)
-internal class TankSpecializationMap(val points:List<TankSpecializationPoint>,val edges:List<TankSpecializationEdge>){
+internal class TankSpecializationMap(
+    val points:List<TankSpecializationPoint>,val edges:List<TankSpecializationEdge>,
+    val overview:Boolean=false
+){
     val byKey=points.associateBy{it.key}
-    val minX=points.minOf{it.x}-100f;val maxX=points.maxOf{it.x}+100f
-    val minY=points.minOf{it.y}-100f;val maxY=points.maxOf{it.y}+100f
+    val minX=points.minOf{it.x}-ROOT_W*.5f-45f
+    val maxX=points.maxOf{it.x}+ROOT_W*.5f+45f
+    val minY=points.minOf{it.y}-ROOT_H*.5f-45f
+    val maxY=points.maxOf{it.y}+ROOT_H*.5f+45f
 
     companion object{
-        const val CELL_X=1060f
-        const val CELL_Y=1020f
+        const val ROOT_W=290f
+        const val ROOT_H=162f
+        const val NODE_W=224f
+        const val NODE_H=112f
+        const val TYPE_SPACING=390f
+        const val TIER_SPACING=440f
+        const val LANE_SPACING=260f
+        const val STEP=310f
+        const val FIRST_X=465f
+
         fun rootId(frame:TankEvolution)=PassiveExpansion.root(PassiveExpansion.frameId(frame))
         fun familyRoot(frame:TankEvolution)=PassiveExpansion.root(PassiveExpansion.familyId(frame))
-        fun root(frame:TankEvolution):TankSpecializationPoint{
-            val row=frame.ordinal/6;val col=frame.ordinal%6
-            return TankSpecializationPoint(frame,rootId(frame),(col-2.5f)*CELL_X+(row%2)*90f,
-                (row-2.5f)*CELL_Y,root=true)
+        private val evolutionRoots:Map<TankEvolution,TankSpecializationPoint> by lazy{
+            val result=linkedMapOf<TankEvolution,TankSpecializationPoint>()
+            var leaf=0
+            fun place(f:TankEvolution,depth:Int):Float{
+                val children=TankEvolution.entries.filter{it.parent==f.ordinal}
+                val x=if(children.isEmpty())leaf++*TYPE_SPACING
+                    else children.map{place(it,depth+1)}.let{(it.first()+it.last())*.5f}
+                result[f]=TankSpecializationPoint(f,rootId(f),x,depth*TIER_SPACING,root=true)
+                return x
+            }
+            place(TankEvolution.BASIC,0)
+            val center=(result.values.minOf{it.x}+result.values.maxOf{it.x})*.5f
+            result.mapValues{(_,p)->p.copy(x=p.x-center)}
         }
+        fun root(frame:TankEvolution)=evolutionRoots.getValue(frame)
+        fun detailRoot(frame:TankEvolution)=TankSpecializationPoint(frame,rootId(frame),0f,0f,root=true)
         fun belongs(frame:TankEvolution,id:String):Boolean{
             val sector=PassiveExpansion.node(id)?.sector?:Techniques.purchase(id)?.sector?:return false
             return sector==PassiveExpansion.frameId(frame)||sector==PassiveExpansion.familyId(frame)
         }
         fun parent(id:String):String?=PassiveExpansion.node(id)?.let(PassiveExpansion::parent)?:Techniques.purchase(id)?.parent
+        fun designedRoots(frame:TankEvolution):List<String>{
+            val roots=TankMastery.roots(frame)
+            return listOf(roots[0],roots[1],Techniques.rankId(frame,1),roots[2])
+        }
         fun allChildren(frame:TankEvolution,id:String):List<String>{
             if(!belongs(frame,id))return emptyList()
             return buildList{
-                if(id==rootId(frame)){
-                    val roots=TankMastery.roots(frame)
-                    add(roots[0]);add(roots[1]);add(Techniques.rankId(frame,1));add(roots[2])
-                }
+                if(id==rootId(frame))addAll(designedRoots(frame))
                 addAll(PassiveExpansion.children(id).map{it.id})
                 if(frame.drones&&id==familyRoot(frame)){
                     add(Techniques.modeId(1));add(Techniques.modeId(2))
@@ -47,54 +71,67 @@ internal class TankSpecializationMap(val points:List<TankSpecializationPoint>,va
                 if(rank in 1 until Techniques.MAX_RANK)add(Techniques.rankId(frame,rank+1))
             }.distinct()
         }
-        /** Start with at most three choices. Retain all legacy purchased
-         * siblings; after one choice is bought the rest become visible. */
+        /** Newly unlocked tanks show three choices, then the signature path.
+         * Old saved branches remain available in the separate legacy view. */
         fun visibleChildren(frame:TankEvolution,id:String,owned:Set<String>):List<String>{
             if(id !in owned)return emptyList()
             val all=allChildren(frame,id)
             if(id==rootId(frame)){
-                val current=all.take(4)
-                val legacy=all.drop(4)
-                // Existing branches remain navigable; new owners see three
-                // designed choices, not a wall of random old research.
-                if(all.none{it in owned})return current.take(3)
-                return current+if(legacy.any{it in owned})legacy else emptyList()
+                val current=designedRoots(frame)
+                return if(all.none{it in owned})current.take(3) else current
             }
             if(all.any{it in owned})return all
             val special=all.filter{Techniques.purchase(it)!=null}
             val passive=all.filter{Techniques.purchase(it)==null}
             return passive.take((3-special.size).coerceAtLeast(0))+special.take(3)
         }
-        fun create(owned:Set<String>,focusFrame:TankEvolution?=null,focusId:String?=null):TankSpecializationMap{
-            val points=ArrayList<TankSpecializationPoint>()
+        /** One full hierarchy, with every regular type placed at its actual
+         * parent/child branch. Secret roots have a stable reserved location. */
+        fun overview():TankSpecializationMap{
+            val points=TankEvolution.entries.map(::root)
+            val edges=TankEvolution.entries.filter{it.parent>=0}.map{f->
+                TankSpecializationEdge(root(TankEvolution.fromId(f.parent)).key,root(f).key)
+            }
+            return TankSpecializationMap(points,edges,true)
+        }
+        /** The main research map keeps every owned deterministic rank and the
+         * next available rank on screen, arranged in independent parallel
+         * lanes. No node moves when another purchase is made. */
+        fun research(frame:TankEvolution,owned:Set<String>):TankSpecializationMap{
+            val root=detailRoot(frame)
+            val points=arrayListOf(root)
             val edges=ArrayList<TankSpecializationEdge>()
-            for(frame in TankEvolution.entries){
-                val root=root(frame);points+=root
-                if(root.id !in owned)continue
-                val id=focusId?.takeIf{focusFrame==frame&&it in owned&&belongs(frame,it)}?:root.id
-                val focused=id!=root.id
-                val anchor=if(focused)TankSpecializationPoint(frame,id,root.x,root.y-126f) else root
-                if(focused)points+=anchor
-                val all=allChildren(frame,id)
-                val shown=visibleChildren(frame,id,owned)
-                // A 243-degree arc reserves enough angular spacing even when
-                // a shared drone family has four passive and two mode slots.
-                val span=if(focused)1.35f*PI.toFloat() else 2f*PI.toFloat()
-                val start=if(focused)-PI.toFloat()*.5f-span*.5f else -PI.toFloat()*.5f
-                val wedge=span/all.size.coerceAtLeast(1)
-                for(child in shown){
-                    val slot=all.indexOf(child)
-                    val angle=start+(slot+.5f)*wedge
-                    val p=TankSpecializationPoint(frame,child,anchor.x+cos(angle)*158f,anchor.y+sin(angle)*158f,depth=1)
-                    points+=p;edges+=TankSpecializationEdge(anchor.key,p.key)
-                    val grandchildren=allChildren(frame,child)
-                    for(grandchild in visibleChildren(frame,child,owned)){
-                        val k=grandchildren.indexOf(grandchild)
-                        val a=angle+(k-(grandchildren.size-1)*.5f)*wedge*.88f/grandchildren.size.coerceAtLeast(1)
-                        val q=TankSpecializationPoint(frame,grandchild,anchor.x+cos(a)*330f,anchor.y+sin(a)*330f,depth=2)
-                        points+=q;edges+=TankSpecializationEdge(p.key,q.key)
-                    }
+            val starts=designedRoots(frame)
+            val shown=visibleChildren(frame,root.id,owned)
+            for((lane,start) in starts.withIndex()){
+                if(start !in shown)continue
+                val y=(lane-1.5f)*LANE_SPACING
+                var id:String?=start
+                var previous=root
+                var depth=1
+                while(id!=null){
+                    val p=TankSpecializationPoint(frame,id,FIRST_X+(depth-1)*STEP,y,depth=depth,lane=lane)
+                    points+=p;edges+=TankSpecializationEdge(previous.key,p.key)
+                    if(id !in owned)break
+                    previous=p
+                    id=allChildren(frame,id).singleOrNull()
+                    depth++
                 }
+            }
+            return TankSpecializationMap(points,edges)
+        }
+        /** Compatibility access to old generated purchases and shared drone
+         * command licenses. The normal research map never groups types by family.
+         * A bounded one-generation branch keeps deep historical saves navigable. */
+        fun legacy(frame:TankEvolution,owned:Set<String>,focusId:String):TankSpecializationMap{
+            require(belongs(frame,focusId)&&focusId in owned)
+            val anchor=TankSpecializationPoint(frame,focusId,0f,0f,root=focusId==rootId(frame))
+            val children=allChildren(frame,focusId).filter{it !in designedRoots(frame)}
+            val points=arrayListOf(anchor)
+            val edges=ArrayList<TankSpecializationEdge>()
+            for((i,id) in children.withIndex()){
+                val p=TankSpecializationPoint(frame,id,FIRST_X,(i-(children.size-1)*.5f)*LANE_SPACING,depth=1,lane=i)
+                points+=p;edges+=TankSpecializationEdge(anchor.key,p.key)
             }
             return TankSpecializationMap(points,edges)
         }

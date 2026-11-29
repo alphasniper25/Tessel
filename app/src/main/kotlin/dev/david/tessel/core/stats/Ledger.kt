@@ -205,7 +205,7 @@ class Ledger {
         val root=PassiveExpansion.root(PassiveExpansion.frameId(frame))
         val family=PassiveExpansion.root(PassiveExpansion.familyId(frame))
         val missing=if(family in expansions)1 else 2
-        return knowsTank(frame)&&root !in expansions&&expansions.size<=PassiveExpansion.MAX_OWNED-missing&&gems>=tankRootPrice(frame)
+        return (!frame.secret||knowsTank(frame))&&root !in expansions&&expansions.size<=PassiveExpansion.MAX_OWNED-missing&&gems>=tankRootPrice(frame)
     }
     fun unlockTank(frame:TankEvolution):Boolean{
         if(!canUnlockTank(frame))return false
