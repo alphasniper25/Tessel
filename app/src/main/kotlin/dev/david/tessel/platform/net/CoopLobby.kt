@@ -175,6 +175,60 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
 
     /** Debug builds can switch the direct link off, to compare against Nearby alone. */
     var directAllowed = true
+    private var localBluetooth=true
+    private var localWifi=true
+    private var localNfc=true
+    private var onlineSelected=false
+    @Volatile private var relay:RelayTransport?=null
+    private var relayLocked=false
+    private var pendingStart:(()->Unit)?=null
+    val isRelay get()=relay!=null
+    fun configureLocal(bluetooth:Boolean,wifi:Boolean,nfc:Boolean){
+        localBluetooth=bluetooth;localWifi=wifi;localNfc=nfc
+        if(!isRelay&&(stateFlow.value is LobbyState.Searching)&&(!bluetooth||!wifi)){reset();stateFlow.value=LobbyState.Idle}
+        updateTap()
+    }
+    fun selectOnline(value:Boolean){onlineSelected=value;updateTap()}
+    private fun endpoint(id:Int)="relay:$id"
+    private fun relayId(endpoint:String)=endpoint.removePrefix("relay:").toIntOrNull()?:-1
+    private fun sendBytes(to:String,bytes:ByteArray,latest:Boolean=false):Boolean{
+        if(to.startsWith("relay:"))return relay?.send(relayId(to),bytes,latest)==true
+        nearby.sendPayload(to,Payload.fromBytes(bytes));return true
+    }
+    private fun disconnectEndpoint(to:String){if(!to.startsWith("relay:"))nearby.disconnectFromEndpoint(to)}
+    fun hostOnline(address:String){openRelay(address,true,"")}
+    fun joinOnline(address:String,room:String){openRelay(address,false,room)}
+    private fun openRelay(address:String,asHost:Boolean,room:String){
+        if(RelayTransport.endpoint(address)==null){stateFlow.value=LobbyState.Ended("Enter tls://hostname:8765.","Invalid server address");return}
+        reset();onlineSelected=true;hosting=asHost
+        if(asHost)readyLobby.set(0,readyLobby.revision,LobbyChoice(game.preferredCharacter,game.cardUnlockMask(),false,game.preferredLook,game.researchMask(),game.expansionProfile()))
+        stateFlow.value=LobbyState.Connecting("Ubuntu server")
+        lateinit var connection:RelayTransport
+        connection=RelayTransport(address,if(asHost)RelayTransport.CREATE else RelayTransport.JOIN,myName,myId,room){
+            e->main.post{if(relay===connection)runCatching{relayEvent(e)}.onFailure{end("Invalid server message.","Server connection ended")}}
+        }
+        relay=connection;updateTap();connection.start()
+    }
+    private fun relayEvent(event:RelayEvent){
+        when(event){
+            is RelayEvent.Created->{code=event.code;publishHosting()}
+            is RelayEvent.Joined->{code=event.code;hostName=event.host;hostEndpoint=endpoint(0);stateFlow.value=LobbyState.Joined(hostName,code,listOf(hostName,myName));sendBytes(endpoint(0),Wire.lobbySync())}
+            is RelayEvent.Peer->{
+                if(!hosting||playing||event.id !in 1 until MAX_PLAYERS)return
+                val seat=(1 until MAX_PLAYERS).firstOrNull{seats[it]==null}?:return
+                seats[seat]=Seat(endpoint(event.id),event.name,event.installId);readyLobby.clear(seat);membershipChanged()
+            }
+            is RelayEvent.Data->{
+                val from=endpoint(event.id)
+                if((hosting&&seatOf(from)>0)||(!hosting&&event.id==0))receiveBytes(from,event.bytes)
+            }
+            is RelayEvent.Gone->{
+                val seat=seatOf(endpoint(event.id));if(seat>0){seats[seat]=null;readyLobby.clear(seat);membershipChanged()}
+            }
+            is RelayEvent.Error->end(event.message,"Server connection ended")
+            RelayEvent.Locked->{relayLocked=true;val start=pendingStart;pendingStart=null;start?.invoke()}
+        }
+    }
 
     // Direct link. Sockets are opened and closed on [io], never on the main thread.
     private val io = Executors.newSingleThreadExecutor { r -> Thread(r, "lobby-io").apply { isDaemon = true } }
@@ -235,6 +289,7 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
                 seat.pipe?.let { return it.send(bytes, latest) }
                 val to = seat.endpoint ?: return false
                 if (!seat.connected) return false
+                if(to.startsWith("relay:"))return sendBytes(to,bytes,latest)
                 if (latest && seat.inFlight != 0L && SystemClock.elapsedRealtime() - seat.inFlightSince < STALE_MS) return false
                 val payload = Payload.fromBytes(bytes)
                 if (latest) {
@@ -253,6 +308,7 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
             synchronized(hostLock) {
                 hostPipe?.let { return it.send(bytes, latest) }
                 val to = hostEndpoint ?: return false
+                if(to.startsWith("relay:"))return sendBytes(to,bytes,latest)
                 if (latest && hostInFlight != 0L && SystemClock.elapsedRealtime() - hostInFlightSince < STALE_MS) return false
                 val payload = Payload.fromBytes(bytes)
                 if (latest) {
@@ -267,7 +323,8 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
 
     /** With [saved] set, hosts that run again instead of a new one. */
     fun host(saved: Checkpoint? = null) {
-        reset()
+        if(!localBluetooth||!localWifi)return
+        reset();onlineSelected=false
         resuming = saved
         hosting = true
         readyLobby.set(0, readyLobby.revision, LobbyChoice(game.preferredCharacter, game.cardUnlockMask(), false, game.preferredLook,game.researchMask(),game.expansionProfile()))
@@ -278,7 +335,8 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
     }
 
     fun join() {
-        reset()
+        if(!localBluetooth||!localWifi)return
+        reset();onlineSelected=false
         stateFlow.value = LobbyState.Searching(emptyList())
         discover()
     }
@@ -314,7 +372,7 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
     private fun broadcastReady() {
         val active = activeLobbySeats()
         for (p in active.drop(1)) seats[p]?.endpoint?.let {
-            nearby.sendPayload(it, Payload.fromBytes(Wire.lobbyStatus(readyLobby.status(active, p))))
+            sendBytes(it,Wire.lobbyStatus(readyLobby.status(active,p)))
         }
     }
 
@@ -335,13 +393,17 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
             publishHosting(); broadcastReady()
         } else {
             val s = guestStatus ?: return
-            hostEndpoint?.let { nearby.sendPayload(it, Payload.fromBytes(Wire.lobbyChoice(s.revision, choice))) }
+            hostEndpoint?.let { sendBytes(it,Wire.lobbyChoice(s.revision,choice)) }
         }
     }
 
     /** Host only: starts the run on every phone. */
     fun start(difficulty: Difficulty, duel: DuelSetup? = null) {
         if (!hosting || playing || !readyLobby.allReady(activeLobbySeats()) || arriving.isNotEmpty()) return
+        if(isRelay&&!relayLocked){
+            if(pendingStart==null){pendingStart={start(difficulty,duel)};if(relay?.lock()!=true){pendingStart=null;end("Unable to lock server room.")}}
+            return
+        }
         val choices = activeLobbySeats().map(readyLobby::get)
         resuming?.let {
             startSaved(it)
@@ -410,9 +472,9 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
         val ends = ArrayList<String>()
         hostEndpoint?.let { ends += it }
         for (s in seats) s?.endpoint?.let { ends += it }
-        for (to in ends) nearby.sendPayload(to, Payload.fromBytes(bye))
+        for (to in ends) sendBytes(to,bye)
         // Give the goodbye a moment to go out before the links close.
-        main.postDelayed({ ends.forEach { nearby.disconnectFromEndpoint(it) } }, 300)
+        main.postDelayed({ ends.forEach { disconnectEndpoint(it) } }, 300)
         hostEndpoint = null
         seats.fill(null)
         reset()
@@ -426,11 +488,12 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
     }
 
     private fun reset() {
+        relay?.close();relay=null;relayLocked=false;pendingStart=null
         closePipes()
         resuming = null
         stopLooking()
-        hostEndpoint?.let { nearby.disconnectFromEndpoint(it) }
-        for (s in seats) s?.endpoint?.let { nearby.disconnectFromEndpoint(it) }
+        hostEndpoint?.let { disconnectEndpoint(it) }
+        for (s in seats) s?.endpoint?.let { disconnectEndpoint(it) }
         seats.fill(null)
         hostEndpoint = null
         hostInFlight = 0L
@@ -455,6 +518,7 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
     }
 
     private fun advertise() {
+        if(isRelay||!localBluetooth||!localWifi)return
         val options = AdvertisingOptions.Builder().setStrategy(STRATEGY).build()
         nearby.startAdvertising("$myName|$code", SERVICE_ID, lifecycle, options)
             .addOnFailureListener { e ->
@@ -464,6 +528,7 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
     }
 
     private fun discover() {
+        if(isRelay||!localBluetooth||!localWifi)return
         val options = DiscoveryOptions.Builder().setStrategy(STRATEGY).build()
         nearby.startDiscovery(SERVICE_ID, discovery, options)
             .addOnFailureListener { e ->
@@ -488,7 +553,7 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
     /** [names] by player number, host first; by default everyone in the lobby. */
     private fun broadcastRoster(names: List<String> = listOf(myName) + seats.filterNotNull().filter { it.connected }.map { it.name }) {
         val bytes = Wire.roster(names)
-        for (s in seats) if (s != null && s.connected) s.endpoint?.let { nearby.sendPayload(it, Payload.fromBytes(bytes)) }
+        for (s in seats) if (s != null && s.connected) s.endpoint?.let { sendBytes(it,bytes) }
     }
 
     private fun seatOf(endpointId: String): Int {
@@ -665,6 +730,17 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
         override fun onPayloadReceived(endpointId: String, payload: Payload) {
             if (payload.type != Payload.Type.BYTES) return
             val bytes = payload.asBytes() ?: return
+            receiveBytes(endpointId,bytes)
+        }
+
+        override fun onPayloadTransferUpdate(endpointId: String, update: PayloadTransferUpdate) {
+            if (update.status == PayloadTransferUpdate.Status.IN_PROGRESS) return
+            if (update.payloadId == hostInFlight) hostInFlight = 0L
+            for (s in seats) if (s != null && s.inFlight == update.payloadId) s.inFlight = 0L
+        }
+    }
+
+    private fun receiveBytes(endpointId:String,bytes:ByteArray){
             when (Wire.typeOf(bytes)) {
                 Wire.LOBBY_SYNC -> {
                     if (hosting && !playing && bytes.size == 4 && seats.getOrNull(seatOf(endpointId))?.connected == true) { broadcastRoster(); broadcastReady() }
@@ -753,20 +829,13 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
                 -1, Wire.HELLO -> Unit
                 else -> game.deliver(if (hosting) seatOf(endpointId) else 0, bytes)
             }
-        }
-
-        override fun onPayloadTransferUpdate(endpointId: String, update: PayloadTransferUpdate) {
-            if (update.status == PayloadTransferUpdate.Status.IN_PROGRESS) return
-            if (update.payloadId == hostInFlight) hostInFlight = 0L
-            for (s in seats) if (s != null && s.inFlight == update.payloadId) s.inFlight = 0L
-        }
     }
 
     /** Host: a dropped phone did not come back in time, or left. Its player is gone for this run. */
     private fun giveUpOn(seat: Int) {
         closePipe(seat)
         waiting.remove(seat)?.let { main.removeCallbacks(it) }
-        seats[seat]?.endpoint?.let { nearby.disconnectFromEndpoint(it) }
+        seats[seat]?.endpoint?.let { disconnectEndpoint(it) }
         seats[seat] = null
         game.dropPlayer(seat)
         if (seats.none { it != null }) {
@@ -810,9 +879,9 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
         val note = Wire.saved(stage)
         val ends = seats.mapNotNull { it?.endpoint }
         closePipes()
-        for (to in ends) nearby.sendPayload(to, Payload.fromBytes(note))
+        for (to in ends) sendBytes(to,note)
         // Give the message a moment to go out before the links close.
-        main.postDelayed({ ends.forEach { nearby.disconnectFromEndpoint(it) } }, 300)
+        main.postDelayed({ ends.forEach { disconnectEndpoint(it) } }, 300)
         seats.fill(null)
         reset()
         stateFlow.value = LobbyState.Ended(
@@ -825,7 +894,7 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
 
     /** Tells the phone in [seatNo] how to reach this one directly, if this phone is on a local network. */
     private fun offerDirect(seatNo: Int) {
-        if (!directAllowed || !hosting || !playing) return
+        if (isRelay || !directAllowed || !hosting || !playing) return
         val seat = seats.getOrNull(seatNo) ?: return
         if (!seat.connected || seat.endpoint == null || seat.pipe != null) return
         val token = random.nextLong().let { if (it == 0L) 1L else it }
@@ -1037,9 +1106,9 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
         val linked = hostEndpoint != null || seats.any { it?.connected == true }
         wifiLock?.let { if (linked && resumed) it.acquire() else if (it.isHeld) it.release() }
 
-        val canRead = resumed && hosting && !playing
+        val canRead = resumed && localNfc && localBluetooth && localWifi && !onlineSelected && !isRelay && hosting && !playing
         tap.set(canRead, code, myName)
-        val canAnswer = resumed && !hosting && !playing && hostEndpoint == null
+        val canAnswer = resumed && localNfc && localBluetooth && localWifi && !onlineSelected && !isRelay && !hosting && !playing && hostEndpoint == null
         TapInbox.listener = if (canAnswer) { c, h -> onInvite(c, h) } else null
     }
 
@@ -1052,7 +1121,7 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
     }
 
     private fun onInvite(theirCode: String, host: String): Boolean {
-        if (game.mode.value != Mode.HOME || theirCode.isEmpty()) return false
+        if (!localNfc||!localBluetooth||!localWifi||onlineSelected||isRelay||game.mode.value != Mode.HOME || theirCode.isEmpty()) return false
         // Already listed on the Join screen? Go straight there.
         val known = found.values.firstOrNull { it.code == theirCode }
         reset()
@@ -1072,7 +1141,7 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
         return true
     }
 
-    private fun readyToSearch() = Readiness.missingPermissions(activity).isEmpty() &&
+    private fun readyToSearch() = localBluetooth && localWifi && Readiness.missingPermissions(activity).isEmpty() &&
         Readiness.bluetoothOn(activity) && Readiness.wifiOn(activity) && Readiness.locationOk(activity)
 
     private fun statusOf(e: Exception) = (e as? ApiException)?.statusCode ?: -1

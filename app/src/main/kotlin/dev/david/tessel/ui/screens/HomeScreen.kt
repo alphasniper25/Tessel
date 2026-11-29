@@ -37,6 +37,7 @@ fun HomeScreen(
     onDaily: () -> Unit = {},
     dailyReady:Boolean=false,
 ) {
+    AdaptiveMenu {
     val c=Theme.colors
     val best=ledger.bestOverall()
     val xp=AccountProgress.xp(ledger.totals)
@@ -78,6 +79,7 @@ fun HomeScreen(
                 HomeBattleCard(settings,true,onTogether,Modifier.weight(1f).fillMaxWidth())
             }
         }
+    }
     }
 }
 

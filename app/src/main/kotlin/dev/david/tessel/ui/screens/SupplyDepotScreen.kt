@@ -28,7 +28,7 @@ import dev.david.tessel.platform.store.Settings
 import dev.david.tessel.ui.components.pressScale
 import dev.david.tessel.ui.theme.Theme
 
-internal enum class DepotGlyph { GIFT,SHOP,TANK,STATS,TREE,ARSENAL,GOLD,GEM,PLAY }
+internal enum class DepotGlyph { GIFT,SHOP,TANK,STATS,TREE,ARSENAL,GOLD,GEM,PLAY,SERVER,NFC }
 private enum class DepotTab(val title:String,val icon:DepotGlyph){
     FEATURED("Featured",DepotGlyph.GIFT),SKINS("Tank skins",DepotGlyph.TANK),PARTS("Tank parts",DepotGlyph.ARSENAL),
     EFFECTS("Effects",DepotGlyph.TREE),BUNDLES("Bundles",DepotGlyph.GIFT),GOLD("Gold",DepotGlyph.GOLD),
@@ -40,12 +40,12 @@ internal fun Modifier.depotPanel(fill:Color=Theme.colors.surface):Modifier{
     return clip(shape).background(fill).border(1.dp,c.line,shape)
 }
 @Composable
-private fun depotTint(currency:DepotCurrency):Color{
+internal fun depotTint(currency:DepotCurrency):Color{
     val c=Theme.colors
     return if(currency==DepotCurrency.GOLD)c.coin else Color(if(c.dark)0xFF80D6F5 else 0xFF1E759C)
 }
 @Composable
-private fun Glyph(g:DepotGlyph,color:Color,modifier:Modifier=Modifier){
+internal fun Glyph(g:DepotGlyph,color:Color,modifier:Modifier=Modifier){
     Canvas(modifier){
         val w=size.minDimension;val sw=w*.075f
         val x=(size.width-w)/2;val y=(size.height-w)/2
@@ -62,22 +62,39 @@ private fun Glyph(g:DepotGlyph,color:Color,modifier:Modifier=Modifier){
                 DepotGlyph.STATS->{drawRect(color,Offset(.17f*w,.55f*w),Size(.17f*w,.30f*w));drawRect(color,Offset(.42f*w,.34f*w),Size(.17f*w,.51f*w));drawRect(color,Offset(.67f*w,.13f*w),Size(.17f*w,.72f*w))}
                 DepotGlyph.TREE->{line(.50f,.80f,.50f,.48f);line(.50f,.48f,.22f,.19f);line(.50f,.48f,.78f,.19f);circle(.50f,.80f,.10f,true);circle(.22f,.19f,.10f,true);circle(.78f,.19f,.10f,true);circle(.50f,.48f,.10f,true)}
                 DepotGlyph.ARSENAL->{rect(.16f,.32f,.84f,.83f);rect(.37f,.15f,.63f,.32f);line(.16f,.51f,.84f,.51f)}
-                DepotGlyph.GOLD->{circle(.50f,.50f,.38f,true);drawCircle(color.copy(alpha=.65f),w*.28f,Offset(w*.5f,w*.5f),style=Stroke(sw))}
-                DepotGlyph.GEM->{val p=Path().apply{moveTo(w*.25f,w*.16f);lineTo(w*.75f,w*.16f);lineTo(w*.90f,w*.40f);lineTo(w*.50f,w*.90f);lineTo(w*.10f,w*.40f);close()};drawPath(p,color)}
+                DepotGlyph.GOLD->{
+                    val dark=Color(0xFFA87525);val light=Color(0xFFFFE7A4)
+                    drawCircle(dark,w*.43f,Offset(w*.5f,w*.53f))
+                    drawCircle(color,w*.39f,Offset(w*.5f,w*.47f))
+                    drawCircle(light,w*.36f,Offset(w*.5f,w*.47f),style=Stroke(w*.035f))
+                    drawCircle(dark.copy(alpha=.55f),w*.27f,Offset(w*.5f,w*.47f),style=Stroke(w*.025f))
+                    val star=Path().apply{moveTo(w*.50f,w*.23f);lineTo(w*.56f,w*.40f);lineTo(w*.73f,w*.47f);lineTo(w*.56f,w*.54f);lineTo(w*.50f,w*.71f);lineTo(w*.44f,w*.54f);lineTo(w*.27f,w*.47f);lineTo(w*.44f,w*.40f);close()}
+                    drawPath(star,light)
+                }
+                DepotGlyph.GEM->{
+                    val p=Path().apply{moveTo(w*.25f,w*.16f);lineTo(w*.75f,w*.16f);lineTo(w*.92f,w*.40f);lineTo(w*.50f,w*.90f);lineTo(w*.08f,w*.40f);close()}
+                    drawPath(p,color);val facet=Path().apply{moveTo(w*.25f,w*.16f);lineTo(w*.75f,w*.16f);lineTo(w*.63f,w*.40f);lineTo(w*.37f,w*.40f);close()}
+                    drawPath(facet,Color(0xFFC7F4FF));line(.08f,.40f,.92f,.40f);drawLine(Color(0xFF2C89AE),Offset(w*.37f,w*.40f),Offset(w*.50f,w*.90f),w*.035f);drawLine(Color(0xFF2C89AE),Offset(w*.63f,w*.40f),Offset(w*.50f,w*.90f),w*.035f)
+                }
+                DepotGlyph.SERVER->{for(i in 0..2){val y=.14f+i*.25f;rect(.12f,y,.88f,y+.20f);circle(.24f,y+.10f,.035f,true);line(.50f,y+.10f,.76f,y+.10f)}}
+                DepotGlyph.NFC->{line(.24f,.78f,.24f,.22f);line(.24f,.22f,.76f,.78f);line(.76f,.78f,.76f,.22f);drawArc(color,-55f,110f,false,Offset(.46f*w,.10f*w),Size(.50f*w,.80f*w),style=Stroke(sw))}
                 DepotGlyph.PLAY->{rect(.10f,.22f,.90f,.78f);val p=Path().apply{moveTo(w*.39f,w*.34f);lineTo(w*.69f,w*.50f);lineTo(w*.39f,w*.66f);close()};drawPath(p,color)}
             }
         }
     }
 }
 @Composable
-internal fun DepotAction(label:String,onClick:()->Unit,modifier:Modifier=Modifier,enabled:Boolean=true,primary:Boolean=false){
+internal fun DepotAction(label:String,onClick:()->Unit,modifier:Modifier=Modifier,enabled:Boolean=true,primary:Boolean=false,currency:DepotCurrency?=null){
     val c=Theme.colors;val src=remember{MutableInteractionSource()}
     Box(modifier.pressScale(src,enabled,8.dp).clip(RoundedCornerShape(8.dp))
         .background(if(primary&&enabled)c.accent else c.track)
         .border(1.dp,if(primary&&enabled)c.accent else c.line,RoundedCornerShape(8.dp))
         .clickable(src,indication=null,enabled=enabled,role=Role.Button,onClick=onClick)
         .padding(horizontal=4.dp,vertical=3.dp),contentAlignment=Alignment.Center){
-        FitText(label,14f,if(!enabled)c.ink3 else if(primary)c.ground else c.ink,bold=true,maxLines=2)
+        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
+            if(currency!=null)Glyph(if(currency==DepotCurrency.GOLD)DepotGlyph.GOLD else DepotGlyph.GEM,depotTint(currency),Modifier.size(15.dp))
+            FitText(label,14f,if(!enabled)c.ink3 else if(primary)c.ground else currency?.let{depotTint(it)}?:c.ink,bold=true,maxLines=2)
+        }
     }
 }
 @Composable
@@ -150,7 +167,7 @@ private fun CosmeticCard(offer:DepotCosmetic,settings:Settings,ledger:Ledger,onC
         TankPreview(settings.tankClass,look,Modifier.weight(1f).fillMaxWidth())
         FitText(item.label,16f,c.ink,Modifier.fillMaxWidth(),true)
         DepotAction(when{equipped&&owned->"Equipped";owned->"Equip";else->"${offer.price} ${offer.currency.label}"},{onCosmetic(offer.id)},Modifier.fillMaxWidth().height(34.dp),
-            enabled=ledger.garageMigrated&&!(equipped&&owned)&&(owned||balance>=offer.price))
+            enabled=ledger.garageMigrated&&!(equipped&&owned)&&(owned||balance>=offer.price),currency=if(owned)null else offer.currency)
     }
 }
 @Composable
@@ -184,6 +201,10 @@ private fun EffectPreview(label:String,modifier:Modifier){
 }
 @Composable
 fun SupplyDepotScreen(settings:Settings,ledger:Ledger,onBack:()->Unit,onCosmetic:(Int)->Unit){
+    AdaptiveMenu{SupplyDepotContent(settings,ledger,onBack,onCosmetic)}
+}
+@Composable
+private fun SupplyDepotContent(settings:Settings,ledger:Ledger,onBack:()->Unit,onCosmetic:(Int)->Unit){
     val c=Theme.colors
     var tabIndex by rememberSaveable{mutableIntStateOf(0)}
     var page by rememberSaveable{mutableIntStateOf(0)}
@@ -253,26 +274,57 @@ fun SupplyDepotScreen(settings:Settings,ledger:Ledger,onBack:()->Unit,onCosmetic
 
 @Composable
 fun DailySupplyScreen(ledger:Ledger,day:Long,onClaim:()->Unit,onBack:()->Unit){
+    AdaptiveMenu{DailySupplyContent(ledger,day,onClaim,onBack)}
+}
+@Composable
+private fun DailySupplyContent(ledger:Ledger,day:Long,onClaim:()->Unit,onBack:()->Unit){
     val c=Theme.colors;val canClaim=BuildConfig.DEBUG&&ledger.canClaimDaily(day)
-    Column(Modifier.fillMaxSize().background(c.ground).windowInsetsPadding(WindowInsets.displayCutout).padding(10.dp).testTag("daily-supply"),verticalArrangement=Arrangement.spacedBy(8.dp)){
-        Row(Modifier.fillMaxWidth().height(44.dp),verticalAlignment=Alignment.CenterVertically){
-            DepotAction("‹ Home",onBack,Modifier.width(80.dp).fillMaxHeight())
-            Spacer(Modifier.width(8.dp));FitText("DAILY SUPPLY DROP",23f,c.ink,Modifier.weight(1f),true)
+    val next=DepotCatalog.daily[ledger.dailyIndex]
+    val claimedToday=ledger.lastDailyDay==day
+    val shownDay=if(claimedToday)(ledger.dailyIndex+6)%7 else ledger.dailyIndex
+    Column(Modifier.fillMaxSize().background(c.ground).windowInsetsPadding(WindowInsets.displayCutout).padding(horizontal=14.dp,vertical=10.dp).testTag("daily-supply"),verticalArrangement=Arrangement.spacedBy(7.dp)){
+        Row(Modifier.fillMaxWidth().height(44.dp).depotPanel().padding(horizontal=6.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
+            DepotAction("‹ Home",onBack,Modifier.width(76.dp).height(36.dp))
+            FitText("DAILY SUPPLY DROP",23f,c.ink,Modifier.weight(1f),true)
+            DepotWallet(DepotCurrency.GOLD,ledger.gold,Modifier.width(90.dp))
+            DepotWallet(DepotCurrency.GEMS,ledger.gems,Modifier.width(70.dp))
         }
-        FitText("Welcome back · Missed days do not reset your calendar.",14f,c.ink2,Modifier.fillMaxWidth())
-        Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
-            DepotCatalog.daily.forEachIndexed{i,r->
-                val current=i==ledger.dailyIndex
-                val currency=if(r.gems>0)DepotCurrency.GEMS else DepotCurrency.GOLD
-                Column(Modifier.weight(1f).fillMaxHeight().depotPanel(if(current)c.raised else c.surface).padding(4.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)){
-                    FitText("DAY ${i+1}",12f,if(current)c.accent else c.ink2,Modifier.fillMaxWidth(),true)
-                    Glyph(if(r.gems>0)DepotGlyph.GEM else DepotGlyph.GOLD,depotTint(currency),Modifier.weight(1f).widthIn(max=55.dp).fillMaxWidth())
-                    FitText(if(r.gems>0)"+${r.gems} gems" else "+${r.gold} gold",15f,depotTint(currency),Modifier.fillMaxWidth(),true,maxLines=2)
-                    FitText(if(i<ledger.dailyIndex)"Claimed" else if(current&&canClaim)"Today" else "Locked",10f,c.ink2,Modifier.fillMaxWidth())
+        Column(Modifier.weight(1f).fillMaxWidth().depotPanel().padding(9.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+            FitText("Welcome back",20f,c.ink,Modifier.fillMaxWidth(),true)
+            FitText("Missed days never reset your calendar.",12f,c.ink2,Modifier.fillMaxWidth())
+            Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
+                DepotCatalog.daily.forEachIndexed{i,r->
+                    val current=i==shownDay
+                    val complete=if(claimedToday)i<=shownDay else i<ledger.dailyIndex
+                    val currency=if(r.gems>0)DepotCurrency.GEMS else DepotCurrency.GOLD
+                    val tint=depotTint(currency)
+                    val selected=current&&canClaim
+                    val shape=RoundedCornerShape(9.dp)
+                    Column(Modifier.weight(1f).fillMaxHeight().clip(shape).background(if(selected)c.accent.copy(alpha=.12f)else c.raised)
+                        .border(if(selected)2.dp else 1.dp,if(selected)c.accent else if(i==6)tint.copy(alpha=.60f)else c.line,shape).padding(5.dp),
+                        horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)){
+                        FitText("DAY ${i+1}",12f,if(selected)c.accent else c.ink2,Modifier.fillMaxWidth(),true)
+                        Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){
+                            Glyph(if(currency==DepotCurrency.GOLD)DepotGlyph.GOLD else DepotGlyph.GEM,tint,Modifier.sizeIn(maxWidth=66.dp,maxHeight=66.dp).fillMaxSize())
+                        }
+                        Row(Modifier.fillMaxWidth().height(25.dp).depotPanel(c.ground).padding(horizontal=3.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(3.dp)){
+                            Glyph(if(currency==DepotCurrency.GOLD)DepotGlyph.GOLD else DepotGlyph.GEM,tint,Modifier.size(14.dp))
+                            FitText(if(r.gems>0)"+${r.gems} Gems" else "+${r.gold} Gold",14f,tint,Modifier.weight(1f),true)
+                        }
+                        FitText(if(complete)"CLAIMED" else if(selected)"AVAILABLE" else "LOCKED",10f,if(complete||selected)c.accent else c.ink3,Modifier.fillMaxWidth(),true)
+                    }
                 }
             }
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                FitText("Day ${shownDay+1} / 7",11f,c.ink2,Modifier.weight(1f),true)
+                FitText(if(BuildConfig.DEBUG)"Free reward · No ads required" else "Server time required",11f,c.ink2,Modifier.weight(1f))
+            }
+            Box(Modifier.fillMaxWidth().height(4.dp).background(c.track,RoundedCornerShape(3.dp))){
+                Box(Modifier.fillMaxWidth((shownDay+1)/7f).fillMaxHeight().background(c.accent,RoundedCornerShape(3.dp)))
+            }
+            DepotAction(if(canClaim)"CLAIM FREE REWARD" else if(BuildConfig.DEBUG)"NEXT REWARD TOMORROW" else "COMING SOON",onClaim,Modifier.fillMaxWidth().height(45.dp),enabled=canClaim,primary=canClaim,
+                currency=if(canClaim)if(next.gems>0)DepotCurrency.GEMS else DepotCurrency.GOLD else null)
         }
-        FitText(if(!BuildConfig.DEBUG)"Rewards will require verified server time." else "Local test rewards · UTC device day · No ads required.",12f,c.ink2,Modifier.fillMaxWidth(),maxLines=2)
-        DepotAction(if(canClaim)"CLAIM FREE REWARD" else if(BuildConfig.DEBUG)"NEXT REWARD TOMORROW" else "COMING SOON",onClaim,Modifier.fillMaxWidth().height(48.dp),enabled=canClaim,primary=canClaim)
+        FitText(if(BuildConfig.DEBUG)"Local test rewards · UTC device day" else "Verified daily reward service not connected",10f,c.ink3,Modifier.fillMaxWidth())
     }
 }

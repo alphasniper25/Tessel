@@ -1,0 +1,93 @@
+import asyncio
+import struct
+import unittest
+from relay import *
+
+
+class RelayTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.relay = Relay()
+        self.server = await asyncio.start_server(self.relay.handle, "127.0.0.1", 0)
+        self.port = self.server.sockets[0].getsockname()[1]
+        self.writers = []
+
+    async def asyncTearDown(self):
+        for w in self.writers:
+            w.close()
+        await asyncio.gather(*(w.wait_closed() for w in self.writers), return_exceptions=True)
+        self.server.close()
+        await self.server.wait_closed()
+
+    async def connection(self, data):
+        r,w = await asyncio.open_connection("127.0.0.1", self.port)
+        self.writers.append(w)
+        await write_frame(w,data)
+        return r,w
+
+    def hello(self, op, name="Player", code=None, version=WIRE):
+        data = bytes([op,RELAY,version])
+        if op != PROBE:
+            data += string(name) + struct.pack("!q", 42)
+            if code is not None: data += string(code)
+        return data
+
+    async def room(self):
+        hr,hw = await self.connection(self.hello(CREATE,"Host"))
+        response = await read_frame(hr, 2)
+        self.assertEqual(CREATED,response[0])
+        code,_ = take_string(response,1)
+        gr,gw = await self.connection(self.hello(JOIN,"Guest",code))
+        response=await read_frame(gr,2)
+        self.assertEqual(JOINED,response[0])
+        peer=await read_frame(hr,2)
+        self.assertEqual(PEER,peer[0])
+        seat=struct.unpack_from("!I",peer,1)[0]
+        return hr,hw,gr,gw,code,seat
+
+    async def test_probe_and_version(self):
+        r,w=await self.connection(self.hello(PROBE))
+        self.assertEqual(bytes([OK,RELAY,WIRE]),await read_frame(r,2))
+        r,w=await self.connection(self.hello(PROBE,version=35))
+        self.assertEqual(ERROR,(await read_frame(r,2))[0])
+
+    async def test_room_routes_both_directions_and_locks(self):
+        hr,hw,gr,gw,code,seat=await self.room()
+        await write_frame(gw,bytes([SEND])+number(0)+b"TS"+bytes([WIRE,14]))
+        self.assertEqual(bytes([DATA])+number(seat)+b"TS"+bytes([WIRE,14]),await read_frame(hr,2))
+        await write_frame(hw,bytes([LOCK]))
+        self.assertEqual(bytes([LOCKED]),await read_frame(hr,2))
+        await write_frame(hw,bytes([SEND])+number(seat)+b"TS"+bytes([WIRE,2]))
+        self.assertEqual(bytes([DATA])+number(0)+b"TS"+bytes([WIRE,2]),await read_frame(gr,2))
+        r,w=await self.connection(self.hello(JOIN,"Late",code))
+        self.assertEqual(ERROR,(await read_frame(r,2))[0])
+        await write_frame(gw,bytes([PING]))
+        self.assertEqual(bytes([PONG]),await read_frame(gr,2))
+        gw.close()
+        self.assertEqual(b"",await asyncio.wait_for(hr.read(),2))
+
+    async def test_guest_cannot_send_host_frame_or_other_target(self):
+        hr,hw,gr,gw,code,seat=await self.room()
+        await write_frame(gw,bytes([SEND])+number(0)+b"TS"+bytes([WIRE,3]))
+        self.assertEqual(bytes([GONE])+number(seat),await read_frame(hr,2))
+        self.assertEqual(b"",await asyncio.wait_for(gr.read(),2))
+
+    async def test_room_isolation(self):
+        hr,hw,gr,gw,code,seat=await self.room()
+        h2,w2=await self.connection(self.hello(CREATE,"Other"))
+        self.assertEqual(CREATED,(await read_frame(h2,2))[0])
+        await write_frame(gw,bytes([SEND])+number(0)+b"TS"+bytes([WIRE,14]))
+        self.assertEqual(DATA,(await read_frame(hr,2))[0])
+        with self.assertRaises(asyncio.TimeoutError):
+            await read_frame(h2,.1)
+
+    async def test_missing_room_and_oversize(self):
+        r,w=await self.connection(self.hello(JOIN,"Guest","AAAAAA"))
+        self.assertEqual(ERROR,(await read_frame(r,2))[0])
+        r,w=await asyncio.open_connection("127.0.0.1",self.port)
+        self.writers.append(w)
+        w.write(number(MAX_FRAME+1));await w.drain()
+        self.assertEqual(ERROR,(await read_frame(r,2))[0])
+
+
+if __name__ == "__main__":
+    unittest.main()

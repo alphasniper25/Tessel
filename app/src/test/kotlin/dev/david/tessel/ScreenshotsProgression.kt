@@ -104,6 +104,23 @@ class ScreenshotsProgression{
         compose.runOnIdle{screen=2};capture("25-daily-supply")
         compose.onNodeWithText("CLAIM FREE REWARD").performClick();compose.onNodeWithText("NEXT REWARD TOMORROW").assertExists()
     }
+    @Test fun unifiedMultiplayerHubPreviews(){
+        val game=GameSurfaceView(compose.activity)
+        val lobby=dev.david.tessel.platform.net.CoopLobby(compose.activity,game)
+        var settings by mutableStateOf(dev.david.tessel.platform.store.Settings())
+        compose.setContent{TesselTheme{
+            LobbyScreen(lobby,dev.david.tessel.platform.net.LobbyState.Idle,null,settings,{},onChange={change->settings=change(settings)})
+        }}
+        compose.onNodeWithTag("unified-multiplayer-hub").assertExists()
+        capture("26-unified-local-hub")
+        compose.onNodeWithText("Bluetooth").performClick()
+        compose.runOnIdle{check(!settings.nearbyBluetooth)}
+        capture("27-local-disabled")
+        compose.onNodeWithText("Server play").performClick()
+        compose.onNodeWithText("Ubuntu test server").assertExists()
+        compose.onNodeWithText("CREATE ROOM").assertIsNotEnabled()
+        capture("28-unified-server-hub")
+    }
     @Test fun progressionViews(){
         var frame by mutableStateOf(TankEvolution.BASIC)
         var stage by mutableStateOf(1)

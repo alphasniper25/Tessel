@@ -13,6 +13,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -82,102 +85,169 @@ import dev.david.tessel.ui.theme.Theme
 import dev.david.tessel.ui.theme.Type
 import kotlinx.coroutines.delay
 
-/**
- * Finding the other phones. Checks come first, in the order a person would
- * fix them: Play services, permission, radios. Then Host or Join.
- */
+/** Combined P01/P02: the same connection hub for local and TLS relay sessions. */
 @Composable
-fun LobbyScreen(
-    lobby: CoopLobby,
-    state: LobbyState,
-    saved: Checkpoint?,
-    settings: Settings,
-    onBack: () -> Unit,
-) {
-    val c = Theme.colors
-    val context = LocalContext.current
-    var missing by remember { mutableStateOf(Readiness.missingPermissions(context)) }
-    var asked by remember { mutableStateOf(false) }
-    var bluetooth by remember { mutableStateOf(Readiness.bluetoothOn(context)) }
-    var wifi by remember { mutableStateOf(Readiness.wifiOn(context)) }
-    var location by remember { mutableStateOf(Readiness.locationOk(context)) }
-    val services = remember { Readiness.playServices(context) }
-
-    // Radios and permissions can change in system settings while this screen waits.
-    LaunchedEffect(Unit) {
-        while (true) {
-            missing = Readiness.missingPermissions(context)
-            bluetooth = Readiness.bluetoothOn(context)
-            wifi = Readiness.wifiOn(context)
-            location = Readiness.locationOk(context)
+fun LobbyScreen(lobby:CoopLobby,state:LobbyState,saved:Checkpoint?,settings:Settings,onBack:()->Unit,
+    onChange:((Settings)->Settings)->Unit={}){
+    AdaptiveMenu{
+        UnifiedMultiplayerHub(lobby,state,saved,settings,onBack,onChange)
+    }
+}
+@Composable
+private fun UnifiedMultiplayerHub(lobby:CoopLobby,state:LobbyState,saved:Checkpoint?,settings:Settings,onBack:()->Unit,onChange:((Settings)->Settings)->Unit){
+    val c=Theme.colors;val context=LocalContext.current
+    var online by rememberSaveable{mutableStateOf(lobby.isRelay)}
+    var missing by remember{mutableStateOf(Readiness.missingPermissions(context))}
+    var bluetooth by remember{mutableStateOf(Readiness.bluetoothOn(context))}
+    var wifi by remember{mutableStateOf(Readiness.wifiOn(context))}
+    var location by remember{mutableStateOf(Readiness.locationOk(context))}
+    var nfc by remember{mutableStateOf(TapReader.state(context))}
+    val services=remember{Readiness.playServices(context)}
+    var room by rememberSaveable{mutableStateOf("")}
+    var probe by remember(settings.relayAddress){mutableStateOf("Not connected")}
+    var verified by remember(settings.relayAddress){mutableStateOf(false)}
+    var probing by remember(settings.relayAddress){mutableStateOf(false)}
+    val currentAddress by androidx.compose.runtime.rememberUpdatedState(settings.relayAddress)
+    val currentProbe by androidx.compose.runtime.rememberUpdatedState<(Boolean,String)->Unit>({ok,detail->verified=ok;probe=detail;probing=false})
+    val main=remember{android.os.Handler(android.os.Looper.getMainLooper())}
+    LaunchedEffect(Unit){
+        while(true){
+            missing=Readiness.missingPermissions(context);bluetooth=Readiness.bluetoothOn(context);wifi=Readiness.wifiOn(context);location=Readiness.locationOk(context);nfc=TapReader.state(context)
             delay(1000)
         }
     }
-    val askForPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        asked = true
-        missing = Readiness.missingPermissions(context)
+    LaunchedEffect(online){lobby.selectOnline(online)}
+    val ask=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){missing=Readiness.missingPermissions(context)}
+    fun open(action:String){
+        val intent=Intent(action)
+        if(action==AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS)intent.data=Uri.fromParts("package",context.packageName,null)
+        runCatching{context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))}
     }
-    val open = { action: String ->
-        val intent = Intent(action)
-        if (action == AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS) intent.data = Uri.fromParts("package", context.packageName, null)
-        runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-    }
-
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(c.ground)
-            .windowInsetsPadding(WindowInsets.displayCutout),
-    ) {
-        Box(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = Space.x4)) {
-            BackButton("Home", onBack, Modifier.align(Alignment.CenterStart))
+    val localReady=services&&missing.isEmpty()&&bluetooth&&wifi&&location&&settings.nearbyBluetooth&&settings.nearbyWifi
+    val inPrep=state is LobbyState.Hosting||state is LobbyState.Joined||state is LobbyState.Connecting||state is LobbyState.Ended||state is LobbyState.Reconnecting
+    if(state is LobbyState.Searching&&state.invite!=null&&localReady)LaunchedEffect(state.invite){lobby.ensureLooking()}
+    Column(Modifier.fillMaxSize().background(c.ground).windowInsetsPadding(WindowInsets.displayCutout).padding(8.dp).testTag("unified-multiplayer-hub"),
+        verticalArrangement=Arrangement.spacedBy(6.dp)){
+        Row(Modifier.fillMaxWidth().height(46.dp).depotPanel().padding(horizontal=5.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
+            DepotAction("‹ Home",onBack,Modifier.width(75.dp).height(38.dp))
+            FitText(if(inPrep)"MATCH PREPARATION" else "PLAY TOGETHER",23f,c.ink,Modifier.weight(1f),true)
+            FitText(if(online)"ONLINE / TLS" else "LOCAL MULTIPLAYER",12f,if(online)c.ink2 else c.accent,Modifier.widthIn(max=140.dp),true)
         }
-        Box(
-            Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = Space.x6, vertical = Space.x2),
-            contentAlignment = Alignment.TopCenter,
-        ) {
-            Column(Modifier.widthIn(max = 560.dp).fillMaxWidth()) {
-                when {
-                    !services -> Explain(
-                        "This phone cannot play together",
-                        "Tessel finds the other phone through Google Play services, and this phone does not have them.",
-                    )
-                    missing.isNotEmpty() -> {
-                        Explain(
-                            "Find your friends' phones",
-                            "Tessel talks straight to the other phones over Bluetooth and Wi-Fi. Nothing goes over the internet, and nothing leaves the phones in the game.",
-                        )
-                        Spacer(Modifier.height(Space.x5))
-                        if (!asked) {
-                            PrimaryButton("Allow", { askForPermission.launch(Readiness.permissions()) }, Modifier.fillMaxWidth())
-                        } else {
-                            Text("Without nearby-device access the phones cannot see each other. You can allow it in Settings.", Type.footnote, c.ink2)
-                            Spacer(Modifier.height(Space.x3))
-                            Row(horizontalArrangement = Arrangement.spacedBy(Space.x3)) {
-                                SecondaryButton("Ask Again", { askForPermission.launch(Readiness.permissions()) }, Modifier.weight(1f))
-                                PrimaryButton("Open Settings", { open(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS) }, Modifier.weight(1f))
-                            }
-                        }
+        if(inPrep){
+            Column(Modifier.weight(1f).fillMaxWidth().depotPanel().verticalScroll(rememberScrollState()).padding(12.dp)){
+                Stage(lobby,state,saved,settings)
+            }
+            return@Column
+        }
+        Row(Modifier.fillMaxWidth().height(70.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+            HubMode("01 / LOCAL","Play nearby",DepotGlyph.TANK,!online,{if(online){lobby.dismiss();online=false}},Modifier.weight(1f).fillMaxHeight())
+            HubMode("02 / ONLINE","Server play",DepotGlyph.SERVER,online,{if(!online){lobby.dismiss();online=true}},Modifier.weight(1f).fillMaxHeight())
+            Column(Modifier.weight(1f).fillMaxHeight().depotPanel().padding(6.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
+                FitText("CONNECTION STATUS",10f,c.accent,Modifier.fillMaxWidth(),true)
+                FitText(if(online)probe else "Bluetooth · "+if(bluetooth&&settings.nearbyBluetooth)"On" else "Off",13f,if(online&&verified||!online&&bluetooth&&settings.nearbyBluetooth)c.accent else c.ink2,Modifier.weight(1f).fillMaxWidth(),true,maxLines=2)
+                FitText(if(online)"Private test server" else "Wi-Fi · "+if(wifi&&settings.nearbyWifi)"On" else "Off",12f,c.ink2,Modifier.weight(1f).fillMaxWidth(),maxLines=2)
+            }
+        }
+        Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+            if(!online){
+                Column(Modifier.weight(.35f).fillMaxHeight().depotPanel().padding(6.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                    FitText("CONNECTION SETTINGS",12f,c.accent,Modifier.fillMaxWidth(),true)
+                    HubToggle("Bluetooth","Nearby radio",settings.nearbyBluetooth,{v->onChange{it.copy(nearbyBluetooth=v)}},Modifier.weight(1f).fillMaxWidth())
+                    HubToggle("Wi-Fi / LAN","Nearby & direct link",settings.nearbyWifi,{v->onChange{it.copy(nearbyWifi=v)}},Modifier.weight(1f).fillMaxWidth())
+                    HubToggle("NFC pairing","Automatic quick tap",settings.nfcPairing,{v->onChange{it.copy(nfcPairing=v)}},Modifier.weight(1f).fillMaxWidth())
+                    DepotAction(if(missing.isNotEmpty())"Allow nearby access" else if(!bluetooth)"Bluetooth settings" else if(!wifi)"Wi-Fi settings" else if(!location)"Location settings" else "Manage permissions",
+                        {when{missing.isNotEmpty()->ask.launch(Readiness.permissions());!bluetooth->open(AndroidSettings.ACTION_BLUETOOTH_SETTINGS);!wifi->open(AndroidSettings.ACTION_WIFI_SETTINGS);!location->open(AndroidSettings.ACTION_LOCATION_SOURCE_SETTINGS);else->open(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS)}},Modifier.fillMaxWidth().height(35.dp))
+                    FitText("Nearby needs both radios. Toggles control app access; system radios are managed in Android.",10f,c.ink2,Modifier.fillMaxWidth(),maxLines=3)
+                }
+                Column(Modifier.weight(.65f).fillMaxHeight().depotPanel().padding(6.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
+                    Row(Modifier.fillMaxWidth().height(32.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
+                        FitText("Nearby rooms",19f,c.ink,Modifier.weight(1f),true)
+                        DepotAction("Refresh",{lobby.join()},Modifier.width(86.dp).fillMaxHeight(),enabled=localReady)
                     }
-                    !bluetooth || !wifi || !location -> {
-                        Explain("Turn on Bluetooth and Wi-Fi", "Every phone needs them on. Wi-Fi does not have to be connected to a network.")
-                        Spacer(Modifier.height(Space.x5))
-                        Group(title = null) {
-                            NavRow("Bluetooth", if (bluetooth) null else { { open(AndroidSettings.ACTION_BLUETOOTH_SETTINGS) } }, value = if (bluetooth) "On" else "Off")
-                            Divider()
-                            NavRow("Wi-Fi", if (wifi) null else { { open(AndroidSettings.ACTION_WIFI_SETTINGS) } }, value = if (wifi) "On" else "Off")
-                            if (!location) {
-                                Divider()
-                                NavRow("Location", { open(AndroidSettings.ACTION_LOCATION_SOURCE_SETTINGS) }, detail = "Older Android versions need it to find nearby phones.", value = "Off")
-                            }
-                        }
+                    val searching=state as? LobbyState.Searching
+                    var selected by rememberSaveable{mutableStateOf("")}
+                    val games=searching?.games.orEmpty()
+                    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                        if(games.isEmpty())FitText(when{
+                            !services->"Google Play services unavailable for nearby discovery."
+                            !localReady->"Enable both local methods and grant nearby permissions."
+                            searching?.problem!=null->searching.problem
+                            searching!=null->if(searching.invite!=null)"Joining ${searching.invite}…" else "Scanning for nearby hosts…"
+                            else->"Tap Refresh to find a friend's room."
+                        },14f,c.ink2,Modifier.fillMaxWidth(),maxLines=3)
+                        games.forEach{g->DepotNav(g.name+" · "+g.code,DepotGlyph.TANK,{selected=g.endpointId},Modifier.fillMaxWidth().height(42.dp),selected==g.endpointId)}
+                        if(saved!=null&&searching==null)DepotAction("Continue saved co-op",{lobby.host(saved)},Modifier.fillMaxWidth().height(38.dp),enabled=localReady)
                     }
-                    else -> Stage(lobby, state, saved, settings)
+                    Row(Modifier.fillMaxWidth().height(55.dp).depotPanel(c.raised).padding(5.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                        Glyph(DepotGlyph.NFC,c.accent,Modifier.size(30.dp))
+                        Column(Modifier.weight(1f)){
+                            FitText("NFC QUICK CONNECT",12f,c.accent,Modifier.fillMaxWidth(),true)
+                            FitText(when{!settings.nfcPairing->"Disabled";nfc==NfcState.NONE->"Not supported on this phone";nfc==NfcState.OFF->"Turn on NFC in Android";else->"Host a room, then tap phones back to back."},11f,c.ink2,Modifier.fillMaxWidth(),maxLines=2)
+                        }
+                        if(settings.nfcPairing&&nfc==NfcState.OFF)DepotAction("Enable",{open(AndroidSettings.ACTION_NFC_SETTINGS)},Modifier.width(74.dp).height(36.dp))
+                    }
+                    Row(Modifier.fillMaxWidth().height(42.dp),horizontalArrangement=Arrangement.spacedBy(5.dp)){
+                        DepotAction("HOST LOCAL ROOM",{lobby.host()},Modifier.weight(1f).fillMaxHeight(),enabled=localReady,primary=true)
+                        DepotAction("JOIN SELECTED",{games.firstOrNull{it.endpointId==selected}?.let(lobby::connect)},Modifier.weight(1f).fillMaxHeight(),enabled=localReady&&games.any{it.endpointId==selected})
+                    }
+                }
+            }else{
+                Column(Modifier.weight(.35f).fillMaxHeight().depotPanel().padding(7.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
+                    FitText("SERVER SETTINGS",12f,c.accent,Modifier.fillMaxWidth(),true)
+                    Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){Glyph(DepotGlyph.SERVER,c.accent,Modifier.size(54.dp))}
+                    FitText("Ubuntu test server",17f,c.ink,Modifier.fillMaxWidth(),true)
+                    BasicTextField(settings.relayAddress,{v->onChange{it.copy(relayAddress=v.trim().take(200))}},singleLine=true,textStyle=Type.subhead.copy(color=c.ink),cursorBrush=SolidColor(c.accent),
+                        modifier=Modifier.fillMaxWidth().depotPanel(c.raised).padding(7.dp),decorationBox={inner->if(settings.relayAddress.isBlank())Text("tls://hostname:8765",Type.footnote,c.ink3);inner()})
+                    DepotAction(if(probing)"CHECKING…" else "CONNECT",{
+                        val address=settings.relayAddress;probing=true
+                        dev.david.tessel.platform.net.RelayTransport.probe(address){ok,message->main.post{if(currentAddress==address)currentProbe(ok,message)}}
+                    },Modifier.fillMaxWidth().height(39.dp),enabled=!probing&&dev.david.tessel.platform.net.RelayTransport.endpoint(settings.relayAddress)!=null)
+                    FitText(probe,11f,if(verified)c.accent else c.ink2,Modifier.fillMaxWidth(),maxLines=3)
+                }
+                Column(Modifier.weight(.65f).fillMaxHeight(),verticalArrangement=Arrangement.spacedBy(6.dp)){
+                    Column(Modifier.weight(1f).fillMaxWidth().depotPanel().padding(8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                        FitText("01 / HOST",11f,c.accent,Modifier.fillMaxWidth(),true)
+                        FitText("Create a room",22f,c.ink,Modifier.fillMaxWidth(),true)
+                        FitText("Private code · Up to 8 players · Host phone runs the match.",12f,c.ink2,Modifier.weight(1f).fillMaxWidth(),maxLines=2)
+                        DepotAction("CREATE ROOM",{lobby.hostOnline(settings.relayAddress)},Modifier.fillMaxWidth().height(37.dp),enabled=verified,primary=true)
+                    }
+                    Column(Modifier.weight(1f).fillMaxWidth().depotPanel().padding(8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                        FitText("02 / JOIN",11f,c.accent,Modifier.fillMaxWidth(),true)
+                        FitText("Join a friend",21f,c.ink,Modifier.fillMaxWidth(),true)
+                        BasicTextField(room,{v->room=v.uppercase().filter{it in "ABCDEFGHJKMNPQRSTUVWXYZ23456789"}.take(6)},singleLine=true,textStyle=Type.headline.copy(color=c.ink,letterSpacing=.15.em),cursorBrush=SolidColor(c.accent),
+                            modifier=Modifier.fillMaxWidth().weight(1f).depotPanel(c.raised).padding(7.dp),decorationBox={inner->if(room.isEmpty())Text("ROOM CODE",Type.footnote,c.ink3);inner()})
+                        DepotAction("JOIN ROOM",{lobby.joinOnline(settings.relayAddress,room)},Modifier.fillMaxWidth().height(37.dp),enabled=verified&&room.length==6)
+                    }
                 }
             }
+        }
+    }
+}
+@Composable
+private fun HubMode(label:String,title:String,glyph:DepotGlyph,selected:Boolean,onClick:()->Unit,modifier:Modifier){
+    val c=Theme.colors
+    Row(modifier.depotPanel(if(selected)c.accent.copy(alpha=.16f) else c.surface).clickable(onClick=onClick).padding(7.dp),
+        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
+        Column(Modifier.weight(1f)){
+            FitText(label,10f,c.accent,Modifier.fillMaxWidth(),true)
+            FitText(title,20f,c.ink,Modifier.fillMaxWidth(),true)
+            FitText(if(selected)"Selected" else "Select",10f,c.ink2,Modifier.fillMaxWidth())
+        }
+        Glyph(glyph,c.accent,Modifier.size(34.dp))
+    }
+}
+@Composable
+private fun HubToggle(title:String,detail:String,checked:Boolean,onChange:(Boolean)->Unit,modifier:Modifier){
+    val c=Theme.colors
+    Row(modifier.depotPanel(c.raised).toggleable(value=checked,role=Role.Switch,onValueChange=onChange).padding(5.dp),
+        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
+        Column(Modifier.weight(1f)){
+            FitText(title,13f,c.ink,Modifier.fillMaxWidth(),true)
+            FitText(detail,10f,c.ink2,Modifier.fillMaxWidth())
+        }
+        Box(Modifier.width(33.dp).height(19.dp).background(if(checked)c.accent else c.track,CircleShape).padding(3.dp),
+            contentAlignment=if(checked)Alignment.CenterEnd else Alignment.CenterStart){
+            Box(Modifier.size(13.dp).background(if(checked)c.ground else c.ink2,CircleShape))
         }
     }
 }
@@ -186,10 +256,10 @@ fun LobbyScreen(
 private fun Stage(lobby: CoopLobby, state: LobbyState, saved: Checkpoint?, settings: Settings) {
     val c = Theme.colors
     val context = LocalContext.current
-    var nfc by remember { mutableStateOf(TapReader.state(context)) }
+    var nfc by remember { mutableStateOf(if(settings.nfcPairing&&!lobby.isRelay)TapReader.state(context)else NfcState.NONE) }
     LaunchedEffect(Unit) {
         while (true) {
-            nfc = TapReader.state(context)
+            nfc = if(settings.nfcPairing&&!lobby.isRelay)TapReader.state(context)else NfcState.NONE
             delay(1000)
         }
     }
@@ -221,17 +291,21 @@ private fun Stage(lobby: CoopLobby, state: LobbyState, saved: Checkpoint?, setti
         is LobbyState.Hosting -> {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Your code", Type.subhead, c.ink2)
+                    Text(if(lobby.isRelay)"Server room code" else "Your code", Type.subhead, c.ink2)
                     Text(state.code, Type.display.merge(Type.numbers).copy(fontSize = 56.sp, letterSpacing = 0.12.em), c.ink)
                 }
                 val joined = state.players.size
                 Text(if (joined == 0) "Nobody yet" else "$joined joined", Type.headline.merge(Type.numbers), c.ink2)
             }
             Spacer(Modifier.height(Space.x2))
+            if(lobby.isRelay)SecondaryButton("Copy room code",{
+                val clipboard=context.getSystemService(android.content.ClipboardManager::class.java)
+                clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("TESSEL room",state.code))
+            },Modifier.fillMaxWidth())
             if (nfc == NfcState.ON) {
                 Text("Hold a friend's phone back to back with this one to send them the code. Or they tap Join and pick it.", Type.subhead, c.ink2)
             } else {
-                Text("Friends tap Join and pick this code.", Type.subhead, c.ink2)
+                Text(if(lobby.isRelay)"Friends enter this private server room code." else "Friends tap Join and pick this code.", Type.subhead, c.ink2)
                 TapHint(nfc, "Turn on NFC to let friends join by holding their phone to yours.")
             }
             state.tapped?.let {

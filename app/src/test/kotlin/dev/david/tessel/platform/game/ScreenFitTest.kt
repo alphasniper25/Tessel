@@ -5,6 +5,12 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ScreenFitTest{
+    @Test fun landscapeMenuDensityIsBoundedAndScalesCompactScreens(){
+        assertEquals(1f,ScreenFit.menuScale(914f,411f),.001f)
+        assertEquals(320f/350f,ScreenFit.menuScale(740f,320f),.001f)
+        assertEquals(.76f,ScreenFit.menuScale(400f,180f),.001f)
+        assertEquals(1f,ScreenFit.menuScale(1280f,800f),.001f)
+    }
     @Test fun safeAreaAndControlsStayInsideEveryRepresentativeDisplay(){
         for((w,h) in listOf(640 to 288,740 to 320,1280 to 720,1920 to 864,2560 to 1080,2560 to 1600,320 to 640,0 to 0)){
             for(d in listOf(1f,2f,3.5f)){

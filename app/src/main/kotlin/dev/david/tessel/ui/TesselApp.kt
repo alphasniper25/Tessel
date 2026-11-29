@@ -143,7 +143,7 @@ fun TesselApp(
     LaunchedEffect(mode){if(mode==Mode.HOME||mode==Mode.OVER)upgradeSession.clear()}
     var lastSummary by remember { mutableStateOf<RunSummary?>(null) }
 
-    LaunchedEffect(settings) { game.applySettings(settings) }
+    LaunchedEffect(settings) { game.applySettings(settings);lobby.configureLocal(settings.nearbyBluetooth,settings.nearbyWifi,settings.nfcPairing) }
     LaunchedEffect(shop) { shop?.let { lastShop = it } }
     // Opening the tree is always a deliberate player action.
     LaunchedEffect(mode) { treeOpen=false;if(mode!=Mode.HOME){profileOpen=false;cardsOpen=false;depotOpen=false;dailyOpen=false} }
@@ -370,8 +370,9 @@ fun TesselApp(
                 state = lobbyState,
                 saved = saved,
                 settings = settings,
+                onChange = store::update,
                 onBack = {
-                    lobby.leave()
+                    lobby.leave();lobby.selectOnline(false)
                     lobbyOpen = false
                 },
             )

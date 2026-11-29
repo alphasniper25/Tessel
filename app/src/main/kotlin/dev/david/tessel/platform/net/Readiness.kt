@@ -34,8 +34,9 @@ object Readiness {
     fun playServices(context: Context): Boolean =
         GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context) == ConnectionResult.SUCCESS
 
-    fun bluetoothOn(context: Context): Boolean =
+    fun bluetoothOn(context: Context): Boolean = runCatching{
         context.getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled == true
+    }.getOrDefault(false)
 
     fun wifiOn(context: Context): Boolean =
         context.applicationContext.getSystemService(WifiManager::class.java)?.isWifiEnabled == true

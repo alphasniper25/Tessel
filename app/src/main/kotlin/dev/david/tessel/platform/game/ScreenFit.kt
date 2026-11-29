@@ -22,6 +22,8 @@ object ScreenFit {
     /** Shrink the bar symmetrically at a screen edge, never detach its center from the body. */
     fun attachedHalfWidth(center:Float,preferred:Float,low:Float,high:Float):Float = min(preferred,min(center-low,high-center)).coerceAtLeast(1f)
     fun stickRadius(preferred:Float,bounds:Bounds)=min(preferred,min(bounds.width*.17f,bounds.height*.29f)).coerceAtLeast(1f)
+    /** Density multiplier for constrained landscape menu chrome; independent of arena physics. */
+    fun menuScale(widthDp:Float,heightDp:Float)=min(1f,min(widthDp/740f,heightDp/350f)).coerceAtLeast(.76f)
     fun textScale(measured:Float,available:Float)=if(measured<=0f)1f else min(1f,max(0f,available)/measured)
     fun hudCenterWidth(bounds:Bounds,density:Float)=min(190f*density,bounds.width*.30f).coerceAtLeast(1f)
 }

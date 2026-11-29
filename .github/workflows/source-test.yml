@@ -1,9 +1,9 @@
-name: TESSEL Alpha.18.1 Build 49 test APK
+name: TESSEL Alpha.18.2 multiplayer & Ubuntu relay source validation
 on:
   push:
-    branches: [test/alpha18-shop-polish]
+    branches: [test/alpha18.2-multiplayer]
 concurrency:
-  group: alpha18-${{ github.ref }}
+  group: alpha18-multiplayer-${{ github.ref }}
   cancel-in-progress: true
 permissions:
   contents: read
@@ -33,11 +33,11 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: TESSEL-alpha18-shop-polish-source-regression
+          name: TESSEL-alpha18.2-android-regression
           path: app/build/test-results/testDebugUnitTest/
           if-no-files-found: ignore
           retention-days: 7
-      # Owner authorized debug assembly; intermediate APK requires local permanent signing.
+      # Owner requested source-only. No APK assembly or signing.
 
 
   tank-screenshots:
@@ -60,40 +60,36 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: TESSEL-alpha18-shop-polish-native-previews
+          name: TESSEL-alpha18.2-native-previews
           path: |
             docs/tank-geometry/*.png
             docs/progression/*.png
           if-no-files-found: warn
           retention-days: 30
 
-  intermediate-apk:
-    needs: [source-test, tank-screenshots]
+  ubuntu-relay:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-python@v5
         with:
-          distribution: temurin
-          java-version: '21'
-      - uses: android-actions/setup-android@v4
-        with:
-          packages: 'platform-tools'
-      - run: sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0"
-      - name: Assemble authorized intermediate debug APK
+          python-version: '3.12'
+      - name: Run relay protocol integration tests and validate deployment files
         run: |
-          chmod +x gradlew
-          ./gradlew --no-daemon assembleDebug
-          mkdir -p intermediate
-          cp app/build/outputs/apk/debug/app-debug.apk intermediate/TESSEL-alpha18.1-build49-CI-INTERMEDIATE.apk
-          sha256sum intermediate/*.apk
-          "${ANDROID_HOME}/build-tools/37.0.0/apksigner" verify --print-certs intermediate/TESSEL-alpha18.1-build49-CI-INTERMEDIATE.apk
-          git archive --format=zip --output=intermediate/TESSEL-alpha18.1-build49-source.zip HEAD
+          cd server
+          python -m unittest -v test_relay.py
+          python -m py_compile relay.py probe.py
+          bash -n deploy/install.sh
+          cd ..
+          test -f server/AGENTS.md
+          mkdir -p handoff
+          git archive --format=zip --prefix=TESSEL-server/ --output=handoff/TESSEL-alpha18.2-Ubuntu-Hermes.zip HEAD:server
+          git rev-parse HEAD > handoff/SOURCE-COMMIT.txt
+          sha256sum handoff/*.zip > handoff/SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: TESSEL-alpha18.1-build49-INTERMEDIATE-not-for-install
-          path: intermediate/
+          name: TESSEL-alpha18.2-Ubuntu-Hermes-handoff
+          path: handoff/
           if-no-files-found: error
-          retention-days: 7
-      # Local stable test signing and pinned certificate verification are mandatory before install.
+          retention-days: 30

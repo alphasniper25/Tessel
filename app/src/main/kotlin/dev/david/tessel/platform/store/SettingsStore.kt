@@ -96,6 +96,10 @@ data class Settings(
     val menuSounds: Boolean = true,
     val fpsLimit:FpsLimit=FpsLimit.SIXTY,
     val effectsQuality:EffectsQuality=EffectsQuality.MEDIUM,
+    val nearbyBluetooth:Boolean=true,
+    val nearbyWifi:Boolean=true,
+    val nfcPairing:Boolean=true,
+    val relayAddress:String="",
     val abilityTreeShop:Boolean=true, // Legacy preference retained; live shop always uses the map.
 )
 
@@ -124,6 +128,10 @@ class SettingsStore(context: Context) {
             .putString("fps_limit",next.fpsLimit.name)
             .putString("effects_quality",next.effectsQuality.name)
             .putBoolean("ability_tree_shop",next.abilityTreeShop)
+            .putBoolean("nearby_bluetooth",next.nearbyBluetooth)
+            .putBoolean("nearby_wifi",next.nearbyWifi)
+            .putBoolean("nfc_pairing",next.nfcPairing)
+            .putString("relay_address",next.relayAddress)
             .putBoolean(KEY_STATS, next.showStats)
             .putBoolean(KEY_LINK, next.showLink)
             .putInt(KEY_BREAK, next.breakEvery)
@@ -158,6 +166,10 @@ class SettingsStore(context: Context) {
         menuSounds = prefs.getBoolean("menu_sounds",true),
         fpsLimit=enumOr(prefs.getString("fps_limit",null),FpsLimit.SIXTY),
         effectsQuality=enumOr(prefs.getString("effects_quality",null),EffectsQuality.MEDIUM),
+        nearbyBluetooth=prefs.getBoolean("nearby_bluetooth",true),
+        nearbyWifi=prefs.getBoolean("nearby_wifi",true),
+        nfcPairing=prefs.getBoolean("nfc_pairing",true),
+        relayAddress=prefs.getString("relay_address","").orEmpty().take(200),
         abilityTreeShop=true, // Old installs cannot reopen the retired card shop.
         showStats = prefs.getBoolean(KEY_STATS, debuggable),
         showLink = prefs.getBoolean(KEY_LINK, true),

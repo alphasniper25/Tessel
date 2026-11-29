@@ -40,6 +40,13 @@ class SettingsStoreTest {
         assertTrue("reset leaves the page unlocked", SettingsStore(context).settings.value.devUnlocked)
     }
 
+    @Test fun multiplayerPreferencesPersist(){
+        val store=SettingsStore(context)
+        store.update{it.copy(nearbyBluetooth=false,nearbyWifi=true,nfcPairing=false,relayAddress="tls://test.example:8765")}
+        val next=SettingsStore(context).settings.value
+        assertFalse(next.nearbyBluetooth);assertTrue(next.nearbyWifi);assertFalse(next.nfcPairing)
+        assertEquals("tls://test.example:8765",next.relayAddress)
+    }
     @Test fun performancePresetAndIndividualOverridesSurviveRestart(){
         val store=SettingsStore(context)
         store.update{PerformancePreset.SAVER.apply(it)}

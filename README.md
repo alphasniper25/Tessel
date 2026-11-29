@@ -92,3 +92,7 @@ Co-op has been played on two phones (a Galaxy A71 and an A13), and the in-app up
 Tessel is a personal project by David Steenvoorden, built together with Claude Code. Every enemy, boss, shape and icon is original and drawn in code. It uses Android, Jetpack Compose (Apache License 2.0) and Google's Nearby Connections.
 
 The code is released under the [MIT License](LICENSE).
+
+
+## Private Ubuntu multiplayer testing (Alpha.18.2 source branch)
+See [server/README.md](server/README.md) and [Hermes deployment handoff](server/AGENTS.md). TLS relay protocol 1 forwards existing game wire 36; host phone runs combat. Use the unified Play Together screen with a verified TLS endpoint. No server has been deployed by this source change.
