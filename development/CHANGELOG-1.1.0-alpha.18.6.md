@@ -22,3 +22,11 @@ Source-only stability pass. See ROADMAP-ALPHA18.6.md for detailed implementation
 - Three new repeatable stat lanes per frame, 8 layers × 8 ranks, all Gem funded; gate grants no combat effect. Existing legacy nodes and save IDs retained. Frame-specific stat ceilings increase to 32% (standard) / 16% (signature) before diminishing returns, effective count capped at 64; shared and general percentages unchanged. Legacy research benefits are rebalanced upward; initial abilities intentionally weaker. Existing profile/ledger/checkpoint layout and relay v2/wire 36 bytes unchanged; all phones should use the same eventual client update (older clients cannot read ability ranks >3).
 - Research references: Brawl Stars repeatable cooldown gadgets (https://support.supercell.com/brawl-stars/en/articles/gadgets-4.html); Warframe separate duration/strength/efficiency (https://wiki.warframe.com/w/Abilities); Diep.io community discussion of manual drone control and automation (https://www.reddit.com/r/Diepio/comments/nff2ae). Used as design inspiration, not copied rules. Provisional prices need economy simulation and player validation.
 - Source-only validation. No APK or remote server changes.
+
+## Task 8 — Centralized balance configuration
+
+- Added the schema-version-1 balance asset, deterministic generator, typed Kotlin bindings and build-time validation. Android and headless simulations consume the same data.
+- Migrated 2,026 adjustable fields across seven domains. The four future systems have reserved, inactive settings. The field inventory identifies compatibility constraints, conditional fields and remaining source constants.
+- All 27,360 golden rows matched the Task 7 core. The seeded campaign, frame, economy and stage audit outputs also matched byte for byte. A populated ledger, co-op checkpoint and game-wire snapshot retained identical serialized bytes.
+- Guarded coin credits and reroll arithmetic at extreme integer values. Repaired two historical test fixtures and gave the Logbook layout and tank pane separately addressable semantics for its existing test.
+- Reproduced a 64,058-coin Reserve Drive. Its locked price persisted through stage change, reroll and checkpoint restoration. The player's changing-lock report and broader affordability work remain on Phase 2B. [Comparison](balance/COMPARISON.md) · [Verification](balance/VERIFICATION.md)

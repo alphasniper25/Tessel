@@ -1,0 +1,618 @@
+Source	Line at Task 8	Function	Area	Code including structural operands
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	191	hover	Movement responses and boss-pattern details	if (target < 0) return
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	195	hover	Movement responses and boss-pattern details	val d = sqrt(dx * dx + dy * dy).coerceAtLeast(0.001f)
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	204	hover	Movement responses and boss-pattern details	d > def.range * 1.1f -> {
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	208	hover	Movement responses and boss-pattern details	d < def.range * 0.75f -> {
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	209	hover	Movement responses and boss-pattern details	dvx = -ux * speed * 0.9f
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	210	hover	Movement responses and boss-pattern details	dvy = -uy * speed * 0.9f
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	215	hover	Movement responses and boss-pattern details	dvx = -uy * side * speed * 0.55f
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	216	hover	Movement responses and boss-pattern details	dvy = ux * side * speed * 0.55f
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	231	orbit	Movement responses and boss-pattern details	if (target < 0) return
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	235	orbit	Movement responses and boss-pattern details	val a = atan2(e.y[i] - ty, e.x[i] - tx) + e.aux[i] * 0.45f
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	246	dash	Movement responses and boss-pattern details	e.cue[i] = 0f
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	247	dash	Movement responses and boss-pattern details	if (e.timer[i] > 0) e.timer[i]--
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	248	dash	Movement responses and boss-pattern details	if (target < 0 || e.timer[i] > 0 || !inside(i, def.radius)) return
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	260	dash	Movement responses and boss-pattern details	e.cue[i] = 0f
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	267	dash	Movement responses and boss-pattern details	chase(i, target, speed * 0.35f)
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	270	dash	Movement responses and boss-pattern details	e.timer[i] = seconds(1.3f / rate)
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	278	park	Movement responses and boss-pattern details	if (e.mode[i] == 0) {
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	282	park	Movement responses and boss-pattern details	if (dx * dx + dy * dy < 36f) e.mode[i] = 1
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	285	park	Movement responses and boss-pattern details	chase(i, target, speed * 0.15f)
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	291	escort	Movement responses and boss-pattern details	if (b < 0) {
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	298	escort	Movement responses and boss-pattern details	val a = atan2(e.y[i] - by, e.x[i] - bx) + 0.5f
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	299	escort	Movement responses and boss-pattern details	val reach = Bestiary.of(e.type[b]).radius + def.range * 0.5f + 30f * sin(e.aux[i] + w.tick * 0.03f)
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	387	hexarch	Movement responses and boss-pattern details	chase(i, target, def.speed * scale * 0.6f)
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	388	hexarch	Movement responses and boss-pattern details	if (e.timer[i] > 0) e.timer[i]--
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	389	hexarch	Movement responses and boss-pattern details	e.cue[i] = if (e.timer[i] < TELL_TICKS) 1f - e.timer[i] / TELL_TICKS.toFloat() else 0f
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	390	hexarch	Movement responses and boss-pattern details	if (e.timer[i] <= 0) {
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	392	hexarch	Movement responses and boss-pattern details	1 -> B.Enemies.BossPatterns.Hexarch.firstInterval
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	393	hexarch	Movement responses and boss-pattern details	2 -> B.Enemies.BossPatterns.Hexarch.secondInterval
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	399	hexarch	Movement responses and boss-pattern details	val skip = w.rng.int(0, count - 1)
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	400	hexarch	Movement responses and boss-pattern details	val turnBy = if (phase == 3 && e.modeTicks[i] / 120 % 2 == 1) -0.4f else 0.4f
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	402	hexarch	Movement responses and boss-pattern details	val speed = if (phase == 3) B.Enemies.BossPatterns.Hexarch.lateSpeed else B.Enemies.BossPatterns.Hexarch.shotSpeed
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	403	hexarch	Movement responses and boss-pattern details	for (k in 0 until count) {
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	408	hexarch	Movement responses and boss-pattern details	if (phase >= 2 && e.modeTicks[i] % seconds(B.Enemies.BossPatterns.Hexarch.reinforcementSeconds) == 0) {
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	409	hexarch	Movement responses and boss-pattern details	val helpers = if (phase == 3) 4 else 3
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	410	hexarch	Movement responses and boss-pattern details	for (k in 0 until helpers) {
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	411	hexarch	Movement responses and boss-pattern details	val a = w.rng.range(0f, TWO_PI)
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	414	hexarch	Movement responses and boss-pattern details	if (phase == 3) w.spawnEnemy(Bestiary.SLAB, e.x[i], e.y[i] + def.radius)
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	423	lancer	Movement responses and boss-pattern details	e.cue[i] = 0f
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	424	lancer	Movement responses and boss-pattern details	if (target >= 0) {
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	427	lancer	Movement responses and boss-pattern details	val d = sqrt(dx * dx + dy * dy).coerceAtLeast(0.001f)
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	429	lancer	Movement responses and boss-pattern details	val toward = if (d > B.Enemies.BossPatterns.Lancer.hoverOuter) 1f else if (d < B.Enemies.BossPatterns.Lancer.hoverInner) -1f else 0f
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	430	lancer	Movement responses and boss-pattern details	dvx = dx / d * speed * toward - dy / d * speed * 0.5f
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	431	lancer	Movement responses and boss-pattern details	dvy = dy / d * speed * toward + dx / d * speed * 0.5f
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	434	lancer	Movement responses and boss-pattern details	if (e.timer[i] > 0) e.timer[i]--
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	435	lancer	Movement responses and boss-pattern details	if (e.timer[i] <= 0 && target >= 0) {
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	436	lancer	Movement responses and boss-pattern details	e.timer[i] = seconds(1f / rate)
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	437	lancer	Movement responses and boss-pattern details	fan(e.x[i], e.y[i], e.angle[i], 3, B.Enemies.BossPatterns.Lancer.fanSpread, B.Enemies.BossPatterns.Lancer.shotSpeed, def.radius)
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	439	lancer	Movement responses and boss-pattern details	if (e.modeTicks[i] >= seconds(B.Enemies.BossPatterns.Lancer.hoverSeconds) && target >= 0) {
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	445	lancer	Movement responses and boss-pattern details	val windup = seconds(if (phase == 3) B.Enemies.BossPatterns.Lancer.lateWindup else B.Enemies.BossPatterns.Lancer.windup)
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	450	lancer	Movement responses and boss-pattern details	e.cue[i] = 0f
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	455	lancer	Movement responses and boss-pattern details	if ((hitWall && e.modeTicks[i] > 8) || e.modeTicks[i] >= seconds(B.Enemies.BossPatterns.Lancer.chargeSeconds)) {
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	456	lancer	Movement responses and boss-pattern details	dvx = 0f
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	457	lancer	Movement responses and boss-pattern details	dvy = 0f
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	459	lancer	Movement responses and boss-pattern details	if (phase >= 2) ring(e.x[i], e.y[i], 10, w.rng.range(0f, TWO_PI), B.Enemies.BossPatterns.Lancer.ringSpeed, r)
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	460	lancer	Movement responses and boss-pattern details	e.aux[i] += 1f
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	461	lancer	Movement responses and boss-pattern details	if (phase == 3 && e.aux[i] < 3f && target >= 0) {
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	465	lancer	Movement responses and boss-pattern details	e.aux[i] = 0f
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	478	apiary	Movement responses and boss-pattern details	val wave = seconds(if (phase == 1) B.Enemies.BossPatterns.Apiary.firstWaveSeconds else B.Enemies.BossPatterns.Apiary.laterWaveSeconds)
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	479	apiary	Movement responses and boss-pattern details	if (e.modeTicks[i] % wave == seconds(1f) && escorts < 10) {
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	480	apiary	Movement responses and boss-pattern details	val n = if (phase == 1) 5 else 6
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	481	apiary	Movement responses and boss-pattern details	for (k in 0 until n) {
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	486	apiary	Movement responses and boss-pattern details	if (e.timer[i] > 0) e.timer[i]--
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	487	apiary	Movement responses and boss-pattern details	e.cue[i] = if (e.timer[i] < TELL_TICKS) 1f - e.timer[i] / TELL_TICKS.toFloat() else 0f
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	488	apiary	Movement responses and boss-pattern details	if (e.timer[i] <= 0 && target >= 0) {
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	490	apiary	Movement responses and boss-pattern details	if (phase == 3 && e.aux[i] >= 1f) {
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	491	apiary	Movement responses and boss-pattern details	ring(e.x[i], e.y[i], 14, w.rng.range(0f, TWO_PI), B.Enemies.BossPatterns.Apiary.ringSpeed, def.radius)
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	492	apiary	Movement responses and boss-pattern details	e.aux[i] = 0f
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	494	apiary	Movement responses and boss-pattern details	fan(e.x[i], e.y[i], angleTo(i, target), 5, B.Enemies.BossPatterns.Apiary.fanSpread, B.Enemies.BossPatterns.Apiary.fanSpeed, def.radius)
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	495	apiary	Movement responses and boss-pattern details	e.aux[i] += 1f
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	503	gyre	Movement responses and boss-pattern details	if (e.mode[i] == 1) {
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	504	gyre	Movement responses and boss-pattern details	seek(i, ARENA_W / 2f, ARENA_H / 2f, def.speed * scale * 1.5f)
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	505	gyre	Movement responses and boss-pattern details	val dx = ARENA_W / 2f - e.x[i]
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	506	gyre	Movement responses and boss-pattern details	val dy = ARENA_H / 2f - e.y[i]
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	507	gyre	Movement responses and boss-pattern details	if (dx * dx + dy * dy < 100f) enter(i, 2)
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	510	gyre	Movement responses and boss-pattern details	chase(i, target, 8f)
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	512	gyre	Movement responses and boss-pattern details	val dir = if (e.modeTicks[i] / seconds(B.Enemies.BossPatterns.Gyre.turnSeconds) % 2 == 0) 1f else -1f
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	513	gyre	Movement responses and boss-pattern details	e.angle[i] = wrap(e.angle[i] + dir * 0.9f * TICK_SECONDS)
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	514	gyre	Movement responses and boss-pattern details	if (e.timer[i] > 0) e.timer[i]--
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	515	gyre	Movement responses and boss-pattern details	if (e.timer[i] <= 0) {
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	518	gyre	Movement responses and boss-pattern details	ring(e.x[i], e.y[i], phase + 2, e.aux[i], B.Enemies.BossPatterns.Gyre.ringSpeed, def.radius)
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	520	gyre	Movement responses and boss-pattern details	if (phase == 3 && target >= 0 && e.modeTicks[i] % seconds(B.Enemies.BossPatterns.Gyre.fanSeconds) == 0) {
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	521	gyre	Movement responses and boss-pattern details	fan(e.x[i], e.y[i], angleTo(i, target), 3, 0.2f, B.Enemies.BossPatterns.Gyre.fanSpeed, def.radius)
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	528	rampart	Movement responses and boss-pattern details	chase(i, target, def.speed * scale * 0.5f)
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	529	rampart	Movement responses and boss-pattern details	if (e.timer[i] > 0) e.timer[i]--
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	530	rampart	Movement responses and boss-pattern details	e.cue[i] = if (e.timer[i] < TELL_TICKS) 1f - e.timer[i] / TELL_TICKS.toFloat() else 0f
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	531	rampart	Movement responses and boss-pattern details	if (e.timer[i] > 0) return
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	532	rampart	Movement responses and boss-pattern details	e.timer[i] = seconds((if (phase == 1) B.Enemies.BossPatterns.Rampart.firstInterval else if (phase == 2) B.Enemies.BossPatterns.Rampart.secondInterval else B.Enemies.BossPatterns.Rampart.lastInterval) / rate)
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	533	rampart	Movement responses and boss-pattern details	e.aux[i] += 1f
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	534	rampart	Movement responses and boss-pattern details	val fromTop = phase != 2 || e.aux[i].toInt() % 2 == 0
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	535	rampart	Movement responses and boss-pattern details	val fromSide = phase >= 2
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	537	rampart	Movement responses and boss-pattern details	val slots = 22
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	538	rampart	Movement responses and boss-pattern details	val gap = w.rng.int(0, slots - 4)
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	539	rampart	Movement responses and boss-pattern details	for (k in 0 until slots) {
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	540	rampart	Movement responses and boss-pattern details	if (k - gap in 0..2) continue
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	541	rampart	Movement responses and boss-pattern details	w.spawnHostile((k + 0.5f) * ARENA_W / slots, 0f, HALF_PI, B.Enemies.BossPatterns.Rampart.wallSpeed, shooter)
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	545	rampart	Movement responses and boss-pattern details	val slots = 12
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	546	rampart	Movement responses and boss-pattern details	val gap = w.rng.int(0, slots - 3)
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	547	rampart	Movement responses and boss-pattern details	for (k in 0 until slots) {
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	548	rampart	Movement responses and boss-pattern details	if (k - gap in 0..1) continue
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	549	rampart	Movement responses and boss-pattern details	w.spawnHostile(0f, (k + 0.5f) * ARENA_H / slots, 0f, B.Enemies.BossPatterns.Rampart.wallSpeed, shooter)
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	557	pendulum	Movement responses and boss-pattern details	val turn = (if (phase == 1) 0.5f else if (phase == 2) 0.8f else 1.1f) * TICK_SECONDS
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	558	pendulum	Movement responses and boss-pattern details	val dir = if (e.modeTicks[i] / seconds(B.Enemies.BossPatterns.Pendulum.reverseSeconds) % 2 == 0) 1f else -1f
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	560	pendulum	Movement responses and boss-pattern details	seek(i, ARENA_W / 2f + cos(e.aux[i]) * 520f, ARENA_H / 2f + sin(e.aux[i]) * 230f, def.speed * scale * 1.8f)
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	561	pendulum	Movement responses and boss-pattern details	if (e.timer[i] > 0) e.timer[i]--
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	562	pendulum	Movement responses and boss-pattern details	e.cue[i] = if (e.timer[i] < TELL_TICKS) 1f - e.timer[i] / TELL_TICKS.toFloat() else 0f
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	563	pendulum	Movement responses and boss-pattern details	if (e.timer[i] <= 0 && target >= 0) {
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	565	pendulum	Movement responses and boss-pattern details	val n = if (phase == 1) 3 else if (phase == 2) 5 else 8
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	566	pendulum	Movement responses and boss-pattern details	fan(e.x[i], e.y[i], angleTo(i, target), n, if (phase == 3) B.Enemies.BossPatterns.Pendulum.lateSpread else B.Enemies.BossPatterns.Pendulum.fanSpread, B.Enemies.BossPatterns.Pendulum.fanSpeed, def.radius)
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	568	pendulum	Movement responses and boss-pattern details	if (phase >= 2 && e.modeTicks[i] % seconds(if(twin)B.Enemies.BossPatterns.Pendulum.twinRingSeconds else B.Enemies.BossPatterns.Pendulum.ringSeconds) == 0) ring(e.x[i], e.y[i], if (phase == 3) 16 else 12, e.aux[i], B.Enemies.BossPatterns.Pendulum.ringSpeed, def.radius)
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	574	lattice	Movement responses and boss-pattern details	chase(i, target, def.speed * scale * 0.6f)
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	575	lattice	Movement responses and boss-pattern details	if (e.timer[i] > 0) e.timer[i]--
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	576	lattice	Movement responses and boss-pattern details	e.cue[i] = if (e.timer[i] < TELL_TICKS) 1f - e.timer[i] / TELL_TICKS.toFloat() else 0f
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	577	lattice	Movement responses and boss-pattern details	if (e.timer[i] > 0) return
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	578	lattice	Movement responses and boss-pattern details	e.timer[i] = seconds((if (phase == 3) B.Enemies.BossPatterns.Lattice.lateInterval else B.Enemies.BossPatterns.Lattice.interval) / rate)
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	579	lattice	Movement responses and boss-pattern details	e.aux[i] += 1f
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	580	lattice	Movement responses and boss-pattern details	val n = if (phase == 1) 6 else 12
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	581	lattice	Movement responses and boss-pattern details	val offset = (if (e.aux[i].toInt() % 2 == 0) 0f else HALF_PI / 2f) + (if (phase == 3) e.aux[i] * B.Enemies.BossPatterns.Lattice.lateTurn else 0f)
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	588	sower	Movement responses and boss-pattern details	chase(i, target, def.speed * scale * 0.8f)
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	589	sower	Movement responses and boss-pattern details	if (e.timer[i] > 0) e.timer[i]--
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	590	sower	Movement responses and boss-pattern details	if (e.timer[i] <= 0) {
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	592	sower	Movement responses and boss-pattern details	w.spawnHostile(e.x[i], e.y[i], w.rng.range(0f, TWO_PI), B.Enemies.BossPatterns.Sower.trailSpeed, shooter)
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	594	sower	Movement responses and boss-pattern details	val every = seconds(if (phase == 2) B.Enemies.BossPatterns.Sower.secondRingSeconds else B.Enemies.BossPatterns.Sower.lateRingSeconds)
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	595	sower	Movement responses and boss-pattern details	e.cue[i] = if (phase >= 2 && every - e.modeTicks[i] % every < TELL_TICKS) 1f - (every - e.modeTicks[i] % every) / TELL_TICKS.toFloat() else 0f
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	596	sower	Movement responses and boss-pattern details	if (phase >= 2 && e.modeTicks[i] % every == 0) ring(e.x[i], e.y[i], if (phase == 3) 20 else 16, w.rng.range(0f, TWO_PI), B.Enemies.BossPatterns.Sower.ringSpeed, def.radius)
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	597	sower	Movement responses and boss-pattern details	if (phase == 3 && target >= 0 && e.modeTicks[i] % seconds(B.Enemies.BossPatterns.Sower.fanSeconds) == 0) {
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	598	sower	Movement responses and boss-pattern details	fan(e.x[i], e.y[i], angleTo(i, target), 5, 0.2f, B.Enemies.BossPatterns.Sower.fanSpeed, def.radius)
+app/src/main/kotlin/dev/david/tessel/core/sim/Brains.kt	611	shoot	Movement responses and boss-pattern details	w.spawnHostile(x + cos(a) * r * 0.9f, y + sin(a) * r * 0.9f, a, speed, shooter)
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	27	(declaration)	Core strike patterns, escorts and state transition pacing	var strikeParity = 0
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	31	(declaration)	Core strike patterns, escorts and state transition pacing	var form = 0
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	43	show	Core strike patterns, escorts and state transition pacing	var warnShare = 0f
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	46	show	Core strike patterns, escorts and state transition pacing	private var strikeTicks = 0
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	47	show	Core strike patterns, escorts and state transition pacing	private var gapTicks = 0
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	48	show	Core strike patterns, escorts and state transition pacing	private var elapsed = 0
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	49	show	Core strike patterns, escorts and state transition pacing	private var nextTheft = 0
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	50	show	Core strike patterns, escorts and state transition pacing	private var thefts = 0
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	52	show	Core strike patterns, escorts and state transition pacing	private var cursor = 0
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	73	reset	Core strike patterns, escorts and state transition pacing	strikeTicks = 0
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	74	reset	Core strike patterns, escorts and state transition pacing	gapTicks = 0
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	75	reset	Core strike patterns, escorts and state transition pacing	elapsed = 0
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	76	reset	Core strike patterns, escorts and state transition pacing	nextTheft = 0
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	77	reset	Core strike patterns, escorts and state transition pacing	thefts = 0
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	79	reset	Core strike patterns, escorts and state transition pacing	cursor = 0
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	80	reset	Core strike patterns, escorts and state transition pacing	warnShare = 0f
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	81	reset	Core strike patterns, escorts and state transition pacing	stolen.fill(0)
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	82	reset	Core strike patterns, escorts and state transition pacing	slotId.fill(0)
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	87	reset	Core strike patterns, escorts and state transition pacing	form = 0
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	95	begin	Core strike patterns, escorts and state transition pacing	gapTicks = secs(2.6f)
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	104	think	Core strike patterns, escorts and state transition pacing	if(form==1 || form==3) hazards.tick(i,form) else hazards.reset()
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	106	think	Core strike patterns, escorts and state transition pacing	1 -> {
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	108	think	Core strike patterns, escorts and state transition pacing	if (elapsed == 1) nextTheft = secs(CoreRules.FIRST_THEFT_SECONDS)
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	111	think	Core strike patterns, escorts and state transition pacing	if(strike!=STRIKE_NONE || (hazards.hidden==0 && !hazards.beamActive)) strikes(hurry * rate, 1f)
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	112	think	Core strike patterns, escorts and state transition pacing	if (nextTheft > 0 && --nextTheft == 0) takeFromEveryone()
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	113	think	Core strike patterns, escorts and state transition pacing	if (!halfTaken && share < 0.5f) {
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	118	think	Core strike patterns, escorts and state transition pacing	2 -> {
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	120	think	Core strike patterns, escorts and state transition pacing	warnShare = 0f
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	122	think	Core strike patterns, escorts and state transition pacing	e.mode[i] = 3
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	123	think	Core strike patterns, escorts and state transition pacing	e.modeTicks[i] = 0
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	124	think	Core strike patterns, escorts and state transition pacing	elapsed = 0
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	125	think	Core strike patterns, escorts and state transition pacing	gapTicks = secs(3f)
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	126	think	Core strike patterns, escorts and state transition pacing	nextTheft = secs(CoreRules.THEFT_GAP * 0.5f)
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	129	think	Core strike patterns, escorts and state transition pacing	3 -> {
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	131	think	Core strike patterns, escorts and state transition pacing	if(strike!=STRIKE_NONE || (hazards.hidden==0 && !hazards.beamActive)) strikes(rate, CoreRules.SECOND_FORM_SLOWER)
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	132	think	Core strike patterns, escorts and state transition pacing	if (nextTheft > 0 && --nextTheft == 0) {
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	138	think	Core strike patterns, escorts and state transition pacing	e.cue[i] = if (strike == STRIKE_WARN) warnShare else 0f
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	147	intercept	Core strike patterns, escorts and state transition pacing	if (e.type[j] != Bestiary.CORE || e.mode[j] != 1) return false
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	148	intercept	Core strike patterns, escorts and state transition pacing	e.mode[j] = 2
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	149	intercept	Core strike patterns, escorts and state transition pacing	e.modeTicks[j] = 0
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	157	intercept	Core strike patterns, escorts and state transition pacing	for (k in 0 until SLOTS) {
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	160	intercept	Core strike patterns, escorts and state transition pacing	if (i < 0) continue
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	162	intercept	Core strike patterns, escorts and state transition pacing	e.mode[i] = 1
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	179	died	Core strike patterns, escorts and state transition pacing	form = 0
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	183	died	Core strike patterns, escorts and state transition pacing	if (k >= 0) slotState[k] = DEAD
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	192	strikes	Core strike patterns, escorts and state transition pacing	if (--gapTicks <= 0) {
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	195	strikes	Core strike patterns, escorts and state transition pacing	strikeParity = strikeParity xor 1
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	196	strikes	Core strike patterns, escorts and state transition pacing	warnShare = 0f
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	201	strikes	Core strike patterns, escorts and state transition pacing	warnShare = 1f - strikeTicks / total.toFloat()
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	202	strikes	Core strike patterns, escorts and state transition pacing	if (--strikeTicks <= 0) {
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	205	strikes	Core strike patterns, escorts and state transition pacing	warnShare = 1f
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	212	strikes	Core strike patterns, escorts and state transition pacing	if (--strikeTicks <= 0) {
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	214	strikes	Core strike patterns, escorts and state transition pacing	warnShare = 0f
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	225	land	Core strike patterns, escorts and state transition pacing	for (p in 0 until w.playerCount) {
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	226	land	Core strike patterns, escorts and state transition pacing	if (!pl.alive(p) || pl.invuln[p] > 0) continue
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	238	takeFromEveryone	Core strike patterns, escorts and state transition pacing	for (p in 0 until w.playerCount) {
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	240	takeFromEveryone	Core strike patterns, escorts and state transition pacing	val mask = pl.perks[p] and (1 shl Perks.SIPHON).inv() and dev.david.tessel.core.content.SkillTree.MASK.inv()
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	241	takeFromEveryone	Core strike patterns, escorts and state transition pacing	if (mask == 0) continue
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	242	takeFromEveryone	Core strike patterns, escorts and state transition pacing	var pick = w.rng.int(0, Integer.bitCount(mask) - 1)
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	243	takeFromEveryone	Core strike patterns, escorts and state transition pacing	var perk = 0
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	244	takeFromEveryone	Core strike patterns, escorts and state transition pacing	for (k in 0 until Perks.count) {
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	245	takeFromEveryone	Core strike patterns, escorts and state transition pacing	if (mask shr k and 1 == 0) continue
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	246	takeFromEveryone	Core strike patterns, escorts and state transition pacing	if (pick-- == 0) {
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	251	takeFromEveryone	Core strike patterns, escorts and state transition pacing	pl.perks[p] = pl.perks[p] and (1 shl perk).inv()
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	252	takeFromEveryone	Core strike patterns, escorts and state transition pacing	stolen[p] = stolen[p] or (1 shl perk)
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	254	takeFromEveryone	Core strike patterns, escorts and state transition pacing	pl.maxHp[p] = max(1, pl.maxHp[p] - 2)
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	257	takeFromEveryone	Core strike patterns, escorts and state transition pacing	w.events.add(Events.PERK_STOLEN, p, pl.x[p], pl.y[p], 0f, 0f, 0f, perk)
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	263	giveBack	Core strike patterns, escorts and state transition pacing	for (p in 0 until w.playerCount) {
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	265	giveBack	Core strike patterns, escorts and state transition pacing	if (mask == 0) continue
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	266	giveBack	Core strike patterns, escorts and state transition pacing	for (k in 0 until Perks.count) {
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	267	giveBack	Core strike patterns, escorts and state transition pacing	if (mask shr k and 1 == 0) continue
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	268	giveBack	Core strike patterns, escorts and state transition pacing	pl.perks[p] = pl.perks[p] or (1 shl k)
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	270	giveBack	Core strike patterns, escorts and state transition pacing	pl.maxHp[p] += 2
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	271	giveBack	Core strike patterns, escorts and state transition pacing	if (pl.hp[p] > 0) pl.hp[p] = min(pl.maxHp[p], pl.hp[p] + 2)
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	273	giveBack	Core strike patterns, escorts and state transition pacing	w.events.add(Events.PERK_BACK, p, pl.x[p], pl.y[p], 0f, 0f, 0f, k)
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	275	giveBack	Core strike patterns, escorts and state transition pacing	stolen[p] = 0
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	282	slotX	Core strike patterns, escorts and state transition pacing	fun slotX(k: Int) = ARENA_W / 2f + cos(angle(k)) * CoreRules.BUBBLE_RX
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	283	slotY	Core strike patterns, escorts and state transition pacing	fun slotY(k: Int) = ARENA_H / 2f + sin(angle(k)) * CoreRules.BUBBLE_RY
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	287	slotOf	Core strike patterns, escorts and state transition pacing	for (k in 0 until SLOTS) if (slotId[k] == id && slotState[k] != DEAD) return k
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	293	indexOf	Core strike patterns, escorts and state transition pacing	for (i in 0 until e.count) if (e.id[i] == id) return i
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	302	docked	Core strike patterns, escorts and state transition pacing	return k >= 0 && slotState[k] == DOCKED
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	312	tend	Core strike patterns, escorts and state transition pacing	if (k < 0) return false
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	317	tend	Core strike patterns, escorts and state transition pacing	e.kx[i] = 0f
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	318	tend	Core strike patterns, escorts and state transition pacing	e.ky[i] = 0f
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	337	tend	Core strike patterns, escorts and state transition pacing	e.kx[i] = 0f
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	338	tend	Core strike patterns, escorts and state transition pacing	e.ky[i] = 0f
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	349	tick	Core strike patterns, escorts and state transition pacing	var out = 0
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	350	tick	Core strike patterns, escorts and state transition pacing	var alive = 0
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	351	tick	Core strike patterns, escorts and state transition pacing	for (k in 0 until SLOTS) {
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	354	tick	Core strike patterns, escorts and state transition pacing	if (i < 0 || e.hp[i] <= 0f) {
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	369	tick	Core strike patterns, escorts and state transition pacing	var tries = 0
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	374	tick	Core strike patterns, escorts and state transition pacing	if (i < 0) continue
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	377	tick	Core strike patterns, escorts and state transition pacing	e.mode[i] = 1
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	378	tick	Core strike patterns, escorts and state transition pacing	e.modeTicks[i] = 0
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	380	tick	Core strike patterns, escorts and state transition pacing	cursor = (k + 1) % SLOTS
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	382	tick	Core strike patterns, escorts and state transition pacing	if (!coreAlive && alive == 0 && w.phase == Phase.FIGHT) {
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	389	cellParity	Core strike patterns, escorts and state transition pacing	((x / CoreRules.CELL).toInt() + (y / CoreRules.CELL).toInt()) and 1
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	391	secs	Core strike patterns, escorts and state transition pacing	private fun secs(s: Float) = max(1, (s * TICK_HZ).toInt())
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	394	secs	Core strike patterns, escorts and state transition pacing	const val STRIKE_NONE = 0
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	395	secs	Core strike patterns, escorts and state transition pacing	const val STRIKE_WARN = 1
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	396	secs	Core strike patterns, escorts and state transition pacing	const val STRIKE_HIT = 2
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	398	secs	Core strike patterns, escorts and state transition pacing	const val SLOTS = 8
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	399	secs	Core strike patterns, escorts and state transition pacing	private const val DOCKED = 0
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	400	secs	Core strike patterns, escorts and state transition pacing	private const val OUT = 1
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	401	secs	Core strike patterns, escorts and state transition pacing	private const val RETURN = 2
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	402	secs	Core strike patterns, escorts and state transition pacing	private const val DEAD = 3
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	404	secs	Core strike patterns, escorts and state transition pacing	private const val TWO_PI = (2.0 * Math.PI).toFloat()
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreFight.kt	405	secs	Core strike patterns, escorts and state transition pacing	private const val HALF_PI = (Math.PI / 2.0).toFloat()
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreHazards.kt	31	tick	Scripted reinforcement composition and beam hit geometry	if(hidden>0)hidden--
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreHazards.kt	33	tick	Scripted reinforcement composition and beam hit geometry	waved=true;hidden=B.Enemies.CoreHazards.hiddenSeconds*TICK_HZ;warning=0;firing=0;count=0
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreHazards.kt	34	tick	Scripted reinforcement composition and beam hit geometry	repeat(10){k->val a=k*2f*PI.toFloat()/10;val sx=(ARENA_W/2+cos(a)*(ARENA_W*.43f));val sy=(ARENA_H/2+sin(a)*(ARENA_H*.40f));w.spawnEnemy(if(k%3==0)Bestiary.SLAB else Bestiary.PIP,sx,sy)}
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreHazards.kt	36	tick	Scripted reinforcement composition and beam hit geometry	if(nextBeam>0)nextBeam--
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreHazards.kt	37	tick	Scripted reinforcement composition and beam hit geometry	if(hidden==0 && !beamActive && w.core.strike==CoreFight.STRIKE_NONE && nextBeam==0){
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreHazards.kt	39	tick	Scripted reinforcement composition and beam hit geometry	target=w.nearestPlayer(e.x[i],e.y[i]); if(target>=0){warning=TICK_HZ;val dx=p.x[target]-e.x[i];val dy=p.y[target]-e.y[i];val d=sqrt(dx*dx+dy*dy).coerceAtLeast(.1f);val at=(d-B.Enemies.CoreHazards.beamLead).coerceAtLeast(0f);headX=e.x[i]+dx/d*at;headY=e.y[i]+dy/d*at}
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreHazards.kt	41	tick	Scripted reinforcement composition and beam hit geometry	if(warning>0 && --warning==0) firing=B.Enemies.CoreHazards.beamSeconds*TICK_HZ
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreHazards.kt	42	tick	Scripted reinforcement composition and beam hit geometry	if(firing>0 && hidden==0){
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreHazards.kt	44	tick	Scripted reinforcement composition and beam hit geometry	if(target in 0 until w.playerCount && p.alive(target)){
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreHazards.kt	45	tick	Scripted reinforcement composition and beam hit geometry	val dx=p.x[target]-headX;val dy=p.y[target]-headY;val d=sqrt(dx*dx+dy*dy).coerceAtLeast(.01f);val v=min(d,B.Enemies.CoreHazards.beamSpeed*TICK_SECONDS)
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreHazards.kt	48	tick	Scripted reinforcement composition and beam hit geometry	if(firing%B.Enemies.CoreHazards.trailStep==0 && count<CAP){x[count]=headX;y[count]=headY;life[count]=B.Enemies.CoreHazards.trailLife*TICK_HZ;count++}
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreHazards.kt	50	tick	Scripted reinforcement composition and beam hit geometry	var j=0
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreHazards.kt	51	tick	Scripted reinforcement composition and beam hit geometry	while(j<count){if(--life[j]<=0){val k=--count;for(q in j until k){x[q]=x[q+1];y[q]=y[q+1];life[q]=life[q+1]};continue};j++}
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreHazards.kt	52	tick	Scripted reinforcement composition and beam hit geometry	for(a in 0 until w.playerCount){
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreHazards.kt	53	tick	Scripted reinforcement composition and beam hit geometry	if(!p.alive(a)||p.invuln[a]>0)continue
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreHazards.kt	54	tick	Scripted reinforcement composition and beam hit geometry	for(k in 0 until count){val dx=p.x[a]-x[k];val dy=p.y[a]-y[k];val r=RADIUS+Balance.PLAYER_RADIUS*.65f
+app/src/main/kotlin/dev/david/tessel/core/sim/CoreHazards.kt	58	tick	Scripted reinforcement composition and beam hit geometry	companion object {const val CAP=24;const val RADIUS=20f}
+app/src/main/kotlin/dev/david/tessel/core/sim/DroneWing.kt	28	step	Drone command, targeting, separation, steering and interception	var hasOwner=false;for(p in 0 until w.playerCount){if(pl.alive(p)&&pl.evolution[p].drones&&!w.duel.on)hasOwner=true else if(frames[p]>=0)clearOwner(p)}
+app/src/main/kotlin/dev/david/tessel/core/sim/DroneWing.kt	30	step	Drone command, targeting, separation, steering and interception	var bossCount=0;for(j in 0 until e.count)if(Bestiary.of(e.type[j]).boss)bossSlots[bossCount++]=j
+app/src/main/kotlin/dev/david/tessel/core/sim/DroneWing.kt	31	step	Drone command, targeting, separation, steering and interception	for(p in 0 until w.playerCount){
+app/src/main/kotlin/dev/david/tessel/core/sim/DroneWing.kt	33	step	Drone command, targeting, separation, steering and interception	if(s==null||!pl.alive(p)||w.duel.on){if(frames[p]>=0)clearOwner(p);continue}
+app/src/main/kotlin/dev/david/tessel/core/sim/DroneWing.kt	37	step	Drone command, targeting, separation, steering and interception	for(k in 0 until s.cap)radius[base+k]=bodyRadius
+app/src/main/kotlin/dev/david/tessel/core/sim/DroneWing.kt	38	step	Drone command, targeting, separation, steering and interception	val spacing=(bodyRadius*2f+4f)*(bodyRadius*2f+4f)
+app/src/main/kotlin/dev/david/tessel/core/sim/DroneWing.kt	40	step	Drone command, targeting, separation, steering and interception	val reach=if(mode==2)min(pl.droneCommandRange(p),180f) else pl.droneCommandRange(p)
+app/src/main/kotlin/dev/david/tessel/core/sim/DroneWing.kt	41	step	Drone command, targeting, separation, steering and interception	if(count(p)<s.cap && nextSpawn[p]>0 && pl.stun[p]==0)nextSpawn[p]--
+app/src/main/kotlin/dev/david/tessel/core/sim/DroneWing.kt	42	step	Drone command, targeting, separation, steering and interception	if(nextSpawn[p]==0&&pl.stun[p]==0){for(k in 0 until s.cap){val i=base+k;if(hp[i]>0)continue
+app/src/main/kotlin/dev/david/tessel/core/sim/DroneWing.kt	46	step	Drone command, targeting, separation, steering and interception	x[i]=(px+mount.muzzleX(ax,ay)*Balance.PLAYER_RADIUS+dx*bodyRadius*.45f).coerceIn(bodyRadius,ARENA_W-bodyRadius)
+app/src/main/kotlin/dev/david/tessel/core/sim/DroneWing.kt	47	step	Drone command, targeting, separation, steering and interception	y[i]=(py+mount.muzzleY(ax,ay)*Balance.PLAYER_RADIUS+dy*bodyRadius*.45f).coerceIn(bodyRadius,ARENA_H-bodyRadius)
+app/src/main/kotlin/dev/david/tessel/core/sim/DroneWing.kt	48	step	Drone command, targeting, separation, steering and interception	prevX[i]=x[i];prevY[i]=y[i];angle[i]=atan2(dy,dx);hp[i]=s.hp;contact[i]=15;target[i]=-1;visualPulse[i]=12
+app/src/main/kotlin/dev/david/tessel/core/sim/DroneWing.kt	52	step	Drone command, targeting, separation, steering and interception	val input=inputs[p];val manual=mode!=2&&pl.stun[p]==0&&(mode==1||(input.fire&&input.aimX*input.aimX+input.aimY*input.aimY>.01f))
+app/src/main/kotlin/dev/david/tessel/core/sim/DroneWing.kt	53	step	Drone command, targeting, separation, steering and interception	val aim=atan2(pl.aimY[p],pl.aimX[p]);val cx=px+cos(aim)*reach*.8f;val cy=py+sin(aim)*reach*.8f
+app/src/main/kotlin/dev/david/tessel/core/sim/DroneWing.kt	57	step	Drone command, targeting, separation, steering and interception	var nearest=-1;var aimed=-1
+app/src/main/kotlin/dev/david/tessel/core/sim/DroneWing.kt	59	step	Drone command, targeting, separation, steering and interception	if(pl.stun[p]==0)for(j in 0 until e.count){
+app/src/main/kotlin/dev/david/tessel/core/sim/DroneWing.kt	64	step	Drone command, targeting, separation, steering and interception	if(manual&&ds<bestAim&&along>0f&&along*along>=ds*.80f){bestAim=ds;aimed=j}
+app/src/main/kotlin/dev/david/tessel/core/sim/DroneWing.kt	68	step	Drone command, targeting, separation, steering and interception	val attackTarget=if(aimed>=0)aimed else if(mode==1)-1 else nearest
+app/src/main/kotlin/dev/david/tessel/core/sim/DroneWing.kt	69	step	Drone command, targeting, separation, steering and interception	if(pl.stun[p]>0||(mode!=2&&(manual||attackTarget>=0)))guardSlot[p]=-1
+app/src/main/kotlin/dev/david/tessel/core/sim/DroneWing.kt	70	step	Drone command, targeting, separation, steering and interception	else if((w.tick+p)%6==0)selectGuard(w,p,s)
+app/src/main/kotlin/dev/david/tessel/core/sim/DroneWing.kt	71	step	Drone command, targeting, separation, steering and interception	for(k in 0 until s.cap){val i=base+k;if(hp[i]<=0)continue
+app/src/main/kotlin/dev/david/tessel/core/sim/DroneWing.kt	72	step	Drone command, targeting, separation, steering and interception	anyLiving=true;prevX[i]=x[i];prevY[i]=y[i];if(contact[i]>0)contact[i]--;if(visualPulse[i]>0)visualPulse[i]--
+app/src/main/kotlin/dev/david/tessel/core/sim/DroneWing.kt	73	step	Drone command, targeting, separation, steering and interception	val a=k*2f*PI.toFloat()/s.cap+w.tick*TICK_SECONDS*.85f
+app/src/main/kotlin/dev/david/tessel/core/sim/DroneWing.kt	75	step	Drone command, targeting, separation, steering and interception	if(mode==2&&i==guardSlot[p]&&pl.stun[p]==0){
+app/src/main/kotlin/dev/david/tessel/core/sim/DroneWing.kt	76	step	Drone command, targeting, separation, steering and interception	tx=guardX[p];ty=guardY[p];target[i]=-1;targetSlot[i]=-1
+app/src/main/kotlin/dev/david/tessel/core/sim/DroneWing.kt	77	step	Drone command, targeting, separation, steering and interception	}else if(attackTarget>=0){
+app/src/main/kotlin/dev/david/tessel/core/sim/DroneWing.kt	81	step	Drone command, targeting, separation, steering and interception	tx=cx+cos(a)*24f;ty=cy+sin(a)*24f
+app/src/main/kotlin/dev/david/tessel/core/sim/DroneWing.kt	82	step	Drone command, targeting, separation, steering and interception	target[i]=-1;targetSlot[i]=-1
+app/src/main/kotlin/dev/david/tessel/core/sim/DroneWing.kt	84	step	Drone command, targeting, separation, steering and interception	target[i]=-1;targetSlot[i]=-1
+app/src/main/kotlin/dev/david/tessel/core/sim/DroneWing.kt	85	step	Drone command, targeting, separation, steering and interception	if(i==guardSlot[p]&&pl.stun[p]==0){tx=guardX[p];ty=guardY[p]}
+app/src/main/kotlin/dev/david/tessel/core/sim/DroneWing.kt	87	step	Drone command, targeting, separation, steering and interception	val ox=x[i]-px;val oy=y[i]-py;if(ox*ox+oy*oy>(reach+85f)*(reach+85f)){tx=px;ty=py;target[i]=-1}
+app/src/main/kotlin/dev/david/tessel/core/sim/DroneWing.kt	89	step	Drone command, targeting, separation, steering and interception	for(q in base until base+s.cap){if(q==i||hp[q]<=0)continue;val sx=x[i]-x[q];val sy=y[i]-y[q];val ds=sx*sx+sy*sy;if(ds in .01f..spacing){dx+=sx*(spacing-ds)/ds.coerceAtLeast(16f);dy+=sy*(spacing-ds)/ds.coerceAtLeast(16f)}}
+app/src/main/kotlin/dev/david/tessel/core/sim/DroneWing.kt	90	step	Drone command, targeting, separation, steering and interception	val d=sqrt(dx*dx+dy*dy);if(d>.01f){val travel=min(d,s.speed*TICK_SECONDS);x[i]=(x[i]+dx/d*travel).coerceIn(bodyRadius,ARENA_W-bodyRadius);y[i]=(y[i]+dy/d*travel).coerceIn(bodyRadius,ARENA_H-bodyRadius);angle[i]=atan2(dy,dx)}
+app/src/main/kotlin/dev/david/tessel/core/sim/DroneWing.kt	91	step	Drone command, targeting, separation, steering and interception	if(contact[i]>0)continue
+app/src/main/kotlin/dev/david/tessel/core/sim/DroneWing.kt	95	step	Drone command, targeting, separation, steering and interception	var hits=0;val limit=pl.droneTargets(p)
+app/src/main/kotlin/dev/david/tessel/core/sim/DroneWing.kt	128	selectGuard	Drone command, targeting, separation, steering and interception	guardSlot[p]=-1
+app/src/main/kotlin/dev/david/tessel/core/sim/DroneWing.kt	131	selectGuard	Drone command, targeting, separation, steering and interception	var bestTime=.32f
+app/src/main/kotlin/dev/david/tessel/core/sim/DroneWing.kt	132	selectGuard	Drone command, targeting, separation, steering and interception	var gx=0f;var gy=0f
+app/src/main/kotlin/dev/david/tessel/core/sim/DroneWing.kt	133	selectGuard	Drone command, targeting, separation, steering and interception	for(i in 0 until h.count){
+app/src/main/kotlin/dev/david/tessel/core/sim/DroneWing.kt	134	selectGuard	Drone command, targeting, separation, steering and interception	if(h.life[i]<=0)continue
+app/src/main/kotlin/dev/david/tessel/core/sim/DroneWing.kt	138	selectGuard	Drone command, targeting, separation, steering and interception	if(a<1f)continue
+app/src/main/kotlin/dev/david/tessel/core/sim/DroneWing.kt	140	selectGuard	Drone command, targeting, separation, steering and interception	if(t<=0f||t>=bestTime)continue
+app/src/main/kotlin/dev/david/tessel/core/sim/DroneWing.kt	142	selectGuard	Drone command, targeting, separation, steering and interception	if(tx*tx+ty*ty>30f*30f)continue
+app/src/main/kotlin/dev/david/tessel/core/sim/DroneWing.kt	144	selectGuard	Drone command, targeting, separation, steering and interception	val len=sqrt(ox*ox+oy*oy).coerceAtLeast(.001f)
+app/src/main/kotlin/dev/david/tessel/core/sim/DroneWing.kt	145	selectGuard	Drone command, targeting, separation, steering and interception	if(len>240f)continue
+app/src/main/kotlin/dev/david/tessel/core/sim/DroneWing.kt	146	selectGuard	Drone command, targeting, separation, steering and interception	val ring=min(s.orbit*.82f,65f)
+app/src/main/kotlin/dev/david/tessel/core/sim/DroneWing.kt	149	selectGuard	Drone command, targeting, separation, steering and interception	if(bestTime>=.32f)return
+app/src/main/kotlin/dev/david/tessel/core/sim/DroneWing.kt	152	selectGuard	Drone command, targeting, separation, steering and interception	for(k in 0 until s.cap){
+app/src/main/kotlin/dev/david/tessel/core/sim/DroneWing.kt	153	selectGuard	Drone command, targeting, separation, steering and interception	val i=base+k;if(hp[i]<=0)continue
+app/src/main/kotlin/dev/david/tessel/core/sim/Director.kt	92	choose	Threat group growth, pack placement and edge clearance	var total = 0f
+app/src/main/kotlin/dev/david/tessel/core/sim/Director.kt	93	choose	Threat group growth, pack placement and edge clearance	for (k in 0 until Bestiary.size) total += weight(k, stage, t)
+app/src/main/kotlin/dev/david/tessel/core/sim/Director.kt	94	choose	Threat group growth, pack placement and edge clearance	if (total <= 0f) {
+app/src/main/kotlin/dev/david/tessel/core/sim/Director.kt	95	choose	Threat group growth, pack placement and edge clearance	type = -1
+app/src/main/kotlin/dev/david/tessel/core/sim/Director.kt	100	choose	Threat group growth, pack placement and edge clearance	for (k in 0 until Bestiary.size) {
+app/src/main/kotlin/dev/david/tessel/core/sim/Director.kt	102	choose	Threat group growth, pack placement and edge clearance	if (wk <= 0f) continue
+app/src/main/kotlin/dev/david/tessel/core/sim/Director.kt	112	choose	Threat group growth, pack placement and edge clearance	val growth = if (def.cost >= 4f) age / 6 else age / 3
+app/src/main/kotlin/dev/david/tessel/core/sim/Director.kt	113	choose	Threat group growth, pack placement and edge clearance	size = def.group + rng.int(0, def.groupSpread) + if (def.pack) growth * 2 else growth
+app/src/main/kotlin/dev/david/tessel/core/sim/Director.kt	126	place	Threat group growth, pack placement and edge clearance	val along = w.rng.range(-70f, 70f)
+app/src/main/kotlin/dev/david/tessel/core/sim/Director.kt	127	place	Threat group growth, pack placement and edge clearance	val out = w.rng.range(0f, 40f)
+app/src/main/kotlin/dev/david/tessel/core/sim/Director.kt	141	edgePoint	Threat group growth, pack placement and edge clearance	for (attempt in 0 until 6) {
+app/src/main/kotlin/dev/david/tessel/core/sim/Director.kt	144	edgePoint	Threat group growth, pack placement and edge clearance	s < ARENA_W -> at(s, -out, 1f, 0f, 0f, -1f)
+app/src/main/kotlin/dev/david/tessel/core/sim/Director.kt	145	edgePoint	Threat group growth, pack placement and edge clearance	s < ARENA_W + ARENA_H -> at(ARENA_W + out, s - ARENA_W, 0f, 1f, 1f, 0f)
+app/src/main/kotlin/dev/david/tessel/core/sim/Director.kt	146	edgePoint	Threat group growth, pack placement and edge clearance	s < 2 * ARENA_W + ARENA_H -> at(s - ARENA_W - ARENA_H, ARENA_H + out, 1f, 0f, 0f, 1f)
+app/src/main/kotlin/dev/david/tessel/core/sim/Director.kt	147	edgePoint	Threat group growth, pack placement and edge clearance	else -> at(-out, s - 2 * ARENA_W - ARENA_H, 0f, 1f, -1f, 0f)
+app/src/main/kotlin/dev/david/tessel/core/sim/Director.kt	149	edgePoint	Threat group growth, pack placement and edge clearance	if (w.nearestPlayer(ex, ey, SAFE_DISTANCE) < 0) return
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	765	bringBoss	Status effects, combat, revive, pickups, fight and duel family rules	val x=(n+1)*ARENA_W/(kinds.size+1f)
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	766	bringBoss	Status effects, combat, revive, pickups, fight and duel family rules	val i=spawnEnemy(type,x,-r-8f)
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	767	bringBoss	Status effects, combat, revive, pickups, fight and duel family rules	if(i>=0){if(type==Bestiary.CORE)core.begin();events.add(Events.BOSS_IN,type,x,0f)}
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	771	bringBoss	Status effects, combat, revive, pickups, fight and duel family rules	val round = (stage / Bestiary.BOSS_EVERY - 1).coerceAtLeast(0)
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	773	bringBoss	Status effects, combat, revive, pickups, fight and duel family rules	devBoss >= 0 -> devBoss
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	778	bringBoss	Status effects, combat, revive, pickups, fight and duel family rules	val twin = devBoss<0 && stage==CampaignScaling.TWIN_STAGE
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	779	bringBoss	Status effects, combat, revive, pickups, fight and duel family rules	val i = spawnEnemy(type, ARENA_W / 2f - if(twin) 235f else 0f, -r - 8f)
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	780	bringBoss	Status effects, combat, revive, pickups, fight and duel family rules	if (i >= 0) {
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	783	bringBoss	Status effects, combat, revive, pickups, fight and duel family rules	val other=spawnEnemy(type,ARENA_W/2f+235f,-r-8f)
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	785	bringBoss	Status effects, combat, revive, pickups, fight and duel family rules	if(other>=0){enemies.hp[other]*=CampaignScaling.TWIN_HP_SHARE;enemies.maxHp[other]=enemies.hp[other];enemies.aux[other]=3.14f}
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	788	bringBoss	Status effects, combat, revive, pickups, fight and duel family rules	events.add(Events.BOSS_IN, type, ARENA_W / 2f, 0f)
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	793	bringBoss	Status effects, combat, revive, pickups, fight and duel family rules	private val bigs = IntArray(16)
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	794	bringBoss	Status effects, combat, revive, pickups, fight and duel family rules	private var bigCount = 0
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	894	startDuel	Status effects, combat, revive, pickups, fight and duel family rules	for (i in 0 until playerCount) {
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	897	startDuel	Status effects, combat, revive, pickups, fight and duel family rules	if (p == 0) continue
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	899	startDuel	Status effects, combat, revive, pickups, fight and duel family rules	lv[Upgrades.FIRE_RATE] = p * 3
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	900	startDuel	Status effects, combat, revive, pickups, fight and duel family rules	lv[Upgrades.VELOCITY] = p * 2
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	901	startDuel	Status effects, combat, revive, pickups, fight and duel family rules	lv[Upgrades.RANGE] = p * 2
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	902	startDuel	Status effects, combat, revive, pickups, fight and duel family rules	lv[Upgrades.SPEED] = p * 2
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	903	startDuel	Status effects, combat, revive, pickups, fight and duel family rules	lv[Upgrades.CALIBER] = p * 2
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1036	shoot	Status effects, combat, revive, pickups, fight and duel family rules	val damage = if (remote[p]) 0f else pl.damage(p)
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1047	shoot	Status effects, combat, revive, pickups, fight and duel family rules	if(i>=0&&!duel.on&&pl.counterShots(p))bullets.counterPower[i]=pl.damage(p)
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1148	damageEnemy	Status effects, combat, revive, pickups, fight and duel family rules	if (def.boss && (e.mode[j] == 0 || (e.type[j] == Bestiary.GYRE && e.mode[j] == 1 && e.elite[j] != Elite.TETHERED))) return
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1150	damageEnemy	Status effects, combat, revive, pickups, fight and duel family rules	if (e.type[j] == Bestiary.CORE && e.mode[j] == 2) return
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1152	damageEnemy	Status effects, combat, revive, pickups, fight and duel family rules	val shielded = e.type[j] == Bestiary.APIARY && brains.escorts > 0
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1154	damageEnemy	Status effects, combat, revive, pickups, fight and duel family rules	val chance=if((projectile||drone)&&owner in 0 until playerCount)players.criticalChance(owner) else 0f
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1155	damageEnemy	Status effects, combat, revive, pickups, fight and duel family rules	val crit=if(chance>0f&&critRng.nextFloat()<chance)players.criticalMultiplier(owner) else 1f
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1156	damageEnemy	Status effects, combat, revive, pickups, fight and duel family rules	val raw = damage * crit * (if (shielded) SHIELDED_DAMAGE else 1f) * (if (armored) Elite.ARMOR else 1f)
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1158	damageEnemy	Status effects, combat, revive, pickups, fight and duel family rules	if(dealt<=0f)return
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1160	damageEnemy	Status effects, combat, revive, pickups, fight and duel family rules	if (owner in 0 until playerCount) players.dealt[owner] += min(dealt, max(e.hp[j], 0f))
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1165	damageEnemy	Status effects, combat, revive, pickups, fight and duel family rules	if(!projectile||owner !in 0 until playerCount||!players.evolution[owner].heavyCannon){
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1169	damageEnemy	Status effects, combat, revive, pickups, fight and duel family rules	if (e.hp[j] > 0f) {
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1182	kill	Status effects, combat, revive, pickups, fight and duel family rules	val elite = e.elite[j] in 1 until Elite.COUNT
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1183	kill	Status effects, combat, revive, pickups, fight and duel family rules	players.points[owner] += Scoring.kill(e.type[j]) * (if (elite) 3 else 1)
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1185	kill	Status effects, combat, revive, pickups, fight and duel family rules	val drops = (if (def.coinChance >= 1f || rng.nextFloat() < def.coinChance) def.coins else 0) * (if (elite) 2 else 1)
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1186	kill	Status effects, combat, revive, pickups, fight and duel family rules	val fling = if (def.boss) 260f else 150f
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1188	kill	Status effects, combat, revive, pickups, fight and duel family rules	val a = rng.range(0f, TWO_PI)
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1189	kill	Status effects, combat, revive, pickups, fight and duel family rules	val s = rng.range(60f, fling)
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1199	kill	Status effects, combat, revive, pickups, fight and duel family rules	if ((devAllBosses||e.type[j]!=Bestiary.CORE&&e.elite[j]!=Elite.TETHERED) && phase == Phase.FIGHT && (0 until e.count).none { it!=j && e.hp[it]>0f && Bestiary.of(e.type[it]).boss }) {
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1343	hurtPlayer	Status effects, combat, revive, pickups, fight and duel family rules	internal fun hurtPlayer(p: Int, cause: Int, loss: Int = -1, allowRam: Boolean = !Cause.isShot(cause)) {
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1348	hurtPlayer	Status effects, combat, revive, pickups, fight and duel family rules	pl.sinceHit[p] = 0
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1349	hurtPlayer	Status effects, combat, revive, pickups, fight and duel family rules	val protected = allowRam && !Cause.isShot(cause) && Cause.type(cause)>=0 && !duel.on && pl.evolution[p].melee && pl.shieldCooldown[p] == 0
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1354	hurtPlayer	Status effects, combat, revive, pickups, fight and duel family rules	by !in 0 until Bestiary.size -> 1
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1355	hurtPlayer	Status effects, combat, revive, pickups, fight and duel family rules	devDamage[by] != 1 -> devDamage[by]
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1359	hurtPlayer	Status effects, combat, revive, pickups, fight and duel family rules	val late=CampaignScaling.damage(stage,difficulty,by in 0 until Bestiary.size && Bestiary.of(by).boss)
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1360	hurtPlayer	Status effects, combat, revive, pickups, fight and duel family rules	val amount = if(loss>0) loss else (base+late-if(Cause.isShot(cause)) pl.evolution[p].projectileArmor else 0).coerceAtLeast(1)
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1361	hurtPlayer	Status effects, combat, revive, pickups, fight and duel family rules	if(by in 0 until Bestiary.size && !duel.on) when(Bestiary.of(by).status) {
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1362	hurtPlayer	Status effects, combat, revive, pickups, fight and duel family rules	StatusEffect.BURN, StatusEffect.POISON -> if(pl.poisonTicks[p]==0) {pl.poisonTicks[p]=(if(Bestiary.of(by).status==StatusEffect.BURN)B.Enemies.Status.burnSeconds else B.Enemies.Status.poisonSeconds)*TICK_HZ;pl.poisonSource[p]=by}
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1366	hurtPlayer	Status effects, combat, revive, pickups, fight and duel family rules	if (pl.hp[p] - amount <= 0 && pl.has(p, Perks.SECOND_WIND) && !pl.windUsed[p]) {
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1368	hurtPlayer	Status effects, combat, revive, pickups, fight and duel family rules	pl.hp[p] = 1
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1375	hurtPlayer	Status effects, combat, revive, pickups, fight and duel family rules	pl.invuln[p] = if(protected) (0.25f*TICK_HZ).toInt() else INVULN_TICKS
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1376	hurtPlayer	Status effects, combat, revive, pickups, fight and duel family rules	if(!protected) { pl.hurt[p] = HURT_TICKS; events.add(Events.PLAYER_HIT, p, px, py, ref=if(!allowRam)1 else 0) }
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1379	hurtPlayer	Status effects, combat, revive, pickups, fight and duel family rules	if (allowRam && !practice && !duel.on && !Cause.isShot(cause) && Cause.type(cause) >= 0 && pl.ramDamage(p) > 0f && (!pl.evolution[p].melee || pl.ramMoving(p))) {
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1380	hurtPlayer	Status effects, combat, revive, pickups, fight and duel family rules	var nearest = -1
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1382	hurtPlayer	Status effects, combat, revive, pickups, fight and duel family rules	for (j in 0 until e.count) {
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1383	hurtPlayer	Status effects, combat, revive, pickups, fight and duel family rules	if (e.hp[j] <= 0f || e.type[j] != Cause.type(cause) || core.docked(j)) continue
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1387	hurtPlayer	Status effects, combat, revive, pickups, fight and duel family rules	val reach = Balance.PLAYER_RADIUS + Bestiary.of(e.type[j]).radius + 18f
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1390	hurtPlayer	Status effects, combat, revive, pickups, fight and duel family rules	if (nearest >= 0) {
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1391	hurtPlayer	Status effects, combat, revive, pickups, fight and duel family rules	val d = sqrt(nearestDistance).coerceAtLeast(0.001f)
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1398	hurtPlayer	Status effects, combat, revive, pickups, fight and duel family rules	if(protected && frame.impactRadius>0f) {
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1399	hurtPlayer	Status effects, combat, revive, pickups, fight and duel family rules	for(j in 0 until n) {
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1400	hurtPlayer	Status effects, combat, revive, pickups, fight and duel family rules	if(j==nearest || e.hp[j]<=0f || core.docked(j) || Bestiary.of(e.type[j]).boss) continue
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1403	hurtPlayer	Status effects, combat, revive, pickups, fight and duel family rules	val dist=sqrt(ds).coerceAtLeast(.001f)
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1409	hurtPlayer	Status effects, combat, revive, pickups, fight and duel family rules	val radius = if(protected) Balance.PLAYER_RADIUS*2f else Balance.HIT_SHOVE_RADIUS
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1410	hurtPlayer	Status effects, combat, revive, pickups, fight and duel family rules	for (j in 0 until e.count) {
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1415	hurtPlayer	Status effects, combat, revive, pickups, fight and duel family rules	if (d2 >= radius * radius || d2 < 0.0001f) continue
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1417	hurtPlayer	Status effects, combat, revive, pickups, fight and duel family rules	if (pl.has(p, Perks.SHOCKWAVE) && e.hp[j] > 0f && (!pl.evolution[p].melee||pl.ramMoving(p))) damageEnemy(j, SHOCKWAVE_DAMAGE, dx / d, dy / d, p)
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1418	hurtPlayer	Status effects, combat, revive, pickups, fight and duel family rules	val force = Balance.HIT_SHOVE * (1f - d / radius) / Bestiary.of(e.type[j]).mass
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1423	hurtPlayer	Status effects, combat, revive, pickups, fight and duel family rules	if (pl.hp[p] <= 0) {
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1424	hurtPlayer	Status effects, combat, revive, pickups, fight and duel family rules	pl.hp[p] = 0
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1425	hurtPlayer	Status effects, combat, revive, pickups, fight and duel family rules	pl.poisonTicks[p]=0
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1446	revivePlayers	Status effects, combat, revive, pickups, fight and duel family rules	if (playerCount < 2) return
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1449	revivePlayers	Status effects, combat, revive, pickups, fight and duel family rules	for (p in 0 until playerCount) {
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1452	revivePlayers	Status effects, combat, revive, pickups, fight and duel family rules	pl.revive[p] = 0
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1456	revivePlayers	Status effects, combat, revive, pickups, fight and duel family rules	for (q in 0 until playerCount) {
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1464	revivePlayers	Status effects, combat, revive, pickups, fight and duel family rules	pl.revive[p] = max(0, pl.revive[p] - 2)
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1469	revivePlayers	Status effects, combat, revive, pickups, fight and duel family rules	pl.revive[p] = 0
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1470	revivePlayers	Status effects, combat, revive, pickups, fight and duel family rules	pl.hp[p] = max(1, pl.maxHp[p] / 2)
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1472	revivePlayers	Status effects, combat, revive, pickups, fight and duel family rules	pl.invuln[p] = INVULN_TICKS * 2
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1474	revivePlayers	Status effects, combat, revive, pickups, fight and duel family rules	for (q in 0 until playerCount) {
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1488	moveCoins	Status effects, combat, revive, pickups, fight and duel family rules	val pickup = Balance.PLAYER_RADIUS + Balance.COIN_RADIUS + 2f
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1489	moveCoins	Status effects, combat, revive, pickups, fight and duel family rules	for (i in 0 until c.count) {
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1491	moveCoins	Status effects, combat, revive, pickups, fight and duel family rules	if (t >= 0 && !pl.alive(t)) t = -1
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1492	moveCoins	Status effects, combat, revive, pickups, fight and duel family rules	if (t < 0) t = magnetFor(c.x[i], c.y[i])
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1495	moveCoins	Status effects, combat, revive, pickups, fight and duel family rules	if (t >= 0) {
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1502	moveCoins	Status effects, combat, revive, pickups, fight and duel family rules	c.value[i] = 0
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1519	moveCoins	Status effects, combat, revive, pickups, fight and duel family rules	private var shareTurn = 0
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1541	credit	Status effects, combat, revive, pickups, fight and duel family rules	if (n <= 1) {
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1547	credit	Status effects, combat, revive, pickups, fight and duel family rules	for (q in 0 until playerCount) {
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1551	credit	Status effects, combat, revive, pickups, fight and duel family rules	while (rest > 0) {
+app/src/main/kotlin/dev/david/tessel/core/sim/World.kt	1555	credit	Status effects, combat, revive, pickups, fight and duel family rules	creditSeat(q,1)
+app/src/main/kotlin/dev/david/tessel/core/sim/Pools.kt	141	damage	Stat floors, player perk effects, drone refill/range and useful-rank predicates	var d = scaled(p, UpgradeStat.DAMAGE, Balance.BULLET_DAMAGE) * character[p].damageScale * (1f + Upgrades.delta(levels[p], UpgradeStat.DAMAGE_BONUS))
+app/src/main/kotlin/dev/david/tessel/core/sim/Pools.kt	143	damage	Stat floors, player perk effects, drone refill/range and useful-rank predicates	if (has(p, Perks.LAST_STAND) && hp[p] in 1..2) d *= B.Tanks.Perks.lastStandDamage
+app/src/main/kotlin/dev/david/tessel/core/sim/Pools.kt	144	damage	Stat floors, player perk effects, drone refill/range and useful-rank predicates	if (surge[p] > 0) d *= Elite.SURGE_DAMAGE
+app/src/main/kotlin/dev/david/tessel/core/sim/Pools.kt	145	damage	Stat floors, player perk effects, drone refill/range and useful-rank predicates	return d * evolution[p].damage * skillFactor(p,SkillBonus.DAMAGE) * expansionFactor(p,ExpansionEffect.POWER) * techniqueMultiplier(p,TechniqueBoost.POWER) * if(evolution[p].drones) 1f + Upgrades.delta(levels[p],UpgradeStat.DRONE_POWER) else 1f
+app/src/main/kotlin/dev/david/tessel/core/sim/Pools.kt	152	fireRate	Stat floors, player perk effects, drone refill/range and useful-rank predicates	if (surge[p] > 0) r *= Elite.SURGE_FIRE
+app/src/main/kotlin/dev/david/tessel/core/sim/Pools.kt	157	pierce	Stat floors, player perk effects, drone refill/range and useful-rank predicates	fun pierce(p: Int) = evolution[p].extraPierce + Upgrades.delta(levels[p], UpgradeStat.PIERCE).toInt() + if (has(p, Perks.HEAVY_ROUNDS)) 1 else 0
+app/src/main/kotlin/dev/david/tessel/core/sim/Pools.kt	166	regenIntervalTicks	Stat floors, player perk effects, drone refill/range and useful-rank predicates	fun regenIntervalTicks(p:Int)=(regenSeconds(p)*TICK_HZ/expansionFactor(p,ExpansionEffect.REPAIR)).toInt().coerceAtLeast(if(evolution[p].melee)3*TICK_HZ else 5*TICK_HZ)
+app/src/main/kotlin/dev/david/tessel/core/sim/Pools.kt	169	regenAt	Stat floors, player perk effects, drone refill/range and useful-rank predicates	val base=minOf(if(a==0)B.Tanks.Combat.defaultRegen else a,if(b==0)B.Tanks.Combat.defaultRegen else b)
+app/src/main/kotlin/dev/david/tessel/core/sim/Pools.kt	171	regenAt	Stat floors, player perk effects, drone refill/range and useful-rank predicates	return (base-B.Tanks.Combat.regenStep*level).coerceAtLeast(if(evolution[p].melee)4 else 6)
+app/src/main/kotlin/dev/david/tessel/core/sim/Pools.kt	177	ramToward	Stat floors, player perk effects, drone refill/range and useful-rank predicates	return ramMoving(p)&&dot>0f&&dot*dot>=.04f*(x*x+y*y)*(dx*dx+dy*dy)
+app/src/main/kotlin/dev/david/tessel/core/sim/Pools.kt	180	droneCommandRange	Stat floors, player perk effects, drone refill/range and useful-rank predicates	fun droneCommandRange(p:Int,extra:Float=0f):Float {
+app/src/main/kotlin/dev/david/tessel/core/sim/Pools.kt	181	droneCommandRange	Stat floors, player perk effects, drone refill/range and useful-rank predicates	val spec=evolution[p].droneSpec?:return 0f
+app/src/main/kotlin/dev/david/tessel/core/sim/Pools.kt	182	droneCommandRange	Stat floors, player perk effects, drone refill/range and useful-rank predicates	return (spec.reach*(1f+(Upgrades.delta(levels[p],UpgradeStat.RANGE)+extra)*.5f+skill(p,SkillBonus.RANGE)*.005f)).coerceAtMost(B.Tanks.Combat.maxDroneRange)
+app/src/main/kotlin/dev/david/tessel/core/sim/Pools.kt	184	droneReplacementTicks	Stat floors, player perk effects, drone refill/range and useful-rank predicates	fun droneReplacementTicks(p:Int,extra:Float=0f,temporary:Boolean=true):Int {
+app/src/main/kotlin/dev/david/tessel/core/sim/Pools.kt	185	droneReplacementTicks	Stat floors, player perk effects, drone refill/range and useful-rank predicates	val spec=evolution[p].droneSpec?:return 0
+app/src/main/kotlin/dev/david/tessel/core/sim/Pools.kt	186	droneReplacementTicks	Stat floors, player perk effects, drone refill/range and useful-rank predicates	var rate=(1f+Upgrades.delta(levels[p],UpgradeStat.FIRE_RATE)+extra)*character[p].fireScale*skillFactor(p,SkillBonus.FIRE_RATE)*expansionFactor(p,ExpansionEffect.TEMPO)
+app/src/main/kotlin/dev/david/tessel/core/sim/Pools.kt	189	droneReplacementTicks	Stat floors, player perk effects, drone refill/range and useful-rank predicates	if(temporary&&surge[p]>0)rate*=Elite.SURGE_FIRE
+app/src/main/kotlin/dev/david/tessel/core/sim/Pools.kt	190	droneReplacementTicks	Stat floors, player perk effects, drone refill/range and useful-rank predicates	return (spec.respawn*TICK_HZ/rate.coerceIn(.5f,3f)).toInt().coerceAtLeast(B.Tanks.Combat.minRefillTicks)
+app/src/main/kotlin/dev/david/tessel/core/sim/Pools.kt	193	usefulCardLevels	Stat floors, player perk effects, drone refill/range and useful-rank predicates	if(requested<=0||!Upgrades.offered(id,evolution[p]))return 0
+app/src/main/kotlin/dev/david/tessel/core/sim/Pools.kt	196	usefulCardLevels	Stat floors, player perk effects, drone refill/range and useful-rank predicates	return (1..requested).lastOrNull{shieldTicks(p,it*delta)<shieldTicks(p,(it-1)*delta)}?:0
+app/src/main/kotlin/dev/david/tessel/core/sim/Pools.kt	200	usefulCardLevels	Stat floors, player perk effects, drone refill/range and useful-rank predicates	return (1..requested).lastOrNull{(criticalChance(p)+step*it).coerceAtMost(B.Tanks.Combat.maxCritChance)>(criticalChance(p)+step*(it-1)).coerceAtMost(B.Tanks.Combat.maxCritChance)+.0001f}?:0
+app/src/main/kotlin/dev/david/tessel/core/sim/Pools.kt	202	usefulCardLevels	Stat floors, player perk effects, drone refill/range and useful-rank predicates	if(evolution[p].drones&&id==Upgrades.PIERCE)return minOf(requested,(5-droneTargets(p)).coerceAtLeast(0))
+app/src/main/kotlin/dev/david/tessel/core/sim/Pools.kt	205	usefulCardLevels	Stat floors, player perk effects, drone refill/range and useful-rank predicates	var useful=0
+app/src/main/kotlin/dev/david/tessel/core/sim/Pools.kt	206	usefulCardLevels	Stat floors, player perk effects, drone refill/range and useful-rank predicates	for(n in 1..requested)if(regenAt(p,old+n)!=regenAt(p,old+n-1))useful=n
+app/src/main/kotlin/dev/david/tessel/core/sim/Pools.kt	211	usefulCardLevels	Stat floors, player perk effects, drone refill/range and useful-rank predicates	if(fire==0f&&range==0f)return requested
+app/src/main/kotlin/dev/david/tessel/core/sim/Pools.kt	212	usefulCardLevels	Stat floors, player perk effects, drone refill/range and useful-rank predicates	var useful=0
+app/src/main/kotlin/dev/david/tessel/core/sim/Pools.kt	213	usefulCardLevels	Stat floors, player perk effects, drone refill/range and useful-rank predicates	for(n in 1..requested){
+app/src/main/kotlin/dev/david/tessel/core/sim/Pools.kt	214	usefulCardLevels	Stat floors, player perk effects, drone refill/range and useful-rank predicates	val faster=fire>0f&&droneReplacementTicks(p,fire*n,false)<droneReplacementTicks(p,fire*(n-1),false)
+app/src/main/kotlin/dev/david/tessel/core/sim/Pools.kt	215	usefulCardLevels	Stat floors, player perk effects, drone refill/range and useful-rank predicates	val farther=range>0f&&droneCommandRange(p,range*n)>droneCommandRange(p,range*(n-1))+.001f
+app/src/main/kotlin/dev/david/tessel/core/sim/Pools.kt	223	droneTargets	Stat floors, player perk effects, drone refill/range and useful-rank predicates	fun droneTargets(p:Int)=if(evolution[p].drones)(1+Upgrades.delta(levels[p],UpgradeStat.PIERCE).toInt()+if(has(p,Perks.HEAVY_ROUNDS))1 else 0).coerceIn(1,5) else 0
+app/src/main/kotlin/dev/david/tessel/core/sim/Shop.kt	87	pickPerk	Class/family offer weighting, perk grants and discounts	if (p !in 0 until w.playerCount) return false
+app/src/main/kotlin/dev/david/tessel/core/sim/Shop.kt	88	pickPerk	Class/family offer weighting, perk grants and discounts	if(evolutions[p][0]>=0){
+app/src/main/kotlin/dev/david/tessel/core/sim/Shop.kt	89	pickPerk	Class/family offer weighting, perk grants and discounts	val chosen=evolutions[p].getOrElse(slot){-1}
+app/src/main/kotlin/dev/david/tessel/core/sim/Shop.kt	92	pickPerk	Class/family offer weighting, perk grants and discounts	pl.lastEvolutionStage[p]=w.stage; evolutions[p].fill(-1); offers[p].fill(-1); return true
+app/src/main/kotlin/dev/david/tessel/core/sim/Shop.kt	97	pickPerk	Class/family offer weighting, perk grants and discounts	for(u in 0 until Upgrades.count) if(!Upgrades.offered(u,next) && pl.levels[p][u]>0){
+app/src/main/kotlin/dev/david/tessel/core/sim/Shop.kt	100	pickPerk	Class/family offer weighting, perk grants and discounts	pl.upgradeSpent[p][u]=0
+app/src/main/kotlin/dev/david/tessel/core/sim/Shop.kt	101	pickPerk	Class/family offer weighting, perk grants and discounts	pl.levels[p][u]=0
+app/src/main/kotlin/dev/david/tessel/core/sim/Shop.kt	103	pickPerk	Class/family offer weighting, perk grants and discounts	val hpGain=(next.hullBonus-pl.evolution[p].hullBonus).coerceAtLeast(0)
+app/src/main/kotlin/dev/david/tessel/core/sim/Shop.kt	104	pickPerk	Class/family offer weighting, perk grants and discounts	pl.maxHp[p]+=hpGain; if(pl.hp[p]>0) pl.hp[p]=min(pl.maxHp[p],pl.hp[p]+hpGain)
+app/src/main/kotlin/dev/david/tessel/core/sim/Shop.kt	105	pickPerk	Class/family offer weighting, perk grants and discounts	pl.evolution[p]=next; pl.techniqueActive[p]=0; pl.shieldCooldown[p]=0; pl.lastEvolutionStage[p]=w.stage
+app/src/main/kotlin/dev/david/tessel/core/sim/Shop.kt	106	pickPerk	Class/family offer weighting, perk grants and discounts	evolutions[p].fill(-1); offers[p].fill(-1)
+app/src/main/kotlin/dev/david/tessel/core/sim/Shop.kt	111	pickPerk	Class/family offer weighting, perk grants and discounts	if (k < 0 || w.players.has(p,k)) return false
+app/src/main/kotlin/dev/david/tessel/core/sim/Shop.kt	114	pickPerk	Class/family offer weighting, perk grants and discounts	pl.perks[p] = pl.perks[p] or (1 shl k)
+app/src/main/kotlin/dev/david/tessel/core/sim/Shop.kt	116	pickPerk	Class/family offer weighting, perk grants and discounts	pl.maxHp[p] += 2
+app/src/main/kotlin/dev/david/tessel/core/sim/Shop.kt	117	pickPerk	Class/family offer weighting, perk grants and discounts	pl.hp[p] = min(pl.hp[p] + 2, pl.maxHp[p])
+app/src/main/kotlin/dev/david/tessel/core/sim/Shop.kt	119	pickPerk	Class/family offer weighting, perk grants and discounts	offers[p].fill(-1)
+app/src/main/kotlin/dev/david/tessel/core/sim/Shop.kt	326	restock	Class/family offer weighting, perk grants and discounts	for (slot in 0 until SHOP_SLOTS) {
+app/src/main/kotlin/dev/david/tessel/core/sim/Shop.kt	328	restock	Class/family offer weighting, perk grants and discounts	if (locked(p, slot) && u >= 0 && Upgrades.availableAt(u,w.stage) && Upgrades.offered(u,w.players.evolution[p]) && CardMission.eligible(u, w.players.missionMask[p], rarity(p, slot)) && !maxed(w, p, slot)) used[u] = true
+app/src/main/kotlin/dev/david/tessel/core/sim/Shop.kt	329	restock	Class/family offer weighting, perk grants and discounts	else { locks[p][slot] = false; stock[p][slot] = -1; quotes[p][slot] = 0 }
+app/src/main/kotlin/dev/david/tessel/core/sim/Shop.kt	332	restock	Class/family offer weighting, perk grants and discounts	for (slot in 0 until SHOP_SLOTS) {
+app/src/main/kotlin/dev/david/tessel/core/sim/Shop.kt	334	restock	Class/family offer weighting, perk grants and discounts	val available = (0 until Upgrades.count).filter { !used[it] && Upgrades.availableAt(it,w.stage) && CardMission.eligible(it, w.players.missionMask[p]) && Upgrades.offered(it,w.players.evolution[p]) && remainingLevels(w,p,it)>0 }
+app/src/main/kotlin/dev/david/tessel/core/content/ResearchProgress.kt	17	fillPermanent	Legacy permanent vs temporary stat projection	SkillBonus.FREE_REFRESH,SkillBonus.HEAL_POWER->n.coerceAtMost(1)
+app/src/main/kotlin/dev/david/tessel/core/content/ResearchProgress.kt	18	fillPermanent	Legacy permanent vs temporary stat projection	SkillBonus.HEALTH->((n+1)/2).coerceAtMost(3)
+app/src/main/kotlin/dev/david/tessel/core/content/ResearchProgress.kt	19	fillPermanent	Legacy permanent vs temporary stat projection	else->(n+1)/2
+app/src/main/kotlin/dev/david/tessel/core/content/Perks.kt	85	luck	Legacy skill-tree milestones, luck and discounts	fun luck(mask: Int) = 2 * rank(mask, 1)
+app/src/main/kotlin/dev/david/tessel/core/content/Perks.kt	86	priceFactor	Legacy skill-tree milestones, luck and discounts	fun priceFactor(mask: Int) = 1.0 - .05 * rank(mask, 2)
+app/src/main/kotlin/dev/david/tessel/core/content/Perks.kt	91	priceFactor	Legacy skill-tree milestones, luck and discounts	const val NONE = 0
+app/src/main/kotlin/dev/david/tessel/core/content/Perks.kt	92	priceFactor	Legacy skill-tree milestones, luck and discounts	const val ARMORED = 1
+app/src/main/kotlin/dev/david/tessel/core/content/Perks.kt	93	priceFactor	Legacy skill-tree milestones, luck and discounts	const val FAST = 2
+app/src/main/kotlin/dev/david/tessel/core/content/Perks.kt	94	priceFactor	Legacy skill-tree milestones, luck and discounts	const val SPLITTING = 3
+app/src/main/kotlin/dev/david/tessel/core/content/Perks.kt	95	priceFactor	Legacy skill-tree milestones, luck and discounts	const val BURSTING = 4
+app/src/main/kotlin/dev/david/tessel/core/content/Perks.kt	96	priceFactor	Legacy skill-tree milestones, luck and discounts	const val COUNT = 5
+app/src/main/kotlin/dev/david/tessel/core/content/Perks.kt	99	priceFactor	Legacy skill-tree milestones, luck and discounts	const val TETHERED = 5
+app/src/main/kotlin/dev/david/tessel/core/content/GarageCatalog.kt	43	earned	Legacy garage credit conversion	fun earned(t: Totals): Long = t.seconds.coerceAtLeast(0).toLong() / 30 + t.kills.coerceAtLeast(0).toLong() / 10 + t.bosses.coerceAtLeast(0).toLong() * 15 + t.completed.coerceAtLeast(0).toLong() * 100
+app/src/main/kotlin/dev/david/tessel/core/content/MissionCards.kt	40	xp	Account XP and lifetime level curve	fun xp(t: Totals): Long = t.seconds.coerceAtLeast(0).toLong() / 10 +
+app/src/main/kotlin/dev/david/tessel/core/content/MissionCards.kt	41	xp	Account XP and lifetime level curve	t.kills.coerceAtLeast(0).toLong() * 2 + t.bosses.coerceAtLeast(0).toLong() * 50 +
+app/src/main/kotlin/dev/david/tessel/core/content/MissionCards.kt	42	xp	Account XP and lifetime level curve	t.completed.coerceAtLeast(0).toLong() * 500
+app/src/main/kotlin/dev/david/tessel/core/content/MissionCards.kt	43	threshold	Account XP and lifetime level curve	fun threshold(level: Int): Long = 100L * (level - 1) * level / 2
+app/src/main/kotlin/dev/david/tessel/core/content/MissionCards.kt	45	level	Account XP and lifetime level curve	var lo = 1; var hi = 1_000_000
+app/src/main/kotlin/dev/david/tessel/core/content/MissionCards.kt	47	level	Account XP and lifetime level curve	val mid = (lo + hi + 1) / 2
+app/src/main/kotlin/dev/david/tessel/core/content/MissionCards.kt	48	level	Account XP and lifetime level curve	if (threshold(mid) <= xp) lo = mid else hi = mid - 1
+app/src/main/kotlin/dev/david/tessel/core/content/BuildCatalog.kt	36	roll	Rarity luck redistribution arithmetic	fun roll(rng: Rng, luck: Int = 0): CardRarity {
+app/src/main/kotlin/dev/david/tessel/core/content/BuildCatalog.kt	37	roll	Rarity luck redistribution arithmetic	val shift = luck.coerceIn(0, B.Shop.maxLuckShift)
+app/src/main/kotlin/dev/david/tessel/core/content/BuildCatalog.kt	38	roll	Rarity luck redistribution arithmetic	var ticket = rng.int(1, 100)
+app/src/main/kotlin/dev/david/tessel/core/content/BuildCatalog.kt	40	roll	Rarity luck redistribution arithmetic	val weight = tier.weight + when (tier) { COMMON -> -2 * shift; EPIC, LEGENDARY -> shift; else -> 0 }
+app/src/main/kotlin/dev/david/tessel/core/content/BuildCatalog.kt	42	roll	Rarity luck redistribution arithmetic	if (ticket <= 0) return tier
+app/src/main/kotlin/dev/david/tessel/core/content/Techniques.kt	15	duration	Instant pulse and floor-rounding conventions	if(rank<=0)return 0
+app/src/main/kotlin/dev/david/tessel/core/content/Techniques.kt	16	duration	Instant pulse and floor-rounding conventions	if(kind==TechniqueKind.PULSE)return 1
+app/src/main/kotlin/dev/david/tessel/core/content/Techniques.kt	17	duration	Instant pulse and floor-rounding conventions	val n=rank.coerceIn(1,Techniques.MAX_RANK)-1
+app/src/main/kotlin/dev/david/tessel/core/content/Techniques.kt	18	duration	Instant pulse and floor-rounding conventions	return (seconds+(B.Abilities.Curves.durationLinear*n+B.Abilities.Curves.durationQuadratic*n*n/100+50)/100).coerceAtMost(B.Abilities.Curves.maxSeconds)
+app/src/main/kotlin/dev/david/tessel/core/content/CampaignScaling.kt	16	damage	Scripted campaign damage increments and stage-conditional payouts	val late=if(difficulty==Difficulty.EASY){if(stage>=B.Global.Campaign.easyDamageStage)1 else 0}else if(stage>=B.Global.Campaign.damageStageTwo)2 else if(stage>=B.Global.Campaign.damageStageOne)1 else 0
+app/src/main/kotlin/dev/david/tessel/core/content/CampaignScaling.kt	17	damage	Scripted campaign damage increments and stage-conditional payouts	return late+if(boss&&stage>=B.Global.Campaign.bossDamageStage&&difficulty!=Difficulty.EASY)1 else 0
+app/src/main/kotlin/dev/david/tessel/core/content/TankWeaponGeometry.kt	66	baseRadius	Caliber multipliers and legacy Basic fan; other geometry is structural	TankEvolution.DESTROYER->1.65f
+app/src/main/kotlin/dev/david/tessel/core/content/TankWeaponGeometry.kt	67	baseRadius	Caliber multipliers and legacy Basic fan; other geometry is structural	TankEvolution.ANNIHILATOR->2f
+app/src/main/kotlin/dev/david/tessel/core/content/TankWeaponGeometry.kt	68	baseRadius	Caliber multipliers and legacy Basic fan; other geometry is structural	TankEvolution.ARTILLERY->1.45f
+app/src/main/kotlin/dev/david/tessel/core/content/TankWeaponGeometry.kt	69	baseRadius	Caliber multipliers and legacy Basic fan; other geometry is structural	else->1f
+app/src/main/kotlin/dev/david/tessel/core/content/TankWeaponGeometry.kt	71	baseRadius	Caliber multipliers and legacy Basic fan; other geometry is structural	const val FOCUS_DISTANCE=13f // hull radii ahead of centre
+app/src/main/kotlin/dev/david/tessel/core/content/Upgrades.kt	122	cardBlurb	Static localized effect descriptions and preview text	val n=levels.coerceAtLeast(1)
+app/src/main/kotlin/dev/david/tessel/core/content/Upgrades.kt	123	cardBlurb	Static localized effect descriptions and preview text	"if(id==TITAN_PLATING&&!frame.melee)return ""+4 max HP, filled"""
+app/src/main/kotlin/dev/david/tessel/core/content/Upgrades.kt	125	cardBlurb	Static localized effect descriptions and preview text	"DAMAGE->""+${15*n}% base drone impact damage"""
+app/src/main/kotlin/dev/david/tessel/core/content/Upgrades.kt	126	cardBlurb	Static localized effect descriptions and preview text	"FIRE_RATE->""+${10*n}% drone replacement rate"""
+app/src/main/kotlin/dev/david/tessel/core/content/Upgrades.kt	127	cardBlurb	Static localized effect descriptions and preview text	"RANGE->""+${6*n}% base drone command range"""
+app/src/main/kotlin/dev/david/tessel/core/content/Upgrades.kt	128	cardBlurb	Static localized effect descriptions and preview text	"PIERCE->""Hit $n additional overlapping ${if(n==1)""enemy"" else ""enemies""} per drone attack"""
+app/src/main/kotlin/dev/david/tessel/core/content/Upgrades.kt	129	cardBlurb	Static localized effect descriptions and preview text	"CALIBER->""+${15*n}% base drone contact and interception radius"""
+app/src/main/kotlin/dev/david/tessel/core/content/Upgrades.kt	130	cardBlurb	Static localized effect descriptions and preview text	"CORE_BREAKER->""+80% drone impact damage multiplier"""
+app/src/main/kotlin/dev/david/tessel/core/content/Upgrades.kt	131	cardBlurb	Static localized effect descriptions and preview text	"RESERVE_POWER->""+${3*n}% base drone impact damage"""
+app/src/main/kotlin/dev/david/tessel/core/content/Upgrades.kt	132	cardBlurb	Static localized effect descriptions and preview text	"DRONE_POWER->""+${10*n}% drone impact damage multiplier"""
+app/src/main/kotlin/dev/david/tessel/core/content/Upgrades.kt	133	cardBlurb	Static localized effect descriptions and preview text	"DRONE_RELAY->""+25% drone impact damage multiplier"""
+app/src/main/kotlin/dev/david/tessel/core/content/Upgrades.kt	134	cardBlurb	Static localized effect descriptions and preview text	"PHASE_CAPACITOR->""+12% drone replacement rate; +5% base command range"""
+app/src/main/kotlin/dev/david/tessel/core/content/Upgrades.kt	138	cardBlurb	Static localized effect descriptions and preview text	"DAMAGE->""+${15*n}% base ram impact while moving into enemies"""
+app/src/main/kotlin/dev/david/tessel/core/content/Upgrades.kt	139	cardBlurb	Static localized effect descriptions and preview text	"RESERVE_POWER->""+${3*n}% base ram impact while moving into enemies"""
+app/src/main/kotlin/dev/david/tessel/core/content/Upgrades.kt	140	cardBlurb	Static localized effect descriptions and preview text	"RAM_DAMAGE->""+$n impact damage; +${(7.5f*n).roundToInt()}% base ram impact"""
+app/src/main/kotlin/dev/david/tessel/core/content/Upgrades.kt	141	cardBlurb	Static localized effect descriptions and preview text	"TITAN_PLATING->""+4 max HP, filled; +3 impact damage and +22.5% base ram impact"""
+app/src/main/kotlin/dev/david/tessel/core/content/Upgrades.kt	144	cardBlurb	Static localized effect descriptions and preview text	"return when(id){DAMAGE->""+${15*n}% damage per bullet"";CORE_BREAKER->""+80% bullet damage"";else->blurb(id,levels)}"
+app/src/main/kotlin/dev/david/tessel/core/content/Upgrades.kt	169	blurb	Static localized effect descriptions and preview text	"if(id==CRITICAL_CHANCE)return ""+${3*levels} percentage points critical hit chance"""
+app/src/main/kotlin/dev/david/tessel/core/content/Upgrades.kt	170	blurb	Static localized effect descriptions and preview text	"if(id==CRITICAL_DAMAGE)return ""+${(15*levels)/100f}x critical hit multiplier"""
+app/src/main/kotlin/dev/david/tessel/core/content/Upgrades.kt	171	blurb	Static localized effect descriptions and preview text	"if(id==CANNON_CYCLE)return ""+${8*levels}% cannon firing rate"""
+app/src/main/kotlin/dev/david/tessel/core/content/Upgrades.kt	172	blurb	Static localized effect descriptions and preview text	"if(id==CANNON_PAYLOAD)return ""+${8*levels}% base cannon damage; +${10*levels}% projectile size"""
+app/src/main/kotlin/dev/david/tessel/core/content/Upgrades.kt	173	blurb	Static localized effect descriptions and preview text	if (levels <= 1) return defs[id].blurb
+app/src/main/kotlin/dev/david/tessel/core/content/Upgrades.kt	175	blurb	Static localized effect descriptions and preview text	"if(id==SHIELD_RECHARGE) return ""+${12*levels}% shield recharge rate"""
+app/src/main/kotlin/dev/david/tessel/core/content/Upgrades.kt	176	blurb	Static localized effect descriptions and preview text	"if(id==DRONE_POWER) return ""+${10*levels}% drone damage"""
+app/src/main/kotlin/dev/david/tessel/core/content/Upgrades.kt	177	blurb	Static localized effect descriptions and preview text	"val pct = { step: Float -> ""+${(step * 100 * levels).roundToInt()}%"" }"
+app/src/main/kotlin/dev/david/tessel/core/content/Upgrades.kt	179	blurb	Static localized effect descriptions and preview text	"2 -> ""Two"""
+app/src/main/kotlin/dev/david/tessel/core/content/Upgrades.kt	180	blurb	Static localized effect descriptions and preview text	"3 -> ""Three"""
+app/src/main/kotlin/dev/david/tessel/core/content/Upgrades.kt	195	blurb	Static localized effect descriptions and preview text	"RAM_DAMAGE -> ""+$levels retaliation; +${(7.5f*levels).roundToInt()}% Rammer base impact"""
+app/src/main/kotlin/dev/david/tessel/core/content/Upgrades.kt	197	blurb	Static localized effect descriptions and preview text	"RESERVE_POWER -> ""${3*levels}% more base damage / impact"""
+app/src/main/kotlin/dev/david/tessel/core/content/Upgrades.kt	199	blurb	Static localized effect descriptions and preview text	"RESERVE_DRIVE -> ""+${1.5f*levels}% movement speed"""
+app/src/main/kotlin/dev/david/tessel/core/sim/Duel.kt	13	(declaration)	Duel presets and spatial spawn geometry	val TARGETS = intArrayOf(1, 2, 3, 5)
+app/src/main/kotlin/dev/david/tessel/core/sim/Duel.kt	14	(declaration)	Duel presets and spatial spawn geometry	val HEALTH = intArrayOf(1, 3, 5, 8)
+app/src/main/kotlin/dev/david/tessel/core/sim/Duel.kt	17	(declaration)	Duel presets and spatial spawn geometry	val DEFAULT = DuelSetup(target = 2, hp = 5, power = 0)
+app/src/main/kotlin/dev/david/tessel/core/sim/Duel.kt	23	(declaration)	Duel presets and spatial spawn geometry	private const val RING_X = 560f
+app/src/main/kotlin/dev/david/tessel/core/sim/Duel.kt	24	(declaration)	Duel presets and spatial spawn geometry	private const val RING_Y = 230f
+app/src/main/kotlin/dev/david/tessel/core/sim/Duel.kt	26	angle	Duel presets and spatial spawn geometry	private fun angle(rank: Int, n: Int) = rank * 2f * Math.PI.toFloat() / n + Math.PI.toFloat()
+app/src/main/kotlin/dev/david/tessel/core/sim/Duel.kt	28	x	Duel presets and spatial spawn geometry	fun x(rank: Int, n: Int) = ARENA_W / 2f + kotlin.math.cos(angle(rank, n)) * RING_X
+app/src/main/kotlin/dev/david/tessel/core/sim/Duel.kt	29	y	Duel presets and spatial spawn geometry	fun y(rank: Int, n: Int) = ARENA_H / 2f + kotlin.math.sin(angle(rank, n)) * RING_Y
+app/src/main/kotlin/dev/david/tessel/core/sim/Duel.kt	37	aimY	Duel presets and spatial spawn geometry	var target = 2
+app/src/main/kotlin/dev/david/tessel/core/sim/Duel.kt	38	aimY	Duel presets and spatial spawn geometry	var round = 1
+app/src/main/kotlin/dev/david/tessel/core/sim/Duel.kt	44	aimY	Duel presets and spatial spawn geometry	var pause = 0
+app/src/main/kotlin/dev/david/tessel/core/sim/Duel.kt	47	aimY	Duel presets and spatial spawn geometry	var roundWinner = -1
+app/src/main/kotlin/dev/david/tessel/core/sim/Duel.kt	50	aimY	Duel presets and spatial spawn geometry	var champion = -1
+app/src/main/kotlin/dev/david/tessel/core/sim/Duel.kt	54	clear	Duel presets and spatial spawn geometry	round = 1
+app/src/main/kotlin/dev/david/tessel/core/sim/Duel.kt	55	clear	Duel presets and spatial spawn geometry	wins.fill(0)
+app/src/main/kotlin/dev/david/tessel/core/sim/Duel.kt	56	clear	Duel presets and spatial spawn geometry	pause = 0
+app/src/main/kotlin/dev/david/tessel/core/sim/Duel.kt	57	clear	Duel presets and spatial spawn geometry	roundWinner = -1
+app/src/main/kotlin/dev/david/tessel/core/sim/Duel.kt	58	clear	Duel presets and spatial spawn geometry	champion = -1
+app/src/main/kotlin/dev/david/tessel/core/content/DepotCatalog.kt	9	(declaration)	Inactive ad and purchase-pack sample values	data class DailySupply(val gold:Int=0,val gems:Int=0)
+app/src/main/kotlin/dev/david/tessel/core/content/DepotCatalog.kt	11	(declaration)	Inactive ad and purchase-pack sample values	const val GOLD_AD_LIMIT=3
+app/src/main/kotlin/dev/david/tessel/core/content/DepotCatalog.kt	12	(declaration)	Inactive ad and purchase-pack sample values	const val GEM_AD_LIMIT=1
+app/src/main/kotlin/dev/david/tessel/core/content/DepotCatalog.kt	13	(declaration)	Inactive ad and purchase-pack sample values	const val GOLD_AD_REWARD=100
+app/src/main/kotlin/dev/david/tessel/core/content/DepotCatalog.kt	14	(declaration)	Inactive ad and purchase-pack sample values	const val GEM_AD_REWARD=1
+app/src/main/kotlin/dev/david/tessel/core/content/DepotCatalog.kt	15	(declaration)	Inactive ad and purchase-pack sample values	val cosmetics=GarageCatalog.items.filter{it.cost>0}.map{
+app/src/main/kotlin/dev/david/tessel/core/content/DepotCatalog.kt	17	(declaration)	Inactive ad and purchase-pack sample values	24->DepotCosmetic(it.id,DepotCurrency.GEMS,B.Economy.CosmeticGems.indigo)
+app/src/main/kotlin/dev/david/tessel/core/content/DepotCatalog.kt	18	(declaration)	Inactive ad and purchase-pack sample values	25->DepotCosmetic(it.id,DepotCurrency.GEMS,B.Economy.CosmeticGems.rose)
+app/src/main/kotlin/dev/david/tessel/core/content/DepotCatalog.kt	24	cosmetic	Inactive ad and purchase-pack sample values	"DepotPack(DepotCurrency.GOLD,1000,""€1.99""),"
+app/src/main/kotlin/dev/david/tessel/core/content/DepotCatalog.kt	25	cosmetic	Inactive ad and purchase-pack sample values	"DepotPack(DepotCurrency.GOLD,3000,""€4.99""),"
+app/src/main/kotlin/dev/david/tessel/core/content/DepotCatalog.kt	26	cosmetic	Inactive ad and purchase-pack sample values	"DepotPack(DepotCurrency.GOLD,7500,""€9.99""),"
+app/src/main/kotlin/dev/david/tessel/core/content/DepotCatalog.kt	27	cosmetic	Inactive ad and purchase-pack sample values	"DepotPack(DepotCurrency.GEMS,20,""€1.99""),"
+app/src/main/kotlin/dev/david/tessel/core/content/DepotCatalog.kt	28	cosmetic	Inactive ad and purchase-pack sample values	"DepotPack(DepotCurrency.GEMS,60,""€4.99""),"
+app/src/main/kotlin/dev/david/tessel/core/content/DepotCatalog.kt	29	cosmetic	Inactive ad and purchase-pack sample values	"DepotPack(DepotCurrency.GEMS,150,""€9.99"")"
+app/src/main/kotlin/dev/david/tessel/core/content/DepotCatalog.kt	32	packs	Inactive ad and purchase-pack sample values	val daily=List(7) { day -> B.Economy.Daily[day].let { DailySupply(it.gold, it.gems) } }
+app/src/main/kotlin/dev/david/tessel/core/stats/Achievements.kt	21	best	Existing single-achievement thresholds; future repeatable events remain inactive	private fun best(l: Ledger, d: Difficulty) = l.bestOn(d)?.stage ?: 0
+app/src/main/kotlin/dev/david/tessel/core/stats/Achievements.kt	23	coopRuns	Existing single-achievement thresholds; future repeatable events remain inactive	var n = 0
+app/src/main/kotlin/dev/david/tessel/core/stats/Achievements.kt	24	coopRuns	Existing single-achievement thresholds; future repeatable events remain inactive	for (r in l.runs) if (r.players > 1) n++
+app/src/main/kotlin/dev/david/tessel/core/stats/Achievements.kt	29	coopDeepest	Existing single-achievement thresholds; future repeatable events remain inactive	var best = 0
+app/src/main/kotlin/dev/david/tessel/core/stats/Achievements.kt	30	coopDeepest	Existing single-achievement thresholds; future repeatable events remain inactive	for (r in l.runs) if (r.players > 1 && r.stage > best) best = r.stage
+app/src/main/kotlin/dev/david/tessel/core/stats/Achievements.kt	35	finished	Existing single-achievement thresholds; future repeatable events remain inactive	var n = 0
+app/src/main/kotlin/dev/david/tessel/core/stats/Achievements.kt	39	bossesMet	Existing single-achievement thresholds; future repeatable events remain inactive	private fun bossesMet(l: Ledger) = Bestiary.bossOrder.count { l.defeated[it] > 0 }
+app/src/main/kotlin/dev/david/tessel/core/stats/Achievements.kt	46	a	Existing single-achievement thresholds; future repeatable events remain inactive	"a(""Warm Up"", Tier.EASY, ""Defeat 100 enemies."", 100) { it.totals.kills },"
+app/src/main/kotlin/dev/david/tessel/core/stats/Achievements.kt	47	a	Existing single-achievement thresholds; future repeatable events remain inactive	"a(""Pest Control"", Tier.EASY, ""Defeat 500 enemies."", 500) { it.totals.kills },"
+app/src/main/kotlin/dev/david/tessel/core/stats/Achievements.kt	48	a	Existing single-achievement thresholds; future repeatable events remain inactive	"a(""Crowd Control"", Tier.MEDIUM, ""Defeat 5,000 enemies."", 5_000) { it.totals.kills },"
+app/src/main/kotlin/dev/david/tessel/core/stats/Achievements.kt	49	a	Existing single-achievement thresholds; future repeatable events remain inactive	"a(""Swarm Breaker"", Tier.HARD, ""Defeat 25,000 enemies."", 25_000) { it.totals.kills },"
+app/src/main/kotlin/dev/david/tessel/core/stats/Achievements.kt	50	a	Existing single-achievement thresholds; future repeatable events remain inactive	"a(""Clean Sweep"", Tier.LEGENDARY, ""Defeat 100,000 enemies."", 100_000) { it.totals.kills },"
+app/src/main/kotlin/dev/david/tessel/core/stats/Achievements.kt	53	a	Existing single-achievement thresholds; future repeatable events remain inactive	"a(""First Down"", Tier.EASY, ""Beat a boss."", 1) { it.totals.bosses },"
+app/src/main/kotlin/dev/david/tessel/core/stats/Achievements.kt	54	a	Existing single-achievement thresholds; future repeatable events remain inactive	"a(""Giant Slayer"", Tier.MEDIUM, ""Beat 10 bosses."", 10) { it.totals.bosses },"
+app/src/main/kotlin/dev/david/tessel/core/stats/Achievements.kt	56	a	Existing single-achievement thresholds; future repeatable events remain inactive	"a(""Boss Hunter"", Tier.HARD, ""Beat 50 bosses."", 50) { it.totals.bosses },"
+app/src/main/kotlin/dev/david/tessel/core/stats/Achievements.kt	57	a	Existing single-achievement thresholds; future repeatable events remain inactive	"a(""Last One Standing"", Tier.LEGENDARY, ""Beat 250 bosses."", 250) { it.totals.bosses },"
+app/src/main/kotlin/dev/david/tessel/core/stats/Achievements.kt	60	a	Existing single-achievement thresholds; future repeatable events remain inactive	"a(""Field Notes"", Tier.EASY, ""Meet 10 kinds of enemy."", 10) { l -> (0 until Bestiary.size).count { l.seen[it] } },"
+app/src/main/kotlin/dev/david/tessel/core/stats/Achievements.kt	61	a	Existing single-achievement thresholds; future repeatable events remain inactive	"a(""Naturalist"", Tier.HARD, ""Meet every kind of enemy."", Bestiary.size) { l -> (0 until Bestiary.size).count { l.seen[it] } },"
+app/src/main/kotlin/dev/david/tessel/core/stats/Achievements.kt	64	a	Existing single-achievement thresholds; future repeatable events remain inactive	"a(""Getting Somewhere"", Tier.EASY, ""Reach stage 5."", 5) { it.totals.deepest },"
+app/src/main/kotlin/dev/david/tessel/core/stats/Achievements.kt	65	a	Existing single-achievement thresholds; future repeatable events remain inactive	"a(""Double Digits"", Tier.MEDIUM, ""Reach stage 10."", 10) { it.totals.deepest },"
+app/src/main/kotlin/dev/david/tessel/core/stats/Achievements.kt	66	a	Existing single-achievement thresholds; future repeatable events remain inactive	"a(""Deep Cut"", Tier.HARD, ""Reach stage 20."", 20) { it.totals.deepest },"
+app/src/main/kotlin/dev/david/tessel/core/stats/Achievements.kt	67	a	Existing single-achievement thresholds; future repeatable events remain inactive	"a(""Bottomless"", Tier.LEGENDARY, ""Reach stage 40."", 40) { it.totals.deepest },"
+app/src/main/kotlin/dev/david/tessel/core/stats/Achievements.kt	70	a	Existing single-achievement thresholds; future repeatable events remain inactive	"a(""Not Easy"", Tier.MEDIUM, ""Reach stage 10 on Hard."", 10) { best(it, Difficulty.HARD) },"
+app/src/main/kotlin/dev/david/tessel/core/stats/Achievements.kt	71	a	Existing single-achievement thresholds; future repeatable events remain inactive	"a(""Long Odds"", Tier.HARD, ""Reach stage 10 on Impossible."", 10) { best(it, Difficulty.IMPOSSIBLE) },"
+app/src/main/kotlin/dev/david/tessel/core/stats/Achievements.kt	72	a	Existing single-achievement thresholds; future repeatable events remain inactive	"a(""Against the Odds"", Tier.LEGENDARY, ""Reach stage 25 on Impossible."", 25) { best(it, Difficulty.IMPOSSIBLE) },"
+app/src/main/kotlin/dev/david/tessel/core/stats/Achievements.kt	75	a	Existing single-achievement thresholds; future repeatable events remain inactive	"a(""Regular"", Tier.EASY, ""Play 10 runs."", 10) { it.totals.runs },"
+app/src/main/kotlin/dev/david/tessel/core/stats/Achievements.kt	76	a	Existing single-achievement thresholds; future repeatable events remain inactive	"a(""Dedicated"", Tier.MEDIUM, ""Play 50 runs."", 50) { it.totals.runs },"
+app/src/main/kotlin/dev/david/tessel/core/stats/Achievements.kt	77	a	Existing single-achievement thresholds; future repeatable events remain inactive	"a(""Lifer"", Tier.HARD, ""Play 250 runs."", 250) { it.totals.runs },"
+app/src/main/kotlin/dev/david/tessel/core/stats/Achievements.kt	78	a	Existing single-achievement thresholds; future repeatable events remain inactive	"a(""An Hour In"", Tier.EASY, ""Play for 1 hour in total."", 3_600) { it.totals.seconds },"
+app/src/main/kotlin/dev/david/tessel/core/stats/Achievements.kt	79	a	Existing single-achievement thresholds; future repeatable events remain inactive	"a(""Ten Hours"", Tier.MEDIUM, ""Play for 10 hours in total."", 36_000) { it.totals.seconds },"
+app/src/main/kotlin/dev/david/tessel/core/stats/Achievements.kt	80	a	Existing single-achievement thresholds; future repeatable events remain inactive	"a(""Full Time"", Tier.HARD, ""Play for 50 hours in total."", 180_000) { it.totals.seconds },"
+app/src/main/kotlin/dev/david/tessel/core/stats/Achievements.kt	83	a	Existing single-achievement thresholds; future repeatable events remain inactive	"a(""Pocket Money"", Tier.EASY, ""Collect 1,000 coins."", 1_000) { it.totals.coins },"
+app/src/main/kotlin/dev/david/tessel/core/stats/Achievements.kt	84	a	Existing single-achievement thresholds; future repeatable events remain inactive	"a(""Hoarder"", Tier.MEDIUM, ""Collect 100,000 coins."", 100_000) { it.totals.coins },"
+app/src/main/kotlin/dev/david/tessel/core/stats/Achievements.kt	85	a	Existing single-achievement thresholds; future repeatable events remain inactive	"a(""Shopper"", Tier.EASY, ""Buy 25 upgrades."", 25) { it.totals.upgrades },"
+app/src/main/kotlin/dev/david/tessel/core/stats/Achievements.kt	86	a	Existing single-achievement thresholds; future repeatable events remain inactive	"a(""Gear Head"", Tier.MEDIUM, ""Buy 250 upgrades."", 250) { it.totals.upgrades },"
+app/src/main/kotlin/dev/david/tessel/core/stats/Achievements.kt	87	a	Existing single-achievement thresholds; future repeatable events remain inactive	"a(""Fully Stocked"", Tier.HARD, ""Buy 1,500 upgrades."", 1_500) { it.totals.upgrades },"
+app/src/main/kotlin/dev/david/tessel/core/stats/Achievements.kt	88	a	Existing single-achievement thresholds; future repeatable events remain inactive	"a(""Trigger Happy"", Tier.EASY, ""Fire 10,000 shots."", 10_000) { it.totals.shots },"
+app/src/main/kotlin/dev/david/tessel/core/stats/Achievements.kt	89	a	Existing single-achievement thresholds; future repeatable events remain inactive	"a(""Belt Fed"", Tier.HARD, ""Fire 1,000,000 shots."", 1_000_000) { it.totals.shots },"
+app/src/main/kotlin/dev/david/tessel/core/stats/Achievements.kt	92	a	Existing single-achievement thresholds; future repeatable events remain inactive	"a(""Pull Up"", Tier.EASY, ""Revive a teammate."", 1) { it.totals.revives },"
+app/src/main/kotlin/dev/david/tessel/core/stats/Achievements.kt	93	a	Existing single-achievement thresholds; future repeatable events remain inactive	"a(""Field Medic"", Tier.MEDIUM, ""Revive 25 teammates."", 25) { it.totals.revives },"
+app/src/main/kotlin/dev/david/tessel/core/stats/Achievements.kt	94	a	Existing single-achievement thresholds; future repeatable events remain inactive	"a(""Guardian"", Tier.HARD, ""Revive 100 teammates."", 100) { it.totals.revives },"
+app/src/main/kotlin/dev/david/tessel/core/stats/Achievements.kt	95	a	Existing single-achievement thresholds; future repeatable events remain inactive	"a(""Better Together"", Tier.EASY, ""Finish a co-op run."", 1) { coopRuns(it) },"
+app/src/main/kotlin/dev/david/tessel/core/stats/Achievements.kt	96	a	Existing single-achievement thresholds; future repeatable events remain inactive	"a(""Regular Squad"", Tier.MEDIUM, ""Finish 10 co-op runs."", 10) { coopRuns(it) },"
+app/src/main/kotlin/dev/david/tessel/core/stats/Achievements.kt	97	a	Existing single-achievement thresholds; future repeatable events remain inactive	"a(""Deep Together"", Tier.HARD, ""Reach stage 15 in co-op."", 15) { coopDeepest(it) },"
+app/src/main/kotlin/dev/david/tessel/core/stats/Achievements.kt	100	a	Existing single-achievement thresholds; future repeatable events remain inactive	"a(""Core Breaker"", Tier.LEGENDARY, ""Beat the Core and complete a run."", 1) { it.totals.completed },"
+app/src/main/kotlin/dev/david/tessel/core/stats/Achievements.kt	101	a	Existing single-achievement thresholds; future repeatable events remain inactive	"a(""Hard Finish"", Tier.LEGENDARY, ""Complete a run on Hard."", 1) { finished(it, Difficulty.HARD) },"
+app/src/main/kotlin/dev/david/tessel/core/stats/Achievements.kt	102	a	Existing single-achievement thresholds; future repeatable events remain inactive	"a(""Impossible Finish"", Tier.LEGENDARY, ""Complete a run on Impossible."", 1) { finished(it, Difficulty.IMPOSSIBLE) },"
+app/src/main/kotlin/dev/david/tessel/core/stats/Achievements.kt	103	a	Existing single-achievement thresholds; future repeatable events remain inactive	"a(""Repeat Customer"", Tier.LEGENDARY, ""Complete 5 runs."", 5) { it.totals.completed },"
+app/src/main/kotlin/dev/david/tessel/core/stats/Achievements.kt	106	a	Existing single-achievement thresholds; future repeatable events remain inactive	"a(""Salvage Run"",Tier.EASY,""Collect 2,500 coins."",2500){it.totals.coins},"
+app/src/main/kotlin/dev/david/tessel/core/stats/Achievements.kt	107	a	Existing single-achievement thresholds; future repeatable events remain inactive	"a(""Tuned Chassis"",Tier.EASY,""Buy 75 upgrade ranks."",75){it.totals.upgrades},"
+app/src/main/kotlin/dev/david/tessel/core/stats/Achievements.kt	108	a	Existing single-achievement thresholds; future repeatable events remain inactive	"a(""Deep Expedition"",Tier.MEDIUM,""Reach stage 25."",25){it.totals.deepest},"
+app/src/main/kotlin/dev/david/tessel/core/stats/Achievements.kt	109	a	Existing single-achievement thresholds; future repeatable events remain inactive	"a(""Veteran Engineer"",Tier.HARD,""Deal 100,000 damage across runs."",100000){it.totals.damage},"
+app/src/main/kotlin/dev/david/tessel/core/stats/Achievements.kt	110	a	Existing single-achievement thresholds; future repeatable events remain inactive	"a(""Rescue Team"",Tier.MEDIUM,""Revive five teammates."",5){it.totals.revives},"
+app/src/main/kotlin/dev/david/tessel/core/stats/Achievements.kt	111	a	Existing single-achievement thresholds; future repeatable events remain inactive	"a(""Boss Specialist"",Tier.MEDIUM,""Beat 20 bosses."",20){it.totals.bosses},"
+app/src/main/kotlin/dev/david/tessel/core/stats/Achievements.kt	112	a	Existing single-achievement thresholds; future repeatable events remain inactive	"a(""Long Campaign"",Tier.HARD,""Reach stage 45."",45){it.totals.deepest},"
+app/src/main/kotlin/dev/david/tessel/core/stats/Achievements.kt	113	a	Existing single-achievement thresholds; future repeatable events remain inactive	"a(""Core Veteran"",Tier.LEGENDARY,""Complete three campaigns."",3){it.totals.completed},"
+app/src/main/kotlin/dev/david/tessel/core/stats/Achievements.kt	116	a	Existing single-achievement thresholds; future repeatable events remain inactive	"a(""First Duel"", Tier.EASY, ""Win a duel."", 1) { it.totals.pvpWins },"
+app/src/main/kotlin/dev/david/tessel/core/stats/Achievements.kt	117	a	Existing single-achievement thresholds; future repeatable events remain inactive	"a(""Rival"", Tier.MEDIUM, ""Win 10 duels."", 10) { it.totals.pvpWins },"
+app/src/main/kotlin/dev/david/tessel/core/stats/Achievements.kt	118	a	Existing single-achievement thresholds; future repeatable events remain inactive	"a(""Undisputed"", Tier.HARD, ""Win 50 duels."", 50) { it.totals.pvpWins },"

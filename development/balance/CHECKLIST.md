@@ -1,7 +1,7 @@
 # Task 8 migration checklist
 
 - [x] Inspect current repository and outstanding CI results
-- [ ] Complete balancing parameter inventory
+- [x] Complete balancing parameter inventory
 - [x] Capture deterministic baseline
 - [x] Define JSON schema
 - [x] Implement typed configuration architecture
@@ -17,7 +17,6 @@
 - [x] Verify save compatibility
 - [x] Verify multiplayer compatibility
 - [x] Compare original and migrated balance
-- [ ] Complete regression testing
-- [ ] Complete documentation
-- [ ] Commit final source checkpoint
-
+- [x] Complete regression testing
+- [x] Complete documentation
+- [x] Commit final source checkpoint
