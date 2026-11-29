@@ -1,5 +1,7 @@
 package dev.david.tessel.core.content
 
+import dev.david.tessel.core.balance.GameBalance as B
+
 /** Three deterministic, frame-local Gem lanes. Existing expansion IDs and
  * profile counts remain valid. A purchased layer is a gateway, not a buff;
  * every stat rank adds exactly one existing frame-specific profile count. */
@@ -12,8 +14,8 @@ internal data class MasteryPurchase(val frame:TankEvolution,val effect:Expansion
         ExpansionEffect.TEMPO->when{frame.drones->"Drone replacement";frame.melee->"Shield recharge";else->"Reload speed"}
         else->PassiveExpansion.signature(frame).label
     }
-    val price get()=if(gate){val n=number-1;6+5*n+n*n/2+frame.tier}
-        else 3+(number-1)/8+(layer-1)
+    val price get()=if(gate){val n=number-1;B.Permanent.Mastery.gateBase+B.Permanent.Mastery.gateStep*n+n*n/B.Permanent.Mastery.gateQuadraticDivisor+frame.tier}
+        else B.Permanent.Mastery.rankBase+(number-1)/B.Permanent.Mastery.rankPriceInterval+(layer-1)
     val name get()=if(gate)"$label · Layer $number" else "$label · Rank $number"
     val parent get()=when{
         gate&&number==1->PassiveExpansion.root(sector)
@@ -24,8 +26,8 @@ internal data class MasteryPurchase(val frame:TankEvolution,val effect:Expansion
     fun expansionNode()=ExpansionNode(id,sector,id.substringAfter(':'),effect,price,name)
 }
 internal object TankMastery{
-    const val PER_LAYER=8
-    const val MAX_RANK=64
+    const val PER_LAYER=B.Permanent.Mastery.ranksPerLayer
+    const val MAX_RANK=B.Permanent.Mastery.rankLimit
     const val MAX_LAYER=MAX_RANK/PER_LAYER
     val effects=listOf(ExpansionEffect.POWER,ExpansionEffect.TEMPO,ExpansionEffect.SIGNATURE)
     fun id(frame:TankEvolution,effect:ExpansionEffect,n:Int,gate:Boolean=false)="${PassiveExpansion.frameId(frame)}:m${effect.ordinal}${if(gate)'g' else 'r'}$n"

@@ -44,7 +44,7 @@ data class TechniqueDef(val name:String,val kind:TechniqueKind,val seconds:Int,v
 }
 data class TechniquePurchase(val id:String,val sector:Int,val title:String,val price:Int,val parent:String)
 object Techniques{
-    const val MAX_RANK=96
+    const val MAX_RANK=B.Abilities.rankLimit
     const val COUNTER_RANK=B.Abilities.counterRank // Preserve every existing rank-three interception license.
     const val MAX_TIMER_TICKS=6000
     const val ASSAULT=1

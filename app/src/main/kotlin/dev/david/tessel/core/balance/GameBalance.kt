@@ -2,7 +2,7 @@
 package dev.david.tessel.core.balance
 
 object GameBalance {
-    const val CHECKSUM = "4b09627c9e5a9ef779660984bec748bf87d5e9069898b03fbbb9505fc985eb3f"
+    const val CHECKSUM = "c7a11fee8f8c51601d4e247bca049a5ae38f34f9bbc3ad335c1ff8fe9307f205"
     class DifficultyTuning(
         val spawn: Float,
         val speed: Float,
@@ -305,6 +305,7 @@ object GameBalance {
         const val counterRank: Int = 3
         const val focusPrice: Int = 4
         const val guardPrice: Int = 5
+        const val rankLimit: Int = 96
     }
     object Permanent {
         object Nodes {
@@ -419,6 +420,22 @@ object GameBalance {
             const val familyEffect: Float = 0.04f
             const val frameEffect: Float = 0.32f
             const val gatewayMultiplier: Int = 2
+            const val effectiveRankLimit: Int = 64
+            const val gemWalletLimit: Int = 1000000
+        }
+        object Mastery {
+            const val gateBase: Int = 6
+            const val gateStep: Int = 5
+            const val gateQuadraticDivisor: Int = 2
+            const val rankBase: Int = 3
+            const val rankPriceInterval: Int = 8
+            const val ranksPerLayer: Int = 8
+            const val rankLimit: Int = 64
+        }
+        object General {
+            const val ranksPerLayer: Int = 8
+            const val rankLimit: Int = 1000000
+            const val effectiveRankLimit: Int = 255
         }
     }
     object Shop {

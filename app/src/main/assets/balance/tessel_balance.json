@@ -920,7 +920,8 @@
     "secretSurcharge": 3,
     "counterRank": 3,
     "focusPrice": 4,
-    "guardPrice": 5
+    "guardPrice": 5,
+    "rankLimit": 96
   },
   "permanent": {
     "nodes": {
@@ -1261,7 +1262,23 @@
       "universalEffect": 0.03,
       "familyEffect": 0.04,
       "frameEffect": 0.32,
-      "gatewayMultiplier": 2
+      "gatewayMultiplier": 2,
+      "effectiveRankLimit": 64,
+      "gemWalletLimit": 1000000
+    },
+    "mastery": {
+      "gateBase": 6,
+      "gateStep": 5,
+      "gateQuadraticDivisor": 2,
+      "rankBase": 3,
+      "rankPriceInterval": 8,
+      "ranksPerLayer": 8,
+      "rankLimit": 64
+    },
+    "general": {
+      "ranksPerLayer": 8,
+      "rankLimit": 1000000,
+      "effectiveRankLimit": 255
     }
   },
   "shop": {

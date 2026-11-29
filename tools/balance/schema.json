@@ -1284,6 +1284,13 @@
           "minimum": 1,
           "maximum": 1000,
           "description": "One-time Guard command price in Gems."
+        },
+        "rankLimit": {
+          "type": "integer",
+          "minimum": 96,
+          "maximum": 96,
+          "const": 96,
+          "description": "Compatibility limit used by purchase IDs, saved counters or wallet readers. Fixed in schema version 1."
         }
       },
       "required": [
@@ -1294,7 +1301,8 @@
         "secretSurcharge",
         "counterRank",
         "focusPrice",
-        "guardPrice"
+        "guardPrice",
+        "rankLimit"
       ],
       "additionalProperties": false
     },
@@ -1828,6 +1836,20 @@
               "minimum": 1,
               "maximum": 20,
               "description": "Legacy tank research Gem purchase multiplier, including gateway bundles."
+            },
+            "effectiveRankLimit": {
+              "type": "integer",
+              "minimum": 64,
+              "maximum": 64,
+              "const": 64,
+              "description": "Compatibility limit used by purchase IDs, saved counters or wallet readers. Fixed in schema version 1."
+            },
+            "gemWalletLimit": {
+              "type": "integer",
+              "minimum": 1000000,
+              "maximum": 1000000,
+              "const": 1000000,
+              "description": "Compatibility limit used by purchase IDs, saved counters or wallet readers. Fixed in schema version 1."
             }
           },
           "required": [
@@ -1844,7 +1866,100 @@
             "universalEffect",
             "familyEffect",
             "frameEffect",
-            "gatewayMultiplier"
+            "gatewayMultiplier",
+            "effectiveRankLimit",
+            "gemWalletLimit"
+          ],
+          "additionalProperties": false
+        },
+        "mastery": {
+          "type": "object",
+          "properties": {
+            "gateBase": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2000,
+              "description": "Gem cost at the first layer before frame tier."
+            },
+            "gateStep": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 200,
+              "description": "Gem price increase per earlier layer."
+            },
+            "gateQuadraticDivisor": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000,
+              "description": "Divisor of the squared layer index."
+            },
+            "rankBase": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "description": "Base Gem cost for a stat rank."
+            },
+            "rankPriceInterval": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 64,
+              "description": "Rank interval for another Gem of cost."
+            },
+            "ranksPerLayer": {
+              "type": "integer",
+              "minimum": 8,
+              "maximum": 8,
+              "const": 8,
+              "description": "Compatibility limit used by purchase IDs, saved counters or wallet readers. Fixed in schema version 1."
+            },
+            "rankLimit": {
+              "type": "integer",
+              "minimum": 64,
+              "maximum": 64,
+              "const": 64,
+              "description": "Compatibility limit used by purchase IDs, saved counters or wallet readers. Fixed in schema version 1."
+            }
+          },
+          "required": [
+            "gateBase",
+            "gateStep",
+            "gateQuadraticDivisor",
+            "rankBase",
+            "rankPriceInterval",
+            "ranksPerLayer",
+            "rankLimit"
+          ],
+          "additionalProperties": false
+        },
+        "general": {
+          "type": "object",
+          "properties": {
+            "ranksPerLayer": {
+              "type": "integer",
+              "minimum": 8,
+              "maximum": 8,
+              "const": 8,
+              "description": "Compatibility limit used by purchase IDs, saved counters or wallet readers. Fixed in schema version 1."
+            },
+            "rankLimit": {
+              "type": "integer",
+              "minimum": 1000000,
+              "maximum": 1000000,
+              "const": 1000000,
+              "description": "Compatibility limit used by purchase IDs, saved counters or wallet readers. Fixed in schema version 1."
+            },
+            "effectiveRankLimit": {
+              "type": "integer",
+              "minimum": 255,
+              "maximum": 255,
+              "const": 255,
+              "description": "Compatibility limit used by purchase IDs, saved counters or wallet readers. Fixed in schema version 1."
+            }
+          },
+          "required": [
+            "ranksPerLayer",
+            "rankLimit",
+            "effectiveRankLimit"
           ],
           "additionalProperties": false
         }
@@ -1855,7 +1970,9 @@
         "repeatGold",
         "layerGems",
         "accountBonuses",
-        "research"
+        "research",
+        "mastery",
+        "general"
       ],
       "additionalProperties": false
     },

@@ -18,9 +18,9 @@ enum class GeneralTrack(val title:String,val effect:ExpansionEffect?,val coreId:
 }
 object GeneralProgress{
     const val LEGACY_TRACKS=4
-    const val PER_LAYER=8
-    const val MAX_RANK=1_000_000
-    const val MAX_EFFECTIVE=255
+    const val PER_LAYER=B.Permanent.General.ranksPerLayer
+    const val MAX_RANK=B.Permanent.General.rankLimit
+    const val MAX_EFFECTIVE=B.Permanent.General.effectiveRankLimit
     val tracks=GeneralTrack.entries
     fun layer(rank:Int)=rank/PER_LAYER
     fun valid(rank:Int,gates:Int)=rank in 0..MAX_RANK&&gates in (layer(rank)+if(rank%PER_LAYER==0)0 else 1)..(layer(rank)+if(rank<MAX_RANK)1 else 0)

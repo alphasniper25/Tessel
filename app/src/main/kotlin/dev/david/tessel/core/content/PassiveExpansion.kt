@@ -22,8 +22,8 @@ data class ExpansionNode(val id:String,val sector:Int,val path:String,val effect
 object PassiveExpansion{
     const val MAX_OWNED=16384
     const val MAX_DEPTH=96
-    const val MAX_GEMS=1000000
-    const val MAX_COUNT=64
+    const val MAX_GEMS=B.Permanent.Research.gemWalletLimit
+    const val MAX_COUNT=B.Permanent.Research.effectiveRankLimit
     const val UNIVERSAL=0
     const val FRAME_BASE=8
     val sectorCount get()=FRAME_BASE+TankEvolution.entries.size
