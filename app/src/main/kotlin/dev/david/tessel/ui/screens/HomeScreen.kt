@@ -48,7 +48,7 @@ fun HomeScreen(
             ShardMark(Modifier.size(29.dp).semantics{contentDescription="Tessel logo"}.then(if(onLogo!=null)Modifier.clickable{onLogo()}else Modifier))
             Column(Modifier.weight(1f)){
                 FitText("TESSEL",24f,c.ink,Modifier.fillMaxWidth(),true)
-                FitText("KIRIGITO STUDIOS · ALPHA 18",10f,c.accent,Modifier.fillMaxWidth())
+                FitText("KIRIGITO STUDIOS FEAT. PACACO",10f,c.accent,Modifier.fillMaxWidth())
             }
             DepotWallet(DepotCurrency.GOLD,ledger.gold,Modifier.widthIn(min=65.dp,max=105.dp),onShop)
             DepotWallet(DepotCurrency.GEMS,ledger.gems,Modifier.widthIn(min=58.dp,max=85.dp),onShop)

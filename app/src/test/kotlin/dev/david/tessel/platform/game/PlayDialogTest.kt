@@ -197,8 +197,9 @@ class PlayDialogTest {
         for(i in 0 until bounds.lastIndex)assertTrue("${order[i]} before ${order[i+1]}",bounds[i].bottom<=bounds[i+1].top)
         compose.onNodeWithText("Settings").performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("Kirigito Studios featuring Pekeko").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Original prototype by David Steenvoorden.").assertIsDisplayed()
+        compose.onNodeWithText("Kirigito Studios featuring Pacaco").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Special thanks to David Steenvoorden for the original idea and prototype.").assertExists()
+        compose.onNodeWithText("Developed together by Kirigito Studios and Pacaco.").assertExists()
         compose.onNodeWithText("A personal project by David Steenvoorden.").assertDoesNotExist()
     }
 

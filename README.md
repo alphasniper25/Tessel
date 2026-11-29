@@ -1,4 +1,4 @@
-> **Fork development:** TESSEL Alpha.18.6 — Kirigito Studios featuring Pekeko. See the [development roadmap](development/ROADMAP-ALPHA18.6.md) and [changelog](development/CHANGELOG-1.1.0-alpha.18.6.md). Build 54 is source-only until authorized. Historical upstream documentation below is retained for attribution and may describe older gameplay.
+> **Fork development:** TESSEL Alpha.18.6 — Kirigito Studios featuring Pacaco. See the [development roadmap](development/ROADMAP-ALPHA18.6.md) and [changelog](development/CHANGELOG-1.1.0-alpha.18.6.md). Build 54 is source-only until authorized. Historical upstream documentation below is retained for attribution and may describe older gameplay.
 
 # Tessel
 
@@ -89,9 +89,9 @@ Co-op has been played on two phones (a Galaxy A71 and an A13), and the in-app up
 
 ## Credits
 
-**Current TESSEL development:** Kirigito Studios featuring Pekeko.
+**Current TESSEL development:** Kirigito Studios featuring Pacaco. Developed together by Kirigito Studios and Pacaco into the game TESSEL is today.
 
-**Original prototype:** David Steenvoorden, built together with Claude Code. Original copyright and MIT license are retained. The game uses Android, Jetpack Compose (Apache License 2.0) and Google's Nearby Connections. Its geometric art is drawn in code.
+**Special thanks:** David Steenvoorden for the original idea and prototype, originally built together with Claude Code. Original copyright and MIT license are retained. The game uses Android, Jetpack Compose (Apache License 2.0) and Google's Nearby Connections. Its geometric art is drawn in code.
 
 The code is released under the [MIT License](LICENSE).
 

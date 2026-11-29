@@ -203,9 +203,9 @@ fun SettingsScreen(
                 ) {
                     Column(Modifier.padding(horizontal = Space.x4, vertical = Space.x3), verticalArrangement = Arrangement.spacedBy(Space.x1)) {
                         Text("Tessel", Type.headline, c.ink)
-                        Text("Kirigito Studios featuring Pekeko", Type.headline, c.accent)
-                        Text("Game development", Type.footnote, c.ink2)
-                        Text("Original prototype by David Steenvoorden.", Type.body, c.ink2)
+                        Text("Kirigito Studios featuring Pacaco", Type.headline, c.accent)
+                        Text("Developed together by Kirigito Studios and Pacaco.", Type.footnote, c.ink2)
+                        Text("Special thanks to David Steenvoorden for the original idea and prototype.", Type.body, c.ink2)
                         Text("Original prototype built together with Claude Code.", Type.footnote, c.ink2)
                     }
                 }
