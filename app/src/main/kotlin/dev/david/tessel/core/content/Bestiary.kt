@@ -1,5 +1,7 @@
 package dev.david.tessel.core.content
 
+import dev.david.tessel.core.balance.GameBalance as B
+
 /** How a body gets around. */
 enum class Move {
     /** Straight at the nearest player. */
@@ -33,52 +35,43 @@ enum class Attack { NONE, AIMED, FAN, RING, SPIRAL, SPAWN }
 enum class StatusEffect { NONE, BURN, POISON, FREEZE }
 
 class EnemyDef(
+    tuning: B.EnemyTuning,
     val name: String,
     val shape: Shape,
     val radius: Float,
-    val hp: Float,
-    val speed: Float,
-    /** Divides knockback; heavy things barely flinch. */
-    val mass: Float,
-    /** What the spawn director pays for one. */
-    val cost: Float,
-    val coins: Int,
-    /** Its own colour, as an OKLCH hue in degrees. 10 to 100 belong to danger and coins. */
     val hue: Int,
-    /** -1 deeper, 0 normal, 1 lighter than the rest at the same hue. */
     val tone: Int = 0,
-    val coinChance: Float = 1f,
     val move: Move = Move.CHASE,
-    val range: Float = 0f,
     val attack: Attack = Attack.NONE,
-    /** Seconds between attacks at stage 1. */
-    val every: Float = 0f,
-    val shots: Int = 0,
-    val shotSpeed: Float = 0f,
-    /** Radians between neighbouring shots of a fan. */
-    val spread: Float = 0f,
-    /** Breaks into this type when it dies, or releases it when it attacks with [Attack.SPAWN]. */
     val child: Int = -1,
-    val children: Int = 0,
-    /** A ring of this many shots when it dies. */
-    val deathRing: Int = 0,
-    /** Turns to face where it is going. */
     val faces: Boolean = false,
-    /** Turns on its own, radians per second. */
     val spin: Float = 0f,
-    /** First stage the director sends it; 0 for things that only appear from others. */
-    val from: Int = 0,
-    /** How often the director picks it, against the others on offer. */
-    val weight: Float = 1f,
-    val group: Int = 1,
-    val groupSpread: Int = 0,
-    /** Arrives as a tight pack through one gap instead of spread along the edges. */
     val pack: Boolean = false,
     val boss: Boolean = false,
     val blurb: String = "",
     val status: StatusEffect = StatusEffect.NONE,
-    val trailEvery: Int = 0,
-)
+) {
+    val hp = tuning.hp
+    val speed = tuning.speed
+    val mass = tuning.mass
+    val cost = tuning.cost
+    val coins = tuning.coins
+    val coinChance = tuning.coinChance
+    val range = tuning.range
+    val every = tuning.every
+    val shots = tuning.shots
+    val shotSpeed = tuning.shotSpeed
+    val spread = tuning.spread
+    val children = tuning.children
+    val deathRing = tuning.deathRing
+    val from = tuning.from
+    val weight = tuning.weight
+    val group = tuning.group
+    val groupSpread = tuning.groupSpread
+    val trailEvery = tuning.trailEvery
+    val contactDamage = tuning.contactDamage
+    val projectileDamage = tuning.projectileDamage
+}
 
 /** Every enemy type, indexed by the type id the sim stores. */
 object Bestiary {
@@ -117,141 +110,124 @@ object Bestiary {
 
     private val defs = arrayOf(
         EnemyDef(
-            "Dot", Shape.CIRCLE, radius = 12f, hp = 1f, speed = 95f, mass = 1f, cost = 1f, coins = 1, hue = 185,
-            from = 1, weight = 3f, group = 3, groupSpread = 2,
+            B.Enemies.Types.DOT, "Dot", Shape.CIRCLE, radius = 12f, hue = 185,
+            ),
+        EnemyDef(
+            B.Enemies.Types.PIP, "Pip", Shape.CIRCLE, radius = 7f, hue = 160, tone = 1,
+            pack = true,
         ),
         EnemyDef(
-            "Pip", Shape.CIRCLE, radius = 7f, hp = 1f, speed = 175f, mass = 0.5f, cost = 0.4f, coins = 1, hue = 160, tone = 1,
-            coinChance = 0.35f, from = 1, weight = 2f, group = 6, groupSpread = 4, pack = true,
+            B.Enemies.Types.SLAB, "Slab", Shape.SQUARE, radius = 19f, hue = 248,
+            faces = true, ),
+        EnemyDef(
+            B.Enemies.Types.DRIFTER, "Drifter", Shape.DIAMOND, radius = 13f, hue = 135,
+            move = Move.BOUNCE, spin = 2.2f, ),
+        EnemyDef(
+            B.Enemies.Types.TICK, "Tick", Shape.TRIANGLE, radius = 12f, hue = 205,
+            move = Move.HOVER, attack = Attack.AIMED, faces = true, blurb = "Keeps its distance and shoots.",
         ),
         EnemyDef(
-            "Slab", Shape.SQUARE, radius = 19f, hp = 6f, speed = 55f, mass = 4f, cost = 4f, coins = 4, hue = 248,
-            faces = true, from = 2, weight = 1.5f, group = 1, groupSpread = 1,
+            B.Enemies.Types.DASHER, "Dasher", Shape.DART, radius = 13f, hue = 292,
+            move = Move.DASH, faces = true, blurb = "Aims a line, then charges down it.",
         ),
         EnemyDef(
-            "Drifter", Shape.DIAMOND, radius = 13f, hp = 3f, speed = 125f, mass = 1f, cost = 1.5f, coins = 2, hue = 135,
-            move = Move.BOUNCE, spin = 2.2f, from = 2, weight = 1.2f, group = 2, groupSpread = 2,
+            B.Enemies.Types.HALVER, "Halver", Shape.HEXAGON, radius = 17f, hue = 122, tone = -1,
+            child = HALFLING, spin = 0.6f, blurb = "Splits in two.",
         ),
         EnemyDef(
-            "Tick", Shape.TRIANGLE, radius = 12f, hp = 2f, speed = 85f, mass = 1f, cost = 3f, coins = 3, hue = 205,
-            move = Move.HOVER, range = 300f, attack = Attack.AIMED, every = 3f, shots = 1, shotSpeed = 210f,
-            faces = true, from = 3, weight = 1.3f, group = 1, groupSpread = 2,
-            blurb = "Keeps its distance and shoots.",
-        ),
-        EnemyDef(
-            "Dasher", Shape.DART, radius = 13f, hp = 3f, speed = 75f, mass = 1.2f, cost = 3f, coins = 3, hue = 292,
-            move = Move.DASH, range = 330f, faces = true, from = 4, weight = 1.1f, group = 1, groupSpread = 2,
-            blurb = "Aims a line, then charges down it.",
-        ),
-        EnemyDef(
-            "Halver", Shape.HEXAGON, radius = 17f, hp = 5f, speed = 72f, mass = 2f, cost = 3f, coins = 2, hue = 122, tone = -1,
-            child = HALFLING, children = 2, spin = 0.6f, from = 6, weight = 1.2f, group = 1, groupSpread = 2,
-            blurb = "Splits in two.",
-        ),
-        EnemyDef(
-            "Halfling", Shape.HEXAGON, radius = 10f, hp = 2f, speed = 135f, mass = 0.8f, cost = 0f, coins = 1, hue = 122, tone = 1,
+            B.Enemies.Types.HALFLING, "Halfling", Shape.HEXAGON, radius = 10f, hue = 122, tone = 1,
             spin = 1.4f,
         ),
         EnemyDef(
-            "Fanner", Shape.PENTAGON, radius = 15f, hp = 4f, speed = 80f, mass = 1.5f, cost = 4f, coins = 3, hue = 226,
-            move = Move.HOVER, range = 270f, attack = Attack.FAN, every = 2.6f, shots = 3, shotSpeed = 195f, spread = 0.32f,
-            faces = true, from = 7, weight = 1.1f, group = 1, groupSpread = 1,
-            blurb = "Fires three at once.",
+            B.Enemies.Types.FANNER, "Fanner", Shape.PENTAGON, radius = 15f, hue = 226,
+            move = Move.HOVER, attack = Attack.FAN, faces = true, blurb = "Fires three at once.",
         ),
         EnemyDef(
-            "Brood", Shape.OCTAGON, radius = 22f, hp = 12f, speed = 42f, mass = 4f, cost = 6f, coins = 6, hue = 322,
-            attack = Attack.SPAWN, every = 2.6f, child = PIP, children = 5, spin = 0.3f,
-            from = 8, weight = 0.8f, group = 1,
+            B.Enemies.Types.BROOD, "Brood", Shape.OCTAGON, radius = 22f, hue = 322,
+            attack = Attack.SPAWN, child = PIP, spin = 0.3f,
             blurb = "Lets out Pips until it is gone.",
         ),
         EnemyDef(
-            "Bloom", Shape.STAR, radius = 16f, hp = 6f, speed = 60f, mass = 3f, cost = 5f, coins = 4, hue = 268, tone = 1,
-            move = Move.PARK, attack = Attack.RING, every = 3.6f, shots = 10, shotSpeed = 165f, spin = 0.8f,
-            from = 9, weight = 0.9f, group = 1, groupSpread = 1,
+            B.Enemies.Types.BLOOM, "Bloom", Shape.STAR, radius = 16f, hue = 268, tone = 1,
+            move = Move.PARK, attack = Attack.RING, spin = 0.8f,
             blurb = "Settles down and pulses rings.",
         ),
         EnemyDef(
-            "Wisp", Shape.TRIANGLE, radius = 10f, hp = 2f, speed = 150f, mass = 0.7f, cost = 3f, coins = 2, hue = 196, tone = 1,
-            move = Move.ORBIT, range = 210f, attack = Attack.AIMED, every = 2.3f, shots = 1, shotSpeed = 235f,
-            faces = true, from = 11, weight = 1f, group = 2, groupSpread = 1,
-            blurb = "Circles you and takes shots.",
+            B.Enemies.Types.WISP, "Wisp", Shape.TRIANGLE, radius = 10f, hue = 196, tone = 1,
+            move = Move.ORBIT, attack = Attack.AIMED, faces = true, blurb = "Circles you and takes shots.",
         ),
         EnemyDef(
-            "Quartern", Shape.OCTAGON, radius = 20f, hp = 8f, speed = 62f, mass = 3f, cost = 5f, coins = 3, hue = 150, tone = -1,
-            child = SLIVER, children = 4, spin = -0.5f, from = 12, weight = 1f, group = 1, groupSpread = 1,
-            blurb = "Splits in four.",
+            B.Enemies.Types.QUARTERN, "Quartern", Shape.OCTAGON, radius = 20f, hue = 150, tone = -1,
+            child = SLIVER, spin = -0.5f, blurb = "Splits in four.",
         ),
         EnemyDef(
-            "Sliver", Shape.TRIANGLE, radius = 8f, hp = 1f, speed = 195f, mass = 0.5f, cost = 0f, coins = 1, hue = 150, tone = 1,
-            coinChance = 0.5f, faces = true,
+            B.Enemies.Types.SLIVER, "Sliver", Shape.TRIANGLE, radius = 8f, hue = 150, tone = 1,
+            faces = true,
         ),
         EnemyDef(
-            "Spindle", Shape.CROSS, radius = 18f, hp = 10f, speed = 45f, mass = 5f, cost = 7f, coins = 5, hue = 308,
-            move = Move.PARK, attack = Attack.SPIRAL, every = 0.42f, shots = 3, shotSpeed = 150f, spin = 1.2f,
-            from = 13, weight = 0.6f, group = 1,
+            B.Enemies.Types.SPINDLE, "Spindle", Shape.CROSS, radius = 18f, hue = 308,
+            move = Move.PARK, attack = Attack.SPIRAL, spin = 1.2f,
             blurb = "A turning turret.",
         ),
         EnemyDef(
-            "Cinder", Shape.PENTAGON, radius = 16f, hp = 7f, speed = 88f, mass = 2f, cost = 5f, coins = 4, hue = 343,
-            deathRing = 8, spin = 0.9f, from = 14, weight = 1f, group = 1, groupSpread = 2,
-            blurb = "Bursts into shots when it breaks.",
+            B.Enemies.Types.CINDER, "Cinder", Shape.PENTAGON, radius = 16f, hue = 343,
+            spin = 0.9f, blurb = "Bursts into shots when it breaks.",
         ),
         EnemyDef(
-            "Drone", Shape.DIAMOND, radius = 9f, hp = 3f, speed = 150f, mass = 0.6f, cost = 0f, coins = 1, hue = 330, tone = 1,
-            move = Move.ESCORT, range = 105f, attack = Attack.AIMED, every = 3.2f, shots = 1, shotSpeed = 200f, faces = true,
+            B.Enemies.Types.DRONE, "Drone", Shape.DIAMOND, radius = 9f, hue = 330, tone = 1,
+            move = Move.ESCORT, attack = Attack.AIMED, faces = true,
         ),
         EnemyDef(
-            "Hexarch", Shape.HEXAGON, radius = 46f, hp = 220f, speed = 42f, mass = 40f, cost = 0f, coins = 30, hue = 182, tone = -1,
+            B.Enemies.Types.HEXARCH, "Hexarch", Shape.HEXAGON, radius = 46f, hue = 182, tone = -1,
             move = Move.BOSS, spin = 0.35f, boss = true, blurb = "Rings of shots with a gap in each. Find the gap.",
         ),
         EnemyDef(
-            "Lancer", Shape.DART, radius = 40f, hp = 450f, speed = 95f, mass = 40f, cost = 0f, coins = 40, hue = 286, tone = -1,
+            B.Enemies.Types.LANCER, "Lancer", Shape.DART, radius = 40f, hue = 286, tone = -1,
             move = Move.BOSS, faces = true, boss = true, blurb = "Watch the line. It charges along it.",
         ),
         EnemyDef(
-            "Apiary", Shape.OCTAGON, radius = 50f, hp = 650f, speed = 32f, mass = 50f, cost = 0f, coins = 50, hue = 326, tone = -1,
+            B.Enemies.Types.APIARY, "Apiary", Shape.OCTAGON, radius = 50f, hue = 326, tone = -1,
             move = Move.BOSS, spin = 0.25f, child = DRONE, boss = true,
             blurb = "Shrugs off shots while its drones fly. Clear them first.",
         ),
         EnemyDef(
-            "Gyre", Shape.STAR, radius = 48f, hp = 900f, speed = 40f, mass = 60f, cost = 0f, coins = 60, hue = 212, tone = -1,
+            B.Enemies.Types.GYRE, "Gyre", Shape.STAR, radius = 48f, hue = 212, tone = -1,
             move = Move.BOSS, boss = true, blurb = "Spirals that change direction. Keep moving with them.",
         ),
         EnemyDef(
-            "Rampart", Shape.SQUARE, radius = 48f, hp = 1500f, speed = 38f, mass = 60f, cost = 0f, coins = 70, hue = 104, tone = -1,
+            B.Enemies.Types.RAMPART, "Rampart", Shape.SQUARE, radius = 48f, hue = 104, tone = -1,
             move = Move.BOSS, boss = true, blurb = "Sends walls of shots across the arena. Find the gap.",
         ),
         EnemyDef(
-            "Pendulum", Shape.DIAMOND, radius = 38f, hp = 1800f, speed = 120f, mass = 50f, cost = 0f, coins = 80, hue = 172, tone = -1,
+            B.Enemies.Types.PENDULUM, "Pendulum", Shape.DIAMOND, radius = 38f, hue = 172, tone = -1,
             move = Move.BOSS, boss = true, blurb = "Swings round the arena and fires as it passes. Stage 30 brings a twin pair.",
         ),
         EnemyDef(
-            "Lattice", Shape.CROSS, radius = 46f, hp = 2100f, speed = 30f, mass = 60f, cost = 0f, coins = 90, hue = 237, tone = -1,
+            B.Enemies.Types.LATTICE, "Lattice", Shape.CROSS, radius = 46f, hue = 237, tone = -1,
             move = Move.BOSS, boss = true, spin = 0.2f, blurb = "Streams of shots along a plus, then a cross. Stand between the lines.",
         ),
         EnemyDef(
-            "Sower", Shape.PENTAGON, radius = 42f, hp = 2600f, speed = 70f, mass = 60f, cost = 0f, coins = 100, hue = 112, tone = -1,
+            B.Enemies.Types.SOWER, "Sower", Shape.PENTAGON, radius = 42f, hue = 112, tone = -1,
             move = Move.BOSS, boss = true, spin = 0.3f, blurb = "Leaves slow shots behind it and bursts them outward.",
         ),
         EnemyDef(
-            "Core", Shape.CIRCLE, radius = 58f, hp = CoreRules.HP_FIRST, speed = 34f, mass = 80f, cost = 0f, coins = 150, hue = 268, tone = -1,
+            B.Enemies.Types.CORE, "Core", Shape.CIRCLE, radius = 58f, hue = 268, tone = -1,
             move = Move.BOSS, boss = true, spin = 0.15f,
             blurb = "Lights up squares of the floor and takes your perks. Then it calls the other bosses.",
         ),
-        EnemyDef("Stalker", Shape.DART, radius=10f, hp=4f, speed=175f, mass=.8f, cost=3f, coins=3, hue=290,
-            move=Move.DASH, range=390f, faces=true, from=8, weight=1.05f, group=2, blurb="Fast hunter that telegraphs a charge."),
-        EnemyDef("Sentinel", Shape.HEXAGON, radius=24f, hp=25f, speed=55f, mass=8f, cost=8f, coins=6, hue=208,
-            move=Move.HOVER, range=330f, attack=Attack.FAN, every=1.8f, shots=5, shotSpeed=205f, spread=.25f, from=16, weight=.8f, faces=true, blurb="Heavy ranged fan fire."),
-        EnemyDef("Shredder", Shape.CROSS, radius=18f, hp=12f, speed=105f, mass=3f, cost=7f, coins=5, hue=330,
-            move=Move.ORBIT, range=180f, attack=Attack.RING, every=2.2f, shots=8, shotSpeed=170f, from=24, weight=.85f, spin=1.1f, deathRing=6, blurb="Orbits, pulses rings, and bursts on death."),
-        EnemyDef("Ember", Shape.DIAMOND, radius=18f, hp=20f, speed=120f, mass=4f, cost=8f, coins=6, hue=350,
-            from=16, weight=.40f, group=1, faces=true, status=StatusEffect.BURN, trailEvery=54, blurb="Leaves lingering fire rings. Contact burns."),
-        EnemyDef("Venom", Shape.PENTAGON, radius=19f, hp=24f, speed=82f, mass=4f, cost=9f, coins=7, hue=115,
-            move=Move.HOVER, range=280f, attack=Attack.AIMED, every=3.2f, shots=1, shotSpeed=180f, from=21, weight=.36f, group=1, faces=true,
+        EnemyDef(B.Enemies.Types.STALKER, "Stalker", Shape.DART, radius=10f, hue=290,
+            move=Move.DASH, faces=true, blurb="Fast hunter that telegraphs a charge."),
+        EnemyDef(B.Enemies.Types.SENTINEL, "Sentinel", Shape.HEXAGON, radius=24f, hue=208,
+            move=Move.HOVER, attack=Attack.FAN, faces=true, blurb="Heavy ranged fan fire."),
+        EnemyDef(B.Enemies.Types.SHREDDER, "Shredder", Shape.CROSS, radius=18f, hue=330,
+            move=Move.ORBIT, attack=Attack.RING, spin=1.1f, blurb="Orbits, pulses rings, and bursts on death."),
+        EnemyDef(B.Enemies.Types.EMBER, "Ember", Shape.DIAMOND, radius=18f, hue=350,
+            faces=true, status=StatusEffect.BURN, blurb="Leaves lingering fire rings. Contact burns."),
+        EnemyDef(B.Enemies.Types.VENOM, "Venom", Shape.PENTAGON, radius=19f, hue=115,
+            move=Move.HOVER, attack=Attack.AIMED, faces=true,
             status=StatusEffect.POISON, blurb="Poison ticks three times after a hit."),
-        EnemyDef("Frost", Shape.HEXAGON, radius=22f, hp=30f, speed=62f, mass=5f, cost=10f, coins=8, hue=225,
-            move=Move.PARK, attack=Attack.RING, every=4.5f, shots=8, shotSpeed=140f, from=26, weight=.30f, group=1,
-            status=StatusEffect.FREEZE, blurb="Cold shots briefly freeze movement and fire."),
+        EnemyDef(B.Enemies.Types.FROST, "Frost", Shape.HEXAGON, radius=22f, hue=225,
+            move=Move.PARK, attack=Attack.RING, status=StatusEffect.FREEZE, blurb="Cold shots briefly freeze movement and fire."),
     )
 
     /** Bosses in the order they appear, every [BOSS_EVERY] stages, then round again. */

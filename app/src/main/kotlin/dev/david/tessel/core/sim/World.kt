@@ -1349,7 +1349,12 @@ class World(seed: Long = 1L) {
         if(protected) pl.shieldCooldown[p]=pl.shieldTicks(p)
         if (!practice && !invincible && !protected) {
             val by = Cause.type(cause)
-            val base = if (by in 0 until Bestiary.size) devDamage[by] else 1
+            val base = when {
+                by !in 0 until Bestiary.size -> 1
+                devDamage[by] != 1 -> devDamage[by]
+                Cause.isShot(cause) -> Bestiary.of(by).projectileDamage
+                else -> Bestiary.of(by).contactDamage
+            }
             val late=CampaignScaling.damage(stage,difficulty,by in 0 until Bestiary.size && Bestiary.of(by).boss)
             val amount = if(loss>0) loss else (base+late-if(Cause.isShot(cause)) pl.evolution[p].projectileArmor else 0).coerceAtLeast(1)
             if(by in 0 until Bestiary.size && !duel.on) when(Bestiary.of(by).status) {

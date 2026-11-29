@@ -2,7 +2,7 @@
 package dev.david.tessel.core.balance
 
 object GameBalance {
-    const val CHECKSUM = "8327318135087a7c3479866106f5f58f1e768d809f9a250ff2490921924ca86e"
+    const val CHECKSUM = "9c15b7c301e35aeb1a67b0746410eef0c3ac69fc2d69b974b8923f3316e2450a"
     class DifficultyTuning(
         val spawn: Float,
         val speed: Float,
@@ -74,6 +74,28 @@ object GameBalance {
         val weight: Int,
         val levels: Int,
         val premium: Double,
+    )
+    class EnemyTuning(
+        val hp: Float,
+        val speed: Float,
+        val mass: Float,
+        val cost: Float,
+        val coins: Int,
+        val coinChance: Float,
+        val range: Float,
+        val every: Float,
+        val shots: Int,
+        val shotSpeed: Float,
+        val spread: Float,
+        val children: Int,
+        val deathRing: Int,
+        val from: Int,
+        val weight: Float,
+        val group: Int,
+        val groupSpread: Int,
+        val trailEvery: Int,
+        val contactDamage: Int,
+        val projectileDamage: Int,
     )
     const val schemaVersion: Int = 1
     object Global {
@@ -529,6 +551,94 @@ object GameBalance {
             const val PHASE_CAPACITOR: Int = 10000
             const val GUARDIAN_KIT: Int = 5
             const val DRONE_RELAY: Int = 25
+        }
+    }
+    object Enemies {
+        object Types {
+            val DOT = EnemyTuning(1.0f, 95.0f, 1.0f, 1.0f, 1, 1.0f, 0.0f, 0.0f, 0, 0.0f, 0.0f, 0, 0, 1, 3.0f, 3, 2, 0, 1, 1)
+            val PIP = EnemyTuning(1.0f, 175.0f, 0.5f, 0.4f, 1, 0.35f, 0.0f, 0.0f, 0, 0.0f, 0.0f, 0, 0, 1, 2.0f, 6, 4, 0, 1, 1)
+            val SLAB = EnemyTuning(6.0f, 55.0f, 4.0f, 4.0f, 4, 1.0f, 0.0f, 0.0f, 0, 0.0f, 0.0f, 0, 0, 2, 1.5f, 1, 1, 0, 1, 1)
+            val DRIFTER = EnemyTuning(3.0f, 125.0f, 1.0f, 1.5f, 2, 1.0f, 0.0f, 0.0f, 0, 0.0f, 0.0f, 0, 0, 2, 1.2f, 2, 2, 0, 1, 1)
+            val TICK = EnemyTuning(2.0f, 85.0f, 1.0f, 3.0f, 3, 1.0f, 300.0f, 3.0f, 1, 210.0f, 0.0f, 0, 0, 3, 1.3f, 1, 2, 0, 1, 1)
+            val DASHER = EnemyTuning(3.0f, 75.0f, 1.2f, 3.0f, 3, 1.0f, 330.0f, 0.0f, 0, 0.0f, 0.0f, 0, 0, 4, 1.1f, 1, 2, 0, 1, 1)
+            val HALVER = EnemyTuning(5.0f, 72.0f, 2.0f, 3.0f, 2, 1.0f, 0.0f, 0.0f, 0, 0.0f, 0.0f, 2, 0, 6, 1.2f, 1, 2, 0, 1, 1)
+            val HALFLING = EnemyTuning(2.0f, 135.0f, 0.8f, 0.0f, 1, 1.0f, 0.0f, 0.0f, 0, 0.0f, 0.0f, 0, 0, 0, 1.0f, 1, 0, 0, 1, 1)
+            val FANNER = EnemyTuning(4.0f, 80.0f, 1.5f, 4.0f, 3, 1.0f, 270.0f, 2.6f, 3, 195.0f, 0.32f, 0, 0, 7, 1.1f, 1, 1, 0, 1, 1)
+            val BROOD = EnemyTuning(12.0f, 42.0f, 4.0f, 6.0f, 6, 1.0f, 0.0f, 2.6f, 0, 0.0f, 0.0f, 5, 0, 8, 0.8f, 1, 0, 0, 1, 1)
+            val BLOOM = EnemyTuning(6.0f, 60.0f, 3.0f, 5.0f, 4, 1.0f, 0.0f, 3.6f, 10, 165.0f, 0.0f, 0, 0, 9, 0.9f, 1, 1, 0, 1, 1)
+            val WISP = EnemyTuning(2.0f, 150.0f, 0.7f, 3.0f, 2, 1.0f, 210.0f, 2.3f, 1, 235.0f, 0.0f, 0, 0, 11, 1.0f, 2, 1, 0, 1, 1)
+            val QUARTERN = EnemyTuning(8.0f, 62.0f, 3.0f, 5.0f, 3, 1.0f, 0.0f, 0.0f, 0, 0.0f, 0.0f, 4, 0, 12, 1.0f, 1, 1, 0, 1, 1)
+            val SLIVER = EnemyTuning(1.0f, 195.0f, 0.5f, 0.0f, 1, 0.5f, 0.0f, 0.0f, 0, 0.0f, 0.0f, 0, 0, 0, 1.0f, 1, 0, 0, 1, 1)
+            val SPINDLE = EnemyTuning(10.0f, 45.0f, 5.0f, 7.0f, 5, 1.0f, 0.0f, 0.42f, 3, 150.0f, 0.0f, 0, 0, 13, 0.6f, 1, 0, 0, 1, 1)
+            val CINDER = EnemyTuning(7.0f, 88.0f, 2.0f, 5.0f, 4, 1.0f, 0.0f, 0.0f, 0, 0.0f, 0.0f, 0, 8, 14, 1.0f, 1, 2, 0, 1, 1)
+            val DRONE = EnemyTuning(3.0f, 150.0f, 0.6f, 0.0f, 1, 1.0f, 105.0f, 3.2f, 1, 200.0f, 0.0f, 0, 0, 0, 1.0f, 1, 0, 0, 1, 1)
+            val HEXARCH = EnemyTuning(220.0f, 42.0f, 40.0f, 0.0f, 30, 1.0f, 0.0f, 0.0f, 0, 0.0f, 0.0f, 0, 0, 0, 1.0f, 1, 0, 0, 1, 1)
+            val LANCER = EnemyTuning(450.0f, 95.0f, 40.0f, 0.0f, 40, 1.0f, 0.0f, 0.0f, 0, 0.0f, 0.0f, 0, 0, 0, 1.0f, 1, 0, 0, 1, 1)
+            val APIARY = EnemyTuning(650.0f, 32.0f, 50.0f, 0.0f, 50, 1.0f, 0.0f, 0.0f, 0, 0.0f, 0.0f, 0, 0, 0, 1.0f, 1, 0, 0, 1, 1)
+            val GYRE = EnemyTuning(900.0f, 40.0f, 60.0f, 0.0f, 60, 1.0f, 0.0f, 0.0f, 0, 0.0f, 0.0f, 0, 0, 0, 1.0f, 1, 0, 0, 1, 1)
+            val RAMPART = EnemyTuning(1500.0f, 38.0f, 60.0f, 0.0f, 70, 1.0f, 0.0f, 0.0f, 0, 0.0f, 0.0f, 0, 0, 0, 1.0f, 1, 0, 0, 1, 1)
+            val PENDULUM = EnemyTuning(1800.0f, 120.0f, 50.0f, 0.0f, 80, 1.0f, 0.0f, 0.0f, 0, 0.0f, 0.0f, 0, 0, 0, 1.0f, 1, 0, 0, 1, 1)
+            val LATTICE = EnemyTuning(2100.0f, 30.0f, 60.0f, 0.0f, 90, 1.0f, 0.0f, 0.0f, 0, 0.0f, 0.0f, 0, 0, 0, 1.0f, 1, 0, 0, 1, 1)
+            val SOWER = EnemyTuning(2600.0f, 70.0f, 60.0f, 0.0f, 100, 1.0f, 0.0f, 0.0f, 0, 0.0f, 0.0f, 0, 0, 0, 1.0f, 1, 0, 0, 1, 1)
+            val CORE = EnemyTuning(2200.0f, 34.0f, 80.0f, 0.0f, 150, 1.0f, 0.0f, 0.0f, 0, 0.0f, 0.0f, 0, 0, 0, 1.0f, 1, 0, 0, 1, 1)
+            val STALKER = EnemyTuning(4.0f, 175.0f, 0.8f, 3.0f, 3, 1.0f, 390.0f, 0.0f, 0, 0.0f, 0.0f, 0, 0, 8, 1.05f, 2, 0, 0, 1, 1)
+            val SENTINEL = EnemyTuning(25.0f, 55.0f, 8.0f, 8.0f, 6, 1.0f, 330.0f, 1.8f, 5, 205.0f, 0.25f, 0, 0, 16, 0.8f, 1, 0, 0, 1, 1)
+            val SHREDDER = EnemyTuning(12.0f, 105.0f, 3.0f, 7.0f, 5, 1.0f, 180.0f, 2.2f, 8, 170.0f, 0.0f, 0, 6, 24, 0.85f, 1, 0, 0, 1, 1)
+            val EMBER = EnemyTuning(20.0f, 120.0f, 4.0f, 8.0f, 6, 1.0f, 0.0f, 0.0f, 0, 0.0f, 0.0f, 0, 0, 16, 0.4f, 1, 0, 54, 1, 1)
+            val VENOM = EnemyTuning(24.0f, 82.0f, 4.0f, 9.0f, 7, 1.0f, 280.0f, 3.2f, 1, 180.0f, 0.0f, 0, 0, 21, 0.36f, 1, 0, 0, 1, 1)
+            val FROST = EnemyTuning(30.0f, 62.0f, 5.0f, 10.0f, 8, 1.0f, 0.0f, 4.5f, 8, 140.0f, 0.0f, 0, 0, 26, 0.3f, 1, 0, 0, 1, 1)
+            private val rows = arrayOf(
+                DOT, PIP, SLAB, DRIFTER, TICK, DASHER,
+                HALVER, HALFLING, FANNER, BROOD, BLOOM, WISP,
+                QUARTERN, SLIVER, SPINDLE, CINDER, DRONE, HEXARCH,
+                LANCER, APIARY, GYRE, RAMPART, PENDULUM, LATTICE,
+                SOWER, CORE, STALKER, SENTINEL, SHREDDER, EMBER,
+                VENOM, FROST,
+            )
+            operator fun get(id: Int) = rows[id]
+        }
+        object Core {
+            const val steadySpawns: Float = 0.08f
+            const val hardSteadySpawns: Float = 0.14f
+            const val reinforcementSpawns: Float = 0.22f
+            const val finalRoundScale: Float = 1.35f
+            const val hpSecond: Float = 900.0f
+            const val escortHp: Float = 0.3f
+            const val warnSeconds: Float = 2.2f
+            const val hitSeconds: Float = 0.4f
+            const val stunSeconds: Float = 1.5f
+            const val strikeGap: Float = 4.6f
+            const val strikeGapMin: Float = 3.2f
+            const val hurryPerSecond: Float = 0.007f
+            const val hurryByHealth: Float = 0.6f
+            const val secondFormSlower: Float = 1.5f
+            const val firstTheftSeconds: Float = 7.0f
+            const val theftGap: Float = 22.0f
+            const val theftGapMin: Float = 9.0f
+            const val theftGapShrink: Float = 2.5f
+            const val transformSeconds: Float = 3.5f
+            const val sentOut: Int = 2
+            const val recallBelow: Float = 0.3f
+            const val mendPerSecond: Float = 0.08f
+            const val readyAt: Float = 0.9f
+            const val recallSpeed: Float = 260.0f
+        }
+        object Elites {
+            const val health: Float = 1.6f
+            const val armor: Float = 0.5f
+            const val speed: Float = 1.5f
+            const val surgeChance: Float = 0.25f
+            const val surgeSeconds: Int = 15
+            const val surgeFire: Float = 1.35f
+            const val surgeDamage: Float = 1.25f
+            const val firstStage: Int = 6
+            const val initialChance: Float = 0.04f
+            const val perStage: Float = 0.012f
+            const val maxChance: Float = 0.18f
+        }
+        object Phases {
+            const val upperHealthShare: Float = 0.66f
+            const val lowerHealthShare: Float = 0.33f
         }
     }
 }

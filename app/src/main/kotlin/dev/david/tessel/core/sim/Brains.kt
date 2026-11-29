@@ -1,5 +1,7 @@
 package dev.david.tessel.core.sim
 
+import dev.david.tessel.core.balance.GameBalance as B
+
 import dev.david.tessel.core.content.Attack
 import dev.david.tessel.core.content.Balance
 import dev.david.tessel.core.content.CampaignScaling
@@ -349,7 +351,7 @@ internal class Brains(private val w: World) {
         }
         e.modeTicks[i]++
         val health = e.hp[i] / e.maxHp[i]
-        val phase = if (health > 0.66f) 1 else if (health > 0.33f) 2 else 3
+        val phase = if (health > B.Enemies.Phases.upperHealthShare) 1 else if (health > B.Enemies.Phases.lowerHealthShare) 2 else 3
         when (e.type[i]) {
             Bestiary.HEXARCH -> hexarch(i, def, target, scale, rate, phase)
             Bestiary.LANCER -> lancer(i, def, target, scale, rate, phase)

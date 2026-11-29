@@ -1,5 +1,7 @@
 package dev.david.tessel.core.content
 
+import dev.david.tessel.core.balance.GameBalance as B
+
 class PerkDef(val name: String, val blurb: String)
 
 /** Run-long special effects, offered three at a time after each boss. Ids are bit positions in a player's perk mask. */
@@ -101,18 +103,18 @@ object Elite {
     fun name(trait: Int) = names[trait]
 
     /** Health added to an elite on top of its kind's. */
-    const val HEALTH = 1.6f
+    const val HEALTH = B.Enemies.Elites.health
 
     /** Shots taken by an armored elite deal this share of their damage. */
-    const val ARMOR = 0.5f
-    const val SPEED = 1.5f
+    const val ARMOR = B.Enemies.Elites.armor
+    const val SPEED = B.Enemies.Elites.speed
 
     /** A kill sometimes drops a surge: faster and harder shots for a while. */
-    const val SURGE_CHANCE = 0.25f
-    const val SURGE_SECONDS = 15
-    const val SURGE_FIRE = 1.35f
-    const val SURGE_DAMAGE = 1.25f
+    const val SURGE_CHANCE = B.Enemies.Elites.surgeChance
+    const val SURGE_SECONDS = B.Enemies.Elites.surgeSeconds
+    const val SURGE_FIRE = B.Enemies.Elites.surgeFire
+    const val SURGE_DAMAGE = B.Enemies.Elites.surgeDamage
 
     /** Chance that an enemy turning up at [stage] is elite. */
-    fun chance(stage: Int) = if (stage < 6) 0f else minOf(0.04f + 0.012f * (stage - 6), 0.18f)
+    fun chance(stage: Int) = if (stage < B.Enemies.Elites.firstStage) 0f else minOf(B.Enemies.Elites.initialChance + B.Enemies.Elites.perStage * (stage - B.Enemies.Elites.firstStage), B.Enemies.Elites.maxChance)
 }

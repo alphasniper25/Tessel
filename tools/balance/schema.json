@@ -2358,6 +2358,472 @@
         "missions"
       ],
       "additionalProperties": false
+    },
+    "enemies": {
+      "type": "object",
+      "properties": {
+        "types": {
+          "type": "object",
+          "properties": {
+            "DOT": {
+              "$ref": "#/$defs/EnemyTuning"
+            },
+            "PIP": {
+              "$ref": "#/$defs/EnemyTuning"
+            },
+            "SLAB": {
+              "$ref": "#/$defs/EnemyTuning"
+            },
+            "DRIFTER": {
+              "$ref": "#/$defs/EnemyTuning"
+            },
+            "TICK": {
+              "$ref": "#/$defs/EnemyTuning"
+            },
+            "DASHER": {
+              "$ref": "#/$defs/EnemyTuning"
+            },
+            "HALVER": {
+              "$ref": "#/$defs/EnemyTuning"
+            },
+            "HALFLING": {
+              "$ref": "#/$defs/EnemyTuning"
+            },
+            "FANNER": {
+              "$ref": "#/$defs/EnemyTuning"
+            },
+            "BROOD": {
+              "$ref": "#/$defs/EnemyTuning"
+            },
+            "BLOOM": {
+              "$ref": "#/$defs/EnemyTuning"
+            },
+            "WISP": {
+              "$ref": "#/$defs/EnemyTuning"
+            },
+            "QUARTERN": {
+              "$ref": "#/$defs/EnemyTuning"
+            },
+            "SLIVER": {
+              "$ref": "#/$defs/EnemyTuning"
+            },
+            "SPINDLE": {
+              "$ref": "#/$defs/EnemyTuning"
+            },
+            "CINDER": {
+              "$ref": "#/$defs/EnemyTuning"
+            },
+            "DRONE": {
+              "$ref": "#/$defs/EnemyTuning"
+            },
+            "HEXARCH": {
+              "$ref": "#/$defs/EnemyTuning"
+            },
+            "LANCER": {
+              "$ref": "#/$defs/EnemyTuning"
+            },
+            "APIARY": {
+              "$ref": "#/$defs/EnemyTuning"
+            },
+            "GYRE": {
+              "$ref": "#/$defs/EnemyTuning"
+            },
+            "RAMPART": {
+              "$ref": "#/$defs/EnemyTuning"
+            },
+            "PENDULUM": {
+              "$ref": "#/$defs/EnemyTuning"
+            },
+            "LATTICE": {
+              "$ref": "#/$defs/EnemyTuning"
+            },
+            "SOWER": {
+              "$ref": "#/$defs/EnemyTuning"
+            },
+            "CORE": {
+              "$ref": "#/$defs/EnemyTuning"
+            },
+            "STALKER": {
+              "$ref": "#/$defs/EnemyTuning"
+            },
+            "SENTINEL": {
+              "$ref": "#/$defs/EnemyTuning"
+            },
+            "SHREDDER": {
+              "$ref": "#/$defs/EnemyTuning"
+            },
+            "EMBER": {
+              "$ref": "#/$defs/EnemyTuning"
+            },
+            "VENOM": {
+              "$ref": "#/$defs/EnemyTuning"
+            },
+            "FROST": {
+              "$ref": "#/$defs/EnemyTuning"
+            }
+          },
+          "required": [
+            "DOT",
+            "PIP",
+            "SLAB",
+            "DRIFTER",
+            "TICK",
+            "DASHER",
+            "HALVER",
+            "HALFLING",
+            "FANNER",
+            "BROOD",
+            "BLOOM",
+            "WISP",
+            "QUARTERN",
+            "SLIVER",
+            "SPINDLE",
+            "CINDER",
+            "DRONE",
+            "HEXARCH",
+            "LANCER",
+            "APIARY",
+            "GYRE",
+            "RAMPART",
+            "PENDULUM",
+            "LATTICE",
+            "SOWER",
+            "CORE",
+            "STALKER",
+            "SENTINEL",
+            "SHREDDER",
+            "EMBER",
+            "VENOM",
+            "FROST"
+          ],
+          "additionalProperties": false,
+          "x-index": [
+            "DOT",
+            "PIP",
+            "SLAB",
+            "DRIFTER",
+            "TICK",
+            "DASHER",
+            "HALVER",
+            "HALFLING",
+            "FANNER",
+            "BROOD",
+            "BLOOM",
+            "WISP",
+            "QUARTERN",
+            "SLIVER",
+            "SPINDLE",
+            "CINDER",
+            "DRONE",
+            "HEXARCH",
+            "LANCER",
+            "APIARY",
+            "GYRE",
+            "RAMPART",
+            "PENDULUM",
+            "LATTICE",
+            "SOWER",
+            "CORE",
+            "STALKER",
+            "SENTINEL",
+            "SHREDDER",
+            "EMBER",
+            "VENOM",
+            "FROST"
+          ],
+          "x-source": "Bestiary.kt"
+        },
+        "core": {
+          "type": "object",
+          "properties": {
+            "steadySpawns": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 10000,
+              "description": "CoreRules.STEADY_SPAWNS — steady spawns."
+            },
+            "hardSteadySpawns": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 10000,
+              "description": "CoreRules.HARD_STEADY_SPAWNS — hard steady spawns."
+            },
+            "reinforcementSpawns": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 10000,
+              "description": "CoreRules.REINFORCEMENT_SPAWNS — reinforcement spawns."
+            },
+            "finalRoundScale": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 10000,
+              "description": "CoreRules.FINAL_ROUND_SCALE — final round scale."
+            },
+            "hpSecond": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 10000,
+              "description": "CoreRules.HP_SECOND — hp second."
+            },
+            "escortHp": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 10000,
+              "description": "CoreRules.ESCORT_HP — escort hp."
+            },
+            "warnSeconds": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 300,
+              "description": "CoreRules.WARN_SECONDS — warn seconds."
+            },
+            "hitSeconds": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 300,
+              "description": "CoreRules.HIT_SECONDS — hit seconds."
+            },
+            "stunSeconds": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 300,
+              "description": "CoreRules.STUN_SECONDS — stun seconds."
+            },
+            "strikeGap": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 10000,
+              "description": "CoreRules.STRIKE_GAP — strike gap."
+            },
+            "strikeGapMin": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 10000,
+              "description": "CoreRules.STRIKE_GAP_MIN — strike gap min."
+            },
+            "hurryPerSecond": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 10000,
+              "description": "CoreRules.HURRY_PER_SECOND — hurry per second."
+            },
+            "hurryByHealth": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 10000,
+              "description": "CoreRules.HURRY_BY_HEALTH — hurry by health."
+            },
+            "secondFormSlower": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 10000,
+              "description": "CoreRules.SECOND_FORM_SLOWER — second form slower."
+            },
+            "firstTheftSeconds": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 300,
+              "description": "CoreRules.FIRST_THEFT_SECONDS — first theft seconds."
+            },
+            "theftGap": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 10000,
+              "description": "CoreRules.THEFT_GAP — theft gap."
+            },
+            "theftGapMin": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 10000,
+              "description": "CoreRules.THEFT_GAP_MIN — theft gap min."
+            },
+            "theftGapShrink": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 10000,
+              "description": "CoreRules.THEFT_GAP_SHRINK — theft gap shrink."
+            },
+            "transformSeconds": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 300,
+              "description": "CoreRules.TRANSFORM_SECONDS — transform seconds."
+            },
+            "sentOut": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 8,
+              "description": "CoreRules.SENT_OUT — sent out."
+            },
+            "recallBelow": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "CoreRules.RECALL_BELOW — recall below."
+            },
+            "mendPerSecond": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 10000,
+              "description": "CoreRules.MEND_PER_SECOND — mend per second."
+            },
+            "readyAt": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "CoreRules.READY_AT — ready at."
+            },
+            "recallSpeed": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 10000,
+              "description": "CoreRules.RECALL_SPEED — recall speed."
+            }
+          },
+          "required": [
+            "steadySpawns",
+            "hardSteadySpawns",
+            "reinforcementSpawns",
+            "finalRoundScale",
+            "hpSecond",
+            "escortHp",
+            "warnSeconds",
+            "hitSeconds",
+            "stunSeconds",
+            "strikeGap",
+            "strikeGapMin",
+            "hurryPerSecond",
+            "hurryByHealth",
+            "secondFormSlower",
+            "firstTheftSeconds",
+            "theftGap",
+            "theftGapMin",
+            "theftGapShrink",
+            "transformSeconds",
+            "sentOut",
+            "recallBelow",
+            "mendPerSecond",
+            "readyAt",
+            "recallSpeed"
+          ],
+          "additionalProperties": false
+        },
+        "elites": {
+          "type": "object",
+          "properties": {
+            "health": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 10000,
+              "description": "Perks.HEALTH — health."
+            },
+            "armor": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "Perks.ARMOR — armor."
+            },
+            "speed": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 10000,
+              "description": "Perks.SPEED — speed."
+            },
+            "surgeChance": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "Perks.SURGE_CHANCE — surge chance."
+            },
+            "surgeSeconds": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 300,
+              "description": "Perks.SURGE_SECONDS — surge seconds."
+            },
+            "surgeFire": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 10000,
+              "description": "Perks.SURGE_FIRE — surge fire."
+            },
+            "surgeDamage": {
+              "type": "number",
+              "minimum": 0.001,
+              "maximum": 10000,
+              "description": "Perks.SURGE_DAMAGE — surge damage."
+            },
+            "firstStage": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "description": "First elite stage."
+            },
+            "initialChance": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "Initial elite probability."
+            },
+            "perStage": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "Additional elite probability per stage."
+            },
+            "maxChance": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "Maximum elite probability."
+            }
+          },
+          "required": [
+            "health",
+            "armor",
+            "speed",
+            "surgeChance",
+            "surgeSeconds",
+            "surgeFire",
+            "surgeDamage",
+            "firstStage",
+            "initialChance",
+            "perStage",
+            "maxChance"
+          ],
+          "additionalProperties": false
+        },
+        "phases": {
+          "type": "object",
+          "properties": {
+            "upperHealthShare": {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 0.99,
+              "description": "Phase one lower health boundary."
+            },
+            "lowerHealthShare": {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 0.99,
+              "description": "Phase two lower health boundary."
+            }
+          },
+          "required": [
+            "upperHealthShare",
+            "lowerHealthShare"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "types",
+        "core",
+        "elites",
+        "phases"
+      ],
+      "additionalProperties": false
     }
   },
   "required": [
@@ -2367,7 +2833,8 @@
     "tanks",
     "abilities",
     "permanent",
-    "shop"
+    "shop",
+    "enemies"
   ],
   "additionalProperties": false,
   "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -2837,6 +3304,154 @@
         "weight",
         "levels",
         "premium"
+      ],
+      "additionalProperties": false
+    },
+    "EnemyTuning": {
+      "type": "object",
+      "properties": {
+        "hp": {
+          "type": "number",
+          "minimum": 0.01,
+          "maximum": 100000,
+          "description": "Base health before difficulty and campaign scaling."
+        },
+        "speed": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 2000,
+          "description": "Movement speed in arena units per second."
+        },
+        "mass": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 500,
+          "description": "Divisor for knockback."
+        },
+        "cost": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 500,
+          "description": "Threat budget cost; secondary spawns may cost zero."
+        },
+        "coins": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000,
+          "description": "Base in-run coin drop value."
+        },
+        "coinChance": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Probability of dropping coins."
+        },
+        "range": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2000,
+          "description": "Desired separation from target in arena units."
+        },
+        "every": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 120,
+          "description": "Attack interval in seconds; zero when the archetype has no regular attack."
+        },
+        "shots": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 128,
+          "description": "Projectiles per regular attack."
+        },
+        "shotSpeed": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2000,
+          "description": "Projectile speed in units per second."
+        },
+        "spread": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 6.3,
+          "description": "Fan spacing in radians."
+        },
+        "children": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 32,
+          "description": "Number of children per split or summon."
+        },
+        "deathRing": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 128,
+          "description": "Number of shots in death ring."
+        },
+        "from": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 50,
+          "description": "First director stage; zero for script-only enemies."
+        },
+        "weight": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 200,
+          "description": "Relative spawn selection weight."
+        },
+        "group": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 40,
+          "description": "Minimum group size before stage growth."
+        },
+        "groupSpread": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 32,
+          "description": "Extra random group size bound."
+        },
+        "trailEvery": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 600,
+          "description": "Ticks between status trails; zero disables."
+        },
+        "contactDamage": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64,
+          "description": "Health pips per body hit before late-campaign modifiers."
+        },
+        "projectileDamage": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64,
+          "description": "Health pips per projectile before defenses and campaign modifiers."
+        }
+      },
+      "required": [
+        "hp",
+        "speed",
+        "mass",
+        "cost",
+        "coins",
+        "coinChance",
+        "range",
+        "every",
+        "shots",
+        "shotSpeed",
+        "spread",
+        "children",
+        "deathRing",
+        "from",
+        "weight",
+        "group",
+        "groupSpread",
+        "trailEvery",
+        "contactDamage",
+        "projectileDamage"
       ],
       "additionalProperties": false
     }
