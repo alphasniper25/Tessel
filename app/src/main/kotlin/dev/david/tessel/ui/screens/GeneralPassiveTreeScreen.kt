@@ -36,11 +36,11 @@ import dev.david.tessel.ui.theme.Theme
 import kotlin.math.*
 
 @Composable
-fun GeneralPassiveTreeScreen(ledger:Ledger,onGold:(Int)->Unit,onLayer:(GeneralTrack)->Unit,onRank:(GeneralTrack)->Unit,onBack:()->Unit){
-    AdaptiveMenu{GeneralPassiveContent(ledger,onGold,onLayer,onRank,onBack)}
+fun GeneralPassiveTreeScreen(ledger:Ledger,onGold:(Int)->Unit,onLayer:(GeneralTrack)->Unit,onRank:(GeneralTrack)->Unit,onBack:()->Unit,onTanks:()->Unit={}){
+    AdaptiveMenu{GeneralPassiveContent(ledger,onGold,onLayer,onRank,onBack,onTanks)}
 }
 @Composable
-private fun GeneralPassiveContent(ledger:Ledger,onGold:(Int)->Unit,onLayer:(GeneralTrack)->Unit,onRank:(GeneralTrack)->Unit,onBack:()->Unit){
+private fun GeneralPassiveContent(ledger:Ledger,onGold:(Int)->Unit,onLayer:(GeneralTrack)->Unit,onRank:(GeneralTrack)->Unit,onBack:()->Unit,onTanks:()->Unit){
     val c=Theme.colors;val goldTint=depotTint(DepotCurrency.GOLD);val gemTint=depotTint(DepotCurrency.GEMS)
     val mask=ledger.researchSkills
     val ranks=GeneralTrack.entries.map{ledger.rank(it)}
@@ -66,8 +66,9 @@ private fun GeneralPassiveContent(ledger:Ledger,onGold:(Int)->Unit,onLayer:(Gene
         val t=GeneralTrack.entries.getOrNull(s)
         if(t==null){cx=0f;cy=0f;zoom=1f;selected=null;return}
         val rank=ledger.rank(t);val gateCount=ledger.gates(t)
-        val layerNo=if(layer>=0)layer.coerceIn(0,GeneralProgress.layer(rank))else GeneralProgress.layer(rank)
-        val step=if(layerNo==GeneralProgress.layer(rank)&&gateCount>layerNo)rank%GeneralProgress.PER_LAYER else -1
+        val last=minOf((GeneralProgress.MAX_RANK-1)/GeneralProgress.PER_LAYER,GeneralProgress.layer(rank))
+        val layerNo=if(layer>=0)layer.coerceIn(0,last)else last
+        val step=if(rank>=GeneralProgress.MAX_RANK)GeneralProgress.PER_LAYER-1 else if(layerNo==GeneralProgress.layer(rank)&&gateCount>layerNo)rank%GeneralProgress.PER_LAYER else -1
         val p=GeneralMap.point(t,layerNo,step)
         cx=p.x;cy=p.y;zoom=1.6f;selected=p.id
     }
@@ -76,11 +77,7 @@ private fun GeneralPassiveContent(ledger:Ledger,onGold:(Int)->Unit,onLayer:(Gene
     fun buy(p:GeneralPoint)=p.core?.let{ResearchProgress.canBuy(mask,it.id,ledger.researchStage,ledger.gold)}?:p.track!!.let{
         if(p.gate)p.layer==ledger.gates(it)&&ledger.canBuyLayer(it) else p.rankIndex==ledger.rank(it)&&ledger.canBuyRepeat(it)
     }
-    fun color(p:GeneralPoint):Color=p.core?.let{colors[it.sector.ordinal]}?:if(p.gate)gemTint else when(p.track){
-        GeneralTrack.DAMAGE,GeneralTrack.RATE->colors[5]
-        GeneralTrack.REPAIR->colors[3]
-        else->colors[4]
-    }
+    fun color(p:GeneralPoint):Color=p.core?.let{colors[it.sector.ordinal]}?:if(p.gate)gemTint else colors[p.track!!.sector.ordinal]
     fun title(p:GeneralPoint)=p.core?.name?:if(p.gate)"${p.track!!.title} · Layer ${p.layer+1}" else "${p.track!!.title} · Rank ${p.rankIndex+1}"
     fun inspect(p:GeneralPoint){if(reveal(p)){selected=p.id;section=p.track?.ordinal?:-1}}
     val liveMap by rememberUpdatedState(map)
@@ -104,7 +101,7 @@ private fun GeneralPassiveContent(ledger:Ledger,onGold:(Int)->Unit,onLayer:(Gene
             SmallButton("‹",{jump(if(section==-1)GeneralTrack.entries.lastIndex else section-1)},Modifier.width(36.dp))
             FitText((focusTrack?.title?.uppercase()?:"CORE NETWORK")+" · "+(zoom*100).roundToInt()+"%",13f,c.accent,Modifier.weight(1f),true,maxLines=2)
             SmallButton("›",{jump(if(section==GeneralTrack.entries.lastIndex)-1 else section+1)},Modifier.width(36.dp))
-            SmallButton("Frontier",{jump(if(section<0)0 else section)},Modifier.width(72.dp))
+            SmallButton("Tanks",onTanks,Modifier.width(72.dp),active=true)
         }
         Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
             Canvas(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(10.dp)).background(c.surface).clipToBounds()
@@ -151,7 +148,7 @@ private fun GeneralPassiveContent(ledger:Ledger,onGold:(Int)->Unit,onLayer:(Gene
                         drawCircle(if(have)tint.copy(alpha=.9f)else c.ground,r,at)
                         drawCircle(tint.copy(alpha=if(have||available||p.id==selected)1f else if(show).65f else .2f),r,at,style=Stroke(1.dp.toPx()))
                         if(show&&r>=4.dp.toPx()){
-                            val bonus=p.core?.bonus?:when(p.track){GeneralTrack.DAMAGE->SkillBonus.DAMAGE;GeneralTrack.RATE->SkillBonus.FIRE_RATE;GeneralTrack.REPAIR->SkillBonus.HEAL_POWER;else->SkillBonus.SPEED}
+                            val bonus=p.core?.bonus?:p.track!!.glyph
                             skillGlyph(bonus,at,r*.58f,if(have)c.ground else tint)
                         }
                     }
@@ -174,16 +171,34 @@ private fun GeneralPassiveContent(ledger:Ledger,onGold:(Int)->Unit,onLayer:(Gene
                 Column(Modifier.weight(.36f).fillMaxHeight().depotPanel().padding(8.dp).testTag("unified-passive-inspector"),verticalArrangement=Arrangement.spacedBy(5.dp)){
                     Row(verticalAlignment=Alignment.CenterVertically){FitText(title(node),18f,c.ink,Modifier.weight(1f),true,maxLines=2);SmallButton("×",{selected=null},Modifier.width(36.dp))}
                     val have=own(node);val can=buy(node);val track=node.track
-                    val price=node.core?.let{ResearchProgress.price(mask,it.id)}?:if(node.gate)GeneralProgress.gemPrice(node.layer)else GeneralProgress.goldPrice(node.rankIndex)
+                    val price=node.core?.let{ResearchProgress.price(mask,it.id)}?:if(node.gate)ledger.layerPrice(node.layer)else ledger.repeatPrice(node.rankIndex)
                     val currency=if(node.gate)DepotCurrency.GEMS else DepotCurrency.GOLD
                     FitText(if(have)"OWNED" else "$price "+if(node.gate)"Gems"else "Gold",16f,if(have)c.accent else if(node.gate)gemTint else goldTint,Modifier.fillMaxWidth(),true)
                     val description=when{
                         node.core!=null->{val b=node.core.bonus;val before=ResearchProgress.bonuses(mask)[b.ordinal];val after=ResearchProgress.bonuses(mask or SkillGraph.bit(node.core.id))[b.ordinal]
                             if(have)b.description(before)+" total permanent bonus" else if(after==before)"Connects the next nodes." else b.description(after-before)+" permanent gain"}
                         node.gate->"Open eight new Gold ranks in this branch. No other tokens required."
-                        else->{val n=ledger.expansionProfile.count(0,track!!.effect)
-                            val before=PassiveExpansion.percent(n,0,track.effect);val after=PassiveExpansion.percent(n+(if(have)0 else 1),0,track.effect)
-                            if(n>=GeneralProgress.MAX_EFFECTIVE)"Combat bonus cap reached. Additional ranks are progression only." else String.format(java.util.Locale.US,"Permanent %s: %.3f%% → %.3f%%",track.title,before*100,after*100)}
+                        else->{
+                            val t=track!!
+                            val effect=t.effect
+                            if(effect==null){
+                                val n=ledger.rank(t)
+                                val before=GeneralProgress.accountBonusBp(t,n)
+                                val after=GeneralProgress.accountBonusBp(t,n+if(have)0 else 1)
+                                val benefit=when(t){
+                                    GeneralTrack.REFRESH->"Gem layer price reduction"
+                                    GeneralTrack.FORTUNE->"Account Gold earned from completed runs"
+                                    GeneralTrack.TRADE->"Gold repeat-rank price reduction"
+                                    else->t.title
+                                }
+                                if(n>=GeneralProgress.MAX_EFFECTIVE)"Account bonus cap reached. Additional ranks are progression only."
+                                else String.format(java.util.Locale.US,"%s: %.2f%% → %.2f%%",benefit,before/100f,after/100f)
+                            }else{
+                                val n=ledger.expansionProfile.count(0,effect)
+                                val before=PassiveExpansion.percent(n,0,effect);val after=PassiveExpansion.percent(n+(if(have)0 else 1),0,effect)
+                                if(n>=GeneralProgress.MAX_EFFECTIVE)"Combat bonus cap reached. Additional ranks are progression only." else String.format(java.util.Locale.US,"Permanent %s: %.3f%% → %.3f%%",t.title,before*100,after*100)
+                            }
+                        }
                     }
                     FitText(description,13f,c.ink,Modifier.weight(1f).fillMaxWidth(),maxLines=5)
                     val reason=when{
@@ -199,11 +214,11 @@ private fun GeneralPassiveContent(ledger:Ledger,onGold:(Int)->Unit,onLayer:(Gene
                     DepotAction(if(have)"Owned"else "Unlock · $price",{when{node.core!=null->onGold(node.core.id);node.gate->onLayer(track!!);else->onRank(track!!)}},Modifier.fillMaxWidth().height(40.dp),enabled=can,primary=can,currency=currency)
                     if(track!=null)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
                         SmallButton("‹ Layer",{jump(track.ordinal,(node.layer-1).coerceAtLeast(0))},Modifier.weight(1f),enabled=node.layer>0)
-                        SmallButton("Layer ›",{jump(track.ordinal,node.layer+1)},Modifier.weight(1f),enabled=node.layer<GeneralProgress.layer(ledger.rank(track)))
+                        SmallButton("Layer ›",{jump(track.ordinal,node.layer+1)},Modifier.weight(1f),enabled=node.layer<minOf((GeneralProgress.MAX_RANK-1)/GeneralProgress.PER_LAYER,GeneralProgress.layer(ledger.rank(track))))
                     }
                 }
             }
         }
-        FitText("Gold skills · Gem layer gates · Drag / pinch · Tank research is in Logbook",11f,c.ink2,Modifier.fillMaxWidth(),maxLines=2)
+        FitText("Gold skills · Gem layer gates · Drag / pinch · Tanks opens Gem specialization",11f,c.ink2,Modifier.fillMaxWidth(),maxLines=2)
     }
 }

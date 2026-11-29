@@ -62,6 +62,7 @@ class LedgerStore(private val file: File) {
 
     fun buyLayer(track:dev.david.tessel.core.content.GeneralTrack)=synchronized(lock){if(!ledger.buyLayer(track))false else{publish();true}}
     fun buyRepeat(track:dev.david.tessel.core.content.GeneralTrack)=synchronized(lock){if(!ledger.buyRepeat(track))false else{publish();true}}
+    fun unlockTank(frame:dev.david.tessel.core.content.TankEvolution)=synchronized(lock){if(!ledger.unlockTank(frame))false else{publish();true}}
     fun buyTankResearch(frame:dev.david.tessel.core.content.TankEvolution,id:String)=synchronized(lock){if(!ledger.buyTankResearch(frame,id))false else{publish();true}}
     fun setTestWallet(gold:Boolean,gems:Boolean)=synchronized(lock){
         val enabled=dev.david.tessel.BuildConfig.DEBUG

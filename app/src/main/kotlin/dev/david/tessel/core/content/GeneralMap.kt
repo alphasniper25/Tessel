@@ -16,13 +16,11 @@ class GeneralMap(val points:List<GeneralPoint>,val edges:List<GeneralEdge>){
     companion object{
         fun coreId(id:Int)="core:$id"
         fun id(t:GeneralTrack,layer:Int,step:Int)="repeat:${t.ordinal}:$layer:$step"
-        private fun angle(t:GeneralTrack)=when(t){
-            GeneralTrack.DAMAGE->2.83f;GeneralTrack.RATE->2.38f
-            GeneralTrack.REPAIR->.52f;GeneralTrack.MOVEMENT->1.57f
-        }
+        private fun angle(t:GeneralTrack)=t.angle
         fun point(t:GeneralTrack,layer:Int,step:Int):GeneralPoint{
             val radius=965f+layer*900f+(step+1)*99f
-            val wave=if(step<0)0f else sin((step+1)*1.6f)*.09f
+            // Limit lateral displacement as a lane grows, so deep ranks stay readable.
+            val wave=if(step<0)0f else sin((step+1)*1.6f)*.09f*min(1f,965f/radius)
             val a=angle(t)+wave
             return GeneralPoint(id(t,layer,step),cos(a)*radius*1.25f,sin(a)*radius*.67f,track=t,layer=layer,step=step)
         }
@@ -34,7 +32,7 @@ class GeneralMap(val points:List<GeneralPoint>,val edges:List<GeneralEdge>){
             val edges=SkillGraph.edges.map{GeneralEdge(coreId(it.a),coreId(it.b))}.toMutableList()
             for(t in GeneralTrack.entries){
                 val rank=ranks.getOrElse(t.ordinal){0};val unlocked=gates.getOrElse(t.ordinal){0}
-                val last=minOf(GeneralProgress.MAX_RANK/GeneralProgress.PER_LAYER,GeneralProgress.layer(rank))
+                val last=minOf((GeneralProgress.MAX_RANK-1)/GeneralProgress.PER_LAYER,GeneralProgress.layer(rank))
                 val middle=if(windowTrack==t)windowLayer.coerceIn(0,last) else last
                 val from=max(0,middle-12)
                 val to=min(last,middle+12)

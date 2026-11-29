@@ -1,15 +1,21 @@
 package dev.david.tessel.core.content
 
-/** Four independent repeatable lanes. Each layer has eight Gold upgrades;
- * a Gem gate opens only the next layer of that lane. No additional tokens.
- * Compact counters keep the save and network footprint independent of depth. */
-enum class GeneralTrack(val title:String,val effect:ExpansionEffect,val coreId:Int,val angle:Float){
-    DAMAGE("Damage",ExpansionEffect.POWER,53,-.42f),
-    RATE("Firing / replacement",ExpansionEffect.TEMPO,53,.38f),
-    REPAIR("Repair",ExpansionEffect.REPAIR,35,1.52f),
-    MOVEMENT("Movement",ExpansionEffect.MOBILITY,44,2.77f);
+/** Append-only track ordinals. The first four counters are exactly the v5
+ * ledger lanes; the three new account-economy lanes do not enter Wire 36.
+ * All six core sectors have their own major terminal Gem gate. */
+enum class GeneralTrack(val title:String,val effect:ExpansionEffect?,val coreId:Int,val angle:Float,val glyph:SkillBonus){
+    DAMAGE("Damage",ExpansionEffect.POWER,53,2.83f,SkillBonus.DAMAGE),
+    RATE("Firing / replacement",ExpansionEffect.TEMPO,53,2.38f,SkillBonus.FIRE_RATE),
+    REPAIR("Repair",ExpansionEffect.REPAIR,35,.52f,SkillBonus.HEAL_POWER),
+    MOVEMENT("Movement",ExpansionEffect.MOBILITY,44,1.57f,SkillBonus.SPEED),
+    REFRESH("Expansion efficiency",null,8,-2.618f,SkillBonus.REROLL_DISCOUNT),
+    FORTUNE("Fortune",null,17,-1.571f,SkillBonus.LUCK),
+    TRADE("Trade",null,26,-.524f,SkillBonus.CARD_DISCOUNT);
+    val sector get()=SkillGraph.nodes[coreId].sector
+    val accountOnly get()=effect==null
 }
 object GeneralProgress{
+    const val LEGACY_TRACKS=4
     const val PER_LAYER=8
     const val MAX_RANK=1_000_000
     const val MAX_EFFECTIVE=255
@@ -24,8 +30,19 @@ object GeneralProgress{
         val n=gates.toLong().coerceIn(0,MAX_RANK.toLong()/PER_LAYER+1)
         return (6+4*n+n*n/3).coerceAtMost(PassiveExpansion.MAX_GEMS.toLong()).toInt()
     }
-    fun canGate(mask:Long,track:GeneralTrack,rank:Int,gates:Int,gems:Int)=
+    /** Provisional basis-point account bonuses: diminishing returns, small
+     * independent ceilings. Exact account prices are calculated by Ledger. */
+    fun accountBonusBp(track:GeneralTrack,rank:Int):Int{
+        val cap=when(track){GeneralTrack.REFRESH->1500;GeneralTrack.FORTUNE->2000;GeneralTrack.TRADE->1500;else->0}
+        val n=rank.coerceIn(0,MAX_EFFECTIVE)
+        return cap*n/(n+24)
+    }
+    fun discount(price:Int,bp:Int)=((price.toLong()*(10000-bp.coerceIn(0,2000))+9999)/10000).coerceIn(1,Int.MAX_VALUE.toLong()).toInt()
+    fun goldPrice(rank:Int,tradeRank:Int)=discount(goldPrice(rank),accountBonusBp(GeneralTrack.TRADE,tradeRank))
+    fun gemPrice(gates:Int,refreshRank:Int)=discount(gemPrice(gates),accountBonusBp(GeneralTrack.REFRESH,refreshRank))
+    fun reward(base:Int,fortuneRank:Int)=(base.toLong()*(10000+accountBonusBp(GeneralTrack.FORTUNE,fortuneRank))/10000).coerceIn(0,Int.MAX_VALUE.toLong()).toInt()
+    fun canGate(mask:Long,track:GeneralTrack,rank:Int,gates:Int,gems:Int,refreshRank:Int=0)=
         valid(rank,gates)&&rank<MAX_RANK&&rank%PER_LAYER==0&&gates==layer(rank)&&
-        (rank>0||SkillGraph.owns(mask,track.coreId))&&gems>=gemPrice(gates)
-    fun canRank(rank:Int,gates:Int,gold:Int)=valid(rank,gates)&&rank<MAX_RANK&&rank<gates.toLong()*PER_LAYER&&gold>=goldPrice(rank)
+        (rank>0||SkillGraph.owns(mask,track.coreId))&&gems>=gemPrice(gates,refreshRank)
+    fun canRank(rank:Int,gates:Int,gold:Int,tradeRank:Int=0)=valid(rank,gates)&&rank<MAX_RANK&&rank<gates.toLong()*PER_LAYER&&gold>=goldPrice(rank,tradeRank)
 }

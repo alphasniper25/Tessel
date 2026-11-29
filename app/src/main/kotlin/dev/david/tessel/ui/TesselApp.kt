@@ -502,7 +502,14 @@ fun TesselApp(
             val currentShop=shop.takeIf { mode==Mode.SHOP }
             val run=runStats.takeIf { mode==Mode.PAUSED }
             val account=mode==Mode.HOME
-            if(account)dev.david.tessel.ui.screens.GeneralPassiveTreeScreen(ledger,{id->ledgerStore.buyResearch(id)},{track->ledgerStore.buyLayer(track)},{track->ledgerStore.buyRepeat(track)},{treeOpen=false;game.menuSound()})
+            if(account){
+                var tanksOpen by rememberSaveable{mutableStateOf(false)}
+                if(tanksOpen)dev.david.tessel.ui.screens.TankSpecializationScreen(ledger,
+                    onUnlock={frame->ledgerStore.unlockTank(frame)},onBuy={frame,id->ledgerStore.buyTankResearch(frame,id)},
+                    onBack={tanksOpen=false;game.menuSound()})
+                else dev.david.tessel.ui.screens.GeneralPassiveTreeScreen(ledger,{id->ledgerStore.buyResearch(id)},{track->ledgerStore.buyLayer(track)},{track->ledgerStore.buyRepeat(track)},{treeOpen=false;game.menuSound()},
+                    onTanks={tanksOpen=true;game.menuSound()})
+            }
             else dev.david.tessel.ui.screens.SkillTreeScreen(
                 clearedStage=if(account)ledger.researchStage else currentShop?.stage ?: ((run?.stage ?: 1)-1).coerceAtLeast(0),
                 mask=if(account)ledger.researchSkills else currentShop?.skillNodes ?: run?.skillNodes ?: 0L,
