@@ -216,24 +216,25 @@ private fun UpgradeCanvas(shop:ShopView,map:UpgradeNetwork,camera:UpgradeMapCame
             }
             val r=UpgradeNetwork.NODE_RADIUS*scale
             val hub=pos(0f,0f)
-            // No category boxes or rectangular buses. Loose, weighted radial
-            // sectors with straight links and a small shared category junction.
+            // Render the exact tested geometry. Shared family arcs are drawn
+            // once; separate radial lane entrances never cut across rank chains.
+            fun edge(e:UpgradeMapEdge,tint:Color,width:Float)=
+                drawLine(tint,pos(e.a.x,e.a.y),pos(e.b.x,e.b.y),width)
             for(b in map.branches){
                 val tint=familyColor(b.family,c.dark)
                 val joint=pos(b.x,b.y)
-                drawLine(tint.copy(alpha=.70f),hub,joint,1.5.dp.toPx())
+                for(segment in b.trunk)edge(segment,tint.copy(alpha=.70f),1.5.dp.toPx())
                 drawCircle(tint,3.8f*scale,joint)
                 for(lane in b.lanes){
                     val id=lane.id;val owned=data.ranks[id];val cap=data.caps[id];val offer=offers[id]
                     val ready=offer?.affordable==true&&!shop.selfReady&&shop.perkOffers.isEmpty()
                     val offeredTint=offer?.let{rarityColor(it.rarity,c.dark)}?:tint
-                    val first=lane.nodes.first()
                     val active=owned>0||offer!=null||id==selected
-                    drawLine((if(offer!=null)offeredTint else tint).copy(alpha=if(active).80f else .30f),
-                        joint,pos(first.x,first.y),if(active)1.5.dp.toPx() else .8.dp.toPx())
-                    for((a,z) in lane.nodes.zipWithNext()){
-                        val active=z.rank<=owned || (offer!=null&&z.rank in (owned+1)..(owned+offer.levels))
-                        drawLine((if(z.rank>owned&&active)offeredTint else tint).copy(alpha=if(active).85f else .34f),pos(a.x,a.y),pos(z.x,z.y),if(active)1.6.dp.toPx() else .8.dp.toPx())
+                    edge(lane.entrance,(if(offer!=null)offeredTint else tint).copy(alpha=if(active).80f else .30f),if(active)1.5.dp.toPx() else .8.dp.toPx())
+                    for((index,segment) in lane.rankEdges.withIndex()){
+                        val z=lane.nodes[index+1]
+                        val rankActive=z.rank<=owned || (offer!=null&&z.rank in (owned+1)..(owned+offer.levels))
+                        edge(segment,(if(z.rank>owned&&rankActive)offeredTint else tint).copy(alpha=if(rankActive).85f else .34f),if(rankActive)1.6.dp.toPx() else .8.dp.toPx())
                     }
                     for(n in lane.nodes){
                         val at=pos(n.x,n.y)

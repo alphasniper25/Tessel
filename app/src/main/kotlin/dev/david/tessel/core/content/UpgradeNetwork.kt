@@ -2,28 +2,48 @@ package dev.david.tessel.core.content
 
 import kotlin.math.*
 
-/** Rank chains are independent purchases, not prerequisites. Radial sectors
- * are weighted by their compatible rank counts. All lines are straight.
- * The layout is stable across rolls, locks and purchases. */
-data class UpgradeRankNode(val id:Int,val rank:Int,val x:Float,val y:Float)
-data class UpgradeLane(val id:Int,val nodes:List<UpgradeRankNode>)
+/** Rank chains are independent purchases, not prerequisites. Each family
+ * has a shared inner arc, and each rank chain occupies its own angular
+ * sector. The geometry is stable across rolls, locks and purchases. */
+data class UpgradeMapPoint(val x:Float,val y:Float)
+data class UpgradeMapEdge(val a:UpgradeMapPoint,val b:UpgradeMapPoint){
+    fun distanceTo(p:UpgradeMapPoint):Float{
+        val dx=b.x-a.x;val dy=b.y-a.y
+        val length=dx*dx+dy*dy
+        val t=if(length>0f)(((p.x-a.x)*dx+(p.y-a.y)*dy)/length).coerceIn(0f,1f) else 0f
+        return hypot(p.x-a.x-t*dx,p.y-a.y-t*dy)
+    }
+}
+data class UpgradeRankNode(val id:Int,val rank:Int,val x:Float,val y:Float){
+    val point get()=UpgradeMapPoint(x,y)
+}
+data class UpgradeLane(val id:Int,val nodes:List<UpgradeRankNode>,val entry:UpgradeMapPoint){
+    val entrance=UpgradeMapEdge(entry,nodes.first().point)
+    val rankEdges=nodes.zipWithNext{a,b->UpgradeMapEdge(a.point,b.point)}
+}
 data class UpgradeBranch(val family:CardFamily,val x:Float,val y:Float,
-    val labelX:Float,val labelY:Float,val lanes:List<UpgradeLane>)
+    val labelX:Float,val labelY:Float,val lanes:List<UpgradeLane>,
+    val trunk:List<UpgradeMapEdge>)
 class UpgradeNetwork(val branches:List<UpgradeBranch>,val width:Float,val height:Float,
     val centerX:Float=0f,val centerY:Float=0f){
     val lanes=branches.flatMap{it.lanes}
     val nodes=lanes.flatMap{it.nodes}
     val ids=lanes.map{it.id}
+    // This is the exact set of line segments drawn by the Compose canvas.
+    val edges=branches.flatMap{b->b.trunk+b.lanes.flatMap{listOf(it.entrance)+it.rankEdges}}
     companion object{
         const val NODE_RADIUS=11f
         const val STEP=32f
+        const val EDGE_CLEARANCE=NODE_RADIUS+4f
         private const val FIRST_RADIUS=130f
+        private const val JUNCTION_RADIUS=64f
         private const val STRETCH=1.24f
         private const val GAP=.115f
         private val order=listOf(CardFamily.GUN,CardFamily.RAM,CardFamily.ECONOMY,CardFamily.MOBILITY,CardFamily.HEALTH)
         private fun weight(id:Int)=Upgrades.runCap(id).toFloat().pow(.72f)+1.4f
         private fun px(r:Float,a:Float)=r*cos(a)*STRETCH
         private fun py(r:Float,a:Float)=r*sin(a)
+        private fun point(r:Float,a:Float)=UpgradeMapPoint(px(r,a),py(r,a))
         // Legacy overload: stock, caps and gates never change geometry.
         @Suppress("UNUSED_PARAMETER")
         fun create(frame:TankEvolution,caps:IntArray,offered:Set<Int> = emptySet())=create(frame)
@@ -43,6 +63,8 @@ class UpgradeNetwork(val branches:List<UpgradeBranch>,val width:Float,val height
                 val start=cursor+GAP*.5f
                 val middle=start+span*.5f
                 var angle=start
+                val joint=point(JUNCTION_RADIUS,middle)
+                val taps=mutableListOf(middle to joint)
                 val lanes=ids.map{id->
                     val cap=Upgrades.runCap(id)
                     val width=span*weight(id)/groupWeight
@@ -51,24 +73,46 @@ class UpgradeNetwork(val branches:List<UpgradeBranch>,val width:Float,val height
                     // Each rank center has a margin to its own angular boundaries.
                     // This avoids overlap even at narrow specialist sectors.
                     var r=max(FIRST_RADIUS,(NODE_RADIUS+5f)/sin(width*.5f).coerceAtLeast(.02f)+1f)
+                    var firstAngle=mid
+                    var tailAngle=mid
                     while(nodes.size<cap){
                         val margin=asin(((NODE_RADIUS+5f)/r).coerceIn(0f,.99f))
                         val sep=2f*asin((STEP/(2f*r)).coerceIn(0f,.99f))
                         val count=minOf(cap-nodes.size,7,max(1,floor((width-2f*margin).coerceAtLeast(0f)/sep+1e-4f).toInt()+1))
-                        val row=List(count){k->
-                            val a=mid+(k-(count-1)*.5f)*sep
-                            UpgradeRankNode(id,0,px(r,a),py(r,a))
-                        }
+                        var row=List(count){k->mid+(k-(count-1)*.5f)*sep}
                         val last=nodes.lastOrNull()
-                        fun distance(n:UpgradeRankNode)=if(last==null)0f else hypot(n.x-last.x,n.y-last.y)
-                        val ordered=if(last!=null&&distance(row.last())<distance(row.first()))row.reversed() else row
-                        for(n in ordered)nodes+=n.copy(rank=nodes.size+1)
+                        if(last!=null){
+                            fun distance(a:Float)=hypot(px(r,a)-last.x,py(r,a)-last.y)
+                            if(distance(row.last())<distance(row.first()))row=row.reversed()
+                            val transition=UpgradeMapEdge(last.point,point(r,row.first()))
+                            // A short final row (or one that changes width) can
+                            // make the diagonal cut through its preceding row.
+                            // Keep the existing centered layout whenever safe;
+                            // otherwise start the next row at the tail's angle.
+                            if(nodes.dropLast(1).any{transition.distanceTo(it.point)<EDGE_CLEARANCE}||
+                                row.drop(1).any{transition.distanceTo(point(r,it))<EDGE_CLEARANCE}){
+                                val low=angle+margin;val high=angle+width-margin
+                                val direction=if(high-tailAngle>tailAngle-low)1f else -1f
+                                val reach=if(direction>0f)high-tailAngle else tailAngle-low
+                                val n=minOf(cap-nodes.size,7,max(1,floor(reach.coerceAtLeast(0f)/sep+1e-4f).toInt()+1))
+                                row=List(n){k->tailAngle+direction*k*sep}
+                            }
+                        }else firstAngle=row.first()
+                        for(a in row)nodes+=UpgradeRankNode(id,nodes.size+1,px(r,a),py(r,a))
+                        tailAngle=row.last()
                         r+=STEP
                     }
+                    // Route each entrance radially along its own wedge. Do not
+                    // draw a diagonal from the family junction across other lanes.
+                    val entry=if(abs(firstAngle-middle)<1e-6f)joint else point(JUNCTION_RADIUS,firstAngle)
+                    if(entry!=joint)taps+=firstAngle to entry
                     angle+=width
-                    UpgradeLane(id,nodes)
+                    UpgradeLane(id,nodes,entry)
                 }
-                out+=UpgradeBranch(family,px(64f,middle),py(64f,middle),px(93f,middle),py(93f,middle),lanes)
+                val arc=taps.sortedBy{it.first}.map{it.second}.distinct()
+                val trunk=listOf(UpgradeMapEdge(UpgradeMapPoint(0f,0f),joint))+
+                    arc.zipWithNext{a,b->UpgradeMapEdge(a,b)}
+                out+=UpgradeBranch(family,joint.x,joint.y,px(93f,middle),py(93f,middle),lanes,trunk)
                 cursor+=span+GAP
             }
             val all=out.flatMap{it.lanes}.flatMap{it.nodes}
