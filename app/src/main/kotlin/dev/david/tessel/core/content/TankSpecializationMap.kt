@@ -66,8 +66,10 @@ internal class TankSpecializationMap(val points:List<TankSpecializationPoint>,va
                 if(focused)points+=anchor
                 val all=allChildren(frame,id)
                 val shown=visibleChildren(frame,id,owned)
-                val span=if(focused)PI.toFloat() else 2f*PI.toFloat()
-                val start=if(focused)-PI.toFloat() else -PI.toFloat()*.5f
+                // A 243-degree arc reserves enough angular spacing even when
+                // a shared drone family has four passive and two mode slots.
+                val span=if(focused)1.35f*PI.toFloat() else 2f*PI.toFloat()
+                val start=if(focused)-PI.toFloat()*.5f-span*.5f else -PI.toFloat()*.5f
                 val wedge=span/all.size.coerceAtLeast(1)
                 for(child in shown){
                     val slot=all.indexOf(child)

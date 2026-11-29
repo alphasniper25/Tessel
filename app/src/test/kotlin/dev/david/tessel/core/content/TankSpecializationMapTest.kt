@@ -40,6 +40,32 @@ class TankSpecializationMapTest{
         assertEquals(l.expansionProfile,loaded.expansionProfile)
         assertNotNull(Wire.readLobbyChoice(Wire.lobbyChoice(1,LobbyChoice(expansion=l.expansionProfile))))
     }
+    @Test fun denseFamilyViewsAndAllTankClustersHaveClearance(){
+        val owned=linkedSetOf<String>()
+        for(frame in TankEvolution.entries){
+            val root=TankSpecializationMap.rootId(frame)
+            val family=TankSpecializationMap.familyRoot(frame)
+            owned+=root;owned+=family
+            for(id in listOf(root,family)){
+                val children=TankSpecializationMap.allChildren(frame,id)
+                owned.addAll(children)
+                for(child in children)owned.addAll(TankSpecializationMap.allChildren(frame,child))
+            }
+        }
+        fun check(map:TankSpecializationMap){
+            assertEquals(map.points.size,map.byKey.size)
+            assertTrue(map.edges.all{it.a in map.byKey&&it.b in map.byKey})
+            for((i,a) in map.points.withIndex())for(j in i+1 until map.points.size){
+                val b=map.points[j]
+                val required=if(a.root||b.root)72f else 50f
+                assertTrue("Insufficient clearance: ${a.key} and ${b.key}",hypot(a.x-b.x,a.y-b.y)>required)
+            }
+        }
+        check(TankSpecializationMap.create(owned))
+        for(frame in TankEvolution.entries){
+            check(TankSpecializationMap.create(owned,frame,TankSpecializationMap.familyRoot(frame)))
+        }
+    }
     @Test fun allThirtyThreeTankCellsAndDeepWindowsAreIndependentAndBounded(){
         val l=Ledger();l.setTestWallet(true,true)
         val tally=Tally()
