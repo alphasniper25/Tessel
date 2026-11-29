@@ -5,6 +5,8 @@ import dev.david.tessel.BuildConfig
 import dev.david.tessel.core.content.ResearchProgress
 import dev.david.tessel.core.content.PassiveExpansion
 import dev.david.tessel.core.content.ExpansionProfile
+import dev.david.tessel.core.content.Techniques
+import dev.david.tessel.core.content.TechniqueKind
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.content.res.Configuration
@@ -141,7 +143,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     private val techniqueFlow=MutableStateFlow(TechniqueView())
     val technique:StateFlow<TechniqueView> = techniqueFlow
     fun setSpecialMode(value:Int)=onGameThread{
-        specialModeFlow.value=dev.david.tessel.core.content.Techniques.allowedMode(techniqueFlow.value.modes,value)
+        specialModeFlow.value=Techniques.allowedMode(techniqueFlow.value.modes,value)
     }
     fun activateTechnique()=onGameThread{
         if(current!=Mode.PLAYING||duelFlow.value||heldFlow.value)return@onGameThread
@@ -841,11 +843,11 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         val active=top?.techniqueActive?.get(me)?:pl.techniqueActive[me]
         val cooldown=top?.techniqueCooldown?.get(me)?:pl.techniqueCooldown[me]
         techniqueFlow.value=TechniqueView(rank,modes,(active+TICK_HZ-1)/TICK_HZ,(cooldown+TICK_HZ-1)/TICK_HZ)
-        val mode=dev.david.tessel.core.content.Techniques.allowedMode(modes,specialModeFlow.value)
+        val mode=Techniques.allowedMode(modes,specialModeFlow.value)
         if(mode!=specialModeFlow.value)specialModeFlow.value=mode
         inputs[0].specialMode=if(frame.drones)mode else 0
         if(current==Mode.PLAYING&&playingAs==Role.CLIENT&&rank>0&&active>0&&!inputs[0].fire&&
-            dev.david.tessel.core.content.Techniques.of(frame).kind==dev.david.tessel.core.content.TechniqueKind.AUTO_AIM)
+            Techniques.of(frame).kind==TechniqueKind.AUTO_AIM)
             localView.assistAim(me,inputs[0],top?.range?.get(me)?:pl.range(me),replica=true)
         val simStart = System.nanoTime()
         val shown: World
@@ -1182,7 +1184,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
                 Events.DRONE_LAUNCH -> shards.burst(Shape.CIRCLE,ev.x[i],ev.y[i],5f,0f,0f,0f,renderer.palette.ink,renderer.palette.raised)
                 Events.DRONE_STRIKE -> shards.burst(Shape.CIRCLE,ev.x[i],ev.y[i],5f,ev.dx[i],ev.dy[i],0f,renderer.palette.ink,renderer.palette.coin)
                 Events.TECHNIQUE -> {
-                    if(ev.who[i]==me){sfx.play(Sound.SKILL,now,120L);hud.notice(dev.david.tessel.core.content.Techniques.of(battleFrameFlow.value).name,now)}
+                    if(ev.who[i]==me){sfx.play(Sound.SKILL,now,120L);hud.notice(Techniques.of(battleFrameFlow.value).name,now)}
                     shards.burst(Shape.CIRCLE,ev.x[i],ev.y[i],16f,0f,0f,0f,renderer.palette.ink,renderer.palette.coin)
                 }
                 Events.DRONE_BLOCK -> {
