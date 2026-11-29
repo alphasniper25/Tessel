@@ -663,10 +663,10 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
                 enter(Mode.PLAYING)
             }
             Role.HOST -> {
-                host?.markReady(HOST_PLAYER)
+                host?.let{it.setReady(HOST_PLAYER,it.ready and (1 shl HOST_PLAYER)==0)}
                 publishShop()
             }
-            Role.CLIENT -> client?.action(Wire.READY)
+            Role.CLIENT -> client?.action(Wire.READY,if(shopFlow.value?.selfReady==true)1 else 0)
         }
     }
 
@@ -863,6 +863,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
                 }
             } else {
                 pendingNanos = 0
+                c.idlePulse(nowNanos)
             }
             c.frame(nowNanos)
             react(c.view.events, now)

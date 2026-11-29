@@ -196,12 +196,12 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
         nearby.sendPayload(to,Payload.fromBytes(bytes));return true
     }
     private fun disconnectEndpoint(to:String){if(!to.startsWith("relay:"))nearby.disconnectFromEndpoint(to)}
-    fun hostOnline(address:String,allowHttp:Boolean=false,certificatePin:String=""){openRelay(address,true,"",allowHttp,certificatePin)}
+    fun hostOnline(address:String,allowHttp:Boolean=false,certificatePin:String="",saved:Checkpoint?=null){openRelay(address,true,"",allowHttp,certificatePin,saved)}
     fun joinOnline(address:String,room:String,allowHttp:Boolean=false,certificatePin:String=""){openRelay(address,false,room,allowHttp,certificatePin)}
-    private fun openRelay(address:String,asHost:Boolean,room:String,allowHttp:Boolean,certificatePin:String){
+    private fun openRelay(address:String,asHost:Boolean,room:String,allowHttp:Boolean,certificatePin:String,saved:Checkpoint?=null){
         if(!Readiness.internet(activity).canAttempt){stateFlow.value=LobbyState.Ended(Readiness.internet(activity).detail,"No network");return}
         if(RelayTransport.endpoint(address,allowHttp)==null){stateFlow.value=LobbyState.Ended("Enter https://hostname/tessel or tls://hostname:8765. HTTP requires debug opt-in.","Invalid server address");return}
-        reset();onlineSelected=true;hosting=asHost
+        reset();onlineSelected=true;hosting=asHost;resuming=if(asHost)saved else null
         if(asHost)readyLobby.set(0,readyLobby.revision,LobbyChoice(game.preferredCharacter,game.cardUnlockMask(),false,game.preferredLook,game.researchMask(),game.expansionProfile()))
         stateFlow.value=LobbyState.Connecting("Ubuntu server")
         lateinit var connection:RelayTransport
@@ -216,7 +216,11 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
             is RelayEvent.Joined->{code=event.code;hostName=event.host;hostEndpoint=endpoint(0);stateFlow.value=LobbyState.Joined(hostName,code,listOf(hostName,myName));sendBytes(endpoint(0),Wire.lobbySync())}
             is RelayEvent.Peer->{
                 if(!hosting||playing||event.id !in 1 until MAX_PLAYERS)return
-                val seat=(1 until MAX_PLAYERS).firstOrNull{seats[it]==null}?:return
+                val saved=resuming
+                val seat=if(saved==null)(1 until MAX_PLAYERS).firstOrNull{seats[it]==null}
+                    else (1 until saved.players).firstOrNull{seats[it]==null&&event.installId!=0L&&saved.ids[it]==event.installId}
+                        ?:(1 until saved.players).firstOrNull{seats[it]==null&&!comingBack(saved,it)}
+                if(seat==null){sendBytes(endpoint(event.id),Wire.bye());return}
                 seats[seat]=Seat(endpoint(event.id),event.name,event.installId);readyLobby.clear(seat);membershipChanged()
             }
             is RelayEvent.Data->{

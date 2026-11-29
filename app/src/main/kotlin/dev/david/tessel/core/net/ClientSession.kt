@@ -103,6 +103,8 @@ class ClientSession(val me: Int, private var players: Int, private val send: (By
     private val reports = Reports()
     private val echo = Echo()
     private var inputSeq = 0
+    private var lastIdlePulseNanos=Long.MIN_VALUE
+    private val idleInput=PlayerInput()
     private var hostStamp = 0
     private var hostStampAt = 0
     private var roundTrip = -1f
@@ -159,6 +161,8 @@ class ClientSession(val me: Int, private var players: Int, private val send: (By
     fun reset() {
         newest = -1
         stored = 0
+        lastIdlePulseNanos=Long.MIN_VALUE
+        hostStamp=0;hostStampAt=0;roundTrip=-1f
         jitter.reset()
         eventsThrough = arrivals
         gapTicks = 2f
@@ -221,11 +225,14 @@ class ClientSession(val me: Int, private var players: Int, private val send: (By
         // The host sweeps every enemy shot away when the shop opens.
         if (s.phase == Phase.SHOP || s.phase == Phase.OVER) drift.clear()
 
-        // How many host ticks apart snapshots are, on average (two at 30 a second).
-        if (previous != null && s.tick > previousTick && stored > 1) {
+        // Paused simulation time is not network jitter. Rebase when combat resumes.
+        val idle=s.paused||s.waiting||s.phase==Phase.SHOP||s.phase==Phase.OVER
+        val wasIdle=previous?.let{it.paused||it.waiting||it.phase==Phase.SHOP||it.phase==Phase.OVER}?:false
+        if(idle||wasIdle){jitter.reset();gapTicks=2f;if(!idle){stored=1;delay=FIRST_DELAY_NANOS}}
+        if (!idle&&!wasIdle&&previous != null && s.tick > previousTick && stored > 1) {
             gapTicks += ((s.tick - previousTick).coerceAtMost(12) - gapTicks) / 8f
         }
-        jitter.add(nowNanos, s.tick * STEP_NANOS)
+        if(!idle)jitter.add(nowNanos, s.tick * STEP_NANOS)
     }
 
     /** One 60 Hz step of the local player. Sends its input every step. */
@@ -267,6 +274,19 @@ class ClientSession(val me: Int, private var players: Int, private val send: (By
         stayOutOfBoss()
         if (s.hp[me] > 0) checkPickups()
 
+        sendInput(input,pilot.x,pilot.y,nowNanos)
+    }
+
+    /** Keep RTT samples and pending reports moving in menus without advancing the pilot. */
+    fun idlePulse(nowNanos:Long){
+        val s=latest?:return
+        if(lastIdlePulseNanos!=Long.MIN_VALUE&&nowNanos-lastIdlePulseNanos<250_000_000L)return
+        lastIdlePulseNanos=nowNanos
+        idleInput.clear()
+        sendInput(idleInput,s.px[me],s.py[me],nowNanos)
+    }
+
+    private fun sendInput(input:PlayerInput,x:Float,y:Float,nowNanos:Long){
         val now = HostSession.millis(nowNanos)
         val news = !reports.isEmpty
         inputSeq++
@@ -274,7 +294,7 @@ class ClientSession(val me: Int, private var players: Int, private val send: (By
         echo.stamp = now
         echo.echo = hostStamp
         echo.held = if (hostStamp == 0) 0 else now - hostStampAt
-        Protocol.writeInput(buf, input, pilot.x, pilot.y, reports, echo)
+        Protocol.writeInput(buf, input, x, y, reports, echo)
         // Hits, hurts and pickups must arrive, so they skip the queue for latest-only messages.
         if (send(Wire.finish(buf), !news)) {
             for (k in 0 until myHits) if (myHitSeq[k] == UNSENT) myHitSeq[k] = inputSeq

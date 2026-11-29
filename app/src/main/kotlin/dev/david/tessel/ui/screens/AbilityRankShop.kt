@@ -457,7 +457,7 @@ fun UpgradeWorkspace(shop:ShopView,vibrate:Boolean,onBuy:(Int)->Unit,onHeal:()->
                 SmallButton("Heal +${shop.healAmount} · ${shop.healPrice} · ${shop.healsLeft} left",{feedback();onHeal()},Modifier.weight(1.25f),shop.canHeal&&!shop.selfReady&&!exit)
                 SmallButton(if(shop.rerollPrice==0)"Reroll · FREE (${shop.freeRefreshesLeft})" else "Reroll · ${shop.rerollPrice}",{feedback();onReroll()},Modifier.weight(1f),shop.canReroll&&!shop.selfReady&&!exit)
             }
-            SmallButton(if(shop.selfReady)"Waiting" else if(shop.coop)"Ready" else "Next Stage",{feedback();onNext()},Modifier.weight(.95f),!pending&&!shop.selfReady&&!exit,active=true)
+            SmallButton(if(shop.selfReady)"Not Ready" else if(shop.coop)"Ready" else "Next Stage",{feedback();onNext()},Modifier.weight(.95f),(!pending||shop.selfReady)&&!exit,active=true)
         }
     }
 }

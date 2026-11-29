@@ -119,7 +119,7 @@ class HostSession(private val world: World, private val send: (player: Int, byte
                     Wire.ACTIVATE_TECHNIQUE -> {if(linked and (1 shl player)!=0&&allowTechnique()&&arg==world.players.evolution[player].ordinal)world.activateTechnique(player);false}
                     Wire.HEAL -> world.shop.heal(world, player)
                     Wire.REROLL -> world.shop.reroll(world, player)
-                    Wire.READY -> { markReady(player); false }
+                    Wire.READY -> { if(arg==0||arg==1)setReady(player,arg==0); false }
                     Wire.RESTART -> { markRematchReady(player, arg and 255); false }
                     Wire.PERK -> world.shop.pickPerk(world, player, arg)
                     else -> { onRequest?.invoke(kind); false }
@@ -150,10 +150,15 @@ class HostSession(private val world: World, private val send: (player: Int, byte
     /** How unevenly [player]'s reports arrive: the late ones are this late, in milliseconds. */
     fun spreadMillis(player: Int): Int = (trail[player].jitter.spreadNanos / 1_000_000L).toInt()
 
-    fun markReady(player: Int) {
-        // A perk on offer has to be taken first. Ignore out-of-phase or stale shop actions.
-        if (world.phase != Phase.SHOP || player !in 0 until world.playerCount || !world.players.present[player] || linked and (1 shl player) == 0 || world.shop.perkPending(player)) return
-        ready = ready or (1 shl player)
+    fun markReady(player: Int) = setReady(player,true)
+
+    /** READY arg 0 remains compatible; arg 1 explicitly clears readiness. */
+    fun setReady(player:Int,value:Boolean){
+        if(world.phase!=Phase.SHOP||player !in 0 until world.playerCount||!world.players.present[player]||linked and (1 shl player)==0)return
+        if(value&&world.shop.perkPending(player))return
+        val bit=1 shl player
+        val next=if(value)ready or bit else ready and bit.inv()
+        if(next!=ready){ready=next;shopRevision++;onShopChanged?.invoke()}
     }
 
     /** The same ready mask is used on the game-over screen, but only a distinct action can set it. */

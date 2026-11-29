@@ -36,7 +36,7 @@ internal class RelayTransport(
         private fun open(address:String,allowHttp:Boolean,certificatePin:String,onSocket:(Socket)->Unit):Pair<Socket,RelayChannel>{
             val u=uri(address,allowHttp)?:throw IOException("Use https://host/tessel or tls://host:8765; HTTP requires debug opt-in")
             val (host,port)=endpoint(address,allowHttp)!!
-            if(certificatePin.isNotBlank()&&(u.scheme=="http"||!dev.david.tessel.BuildConfig.DEBUG||RelayCertificate.normalize(certificatePin)==null))throw RelayFailure("Invalid certificate fingerprint. Use HTTPS and the 64 hex digits supplied by Hermes.")
+            if(certificatePin.isNotBlank()&&(u.scheme=="http"||(!dev.david.tessel.BuildConfig.DEBUG&&!DefaultRelay.isPinnedDefault(address,certificatePin))||RelayCertificate.normalize(certificatePin)==null))throw RelayFailure("Invalid certificate fingerprint. Use HTTPS and the 64 hex digits supplied by Hermes.")
             val raw=Socket().apply{tcpNoDelay=true;keepAlive=true;sendBufferSize=64*1024;receiveBufferSize=64*1024}
             onSocket(raw)
             try{
@@ -68,7 +68,7 @@ internal class RelayTransport(
         private fun DataInputStream.text():String {val n=readUnsignedShort();require(n<=256);return ByteArray(n).also{readFully(it)}.decodeToString()}
         internal fun explain(e:Throwable):String=when(e){
             is UnknownHostException->"Server name not found. Check the hostname, DNS or VPN."
-            is SSLException->"TLS rejected. For a self-signed server, paste Hermes’ SHA-256 certificate fingerprint in Developer Options. Check IP, validity and fingerprint if already pinned."
+            is SSLException->"Secure connection rejected. The server certificate may have changed or expired. Contact the server operator."
             is java.security.cert.CertificateException->"Server certificate does not match the saved fingerprint, IP or validity period. Check with Hermes."
             is SocketTimeoutException->"Server timed out. Check signal, VPN, port and server status."
             is NoRouteToHostException->"No route to server. Enable Wi-Fi or mobile data and check VPN."
