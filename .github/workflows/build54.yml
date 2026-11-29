@@ -1,0 +1,51 @@
+name: TESSEL Build 54 authorized APK packaging
+on:
+  push:
+    branches: [build/alpha18.6-build54]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 780bd837844a18c87d415ae04080effc5215fc2f
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
+      - run: sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0"
+      - name: Assemble exact Task 8 source (all four checks passed on 3942764, docs-only changes since)
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "780bd837844a18c87d415ae04080effc5215fc2f"
+          python3 -B tools/balance/generate.py --check
+          chmod +x gradlew
+          for i in 1 2 3; do
+            if ./gradlew --no-daemon assembleDebug > gradle-package.log 2>&1; then cat gradle-package.log; break; fi
+            cat gradle-package.log
+            if ! grep -Eq 'status code 429|could not resolve plugin artifact|was not found in any of the following sources' gradle-package.log || [ "$i" = 3 ]; then exit 1; fi
+            sleep 15
+          done
+          mkdir -p intermediate
+          cp app/build/outputs/apk/debug/app-debug.apk intermediate/TESSEL-alpha18.6-build54-CI-INTERMEDIATE.apk
+          "${ANDROID_HOME}/build-tools/37.0.0/apksigner" verify --print-certs intermediate/TESSEL-alpha18.6-build54-CI-INTERMEDIATE.apk
+          "${ANDROID_HOME}/build-tools/37.0.0/aapt2" dump badging intermediate/TESSEL-alpha18.6-build54-CI-INTERMEDIATE.apk | head -1
+          git archive --format=zip --prefix=TESSEL-alpha18.6/ --output=intermediate/TESSEL-alpha18.6-build54-repository.zip HEAD
+          git rev-parse HEAD > intermediate/SOURCE-COMMIT.txt
+          mkdir -p signing-tools
+          cp "${ANDROID_HOME}/build-tools/37.0.0/lib/apksigner.jar" signing-tools/
+          cp "${ANDROID_HOME}/build-tools/37.0.0/aapt2" "${ANDROID_HOME}/build-tools/37.0.0/zipalign" signing-tools/
+          (cd signing-tools && zip ../intermediate/android-signing-tools.zip *)
+          (cd intermediate && sha256sum *.apk *.zip > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TESSEL-alpha18.6-build54-INTERMEDIATE-not-for-install
+          path: intermediate/
+          if-no-files-found: error
+          retention-days: 7
