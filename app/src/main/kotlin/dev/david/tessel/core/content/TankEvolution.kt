@@ -61,11 +61,11 @@ enum class TankEvolution(
     val precisionCrit get()=this==SNIPER||this==ASSASSIN||this==RANGER||this==MARKSMAN
     val heavyCannon get()=this==DESTROYER||this==ANNIHILATOR||this==ARTILLERY
     val melee get() = barrels == 0
-    val hullBonus get() = if(melee) tier*3+3 else if(secret) 6 else 0
+    val hullBonus get() = if(melee) tier*B.Tanks.Hull.ramHpPerTier+B.Tanks.Hull.ramBaseHp else if(secret) B.Tanks.Hull.secretHp else 0
     // Impact splash and shield resistance are frame templates, not per-class branches.
-    val impactRadius get() = if(melee) 58f + 12f*tier else 0f
-    val impactSplash get() = if(melee) .25f else 0f
-    val projectileArmor get() = if(melee) 1 + tier/2 else 0
+    val impactRadius get() = if(melee) B.Tanks.Hull.splashRadius + B.Tanks.Hull.radiusPerTier*tier else 0f
+    val impactSplash get() = if(melee) B.Tanks.Hull.splashShare else 0f
+    val projectileArmor get() = if(melee) B.Tanks.Hull.armorBase + tier/B.Tanks.Hull.tiersPerArmor else 0
     fun angle(aim:Float,k:Int,n:Int)=aim+(TankWeaponGeometry.mounts(this,n).getOrNull(k)?.angle?:0f)
     fun offset(k: Int, n: Int) = (k-(n-1)/2f)*lateral*Balance.PLAYER_RADIUS
     fun muzzle() = Balance.PLAYER_RADIUS * if (drones) lateral else length

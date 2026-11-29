@@ -2,7 +2,7 @@
 package dev.david.tessel.core.balance
 
 object GameBalance {
-    const val CHECKSUM = "4d0ae7077bf199b580caf40cbf3a91e4cc75ad2aa135150b55e51da65e1ebe74"
+    const val CHECKSUM = "59e1d4bf8f1b7045df58dc9a591f7c82a809c3a80b88571e05a2bff63f8da843"
     class DifficultyTuning(
         val spawn: Float,
         val speed: Float,
@@ -69,6 +69,7 @@ object GameBalance {
         val step: Float,
         val secondaryStep: Float,
         val firstStage: Int,
+        val availability: String,
     )
     class RarityTuning(
         val weight: Int,
@@ -178,6 +179,18 @@ object GameBalance {
             const val twinStage: Int = 30
             const val twinHpShare: Float = 0.6f
             const val twinFireShare: Float = 0.65f
+            const val enemyRelief: Float = 0.1f
+            const val bossRelief: Float = 0.07f
+            const val reliefStart: Int = 20
+            const val reliefSpan: Int = 30
+            const val betweenStageRepair: Int = 1
+            const val bossHullGain: Int = 2
+            const val hullStart: Int = 5
+            const val hullEnd: Int = 45
+            const val easyDamageStage: Int = 26
+            const val damageStageOne: Int = 16
+            const val damageStageTwo: Int = 36
+            const val bossDamageStage: Int = 25
         }
         object Difficulties {
             val EASY = DifficultyTuning(0.6f, 0.75f, 0.55f, 0.45f, 0.75f, 0.6f, 4, 1.1f, 0.6f)
@@ -266,6 +279,16 @@ object GameBalance {
             const val minShieldTicks: Int = 30
             const val maxDroneRange: Float = 540.0f
             const val minRefillTicks: Int = 18
+        }
+        object Hull {
+            const val ramHpPerTier: Int = 3
+            const val ramBaseHp: Int = 3
+            const val secretHp: Int = 6
+            const val splashRadius: Float = 58.0f
+            const val radiusPerTier: Float = 12.0f
+            const val splashShare: Float = 0.25f
+            const val armorBase: Int = 1
+            const val tiersPerArmor: Int = 2
         }
     }
     object Abilities {
@@ -356,6 +379,7 @@ object GameBalance {
         const val focusPrice: Int = 4
         const val guardPrice: Int = 5
         const val rankLimit: Int = 96
+        const val aimRangeFactor: Float = 1.0f
     }
     object Permanent {
         object Nodes {
@@ -494,37 +518,37 @@ object GameBalance {
             const val grace: Int = 6
         }
         object Upgrades {
-            val DAMAGE = UpgradeTuning(10, 25, 12, 0.15f, 0.0f, 1)
-            val FIRE_RATE = UpgradeTuning(13, 20, 10, 0.1f, 0.0f, 1)
-            val MULTISHOT = UpgradeTuning(31, 8, 8, 1.0f, 0.0f, 1)
-            val VELOCITY = UpgradeTuning(7, 10, 10, 0.1f, 0.0f, 1)
-            val PIERCE = UpgradeTuning(28, 5, 3, 1.0f, 0.0f, 1)
-            val RANGE = UpgradeTuning(7, 10, 10, 0.12f, 0.0f, 1)
-            val SPEED = UpgradeTuning(10, 10, 10, 0.06f, 0.0f, 1)
-            val MAX_HEALTH = UpgradeTuning(21, 10, 7, 1.0f, 0.0f, 1)
-            val WEALTH = UpgradeTuning(18, 10, 5, 0.15f, 0.0f, 1)
-            val MAGNET = UpgradeTuning(6, 8, 8, 0.25f, 0.0f, 1)
-            val CALIBER = UpgradeTuning(8, 8, 8, 0.15f, 0.0f, 1)
-            val RAM_DAMAGE = UpgradeTuning(15, 15, 15, 1.0f, 0.0f, 1)
-            val HEAL_POWER = UpgradeTuning(17, 5, 5, 1.0f, 0.0f, 1)
-            val FIELD_MEDIC = UpgradeTuning(22, 1, 1, 2.0f, 0.0f, 1)
-            val AFTERBURNER = UpgradeTuning(46, 1, 1, 0.18f, 0.0f, 1)
-            val TITAN_PLATING = UpgradeTuning(112, 1, 1, 4.0f, 3.0f, 1)
-            val CORE_BREAKER = UpgradeTuning(168, 1, 1, 0.8f, 0.0f, 1)
-            val REGEN = UpgradeTuning(20, 3, 3, 1.0f, 0.0f, 1)
-            val SHIELD_RECHARGE = UpgradeTuning(23, 4, 4, 0.12f, 0.0f, 1)
-            val DRONE_POWER = UpgradeTuning(18, 5, 5, 0.1f, 0.0f, 1)
-            val RESERVE_POWER = UpgradeTuning(30, 40, 40, 0.03f, 0.0f, 15)
-            val RESERVE_HULL = UpgradeTuning(52, 12, 12, 1.0f, 0.0f, 15)
-            val RESERVE_DRIVE = UpgradeTuning(28, 30, 30, 0.015f, 0.0f, 15)
-            val SCAVENGER = UpgradeTuning(30, 1, 1, 0.3f, 0.1f, 1)
-            val PHASE_CAPACITOR = UpgradeTuning(43, 1, 1, 0.12f, 0.1f, 1)
-            val GUARDIAN_KIT = UpgradeTuning(54, 1, 1, 2.0f, 1.0f, 1)
-            val DRONE_RELAY = UpgradeTuning(72, 1, 1, 0.25f, 0.0f, 1)
-            val CRITICAL_CHANCE = UpgradeTuning(17, 5, 5, 0.03f, 0.0f, 1)
-            val CRITICAL_DAMAGE = UpgradeTuning(18, 5, 5, 0.15f, 0.0f, 1)
-            val CANNON_CYCLE = UpgradeTuning(15, 5, 5, 0.08f, 0.0f, 1)
-            val CANNON_PAYLOAD = UpgradeTuning(22, 5, 5, 0.08f, 0.1f, 1)
+            val DAMAGE = UpgradeTuning(10, 25, 12, 0.15f, 0.0f, 1, "ALL")
+            val FIRE_RATE = UpgradeTuning(13, 20, 10, 0.1f, 0.0f, 1, "NON_MELEE")
+            val MULTISHOT = UpgradeTuning(31, 8, 8, 1.0f, 0.0f, 1, "RETIRED")
+            val VELOCITY = UpgradeTuning(7, 10, 10, 0.1f, 0.0f, 1, "RETIRED")
+            val PIERCE = UpgradeTuning(28, 5, 3, 1.0f, 0.0f, 1, "NON_MELEE")
+            val RANGE = UpgradeTuning(7, 10, 10, 0.12f, 0.0f, 1, "NON_MELEE")
+            val SPEED = UpgradeTuning(10, 10, 10, 0.06f, 0.0f, 1, "ALL")
+            val MAX_HEALTH = UpgradeTuning(21, 10, 7, 1.0f, 0.0f, 1, "ALL")
+            val WEALTH = UpgradeTuning(18, 10, 5, 0.15f, 0.0f, 1, "ALL")
+            val MAGNET = UpgradeTuning(6, 8, 8, 0.25f, 0.0f, 1, "ALL")
+            val CALIBER = UpgradeTuning(8, 8, 8, 0.15f, 0.0f, 1, "NON_MELEE")
+            val RAM_DAMAGE = UpgradeTuning(15, 15, 15, 1.0f, 0.0f, 1, "MELEE")
+            val HEAL_POWER = UpgradeTuning(17, 5, 5, 1.0f, 0.0f, 1, "ALL")
+            val FIELD_MEDIC = UpgradeTuning(22, 1, 1, 2.0f, 0.0f, 1, "ALL")
+            val AFTERBURNER = UpgradeTuning(46, 1, 1, 0.18f, 0.0f, 1, "ALL")
+            val TITAN_PLATING = UpgradeTuning(112, 1, 1, 4.0f, 3.0f, 1, "ALL")
+            val CORE_BREAKER = UpgradeTuning(168, 1, 1, 0.8f, 0.0f, 1, "NON_MELEE")
+            val REGEN = UpgradeTuning(20, 3, 3, 1.0f, 0.0f, 1, "ALL")
+            val SHIELD_RECHARGE = UpgradeTuning(23, 4, 4, 0.12f, 0.0f, 1, "MELEE")
+            val DRONE_POWER = UpgradeTuning(18, 5, 5, 0.1f, 0.0f, 1, "DRONE")
+            val RESERVE_POWER = UpgradeTuning(30, 40, 40, 0.03f, 0.0f, 15, "ALL")
+            val RESERVE_HULL = UpgradeTuning(52, 12, 12, 1.0f, 0.0f, 15, "ALL")
+            val RESERVE_DRIVE = UpgradeTuning(28, 30, 30, 0.015f, 0.0f, 15, "ALL")
+            val SCAVENGER = UpgradeTuning(30, 1, 1, 0.3f, 0.1f, 1, "ALL")
+            val PHASE_CAPACITOR = UpgradeTuning(43, 1, 1, 0.12f, 0.1f, 1, "NON_MELEE")
+            val GUARDIAN_KIT = UpgradeTuning(54, 1, 1, 2.0f, 1.0f, 1, "ALL")
+            val DRONE_RELAY = UpgradeTuning(72, 1, 1, 0.25f, 0.0f, 1, "DRONE")
+            val CRITICAL_CHANCE = UpgradeTuning(17, 5, 5, 0.03f, 0.0f, 1, "NON_MELEE")
+            val CRITICAL_DAMAGE = UpgradeTuning(18, 5, 5, 0.15f, 0.0f, 1, "NON_MELEE")
+            val CANNON_CYCLE = UpgradeTuning(15, 5, 5, 0.08f, 0.0f, 1, "HEAVY")
+            val CANNON_PAYLOAD = UpgradeTuning(22, 5, 5, 0.08f, 0.1f, 1, "HEAVY")
             private val rows = arrayOf(
                 DAMAGE, FIRE_RATE, MULTISHOT, VELOCITY, PIERCE, RANGE,
                 SPEED, MAX_HEALTH, WEALTH, MAGNET, CALIBER, RAM_DAMAGE,
@@ -654,6 +678,77 @@ object GameBalance {
         object Phases {
             const val upperHealthShare: Float = 0.66f
             const val lowerHealthShare: Float = 0.33f
+        }
+        object BossPatterns {
+            object Hexarch {
+                const val firstInterval: Float = 1.7f
+                const val secondInterval: Float = 1.45f
+                const val lastInterval: Float = 1.1f
+                const val ringCount: Int = 22
+                const val gapSize: Int = 4
+                const val lateSpeed: Float = 170.0f
+                const val shotSpeed: Float = 150.0f
+                const val reinforcementSeconds: Float = 6.0f
+            }
+            object Lancer {
+                const val hoverOuter: Float = 400.0f
+                const val hoverInner: Float = 300.0f
+                const val fanSpread: Float = 0.22f
+                const val shotSpeed: Float = 200.0f
+                const val hoverSeconds: Float = 2.6f
+                const val lateWindup: Float = 0.55f
+                const val windup: Float = 0.8f
+                const val chargeSpeed: Float = 800.0f
+                const val chargeSeconds: Float = 1.4f
+                const val ringSpeed: Float = 170.0f
+                const val recoverySeconds: Float = 0.6f
+            }
+            object Apiary {
+                const val firstWaveSeconds: Float = 7.0f
+                const val laterWaveSeconds: Float = 5.5f
+                const val volleySeconds: Float = 2.4f
+                const val ringSpeed: Float = 165.0f
+                const val fanSpread: Float = 0.28f
+                const val fanSpeed: Float = 180.0f
+            }
+            object Gyre {
+                const val turnSeconds: Float = 4.5f
+                const val volleySeconds: Float = 0.24f
+                const val angularStep: Float = 0.19f
+                const val ringSpeed: Float = 140.0f
+                const val fanSeconds: Float = 1.6f
+                const val fanSpeed: Float = 190.0f
+            }
+            object Rampart {
+                const val firstInterval: Float = 3.0f
+                const val secondInterval: Float = 2.4f
+                const val lastInterval: Float = 1.9f
+                const val wallSpeed: Float = 160.0f
+            }
+            object Pendulum {
+                const val reverseSeconds: Float = 6.0f
+                const val volleySeconds: Float = 0.9f
+                const val lateSpread: Float = 0.22f
+                const val fanSpread: Float = 0.16f
+                const val fanSpeed: Float = 205.0f
+                const val twinRingSeconds: Float = 4.5f
+                const val ringSeconds: Float = 3.0f
+                const val ringSpeed: Float = 150.0f
+            }
+            object Lattice {
+                const val lateInterval: Float = 1.0f
+                const val interval: Float = 1.5f
+                const val lateTurn: Float = 0.18f
+            }
+            object Sower {
+                const val trailInterval: Float = 0.32f
+                const val trailSpeed: Float = 35.0f
+                const val secondRingSeconds: Float = 3.5f
+                const val lateRingSeconds: Float = 2.6f
+                const val ringSpeed: Float = 150.0f
+                const val fanSeconds: Float = 1.6f
+                const val fanSpeed: Float = 190.0f
+            }
         }
     }
     object Economy {

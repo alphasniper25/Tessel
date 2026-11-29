@@ -95,17 +95,15 @@ object Upgrades {
     val count get() = defs.size
     fun firstStage(id:Int)=if (id in 0 until count) B.Shop.Upgrades[id].firstStage else 1
     fun availableAt(id: Int, stage: Int) = id in 0 until count && stage>=firstStage(id)
-    fun offered(id: Int, frame: TankEvolution): Boolean {
-        if(id !in 0 until count)return false
-        if(id==CRITICAL_CHANCE||id==CRITICAL_DAMAGE)return !frame.melee
-        if(id==CANNON_CYCLE||id==CANNON_PAYLOAD)return frame.heavyCannon
-        if(id==MULTISHOT || id==VELOCITY) return false
-        if(id==SHIELD_RECHARGE) return frame.melee
-        if(id==DRONE_POWER || id==DRONE_RELAY) return frame.drones
-        if(id==PHASE_CAPACITOR && frame.melee)return false
-        if(frame.melee && (id==FIRE_RATE || id==PIERCE || id==RANGE || id==CALIBER || id==CORE_BREAKER)) return false
-        if(!frame.melee && id==RAM_DAMAGE) return false
-        return true
+    private enum class Availability { ALL, NON_MELEE, MELEE, HEAVY, DRONE, RETIRED }
+    private val availability = Array(count) { Availability.valueOf(B.Shop.Upgrades[it].availability) }
+    fun offered(id: Int, frame: TankEvolution): Boolean = when (availability.getOrNull(id)) {
+        Availability.ALL -> true
+        Availability.NON_MELEE -> !frame.melee
+        Availability.MELEE -> frame.melee
+        Availability.HEAVY -> frame.heavyCannon
+        Availability.DRONE -> frame.drones
+        Availability.RETIRED, null -> false
     }
     /** Mixed hull upgrades stay useful to all frames, but retaliation is melee-only. */
     fun family(id:Int,frame:TankEvolution)=if(id==TITAN_PLATING&&!frame.melee)CardFamily.HEALTH else of(id).family

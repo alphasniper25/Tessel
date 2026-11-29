@@ -78,7 +78,19 @@
     "campaign": {
       "twinStage": 30,
       "twinHpShare": 0.6,
-      "twinFireShare": 0.65
+      "twinFireShare": 0.65,
+      "enemyRelief": 0.1,
+      "bossRelief": 0.07,
+      "reliefStart": 20,
+      "reliefSpan": 30,
+      "betweenStageRepair": 1,
+      "bossHullGain": 2,
+      "hullStart": 5,
+      "hullEnd": 45,
+      "easyDamageStage": 26,
+      "damageStageOne": 16,
+      "damageStageTwo": 36,
+      "bossDamageStage": 25
     },
     "difficulties": {
       "EASY": {
@@ -631,6 +643,16 @@
       "minShieldTicks": 30,
       "maxDroneRange": 540.0,
       "minRefillTicks": 18
+    },
+    "hull": {
+      "ramHpPerTier": 3,
+      "ramBaseHp": 3,
+      "secretHp": 6,
+      "splashRadius": 58.0,
+      "radiusPerTier": 12.0,
+      "splashShare": 0.25,
+      "armorBase": 1,
+      "tiersPerArmor": 2
     }
   },
   "abilities": {
@@ -921,7 +943,8 @@
     "counterRank": 3,
     "focusPrice": 4,
     "guardPrice": 5,
-    "rankLimit": 96
+    "rankLimit": 96,
+    "aimRangeFactor": 1.0
   },
   "permanent": {
     "nodes": {
@@ -1293,7 +1316,8 @@
         "maxLevel": 25,
         "step": 0.15,
         "runCap": 12,
-        "firstStage": 1
+        "firstStage": 1,
+        "availability": "ALL"
       },
       "FIRE_RATE": {
         "secondaryStep": 0.0,
@@ -1301,7 +1325,8 @@
         "maxLevel": 20,
         "step": 0.1,
         "runCap": 10,
-        "firstStage": 1
+        "firstStage": 1,
+        "availability": "NON_MELEE"
       },
       "MULTISHOT": {
         "secondaryStep": 0.0,
@@ -1309,7 +1334,8 @@
         "maxLevel": 8,
         "step": 1.0,
         "runCap": 8,
-        "firstStage": 1
+        "firstStage": 1,
+        "availability": "RETIRED"
       },
       "VELOCITY": {
         "secondaryStep": 0.0,
@@ -1317,7 +1343,8 @@
         "maxLevel": 10,
         "step": 0.1,
         "runCap": 10,
-        "firstStage": 1
+        "firstStage": 1,
+        "availability": "RETIRED"
       },
       "PIERCE": {
         "secondaryStep": 0.0,
@@ -1325,7 +1352,8 @@
         "maxLevel": 5,
         "step": 1.0,
         "runCap": 3,
-        "firstStage": 1
+        "firstStage": 1,
+        "availability": "NON_MELEE"
       },
       "RANGE": {
         "secondaryStep": 0.0,
@@ -1333,7 +1361,8 @@
         "maxLevel": 10,
         "step": 0.12,
         "runCap": 10,
-        "firstStage": 1
+        "firstStage": 1,
+        "availability": "NON_MELEE"
       },
       "SPEED": {
         "secondaryStep": 0.0,
@@ -1341,7 +1370,8 @@
         "maxLevel": 10,
         "step": 0.06,
         "runCap": 10,
-        "firstStage": 1
+        "firstStage": 1,
+        "availability": "ALL"
       },
       "MAX_HEALTH": {
         "secondaryStep": 0.0,
@@ -1349,7 +1379,8 @@
         "maxLevel": 10,
         "step": 1.0,
         "runCap": 7,
-        "firstStage": 1
+        "firstStage": 1,
+        "availability": "ALL"
       },
       "WEALTH": {
         "secondaryStep": 0.0,
@@ -1357,7 +1388,8 @@
         "maxLevel": 10,
         "step": 0.15,
         "runCap": 5,
-        "firstStage": 1
+        "firstStage": 1,
+        "availability": "ALL"
       },
       "MAGNET": {
         "secondaryStep": 0.0,
@@ -1365,7 +1397,8 @@
         "maxLevel": 8,
         "step": 0.25,
         "runCap": 8,
-        "firstStage": 1
+        "firstStage": 1,
+        "availability": "ALL"
       },
       "CALIBER": {
         "secondaryStep": 0.0,
@@ -1373,7 +1406,8 @@
         "maxLevel": 8,
         "step": 0.15,
         "runCap": 8,
-        "firstStage": 1
+        "firstStage": 1,
+        "availability": "NON_MELEE"
       },
       "RAM_DAMAGE": {
         "secondaryStep": 0.0,
@@ -1381,7 +1415,8 @@
         "maxLevel": 15,
         "step": 1.0,
         "runCap": 15,
-        "firstStage": 1
+        "firstStage": 1,
+        "availability": "MELEE"
       },
       "HEAL_POWER": {
         "secondaryStep": 0.0,
@@ -1389,7 +1424,8 @@
         "maxLevel": 5,
         "step": 1.0,
         "runCap": 5,
-        "firstStage": 1
+        "firstStage": 1,
+        "availability": "ALL"
       },
       "FIELD_MEDIC": {
         "secondaryStep": 0.0,
@@ -1397,7 +1433,8 @@
         "maxLevel": 1,
         "step": 2.0,
         "runCap": 1,
-        "firstStage": 1
+        "firstStage": 1,
+        "availability": "ALL"
       },
       "AFTERBURNER": {
         "secondaryStep": 0.0,
@@ -1405,7 +1442,8 @@
         "maxLevel": 1,
         "step": 0.18,
         "runCap": 1,
-        "firstStage": 1
+        "firstStage": 1,
+        "availability": "ALL"
       },
       "TITAN_PLATING": {
         "secondaryStep": 3.0,
@@ -1413,7 +1451,8 @@
         "maxLevel": 1,
         "step": 4.0,
         "runCap": 1,
-        "firstStage": 1
+        "firstStage": 1,
+        "availability": "ALL"
       },
       "CORE_BREAKER": {
         "secondaryStep": 0.0,
@@ -1421,7 +1460,8 @@
         "maxLevel": 1,
         "step": 0.8,
         "runCap": 1,
-        "firstStage": 1
+        "firstStage": 1,
+        "availability": "NON_MELEE"
       },
       "REGEN": {
         "secondaryStep": 0.0,
@@ -1429,7 +1469,8 @@
         "maxLevel": 3,
         "step": 1.0,
         "runCap": 3,
-        "firstStage": 1
+        "firstStage": 1,
+        "availability": "ALL"
       },
       "SHIELD_RECHARGE": {
         "secondaryStep": 0.0,
@@ -1437,7 +1478,8 @@
         "maxLevel": 4,
         "step": 0.12,
         "runCap": 4,
-        "firstStage": 1
+        "firstStage": 1,
+        "availability": "MELEE"
       },
       "DRONE_POWER": {
         "secondaryStep": 0.0,
@@ -1445,7 +1487,8 @@
         "maxLevel": 5,
         "step": 0.1,
         "runCap": 5,
-        "firstStage": 1
+        "firstStage": 1,
+        "availability": "DRONE"
       },
       "RESERVE_POWER": {
         "secondaryStep": 0.0,
@@ -1453,7 +1496,8 @@
         "maxLevel": 40,
         "step": 0.03,
         "runCap": 40,
-        "firstStage": 15
+        "firstStage": 15,
+        "availability": "ALL"
       },
       "RESERVE_HULL": {
         "secondaryStep": 0.0,
@@ -1461,7 +1505,8 @@
         "maxLevel": 12,
         "step": 1.0,
         "runCap": 12,
-        "firstStage": 15
+        "firstStage": 15,
+        "availability": "ALL"
       },
       "RESERVE_DRIVE": {
         "secondaryStep": 0.0,
@@ -1469,7 +1514,8 @@
         "maxLevel": 30,
         "step": 0.015,
         "runCap": 30,
-        "firstStage": 15
+        "firstStage": 15,
+        "availability": "ALL"
       },
       "SCAVENGER": {
         "secondaryStep": 0.1,
@@ -1477,7 +1523,8 @@
         "maxLevel": 1,
         "step": 0.3,
         "runCap": 1,
-        "firstStage": 1
+        "firstStage": 1,
+        "availability": "ALL"
       },
       "PHASE_CAPACITOR": {
         "secondaryStep": 0.1,
@@ -1485,7 +1532,8 @@
         "maxLevel": 1,
         "step": 0.12,
         "runCap": 1,
-        "firstStage": 1
+        "firstStage": 1,
+        "availability": "NON_MELEE"
       },
       "GUARDIAN_KIT": {
         "secondaryStep": 1.0,
@@ -1493,7 +1541,8 @@
         "maxLevel": 1,
         "step": 2.0,
         "runCap": 1,
-        "firstStage": 1
+        "firstStage": 1,
+        "availability": "ALL"
       },
       "DRONE_RELAY": {
         "secondaryStep": 0.0,
@@ -1501,7 +1550,8 @@
         "maxLevel": 1,
         "step": 0.25,
         "runCap": 1,
-        "firstStage": 1
+        "firstStage": 1,
+        "availability": "DRONE"
       },
       "CRITICAL_CHANCE": {
         "secondaryStep": 0.0,
@@ -1509,7 +1559,8 @@
         "maxLevel": 5,
         "step": 0.03,
         "runCap": 5,
-        "firstStage": 1
+        "firstStage": 1,
+        "availability": "NON_MELEE"
       },
       "CRITICAL_DAMAGE": {
         "secondaryStep": 0.0,
@@ -1517,7 +1568,8 @@
         "maxLevel": 5,
         "step": 0.15,
         "runCap": 5,
-        "firstStage": 1
+        "firstStage": 1,
+        "availability": "NON_MELEE"
       },
       "CANNON_CYCLE": {
         "secondaryStep": 0.0,
@@ -1525,7 +1577,8 @@
         "maxLevel": 5,
         "step": 0.08,
         "runCap": 5,
-        "firstStage": 1
+        "firstStage": 1,
+        "availability": "HEAVY"
       },
       "CANNON_PAYLOAD": {
         "secondaryStep": 0.1,
@@ -1533,7 +1586,8 @@
         "maxLevel": 5,
         "step": 0.08,
         "runCap": 5,
-        "firstStage": 1
+        "firstStage": 1,
+        "availability": "HEAVY"
       }
     },
     "levelGrowth": 1.23,
@@ -2334,6 +2388,77 @@
     "phases": {
       "upperHealthShare": 0.66,
       "lowerHealthShare": 0.33
+    },
+    "bossPatterns": {
+      "hexarch": {
+        "firstInterval": 1.7,
+        "secondInterval": 1.45,
+        "lastInterval": 1.1,
+        "ringCount": 22,
+        "gapSize": 4,
+        "lateSpeed": 170.0,
+        "shotSpeed": 150.0,
+        "reinforcementSeconds": 6.0
+      },
+      "lancer": {
+        "hoverOuter": 400.0,
+        "hoverInner": 300.0,
+        "fanSpread": 0.22,
+        "shotSpeed": 200.0,
+        "hoverSeconds": 2.6,
+        "lateWindup": 0.55,
+        "windup": 0.8,
+        "chargeSpeed": 800.0,
+        "chargeSeconds": 1.4,
+        "ringSpeed": 170.0,
+        "recoverySeconds": 0.6
+      },
+      "apiary": {
+        "firstWaveSeconds": 7.0,
+        "laterWaveSeconds": 5.5,
+        "volleySeconds": 2.4,
+        "ringSpeed": 165.0,
+        "fanSpread": 0.28,
+        "fanSpeed": 180.0
+      },
+      "gyre": {
+        "turnSeconds": 4.5,
+        "volleySeconds": 0.24,
+        "angularStep": 0.19,
+        "ringSpeed": 140.0,
+        "fanSeconds": 1.6,
+        "fanSpeed": 190.0
+      },
+      "rampart": {
+        "firstInterval": 3.0,
+        "secondInterval": 2.4,
+        "lastInterval": 1.9,
+        "wallSpeed": 160.0
+      },
+      "pendulum": {
+        "reverseSeconds": 6.0,
+        "volleySeconds": 0.9,
+        "lateSpread": 0.22,
+        "fanSpread": 0.16,
+        "fanSpeed": 205.0,
+        "twinRingSeconds": 4.5,
+        "ringSeconds": 3.0,
+        "ringSpeed": 150.0
+      },
+      "lattice": {
+        "lateInterval": 1.0,
+        "interval": 1.5,
+        "lateTurn": 0.18
+      },
+      "sower": {
+        "trailInterval": 0.32,
+        "trailSpeed": 35.0,
+        "secondRingSeconds": 3.5,
+        "lateRingSeconds": 2.6,
+        "ringSpeed": 150.0,
+        "fanSeconds": 1.6,
+        "fanSpeed": 190.0
+      }
     }
   },
   "economy": {

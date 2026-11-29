@@ -389,23 +389,23 @@ internal class Brains(private val w: World) {
         e.cue[i] = if (e.timer[i] < TELL_TICKS) 1f - e.timer[i] / TELL_TICKS.toFloat() else 0f
         if (e.timer[i] <= 0) {
             val every = when (phase) {
-                1 -> 1.7f
-                2 -> 1.45f
-                else -> 1.1f
+                1 -> B.Enemies.BossPatterns.Hexarch.firstInterval
+                2 -> B.Enemies.BossPatterns.Hexarch.secondInterval
+                else -> B.Enemies.BossPatterns.Hexarch.lastInterval
             }
             e.timer[i] = seconds(every / rate)
-            val count = 22
-            val gap = 4
+            val count = B.Enemies.BossPatterns.Hexarch.ringCount
+            val gap = B.Enemies.BossPatterns.Hexarch.gapSize
             val skip = w.rng.int(0, count - 1)
             val turnBy = if (phase == 3 && e.modeTicks[i] / 120 % 2 == 1) -0.4f else 0.4f
             e.aux[i] += turnBy
-            val speed = if (phase == 3) 170f else 150f
+            val speed = if (phase == 3) B.Enemies.BossPatterns.Hexarch.lateSpeed else B.Enemies.BossPatterns.Hexarch.shotSpeed
             for (k in 0 until count) {
                 if ((k - skip + count) % count < gap) continue
                 shoot(e.x[i], e.y[i], e.aux[i] + k * TWO_PI / count, speed, def.radius)
             }
         }
-        if (phase >= 2 && e.modeTicks[i] % seconds(6f) == 0) {
+        if (phase >= 2 && e.modeTicks[i] % seconds(B.Enemies.BossPatterns.Hexarch.reinforcementSeconds) == 0) {
             val helpers = if (phase == 3) 4 else 3
             for (k in 0 until helpers) {
                 val a = w.rng.range(0f, TWO_PI)
@@ -426,7 +426,7 @@ internal class Brains(private val w: World) {
                     val dy = w.players.y[target] - e.y[i]
                     val d = sqrt(dx * dx + dy * dy).coerceAtLeast(0.001f)
                     val speed = def.speed * scale
-                    val toward = if (d > 400f) 1f else if (d < 300f) -1f else 0f
+                    val toward = if (d > B.Enemies.BossPatterns.Lancer.hoverOuter) 1f else if (d < B.Enemies.BossPatterns.Lancer.hoverInner) -1f else 0f
                     dvx = dx / d * speed * toward - dy / d * speed * 0.5f
                     dvy = dy / d * speed * toward + dx / d * speed * 0.5f
                     e.angle[i] = turn(e.angle[i], atan2(dy, dx), TURN)
@@ -434,36 +434,36 @@ internal class Brains(private val w: World) {
                 if (e.timer[i] > 0) e.timer[i]--
                 if (e.timer[i] <= 0 && target >= 0) {
                     e.timer[i] = seconds(1f / rate)
-                    fan(e.x[i], e.y[i], e.angle[i], 3, 0.22f, 200f, def.radius)
+                    fan(e.x[i], e.y[i], e.angle[i], 3, B.Enemies.BossPatterns.Lancer.fanSpread, B.Enemies.BossPatterns.Lancer.shotSpeed, def.radius)
                 }
-                if (e.modeTicks[i] >= seconds(2.6f) && target >= 0) {
+                if (e.modeTicks[i] >= seconds(B.Enemies.BossPatterns.Lancer.hoverSeconds) && target >= 0) {
                     e.angle[i] = angleTo(i, target)
                     enter(i, LANCE_WINDUP)
                 }
             }
             LANCE_WINDUP -> {
-                val windup = seconds(if (phase == 3) 0.55f else 0.8f)
+                val windup = seconds(if (phase == 3) B.Enemies.BossPatterns.Lancer.lateWindup else B.Enemies.BossPatterns.Lancer.windup)
                 e.cue[i] = e.modeTicks[i] / windup.toFloat()
                 if (e.modeTicks[i] >= windup) enter(i, LANCE_CHARGE)
             }
             LANCE_CHARGE -> {
                 e.cue[i] = 0f
-                dvx = cos(e.angle[i]) * 800f
-                dvy = sin(e.angle[i]) * 800f
+                dvx = cos(e.angle[i]) * B.Enemies.BossPatterns.Lancer.chargeSpeed
+                dvy = sin(e.angle[i]) * B.Enemies.BossPatterns.Lancer.chargeSpeed
                 val r = def.radius
                 val hitWall = e.x[i] <= r || e.x[i] >= ARENA_W - r || e.y[i] <= r || e.y[i] >= ARENA_H - r
-                if ((hitWall && e.modeTicks[i] > 8) || e.modeTicks[i] >= seconds(1.4f)) {
+                if ((hitWall && e.modeTicks[i] > 8) || e.modeTicks[i] >= seconds(B.Enemies.BossPatterns.Lancer.chargeSeconds)) {
                     dvx = 0f
                     dvy = 0f
                     keepIn(i, r)
-                    if (phase >= 2) ring(e.x[i], e.y[i], 10, w.rng.range(0f, TWO_PI), 170f, r)
+                    if (phase >= 2) ring(e.x[i], e.y[i], 10, w.rng.range(0f, TWO_PI), B.Enemies.BossPatterns.Lancer.ringSpeed, r)
                     e.aux[i] += 1f
                     if (phase == 3 && e.aux[i] < 3f && target >= 0) {
                         e.angle[i] = angleTo(i, target)
                         enter(i, LANCE_WINDUP)
                     } else {
                         e.aux[i] = 0f
-                        e.timer[i] = seconds(0.6f)
+                        e.timer[i] = seconds(B.Enemies.BossPatterns.Lancer.recoverySeconds)
                         enter(i, LANCE_HOVER)
                     }
                 }
@@ -475,7 +475,7 @@ internal class Brains(private val w: World) {
     private fun apiary(i: Int, def: EnemyDef, target: Int, scale: Float, rate: Float, phase: Int) {
         val e = w.enemies
         chase(i, target, def.speed * scale)
-        val wave = seconds(if (phase == 1) 7f else 5.5f)
+        val wave = seconds(if (phase == 1) B.Enemies.BossPatterns.Apiary.firstWaveSeconds else B.Enemies.BossPatterns.Apiary.laterWaveSeconds)
         if (e.modeTicks[i] % wave == seconds(1f) && escorts < 10) {
             val n = if (phase == 1) 5 else 6
             for (k in 0 until n) {
@@ -486,12 +486,12 @@ internal class Brains(private val w: World) {
         if (e.timer[i] > 0) e.timer[i]--
         e.cue[i] = if (e.timer[i] < TELL_TICKS) 1f - e.timer[i] / TELL_TICKS.toFloat() else 0f
         if (e.timer[i] <= 0 && target >= 0) {
-            e.timer[i] = seconds(2.4f / rate)
+            e.timer[i] = seconds(B.Enemies.BossPatterns.Apiary.volleySeconds / rate)
             if (phase == 3 && e.aux[i] >= 1f) {
-                ring(e.x[i], e.y[i], 14, w.rng.range(0f, TWO_PI), 165f, def.radius)
+                ring(e.x[i], e.y[i], 14, w.rng.range(0f, TWO_PI), B.Enemies.BossPatterns.Apiary.ringSpeed, def.radius)
                 e.aux[i] = 0f
             } else {
-                fan(e.x[i], e.y[i], angleTo(i, target), 5, 0.28f, 180f, def.radius)
+                fan(e.x[i], e.y[i], angleTo(i, target), 5, B.Enemies.BossPatterns.Apiary.fanSpread, B.Enemies.BossPatterns.Apiary.fanSpeed, def.radius)
                 e.aux[i] += 1f
             }
         }
@@ -509,16 +509,16 @@ internal class Brains(private val w: World) {
         }
         chase(i, target, 8f)
         // Direction flips every 4.5 seconds; the spiral angle lives in aux.
-        val dir = if (e.modeTicks[i] / seconds(4.5f) % 2 == 0) 1f else -1f
+        val dir = if (e.modeTicks[i] / seconds(B.Enemies.BossPatterns.Gyre.turnSeconds) % 2 == 0) 1f else -1f
         e.angle[i] = wrap(e.angle[i] + dir * 0.9f * TICK_SECONDS)
         if (e.timer[i] > 0) e.timer[i]--
         if (e.timer[i] <= 0) {
-            e.timer[i] = seconds(0.24f / rate)
-            e.aux[i] += dir * 0.19f
-            ring(e.x[i], e.y[i], phase + 2, e.aux[i], 140f, def.radius)
+            e.timer[i] = seconds(B.Enemies.BossPatterns.Gyre.volleySeconds / rate)
+            e.aux[i] += dir * B.Enemies.BossPatterns.Gyre.angularStep
+            ring(e.x[i], e.y[i], phase + 2, e.aux[i], B.Enemies.BossPatterns.Gyre.ringSpeed, def.radius)
         }
-        if (phase == 3 && target >= 0 && e.modeTicks[i] % seconds(1.6f) == 0) {
-            fan(e.x[i], e.y[i], angleTo(i, target), 3, 0.2f, 190f, def.radius)
+        if (phase == 3 && target >= 0 && e.modeTicks[i] % seconds(B.Enemies.BossPatterns.Gyre.fanSeconds) == 0) {
+            fan(e.x[i], e.y[i], angleTo(i, target), 3, 0.2f, B.Enemies.BossPatterns.Gyre.fanSpeed, def.radius)
         }
     }
 
@@ -529,7 +529,7 @@ internal class Brains(private val w: World) {
         if (e.timer[i] > 0) e.timer[i]--
         e.cue[i] = if (e.timer[i] < TELL_TICKS) 1f - e.timer[i] / TELL_TICKS.toFloat() else 0f
         if (e.timer[i] > 0) return
-        e.timer[i] = seconds((if (phase == 1) 3.0f else if (phase == 2) 2.4f else 1.9f) / rate)
+        e.timer[i] = seconds((if (phase == 1) B.Enemies.BossPatterns.Rampart.firstInterval else if (phase == 2) B.Enemies.BossPatterns.Rampart.secondInterval else B.Enemies.BossPatterns.Rampart.lastInterval) / rate)
         e.aux[i] += 1f
         val fromTop = phase != 2 || e.aux[i].toInt() % 2 == 0
         val fromSide = phase >= 2
@@ -538,7 +538,7 @@ internal class Brains(private val w: World) {
             val gap = w.rng.int(0, slots - 4)
             for (k in 0 until slots) {
                 if (k - gap in 0..2) continue
-                w.spawnHostile((k + 0.5f) * ARENA_W / slots, 0f, HALF_PI, 160f, shooter)
+                w.spawnHostile((k + 0.5f) * ARENA_W / slots, 0f, HALF_PI, B.Enemies.BossPatterns.Rampart.wallSpeed, shooter)
             }
         }
         if (fromSide) {
@@ -546,7 +546,7 @@ internal class Brains(private val w: World) {
             val gap = w.rng.int(0, slots - 3)
             for (k in 0 until slots) {
                 if (k - gap in 0..1) continue
-                w.spawnHostile(0f, (k + 0.5f) * ARENA_H / slots, 0f, 160f, shooter)
+                w.spawnHostile(0f, (k + 0.5f) * ARENA_H / slots, 0f, B.Enemies.BossPatterns.Rampart.wallSpeed, shooter)
             }
         }
     }
@@ -555,17 +555,17 @@ internal class Brains(private val w: World) {
     private fun pendulum(i: Int, def: EnemyDef, target: Int, scale: Float, rate: Float, phase: Int, twin: Boolean) {
         val e = w.enemies
         val turn = (if (phase == 1) 0.5f else if (phase == 2) 0.8f else 1.1f) * TICK_SECONDS
-        val dir = if (e.modeTicks[i] / seconds(6f) % 2 == 0) 1f else -1f
+        val dir = if (e.modeTicks[i] / seconds(B.Enemies.BossPatterns.Pendulum.reverseSeconds) % 2 == 0) 1f else -1f
         e.aux[i] = wrap(e.aux[i] + dir * turn)
         seek(i, ARENA_W / 2f + cos(e.aux[i]) * 520f, ARENA_H / 2f + sin(e.aux[i]) * 230f, def.speed * scale * 1.8f)
         if (e.timer[i] > 0) e.timer[i]--
         e.cue[i] = if (e.timer[i] < TELL_TICKS) 1f - e.timer[i] / TELL_TICKS.toFloat() else 0f
         if (e.timer[i] <= 0 && target >= 0) {
-            e.timer[i] = seconds(0.9f / rate)
+            e.timer[i] = seconds(B.Enemies.BossPatterns.Pendulum.volleySeconds / rate)
             val n = if (phase == 1) 3 else if (phase == 2) 5 else 8
-            fan(e.x[i], e.y[i], angleTo(i, target), n, if (phase == 3) 0.22f else 0.16f, 205f, def.radius)
+            fan(e.x[i], e.y[i], angleTo(i, target), n, if (phase == 3) B.Enemies.BossPatterns.Pendulum.lateSpread else B.Enemies.BossPatterns.Pendulum.fanSpread, B.Enemies.BossPatterns.Pendulum.fanSpeed, def.radius)
         }
-        if (phase >= 2 && e.modeTicks[i] % seconds(if(twin)4.5f else 3f) == 0) ring(e.x[i], e.y[i], if (phase == 3) 16 else 12, e.aux[i], 150f, def.radius)
+        if (phase >= 2 && e.modeTicks[i] % seconds(if(twin)B.Enemies.BossPatterns.Pendulum.twinRingSeconds else B.Enemies.BossPatterns.Pendulum.ringSeconds) == 0) ring(e.x[i], e.y[i], if (phase == 3) 16 else 12, e.aux[i], B.Enemies.BossPatterns.Pendulum.ringSpeed, def.radius)
     }
 
     /** Three beats of streaming shots along a plus, then along a cross; later both together and turning. */
@@ -575,10 +575,10 @@ internal class Brains(private val w: World) {
         if (e.timer[i] > 0) e.timer[i]--
         e.cue[i] = if (e.timer[i] < TELL_TICKS) 1f - e.timer[i] / TELL_TICKS.toFloat() else 0f
         if (e.timer[i] > 0) return
-        e.timer[i] = seconds((if (phase == 3) 1.0f else 1.5f) / rate)
+        e.timer[i] = seconds((if (phase == 3) B.Enemies.BossPatterns.Lattice.lateInterval else B.Enemies.BossPatterns.Lattice.interval) / rate)
         e.aux[i] += 1f
         val n = if (phase == 1) 6 else 12
-        val offset = (if (e.aux[i].toInt() % 2 == 0) 0f else HALF_PI / 2f) + (if (phase == 3) e.aux[i] * 0.18f else 0f)
+        val offset = (if (e.aux[i].toInt() % 2 == 0) 0f else HALF_PI / 2f) + (if (phase == 3) e.aux[i] * B.Enemies.BossPatterns.Lattice.lateTurn else 0f)
         for (speed in LATTICE_SPEEDS) ring(e.x[i], e.y[i], n, offset, speed, def.radius)
     }
 
@@ -588,14 +588,14 @@ internal class Brains(private val w: World) {
         chase(i, target, def.speed * scale * 0.8f)
         if (e.timer[i] > 0) e.timer[i]--
         if (e.timer[i] <= 0) {
-            e.timer[i] = seconds(0.32f / rate)
-            w.spawnHostile(e.x[i], e.y[i], w.rng.range(0f, TWO_PI), 35f, shooter)
+            e.timer[i] = seconds(B.Enemies.BossPatterns.Sower.trailInterval / rate)
+            w.spawnHostile(e.x[i], e.y[i], w.rng.range(0f, TWO_PI), B.Enemies.BossPatterns.Sower.trailSpeed, shooter)
         }
-        val every = seconds(if (phase == 2) 3.5f else 2.6f)
+        val every = seconds(if (phase == 2) B.Enemies.BossPatterns.Sower.secondRingSeconds else B.Enemies.BossPatterns.Sower.lateRingSeconds)
         e.cue[i] = if (phase >= 2 && every - e.modeTicks[i] % every < TELL_TICKS) 1f - (every - e.modeTicks[i] % every) / TELL_TICKS.toFloat() else 0f
-        if (phase >= 2 && e.modeTicks[i] % every == 0) ring(e.x[i], e.y[i], if (phase == 3) 20 else 16, w.rng.range(0f, TWO_PI), 150f, def.radius)
-        if (phase == 3 && target >= 0 && e.modeTicks[i] % seconds(1.6f) == 0) {
-            fan(e.x[i], e.y[i], angleTo(i, target), 5, 0.2f, 190f, def.radius)
+        if (phase >= 2 && e.modeTicks[i] % every == 0) ring(e.x[i], e.y[i], if (phase == 3) 20 else 16, w.rng.range(0f, TWO_PI), B.Enemies.BossPatterns.Sower.ringSpeed, def.radius)
+        if (phase == 3 && target >= 0 && e.modeTicks[i] % seconds(B.Enemies.BossPatterns.Sower.fanSeconds) == 0) {
+            fan(e.x[i], e.y[i], angleTo(i, target), 5, 0.2f, B.Enemies.BossPatterns.Sower.fanSpeed, def.radius)
         }
     }
 

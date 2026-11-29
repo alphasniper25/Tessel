@@ -336,7 +336,8 @@ class World(seed: Long = 1L) {
     fun assistAim(p:Int,input:PlayerInput,reach:Float,replica:Boolean=false){
         if(input.fire||p !in 0 until playerCount||!players.alive(p))return
         val e=enemies;val px=players.x[p];val py=players.y[p]
-        var best=reach*reach;var target=-1
+        val assistRange = reach * B.Abilities.aimRangeFactor
+        var best=assistRange*assistRange;var target=-1
         for(j in 0 until e.count){
             if(e.hp[j]<=0f||core.docked(j))continue
             val type=e.type[j]

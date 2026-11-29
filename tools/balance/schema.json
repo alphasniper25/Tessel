@@ -500,12 +500,96 @@
               "minimum": 0,
               "maximum": 1,
               "description": "CampaignScaling.TWIN_FIRE_SHARE — twin fire share."
+            },
+            "enemyRelief": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "Maximum late-stage reduction in regular hull."
+            },
+            "bossRelief": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "Maximum late-stage reduction in boss hull."
+            },
+            "reliefStart": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "description": "Last stage before hull relief increases."
+            },
+            "reliefSpan": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "description": "Stages for the hull reduction to reach its plateau."
+            },
+            "betweenStageRepair": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100,
+              "description": "HP repaired on completing a stage."
+            },
+            "bossHullGain": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100,
+              "description": "Permanent max HP gained within a run on eligible boss clears."
+            },
+            "hullStart": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "description": "First boss stage eligible for hull gain."
+            },
+            "hullEnd": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "description": "Last boss stage eligible for hull gain."
+            },
+            "easyDamageStage": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "description": "Easy damage increase stage."
+            },
+            "damageStageOne": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "description": "First damage increase on other difficulties."
+            },
+            "damageStageTwo": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "description": "Second damage increase on other difficulties."
+            },
+            "bossDamageStage": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "description": "First boss damage increase on non-easy difficulties."
             }
           },
           "required": [
             "twinStage",
             "twinHpShare",
-            "twinFireShare"
+            "twinFireShare",
+            "enemyRelief",
+            "bossRelief",
+            "reliefStart",
+            "reliefSpan",
+            "betweenStageRepair",
+            "bossHullGain",
+            "hullStart",
+            "hullEnd",
+            "easyDamageStage",
+            "damageStageOne",
+            "damageStageTwo",
+            "bossDamageStage"
           ],
           "additionalProperties": false
         },
@@ -778,7 +862,42 @@
             "DREADNOUGHT",
             "TEMPEST"
           ],
-          "x-source": "TankEvolution.kt"
+          "x-source": "TankEvolution.kt",
+          "x-geometryCounts": {
+            "BASIC": 1,
+            "TWIN": 2,
+            "MACHINE": 1,
+            "SNIPER": 1,
+            "RAMMER": 0,
+            "TRIPLET": 3,
+            "QUAD": 4,
+            "MINIGUN": 1,
+            "DESTROYER": 1,
+            "ASSASSIN": 1,
+            "OVERSEER": 2,
+            "SMASHER": 0,
+            "FORTRESS": 0,
+            "FOCUS": 3,
+            "FAN": 3,
+            "CROSSFIRE": 4,
+            "QUAD_GUARD": 4,
+            "GATLING": 2,
+            "SUPPRESSOR": 1,
+            "ANNIHILATOR": 1,
+            "ARTILLERY": 2,
+            "RANGER": 1,
+            "MARKSMAN": 1,
+            "OVERLORD": 4,
+            "SWARM": 3,
+            "SPIKE": 0,
+            "BLITZ": 0,
+            "LANDMINE": 0,
+            "GUARDIAN": 0,
+            "MOTHERSHIP": 8,
+            "PRISM": 1,
+            "DREADNOUGHT": 8,
+            "TEMPEST": 8
+          }
         },
         "drones": {
           "type": "object",
@@ -900,12 +1019,77 @@
             "minRefillTicks"
           ],
           "additionalProperties": false
+        },
+        "hull": {
+          "type": "object",
+          "properties": {
+            "ramHpPerTier": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 30,
+              "description": "HP gained per melee frame tier."
+            },
+            "ramBaseHp": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 40,
+              "description": "Base extra HP for melee frames."
+            },
+            "secretHp": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 40,
+              "description": "Extra HP for special shooter and drone frames."
+            },
+            "splashRadius": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 400,
+              "description": "Base ram splash radius in arena units."
+            },
+            "radiusPerTier": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100,
+              "description": "Extra radius per melee tier."
+            },
+            "splashShare": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "Fraction of ram damage applied as splash."
+            },
+            "armorBase": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 20,
+              "description": "Minimum projectile damage reduction on melee hulls."
+            },
+            "tiersPerArmor": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10,
+              "description": "Number of frame tiers per additional armor pip."
+            }
+          },
+          "required": [
+            "ramHpPerTier",
+            "ramBaseHp",
+            "secretHp",
+            "splashRadius",
+            "radiusPerTier",
+            "splashShare",
+            "armorBase",
+            "tiersPerArmor"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
         "frames",
         "drones",
-        "combat"
+        "combat",
+        "hull"
       ],
       "additionalProperties": false
     },
@@ -1291,6 +1475,12 @@
           "maximum": 96,
           "const": 96,
           "description": "Compatibility limit used by purchase IDs, saved counters or wallet readers. Fixed in schema version 1."
+        },
+        "aimRangeFactor": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 2,
+          "description": "Search radius as a share of effective projectile range for active aim assist, host and replica."
         }
       },
       "required": [
@@ -1302,7 +1492,8 @@
         "counterRank",
         "focusPrice",
         "guardPrice",
-        "rankLimit"
+        "rankLimit",
+        "aimRangeFactor"
       ],
       "additionalProperties": false
     },
@@ -2166,7 +2357,40 @@
             "CANNON_CYCLE",
             "CANNON_PAYLOAD"
           ],
-          "x-source": "Upgrades.kt"
+          "x-source": "Upgrades.kt",
+          "x-savedLevelFloors": {
+            "DAMAGE": 25,
+            "FIRE_RATE": 20,
+            "MULTISHOT": 8,
+            "VELOCITY": 10,
+            "PIERCE": 5,
+            "RANGE": 10,
+            "SPEED": 10,
+            "MAX_HEALTH": 10,
+            "WEALTH": 10,
+            "MAGNET": 8,
+            "CALIBER": 8,
+            "RAM_DAMAGE": 15,
+            "HEAL_POWER": 5,
+            "FIELD_MEDIC": 1,
+            "AFTERBURNER": 1,
+            "TITAN_PLATING": 1,
+            "CORE_BREAKER": 1,
+            "REGEN": 3,
+            "SHIELD_RECHARGE": 4,
+            "DRONE_POWER": 5,
+            "RESERVE_POWER": 40,
+            "RESERVE_HULL": 12,
+            "RESERVE_DRIVE": 30,
+            "SCAVENGER": 1,
+            "PHASE_CAPACITOR": 1,
+            "GUARDIAN_KIT": 1,
+            "DRONE_RELAY": 1,
+            "CRITICAL_CHANCE": 5,
+            "CRITICAL_DAMAGE": 5,
+            "CANNON_CYCLE": 5,
+            "CANNON_PAYLOAD": 5
+          }
         },
         "levelGrowth": {
           "type": "number",
@@ -2815,13 +3039,465 @@
             "lowerHealthShare"
           ],
           "additionalProperties": false
+        },
+        "bossPatterns": {
+          "type": "object",
+          "properties": {
+            "hexarch": {
+              "type": "object",
+              "properties": {
+                "firstInterval": {
+                  "type": "number",
+                  "minimum": 0.05,
+                  "maximum": 120,
+                  "description": "Hexarch first interval. Times are seconds."
+                },
+                "secondInterval": {
+                  "type": "number",
+                  "minimum": 0.05,
+                  "maximum": 120,
+                  "description": "Hexarch second interval. Times are seconds."
+                },
+                "lastInterval": {
+                  "type": "number",
+                  "minimum": 0.05,
+                  "maximum": 120,
+                  "description": "Hexarch last interval. Times are seconds."
+                },
+                "ringCount": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 128,
+                  "description": "Hexarch ring count."
+                },
+                "gapSize": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 128,
+                  "description": "Hexarch gap size."
+                },
+                "lateSpeed": {
+                  "type": "number",
+                  "minimum": 0.05,
+                  "maximum": 2000,
+                  "description": "Hexarch late speed."
+                },
+                "shotSpeed": {
+                  "type": "number",
+                  "minimum": 0.05,
+                  "maximum": 2000,
+                  "description": "Hexarch shot speed."
+                },
+                "reinforcementSeconds": {
+                  "type": "number",
+                  "minimum": 0.05,
+                  "maximum": 120,
+                  "description": "Hexarch reinforcement seconds. Times are seconds."
+                }
+              },
+              "required": [
+                "firstInterval",
+                "secondInterval",
+                "lastInterval",
+                "ringCount",
+                "gapSize",
+                "lateSpeed",
+                "shotSpeed",
+                "reinforcementSeconds"
+              ],
+              "additionalProperties": false
+            },
+            "lancer": {
+              "type": "object",
+              "properties": {
+                "hoverOuter": {
+                  "type": "number",
+                  "minimum": 0.05,
+                  "maximum": 2000,
+                  "description": "Lancer hover outer."
+                },
+                "hoverInner": {
+                  "type": "number",
+                  "minimum": 0.05,
+                  "maximum": 2000,
+                  "description": "Lancer hover inner."
+                },
+                "fanSpread": {
+                  "type": "number",
+                  "minimum": 0.05,
+                  "maximum": 120,
+                  "description": "Lancer fan spread."
+                },
+                "shotSpeed": {
+                  "type": "number",
+                  "minimum": 0.05,
+                  "maximum": 2000,
+                  "description": "Lancer shot speed."
+                },
+                "hoverSeconds": {
+                  "type": "number",
+                  "minimum": 0.05,
+                  "maximum": 2000,
+                  "description": "Lancer hover seconds. Times are seconds."
+                },
+                "lateWindup": {
+                  "type": "number",
+                  "minimum": 0.05,
+                  "maximum": 120,
+                  "description": "Lancer late windup."
+                },
+                "windup": {
+                  "type": "number",
+                  "minimum": 0.05,
+                  "maximum": 120,
+                  "description": "Lancer windup."
+                },
+                "chargeSpeed": {
+                  "type": "number",
+                  "minimum": 0.05,
+                  "maximum": 2000,
+                  "description": "Lancer charge speed."
+                },
+                "chargeSeconds": {
+                  "type": "number",
+                  "minimum": 0.05,
+                  "maximum": 120,
+                  "description": "Lancer charge seconds. Times are seconds."
+                },
+                "ringSpeed": {
+                  "type": "number",
+                  "minimum": 0.05,
+                  "maximum": 2000,
+                  "description": "Lancer ring speed."
+                },
+                "recoverySeconds": {
+                  "type": "number",
+                  "minimum": 0.05,
+                  "maximum": 120,
+                  "description": "Lancer recovery seconds. Times are seconds."
+                }
+              },
+              "required": [
+                "hoverOuter",
+                "hoverInner",
+                "fanSpread",
+                "shotSpeed",
+                "hoverSeconds",
+                "lateWindup",
+                "windup",
+                "chargeSpeed",
+                "chargeSeconds",
+                "ringSpeed",
+                "recoverySeconds"
+              ],
+              "additionalProperties": false
+            },
+            "apiary": {
+              "type": "object",
+              "properties": {
+                "firstWaveSeconds": {
+                  "type": "number",
+                  "minimum": 0.05,
+                  "maximum": 120,
+                  "description": "Apiary first wave seconds. Times are seconds."
+                },
+                "laterWaveSeconds": {
+                  "type": "number",
+                  "minimum": 0.05,
+                  "maximum": 120,
+                  "description": "Apiary later wave seconds. Times are seconds."
+                },
+                "volleySeconds": {
+                  "type": "number",
+                  "minimum": 0.05,
+                  "maximum": 120,
+                  "description": "Apiary volley seconds. Times are seconds."
+                },
+                "ringSpeed": {
+                  "type": "number",
+                  "minimum": 0.05,
+                  "maximum": 2000,
+                  "description": "Apiary ring speed."
+                },
+                "fanSpread": {
+                  "type": "number",
+                  "minimum": 0.05,
+                  "maximum": 120,
+                  "description": "Apiary fan spread."
+                },
+                "fanSpeed": {
+                  "type": "number",
+                  "minimum": 0.05,
+                  "maximum": 2000,
+                  "description": "Apiary fan speed."
+                }
+              },
+              "required": [
+                "firstWaveSeconds",
+                "laterWaveSeconds",
+                "volleySeconds",
+                "ringSpeed",
+                "fanSpread",
+                "fanSpeed"
+              ],
+              "additionalProperties": false
+            },
+            "gyre": {
+              "type": "object",
+              "properties": {
+                "turnSeconds": {
+                  "type": "number",
+                  "minimum": 0.05,
+                  "maximum": 120,
+                  "description": "Gyre turn seconds. Times are seconds."
+                },
+                "volleySeconds": {
+                  "type": "number",
+                  "minimum": 0.05,
+                  "maximum": 120,
+                  "description": "Gyre volley seconds. Times are seconds."
+                },
+                "angularStep": {
+                  "type": "number",
+                  "minimum": 0.05,
+                  "maximum": 120,
+                  "description": "Gyre angular step."
+                },
+                "ringSpeed": {
+                  "type": "number",
+                  "minimum": 0.05,
+                  "maximum": 2000,
+                  "description": "Gyre ring speed."
+                },
+                "fanSeconds": {
+                  "type": "number",
+                  "minimum": 0.05,
+                  "maximum": 120,
+                  "description": "Gyre fan seconds. Times are seconds."
+                },
+                "fanSpeed": {
+                  "type": "number",
+                  "minimum": 0.05,
+                  "maximum": 2000,
+                  "description": "Gyre fan speed."
+                }
+              },
+              "required": [
+                "turnSeconds",
+                "volleySeconds",
+                "angularStep",
+                "ringSpeed",
+                "fanSeconds",
+                "fanSpeed"
+              ],
+              "additionalProperties": false
+            },
+            "rampart": {
+              "type": "object",
+              "properties": {
+                "firstInterval": {
+                  "type": "number",
+                  "minimum": 0.05,
+                  "maximum": 120,
+                  "description": "Rampart first interval. Times are seconds."
+                },
+                "secondInterval": {
+                  "type": "number",
+                  "minimum": 0.05,
+                  "maximum": 120,
+                  "description": "Rampart second interval. Times are seconds."
+                },
+                "lastInterval": {
+                  "type": "number",
+                  "minimum": 0.05,
+                  "maximum": 120,
+                  "description": "Rampart last interval. Times are seconds."
+                },
+                "wallSpeed": {
+                  "type": "number",
+                  "minimum": 0.05,
+                  "maximum": 2000,
+                  "description": "Rampart wall speed."
+                }
+              },
+              "required": [
+                "firstInterval",
+                "secondInterval",
+                "lastInterval",
+                "wallSpeed"
+              ],
+              "additionalProperties": false
+            },
+            "pendulum": {
+              "type": "object",
+              "properties": {
+                "reverseSeconds": {
+                  "type": "number",
+                  "minimum": 0.05,
+                  "maximum": 120,
+                  "description": "Pendulum reverse seconds. Times are seconds."
+                },
+                "volleySeconds": {
+                  "type": "number",
+                  "minimum": 0.05,
+                  "maximum": 120,
+                  "description": "Pendulum volley seconds. Times are seconds."
+                },
+                "lateSpread": {
+                  "type": "number",
+                  "minimum": 0.05,
+                  "maximum": 120,
+                  "description": "Pendulum late spread."
+                },
+                "fanSpread": {
+                  "type": "number",
+                  "minimum": 0.05,
+                  "maximum": 120,
+                  "description": "Pendulum fan spread."
+                },
+                "fanSpeed": {
+                  "type": "number",
+                  "minimum": 0.05,
+                  "maximum": 2000,
+                  "description": "Pendulum fan speed."
+                },
+                "twinRingSeconds": {
+                  "type": "number",
+                  "minimum": 0.05,
+                  "maximum": 120,
+                  "description": "Pendulum twin ring seconds. Times are seconds."
+                },
+                "ringSeconds": {
+                  "type": "number",
+                  "minimum": 0.05,
+                  "maximum": 120,
+                  "description": "Pendulum ring seconds. Times are seconds."
+                },
+                "ringSpeed": {
+                  "type": "number",
+                  "minimum": 0.05,
+                  "maximum": 2000,
+                  "description": "Pendulum ring speed."
+                }
+              },
+              "required": [
+                "reverseSeconds",
+                "volleySeconds",
+                "lateSpread",
+                "fanSpread",
+                "fanSpeed",
+                "twinRingSeconds",
+                "ringSeconds",
+                "ringSpeed"
+              ],
+              "additionalProperties": false
+            },
+            "lattice": {
+              "type": "object",
+              "properties": {
+                "lateInterval": {
+                  "type": "number",
+                  "minimum": 0.05,
+                  "maximum": 120,
+                  "description": "Lattice late interval. Times are seconds."
+                },
+                "interval": {
+                  "type": "number",
+                  "minimum": 0.05,
+                  "maximum": 120,
+                  "description": "Lattice interval. Times are seconds."
+                },
+                "lateTurn": {
+                  "type": "number",
+                  "minimum": 0.05,
+                  "maximum": 120,
+                  "description": "Lattice late turn."
+                }
+              },
+              "required": [
+                "lateInterval",
+                "interval",
+                "lateTurn"
+              ],
+              "additionalProperties": false
+            },
+            "sower": {
+              "type": "object",
+              "properties": {
+                "trailInterval": {
+                  "type": "number",
+                  "minimum": 0.05,
+                  "maximum": 120,
+                  "description": "Sower trail interval. Times are seconds."
+                },
+                "trailSpeed": {
+                  "type": "number",
+                  "minimum": 0.05,
+                  "maximum": 2000,
+                  "description": "Sower trail speed."
+                },
+                "secondRingSeconds": {
+                  "type": "number",
+                  "minimum": 0.05,
+                  "maximum": 120,
+                  "description": "Sower second ring seconds. Times are seconds."
+                },
+                "lateRingSeconds": {
+                  "type": "number",
+                  "minimum": 0.05,
+                  "maximum": 120,
+                  "description": "Sower late ring seconds. Times are seconds."
+                },
+                "ringSpeed": {
+                  "type": "number",
+                  "minimum": 0.05,
+                  "maximum": 2000,
+                  "description": "Sower ring speed."
+                },
+                "fanSeconds": {
+                  "type": "number",
+                  "minimum": 0.05,
+                  "maximum": 120,
+                  "description": "Sower fan seconds. Times are seconds."
+                },
+                "fanSpeed": {
+                  "type": "number",
+                  "minimum": 0.05,
+                  "maximum": 2000,
+                  "description": "Sower fan speed."
+                }
+              },
+              "required": [
+                "trailInterval",
+                "trailSpeed",
+                "secondRingSeconds",
+                "lateRingSeconds",
+                "ringSpeed",
+                "fanSeconds",
+                "fanSpeed"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "hexarch",
+            "lancer",
+            "apiary",
+            "gyre",
+            "rampart",
+            "pendulum",
+            "lattice",
+            "sower"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
         "types",
         "core",
         "elites",
-        "phases"
+        "phases",
+        "bossPatterns"
       ],
       "additionalProperties": false
     },
@@ -3693,6 +4369,19 @@
           "minimum": 1,
           "maximum": 50,
           "description": "First stage where a new offer can be drawn."
+        },
+        "availability": {
+          "type": "string",
+          "maxLength": 70,
+          "description": "Which frames may receive new offers. Existing ownership is independent.",
+          "enum": [
+            "ALL",
+            "NON_MELEE",
+            "MELEE",
+            "HEAVY",
+            "DRONE",
+            "RETIRED"
+          ]
         }
       },
       "required": [
@@ -3701,7 +4390,8 @@
         "runCap",
         "step",
         "secondaryStep",
-        "firstStage"
+        "firstStage",
+        "availability"
       ],
       "additionalProperties": false
     },
