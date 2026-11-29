@@ -68,6 +68,34 @@ class ScreenshotsProgression{
         compose.onNodeWithText("×").performClick()
         compose.onNodeWithText("Fit all").performClick();capture("14-unified-generated-branches")
     }
+    @Test fun generalLayerAndLogbookPreviews(){
+        val ledger=dev.david.tessel.core.stats.Ledger()
+        repeat(30){ledger.record(dev.david.tessel.core.stats.RunEntry(1L,Difficulty.IMPOSSIBLE,50,1500,100,100,1000,10,1,-1,false,1000,100,0,0,0,5,true))}
+        listOf(45,46,48,51,53).forEach{check(ledger.buyResearch(it))}
+        val track=GeneralTrack.DAMAGE
+        check(ledger.buyLayer(track))
+        repeat(3){check(ledger.buyRepeat(track))}
+        val tally=dev.david.tessel.core.stats.Tally()
+        tally.discover(TankEvolution.TWIN,IntArray(Upgrades.count).also{it[Upgrades.DAMAGE]=2},1)
+        tally.see(Bestiary.FANNER,9);ledger.merge(tally)
+        var state by mutableStateOf(ledger.copy())
+        var screen by mutableIntStateOf(0)
+        compose.setContent{TesselTheme{
+            if(screen==0)GeneralPassiveTreeScreen(state,{id->if(ledger.buyResearch(id))state=ledger.copy()},{t->if(ledger.buyLayer(t))state=ledger.copy()},{t->if(ledger.buyRepeat(t))state=ledger.copy()},{screen=1})
+            else CardCollectionScreen(state,onBack={screen=0},onTankResearch={f,id->if(ledger.buyTankResearch(f,id))state=ledger.copy()})
+        }}
+        capture("30-general-passive-core")
+        compose.onNodeWithText("Fit all").performClick();capture("31-general-passive-layer")
+        compose.onNodeWithText("Frontier").performClick();capture("32-damage-frontier")
+        compose.onNodeWithText("Home").performClick();capture("33-discovery-logbook")
+        compose.onNodeWithText(TankEvolution.BASIC.label).performClick()
+        compose.onNodeWithText("Tank research · Gems").performClick()
+        compose.onNodeWithTag("tank-research").assertExists();capture("34-tank-gem-research")
+        compose.onNodeWithText("Tank").performClick()
+        compose.onNodeWithText("Logbook").performClick()
+        compose.onNodeWithText("Enemies").performClick();capture("35-enemy-logbook")
+        compose.onNodeWithText(Bestiary.of(Bestiary.FANNER).name).performScrollTo().performClick();capture("36-enemy-attack-preview")
+    }
     @Test fun techniqueNativePreviews(){
         val ledger=dev.david.tessel.core.stats.Ledger()
         repeat(20){ledger.record(dev.david.tessel.core.stats.RunEntry(1L,Difficulty.IMPOSSIBLE,50,1500,100,100,1000,10,1,-1,false,1000,100,0,0,0,5,true))}

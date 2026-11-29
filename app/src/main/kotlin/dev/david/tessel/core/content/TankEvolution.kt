@@ -74,6 +74,6 @@ enum class TankEvolution(
         fun fromReward(id: Int) = entries.getOrNull(id - REWARD_BASE)?.takeIf { it != BASIC }
         fun validReward(id: Int) = id == STAY_BASIC || id in 0 until Perks.count || fromReward(id) != null
         fun rewardName(id: Int) = if(id==STAY_BASIC) "Stay Basic" else fromReward(id)?.label ?: Perks.of(id).name
-        fun rewardDetail(id: Int) = if(id==STAY_BASIC) "Skip evolution; clear stage 40 as Basic for secret frames." else fromReward(id)?.detail ?: Perks.of(id).blurb
+        fun rewardDetail(id: Int) = if(id==STAY_BASIC) "Keep your current frame. Some unexpected paths reward patience." else fromReward(id)?.detail ?: Perks.of(id).blurb
     }
 }

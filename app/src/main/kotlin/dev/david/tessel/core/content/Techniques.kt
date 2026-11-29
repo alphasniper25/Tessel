@@ -4,10 +4,11 @@ package dev.david.tessel.core.content
  * Frame IDs, rank IDs and mode IDs are append-only. */
 enum class TechniqueKind { AUTO_AIM, PULSE, WING_SURGE }
 data class TechniqueDef(val name:String,val kind:TechniqueKind,val seconds:Int,val cooldown:Int){
+    private val MAX_LICENSE_RANK get()=Techniques.MAX_RANK
     fun duration(rank:Int)=if(kind==TechniqueKind.PULSE)1 else seconds+2*(rank.coerceIn(1,3)-1)
     fun recovery(rank:Int)=(cooldown-3*(rank.coerceIn(1,3)-1)).coerceAtLeast(18)
     fun description(rank:Int)=when(kind){
-        TechniqueKind.AUTO_AIM->"${duration(rank)} s of automatic targeting; manual aim takes priority."
+        TechniqueKind.AUTO_AIM->"${duration(rank)} s of automatic targeting; manual aim takes priority."+if(rank>=MAX_LICENSE_RANK)" Passive: stronger shots destroy hostile projectiles." else ""
         TechniqueKind.PULSE->"Pushes back nearby regular enemies and deals ${(25+10*rank)}% of ram impact. Bosses take damage but cannot be pushed."
         TechniqueKind.WING_SURGE->"+${10+5*rank}% drone impact for ${duration(rank)} s. Physical drone limits still apply."
     }

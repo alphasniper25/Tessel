@@ -96,6 +96,8 @@ class World(seed: Long = 1L) {
 
     /** Enemy shots. Same storage as the players' bullets, owner -1. */
     val hostile = BulletPool(MAX_HOSTILE)
+    private val counterGrid=Grid(96f,-BULLET_MARGIN,-BULLET_MARGIN,ARENA_W+BULLET_MARGIN,ARENA_H+BULLET_MARGIN,MAX_BULLETS)
+    private fun teamCounterShots()=!duel.on&&(0 until playerCount).any{players.present[it]&&players.counterShots(it)}
     val enemies = EnemyPool(MAX_ENEMIES)
     val coins = CoinPool(MAX_COINS)
     val shop = Shop()
@@ -643,7 +645,7 @@ class World(seed: Long = 1L) {
         var cause = Cause.NONE
         if (shot16 >= 0) {
             // Drone pilots' hostile-shot collisions are decided by the same host as the wing.
-            if(players.evolution[p].drones || droneWing.interceptedRecently(shot16,tick)) return
+            if(players.evolution[p].drones || teamCounterShots() || droneWing.interceptedRecently(shot16,tick)) return
             val h = hostile
             for (i in 0 until h.count) {
                 if (h.id[i] and 0xFFFF != shot16 || h.life[i] <= 0) continue
@@ -1020,7 +1022,8 @@ class World(seed: Long = 1L) {
         for(k in mounts.indices){
             val m=mounts[k]
             val ox=pl.x[p]+m.muzzleX(ax,ay)*r;val oy=pl.y[p]+m.muzzleY(ax,ay)*r
-            bullets.add(nextId++,ox,oy,m.directionX(ax,ay)*speed,m.directionY(ax,ay)*speed,life,damage,radius,pierce,p)
+            val i=bullets.add(nextId++,ox,oy,m.directionX(ax,ay)*speed,m.directionY(ax,ay)*speed,life,damage,radius,pierce,p)
+            if(i>=0&&!duel.on&&pl.counterShots(p))bullets.counterPower[i]=pl.damage(p)
         }
         pl.fired[p] += mounts.size
         events.add(Events.SHOT, p, pl.x[p], pl.y[p], pl.aimX[p], pl.aimY[p])
@@ -1188,6 +1191,18 @@ class World(seed: Long = 1L) {
     private fun moveHostile() {
         val h = hostile
         val pl = players
+        val counter=teamCounterShots()
+        val b=bullets
+        var padding=0f
+        var hasCounter=false
+        if(counter){
+            counterGrid.clear()
+            for(j in 0 until b.count)if(b.life[j]>0&&b.counterPower[j]>0f){
+                counterGrid.insert(j,b.prevX[j],b.prevY[j])
+                val travel=sqrt((b.x[j]-b.prevX[j])*(b.x[j]-b.prevX[j])+(b.y[j]-b.prevY[j])*(b.y[j]-b.prevY[j]))
+                padding=max(padding,travel+b.radius[j]);hasCounter=true
+            }
+        }
         for (i in 0 until h.count) {
             h.life[i] -= 1
             if (h.life[i] <= 0) continue
@@ -1204,10 +1219,36 @@ class World(seed: Long = 1L) {
             var player=-1;var first=Float.POSITIVE_INFINITY
             val ax=h.prevX[i];val ay=h.prevY[i];val bx=h.x[i];val by=h.y[i]
             for(p in 0 until playerCount){
-                if(!pl.alive(p)||pl.invuln[p]>0||(remote[p]&&!pl.evolution[p].drones))continue
+                if(!pl.alive(p)||pl.invuln[p]>0||(remote[p]&&!pl.evolution[p].drones&&!counter))continue
                 val reach=h.radius[i]+Balance.PLAYER_RADIUS*GRAZE
                 val t=contactTime(ax,ay,bx,by,pl.prevX[p],pl.prevY[p],pl.x[p],pl.y[p],reach)
                 if(t<first){first=t;player=p}
+            }
+            // The strongest eligible friendly shot can destroy one hostile
+            // projectile, without consuming its normal enemy-hit damage.
+            // Compare swept first contact against the tank before interception.
+            if(hasCounter){
+                val margin=padding+h.radius[i]
+                val x0=counterGrid.col(min(ax,bx)-margin);val x1=counterGrid.col(max(ax,bx)+margin)
+                val y0=counterGrid.row(min(ay,by)-margin);val y1=counterGrid.row(max(ay,by)+margin)
+                var best=-1;var at=first
+                for(gy in y0..y1)for(gx in x0..x1){
+                    var j=counterGrid.head[gy*counterGrid.cols+gx]
+                    while(j>=0){
+                        if(b.life[j]>0&&b.counterPower[j]>h.damage[i]){
+                            val t=contactTime(ax,ay,bx,by,b.prevX[j],b.prevY[j],b.x[j],b.y[j],h.radius[i]+b.radius[j])
+                            if(t<at){at=t;best=j}
+                        }
+                        j=counterGrid.next[j]
+                    }
+                }
+                if(best>=0){
+                    b.counterPower[best]=0f
+                    h.life[i]=0
+                    droneWing.markIntercepted(h.id[i],tick)
+                    events.add(Events.HOSTILE_GONE,h.id[i])
+                    continue
+                }
             }
             val drone=droneWing.interceptSwept(ax,ay,bx,by,h.radius[i],first)
             if(drone>=0){

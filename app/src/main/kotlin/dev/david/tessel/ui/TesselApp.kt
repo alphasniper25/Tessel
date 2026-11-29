@@ -386,14 +386,14 @@ fun TesselApp(
                 now = System.currentTimeMillis(),
                 onErase = ledgerStore::erase,
                 onBack = { statsOpen = false },
-                onCodex = { statsOpen=false;profileOpen=false;cardsOpen=true;game.menuSound() },
+                onCodex = null,
             )
         }
 
         // Portrait-only route: dispose the detail preview immediately on exit,
         // rather than keeping it running through a landscape rotation animation.
         if(arsenalVisible) {
-            CardCollectionScreen(ledger,onBack={cardsOpen=false;game.menuSound()},onTap=game::menuSound)
+            CardCollectionScreen(ledger,onBack={cardsOpen=false;game.menuSound()},onTap=game::menuSound,onTankResearch={frame,id->ledgerStore.buyTankResearch(frame,id)})
         }
 
         AnimatedVisibility(visible = garageOpen && mode == Mode.HOME, enter = fadeIn(Springs.ui()), exit = fadeOut(Springs.ui())) {
@@ -474,6 +474,7 @@ fun TesselApp(
                 sandbox=sandbox,
                 liveShop=shop.takeIf{mode==Mode.SHOP&&it?.devPreview==true},
                 onWallet=game::devWallet,
+                onCredits={gold,gems->if(settings.devUnlocked&&mode==Mode.HOME)ledgerStore.grantTestCurrency(gold,gems)},
                 backLabel=if(settingsOpen)"Settings" else if(mode==Mode.SHOP)"Shop" else "Profile",
                 onSound=game::devSound,onHaptic=game::devHaptic,
                 onResult={ difficulty,scenario,won->
@@ -508,7 +509,7 @@ fun TesselApp(
             val currentShop=shop.takeIf { mode==Mode.SHOP }
             val run=runStats.takeIf { mode==Mode.PAUSED }
             val account=mode==Mode.HOME
-            if(account)dev.david.tessel.ui.screens.UnifiedPassiveTreeScreen(ledger,{id->ledgerStore.buyResearch(id)},{id->ledgerStore.buyExpansion(id)},{treeOpen=false;game.menuSound()})
+            if(account)dev.david.tessel.ui.screens.GeneralPassiveTreeScreen(ledger,{id->ledgerStore.buyResearch(id)},{track->ledgerStore.buyLayer(track)},{track->ledgerStore.buyRepeat(track)},{treeOpen=false;game.menuSound()})
             else dev.david.tessel.ui.screens.SkillTreeScreen(
                 clearedStage=if(account)ledger.researchStage else currentShop?.stage ?: ((run?.stage ?: 1)-1).coerceAtLeast(0),
                 mask=if(account)ledger.researchSkills else currentShop?.skillNodes ?: run?.skillNodes ?: 0L,

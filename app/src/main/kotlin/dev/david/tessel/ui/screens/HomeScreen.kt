@@ -60,7 +60,7 @@ fun HomeScreen(
                 DepotNav("Daily Rewards",DepotGlyph.GIFT,onDaily,Modifier.weight(1f).fillMaxWidth(),dailyReady)
                 DepotNav("Passive Tree",DepotGlyph.TREE,onTree,Modifier.weight(1f).fillMaxWidth())
                 DepotNav("Tank Garage",DepotGlyph.TANK,onGarage,Modifier.weight(1f).fillMaxWidth())
-                DepotNav("Arsenal",DepotGlyph.ARSENAL,onCards,Modifier.weight(1f).fillMaxWidth())
+                DepotNav("Logbook",DepotGlyph.ARSENAL,onCards,Modifier.weight(1f).fillMaxWidth())
                 DepotNav("Statistics",DepotGlyph.STATS,onStats,Modifier.weight(1f).fillMaxWidth())
                 DepotNav("Shop",DepotGlyph.SHOP,onShop,Modifier.weight(1f).fillMaxWidth())
             }

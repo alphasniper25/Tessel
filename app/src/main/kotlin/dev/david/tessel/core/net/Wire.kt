@@ -175,7 +175,7 @@ object Wire {
         val look=dev.david.tessel.core.content.TankLook.fromCode(buf.short.toInt() and 0xFFFF)
         val research=dev.david.tessel.core.content.ResearchProgress.connectedMask(buf.long)
         val expansion=dev.david.tessel.core.content.ExpansionProfile.read(buf)
-        require(research!=0L||expansion.isEmpty())
+        require(research!=0L||!expansion.requiresCore())
         return LobbyChoice(c,mask,ready==1,look,research,expansion)
     }
     fun lobbySync(): ByteArray { val b = buffer(4); begin(b, LOBBY_SYNC); return finish(b) }

@@ -42,6 +42,7 @@ import dev.david.tessel.core.content.SkillGraph
 import dev.david.tessel.core.content.SkillTree
 import dev.david.tessel.core.content.CardCode
 import dev.david.tessel.core.content.CardRarity
+import dev.david.tessel.core.content.CardMission
 import dev.david.tessel.core.dev.DevScenario
 import dev.david.tessel.core.dev.DevReward
 import dev.david.tessel.core.content.Difficulty
@@ -98,6 +99,7 @@ fun DevScreen(
     onHaptic:(Int)->Unit,
     liveShop:ShopView?=null,
     onWallet:(Int,Int)->Unit={_,_->},
+    onCredits:(Int,Int)->Unit={_,_->},
     backLabel:String="Settings",
     sandbox:Boolean=false,
     onBack: () -> Unit,
@@ -115,6 +117,7 @@ fun DevScreen(
     var stock by remember { mutableStateOf(listOf(-1,-1,-1)) }
     var reward by remember { mutableStateOf(DevReward.AUTO) }
     var allMissions by remember { mutableStateOf(true) }
+    androidx.compose.runtime.LaunchedEffect(frame){stock=stock.map{raw->if(CardCode.item(raw)>=0&&!Upgrades.offered(CardCode.item(raw),frame))-1 else raw}}
     fun scenario()=DevScenario(frame,skillMask,health.toIntOrNull()?:-1,stock,reward,allMissions,character)
 
     Column(
@@ -159,6 +162,24 @@ fun DevScreen(
                                 RelayTransport.probe(settings.relayAddress,settings.allowInsecureRelay,settings.relayCertificatePin){_,message->android.os.Handler(android.os.Looper.getMainLooper()).post{probe=message}}
                             },Modifier.fillMaxWidth(),enabled=endpoint!=null&&(settings.relayCertificatePin.isBlank()||RelayCertificate.normalize(settings.relayCertificatePin)!=null))
                             Text(probe,Type.footnote,c.ink2)
+                        }
+                    }
+                }
+                if(!inRun){
+                    Group("Test wallet credits",footer="Debug account only. Adds local test Gold and Gems; does not award campaign score or change server data."){
+                        var gold by rememberSaveable{mutableStateOf("1000")}
+                        var gems by rememberSaveable{mutableStateOf("20")}
+                        var message by remember{mutableStateOf("")}
+                        Column(Modifier.padding(Space.x3),verticalArrangement=Arrangement.spacedBy(6.dp)){
+                            Text("Gold to add",Type.subhead,c.coin)
+                            NumberEntry(gold,{gold=it},Modifier.fillMaxWidth())
+                            Text("Gems to add",Type.subhead,c.accent)
+                            NumberEntry(gems,{gems=it},Modifier.fillMaxWidth())
+                            PrimaryButton("Grant test credits",{
+                                val g=(gold.toIntOrNull()?:0).coerceIn(0,1000000);val m=(gems.toIntOrNull()?:0).coerceIn(0,100000)
+                                onCredits(g,m);message="Added $g Gold and $m Gems"
+                            },Modifier.fillMaxWidth(),enabled=(gold.toIntOrNull()?:0)>0||(gems.toIntOrNull()?:0)>0)
+                            if(message.isNotEmpty())Text(message,Type.footnote,c.accent)
                         }
                     }
                 }
@@ -273,24 +294,29 @@ fun DevScreen(
                     }
                     ToggleRow("All mission cards unlocked",allMissions,{allMissions=it})
                     Column(Modifier.padding(Space.x3),verticalArrangement=Arrangement.spacedBy(6.dp)){
-                        Text("Shop reward",Type.headline,c.ink)
+                        Text("Shop reward / evolution",Type.headline,c.ink)
+                        Text("Normal uses the selected stage; None opens a plain shop. Evolution forces a valid evolution choice where available.",Type.footnote,c.ink2)
                         Segmented(DevReward.entries.map{it.label},reward.ordinal,{reward=DevReward.entries[it]})
+                        val evolutionNames=TankEvolution.options(frame,dev.startStage).map{it.label}
+                        if(reward==DevReward.EVOLUTION)Text(if(evolutionNames.isEmpty())"This frame has no further evolution. Select another starting frame." else "Preview choices: "+evolutionNames.joinToString(" · "),Type.footnote,c.accent)
                         for(slot in 0..2){
                             val raw=stock[slot];val id=CardCode.item(raw)
-                            var rarity by remember(slot){mutableStateOf(CardRarity.COMMON)}
-                            Text("Offer ${slot+1}: "+if(id<0)"Random" else Upgrades.cardName(id,frame)+" · "+CardCode.tier(raw).label,Type.subhead,c.ink)
+                            var defaultRarity by remember(slot,frame){mutableStateOf(CardRarity.COMMON)}
+                            val rarity=if(id>=0)CardCode.tier(raw) else defaultRarity
+                            if(id>=0&&!Upgrades.availableAt(id,dev.startStage))Text("This card requires stage "+Upgrades.firstStage(id)+". Increase Start Stage to buy it.",Type.footnote,c.danger)
+                            Text("Offer ${slot+1}: "+if(id<0)"Random" else Upgrades.cardName(id,frame)+" · "+CardCode.tier(raw).label,Type.subhead,if(id<0)c.ink2 else c.accent)
                             Segmented(CardRarity.entries.map{it.label},rarity.ordinal,{i->
-                                rarity=CardRarity.entries[i]
-                                if(id>=0)stock=stock.toMutableList().also{it[slot]=CardCode.pack(id,rarity)}
+                                defaultRarity=CardRarity.entries[i]
+                                if(id>=0)stock=stock.toMutableList().also{it[slot]=CardCode.pack(id,CardMission.forUpgrade(id)?.rarity?:defaultRarity)}
                             })
                             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(4.dp)){
-                                SecondaryButton("Random",{stock=stock.toMutableList().also{it[slot]=-1}})
+                                SecondaryButton("Random",{stock=stock.toMutableList().also{it[slot]=-1}},tint=if(id<0)c.accent else c.ink)
                                 for(u in (0 until Upgrades.count).filter{Upgrades.offered(it,frame)})SecondaryButton(Upgrades.cardName(u,frame),{
                                     stock=stock.toMutableList().also{a->
                                         for(i in a.indices)if(CardCode.item(a[i])==u)a[i]=-1
-                                        a[slot]=CardCode.pack(u,rarity)
+                                        a[slot]=CardCode.pack(u,CardMission.forUpgrade(u)?.rarity?:rarity)
                                     }
-                                })
+                                },tint=if(id==u)c.accent else c.ink)
                             }
                         }
                     }

@@ -8,7 +8,7 @@ class DepotEconomyTest{
     private fun run(left:Boolean=false)=RunEntry(1L,Difficulty.IMPOSSIBLE,50,1500,100,100,1000,10,1,-1,left,1000,100,0,0,0,5,!left)
     @Test fun legacyWalletAndOwnedPartsMigrateOnlyOnce(){
         val l=Ledger();l.record(run())
-        val old=l.write().let{it.copyOf(it.size-17).also{b->b[2]=3}}
+        val old=l.write().let{it.copyOf(it.size-17-Ledger.V5_TAIL).also{b->b[2]=3}}
         val restored=Ledger.read(old)!!
         val mask=GarageCatalog.defaultMask or (1 shl 1)
         val expected=restored.gold+GarageCatalog.balance(restored.totals,mask)

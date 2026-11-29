@@ -52,7 +52,7 @@ import dev.david.tessel.ui.theme.Space
 import dev.david.tessel.ui.theme.Theme
 import dev.david.tessel.ui.theme.Type
 
-private val tabs = listOf("Overview", "Runs", "Logbook", "Achievements")
+private val tabs = listOf("Overview", "Runs", "Achievements")
 
 /**
  * Everything the phone remembers about past runs: totals and bests, the
@@ -84,7 +84,6 @@ fun StatsScreen(ledger: Ledger, now: Long, onErase: () -> Unit, onBack: () -> Un
                 when (tab) {
                     0 -> overview(ledger, onErase)
                     1 -> runs(ledger, now)
-                    2 -> logbook(ledger)
                     else -> achievements(ledger)
                 }
                 item { Spacer(Modifier.height(Space.x6)) }

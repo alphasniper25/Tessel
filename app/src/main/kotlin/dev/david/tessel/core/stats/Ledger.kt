@@ -8,6 +8,10 @@ import dev.david.tessel.core.content.Difficulty
 import dev.david.tessel.core.content.PassiveExpansion
 import dev.david.tessel.core.content.ExpansionProfile
 import dev.david.tessel.core.content.Techniques
+import dev.david.tessel.core.content.TankEvolution
+import dev.david.tessel.core.content.Upgrades
+import dev.david.tessel.core.content.GeneralProgress
+import dev.david.tessel.core.content.GeneralTrack
 import java.nio.BufferUnderflowException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -93,6 +97,16 @@ class Tally {
     val firstStage = IntArray(Bestiary.size)
     val defeated = IntArray(Bestiary.size)
     val killedYou = IntArray(Bestiary.size)
+    var tankMask=0L;private set
+    var cardMask=0L;private set
+    var perkMask=0;private set
+    fun discover(frame:TankEvolution,levels:IntArray?=null,perks:Int=0){
+        val a=tankMask;val b=cardMask;val c=perkMask
+        tankMask=tankMask or (1L shl frame.ordinal)
+        levels?.forEachIndexed{i,n->if(n>0&&i<Upgrades.count&&i<64)cardMask=cardMask or (1L shl i)}
+        perkMask=perkMask or (perks and ((1 shl dev.david.tessel.core.content.Perks.count)-1))
+        if(a!=tankMask||b!=cardMask||c!=perkMask)dirty=true
+    }
     private var dirty = false
 
     fun see(type: Int, stage: Int) {
@@ -123,6 +137,7 @@ class Tally {
         firstStage.fill(0)
         defeated.fill(0)
         killedYou.fill(0)
+        tankMask=0;cardMask=0;perkMask=0
         dirty = false
     }
 }
@@ -146,7 +161,46 @@ class Ledger {
     var researchStage=0; private set
     var gems=0; private set
     var expansions:Set<String> = emptySet(); private set
-    val expansionProfile get()=ExpansionProfile.fromOwned(expansions)
+    var discoveredTanks=1L;private set
+    var discoveredCards=0L;private set
+    var discoveredPerks=0;private set
+    private val repeatRanks=IntArray(GeneralTrack.entries.size)
+    private val repeatGates=IntArray(GeneralTrack.entries.size)
+    fun rank(track:GeneralTrack)=repeatRanks[track.ordinal]
+    fun gates(track:GeneralTrack)=repeatGates[track.ordinal]
+    val expansionProfile get()=ExpansionProfile.fromOwned(expansions,repeatRanks.toList())
+    fun knowsTank(f:TankEvolution)=discoveredTanks and (1L shl f.ordinal)!=0L||PassiveExpansion.root(PassiveExpansion.frameId(f)) in expansions
+    fun knowsCard(id:Int)=id in 0 until Upgrades.count&&discoveredCards and (1L shl id)!=0L
+    fun knowsPerk(id:Int)=id in 0 until dev.david.tessel.core.content.Perks.count&&discoveredPerks and (1 shl id)!=0
+    fun canBuyLayer(t:GeneralTrack)=GeneralProgress.canGate(researchSkills,t,rank(t),gates(t),gems)
+    fun canBuyRepeat(t:GeneralTrack)=GeneralProgress.canRank(rank(t),gates(t),gold)
+    fun buyLayer(t:GeneralTrack):Boolean{
+        if(!canBuyLayer(t))return false
+        gems-=GeneralProgress.gemPrice(gates(t));repeatGates[t.ordinal]++;return true
+    }
+    fun buyRepeat(t:GeneralTrack):Boolean{
+        if(!canBuyRepeat(t))return false
+        researchCores-=GeneralProgress.goldPrice(rank(t));repeatRanks[t.ordinal]++;return true
+    }
+    fun tankResearchPrice(id:String):Int?=Techniques.purchase(id)?.price?.let{it*3}?:PassiveExpansion.node(id)?.price?.let{it*2}
+    fun canBuyTankResearch(frame:TankEvolution,id:String):Boolean{
+        if(!knowsTank(frame)||id in expansions||expansions.size>=PassiveExpansion.MAX_OWNED)return false
+        val node=PassiveExpansion.node(id);val tech=Techniques.purchase(id)
+        val sector=node?.sector?:tech?.sector?:return false
+        if(sector!=PassiveExpansion.familyId(frame)&&sector!=PassiveExpansion.frameId(frame))return false
+        val parent=if(node!=null)PassiveExpansion.parent(node) else tech?.parent
+        val connected=parent==null||parent==PassiveExpansion.root(0)||parent in expansions
+        return connected&&gems>=(tankResearchPrice(id)?:Int.MAX_VALUE)
+    }
+    fun buyTankResearch(frame:TankEvolution,id:String):Boolean{
+        if(!canBuyTankResearch(frame,id))return false
+        gems-=tankResearchPrice(id)!!;expansions=expansions+id;return true
+    }
+    /** Explicit local debug test entitlement; caller also checks developer mode. */
+    fun grantTestCurrency(gold:Int,gem:Int){
+        researchCores=(researchCores.toLong()+gold.coerceIn(0,1_000_000)).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+        gems=(gems.toLong()+gem.coerceIn(0,100_000)).coerceAtMost(PassiveExpansion.MAX_GEMS.toLong()).toInt()
+    }
 
     /** Merge legacy available garage credits into gold once. Ownership is now ledger-authoritative. */
     fun migrateGarage(oldMask:Int):Boolean {
@@ -249,6 +303,7 @@ class Ledger {
 
     /** Folds what a run met and beat into the logbook. */
     fun merge(t: Tally) {
+        discoveredTanks=discoveredTanks or t.tankMask;discoveredCards=discoveredCards or t.cardMask;discoveredPerks=discoveredPerks or t.perkMask
         for (type in 0 until Bestiary.size) {
             if (t.seen[type]) {
                 if (!seen[type] || t.firstStage[type] < firstStage[type]) firstStage[type] = t.firstStage[type]
@@ -264,6 +319,8 @@ class Ledger {
         c.runs.addAll(runs)
         c.researchCores=researchCores;c.researchSkills=researchSkills;c.researchStage=researchStage
         c.gems=gems;c.expansions=expansions.toSet()
+        c.discoveredTanks=discoveredTanks;c.discoveredCards=discoveredCards;c.discoveredPerks=discoveredPerks
+        repeatRanks.copyInto(c.repeatRanks);repeatGates.copyInto(c.repeatGates)
         c.cosmeticOwned=cosmeticOwned;c.garageMigrated=garageMigrated;c.lastDailyDay=lastDailyDay;c.dailyIndex=dailyIndex
         c.totals.also { t ->
             val o = totals
@@ -281,7 +338,7 @@ class Ledger {
     }
 
     fun write(): ByteArray {
-        val buf = ByteBuffer.allocate(288 + Bestiary.size * 16 + runs.size * RUN_BYTES + expansions.sumOf{1+it.length}).order(ByteOrder.LITTLE_ENDIAN)
+        val buf = ByteBuffer.allocate(352 + Bestiary.size * 16 + runs.size * RUN_BYTES + expansions.sumOf{1+it.length}).order(ByteOrder.LITTLE_ENDIAN)
         buf.put('T'.code.toByte())
         buf.put('L'.code.toByte())
         buf.put(FORMAT.toByte())
@@ -332,6 +389,8 @@ class Ledger {
         buf.putInt(gems);buf.putShort(expansions.size.toShort())
         for(id in expansions){val bytes=id.encodeToByteArray();buf.put(bytes.size.toByte());buf.put(bytes)}
         buf.putInt(cosmeticOwned);buf.put(if(garageMigrated)1.toByte() else 0.toByte());buf.putLong(lastDailyDay);buf.putInt(dailyIndex)
+        buf.putLong(discoveredTanks);buf.putLong(discoveredCards);buf.putInt(discoveredPerks)
+        for(i in repeatRanks.indices){buf.putInt(repeatRanks[i]);buf.putInt(repeatGates[i])}
         val out = ByteArray(buf.position())
         buf.flip()
         buf.get(out)
@@ -339,7 +398,8 @@ class Ledger {
     }
 
     companion object {
-        const val FORMAT = 4
+        const val FORMAT = 5
+        const val V5_TAIL = 20 + 4*8
         const val MAX_RUNS = 200
 
         /** Room for one entry in [write]. */
@@ -432,7 +492,7 @@ class Ledger {
                         val id=ByteArray(size).also{buf.get(it)}.decodeToString()
                         require(owned.add(id))
                     }
-                    require(buf.remaining()==(if(format>=4)17 else 0)&&PassiveExpansion.validOwnership(owned,l.researchSkills!=0L))
+                    require(buf.remaining()==(if(format>=4)17 else 0)+(if(format>=5)V5_TAIL else 0)&&PassiveExpansion.validOwnership(owned,l.researchSkills!=0L))
                     l.expansions=owned.toSet()
                 }else{
                     // One-time conservative migration credit for historical victories.
@@ -443,7 +503,18 @@ class Ledger {
                     val validMask=GarageCatalog.items.fold(0){m,item->m or (1 shl item.id)}
                     require(mask and validMask==mask && mask and GarageCatalog.defaultMask==GarageCatalog.defaultMask)
                     l.cosmeticOwned=mask;l.garageMigrated=flag==1;l.lastDailyDay=buf.long;l.dailyIndex=buf.int
-                    require(l.lastDailyDay>=-1L&&l.dailyIndex in DepotCatalog.daily.indices&&buf.remaining()==0)
+                    require(l.lastDailyDay>=-1L&&l.dailyIndex in DepotCatalog.daily.indices&&buf.remaining()==(if(format>=5)V5_TAIL else 0))
+                }
+                if(format>=5){
+                    val tanks=(1L shl TankEvolution.entries.size)-1
+                    val cards=(1L shl Upgrades.count)-1
+                    l.discoveredTanks=buf.long and tanks or 1L;l.discoveredCards=buf.long and cards;l.discoveredPerks=buf.int and ((1 shl dev.david.tessel.core.content.Perks.count)-1)
+                    for(i in l.repeatRanks.indices){
+                        val rank=buf.int;val gate=buf.int;require(GeneralProgress.valid(rank,gate))
+                        require(rank==0&&gate==0||dev.david.tessel.core.content.SkillGraph.owns(l.researchSkills,GeneralTrack.entries[i].coreId))
+                        l.repeatRanks[i]=rank;l.repeatGates[i]=gate
+                    }
+                    require(buf.remaining()==0)
                 }
                 l
             } catch (_: BufferUnderflowException) {

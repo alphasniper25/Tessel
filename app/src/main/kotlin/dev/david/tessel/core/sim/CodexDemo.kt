@@ -5,7 +5,7 @@ import kotlin.math.*
 
 /** An isolated, deterministic eight-second combat loop using the actual game rules.
  * No saves, ledger, network, account or live game World are accessed. */
-class CodexDemo(val frame:TankEvolution) {
+class CodexDemo(val frame:TankEvolution,private val enemyType:Int?=null) {
     companion object { const val LOOP_TICKS=8*TICK_HZ }
     val world=World(seed=721L)
     private val input=Array(MAX_PLAYERS){PlayerInput()}
@@ -24,13 +24,13 @@ class CodexDemo(val frame:TankEvolution) {
         world.devSpeed.fill(.45f)
         world.devHealth.fill(1f)
         input[0].clear()
-        for(i in 0..3) spawn(i)
+        if(enemyType==null){for(i in 0..3)spawn(i)}else spawn(2)
     }
     private fun spawn(i:Int) {
         val a=(i%5-2)*.40f
         val reach=if(frame.melee)100f else if(frame.drones)175f else 230f
         val px=world.players.x[0];val py=world.players.y[0]
-        val j=world.spawnEnemy(if(i%3==0)Bestiary.SLAB else Bestiary.PIP,
+        val j=world.spawnEnemy(enemyType?:if(i%3==0)Bestiary.SLAB else Bestiary.PIP,
             (px+cos(a)*reach).coerceIn(50f,ARENA_W-50f),(py+sin(a)*reach).coerceIn(50f,ARENA_H-50f))
         if(j>=0){world.enemies.hp[j]*=1.5f;world.enemies.maxHp[j]=world.enemies.hp[j]}
     }
@@ -40,7 +40,7 @@ class CodexDemo(val frame:TankEvolution) {
         world.events.clear()
         repeat(ticks.coerceIn(1,8)) {
             if(world.tick>=LOOP_TICKS){reset();loops++;resetLoop=true}
-            if(world.tick%45==0 && world.enemies.count<4)spawn(world.tick/45)
+            if(world.tick%45==0 && world.enemies.count<(if(enemyType==null)4 else 1))spawn(world.tick/45)
             val p=world.players;val e=world.enemies
             val px=p.x[0];val py=p.y[0]
             var nearest=-1;var best=Float.MAX_VALUE
@@ -49,7 +49,7 @@ class CodexDemo(val frame:TankEvolution) {
             if(nearest>=0){
                 val dx=e.x[nearest]-px;val dy=e.y[nearest]-py
                 val d=sqrt(dx*dx+dy*dy).coerceAtLeast(.01f)
-                out.aimX=dx/d;out.aimY=dy/d;out.fire=!frame.melee
+                out.aimX=dx/d;out.aimY=dy/d;out.fire=enemyType==null&&!frame.melee
                 if(frame.melee){out.moveX=out.aimX;out.moveY=out.aimY}
                 else {
                     val drift=sin(world.tick*.022f)*.33f

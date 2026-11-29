@@ -33,9 +33,9 @@ import kotlinx.coroutines.delay
 /** Only the currently opened tank runs a simulation, at 30 rendered frames per second.
  * The native game renderer draws into a reusable bitmap; there are no video assets. */
 @Composable
-fun CodexCombatPreview(frame:TankEvolution,modifier:Modifier=Modifier) {
+fun CodexCombatPreview(frame:TankEvolution,modifier:Modifier=Modifier,enemyType:Int?=null) {
     val c=Theme.colors
-    val sim=remember(frame){CodexDemo(frame)}
+    val sim=remember(frame,enemyType){CodexDemo(frame,enemyType)}
     val renderer=remember(c.dark){Renderer(1f,if(c.dark)Palette.Dark else Palette.Light)}
     val viewport=remember { Viewport() }
     val shards=remember(frame){Shards(96)}
@@ -75,6 +75,6 @@ fun CodexCombatPreview(frame:TankEvolution,modifier:Modifier=Modifier) {
                 drawImage(img,dstSize=IntSize(size.width.toInt().coerceAtLeast(1),size.height.toInt().coerceAtLeast(1)))
             }
         }
-        Text("Combat preview · 8 s loop",Type.caption,c.ink2,Modifier.padding(top=5.dp))
+        Text(if(enemyType==null)"Combat preview · 8 s loop" else "Enemy attack preview · 8 s loop",Type.caption,c.ink2,Modifier.padding(top=5.dp))
     }
 }

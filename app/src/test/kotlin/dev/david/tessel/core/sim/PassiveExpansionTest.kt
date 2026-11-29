@@ -75,7 +75,7 @@ class PassiveExpansionTest{
     @Test fun priorLedgerVersionGetsOneTimeVictoryCreditAndRetainsCoreSkills(){
         val l=richLedger(20)
         val v4=l.write()
-        val v3=v4.copyOf(v4.size-17).also{it[2]=3}
+        val v3=v4.copyOf(v4.size-17-Ledger.V5_TAIL).also{it[2]=3}
         val v2=v3.copyOf(v3.size-6).also{it[2]=2}
         val migrated=Ledger.read(v2)!!
         assertEquals(20,migrated.gems);assertEquals(l.researchSkills,migrated.researchSkills)
@@ -111,7 +111,7 @@ class PassiveExpansionTest{
         assertEquals(7 to choice,Wire.readLobbyChoice(Wire.lobbyChoice(7,choice)))
         val status=LobbyStatus(9,0,listOf(choice,LobbyChoice()))
         assertEquals(status,Wire.readLobbyStatus(Wire.lobbyStatus(status)))
-        val bad=Wire.lobbyChoice(7,choice).also{it[24]=127}
+        val bad=Wire.lobbyChoice(7,choice).also{it[24+ExpansionEffect.SIGNATURE.ordinal]=127}
         assertNull(Wire.readLobbyChoice(bad))
         val buf=ByteBuffer.allocate(ExpansionProfile.BYTES)
         profile.write(buf);buf.flip();assertEquals(profile,ExpansionProfile.read(buf))

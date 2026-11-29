@@ -93,6 +93,7 @@ class PlayerState {
     val techniqueCooldown=IntArray(MAX_PLAYERS)
     val techniquePreview=BooleanArray(MAX_PLAYERS)
     fun techniqueRank(p:Int)=if(techniquePreview[p])Techniques.MAX_RANK else expansionProfiles[p].techniqueRank(evolution[p])
+    fun counterShots(p:Int)=!evolution[p].drones&&!evolution[p].melee&&techniqueRank(p)>=Techniques.MAX_RANK
     fun droneModes(p:Int)=if(techniquePreview[p])Techniques.ALL_MODES else expansionProfiles[p].droneModes()
     fun droneMode(p:Int,requested:Int)=Techniques.allowedMode(droneModes(p),requested)
     fun expansionFactor(p:Int,effect:ExpansionEffect)=expansionProfiles[p].factor(evolution[p],effect)
@@ -291,6 +292,8 @@ class BulletPool(private val capacity: Int) {
     val vy = FloatArray(capacity)
     val life = IntArray(capacity)
     val damage = FloatArray(capacity)
+    /** Host-authoritative single-use interception power, never affects enemy-hit reports. */
+    val counterPower = FloatArray(capacity)
     val radius = FloatArray(capacity)
     val owner = IntArray(capacity)
 
@@ -322,6 +325,7 @@ class BulletPool(private val capacity: Int) {
         this.vy[i] = vy
         this.life[i] = life
         this.damage[i] = damage
+        counterPower[i]=0f
         this.radius[i] = radius
         this.pierce[i] = pierce
         lastHit[i] = -1
@@ -357,6 +361,7 @@ class BulletPool(private val capacity: Int) {
         vy[i] = vy[last]
         life[i] = life[last]
         damage[i] = damage[last]
+        counterPower[i]=counterPower[last]
         radius[i] = radius[last]
         pierce[i] = pierce[last]
         lastHit[i] = lastHit[last]

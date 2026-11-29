@@ -67,6 +67,9 @@ class PlayDialogTest {
         saves = SoloSaves(dir)
         game.saves = saves
         val ledger = LedgerStore(File(dir, "ledger.dat"))
+        val discoveries=dev.david.tessel.core.stats.Tally()
+        discoveries.discover(dev.david.tessel.core.content.TankEvolution.BASIC,IntArray(dev.david.tessel.core.content.Upgrades.count).also{it[dev.david.tessel.core.content.Upgrades.DAMAGE]=1})
+        ledger.merge(discoveries)
         game.ledger = ledger
         val lobby = CoopLobby(compose.activity, game)
         val store = SettingsStore(compose.activity)
@@ -158,13 +161,13 @@ class PlayDialogTest {
         compose.onNodeWithText("Passive Tree").performClick()
         compose.waitForIdle()
         compose.onNodeWithTag("unified-passive-map").assertIsDisplayed()
-        compose.onNodeWithText("0 / 60 core · 0 gem nodes").assertIsDisplayed()
+        compose.onNodeWithText("0 / 60 core · 0 repeat ranks").assertIsDisplayed()
         compose.onNodeWithText("Quick Refresh").assertDoesNotExist()
         compose.onNodeWithText("+").performClick()
         compose.onNodeWithText("CORE NETWORK · 133%").assertIsDisplayed()
         compose.onNodeWithText("›").performClick()
-        compose.onNodeWithText("Core expansion gateway").assertIsDisplayed()
-        compose.onNodeWithText("Reach any outer Gold node first.").assertIsDisplayed()
+        compose.onNodeWithText("Damage · Layer 1").assertIsDisplayed()
+        compose.onNodeWithText("Reach the matching outer Gold node first.").assertIsDisplayed()
         compose.onNodeWithText("Core").performClick()
         compose.onNodeWithText("CORE NETWORK · 100%").assertIsDisplayed()
         fun tapCore(id:Int){
@@ -191,7 +194,7 @@ class PlayDialogTest {
     @Test
     fun codexCardCanOpenDetailsAndReturnToList() {
         compose.mainClock.advanceTimeBy(1000)
-        compose.onNodeWithText("Arsenal").performClick()
+        compose.onNodeWithText("Logbook").performClick()
         compose.mainClock.advanceTimeBy(1000)
         compose.runOnIdle{assertEquals(true,orientationRequests.last())}
         compose.onNodeWithText("Cards").performClick()
@@ -199,7 +202,7 @@ class PlayDialogTest {
         compose.onNodeWithText("Damage").performClick()
         compose.waitForIdle()
         compose.onNodeWithText("Run rank limit").assertIsDisplayed()
-        compose.onNodeWithText("Arsenal").performClick()
+        compose.onNodeWithText("Logbook").performClick()
         compose.waitForIdle()
         compose.onNodeWithText("Cards").assertIsDisplayed()
         compose.runOnIdle{assertEquals(true,orientationRequests.last())}

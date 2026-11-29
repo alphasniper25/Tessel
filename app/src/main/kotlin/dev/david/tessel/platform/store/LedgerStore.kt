@@ -60,6 +60,11 @@ class LedgerStore(private val file: File) {
         publish();true
     }
 
+    fun buyLayer(track:dev.david.tessel.core.content.GeneralTrack)=synchronized(lock){if(!ledger.buyLayer(track))false else{publish();true}}
+    fun buyRepeat(track:dev.david.tessel.core.content.GeneralTrack)=synchronized(lock){if(!ledger.buyRepeat(track))false else{publish();true}}
+    fun buyTankResearch(frame:dev.david.tessel.core.content.TankEvolution,id:String)=synchronized(lock){if(!ledger.buyTankResearch(frame,id))false else{publish();true}}
+    fun grantTestCurrency(gold:Int,gems:Int)=synchronized(lock){if(dev.david.tessel.BuildConfig.DEBUG){ledger.grantTestCurrency(gold,gems);publish()}}
+
     /** Counts a finished duel. */
     fun recordDuel(won: Boolean) = synchronized(lock) {
         ledger.recordDuel(won)
