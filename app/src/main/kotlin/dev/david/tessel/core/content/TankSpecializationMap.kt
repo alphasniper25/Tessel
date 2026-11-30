@@ -125,6 +125,33 @@ internal class TankSpecializationMap(
             OrganicResearchGraph.neighbors(4,slots){a,b->if(used.add(setOf(a,b)))edges+=TankSpecializationEdge(a,b,true)}
             return TankSpecializationMap(points,edges)
         }
+        /** One coordinate system for all roots, local upgrades and shared junctions. */
+        fun network(ledger:dev.david.tessel.core.stats.Ledger):TankSpecializationMap {
+            val core=TankSpecializationPoint(TankEvolution.BASIC,OrganicResearch.CORE,0f,0f,root=true)
+            val nodes=arrayListOf(core)
+            val edges=ArrayList<TankSpecializationEdge>()
+            val regions=LinkedHashMap<TankEvolution,TankSpecializationPoint>()
+            val bridges=OrganicResearch.bridges.filter { ledger.ownsTank(it.a)&&ledger.ownsTank(it.b) }
+            for (f in TankEvolution.entries.filter(ledger::revealsTank)) {
+                val anchor=root(f).let{it.copy(x=it.x*18f,y=it.y*18f)}
+                regions[f]=anchor
+                nodes+=anchor
+                val local=research(f,ledger.expansions)
+                local.points.filterNot{it.root}.mapTo(nodes){it.copy(x=it.x+anchor.x,y=it.y+anchor.y)}
+                edges+=local.edges
+            }
+            for ((f,anchor) in regions) {
+                val parent=OrganicResearch.parent(f)
+                val upstream=if(parent==null)core else regions[parent]?:continue
+                val b=bridges.firstOrNull{it.a==parent&&it.b==f}
+                if(b==null)edges+=TankSpecializationEdge(upstream.key,anchor.key)
+                else {
+                    val joint=TankSpecializationPoint(f,b.id,(upstream.x+anchor.x)*.5f,(upstream.y+anchor.y)*.5f)
+                    nodes+=joint;edges+=TankSpecializationEdge(upstream.key,joint.key);edges+=TankSpecializationEdge(joint.key,anchor.key)
+                }
+            }
+            return TankSpecializationMap(nodes,edges,true)
+        }
         /** Compatibility access to old generated purchases and shared drone
          * command licenses. The normal research map never groups types by family.
          * A bounded one-generation branch keeps deep historical saves navigable. */

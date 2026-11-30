@@ -304,7 +304,7 @@ class Ledger {
         val sector=node?.sector?:tech?.sector?:return false
         if(sector!=PassiveExpansion.familyId(frame)&&sector!=PassiveExpansion.frameId(frame))return false
         val parent=if(node!=null)PassiveExpansion.parent(node) else tech?.parent
-        if(node != null && TankMastery.purchase(id) == null) return false
+        if(node != null && TankMastery.purchase(id) == null && (node.path.isEmpty() || node.depth > 2)) return false
         val connected=parent==null||parent==PassiveExpansion.root(0)||parent in expansions
         return connected&&gems>=(tankResearchPrice(id)?:Int.MAX_VALUE)
     }
@@ -351,8 +351,9 @@ class Ledger {
     /** Erasing run history must not silently erase previously purchased cosmetics or reopen a daily claim. */
     fun clearedHistory()=Ledger().also{it.cosmeticOwned=cosmeticOwned;it.garageMigrated=garageMigrated;it.lastDailyDay=lastDailyDay;it.dailyIndex=dailyIndex}
     fun canBuyExpansion(id:String):Boolean{
-        // Historical numeric branches are readable; new expansion is bounded and purchased on the organic maps.
-        if (PassiveExpansion.node(id) != null || Techniques.purchase(id) != null) return false
+        val old = PassiveExpansion.node(id)
+        if (old != null && (old.depth > 2 || old.sector >= PassiveExpansion.FRAME_BASE)) return false
+        if (Techniques.purchase(id) != null) return false
         if(id==PassiveExpansion.root(0)&&id !in expansions&&!dev.david.tessel.core.content.ResearchProgress.edgeReached(researchSkills))return false
         return if(Techniques.purchase(id)!=null)Techniques.canBuy(id,expansions,gems,researchSkills!=0L)
         else PassiveExpansion.canBuy(id,expansions,gems,researchSkills!=0L)

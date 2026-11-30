@@ -41,297 +41,180 @@ import java.util.Locale
 
 @Composable
 internal fun TankSpecializationScreen(ledger:Ledger,onUnlock:(TankEvolution)->Boolean,
-    onBuy:(TankEvolution,String)->Boolean,onBack:()->Unit){
-    AdaptiveMenu{TankSpecializationContent(ledger,onUnlock,onBuy,onBack)}
+    onBuy:(TankEvolution,String)->Boolean,onBack:()->Unit,onCore:()->Boolean={false},
+    onBridge:(String)->Boolean={false},onPrestige:((TankEvolution,Int)->Boolean)?=null) {
+    AdaptiveMenu { TankNetworkContent(ledger,onUnlock,onBuy,onBack,onCore,onBridge,onPrestige) }
 }
 
 @Composable
-private fun TankSpecializationContent(ledger:Ledger,onUnlock:(TankEvolution)->Boolean,
-    onBuy:(TankEvolution,String)->Boolean,onBack:()->Unit){
+private fun TankNetworkContent(ledger:Ledger,onUnlock:(TankEvolution)->Boolean,onBuy:(TankEvolution,String)->Boolean,
+    onBack:()->Unit,onCore:()->Boolean,onBridge:(String)->Boolean,onPrestige:((TankEvolution,Int)->Boolean)?) {
     val c=Theme.colors
     val gem=depotTint(DepotCurrency.GEMS)
-    val laneColors=listOf(Color(0xFFE7AD76),Color(0xFF72CFC1),Color(0xFFBEA4ED),Color(0xFF81C7F4))
-    val owned=ledger.expansions
-    var index by rememberSaveable{mutableIntStateOf(TankEvolution.BASIC.ordinal)}
-    var overview by rememberSaveable{mutableStateOf(true)}
-    var legacyAnchor by rememberSaveable{mutableStateOf<String?>(null)}
-    var selection by rememberSaveable{mutableStateOf<String?>(null)}
-    val frame=TankEvolution.fromId(index)
-    val map=remember(owned,index,overview,legacyAnchor){
-        if(overview)TankSpecializationMap.overview()
-        else legacyAnchor?.takeIf{it in owned&&TankSpecializationMap.belongs(frame,it)}?.let{TankSpecializationMap.legacy(frame,owned,it)}
-            ?:TankSpecializationMap.research(frame,owned)
-    }
-    val profile=remember(owned){ledger.expansionProfile}
+    val map=remember(ledger.expansions,ledger.tankCore,ledger.discoveredTanks){TankSpecializationMap.network(ledger)}
+    val bridgeById=remember{OrganicResearch.bridges.associateBy{it.id}}
+    val profile=remember(ledger){ledger.expansionProfile}
+    val art=remember{TankArt()}
+    val paint=remember{Paint(Paint.ANTI_ALIAS_FLAG).apply{textAlign=Paint.Align.CENTER;typeface=Typeface.DEFAULT_BOLD}}
+    var selected by rememberSaveable{mutableStateOf<String?>(null)}
+    var focus by rememberSaveable{mutableIntStateOf(-1)}
     var cx by rememberSaveable{mutableFloatStateOf(0f)}
     var cy by rememberSaveable{mutableFloatStateOf(0f)}
-    var zoom by rememberSaveable{mutableFloatStateOf(1f)}
-    var viewport by remember{mutableStateOf(IntSize.Zero)}
-    var requestFit by remember{mutableStateOf(true)}
-    val art=remember{TankArt()}
-    val bounds=remember{TankEvolution.entries.map{EvolutionPreviewGeometry.bounds(it)}}
-    val paint=remember{Paint(Paint.ANTI_ALIAS_FLAG).apply{textAlign=Paint.Align.CENTER;typeface=Typeface.DEFAULT_BOLD}}
-    fun base(w:Float,h:Float)=min(w/1750f,h/1100f).coerceAtLeast(.0001f)
-    fun scale(w:Float,h:Float)=base(w,h)*zoom
-    fun clamp(w:Float,h:Float){
-        if(w<=0f||h<=0f)return
-        val s=scale(w,h)
-        cx=cx.coerceIn(map.minX-w/s*.16f,map.maxX+w/s*.16f)
-        cy=cy.coerceIn(map.minY-h/s*.16f,map.maxY+h/s*.16f)
+    var zoom by rememberSaveable{mutableFloatStateOf(0f)}
+    var vp by remember{mutableStateOf(IntSize.Zero)}
+    var legacy by rememberSaveable{mutableStateOf<String?>(null)}
+    var prestige by rememberSaveable{mutableStateOf(false)}
+    val node=map.byKey[selected]
+    val frame=TankEvolution.entries.getOrNull(focus)
+    val roots=remember(map){map.points.filter{it.root&&it.id!=OrganicResearch.CORE}}
+    fun isCore(p:TankSpecializationPoint)=p.id==OrganicResearch.CORE
+    fun major(p:TankSpecializationPoint)=p.root||p.id in bridgeById
+    fun title(p:TankSpecializationPoint)=when{
+        isCore(p)->"Tank Research Core"
+        p.root->p.frame.label
+        else->bridgeById[p.id]?.title?:TankMastery.purchase(p.id)?.name?:Techniques.purchase(p.id)?.title?:"Research"
     }
-    fun changeZoom(f:Float){zoom=(zoom*f).coerceIn(.025f,8f);clamp(viewport.width.toFloat(),viewport.height.toFloat())}
-    fun fitAll(){
-        val w=viewport.width.toFloat();val h=viewport.height.toFloat()
-        if(w<=0f||h<=0f)return
-        cx=(map.minX+map.maxX)/2;cy=(map.minY+map.maxY)/2
-        zoom=(min(w/(map.maxX-map.minX),h/(map.maxY-map.minY))/base(w,h)*.98f).coerceIn(.025f,8f)
+    fun owned(p:TankSpecializationPoint)=when{
+        isCore(p)->ledger.tankCore
+        p.id in bridgeById->ledger.ownsBridge(bridgeById.getValue(p.id))
+        else->p.id in ledger.expansions
     }
-    // Fit only for explicit navigation, not after purchases or rerenders.
-    LaunchedEffect(viewport,requestFit,map.overview){
-        if(requestFit&&viewport.width>0&&viewport.height>0){fitAll();requestFit=false}
+    fun quote(p:TankSpecializationPoint)=when {
+        isCore(p)->dev.david.tessel.core.balance.GameBalance.Organic.coreGems
+        p.root->ledger.tankRootPrice(p.frame)
+        else->bridgeById[p.id]?.gems?:ledger.tankResearchPrice(p.id)?:0
     }
-    fun visibleType(f:TankEvolution)=!f.secret||ledger.knowsTank(f)
-    fun frameLabel(f:TankEvolution)=if(visibleType(f))f.label else "???"
-    fun title(p:TankSpecializationPoint)=if(p.root)frameLabel(p.frame)
-        else PassiveExpansion.node(p.id)?.name?:Techniques.purchase(p.id)?.title?:"Research"
-    fun openType(i:Int){
-        index=(i+TankEvolution.entries.size)%TankEvolution.entries.size
-        overview=false;legacyAnchor=null;requestFit=false
-        val f=TankEvolution.fromId(index)
-        selection=TankSpecializationMap.detailRoot(f).key
-        cx=if(TankSpecializationMap.rootId(f) in owned)330f else 0f
-        cy=0f;zoom=1f
+    fun available(p:TankSpecializationPoint)=when{
+        isCore(p)->!ledger.tankCore&&ledger.gems>=quote(p)
+        p.root->ledger.canUnlockTank(p.frame)
+        p.id in bridgeById->ledger.canBuyBridge(bridgeById.getValue(p.id))
+        else->ledger.canBuyTankResearch(p.frame,p.id)
     }
-    fun allTanks(){
-        overview=true;legacyAnchor=null;selection=null;requestFit=true
+    val names=remember(map){map.points.associate{it.key to title(it)}}
+    val states=remember(ledger,map){map.points.associate{it.key to (owned(it) to available(it))}}
+    fun unit(w:Float,h:Float)=min(w/1900f,h/1300f).coerceAtLeast(.0001f)
+    fun fit(){cx=(map.minX+map.maxX)/2;cy=(map.minY+map.maxY)/2
+        if(vp.width>0)zoom=(min(vp.width/(map.maxX-map.minX+500f),vp.height/(map.maxY-map.minY+500f))/unit(vp.width.toFloat(),vp.height.toFloat())*.83f).coerceIn(.001f,1.5f)
     }
+    LaunchedEffect(vp){if(zoom==0f&&vp.width>0)fit()}
     fun inspect(p:TankSpecializationPoint){
-        if(overview){openType(p.frame.ordinal);return}
-        selection=p.key
+        selected=p.key;legacy=null
+        if(p.root&&!isCore(p)){focus=p.frame.ordinal;cx=p.x;cy=p.y;zoom=.82f}
     }
-    fun openLegacy(id:String){
-        if(id !in owned||!TankSpecializationMap.belongs(frame,id))return
-        legacyAnchor=id;overview=false;selection=TankSpecializationPoint.key(frame,id)
-        cx=280f;cy=0f;zoom=1f;requestFit=false
-    }
-    fun parentBranch(){
-        val id=legacyAnchor
-        if(id==null){allTanks();return}
-        if(id==TankSpecializationMap.rootId(frame)||id==TankSpecializationMap.familyRoot(frame)){openType(index);return}
-        val parent=TankSpecializationMap.parent(id)?.takeIf{it in owned&&TankSpecializationMap.belongs(frame,it)}
-        if(parent!=null)openLegacy(parent) else openType(index)
+    fun navigate(delta:Int){
+        if(roots.isEmpty())return
+        val cur=roots.indexOfFirst{it.frame.ordinal==focus}
+        inspect(roots[Math.floorMod(cur+delta,roots.size)])
     }
     fun latest(){
-        val lane=selection?.let{map.byKey[it]?.lane}?:-1
-        val candidate=map.points.filter{!it.root&&it.id !in owned&&(lane<0||it.lane==lane)}
-            .maxByOrNull{it.x}?:map.points.maxByOrNull{it.x}?:return
-        selection=candidate.key;cx=candidate.x-200f;cy=candidate.y;zoom=1.2f
+        val p=map.points.firstOrNull{states[it.key]?.second==true&&(frame==null||it.frame==frame)}?:return
+        inspect(p);cx=p.x;cy=p.y;zoom=.85f
     }
-    val liveMap by rememberUpdatedState(map)
-    val liveInspect by rememberUpdatedState<(TankSpecializationPoint)->Unit>({inspect(it)})
-    val liveClamp by rememberUpdatedState<(Float,Float)->Unit>({w,h->clamp(w,h)})
-    val node=selection?.let{map.byKey[it]}
-    BackHandler{if(overview)onBack() else parentBranch()}
-    Column(Modifier.fillMaxSize().background(c.ground).padding(7.dp).testTag("tank-specialization-tree"),verticalArrangement=Arrangement.spacedBy(5.dp)){
-        Row(Modifier.fillMaxWidth().height(43.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
-            SmallButton("‹ Passives",onBack,Modifier.width(90.dp))
-            FitText(if(overview)"TANK TECH TREE" else if(legacyAnchor!=null)"LEGACY RESEARCH" else "TANK RESEARCH",20f,c.ink,Modifier.weight(1f),true)
-            FitText("${TankEvolution.entries.count{TankSpecializationMap.rootId(it) in owned}} / ${TankEvolution.entries.size} research unlocked",12f,c.ink2,Modifier.weight(1f))
-            DepotWallet(DepotCurrency.GEMS,ledger.gems,Modifier.width(95.dp))
+    fun resetView(){focus=-1;selected=null;legacy=null;fit()}
+    fun leave(){if(prestige)prestige=false else if(legacy!=null)legacy=null else if(selected!=null)resetView() else onBack()}
+    BackHandler{leave()}
+    Column(Modifier.fillMaxSize().background(c.ground).padding(7.dp).testTag("tank-specialization-tree"),verticalArrangement=Arrangement.spacedBy(4.dp)){
+        Row(Modifier.fillMaxWidth().height(40.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
+            SmallButton("‹ Passives",onBack,Modifier.width(85.dp))
+            FitText(frame?.label?.uppercase()?:"TANK RESEARCH",21f,c.ink,Modifier.weight(1f),true)
+            FitText("${TankEvolution.entries.count(ledger::ownsTank)} / ${TankEvolution.entries.size} types",13f,c.ink2,Modifier.width(100.dp))
+            DepotWallet(DepotCurrency.GEMS,ledger.gems,Modifier.width(90.dp))
         }
-        Row(Modifier.fillMaxWidth().height(38.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
-            SmallButton("−",{changeZoom(.75f)},Modifier.width(38.dp))
-            SmallButton("+",{changeZoom(1.33f)},Modifier.width(38.dp))
-            SmallButton("Fit all",{fitAll()},Modifier.width(60.dp))
-            SmallButton("All tanks",{allTanks()},Modifier.width(74.dp),active=overview)
-            SmallButton("‹ Tank",{openType(index-1)},Modifier.width(65.dp))
-            FitText((if(overview)"EVOLUTION OVERVIEW" else frameLabel(frame).uppercase())+" · "+(zoom*100).roundToInt()+"%",13f,c.accent,Modifier.weight(1f),true,maxLines=2)
-            SmallButton("Tank ›",{openType(index+1)},Modifier.width(65.dp))
-            if(!overview){
-                if(legacyAnchor!=null)SmallButton("Parent",{parentBranch()},Modifier.width(63.dp))
-                else SmallButton("Latest",{latest()},Modifier.width(63.dp),enabled=TankSpecializationMap.rootId(frame) in owned)
-            }
+        Row(Modifier.fillMaxWidth().height(36.dp),horizontalArrangement=Arrangement.spacedBy(3.dp),verticalAlignment=Alignment.CenterVertically){
+            SmallButton("−",{zoom=(zoom*.72f).coerceAtLeast(.001f)},Modifier.width(36.dp))
+            SmallButton("+",{zoom=(zoom*1.4f).coerceAtMost(5f)},Modifier.width(36.dp))
+            SmallButton("Fit all",{resetView()},Modifier.width(57.dp))
+            SmallButton("Core",{val p=map.points.first();inspect(p);focus=-1;cx=0f;cy=0f;zoom=.7f},Modifier.width(51.dp))
+            SmallButton("‹ Tank",{navigate(-1)},Modifier.width(61.dp),enabled=roots.isNotEmpty())
+            SmallButton("Tank ›",{navigate(1)},Modifier.width(61.dp),enabled=roots.isNotEmpty())
+            SmallButton("Next",{latest()},Modifier.width(52.dp))
+            Spacer(Modifier.weight(1f))
+            if(frame!=null&&ledger.ownsTank(frame)&&onPrestige!=null)SmallButton("Prestige",{prestige=true},Modifier.width(70.dp))
         }
-        Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+        Row(Modifier.weight(1f),horizontalArrangement=Arrangement.spacedBy(5.dp)){
+            val activeMap by rememberUpdatedState(map)
+            val onInspect by rememberUpdatedState<(TankSpecializationPoint)->Unit>({inspect(it)})
             Canvas(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(10.dp)).background(c.surface).clipToBounds()
-                .onSizeChanged{viewport=it}.testTag("tank-specialization-map")
-                .semantics{
-                    contentDescription=if(overview)"Tank evolution tree. Select an individual tank to open its own Gem research." else "Research for "+frameLabel(frame)+". Separate upgrade paths, drag and pinch."
-                    customActions=map.points.filter{it.root||it.id !in owned||it.key==selection}.take(180).map{p->
-                        CustomAccessibilityAction("Inspect "+title(p)){inspect(p);true}}
-                }
-                .pointerInput(Unit){detectTransformGestures{centroid,pan,factor,_->
-                    val w=size.width.toFloat();val h=size.height.toFloat();val old=scale(w,h)
-                    val x=cx+(centroid.x-w/2)/old;val y=cy+(centroid.y-h/2)/old
-                    zoom=(zoom*factor).coerceIn(.025f,8f);val s=scale(w,h)
-                    cx=x-(centroid.x-w/2+pan.x)/s;cy=y-(centroid.y-h/2+pan.y)/s
-                    liveClamp(w,h)
-                }}
-                .pointerInput(Unit){detectTapGestures{at->
-                    val w=size.width.toFloat();val h=size.height.toFloat();val s=scale(w,h)
-                    val x=cx+(at.x-w/2)/s;val y=cy+(at.y-h/2)/s
-                    val p=liveMap.points.filter{
-                        abs(it.x-x)<=(if(it.root)TankSpecializationMap.ROOT_W else TankSpecializationMap.NODE_W)*.5f+12f&&
-                        abs(it.y-y)<=(if(it.root)TankSpecializationMap.ROOT_H else TankSpecializationMap.NODE_H)*.5f+12f
-                    }.minByOrNull{hypot(it.x-x,it.y-y)}
-                    if(p!=null)liveInspect(p)else selection=null
+                .onSizeChanged{vp=it}.testTag("tank-specialization-map").semantics{
+                    contentDescription="Tank research network"
+                    customActions=map.points.filter{major(it)||it.frame==frame&&(states[it.key]?.second==true||selected==it.key)}.map{p->
+                        CustomAccessibilityAction("Inspect "+names[p.key]){inspect(p);true}}
+                }.pointerInput(Unit){detectTransformGestures{centroid,pan,factor,_->
+                    val base=unit(size.width.toFloat(),size.height.toFloat());val old=base*zoom.coerceAtLeast(.001f)
+                    val wx=cx+(centroid.x-size.width/2)/old;val wy=cy+(centroid.y-size.height/2)/old
+                    zoom=(zoom*factor).coerceIn(.001f,5f)
+                    cx=(wx-(centroid.x-size.width/2+pan.x)/(base*zoom)).coerceIn(activeMap.minX-1500,activeMap.maxX+1500)
+                    cy=(wy-(centroid.y-size.height/2+pan.y)/(base*zoom)).coerceIn(activeMap.minY-1500,activeMap.maxY+1500)
+                }}.pointerInput(Unit){detectTapGestures{at->
+                    val s=unit(size.width.toFloat(),size.height.toFloat())*zoom.coerceAtLeast(.001f)
+                    val x=cx+(at.x-size.width/2)/s;val y=cy+(at.y-size.height/2)/s
+                    val m=activeMap
+                    val p=if(zoom<.10f)m.points.asSequence().filter{major(it)}.minByOrNull{hypot(it.x-x,it.y-y)}?.takeIf{hypot(it.x-x,it.y-y)*s<=25.dp.toPx()}
+                        else m.index.nearest(x,y,min(175f,max(19.dp.toPx()/s,95f)))
+                    if(p!=null)onInspect(p) else selected=null
                 }}){
-                val w=size.width;val h=size.height;val sc=scale(w,h)
-                fun pos(p:TankSpecializationPoint)=Offset(w/2+(p.x-cx)*sc,h/2+(p.y-cy)*sc)
-                fun label(value:String,x:Float,y:Float,ideal:Float,maxWidth:Float,tint:Color,bold:Boolean=true){
-                    paint.style=Paint.Style.FILL;paint.color=tint.toArgb()
-                    paint.typeface=if(bold)Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-                    paint.textSize=ideal*sc
-                    val measured=paint.measureText(value)
-                    if(measured>maxWidth&&measured>0f)paint.textSize*=maxWidth/measured
-                    if(paint.textSize>=4f)drawContext.canvas.nativeCanvas.drawText(value,x,y,paint)
-                }
-                fun tint(p:TankSpecializationPoint)=if(p.root)gem else laneColors.getOrElse(p.lane){gem}
-                // The overview follows the actual evolution parent links, with
-                // orthogonal buses. These are navigation links, never purchase gates.
-                for(edge in map.edges){
-                    val a=map.byKey[edge.a]?:continue;val b=map.byKey[edge.b]?:continue
-                    val u=pos(a);val v=pos(b)
-                    val color=if(overview)c.ink2.copy(alpha=.45f) else tint(b).copy(alpha=if(b.id in owned).9f else .52f)
-                    val width=(if(b.id in owned)4f else 2.6f)*sc
-                    val lineWidth=max(.65.dp.toPx(),width)
-                    if(overview){
-                        val top=u.y+TankSpecializationMap.ROOT_H*.5f*sc
-                        val bottom=v.y-TankSpecializationMap.ROOT_H*.5f*sc
-                        val mid=(top+bottom)*.5f
-                        drawLine(color,Offset(u.x,top),Offset(u.x,mid),lineWidth)
-                        drawLine(color,Offset(u.x,mid),Offset(v.x,mid),lineWidth)
-                        drawLine(color,Offset(v.x,mid),Offset(v.x,bottom),lineWidth)
-                    }else{
-                        // Stop at the visible card edges, not at their centers.
-                        // Translucent owned cards must never show lines over art or labels.
-                        fun boundary(p:TankSpecializationPoint,center:Offset,toward:Offset):Offset{
-                            val dx=toward.x-center.x;val dy=toward.y-center.y
-                            val hw=(if(p.root)TankSpecializationMap.ROOT_W else TankSpecializationMap.NODE_W)*sc*.5f
-                            val hh=(if(p.root)TankSpecializationMap.ROOT_H else TankSpecializationMap.NODE_H)*sc*.5f
-                            val t=min(if(abs(dx)>1e-5f)hw/abs(dx) else Float.POSITIVE_INFINITY,
-                                if(abs(dy)>1e-5f)hh/abs(dy) else Float.POSITIVE_INFINITY).coerceIn(0f,1f)
-                            return Offset(center.x+dx*t,center.y+dy*t)
-                        }
-                        drawLine(color,boundary(a,u,v),boundary(b,v,u),lineWidth)
-                    }
+                val s=unit(size.width,size.height)*zoom.coerceAtLeast(.001f)
+                fun at(p:TankSpecializationPoint)=Offset(size.width/2+(p.x-cx)*s,size.height/2+(p.y-cy)*s)
+                fun radius(p:TankSpecializationPoint)=if(p.root)(110f*s).coerceIn(7.dp.toPx(),32.dp.toPx())
+                    else if(p.id in bridgeById)(58f*s).coerceIn(5.dp.toPx(),18.dp.toPx()) else (49f*s).coerceIn(1.6.dp.toPx(),17.dp.toPx())
+                val showLocal=zoom>=.10f
+                val colors=listOf(Color(0xFFF0AA74),Color(0xFF69CBB8),Color(0xFFB59AE6),Color(0xFF78ADF0))
+                for(e in map.edges){
+                    val a=map.byKey.getValue(e.a);val b=map.byKey.getValue(e.b)
+                    if(!showLocal&&(!major(a)||!major(b)))continue
+                    val u=at(a);val v=at(b)
+                    if(max(u.x,v.x)<0||min(u.x,v.x)>size.width||max(u.y,v.y)<0||min(u.y,v.y)>size.height)continue
+                    val d=v-u;val len=d.getDistance()
+                    if(len<=radius(a)+radius(b))continue
+                    val shared=a.id in bridgeById||b.id in bridgeById
+                    val tint=if(shared)gem else if(b.root)c.accent else colors.getOrElse(b.lane){c.ink2}
+                    drawLine(tint.copy(alpha=if(e.adjacency).22f else .74f),u+d*(radius(a)/len),v-d*(radius(b)/len),(if(e.adjacency).65f else 1.35f).dp.toPx())
                 }
                 for(p in map.points){
-                    val at=pos(p)
-                    val cw=(if(p.root)TankSpecializationMap.ROOT_W else TankSpecializationMap.NODE_W)*sc
-                    val ch=(if(p.root)TankSpecializationMap.ROOT_H else TankSpecializationMap.NODE_H)*sc
-                    if(at.x+cw/2<0||at.x-cw/2>w||at.y+ch/2<0||at.y-ch/2>h)continue
-                    val have=p.id in owned
-                    val known=visibleType(p.frame)
-                    val available=if(p.root)ledger.canUnlockTank(p.frame) else ledger.canBuyTankResearch(p.frame,p.id)
-                    val color=if(known)tint(p) else c.ink3
-                    val corner=CornerRadius(15f*sc)
-                    val top=Offset(at.x-cw/2,at.y-ch/2)
-                    drawRoundRect(if(have)color.copy(alpha=.16f) else c.ground,top,Size(cw,ch),corner)
-                    drawRoundRect(color.copy(alpha=if(have||available||p.key==selection).94f else .40f),top,Size(cw,ch),corner,
-                        style=Stroke(max(.7.dp.toPx(),(if(p.key==selection)5f else 2.5f)*sc)))
-                    if(p.root){
-                        if(known){
-                            val pose=bounds[p.frame.ordinal].fit(116f*sc,79f*sc)
-                            if(pose.radius>0f)art.draw(drawContext.canvas.nativeCanvas,at.x-58f*sc+pose.x,at.y-75f*sc+pose.y,pose.radius,
-                                pose.aimX,pose.aimY,CharacterDef.BALANCED,TankLook(),c.ink.toArgb(),c.accent.toArgb(),c.ground.toArgb(),evolution=p.frame)
-                        }else label("?",at.x,at.y-20f*sc,59f,cw*.85f,c.ink3)
-                        label(frameLabel(p.frame),at.x,at.y+34f*sc,40f,cw*.91f,c.ink)
-                        val state=if(!known)"SECRET" else if(have)"RESEARCH OPEN" else "${ledger.tankRootPrice(p.frame)} GEMS"
-                        label(state,at.x,at.y+62f*sc,25f,cw*.91f,color,false)
-                    }else{
-                        val mastery=TankMastery.purchase(p.id)
-                        val gate=mastery?.gate==true
-                        val name=title(p).substringBefore(" · ")
-                        val glyph=when(PassiveExpansion.node(p.id)?.effect){
-                            ExpansionEffect.POWER->SkillBonus.DAMAGE
-                            ExpansionEffect.TEMPO->SkillBonus.FIRE_RATE
-                            ExpansionEffect.MOBILITY->SkillBonus.SPEED
-                            ExpansionEffect.REPAIR->SkillBonus.HEAL_POWER
-                            else->SkillBonus.RANGE
-                        }
-                        val icon=Offset(at.x-cw*.35f,at.y)
-                        val r=19f*sc
-                        if(gate){
-                            val diamond=Path().apply{moveTo(icon.x,icon.y-r);lineTo(icon.x+r,icon.y);lineTo(icon.x,icon.y+r);lineTo(icon.x-r,icon.y);close()}
-                            drawPath(diamond,color.copy(alpha=if(have).8f else .25f))
-                            drawPath(diamond,color,style=Stroke(max(.7.dp.toPx(),2f*sc)))
-                        }else if(r>=3f)skillGlyph(glyph,icon,r,color)
-                        val tx=at.x+cw*.09f
-                        label(name,tx,at.y-9f*sc,28f,cw*.69f,c.ink)
-                        val rank=mastery?.let{if(it.gate)"L${it.number}" else "R${it.number}"}?:Techniques.rankOf(p.frame,p.id).takeIf{it>0}?.let{"R$it"}?:""
-                        label((if(rank.isEmpty())"" else "$rank · ")+(if(have)"OWNED" else "${ledger.tankResearchPrice(p.id)?:0} GEMS"),
-                            tx,at.y+25f*sc,25f,cw*.70f,color,false)
+                    if(!showLocal&&!major(p))continue
+                    val o=at(p);val r=radius(p)
+                    if(o.x < -r*3||o.x>size.width+r*3||o.y < -r*3||o.y>size.height+r*3)continue
+                    val (have,can)=states.getValue(p.key)
+                    val tint=if(isCore(p)||p.id in bridgeById)gem else if(p.root)c.accent else colors.getOrElse(p.lane){c.ink2}
+                    drawCircle(c.ground,r,o);drawCircle(tint.copy(alpha=if(have).4f else .09f),r,o)
+                    drawCircle(tint.copy(alpha=if(have||can).98f else .5f),r,o,style=Stroke(if(p.key==selected)3.dp.toPx() else 1.3.dp.toPx()))
+                    if(p.root&&!isCore(p))art.draw(drawContext.canvas.nativeCanvas,o.x,o.y,r*.62f,0f,-1f,CharacterDef.BALANCED,TankLook(),c.ink.toArgb(),tint.toArgb(),c.ground.toArgb(),evolution=p.frame)
+                    else if(isCore(p)||p.id in bridgeById) {
+                        val path=Path().apply{moveTo(o.x,o.y-r*.58f);lineTo(o.x+r*.58f,o.y);lineTo(o.x,o.y+r*.58f);lineTo(o.x-r*.58f,o.y);close()}
+                        drawPath(path,tint,style=Stroke(1.6.dp.toPx()))
+                    }else if(r>5.dp.toPx())skillGlyph(if(p.lane==0)SkillBonus.DAMAGE else if(p.lane==1)SkillBonus.FIRE_RATE else SkillBonus.RANGE,o,r*.52f,tint)
+                    if(p.root||p.key==selected||p.id in bridgeById&&zoom>.04f||showLocal&&s>.35f){
+                        val label=if(!major(p)&&p.key!=selected)names.getValue(p.key).substringAfter(" · ") else names.getValue(p.key)
+                        paint.textSize=(if(p.root)11f else 9f).dp.toPx()
+                        paint.style=Paint.Style.STROKE;paint.strokeWidth=3.dp.toPx();paint.color=c.surface.toArgb()
+                        drawContext.canvas.nativeCanvas.drawText(label,o.x,o.y+r+paint.textSize+2f,paint)
+                        paint.style=Paint.Style.FILL;paint.color=c.ink.toArgb();drawContext.canvas.nativeCanvas.drawText(label,o.x,o.y+r+paint.textSize+2f,paint)
                     }
                 }
             }
-            if(node!=null&&!overview){
-                val known=visibleType(node.frame);val have=node.id in owned
-                val available=if(node.root)ledger.canUnlockTank(node.frame) else ledger.canBuyTankResearch(node.frame,node.id)
-                val price=if(node.root)ledger.tankRootPrice(node.frame) else ledger.tankResearchPrice(node.id)?:0
-                Column(Modifier.weight(.39f).fillMaxHeight().depotPanel().padding(8.dp).testTag("tank-specialization-inspector"),verticalArrangement=Arrangement.spacedBy(5.dp)){
-                    Row(verticalAlignment=Alignment.CenterVertically){
-                        FitText(title(node),18f,c.ink,Modifier.weight(1f),true,maxLines=2)
-                        SmallButton("×",{selection=null},Modifier.width(36.dp))
+            if(node!=null){
+                val b=bridgeById[node.id];val have=owned(node);val cost=quote(node)
+                Column(Modifier.weight(.36f).fillMaxHeight().depotPanel().padding(8.dp).testTag("tank-specialization-inspector"),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                    Row(verticalAlignment=Alignment.CenterVertically){FitText(title(node),17f,c.ink,Modifier.weight(1f),true,maxLines=2);SmallButton("×",{selected=null;legacy=null},Modifier.width(36.dp))}
+                    val mastery=TankMastery.purchase(node.id)
+                    val text=when{
+                        isCore(node)->"Opens five individual tank research roots. Campaign starting tanks and evolution stay the same."
+                        b!=null->"${b.a.label} + ${b.b.label} · ${b.effect.title}. Both exact types gain ${b.counts} research count. Shared grants per effect cap at ${dev.david.tessel.core.balance.GameBalance.Organic.bridgeStackCap}."
+                        node.root->"Parent: ${OrganicResearch.parent(node.frame)?.label?:"Tank Research Core"}. Explore damage, efficiency, signature and ability research. Ability ${profile.techniqueRank(node.frame)} / ${Techniques.MAX_RANK}."
+                        mastery?.gate==true->"Opens eight ${mastery.label.lowercase()} ranks in this tank’s mastery cycle."
+                        mastery!=null->"${mastery.label} · exact tank only. Rank ${mastery.number} of ${TankMastery.MAX_RANK}. Veteran floor ${ledger.veteranRank(node.frame,mastery.effect)}."
+                        else->Techniques.of(node.frame).description(Techniques.rankOf(node.frame,node.id))
                     }
-                    if(known&&node.root)EvolutionTankPreview(CharacterDef.BALANCED,TankLook(),node.frame,Modifier.fillMaxWidth().weight(.58f))
-                    FitText(if(!known)"UNDISCOVERED" else if(have)"PERMANENTLY OWNED" else "$price Gems",15f,if(have)c.accent else gem,Modifier.fillMaxWidth(),true)
-                    val detail=when{
-                        !known->"Discover this secret tank during a real campaign first."
-                        node.root->if(have){
-                            val rank=profile.techniqueRank(node.frame)
-                            "Independent ${node.frame.label} research. Three mastery tracks, eight ranks per layer. Ability $rank / ${Techniques.MAX_RANK}. Upgrades apply to this type."
-                        }else "Unlock ${node.frame.label} research with Gems. Includes any missing legacy gateway. Does not unlock a starting tank or alter campaign evolution."
-                        else->{
-                            val n=PassiveExpansion.node(node.id)
-                            val tech=Techniques.purchase(node.id)
-                            val mastery=TankMastery.purchase(node.id)
-                            when{
-                                mastery?.gate==true->"Open the next eight Gem-funded ${mastery.label.lowercase()} ranks. Finish them before unlocking another layer. The gate itself grants no stat bonus."
-                                mastery!=null->{
-                                    val count=profile.count(mastery.sector,mastery.effect)
-                                    val before=PassiveExpansion.percent(count,mastery.sector,mastery.effect)
-                                    val after=PassiveExpansion.percent(count+if(have)0 else 1,mastery.sector,mastery.effect)
-                                    if(!have&&count>=PassiveExpansion.MAX_COUNT)"Effective stat cap reached. This rank is progression only."
-                                    else String.format(Locale.US,"%s: %.2f%% → %.2f%% · Rank %d / %d",mastery.label,before*100,after*100,mastery.number,TankMastery.MAX_RANK)
-                                }
-                                n!=null->{
-                                    val count=profile.count(n.sector,n.effect)
-                                    val before=PassiveExpansion.percent(count,n.sector,n.effect)
-                                    val after=PassiveExpansion.percent(count+if(have)0 else 1,n.sector,n.effect)
-                                    String.format(Locale.US,"%s: %.3f%% → %.3f%%",n.effect.title,before*100,after*100)
-                                }
-                                tech!=null&&node.id.contains(":tech")->Techniques.of(node.frame).description(Techniques.rankOf(node.frame,node.id))
-                                node.id==Techniques.modeId(1)->"Focus: attack in the aiming direction. If no target is in the cone, follow the command point."
-                                else->"Guard: one drone prioritizes intercepting incoming shots, while the rest attack nearby enemies."
-                            }
-                        }
-                    }
-                    FitText(detail,13f,c.ink2,Modifier.weight(1f).fillMaxWidth(),maxLines=6)
-                    if(known){
-                        val explore=legacyAnchor!=null&&have&&node.id!=legacyAnchor&&TankSpecializationMap.allChildren(node.frame,node.id).isNotEmpty()
-                        DepotAction(if(explore)"Explore branch" else if(have)"Owned" else if(node.root)"Unlock tank · $price" else "Unlock · $price",
-                            {if(explore)openLegacy(node.id) else if(node.root){
-                                if(onUnlock(node.frame)){cx=330f;cy=0f;zoom=1f}
-                            }else onBuy(node.frame,node.id)},
-                            Modifier.fillMaxWidth().height(38.dp),enabled=available||explore,primary=available||explore,currency=if(explore||have)null else DepotCurrency.GEMS)
-                        if(node.root&&have&&legacyAnchor==null){
-                            val familyRoot=TankSpecializationMap.familyRoot(frame)
-                            val oldFrame=owned.any{id->id.startsWith(node.id)&&id!=node.id&&id.substringAfter(':').all{it in '0'..'3'}}
-                            val oldFamily=familyRoot in owned&&(frame.drones||owned.any{id->id.startsWith(familyRoot)&&id!=familyRoot})
-                            if(oldFrame||oldFamily)Row(Modifier.fillMaxWidth().height(31.dp),horizontalArrangement=Arrangement.spacedBy(4.dp)){
-                                if(oldFrame)SmallButton("Legacy",{openLegacy(node.id)},Modifier.weight(1f))
-                                if(oldFamily)SmallButton(if(frame.drones)"Drone modes" else "Shared legacy",
-                                    {openLegacy(familyRoot)},Modifier.weight(1f))
-                            }
-                        }
-                    }
+                    FitText(text,13f,c.ink2,Modifier.weight(1f),maxLines=8)
+                    DepotAction(if(have)"Owned" else if(isCore(node))"Unlock core · $cost" else if(node.root)"Unlock tank · $cost" else "Unlock · $cost",{
+                        when{isCore(node)->onCore();b!=null->onBridge(b.id);node.root->onUnlock(node.frame);else->onBuy(node.frame,node.id)}
+                    },Modifier.fillMaxWidth().height(36.dp),enabled=available(node),primary=available(node),currency=if(have)null else DepotCurrency.GEMS)
+                    if(node.root&&!isCore(node)&&have)SmallButton("Legacy & licenses",{legacy=node.id},Modifier.fillMaxWidth())
                 }
             }
         }
-        FitText(if(overview)"Select any tank type · Evolution links are navigation, not research prerequisites · Drag / pinch"
-            else if(legacyAnchor!=null)"Existing research and command purchases · Parent returns to your individual tank"
-            else "Damage · Reload / replacement · Ability · Signature · Gems only · Drag / pinch · Latest jumps to the next rank",
-            11f,c.ink2,Modifier.fillMaxWidth(),maxLines=2)
+        FitText("Solid lines show progression · Faint links join neighboring research · Violet links share a purchase",11f,c.ink2,Modifier.fillMaxWidth())
     }
+    if(prestige&&frame!=null&&onPrestige!=null)PrestigeDialog(ledger,frame,{onPrestige(frame,it)},{prestige=false})
+    if(legacy!=null&&frame!=null)LegacyResearchDialog(ledger,frame,onBuy){legacy=null}
 }

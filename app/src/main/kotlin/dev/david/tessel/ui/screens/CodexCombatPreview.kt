@@ -7,7 +7,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -38,21 +40,23 @@ fun CodexCombatPreview(frame:TankEvolution,modifier:Modifier=Modifier,enemyType:
     val sim=remember(frame,enemyType){CodexDemo(frame,enemyType)}
     val renderer=remember(c.dark){Renderer(1f,if(c.dark)Palette.Dark else Palette.Light)}
     val viewport=remember { Viewport() }
-    val shards=remember(frame){Shards(96)}
+    val shards=remember(sim){Shards(96)}
     val stick=remember{StickView()}
     val bitmap=remember { Bitmap.createBitmap(640,320,Bitmap.Config.ARGB_8888) }
     val native=remember(bitmap){android.graphics.Canvas(bitmap)}
     val img=remember(bitmap){bitmap.asImageBitmap()}
     var refresh by remember(frame){mutableIntStateOf(0)}
-    val lifecycle=(LocalContext.current as? LifecycleOwner)?.lifecycle
+    val view=LocalView.current
+    val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    var visible by remember{mutableStateOf(false)}
     var active by remember(lifecycle){mutableStateOf(lifecycle?.currentState?.isAtLeast(Lifecycle.State.RESUMED) ?: true)}
     DisposableEffect(lifecycle){
         val observer=LifecycleEventObserver{_,_->active=lifecycle?.currentState?.isAtLeast(Lifecycle.State.RESUMED) ?: true}
         lifecycle?.addObserver(observer)
         onDispose{lifecycle?.removeObserver(observer)}
     }
-    LaunchedEffect(sim,active) {
-        while(active) {
+    LaunchedEffect(sim,active,visible) {
+        while(active&&visible) {
             delay(33L)
             if(sim.advance(2))shards.clear()
             val ev=sim.world.events
@@ -65,7 +69,7 @@ fun CodexCombatPreview(frame:TankEvolution,modifier:Modifier=Modifier,enemyType:
         }
     }
     Column(modifier) {
-        Canvas(Modifier.fillMaxWidth().aspectRatio(2f).clip(RoundedCornerShape(8.dp)).background(c.surface).testTag("combat-preview")) {
+        Canvas(Modifier.fillMaxWidth().aspectRatio(2f).clip(RoundedCornerShape(8.dp)).background(c.surface).onGloballyPositioned{val bounds=it.boundsInWindow();visible=bounds.width>1f&&bounds.height>1f&&view.isShown}.testTag("combat-preview")) {
             // Observe the state inside the draw phase; the rest of the codex need not recompose.
             val tick=refresh
             if(tick>=0){

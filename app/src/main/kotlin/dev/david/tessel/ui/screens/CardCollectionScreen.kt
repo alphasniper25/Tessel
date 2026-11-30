@@ -106,10 +106,10 @@ private fun LandscapeLogbook(ledger:Ledger,onBack:()->Unit,onTap:()->Unit){
                     FilterBar(BuildFilter.entries.map{it.label},build,{build=it})
                     FilterBar(tiers,tier,{tier=it})
                 }
-                val filtered=TankEvolution.entries.filter { if(!ledger.knowsTank(it))build==0&&tier==0 else BuildFilter.entries[build].matches(it) && (tier==0 || it.tier==tier-1) }
+                val filtered=remember(ledger,build,tier,columns){ TankEvolution.entries.filter { if(!ledger.knowsTank(it))build==0&&tier==0 else BuildFilter.entries[build].matches(it) && (tier==0 || it.tier==tier-1) }.chunked(columns) }
                 Text("${TankEvolution.entries.count{ledger.knowsTank(it)}} / ${TankEvolution.entries.size} tanks discovered · Play as a tank to reveal its entry",Type.footnote,c.ink2,Modifier.padding(vertical=4.dp))
                 LazyColumn(Modifier.weight(1f).fillMaxWidth(),state=tankScroll,verticalArrangement=Arrangement.spacedBy(6.dp)){
-                    items(filtered.chunked(columns),key={it.first().ordinal}){row->
+                    items(filtered,key={it.first().ordinal}){row->
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                             for(frame in row){
                                 val known=ledger.knowsTank(frame)
@@ -141,7 +141,7 @@ private fun LandscapeLogbook(ledger:Ledger,onBack:()->Unit,onTap:()->Unit){
                 if(moreFilters){FilterBar(BuildFilter.entries.map{it.label},cardBuild,{cardBuild=it})}
                 Spacer(Modifier.height(4.dp))
                 FilterBar(listOf("All families")+CardFamily.entries.map(::familyName),family,{family=it})
-                val cards=(0 until Upgrades.count).filter { id ->
+                val cards=remember(ledger,tab,family,cardBuild,status){(0 until Upgrades.count).filter { id ->
                     val mission=CardMission.forUpgrade(id)
                     val legacy=CodexCatalog.legacy(id)
                     val unlocked=!legacy && (mission==null || mission.unlocked(totals))
@@ -151,9 +151,11 @@ private fun LandscapeLogbook(ledger:Ledger,onBack:()->Unit,onTap:()->Unit){
                         (cardBuild==0 || CodexCatalog.compatible(id,BuildFilter.entries[cardBuild])) &&
                         when(status){1->unlocked;2->!legacy&&!unlocked;3->legacy;else->true})
                 }
+                }
+                val cardRows=remember(cards,columns){cards.chunked(columns)}
                 Text(if(tab==2)"${CardMission.entries.count{it.unlocked(totals)}} / ${CardMission.entries.size} missions unlocked · rewards enter new runs" else "${cards.size} cards · Tap for stats and compatible builds",Type.footnote,c.ink2,Modifier.padding(vertical=4.dp))
                 LazyColumn(Modifier.weight(1f).fillMaxWidth(),state=if(tab==2)missionScroll else cardScroll,verticalArrangement=Arrangement.spacedBy(6.dp)){
-                    items(cards.chunked(columns),key={it.first()}){row->
+                    items(cardRows,key={it.first()}){row->
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                             for(id in row){
                                 val def=Upgrades.of(id);val mission=CardMission.forUpgrade(id)
@@ -330,11 +332,12 @@ private fun MysteryMark(modifier:Modifier){
 @Composable
 private fun EnemyLogbook(ledger:Ledger,onSelect:(Int)->Unit,modifier:Modifier,columns:Int){
     val c=Theme.colors
+    val rows=remember(ledger,columns){listOf(false,true).associateWith{boss->(0 until Bestiary.size).filter{Bestiary.of(it).boss==boss}.sortedByDescending{ledger.seen[it]}.chunked(columns)}}
     LazyColumn(modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
         item{Text("${ledger.seen.count{it}} / ${Bestiary.size} enemies discovered",Type.footnote,c.ink2)}
         for(boss in listOf(false,true)){
             item{Text(if(boss)"BOSSES" else "ENEMIES",Type.caption,c.accent)}
-            items((0 until Bestiary.size).filter{Bestiary.of(it).boss==boss}.sortedByDescending{ledger.seen[it]}.chunked(columns)){row->
+            items(rows.getValue(boss),key={row->"enemy-${row.first()}"}){row->
                 Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
                     for(id in row){
                         val known=ledger.seen[id]
@@ -378,7 +381,7 @@ private fun PerkLogbook(ledger:Ledger,modifier:Modifier){
     val c=Theme.colors
     LazyColumn(modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
         item{Text("Discover perks by choosing them in a real run.",Type.footnote,c.ink2)}
-        items((0 until SkillTree.ORIGINAL_PERKS).toList()){id->
+        items(SkillTree.ORIGINAL_PERKS,key={it}){id->
             Column(Modifier.fillMaxWidth().background(c.surface,RoundedCornerShape(8.dp)).padding(10.dp)){
                 val known=ledger.knowsPerk(id)
                 Text(if(known)Perks.of(id).name else "???",Type.headline,if(known)c.ink else c.ink3)

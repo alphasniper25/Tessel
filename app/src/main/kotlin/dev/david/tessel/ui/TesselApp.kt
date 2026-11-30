@@ -506,9 +506,11 @@ fun TesselApp(
                 var tanksOpen by rememberSaveable{mutableStateOf(false)}
                 if(tanksOpen)dev.david.tessel.ui.screens.TankSpecializationScreen(ledger,
                     onUnlock={frame->ledgerStore.unlockTank(frame)},onBuy={frame,id->ledgerStore.buyTankResearch(frame,id)},
+                    onCore=ledgerStore::buyTankCore,onBridge=ledgerStore::buyBridge,
+                    onPrestige=if(!lobbyOpen&&lobbyState==LobbyState.Idle)ledgerStore::prestige else null,
                     onBack={tanksOpen=false;game.menuSound()})
                 else dev.david.tessel.ui.screens.GeneralPassiveTreeScreen(ledger,{id->ledgerStore.buyResearch(id)},{track->ledgerStore.buyLayer(track)},{track->ledgerStore.buyRepeat(track)},{treeOpen=false;game.menuSound()},
-                    onTanks={tanksOpen=true;game.menuSound()})
+                    onTanks={tanksOpen=true;game.menuSound()},onPrestige=if(!lobbyOpen&&lobbyState==LobbyState.Idle)({n->ledgerStore.prestige(null,n)})else null)
             }
             else dev.david.tessel.ui.screens.SkillTreeScreen(
                 clearedStage=if(account)ledger.researchStage else currentShop?.stage ?: ((run?.stage ?: 1)-1).coerceAtLeast(0),
