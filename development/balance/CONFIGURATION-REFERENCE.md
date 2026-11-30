@@ -527,3 +527,36 @@ An asterisk means each named row of the catalog. The inventory lists every concr
 | `economy.cosmeticCosts.ITEM_23` | integer | 1–100000 | Garage cost of Ivory; used as Gold shop price unless paid in Gems. |
 | `economy.cosmeticCosts.ITEM_24` | integer | 1–100000 | Garage cost of Indigo; used as Gold shop price unless paid in Gems. |
 | `economy.cosmeticCosts.ITEM_25` | integer | 1–100000 | Garage cost of Rose; used as Gold shop price unless paid in Gems. |
+
+## Organic account research
+
+The following Alpha.18.8 values supplement the original reference. The schema and generated bindings are authoritative. Currency rounding always rounds positive checkout amounts up.
+
+| JSON key under `organic` | Default | Allowed | Meaning |
+|---|---:|---|---|
+| `coreGems` | 2 | 1–20 | First tank research entitlement, in Gems. |
+| `rootGems` | 3 | 1–30 | Each exact tank root, including the compatible legacy gateway. |
+| `generalCycleLayers` | 2 | 1–10 | Maximum new eight-rank layers in a cycle per track. |
+| `generalRequiredLayers` | 1 | 1–10 | Completed layers required independently in all seven tracks. |
+| `tankRequiredRanks` | 2 | 1–64 | Purchased mastery ranks in each exact-type lane for prestige. |
+| `abilityMilestone` | 1 | 1–96 | Permanent ability rank required for frame prestige. |
+| `prestigeCap` | 3 | 1–10 | Final prestige level per scope. |
+| `prestigeCountCap` | 4 | 1–12 | Maximum additive research counts through the existing diminishing-return profile. |
+| `bridgeStackCap` | 2 | 1–6 | Maximum shared research counts per frame and effect. |
+| `generalGoldPercent` | 25 | 1–100 | Percent of the discounted original price for a cycle rank. |
+| `generalGemPercent` | 33 | 1–100 | Percent of the discounted original price for a cycle gate. |
+| `firstMasteryGateGems` | 2 | 1–10 | First local mastery gate price. |
+| `legacyPurchaseDepth` | 2 | 0–4 | Maximum depth for remaining legacy branches. Historical deeper IDs are preserved. |
+| `firstPrestigeCounts` | 2 | 1–12 | Permanent effect counts at the first completed prestige. |
+| `nextPrestigeCounts` | 1 | 1–12 | Additional permanent effect counts per subsequent prestige. |
+
+A bridge row contains the stable `first` and `second` frame names, `effect`, display `title`, Gem price `gems` and additive `counts`. The generator rejects an unknown or repeated endpoint, a mismatched canonical row ID, an unreachable prestige threshold or an oversized shared grant. Keep schema index order append-only because each index occupies one persisted ownership bit.
+
+| Stable row | Exact frame A | Exact frame B | Effect | Gems | Counts per endpoint |
+|---|---|---|---|---:|---:|
+| `TWIN_TRIPLET_POWER` | TWIN | TRIPLET | POWER | 5 | 1 |
+| `MACHINE_MINIGUN_TEMPO` | MACHINE | MINIGUN | TEMPO | 5 | 1 |
+| `DESTROYER_ANNIHILATOR_POWER` | DESTROYER | ANNIHILATOR | POWER | 5 | 1 |
+| `OVERSEER_OVERLORD_TEMPO` | OVERSEER | OVERLORD | TEMPO | 5 | 1 |
+
+See [affordability, saturation, migration and compatibility](../organic/VERIFICATION.md).

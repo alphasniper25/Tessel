@@ -1,0 +1,238 @@
+Alpha.18.8 production Kotlin probes, local JVM
+One 30-node route to six historical sector ends costs 7890 Gold.
+All seven tracks at layer 1: 2696 Gold, 14 Gems.
+All seven tracks at layer 2: 7658 Gold, 42 Gems.
+Prestige 0 grants 0 counts; universal power=0.0%, exact-type power=0.0%.
+Prestige 1 grants 2 counts; universal power=0.23076923%, exact-type power=2.4615386%.
+Prestige 2 grants 3 counts; universal power=0.3333333%, exact-type power=3.5555556%.
+Prestige 3 grants 4 counts; universal power=0.4285714%, exact-type power=4.5714283%.
+Twin prestige 1: cycle mastery 24 Gems, cumulative 34 Gems.
+Twin prestige 2: cycle mastery 24 Gems, cumulative 58 Gems.
+Twin prestige 3: cycle mastery 24 Gems, cumulative 82 Gems.
+general nodes=186 edges=405 crossings=0 occlusions=0 minDistance=98.20157541512737
+BASIC nodes=313 edges=755 crossings=0 occlusions=0 minDistance=156.031281384773
+TWIN nodes=313 edges=755 crossings=0 occlusions=0 minDistance=171.72219866017875
+MACHINE nodes=313 edges=755 crossings=0 occlusions=0 minDistance=164.39780455126052
+SNIPER nodes=313 edges=755 crossings=0 occlusions=0 minDistance=155.40012867376348
+RAMMER nodes=313 edges=755 crossings=0 occlusions=0 minDistance=165.70843363634492
+TRIPLET nodes=313 edges=755 crossings=0 occlusions=0 minDistance=194.59526332011328
+QUAD nodes=313 edges=755 crossings=0 occlusions=0 minDistance=160.82288564500246
+MINIGUN nodes=313 edges=755 crossings=0 occlusions=0 minDistance=164.51417868553872
+DESTROYER nodes=313 edges=755 crossings=0 occlusions=0 minDistance=156.84865893526387
+ASSASSIN nodes=313 edges=755 crossings=0 occlusions=0 minDistance=164.49981521902063
+OVERSEER nodes=313 edges=755 crossings=0 occlusions=0 minDistance=174.48167863558248
+SMASHER nodes=313 edges=755 crossings=0 occlusions=0 minDistance=161.12753393106755
+FORTRESS nodes=313 edges=755 crossings=0 occlusions=0 minDistance=164.76379092549112
+FOCUS nodes=313 edges=755 crossings=0 occlusions=0 minDistance=173.70659015260412
+FAN nodes=313 edges=755 crossings=0 occlusions=0 minDistance=187.36591327321278
+CROSSFIRE nodes=313 edges=755 crossings=0 occlusions=0 minDistance=162.11122220050925
+QUAD_GUARD nodes=313 edges=755 crossings=0 occlusions=0 minDistance=195.60912182863376
+GATLING nodes=313 edges=755 crossings=0 occlusions=0 minDistance=164.67226612785004
+SUPPRESSOR nodes=313 edges=755 crossings=0 occlusions=0 minDistance=140.87718553010518
+ANNIHILATOR nodes=313 edges=755 crossings=0 occlusions=0 minDistance=196.79640718596994
+ARTILLERY nodes=313 edges=755 crossings=0 occlusions=0 minDistance=163.18285949835192
+RANGER nodes=313 edges=755 crossings=0 occlusions=0 minDistance=158.27620866594876
+MARKSMAN nodes=313 edges=755 crossings=0 occlusions=0 minDistance=160.27998319480562
+OVERLORD nodes=313 edges=755 crossings=0 occlusions=0 minDistance=171.64871369747414
+SWARM nodes=313 edges=755 crossings=0 occlusions=0 minDistance=180.8276184541947
+SPIKE nodes=313 edges=755 crossings=0 occlusions=0 minDistance=168.84188588221397
+BLITZ nodes=313 edges=755 crossings=0 occlusions=0 minDistance=166.06509786357856
+LANDMINE nodes=313 edges=755 crossings=0 occlusions=0 minDistance=163.49107211723185
+GUARDIAN nodes=313 edges=755 crossings=0 occlusions=0 minDistance=138.12053582800993
+MOTHERSHIP nodes=313 edges=755 crossings=0 occlusions=0 minDistance=174.82025642563954
+PRISM nodes=313 edges=755 crossings=0 occlusions=0 minDistance=163.68675124269154
+DREADNOUGHT nodes=313 edges=755 crossings=0 occlusions=0 minDistance=148.99937500683583
+TEMPEST nodes=313 edges=755 crossings=0 occlusions=0 minDistance=163.55688334873045
+future-9-regions nodes=162 edges=365 crossings=0 occlusions=0 minDistance=96.56876151964022
+full network nodes=10334 edges=24952 render-model heap delta=9552728 bytes generation=145.507392 ms
+1000 viewport traversals=65.513476 ms mean node candidates=23 mean edge candidates=111
+Audited 37 inter-region links against every edge and node.
+frame-full ledger=94471 profile=239 eight-seat checkpoint=4560 populated snapshot=810 packet ceiling=32768 bytes
+Capacity fixture of eight seats, full enemies, coins, events and projectile deltas: 24147 snapshot bytes.
+deep fixture IDs=16384 max-ID-length=95 runs=200 bytes=1570335 median-read-ms=111.505288
+empty ledger=1092 bytes; conservative encoded upper bound=1667076
+frames 33 e3a0469e25d4b83e435031836461cbafcbc8265e2ed134c2826727ca90bab475
+abilities 3168 98b39850d65d8aa28bd0af49fd81a77005e6c5d1e339c58be23cca361eaf8594
+mastery 7128 90adaaa4eb6772c0e6a6c3e37e8af36bf1ce04bb264218adcfb2e06f6425dad4
+general 1993 5f5e04208c8ff6447b5f23a474f3df3f53211ccfe7bf3d38e5f3c8900609d168
+campaign 200 aa862752376bc4fa6200bd83116f7dfb6d238d2090bc7be807ee93453409f378
+shop 13205 f386209132f0dcd48996b8ad92c888b91ee9ab5597745e5c07179f71e051f3e7
+enemies 1600 32b83aaead4c982d0f1b33e82174a29041e56ed8abfdc1df9c90bdaafeccf28b
+account 33 fb296a827f0a4c169ef8bec9614ab963e02a7f305a068485038c73df35ecee7a
+ledger 592 1d6aa4d2859cf5eff8bcd8fe907ddb98e0ff7a77f1b7c78065eccec60f4f63c8
+checkpoint 532 ed4faf56edc7aa26278f8b6a264ca27cb347891509aedec3e9c2e0799a92403c
+wire36 743 3aefca2c8cc03b16c0ac3def532bca1ccd4f295c2d57271fef6b0033e00f14c8
+stage45 64058
+stage46-locked-after-save 64058
+stage46-unlocked 68862
+Ten edited JSON fields reached production gameplay and purchase callers.
+
+Android suite: 461 tests, no failures, skips or errors.
+Native screenshot suite: 16 tests, no failures, skips or errors.
+Local relay suite: 13 tests passed.
+
+Native Android Logbook profile: raw synthetic timings
+
+Build 55
+LOGBOOK open 1253.958461
+PROFILE open cpu-ms=1226.937602 composition-batches=0
+LOGBOOK scroll 102.203168
+PROFILE scroll cpu-ms=100.973672 composition-batches=0
+LOGBOOK scroll-back 33.206476
+PROFILE scroll-back cpu-ms=32.891054 composition-batches=0
+LOGBOOK filter 152.567855
+PROFILE filter cpu-ms=150.230142 composition-batches=1
+LOGBOOK unfilter 86.013238
+PROFILE unfilter cpu-ms=84.1884 composition-batches=1
+LOGBOOK tank-detail 245.94381
+PROFILE tank-detail cpu-ms=222.087773 composition-batches=1
+LOGBOOK demo-1000ms 39.003991
+PROFILE demo-1000ms cpu-ms=37.716708 composition-batches=0
+LOGBOOK close 174.093635
+PROFILE close cpu-ms=172.586208 composition-batches=2
+LOGBOOK cards-tab 198.714994
+PROFILE cards-tab cpu-ms=196.815027 composition-batches=44
+LOGBOOK tanks-tab 243.75497
+PROFILE tanks-tab cpu-ms=238.702673 composition-batches=44
+LOGBOOK scroll 55.295899
+PROFILE scroll cpu-ms=53.864687 composition-batches=0
+LOGBOOK scroll-back 18.668351
+PROFILE scroll-back cpu-ms=18.403873 composition-batches=0
+LOGBOOK filter 39.236324
+PROFILE filter cpu-ms=38.694626 composition-batches=1
+LOGBOOK unfilter 62.992829
+PROFILE unfilter cpu-ms=62.880679 composition-batches=1
+LOGBOOK tank-detail 84.665548
+PROFILE tank-detail cpu-ms=83.76472 composition-batches=1
+LOGBOOK demo-1000ms 10.998708
+PROFILE demo-1000ms cpu-ms=11.192512 composition-batches=0
+LOGBOOK close 85.374424
+PROFILE close cpu-ms=85.123327 composition-batches=2
+LOGBOOK cards-tab 121.423007
+PROFILE cards-tab cpu-ms=119.490809 composition-batches=44
+LOGBOOK tanks-tab 128.7595
+PROFILE tanks-tab cpu-ms=125.933258 composition-batches=44
+LOGBOOK scroll 38.265769
+PROFILE scroll cpu-ms=38.231835 composition-batches=0
+LOGBOOK scroll-back 17.197935
+PROFILE scroll-back cpu-ms=15.113608 composition-batches=0
+LOGBOOK filter 29.953896
+PROFILE filter cpu-ms=29.676289 composition-batches=1
+LOGBOOK unfilter 55.835831
+PROFILE unfilter cpu-ms=55.824583 composition-batches=1
+LOGBOOK tank-detail 69.583785
+PROFILE tank-detail cpu-ms=69.110472 composition-batches=1
+LOGBOOK demo-1000ms 8.89972
+PROFILE demo-1000ms cpu-ms=8.694919 composition-batches=0
+LOGBOOK close 77.512882
+PROFILE close cpu-ms=77.04661 composition-batches=2
+LOGBOOK cards-tab 114.868417
+PROFILE cards-tab cpu-ms=113.923538 composition-batches=44
+LOGBOOK tanks-tab 112.013362
+PROFILE tanks-tab cpu-ms=111.235255 composition-batches=44
+LOGBOOK scroll 34.687801
+PROFILE scroll cpu-ms=34.129375 composition-batches=0
+LOGBOOK scroll-back 12.292236
+PROFILE scroll-back cpu-ms=12.296863 composition-batches=0
+LOGBOOK filter 26.069458
+PROFILE filter cpu-ms=24.811131 composition-batches=1
+LOGBOOK unfilter 42.536671
+PROFILE unfilter cpu-ms=42.442956 composition-batches=1
+LOGBOOK tank-detail 70.804788
+PROFILE tank-detail cpu-ms=69.235593 composition-batches=1
+LOGBOOK demo-1000ms 29.567259
+PROFILE demo-1000ms cpu-ms=31.430183 composition-batches=0
+LOGBOOK close 84.382924
+PROFILE close cpu-ms=84.153921 composition-batches=2
+LOGBOOK cards-tab 93.108217
+PROFILE cards-tab cpu-ms=92.733378 composition-batches=44
+LOGBOOK tanks-tab 103.4896
+PROFILE tanks-tab cpu-ms=102.290023 composition-batches=44
+
+Alpha.18.8
+LOGBOOK open 1412.304116
+PROFILE open cpu-ms=1370.089113 composition-batches=0
+LOGBOOK scroll 125.665006
+PROFILE scroll cpu-ms=115.061555 composition-batches=0
+LOGBOOK scroll-back 32.656021
+PROFILE scroll-back cpu-ms=31.92707 composition-batches=0
+LOGBOOK filter 153.866854
+PROFILE filter cpu-ms=150.585941 composition-batches=1
+LOGBOOK unfilter 70.934435
+PROFILE unfilter cpu-ms=69.289986 composition-batches=1
+LOGBOOK tank-detail 245.17937
+PROFILE tank-detail cpu-ms=223.484545 composition-batches=2
+LOGBOOK demo-1000ms 33.161352
+PROFILE demo-1000ms cpu-ms=30.961658 composition-batches=0
+LOGBOOK close 156.777947
+PROFILE close cpu-ms=153.134239 composition-batches=2
+LOGBOOK cards-tab 170.219201
+PROFILE cards-tab cpu-ms=166.03569 composition-batches=44
+LOGBOOK tanks-tab 202.178835
+PROFILE tanks-tab cpu-ms=200.143387 composition-batches=44
+LOGBOOK scroll 45.070417
+PROFILE scroll cpu-ms=43.975406 composition-batches=0
+LOGBOOK scroll-back 22.674743
+PROFILE scroll-back cpu-ms=21.684833 composition-batches=0
+LOGBOOK filter 36.369928
+PROFILE filter cpu-ms=34.739575 composition-batches=1
+LOGBOOK unfilter 54.304866
+PROFILE unfilter cpu-ms=53.178808 composition-batches=1
+LOGBOOK tank-detail 72.401596
+PROFILE tank-detail cpu-ms=71.289251 composition-batches=2
+LOGBOOK demo-1000ms 8.376863
+PROFILE demo-1000ms cpu-ms=8.250344 composition-batches=0
+LOGBOOK close 78.089838
+PROFILE close cpu-ms=77.610744 composition-batches=2
+LOGBOOK cards-tab 102.625353
+PROFILE cards-tab cpu-ms=100.290906 composition-batches=44
+LOGBOOK tanks-tab 113.440941
+PROFILE tanks-tab cpu-ms=111.271074 composition-batches=44
+LOGBOOK scroll 42.658686
+PROFILE scroll cpu-ms=40.089413 composition-batches=0
+LOGBOOK scroll-back 10.36923
+PROFILE scroll-back cpu-ms=10.528527 composition-batches=0
+LOGBOOK filter 23.477837
+PROFILE filter cpu-ms=22.725407 composition-batches=1
+LOGBOOK unfilter 43.754398
+PROFILE unfilter cpu-ms=43.158799 composition-batches=1
+LOGBOOK tank-detail 69.812299
+PROFILE tank-detail cpu-ms=67.224742 composition-batches=2
+LOGBOOK demo-1000ms 10.612324
+PROFILE demo-1000ms cpu-ms=10.064242 composition-batches=0
+LOGBOOK close 65.644473
+PROFILE close cpu-ms=65.157919 composition-batches=2
+LOGBOOK cards-tab 91.603461
+PROFILE cards-tab cpu-ms=89.112433 composition-batches=44
+LOGBOOK tanks-tab 111.603892
+PROFILE tanks-tab cpu-ms=110.277932 composition-batches=44
+LOGBOOK scroll 41.043583
+PROFILE scroll cpu-ms=40.729162 composition-batches=0
+LOGBOOK scroll-back 11.217091
+PROFILE scroll-back cpu-ms=10.95812 composition-batches=0
+LOGBOOK filter 22.994156
+PROFILE filter cpu-ms=22.463189 composition-batches=1
+LOGBOOK unfilter 50.249771
+PROFILE unfilter cpu-ms=47.136667 composition-batches=1
+LOGBOOK tank-detail 53.281102
+PROFILE tank-detail cpu-ms=52.988074 composition-batches=2
+LOGBOOK demo-1000ms 6.00205
+PROFILE demo-1000ms cpu-ms=6.024306 composition-batches=0
+LOGBOOK close 57.437685
+PROFILE close cpu-ms=57.351668 composition-batches=2
+LOGBOOK cards-tab 90.558838
+PROFILE cards-tab cpu-ms=88.199982 composition-batches=44
+LOGBOOK tanks-tab 72.43426
+PROFILE tanks-tab cpu-ms=71.222071 composition-batches=44
+
+Build 55 enemy
+ENEMY demo-ms=14.009844 heap-delta=1056152
+ENEMY demo-ms=9.10141 heap-delta=-304888
+ENEMY demo-ms=7.087703 heap-delta=-538984
+ENEMY demo-ms=7.085071 heap-delta=-566016
+
+Alpha.18.8 enemy
+ENEMY demo-ms=10.758629 heap-delta=974760
+ENEMY demo-ms=8.650602 heap-delta=-527592
+ENEMY demo-ms=11.20335 heap-delta=-555760
+ENEMY demo-ms=5.873399 heap-delta=-566992

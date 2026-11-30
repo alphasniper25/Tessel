@@ -84,13 +84,15 @@ Playable Build 54 (780bd837844a18c87d415ae04080effc5215fc2f) remains immutable. 
 
 Owner has clarified that the current separate lanes/ordinal tree are not the desired final layout. The Build 55 layout-polish baseline `ec64e508159cf0e419c659cc04a2f29a2cb3bbfd` passed all four [source validation jobs](https://github.com/alphasniper25/Tessel/actions/runs/46310822071). Preserve Build 54 and the verified Build 55 source.
 
-**Implementation specification and ChatGPT Work handoff:** [ORGANIC-RESEARCH-PRESTIGE-WORK-PLAN.md](ORGANIC-RESEARCH-PRESTIGE-WORK-PLAN.md). This is approved design direction, not implemented code. It takes priority over earlier topology proposals; all unrelated Phase 2B/3/4/5/6 work remains pending.
+**Implementation specification and ChatGPT Work handoff:** [ORGANIC-RESEARCH-PRESTIGE-WORK-PLAN.md](ORGANIC-RESEARCH-PRESTIGE-WORK-PLAN.md). Alpha.18.8 implements this design on its source branch. The checkpoint below supersedes earlier topology proposals. Unrelated Phase 2B/3/4/5/6 work remains pending.
 
-- [ ] Reusable deterministic, true-circular organic graph template, stable anchors, visible-node rendering and future expansion capacity.
-- [ ] General passive tree: continuous full-circle annular mesh, nodes between sectors, circumferential and inter-band edges, no outward-only snowflake strands.
-- [ ] Tank core and five Gem-unlocked starting type roots (Basic, Twin, Machine Gun, Sniper, Rammer); reveal actual descendant types; protect secrets and preserve paid roots.
-- [ ] Individual organic neighborhoods for every tank, and optional compatible shared Gem bridges requiring both endpoint roots, with one purchase benefiting both exact types.
-- [ ] Replace effectively infinite progression with finite, optional prestige cycles. General eligibility across all seven required segments; independently scoped tank prestige. Model costs, preserve paid permanent entitlements, preview reset and bounded rewards, migrate old/deep saves without loss.
-- [ ] Central JSON integration, bounded serialization/profile/checkpoint compatibility, stress tests, future-content support.
-- [ ] Profile and optimize informational landscape Logbook and selected live demo lifecycle.
-- [ ] Native visual review, full regression, migration/economy report and source-only commits. No APK, no server changes.
+- [x] Reusable deterministic, true-circular organic graph template, stable anchors, visible-node rendering and future expansion capacity.
+- [x] General passive tree: continuous full-circle annular mesh, nodes between sectors, circumferential and inter-band edges, no outward-only snowflake strands.
+- [x] Tank core and five Gem-unlocked starting type roots (Basic, Twin, Machine Gun, Sniper, Rammer); reveal actual descendant types; protect secrets and preserve paid roots.
+- [x] Individual organic neighborhoods for every tank, and optional compatible shared Gem bridges requiring both endpoint roots, with one purchase benefiting both exact types.
+- [x] Replace effectively infinite progression with finite, optional prestige cycles. General eligibility across all seven required segments; independently scoped tank prestige. Model costs, preserve paid permanent entitlements, preview reset and bounded rewards, migrate old/deep saves without loss.
+- [x] Central JSON integration, bounded serialization/profile/checkpoint compatibility, stress tests, future-content support.
+- [x] Profile and optimize informational landscape Logbook and selected live demo lifecycle.
+- [x] Native visual review, full regression, migration/economy report and source-only commits. No APK, no server changes.
+
+The Alpha.18.8 source implementation, measurements, migration rules and native gallery are recorded in the [validation report](organic/VERIFICATION.md). The [detailed checklist](organic/CHECKLIST.md) links this checkpoint to its evidence. Build 54 remains the playable baseline.
