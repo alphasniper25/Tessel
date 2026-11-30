@@ -105,7 +105,7 @@ internal fun ContinuePanel(choice:dev.david.tessel.platform.game.GameSurfaceView
     Box(Modifier.fillMaxSize().background(c.ground.copy(alpha=.88f)),contentAlignment=Alignment.Center){
         Column(Modifier.widthIn(max=360.dp).depotPanel().padding(16.dp).testTag("defeat-choice"),verticalArrangement=Arrangement.spacedBy(8.dp)){
             FitText(if(choice.waiting)"Waiting for the team" else "Campaign defeat",24f,c.ink,Modifier.fillMaxWidth(),true)
-            FitText(if(choice.waiting)"Your decision is recorded." else if(choice.canWatch)"One personal continue · 50% health" else "Personal continue already used",14f,c.ink2,Modifier.fillMaxWidth())
+            FitText(if(choice.waiting)"Your decision is recorded." else if(choice.canWatch)"One personal continue · ${dev.david.tessel.core.balance.GameBalance.Playtest.Continues.hpPercent}% health" else "Personal continue already used",14f,c.ink2,Modifier.fillMaxWidth())
             if(!choice.waiting){
                 if(choice.canWatch)DepotAction(state.label,watch,Modifier.fillMaxWidth().height(40.dp),enabled=state==dev.david.tessel.platform.ads.AdState.READY)
                 if(choice.canWatch&&state==dev.david.tessel.platform.ads.AdState.UNAVAILABLE)SmallButton("Retry loading",retry,Modifier.fillMaxWidth())
@@ -117,12 +117,13 @@ internal fun ContinuePanel(choice:dev.david.tessel.platform.game.GameSurfaceView
 
 @Composable
 internal fun WorkshopStore(settings:dev.david.tessel.platform.store.Settings,ledger:Ledger,initial:Int?,
-    tick:(Long)->Unit,buy:(WorkshopQuote)->Unit,back:()->Unit){
-    var now by remember{mutableLongStateOf(System.currentTimeMillis())}
-    LaunchedEffect(Unit){while(true){now=System.currentTimeMillis();kotlinx.coroutines.delay(1000)}}
+    tick:(Long)->Unit,buy:(WorkshopQuote)->Unit,back:()->Unit,clock:()->Long=System::currentTimeMillis){
+    var now by remember{mutableLongStateOf(clock())}
+    LaunchedEffect(Unit){while(true){now=clock();kotlinx.coroutines.delay(1000)}}
     val current=Workshop.window(now)
     LaunchedEffect(current){tick(now)}
     var featured by rememberSaveable{mutableStateOf(initial==null)}
+    var currency by rememberSaveable{mutableStateOf<DepotCurrency?>(null)}
     var picked by rememberSaveable{mutableStateOf(initial)}
     var page by rememberSaveable(featured){mutableIntStateOf(if(!featured&&initial!=null)Workshop.ids.indexOf(initial).coerceAtLeast(0)/6 else 0)}
     val window=ledger.campaign.window
@@ -133,10 +134,12 @@ internal fun WorkshopStore(settings:dev.david.tessel.platform.store.Settings,led
     AdaptiveMenu{Column(Modifier.fillMaxSize().background(c.ground).windowInsetsPadding(WindowInsets.displayCutout).padding(8.dp)){
         AccountHeader("Supply Depot",ledger,back)
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-            DepotAction("Featured",{featured=true;picked=null},Modifier.width(98.dp).height(35.dp),primary=featured)
-            DepotAction("Catalog",{featured=false;picked=null},Modifier.width(98.dp).height(35.dp),primary=!featured)
-            if(featured)FitText("Refresh in %d:%02d:%02d".format(left/3600,left/60%60,left%60),13f,c.ink2,Modifier.weight(1f))
+            DepotAction("Featured",{currency=null;featured=true;picked=null},Modifier.width(98.dp).height(35.dp),primary=featured&&currency==null)
+            DepotAction("Catalog",{currency=null;featured=false;picked=null},Modifier.width(98.dp).height(35.dp),primary=!featured&&currency==null)
+            for(v in DepotCurrency.entries)DepotAction(v.label,{currency=v},Modifier.width(62.dp).height(35.dp),primary=currency==v)
+            if(featured&&currency==null)FitText("Refresh in %d:%02d:%02d".format(left/3600,left/60%60,left%60),13f,c.ink2,Modifier.weight(1f))
         }
+        if(currency!=null){CurrencyPreviews(currency!!);return@Column}
         Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(12.dp)){
             Column(Modifier.weight(.55f).fillMaxHeight(),verticalArrangement=Arrangement.SpaceEvenly){
                 if(ids.isEmpty())FitText("All featured items owned",18f,c.ink,Modifier.fillMaxWidth())
@@ -151,7 +154,9 @@ internal fun WorkshopStore(settings:dev.david.tessel.platform.store.Settings,led
                 WorkshopPreview(settings,ledger,id,Modifier.fillMaxWidth().weight(1f))
                 val q=Workshop.quote(id,if(featured)window else null)!!;val own=Workshop.owned(ledger,id)
                 FitText(Workshop.item(id)?.title?:GarageCatalog.items[id].label,18f,c.ink,Modifier.fillMaxWidth(),true)
-                DepotAction(if(own)"Owned" else "Buy · ${q.price} ${q.currency.label}",{buy(q)},Modifier.fillMaxWidth().height(38.dp),enabled=!own&&(if(q.currency==DepotCurrency.GOLD)ledger.gold else ledger.gems)>=q.price,primary=!own)
+                val finish=Workshop.item(id)
+                val equipped=if(finish!=null)ledger.campaign.selected(finish.slot.ordinal)==id-Workshop.FIRST else settings.tankLook.get(GarageCatalog.items[id].slot)==id
+                DepotAction(if(equipped)"Equipped" else if(own)"Owned" else "Buy · ${q.price} ${q.currency.label}",{buy(q)},Modifier.fillMaxWidth().height(38.dp),enabled=!own&&(if(q.currency==DepotCurrency.GOLD)ledger.gold else ledger.gems)>=q.price,primary=!own)
             }
         }
     }}

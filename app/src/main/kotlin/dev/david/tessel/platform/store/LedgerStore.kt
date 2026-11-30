@@ -72,22 +72,33 @@ class LedgerStore(private val file: File) {
         saved
     }
     @Volatile var developerUnlocked = false
-    fun beginCampaign(id:java.util.UUID)=confirmed{!it.infiniteGold&&!it.infiniteGems&&it.campaign.begin(id)}
+    @Volatile var accountAtHome=true
+    @Volatile var savedCampaigns:()->Set<java.util.UUID> = {emptySet()}
+    fun beginCampaign(id:java.util.UUID)=confirmed{!it.infiniteGold&&!it.infiniteGems&&it.campaign.begin(id,savedCampaigns())}
     fun grantStage(receipt:dev.david.tessel.core.stats.StageReceipt,day:Long)=confirmed{!it.infiniteGold&&!it.infiniteGems&&it.campaign.award(receipt,day)}
     fun freezeCampaign(id:java.util.UUID,stage:Int)=confirmed{it.campaign.freeze(id,stage)}
     fun consumeContinue(id:java.util.UUID,seat:Int,unranked:Boolean=false)=confirmed{
         if(!it.campaign.consume(id,seat))false else {if(unranked)it.campaign.markUnranked(id);true}
     }
     fun markUnranked(id:java.util.UUID)=confirmed{it.campaign.markUnranked(id)}
-    fun finishCampaign(id:java.util.UUID,entry:RunEntry):Boolean{
+    fun finishCampaign(id:java.util.UUID,entry:RunEntry,tally:Tally?=null,cause:Int=-1):Boolean{
         var best=false
-        return confirmed{if(!it.campaign.markEnded(id))false else{if(!it.campaign.unranked(id))best=it.record(entry);true}} && best
+        val saved=confirmed{next->
+            if(!next.campaign.markEnded(id))return@confirmed false
+            if(!next.campaign.unranked(id)){
+                best=next.record(entry)
+                if(tally!=null)next.merge(tally)
+                if(cause>=0)next.merge(Tally().apply{slain(cause,entry.stage)})
+            }
+            true
+        }
+        return saved&&best
     }
     fun claimTask(m:dev.david.tessel.core.stats.TaskMetric,milestone:Boolean,day:Long,expected:Long)=confirmed{it.claimTask(m,milestone,day,expected)}
     fun completeCycle(f:dev.david.tessel.core.content.TankEvolution?):Int{
         var count=0
         val saved=confirmed{
-            if(!dev.david.tessel.BuildConfig.DEBUG||!developerUnlocked)return@confirmed false
+            if(!accountAtHome||!dev.david.tessel.BuildConfig.DEBUG||!developerUnlocked)return@confirmed false
             count=it.completeCycle(f);count>0
         }
         return if(saved)count else 0
@@ -105,7 +116,7 @@ class LedgerStore(private val file: File) {
     }
     fun buyTankCore()=confirmed{it.buyTankCore()}
     fun buyBridge(id:String)=confirmed{it.buyBridge(id)}
-    fun prestige(frame:dev.david.tessel.core.content.TankEvolution?,expected:Int)=confirmed{it.prestige(frame,expected)}
+    fun prestige(frame:dev.david.tessel.core.content.TankEvolution?,expected:Int)=confirmed{accountAtHome&&it.prestige(frame,expected)}
     fun unlockTank(frame:dev.david.tessel.core.content.TankEvolution)=synchronized(lock){if(!ledger.unlockTank(frame))false else{publish();true}}
     fun buyTankResearch(frame:dev.david.tessel.core.content.TankEvolution,id:String)=synchronized(lock){if(!ledger.buyTankResearch(frame,id))false else{publish();true}}
     fun setTestWallet(gold:Boolean,gems:Boolean)=synchronized(lock){
@@ -148,7 +159,7 @@ class LedgerStore(private val file: File) {
         java.io.FileOutputStream(next).use{it.write(bytes);it.fd.sync()}
         if (preserveOriginal) {
             // Preserve an unreadable or newer-format original before the first replacement.
-            val backup = java.nio.file.Files.createTempFile(file.absoluteFile.parentFile.toPath(), "ledger-unreadable-", ".bak")
+            val backup = java.nio.file.Files.createTempFile(requireNotNull(file.absoluteFile.parentFile).toPath(), "ledger-unreadable-", ".bak")
             try {
                 java.nio.file.Files.copy(file.toPath(), backup, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
             } catch (failure: IOException) {

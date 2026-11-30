@@ -29,11 +29,6 @@ import dev.david.tessel.ui.components.pressScale
 import dev.david.tessel.ui.theme.Theme
 
 internal enum class DepotGlyph { MEDAL,CREST,CONTRACT,GIFT,SHOP,TANK,STATS,TREE,ARSENAL,GOLD,GEM,PLAY,SERVER,NFC }
-private enum class DepotTab(val title:String,val icon:DepotGlyph){
-    FEATURED("Featured",DepotGlyph.GIFT),SKINS("Tank skins",DepotGlyph.TANK),PARTS("Tank parts",DepotGlyph.ARSENAL),
-    EFFECTS("Effects",DepotGlyph.TREE),BUNDLES("Bundles",DepotGlyph.GIFT),GOLD("Gold",DepotGlyph.GOLD),
-    GEMS("Gems",DepotGlyph.GEM),FREE("Free rewards",DepotGlyph.PLAY)
-}
 @Composable
 internal fun Modifier.depotPanel(fill:Color=Theme.colors.surface):Modifier{
     val c=Theme.colors;val shape=RoundedCornerShape(10.dp)
@@ -164,122 +159,12 @@ private fun AdCard(currency:DepotCurrency,modifier:Modifier){
     }
 }
 @Composable
-private fun CosmeticCard(offer:DepotCosmetic,settings:Settings,ledger:Ledger,onCosmetic:(Int)->Unit,modifier:Modifier){
-    val c=Theme.colors;val item=GarageCatalog.items[offer.id]
-    val owned=ledger.ownsCosmetic(offer.id)
-    val equipped=settings.tankLook.get(item.slot)==offer.id
-    val balance=if(offer.currency==DepotCurrency.GOLD)ledger.gold else ledger.gems
-    val look=settings.tankLook.equip(offer.id,ledger.cosmeticOwned or (1 shl offer.id))
-    Column(modifier.depotPanel().padding(5.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
-        FitText(item.slot.name,10f,c.ink2,Modifier.fillMaxWidth())
-        TankPreview(settings.tankClass,look,Modifier.weight(1f).fillMaxWidth())
-        FitText(item.label,16f,c.ink,Modifier.fillMaxWidth(),true)
-        DepotAction(when{equipped&&owned->"Equipped";owned->"Equip";else->"${offer.price} ${offer.currency.label}"},{onCosmetic(offer.id)},Modifier.fillMaxWidth().height(34.dp),
-            enabled=ledger.garageMigrated&&!(equipped&&owned)&&(owned||balance>=offer.price),currency=if(owned)null else offer.currency)
+internal fun CurrencyPreviews(currency:DepotCurrency){
+    Row(Modifier.fillMaxSize().padding(top=6.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+        for(pack in DepotCatalog.packs(currency))PackCard(pack,Modifier.weight(1f).fillMaxHeight())
+        AdCard(currency,Modifier.weight(1f).fillMaxHeight())
     }
 }
-@Composable
-private fun BundleCard(settings:Settings,modifier:Modifier){
-    val c=Theme.colors
-    Row(modifier.depotPanel(c.raised).padding(7.dp),horizontalArrangement=Arrangement.spacedBy(4.dp),verticalAlignment=Alignment.CenterVertically){
-        Column(Modifier.weight(.60f).fillMaxHeight(),verticalArrangement=Arrangement.spacedBy(3.dp)){
-            FitText("FEATURED BUNDLE",10f,c.accent,Modifier.fillMaxWidth(),true)
-            FitText("FROSTLINE",22f,c.ink,Modifier.fillMaxWidth(),true)
-            FitText("Ice paint · matching cosmetic parts",12f,c.ink2,Modifier.weight(1f).fillMaxWidth(),maxLines=3)
-            DepotAction("€4.99 · Preview",{},Modifier.fillMaxWidth().height(34.dp),enabled=false)
-        }
-        TankPreview(settings.tankClass,TankLook(body=3,turret=17,paint=20,skin=14),Modifier.weight(.40f).fillMaxHeight())
-    }
-}
-@Composable
-private fun EffectPreview(label:String,modifier:Modifier){
-    val c=Theme.colors
-    Column(modifier.depotPanel().padding(8.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
-        FitText(label,17f,c.ink,Modifier.fillMaxWidth(),true)
-        Canvas(Modifier.weight(1f).fillMaxWidth()){
-            val mid=Offset(size.width*.62f,size.height*.48f)
-            for(i in 0..5){
-                val k=(i+1)/6f
-                drawCircle(c.accent.copy(alpha=.48f*(1-k)),size.minDimension*.42f*k,mid,style=Stroke(2.dp.toPx()))
-                drawLine(c.accent.copy(alpha=.62f*(1-k)),Offset(size.width*.1f,size.height*(.2f+k*.6f)),mid,2.dp.toPx())
-            }
-        }
-        DepotAction("Preview · Not available",{},Modifier.fillMaxWidth().height(36.dp),enabled=false)
-    }
-}
-@Composable
-fun SupplyDepotScreen(settings:Settings,ledger:Ledger,onBack:()->Unit,onCosmetic:(Int)->Unit){
-    AdaptiveMenu{SupplyDepotContent(settings,ledger,onBack,onCosmetic)}
-}
-@Composable
-private fun SupplyDepotContent(settings:Settings,ledger:Ledger,onBack:()->Unit,onCosmetic:(Int)->Unit){
-    val c=Theme.colors
-    var tabIndex by rememberSaveable{mutableIntStateOf(0)}
-    var page by rememberSaveable{mutableIntStateOf(0)}
-    val tab=DepotTab.entries.getOrElse(tabIndex){DepotTab.FEATURED}
-    fun choose(t:DepotTab){tabIndex=t.ordinal;page=0}
-    Column(Modifier.fillMaxSize().background(c.ground).windowInsetsPadding(WindowInsets.displayCutout).padding(7.dp).testTag("s13-supply-depot"),verticalArrangement=Arrangement.spacedBy(6.dp)){
-        Row(Modifier.fillMaxWidth().height(47.dp).depotPanel().padding(horizontal=5.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
-            DepotAction("‹ Home",onBack,Modifier.width(75.dp).height(39.dp))
-            FitText("SUPPLY DEPOT",23f,c.ink,Modifier.weight(1f),true)
-            DepotWallet(DepotCurrency.GOLD,ledger.gold,Modifier.width(100.dp),{choose(DepotTab.GOLD)})
-            DepotWallet(DepotCurrency.GEMS,ledger.gems,Modifier.width(82.dp),{choose(DepotTab.GEMS)})
-        }
-        Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-            Column(Modifier.weight(.22f).fillMaxHeight().depotPanel().padding(4.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
-                DepotTab.entries.forEach{t->DepotNav(t.title,t.icon,{choose(t)},Modifier.weight(1f).fillMaxWidth().testTag("depot-tab-"+t.name),tab==t)}
-            }
-            Column(Modifier.weight(.78f).fillMaxHeight(),verticalArrangement=Arrangement.spacedBy(5.dp)){
-                FitText(tab.title.uppercase(),15f,c.accent,Modifier.fillMaxWidth(),true)
-                when(tab){
-                    DepotTab.FEATURED->{
-                        Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
-                            BundleCard(settings,Modifier.weight(1.6f).fillMaxHeight())
-                            PackCard(DepotCatalog.packs(DepotCurrency.GEMS)[1],Modifier.weight(1f).fillMaxHeight())
-                        }
-                        Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
-                            CosmeticCard(DepotCatalog.cosmetic(20)!!,settings,ledger,onCosmetic,Modifier.weight(1f).fillMaxHeight())
-                            CosmeticCard(DepotCatalog.cosmetic(17)!!,settings,ledger,onCosmetic,Modifier.weight(1f).fillMaxHeight())
-                            Column(Modifier.weight(1.45f).fillMaxHeight(),verticalArrangement=Arrangement.spacedBy(4.dp)){
-                                AdCard(DepotCurrency.GOLD,Modifier.weight(1f).fillMaxWidth())
-                                AdCard(DepotCurrency.GEMS,Modifier.weight(1f).fillMaxWidth())
-                            }
-                        }
-                    }
-                    DepotTab.GOLD,DepotTab.GEMS->{
-                        val currency=if(tab==DepotTab.GOLD)DepotCurrency.GOLD else DepotCurrency.GEMS
-                        Row(Modifier.weight(.71f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
-                            DepotCatalog.packs(currency).forEach{PackCard(it,Modifier.weight(1f).fillMaxHeight())}
-                        }
-                        AdCard(currency,Modifier.weight(.29f).fillMaxWidth())
-                    }
-                    DepotTab.SKINS,DepotTab.PARTS->{
-                        val offers=DepotCatalog.cosmetics.filter{val slot=GarageCatalog.items[it.id].slot;if(tab==DepotTab.SKINS)slot==CosmeticSlot.PAINT||slot==CosmeticSlot.SKIN else slot==CosmeticSlot.BODY||slot==CosmeticSlot.TURRET}
-                        val pages=(offers.size+3)/4
-                        Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
-                            offers.drop(page*4).take(4).forEach{CosmeticCard(it,settings,ledger,onCosmetic,Modifier.weight(1f).fillMaxHeight())}
-                        }
-                        Row(Modifier.fillMaxWidth().height(38.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
-                            DepotAction("Previous",{page=(page-1).coerceAtLeast(0)},Modifier.weight(1f).fillMaxHeight(),enabled=page>0)
-                            FitText("Page ${page+1} / $pages",13f,c.ink2,Modifier.weight(1f),true)
-                            DepotAction("Next",{page=(page+1).coerceAtMost(pages-1)},Modifier.weight(1f).fillMaxHeight(),enabled=page+1<pages)
-                        }
-                    }
-                    DepotTab.EFFECTS->Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
-                        listOf("Engine trails","Projectile effects","Spawn effects").forEach{EffectPreview(it,Modifier.weight(1f).fillMaxHeight())}
-                    }
-                    DepotTab.BUNDLES->BundleCard(settings,Modifier.weight(1f).fillMaxWidth())
-                    DepotTab.FREE->Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
-                        AdCard(DepotCurrency.GOLD,Modifier.weight(1f).fillMaxHeight())
-                        AdCard(DepotCurrency.GEMS,Modifier.weight(1f).fillMaxHeight())
-                    }
-                }
-                FitText("Optional purchases and ads are not connected in this build. Prices and rewards are provisional.",10f,c.ink2,Modifier.fillMaxWidth(),maxLines=2)
-            }
-        }
-    }
-}
-
 @Composable
 fun DailySupplyScreen(ledger:Ledger,day:Long,onClaim:()->Unit,onBack:()->Unit){
     AdaptiveMenu{DailySupplyContent(ledger,day,onClaim,onBack)}

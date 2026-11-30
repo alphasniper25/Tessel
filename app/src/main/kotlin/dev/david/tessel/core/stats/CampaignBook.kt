@@ -55,9 +55,12 @@ class CampaignBook {
         if(slot !in equipped.indices || (index != -1 && !ownsEffect(index)) || equipped[slot]==index)return false
         equipped[slot]=index;return true
     }
-    fun begin(run:UUID):Boolean{
+    fun begin(run:UUID,protected:Set<UUID> = emptySet()):Boolean{
         if(run in entries || run==UUID(0,0) || clock>=Int.MAX_VALUE)return false
-        if(entries.size==SLOTS) entries.remove(entries.values.minWith(compareBy<Entry>{if(it.flags and 1!=0)0 else 1}.thenBy{it.order}).run)
+        if(entries.size==SLOTS){
+            val victim=entries.values.filter{it.run !in protected}.minWithOrNull(compareBy<Entry>{if(it.flags and 1!=0)0 else 1}.thenBy{it.order})?:return false
+            entries.remove(victim.run)
+        }
         entries[run]=Entry(run,0,0,(++clock).toInt());return true
     }
     fun open(run:UUID)=entries[run]?.let{it.flags and 1==0}==true

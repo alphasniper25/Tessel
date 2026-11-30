@@ -170,7 +170,14 @@ fun TesselApp(
         }
     }
 
-    val dailyEligible=dev.david.tessel.BuildConfig.DEBUG&&settings.tutorialSeen&&onStart==null&&mode==Mode.HOME&&!settingsOpen&&!lobbyOpen&&!statsOpen&&!cardsOpen&&!garageOpen&&!treeOpen&&!playOpen&&!profileOpen&&!depotOpen&&!devOpen
+    androidx.compose.runtime.SideEffect{
+        ledgerStore.accountAtHome=mode==Mode.HOME&&!lobbyOpen&&lobbyState==LobbyState.Idle
+    }
+    androidx.compose.runtime.DisposableEffect(ledgerStore,soloSaves,lobby){
+        ledgerStore.savedCampaigns={ (soloSaves.saves.value.mapNotNull{it.checkpoint.campaignId}+lobby.save.runs.value.mapNotNull{it.checkpoint.campaignId}).toSet() }
+        onDispose{ledgerStore.savedCampaigns={emptySet()}}
+    }
+    val dailyEligible=settings.tutorialSeen&&onStart==null&&mode==Mode.HOME&&!settingsOpen&&!lobbyOpen&&!statsOpen&&!cardsOpen&&!garageOpen&&!treeOpen&&!playOpen&&!profileOpen&&!depotOpen&&!devOpen
     LaunchedEffect(dailyEligible,today,ledger.lastDailyDay){
         if(dailyEligible&&ledger.canClaimDaily(today)&&promptedDay!=today){promptedDay=today;rewardTab=0;dailyOpen=true}
     }

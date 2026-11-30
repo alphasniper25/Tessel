@@ -44,13 +44,14 @@ open class ScreenshotsBuild57 {
         ledger.grantTestCurrency(2000,20);ledger.migrateGarage(0)
         ledger.checkout(Workshop.quote(100)!!,0)
         var l by mutableStateOf(ledger.copy());var settings by mutableStateOf(Settings())
+        var windowTime by mutableLongStateOf(1000L*4*3600*1000)
         var screen by mutableIntStateOf(0)
         compose.setContent { TesselTheme {
             when(screen){
                 0->HomeScreen(settings,l,{},{},{},{},onGarage={screen=1},onRewards={screen=2})
                 1->GarageScreen(settings,l,{settings=it(settings)},{screen=0},equipFinish={ledger.campaign.equip(0,it-100);l=ledger.copy()})
                 2->RewardsScreen(l,30,0,{ledger.claimDaily(30);l=ledger.copy()},{m,b,x->ledger.claimTask(m,b,30,x);l=ledger.copy()},{screen=0})
-                else->WorkshopStore(settings,l,null,{ms->if(ledger.campaign.acceptWindow(Workshop.window(ms),Workshop.snapshot(ledger)))l=ledger.copy()},{q->ledger.checkout(q,Workshop.window(System.currentTimeMillis()));l=ledger.copy()},{screen=0})
+                else->WorkshopStore(settings,l,null,{ms->if(ledger.campaign.acceptWindow(Workshop.window(ms),Workshop.snapshot(ledger)))l=ledger.copy()},{q->ledger.checkout(q,Workshop.window(System.currentTimeMillis()));l=ledger.copy()},{screen=0},clock={windowTime})
             }
         }}
         capture("home");compose.runOnIdle{screen=1}
@@ -59,7 +60,7 @@ open class ScreenshotsBuild57 {
         click("‹ Home");click("Rewards");capture("rewards-daily");click("Tasks");capture("rewards-tasks")
         compose.onAllNodesWithText("Claim")[0].performClick();capture("reward-claimed")
         click("Milestones");capture("rewards-milestones")
-        compose.runOnIdle{screen=3};capture("shop-window");click("Catalog");capture("shop-catalog")
+        compose.runOnIdle{screen=3};capture("shop-window");compose.runOnIdle{windowTime+=4*3600*1000};compose.mainClock.advanceTimeBy(1200);capture("shop-next-window");click("Catalog");capture("shop-catalog")
     }
     @Test fun crewAndDefeat(){
         val a=compose.activity;val dir=File(a.cacheDir,"shot-runs-$width")
@@ -80,6 +81,32 @@ open class ScreenshotsBuild57 {
         compose.runOnIdle{screen=1};capture("continue-opt-in")
         compose.runOnIdle{ad=AdState.UNAVAILABLE};capture("continue-unavailable")
         compose.runOnIdle{ad=AdState.READY};click(AdState.READY.label);capture("continue-wait")
+    }
+    @Test fun resumedEncounterAndActualEffects(){
+        val w=dev.david.tessel.core.sim.World(seed=57)
+        w.reset(2,57);w.spawning=false
+        val renderer=dev.david.tessel.platform.game.Renderer(1.5f,dev.david.tessel.design.Palette.Dark)
+        val view=dev.david.tessel.platform.game.Viewport()
+        val ledger=Ledger();ledger.grantTestCurrency(10000,50)
+        for(slot in FinishSlot.entries){
+            val item=Workshop.items.first{it.slot==slot}
+            ledger.checkout(Workshop.quote(item.id)!!,0);ledger.campaign.equip(slot.ordinal,item.id-Workshop.FIRST)
+        }
+        renderer.finishBook=ledger.campaign
+        val x=w.players.x[1];val y=w.players.y[1]
+        for(i in 0..6)w.spawnEnemy(Bestiary.DOT,x+100+i*35,y-60+i*23)
+        w.players.hp.fill(0)
+        w.step(Array(dev.david.tessel.core.sim.MAX_PLAYERS){dev.david.tessel.core.sim.PlayerInput()})
+        check(w.resumeAfterWipe(2));check(w.players.hp[0]==0)
+        val bitmap=Bitmap.createBitmap(960,480,Bitmap.Config.ARGB_8888)
+        view.follow(960,480,1.4f,x,y)
+        renderer.cosmeticEvent(FinishSlot.MUZZLE,x+40,y,w.tick)
+        renderer.cosmeticEvent(FinishSlot.HIT,x+90,y-20,w.tick)
+        renderer.draw(android.graphics.Canvas(bitmap),w,1f,view,dev.david.tessel.platform.game.Shards(),
+            dev.david.tessel.platform.input.StickView(),dev.david.tessel.platform.input.StickView(),1)
+        val dir=File(System.getProperty("shots.dir"),"build57").apply{mkdirs()}
+        File(dir,"earned-seat-battle-$width.png").outputStream().use{bitmap.compress(Bitmap.CompressFormat.PNG,100,it)}
+        bitmap.recycle()
     }
     @Test fun tankLevels(){
         val ledger=Ledger();val tank=TankEvolution.TWIN

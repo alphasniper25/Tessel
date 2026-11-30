@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -70,7 +72,11 @@ fun StatsScreen(ledger: Ledger, now: Long, onErase: () -> Unit, onBack: () -> Un
     ) {
         Box(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = Space.x4)) {
             BackButton("Home", onBack, Modifier.align(Alignment.CenterStart))
-            if(onCodex!=null) dev.david.tessel.ui.components.SecondaryButton("Arsenal",onCodex,Modifier.align(Alignment.CenterEnd))
+            Row(Modifier.align(Alignment.Center),verticalAlignment=Alignment.CenterVertically){
+                Glyph(DepotGlyph.STATS,c.accent,Modifier.size(22.dp));Spacer(Modifier.width(8.dp))
+                FitText("STATISTICS",20f,c.ink,Modifier.width(106.dp),true)
+            }
+            if(onCodex!=null) dev.david.tessel.ui.components.SecondaryButton("Logbook",onCodex,Modifier.align(Alignment.CenterEnd))
         }
         Box(Modifier.fillMaxWidth().padding(horizontal = Space.x6), contentAlignment = Alignment.Center) {
             Segmented(tabs, tab, { tab = it }, Modifier.widthIn(max = 600.dp))

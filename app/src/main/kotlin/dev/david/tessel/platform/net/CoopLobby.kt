@@ -284,7 +284,9 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
                     cp.ids[p] = ids[p]
                     cp.names[p] = names[p]
                 }
-                save.write(cp)
+                save.write(cp).also{ok->if(!ok)main.post{
+                    android.widget.Toast.makeText(activity,"Checkpoint write failed. The previous saved run is still available.",android.widget.Toast.LENGTH_LONG).show()
+                }}
             }
         }
         game.onCampaignRematch = { save.begin(save.suggestedName(),transportName()) }

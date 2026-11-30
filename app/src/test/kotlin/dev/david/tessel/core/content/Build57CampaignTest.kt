@@ -73,6 +73,11 @@ class Build57CampaignTest{
         assertTrue(b.open(id));val out=ByteBuffer.allocate(CampaignBook.BYTES);b.write(out);assertEquals(out.capacity(),out.position())
         val reload=b.copy();assertTrue(reload.open(id));assertFalse(reload.completed(UUID(8,1)))
     }
+    @Test fun savedRunsSurviveGuestJournalPressure(){
+        val b=CampaignBook();check(b.begin(id))
+        repeat(80){check(b.begin(UUID(77,it.toLong()),setOf(id)))}
+        assertTrue(b.open(id))
+    }
     @Test fun teamResumesOnlyEarnedSeatWithoutChangingEncounter(){
         val w=World(seed=133);w.reset(3,133);val coins=w.players.coins.copyOf()
         w.players.hp.fill(0);assertFalse(w.resumeAfterWipe(2))

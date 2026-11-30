@@ -293,6 +293,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     }
     private fun keepDecisionLink(){handler.removeCallbacks(decisionPulse);handler.post(decisionPulse)}
     private var terminalPending=false
+    private var nextCapabilityAt=0L
     private var guestAwaitTerminal=false
     private fun resetDecision(){terminalPending=false;decisionFlow.value=null;pendingSeats=0;earnedSeats=0;guestAwaitTerminal=false}
     private fun beginDecision():Boolean{
@@ -351,6 +352,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         host?.clearReady();enter(Mode.OVER)
     }
     private var campaignId:UUID?=null
+    private var excludedCampaign=false
     private var campaignRestored=false
     private var campaignHost:HostLink?=null
     private var campaignClient:Link?=null
@@ -358,8 +360,9 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     private val participation=CampaignProgress()
     private fun beginTracked(id:UUID?=UUID.randomUUID(),restore:Boolean=false){
         resetDecision();attempt=0;participation.reset()
+        excludedCampaign=ledger?.state?.value?.let{it.infiniteGold||it.infiniteGems}==true
         campaignRestored=restore
-        campaignId=id?.takeIf{!cheating&&!devRun&&practice==null&&!world.duel.on&&
+        campaignId=id?.takeIf{!excludedCampaign&&!cheating&&!devRun&&practice==null&&!world.duel.on&&
             (if(restore)ledger?.state?.value?.campaign?.open(it)==true else ledger?.beginCampaign(it)==true)}
     }
     private fun announceCampaign(p:Int){
@@ -589,7 +592,12 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     /** Carries on the solo run kept in [slot]: in the shop it stopped at, or from the start. */
     fun continueRun(slot: Int) = onGameThread {
         val saved = saves?.get(slot) ?: return@onGameThread
-        if(!canResume(saved.checkpoint)){saves?.delete(slot);return@onGameThread}
+        if(!canResume(saved.checkpoint)){
+            android.os.Handler(android.os.Looper.getMainLooper()).post{
+                android.widget.Toast.makeText(context,"This encounter ended. Discard this checkpoint to free its slot.",android.widget.Toast.LENGTH_LONG).show()
+            }
+            return@onGameThread
+        }
         dropCoop()
         world.restore(saved.checkpoint, SystemClock.elapsedRealtimeNanos()) { it == HOST_PLAYER }
         world.players.appearance[0] = preferredLook
@@ -1007,6 +1015,10 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         val shown: World
         if (playingAs == Role.CLIENT && c != null) {
             loopback?.frame(usable, nowNanos)
+            if(campaignId==null && current==Mode.PLAYING && nowNanos>=nextCapabilityAt && !duelFlow.value){
+                nextCapabilityAt=nowNanos+3_000_000_000L
+                campaignClient?.send(CampaignMessage(CampaignMessage.CAPABILITY,CampaignMessage.ZERO,seat=me).bytes(),false)
+            }
             followHost(c)
             if (current == Mode.PLAYING) {
                 pendingNanos += usable
@@ -1147,7 +1159,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
 
     private fun flushLog() {
         // Practice and developer runs leave no trace in the logbook.
-        if (practice != null || cheating || devRun || campaignId?.let{ledger?.state?.value?.campaign?.unranked(it)}==true) tally.clear() else ledger?.merge(tally)
+        if (practice != null || cheating || devRun || excludedCampaign || campaignId?.let{ledger?.state?.value?.campaign?.unranked(it)}==true) tally.clear() else ledger?.merge(tally)
     }
 
     /** Writes a finished run into the ledger once, and hands the end screen its summary. */
@@ -1162,7 +1174,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             summaryFlow.value = run
             return
         }
-        if (recorded || cheating || devRun || ledger?.state?.value?.let{it.infiniteGold||it.infiniteGems}==true) {
+        if (recorded || cheating || devRun || excludedCampaign || ledger?.state?.value?.let{it.infiniteGold||it.infiniteGems}==true) {
             summaryFlow.value = run
             return
         }
@@ -1174,11 +1186,10 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         val by = Cause.type(run.killedBy)
         val research=if(ledger!=null)ResearchProgress.reward(run.stage,run.bosses,run.won) else 0
         val entry=entryOf(run,left=false)
-        val best = campaignId?.let{ledger?.finishCampaign(it,entry)} ?: (ledger?.record(entry) ?: false)
+        val best = id?.let{ledger?.finishCampaign(it,entry,tally,by)} ?: (ledger?.record(entry) ?: false)
         if(id!=null&&ledger?.state?.value?.campaign?.completed(id)!=true){summaryFlow.value=run;return}
         recorded=true
-        if(by>=0)tally.slain(by,run.stage)
-        flushLog()
+        if(id==null){if(by>=0)tally.slain(by,run.stage);flushLog()}else tally.clear()
         val gems=if(ledger!=null)PassiveExpansion.reward(run.difficulty,run.stage,run.won,false)else 0
         summaryFlow.value = run.withBest(best,research,gems)
     }
@@ -1562,7 +1573,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     }
 
     private fun dropCoop() {
-        campaignId=null;campaignHost=null;campaignClient=null;capableSeats=0;participation.reset();resetDecision()
+        excludedCampaign=false;campaignId=null;campaignHost=null;campaignClient=null;capableSeats=0;participation.reset();resetDecision()
         // Clear sandbox/practice discoveries before resetting the isolation flags.
         if(cheating||practice!=null)tally.clear()
         checkpoint = null

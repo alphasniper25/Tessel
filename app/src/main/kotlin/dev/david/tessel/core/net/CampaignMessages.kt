@@ -26,6 +26,9 @@ data class CampaignMessage(val kind:Int,val id:UUID,val attempt:Int=0,val seat:I
             val m=CampaignMessage(kind,id,b.int,b.get().toInt(),b.int,b.get().toInt(),b.get().toInt(),b.short.toInt(),b.get().toInt())
             if(kind !in CAPABILITY..END||m.seat !in 0..7||m.attempt<0||m.stage !in 0..50||m.frame !in TankEvolution.entries.indices||m.kills !in 0..10000||m.bosses !in 0..32)return null
             if(kind!=CAPABILITY&&id==ZERO)return null
+            if(kind==CAPABILITY&&(id!=ZERO||m.value!=0))return null
+            if(kind in listOf(BEGIN,DECIDE,ANSWER)&&m.value !in 0..1)return null
+            if(kind==RECEIPT&&(m.stage==0||m.value !in 1..dev.david.tessel.core.balance.GameBalance.Playtest.Xp.maxPerStage))return null
             return m
         }
     }

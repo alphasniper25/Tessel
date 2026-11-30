@@ -1,6 +1,7 @@
 package dev.david.tessel
 
 import android.graphics.Bitmap
+import dev.david.tessel.core.content.Workshop
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -200,17 +201,15 @@ class ScreenshotsProgression{
         compose.setContent{TesselTheme{
             when(screen){
                 0->HomeScreen(settings,state,{}, {}, {}, {},onShop={screen=1},onDaily={screen=2},dailyReady=true)
-                1->SupplyDepotScreen(settings,state,{screen=0},{id->if(ledger.buyCosmetic(id))state=ledger.copy()})
-                else->DailySupplyScreen(state,100L,{if(ledger.claimDaily(100L))state=ledger.copy()},{screen=0})
+                1->WorkshopStore(settings,state,null,{ms->if(ledger.campaign.acceptWindow(Workshop.window(ms),Workshop.snapshot(ledger)))state=ledger.copy()},{q->if(ledger.checkout(q,Workshop.window(System.currentTimeMillis())))state=ledger.copy()},{screen=0})
+                else->RewardsScreen(state,100L,0,{if(ledger.claimDaily(100L))state=ledger.copy()},{_,_,_->},{screen=0})
             }
         }}
         compose.onNodeWithTag("h11-home").assertExists();capture("18-h11-home")
-        compose.onNodeWithText("Shop").performClick();compose.onNodeWithTag("s13-supply-depot").assertExists();capture("19-s13-featured")
-        compose.onNodeWithTag("depot-tab-GOLD").performClick();capture("20-gold-only")
-        compose.onNodeWithTag("depot-tab-GEMS").performClick();capture("21-gems-only")
-        compose.onNodeWithTag("depot-tab-SKINS").performClick();capture("22-skins")
-        compose.onNodeWithTag("depot-tab-PARTS").performClick();capture("23-parts")
-        compose.onNodeWithTag("depot-tab-FREE").performClick();capture("24-free-rewards")
+        compose.onNodeWithText("Shop").performClick();compose.onNodeWithText("Featured").assertExists();capture("19-s13-featured")
+        compose.onNodeWithText("Gold").performClick();capture("20-gold-only")
+        compose.onNodeWithText("Gems").performClick();capture("21-gems-only")
+        compose.onNodeWithText("Catalog").performClick();capture("22-workshop-catalog")
         compose.runOnIdle{screen=2};capture("25-daily-supply")
         compose.onNodeWithText("CLAIM FREE REWARD").performClick();compose.onNodeWithText("NEXT REWARD TOMORROW").assertExists()
     }

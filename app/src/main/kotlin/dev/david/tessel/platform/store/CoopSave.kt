@@ -55,6 +55,7 @@ class CoopSave(private val directory: File, private val now: () -> Long = System
             if (row != null) rows[row.id] = row else f.renameTo(File(directory, f.name + ".damaged-" + now()))
         }
         val old = File(directory.parentFile, "coop.save")
+        if(old.isFile && old.length() !in 1..32768)old.renameTo(File(directory.parentFile,"coop.save.damaged-"+now()))
         if (old.isFile && old.length() in 1..32768) {
             val bytes = runCatching { old.readBytes() }.getOrNull()
             val cp = bytes?.let(Checkpoint::read)

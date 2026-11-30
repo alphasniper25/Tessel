@@ -461,7 +461,7 @@ class Renderer(private val density: Float, palette: Palette) {
             val margin=30f*density;val x=sx.coerceIn(margin,max(margin,canvas.width-margin));val y=sy.coerceIn(55f*density,max(55f*density,canvas.height-margin));fill.color=teamColors[p%teamColors.size];canvas.drawCircle(x,y,5f*density,fill);hpText.color=fill.color;canvas.drawText(names.getOrNull(p)?:"P${p+1}",x,y-8f*density,hpText)
         }
     }
-    private fun drawPlayer(canvas: Canvas, w: World, p: Int, blend: Float, view: Viewport) {
+    private fun drawPlayer(canvas: Canvas, w: World, p: Int, blend: Float, view: Viewport, local:Boolean=true) {
         val pl = w.players
         val x = view.screenX(lerp(pl.prevX[p], pl.x[p], blend))
         val y = view.screenY(lerp(pl.prevY[p], pl.y[p], blend))
@@ -478,7 +478,7 @@ class Renderer(private val density: Float, palette: Palette) {
             if (hurt) palette.danger else playerBody, if (hurt) palette.danger else playerFacet, palette.ground, hurt,
             if (pl.invuln[p] > 0 && !hurt) GRACE_ALPHA else 255, pl.evolution[p], pl.shieldCooldown[p],barrelCount=pl.volley(p),projectileRadius=pl.visualBulletRadius(p))
         val book=finishBook
-        if(book!=null){
+        if(local && book!=null){
             val r=Balance.PLAYER_RADIUS*view.scale
             for(slot in 0..2){val id=book.selected(slot)
                 if(id>=0)finishArt.draw(canvas,id,if(slot==2)x+r*.63f else x,if(slot==2)y-r*.45f else y,if(slot==2)r*.38f else r,if(reducedFinishes)0f else (w.tick%120)/120f)
@@ -532,7 +532,7 @@ class Renderer(private val density: Float, palette: Palette) {
      * always the round one and never confused with a teammate.
      */
     private fun drawPartner(canvas: Canvas, w: World, p: Int, blend: Float, view: Viewport) {
-        drawPlayer(canvas,w,p,blend,view)
+        drawPlayer(canvas,w,p,blend,view,local=false)
     }
 
     /** A player at zero health: an empty outline, filling up as the partner revives them. */

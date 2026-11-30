@@ -39,6 +39,21 @@ class Build57CrewsTest {
         File(dir,"junk.run.new").writeText("partial")
         assertEquals(1,CoopSave(dir).runs.value.size);assertTrue(dir.list()!!.any{it.contains(".damaged-")})
     }
+    @Test fun concurrentClaimsAndDurableWriteFailure(){
+        val f=File(folder.root,"ledger.bin");val store=LedgerStore(f);val id=UUID.randomUUID()
+        check(store.beginCampaign(id))
+        repeat(3){check(store.grantStage(dev.david.tessel.core.stats.StageReceipt(id,it+1,dev.david.tessel.core.content.TankEvolution.TWIN,4,12,0),30))}
+        val before=store.state.value.gold
+        val pool=java.util.concurrent.Executors.newFixedThreadPool(4)
+        try{
+            val claims=(1..8).map{pool.submit<Boolean>{store.claimTask(dev.david.tessel.core.stats.TaskMetric.STAGES,false,30,0)}}
+            assertEquals(1,claims.count{it.get()})
+        }finally{pool.shutdown()}
+        assertEquals(before+45,LedgerStore(f).state.value.gold)
+        val parent=File(folder.root,"blocked").apply{writeText("not a directory")}
+        val broken=LedgerStore(File(parent,"ledger.bin"))
+        assertFalse(broken.beginCampaign(UUID.randomUUID()));assertEquals(0,broken.state.value.gold)
+    }
     @Test fun duplicateLabelsRemainSeparateAndPrivate(){
         val ctx=ApplicationProvider.getApplicationContext<Context>()
         val prefs=ctx.getSharedPreferences("crews-test",0);prefs.edit().clear().commit()
