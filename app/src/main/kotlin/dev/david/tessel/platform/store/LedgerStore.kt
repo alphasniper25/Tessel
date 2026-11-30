@@ -62,6 +62,11 @@ class LedgerStore(private val file: File) {
 
     fun buyLayer(track:dev.david.tessel.core.content.GeneralTrack)=synchronized(lock){if(!ledger.buyLayer(track))false else{publish();true}}
     fun buyRepeat(track:dev.david.tessel.core.content.GeneralTrack)=synchronized(lock){if(!ledger.buyRepeat(track))false else{publish();true}}
+    fun buyTankCore()=synchronized(lock){if(!ledger.buyTankCore())false else{publish();true}}
+    fun buyBridge(id:String)=synchronized(lock){if(!ledger.buyBridge(id))false else{publish();true}}
+    fun prestige(frame:dev.david.tessel.core.content.TankEvolution?,expected:Int)=synchronized(lock){
+        if(!ledger.prestige(frame,expected))false else{publish();true}
+    }
     fun unlockTank(frame:dev.david.tessel.core.content.TankEvolution)=synchronized(lock){if(!ledger.unlockTank(frame))false else{publish();true}}
     fun buyTankResearch(frame:dev.david.tessel.core.content.TankEvolution,id:String)=synchronized(lock){if(!ledger.buyTankResearch(frame,id))false else{publish();true}}
     fun setTestWallet(gold:Boolean,gems:Boolean)=synchronized(lock){
@@ -106,7 +111,7 @@ class LedgerStore(private val file: File) {
             val next = File(file.parentFile, file.name + ".new")
             try {
                 next.writeBytes(bytes)
-                if (!next.renameTo(file)) next.copyTo(file, overwrite = true)
+                java.nio.file.Files.move(next.toPath(),file.toPath(),java.nio.file.StandardCopyOption.ATOMIC_MOVE,java.nio.file.StandardCopyOption.REPLACE_EXISTING)
             } catch (_: IOException) {
             }
         }

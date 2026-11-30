@@ -171,12 +171,20 @@ class ExpansionProfile private constructor(private val counts:List<Int>){
         val BASE_BYTES get()=PassiveExpansion.sectorCount*ExpansionEffect.entries.size
         val BYTES get()=BASE_BYTES+TankEvolution.entries.size+1
         val EMPTY by lazy{ExpansionProfile(List(BYTES){0})}
-        fun fromOwned(owned:Set<String>,ranks:List<Int> = emptyList()):ExpansionProfile{
+        fun fromOwned(owned:Set<String>,ranks:List<Int> = emptyList(), frameBonus: ((TankEvolution,ExpansionEffect)->Int)? = null):ExpansionProfile{
             val counts=IntArray(BYTES)
             for(id in owned){if(TankMastery.purchase(id)?.gate==true)continue;val n=PassiveExpansion.node(id)?:continue;val i=n.sector*ExpansionEffect.entries.size+n.effect.ordinal
                 counts[i]=(counts[i]+1).coerceAtMost(PassiveExpansion.MAX_COUNT)}
             for(track in GeneralTrack.entries){val effect=track.effect?:continue;val i=effect.ordinal;counts[i]=(counts[i]+(ranks.getOrNull(track.ordinal)?:0).coerceIn(0,GeneralProgress.MAX_EFFECTIVE)).coerceAtMost(GeneralProgress.MAX_EFFECTIVE)}
-            for(f in TankEvolution.entries)counts[BASE_BYTES+f.ordinal]=Techniques.rank(f,owned)
+            for(f in TankEvolution.entries){
+                counts[BASE_BYTES+f.ordinal]=Techniques.rank(f,owned)
+                if (frameBonus != null && PassiveExpansion.root(PassiveExpansion.frameId(f)) in owned) {
+                    for (e in ExpansionEffect.entries) {
+                        val i = PassiveExpansion.frameId(f) * ExpansionEffect.entries.size + e.ordinal
+                        counts[i] = (counts[i] + frameBonus(f,e)).coerceAtMost(PassiveExpansion.MAX_COUNT)
+                    }
+                }
+            }
             counts[BASE_BYTES+TankEvolution.entries.size]=Techniques.modes(owned) and Techniques.ASSAULT.inv()
             return if(counts.all{it==0})EMPTY else ExpansionProfile(counts.toList())
         }

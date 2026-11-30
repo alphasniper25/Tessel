@@ -15,6 +15,8 @@ import dev.david.tessel.core.content.TankEvolution
 import dev.david.tessel.core.content.Upgrades
 import dev.david.tessel.core.content.GeneralProgress
 import dev.david.tessel.core.content.GeneralTrack
+import dev.david.tessel.core.content.OrganicResearch
+import dev.david.tessel.core.content.ExpansionEffect
 import java.nio.BufferUnderflowException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -173,16 +175,97 @@ class Ledger {
     var discoveredPerks=0;private set
     private val repeatRanks=IntArray(GeneralTrack.entries.size)
     private val repeatGates=IntArray(GeneralTrack.entries.size)
+    var tankCore = false
+        private set
+    var generalPrestige = 0
+        private set
+    private var bridgeMask = 0L
+    private val framePrestige = IntArray(TankEvolution.entries.size)
+    private val carryRanks = IntArray(GeneralTrack.entries.size)
+    // A v6 paid mastery remains an entitlement even during a subsequent reset.
+    private val veteran = IntArray(TankEvolution.entries.size * TankMastery.effects.size)
+    private val veteranGates = IntArray(veteran.size)
+    private fun lane(f: TankEvolution, e: ExpansionEffect) = f.ordinal * TankMastery.effects.size + TankMastery.effects.indexOf(e)
+    fun veteranRank(f: TankEvolution, e: ExpansionEffect) = veteran[lane(f,e)]
+    fun veteranGate(f: TankEvolution, e: ExpansionEffect) = veteranGates[lane(f,e)]
+    fun carried(t: GeneralTrack) = carryRanks[t.ordinal]
+    fun level(frame: TankEvolution?) = frame?.let { framePrestige[it.ordinal] } ?: generalPrestige
+    fun ownsTank(frame: TankEvolution) = OrganicResearch.root(frame) in expansions
+    fun revealsTank(frame: TankEvolution) = ownsTank(frame) || tankCore && (!frame.secret || knowsTank(frame)) &&
+        OrganicResearch.parent(frame)?.let(::ownsTank) != false
+    fun buyTankCore(): Boolean {
+        if (tankCore || gems < B.Organic.coreGems) return false
+        if (!infiniteGems) gemBalance -= B.Organic.coreGems
+        tankCore = true
+        return true
+    }
+    internal fun ownsBridge(b: OrganicResearch.Bridge) = bridgeMask and (1L shl b.index) != 0L
+    internal fun canBuyBridge(b: OrganicResearch.Bridge) = !ownsBridge(b) && ownsTank(b.a) && ownsTank(b.b) && gems >= b.gems
+    fun buyBridge(id: String): Boolean {
+        val b = OrganicResearch.bridges.firstOrNull { it.id == id } ?: return false
+        if (!canBuyBridge(b)) return false
+        if (!infiniteGems) gemBalance -= b.gems
+        bridgeMask = bridgeMask or (1L shl b.index)
+        return true
+    }
+    fun masteryRank(f: TankEvolution, e: ExpansionEffect): Int {
+        var lo = 0
+        var hi = TankMastery.MAX_RANK
+        while (lo < hi) {
+            val mid = (lo + hi + 1) / 2
+            if (TankMastery.id(f,e,mid) in expansions) lo = mid else hi = mid - 1
+        }
+        return lo
+    }
+    fun prestigeEligible(f: TankEvolution?): Boolean {
+        if (level(f) >= B.Organic.prestigeCap) return false
+        if (f == null) return GeneralTrack.entries.all { rank(it) / GeneralProgress.PER_LAYER >= B.Organic.generalRequiredLayers }
+        return ownsTank(f) && Techniques.rank(f,expansions) >= B.Organic.abilityMilestone &&
+            TankMastery.effects.all { masteryRank(f,it) >= B.Organic.tankRequiredRanks }
+    }
+    /** Called only by the account's confirmed Home action. The expected level rejects replay. */
+    fun prestige(f: TankEvolution?, expected: Int): Boolean {
+        if (level(f) != expected || !prestigeEligible(f)) return false
+        if (f == null) {
+            for (t in GeneralTrack.entries) {
+                val excess = (rank(t) - B.Organic.generalCycleLayers * GeneralProgress.PER_LAYER).coerceAtLeast(0)
+                carryRanks[t.ordinal] = maxOf(carried(t), excess)
+            }
+            repeatRanks.fill(0)
+            repeatGates.fill(0)
+            generalPrestige++
+        } else {
+            expansions = expansions.filterTo(linkedSetOf()) { TankMastery.purchase(it)?.frame != f }
+            framePrestige[f.ordinal]++
+        }
+        return true
+    }
+    private fun effectiveRank(t: GeneralTrack) = (rank(t) + carried(t)).coerceAtMost(GeneralProgress.MAX_RANK)
+    private fun importVeteran() {
+        tankCore = TankEvolution.entries.any(::ownsTank)
+        for (id in expansions) {
+            val m = TankMastery.purchase(id) ?: continue
+            val values = if (m.gate) veteranGates else veteran
+            val index = lane(m.frame,m.effect)
+            values[index] = maxOf(values[index],m.number)
+        }
+    }
     fun rank(track:GeneralTrack)=repeatRanks[track.ordinal]
     fun gates(track:GeneralTrack)=repeatGates[track.ordinal]
-    val expansionProfile get()=ExpansionProfile.fromOwned(expansions,repeatRanks.toList())
+    val expansionProfile get() = ExpansionProfile.fromOwned(expansions,GeneralTrack.entries.map {
+        effectiveRank(it) + OrganicResearch.prestigeCounts(generalPrestige)
+    }) { frame, effect ->
+        val bridge = OrganicResearch.bridges.sumOf { if (it.effect == effect && it.applies(frame) && ownsBridge(it)) it.counts else 0 }
+        val old = if (effect in TankMastery.effects) (veteranRank(frame,effect) - masteryRank(frame,effect)).coerceAtLeast(0) else 0
+        old + bridge.coerceAtMost(B.Organic.bridgeStackCap) + if (effect == ExpansionEffect.POWER) OrganicResearch.prestigeCounts(level(frame)) else 0
+    }
     fun knowsTank(f:TankEvolution)=discoveredTanks and (1L shl f.ordinal)!=0L||PassiveExpansion.root(PassiveExpansion.frameId(f)) in expansions
     fun knowsCard(id:Int)=id in 0 until Upgrades.count&&discoveredCards and (1L shl id)!=0L
     fun knowsPerk(id:Int)=id in 0 until dev.david.tessel.core.content.Perks.count&&discoveredPerks and (1 shl id)!=0
-    fun layerPrice(layer:Int)=GeneralProgress.gemPrice(layer,rank(GeneralTrack.REFRESH))
-    fun repeatPrice(rank:Int)=GeneralProgress.goldPrice(rank,this.rank(GeneralTrack.TRADE))
-    fun canBuyLayer(t:GeneralTrack)=GeneralProgress.canGate(researchSkills,t,rank(t),gates(t),gems,rank(GeneralTrack.REFRESH))
-    fun canBuyRepeat(t:GeneralTrack)=GeneralProgress.canRank(rank(t),gates(t),gold,rank(GeneralTrack.TRADE))
+    fun layerPrice(layer:Int)=GeneralProgress.gemPrice(layer,effectiveRank(GeneralTrack.REFRESH))
+    fun repeatPrice(rank:Int)=GeneralProgress.goldPrice(rank,effectiveRank(GeneralTrack.TRADE))
+    fun canBuyLayer(t:GeneralTrack)=gates(t)<B.Organic.generalCycleLayers&&GeneralProgress.canGate(researchSkills,t,rank(t),gates(t),gems,effectiveRank(GeneralTrack.REFRESH))
+    fun canBuyRepeat(t:GeneralTrack)=rank(t)<B.Organic.generalCycleLayers*GeneralProgress.PER_LAYER&&GeneralProgress.canRank(rank(t),gates(t),gold,effectiveRank(GeneralTrack.TRADE))
     fun buyLayer(t:GeneralTrack):Boolean{
         if(!canBuyLayer(t))return false
         if(!infiniteGems)gemBalance-=layerPrice(gates(t));repeatGates[t.ordinal]++;return true
@@ -198,14 +281,13 @@ class Ledger {
     fun tankRootPrice(frame:TankEvolution):Int{
         val root=PassiveExpansion.root(PassiveExpansion.frameId(frame))
         if(root in expansions)return 0
-        val family=PassiveExpansion.root(PassiveExpansion.familyId(frame))
-        return tankResearchPrice(root)!!+(if(family in expansions)0 else tankResearchPrice(family)!!)
+        return B.Organic.rootGems
     }
     fun canUnlockTank(frame:TankEvolution):Boolean{
         val root=PassiveExpansion.root(PassiveExpansion.frameId(frame))
         val family=PassiveExpansion.root(PassiveExpansion.familyId(frame))
         val missing=if(family in expansions)1 else 2
-        return (!frame.secret||knowsTank(frame))&&root !in expansions&&expansions.size<=PassiveExpansion.MAX_OWNED-missing&&gems>=tankRootPrice(frame)
+        return tankCore&&revealsTank(frame)&&root !in expansions&&expansions.size<=PassiveExpansion.MAX_OWNED-missing&&gems>=tankRootPrice(frame)
     }
     fun unlockTank(frame:TankEvolution):Boolean{
         if(!canUnlockTank(frame))return false
@@ -217,11 +299,12 @@ class Ledger {
         return true
     }
     fun canBuyTankResearch(frame:TankEvolution,id:String):Boolean{
-        if(!knowsTank(frame)||id in expansions||expansions.size>=PassiveExpansion.MAX_OWNED)return false
+        if(!ownsTank(frame)||id in expansions||expansions.size>=PassiveExpansion.MAX_OWNED)return false
         val node=PassiveExpansion.node(id);val tech=Techniques.purchase(id)
         val sector=node?.sector?:tech?.sector?:return false
         if(sector!=PassiveExpansion.familyId(frame)&&sector!=PassiveExpansion.frameId(frame))return false
         val parent=if(node!=null)PassiveExpansion.parent(node) else tech?.parent
+        if(node != null && TankMastery.purchase(id) == null) return false
         val connected=parent==null||parent==PassiveExpansion.root(0)||parent in expansions
         return connected&&gems>=(tankResearchPrice(id)?:Int.MAX_VALUE)
     }
@@ -268,6 +351,8 @@ class Ledger {
     /** Erasing run history must not silently erase previously purchased cosmetics or reopen a daily claim. */
     fun clearedHistory()=Ledger().also{it.cosmeticOwned=cosmeticOwned;it.garageMigrated=garageMigrated;it.lastDailyDay=lastDailyDay;it.dailyIndex=dailyIndex}
     fun canBuyExpansion(id:String):Boolean{
+        // Historical numeric branches are readable; new expansion is bounded and purchased on the organic maps.
+        if (PassiveExpansion.node(id) != null || Techniques.purchase(id) != null) return false
         if(id==PassiveExpansion.root(0)&&id !in expansions&&!dev.david.tessel.core.content.ResearchProgress.edgeReached(researchSkills))return false
         return if(Techniques.purchase(id)!=null)Techniques.canBuy(id,expansions,gems,researchSkills!=0L)
         else PassiveExpansion.canBuy(id,expansions,gems,researchSkills!=0L)
@@ -294,7 +379,7 @@ class Ledger {
     private fun awardResearch(e:RunEntry){
         if(e.left)return
         val rp=dev.david.tessel.core.content.ResearchProgress
-        researchCores=(researchCores.toLong()+GeneralProgress.reward(rp.reward(e.stage,e.bosses,e.won),rank(GeneralTrack.FORTUNE))).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+        researchCores=(researchCores.toLong()+GeneralProgress.reward(rp.reward(e.stage,e.bosses,e.won),effectiveRank(GeneralTrack.FORTUNE))).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
         researchStage=maxOf(researchStage,rp.cleared(e.stage,e.won))
     }
     val best = arrayOfNulls<Best>(Difficulty.entries.size)
@@ -351,6 +436,9 @@ class Ledger {
         val c = Ledger()
         c.runs.addAll(runs)
         c.researchCores=researchCores;c.researchSkills=researchSkills;c.researchStage=researchStage
+        c.tankCore=tankCore;c.generalPrestige=generalPrestige;c.bridgeMask=bridgeMask
+        carryRanks.copyInto(c.carryRanks);framePrestige.copyInto(c.framePrestige)
+        veteran.copyInto(c.veteran);veteranGates.copyInto(c.veteranGates)
         c.gemBalance=gemBalance;c.expansions=expansions.toSet();c.setTestWallet(infiniteGold,infiniteGems)
         c.discoveredTanks=discoveredTanks;c.discoveredCards=discoveredCards;c.discoveredPerks=discoveredPerks
         repeatRanks.copyInto(c.repeatRanks);repeatGates.copyInto(c.repeatGates)
@@ -371,7 +459,7 @@ class Ledger {
     }
 
     fun write(): ByteArray {
-        val buf = ByteBuffer.allocate(352 + (GeneralTrack.entries.size-GeneralProgress.LEGACY_TRACKS)*8 + Bestiary.size * 16 + runs.size * RUN_BYTES + expansions.sumOf{1+it.length}).order(ByteOrder.LITTLE_ENDIAN)
+        val buf = ByteBuffer.allocate(V7_EXTRA + 352 + (GeneralTrack.entries.size-GeneralProgress.LEGACY_TRACKS)*8 + Bestiary.size * 16 + runs.size * RUN_BYTES + expansions.sumOf{1+it.length}).order(ByteOrder.LITTLE_ENDIAN)
         buf.put('T'.code.toByte())
         buf.put('L'.code.toByte())
         buf.put(FORMAT.toByte())
@@ -424,6 +512,11 @@ class Ledger {
         buf.putInt(cosmeticOwned);buf.put(if(garageMigrated)1.toByte() else 0.toByte());buf.putLong(lastDailyDay);buf.putInt(dailyIndex)
         buf.putLong(discoveredTanks);buf.putLong(discoveredCards);buf.putInt(discoveredPerks)
         for(i in repeatRanks.indices){buf.putInt(repeatRanks[i]);buf.putInt(repeatGates[i])}
+        buf.put(if (tankCore) 1.toByte() else 0.toByte()).put(generalPrestige.toByte()).putLong(bridgeMask)
+        carryRanks.forEach(buf::putInt)
+        framePrestige.forEach { buf.put(it.toByte()) }
+        veteran.forEach { buf.put(it.toByte()) }
+        veteranGates.forEach { buf.put(it.toByte()) }
         val out = ByteArray(buf.position())
         buf.flip()
         buf.get(out)
@@ -431,10 +524,11 @@ class Ledger {
     }
 
     companion object {
-        const val FORMAT = 6
+        const val FORMAT = 7
+        val V7_EXTRA get() = 10 + GeneralTrack.entries.size * 4 + TankEvolution.entries.size * (1 + 2 * TankMastery.effects.size)
         const val V5_TAIL = 20 + 4*8
         val V6_TAIL get()=20+GeneralTrack.entries.size*8
-        private fun tail(format:Int)=when{format>=6->V6_TAIL;format>=5->V5_TAIL;else->0}
+        private fun tail(format:Int)=when{format>=7->V6_TAIL+V7_EXTRA;format>=6->V6_TAIL;format>=5->V5_TAIL;else->0}
         const val MAX_RUNS = 200
 
         /** Room for one entry in [write]. */
@@ -549,8 +643,28 @@ class Ledger {
                         require(rank==0&&gate==0||dev.david.tessel.core.content.SkillGraph.owns(l.researchSkills,GeneralTrack.entries[i].coreId))
                         l.repeatRanks[i]=rank;l.repeatGates[i]=gate
                     }
+                    if (format >= 7) {
+                        fun bounded(max: Int) = (buf.get().toInt() and 255).also { require(it <= max) }
+                        l.tankCore = bounded(1) == 1
+                        l.generalPrestige = bounded(B.Organic.prestigeCap)
+                        l.bridgeMask = buf.long
+                        require(l.bridgeMask ushr OrganicResearch.bridges.size == 0L)
+                        for (i in l.carryRanks.indices) l.carryRanks[i] = buf.int.also { require(it in 0..GeneralProgress.MAX_RANK && (it == 0 || l.generalPrestige > 0)) }
+                        for (f in TankEvolution.entries) l.framePrestige[f.ordinal] = bounded(B.Organic.prestigeCap).also { require(it == 0 || l.ownsTank(f)) }
+                        for (i in l.veteran.indices) l.veteran[i] = bounded(TankMastery.MAX_RANK)
+                        for (i in l.veteran.indices) {
+                            val gates = bounded(TankMastery.MAX_LAYER)
+                            val ranks = l.veteran[i]
+                            require(gates == (ranks + 7)/8 || ranks % 8 == 0 && gates == ranks/8 + 1)
+                            require(gates == 0 || l.ownsTank(TankEvolution.entries[i/TankMastery.effects.size]))
+                            l.veteranGates[i] = gates
+                        }
+                        require(l.tankCore || TankEvolution.entries.none(l::ownsTank))
+                        require(OrganicResearch.bridges.all { !l.ownsBridge(it) || l.ownsTank(it.a) && l.ownsTank(it.b) })
+                    }
                     require(buf.remaining()==0)
                 }
+                if (format < 7) l.importVeteran()
                 l
             } catch (_: BufferUnderflowException) {
                 null
