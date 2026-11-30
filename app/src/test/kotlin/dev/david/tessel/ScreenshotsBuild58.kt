@@ -60,6 +60,12 @@ open class ScreenshotsBuild58 {
         var home by mutableStateOf(false)
         compose.setContent{TesselTheme{if(home)HomeScreen(Settings(),l,{},{},{},{})
             else TankSpecializationScreen(l,{false},{_,_->false},{})}}
+        val bounds=TankEvolution.entries.map{compose.onNodeWithContentDescription("Inspect ${it.label}").getUnclippedBoundsInRoot()}
+        val overlaps=bounds.indices.sumOf{i->(i+1 until bounds.size).count{j->
+            val a=bounds[i];val b=bounds[j];a.left<b.right&&b.left<a.right&&a.top<b.bottom&&b.top<a.bottom
+        }}
+        Assert.assertEquals("Overlapping hulls at ${compose.activity.resources.configuration.screenWidthDp} dp",0,overlaps)
+        capture("full-lineage")
         for(f in listOf(TankEvolution.BASIC,TankEvolution.MACHINE,TankEvolution.SNIPER,TankEvolution.OVERSEER,TankEvolution.RAMMER,TankEvolution.PRISM)){
             compose.onNodeWithText("Find tank").performClick()
             compose.onAllNodesWithText(f.label).onFirst().performScrollTo().performClick()

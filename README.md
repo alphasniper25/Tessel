@@ -1,4 +1,4 @@
-> **Current playtest source** · [Alpha.18.9 / Build 57](development/CHANGELOG-1.1.0-alpha.18.9.md) · [Verification and native gallery](development/build57/VERIFICATION.md)
+> **Current source handoff** · [Alpha.18.10 / Build 58](development/CHANGELOG-1.1.0-alpha.18.10.md) · [Verification](development/build58/VERIFICATION.md) · [Native gallery](development/build58/GALLERY.md)
 
 > **Fork development:** TESSEL Alpha.18.6 — Kirigito Studios feat. PEKEKO. See the [development roadmap](development/ROADMAP-ALPHA18.6.md) and [changelog](development/CHANGELOG-1.1.0-alpha.18.6.md). Build 54 is source-only until authorized. Historical upstream documentation below is retained for attribution and may describe older gameplay.
 

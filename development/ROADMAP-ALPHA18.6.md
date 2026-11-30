@@ -136,3 +136,15 @@ Verified signed Build 57 source `78d73c75d4fbc0da168b5dbf7c121e4c0ba8d2d3` ([CI]
 - [ ] Real friends foundation and Google Sign-In + separate Ubuntu account/social staging service; Firebase not required, no Discord, no live deployment.
 - [ ] Exact credits Kirigito Studios feat. PEKEKO, News/Upcoming, Statistics in profile, consistent art/navigation.
 - [ ] Migration, native previews, balance/Android/relay checks and hardware plan. No APK or live deployment until separately authorized.
+
+## Build 58 implementation checkpoint · 30 November 2026
+
+The source branch implements loss-safe kill and boss receipts, enemy discovery and field-guide counts, optional sample-ad continues and a separate daily Gold placement. Tank research, depot stock, Profile and News now use the revised native screens. The Google account client and separate Ubuntu service are available for staging.
+
+- [Recovery and compatibility](build58/RECOVERY.md)
+- [Tank research evaluation](build58/RESEARCH-UX.md)
+- [Native comparisons](build58/GALLERY.md)
+- [Source validation and remaining device checks](build58/VERIFICATION.md)
+- [Ubuntu account setup](../accounts/README.md)
+
+Owner review of the research entry, physical solo/two-phone ads and configured Google sign-in remain open. Build 57 remains the signed playable baseline.

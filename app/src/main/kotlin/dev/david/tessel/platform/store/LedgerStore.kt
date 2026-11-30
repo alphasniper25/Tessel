@@ -62,29 +62,38 @@ class LedgerStore(private val file: File) {
 
     fun buyLayer(track:dev.david.tessel.core.content.GeneralTrack)=synchronized(lock){if(!ledger.buyLayer(track))false else{publish();true}}
     fun buyRepeat(track:dev.david.tessel.core.content.GeneralTrack)=synchronized(lock){if(!ledger.buyRepeat(track))false else{publish();true}}
-    private fun confirmed(change:(Ledger)->Boolean):Boolean=synchronized(lock){
+    private val retryWrites by lazy {
+        java.util.concurrent.Executors.newSingleThreadScheduledExecutor{r->Thread(r,"tessel-account-retry").also{it.isDaemon=true}}
+    }
+    private fun retryAfter(attempt:Int,work:()->Unit){
+        if(attempt<3)retryWrites.schedule(work,1L shl attempt,java.util.concurrent.TimeUnit.SECONDS)
+    }
+    private fun confirmed(onDiskFailure:(()->Unit)?=null,change:(Ledger)->Boolean):Boolean=synchronized(lock){
         val candidate=ledger.copy()
         if(!change(candidate))return@synchronized false
         val bytes=candidate.write()
         // Queue behind every older snapshot. Commit the rename before acknowledging a reset.
         val saved=disk.submit<Boolean>{try{writeAtomic(bytes);true}catch(_:IOException){false}}.get()
-        if(saved){ledger=candidate;flow.value=candidate.copy()}
+        if(saved){ledger=candidate;flow.value=candidate.copy()} else onDiskFailure?.invoke()
         saved
     }
     @Volatile var developerUnlocked = false
     @Volatile var accountAtHome=true
     @Volatile var savedCampaigns:()->Set<java.util.UUID> = {emptySet()}
     fun beginCampaign(id:java.util.UUID)=confirmed{!it.infiniteGold&&!it.infiniteGems&&it.campaign.begin(id,savedCampaigns())}
-    fun grantEncounters(r:dev.david.tessel.core.net.EncounterReport)=confirmed{!it.infiniteGold&&!it.infiniteGems&&it.campaign.encounters(r,it)}
-    fun grantStage(receipt:dev.david.tessel.core.stats.StageReceipt,day:Long)=confirmed{!it.infiniteGold&&!it.infiniteGems&&it.campaign.award(receipt,day)}
+    fun grantEncounters(r:dev.david.tessel.core.net.EncounterReport,attempt:Int=0):Boolean=confirmed({retryAfter(attempt){grantEncounters(r,attempt+1)}}){!it.infiniteGold&&!it.infiniteGems&&it.campaign.encounters(r,it)}
+    fun grantStage(receipt:dev.david.tessel.core.stats.StageReceipt,day:Long,attempt:Int=0):Boolean=confirmed({retryAfter(attempt){grantStage(receipt,day,attempt+1)}}){!it.infiniteGold&&!it.infiniteGems&&it.campaign.award(receipt,day)}
     fun freezeCampaign(id:java.util.UUID,stage:Int)=confirmed{it.campaign.freeze(id,stage)}
     fun consumeContinue(id:java.util.UUID,seat:Int,unranked:Boolean=false)=confirmed{
         if(!it.campaign.consume(id,seat))false else {if(unranked)it.campaign.markUnranked(id);true}
     }
     fun markUnranked(id:java.util.UUID)=confirmed{it.campaign.markUnranked(id)}
-    fun finishCampaign(id:java.util.UUID,entry:RunEntry,tally:Tally?=null,cause:Int=-1,receipt:dev.david.tessel.core.stats.StageReceipt?=null,log:dev.david.tessel.core.net.EncounterReport?=null):Boolean{
+    fun finishCampaign(id:java.util.UUID,entry:RunEntry,tally:Tally?=null,cause:Int=-1,receipt:dev.david.tessel.core.stats.StageReceipt?=null,log:dev.david.tessel.core.net.EncounterReport?=null,attempt:Int=0):Boolean{
         var best=false
-        val saved=confirmed{next->
+        val saved=confirmed({
+            val stable=tally?.snapshot()
+            retryAfter(attempt){finishCampaign(id,entry,stable,cause,receipt,log,attempt+1)}
+        }){next->
             if(!next.infiniteGold&&!next.infiniteGems&&!next.campaign.unranked(id)){
                 receipt?.takeIf{it.run==id}?.let{next.campaign.award(it,System.currentTimeMillis()/86400000L)}
                 log?.takeIf{it.run==id}?.let{next.campaign.encounters(it,next)}

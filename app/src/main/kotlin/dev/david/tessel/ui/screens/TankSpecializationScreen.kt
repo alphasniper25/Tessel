@@ -161,9 +161,30 @@ private fun Lineage(frames:List<TankEvolution>,focus:TankEvolution?,ledger:Ledge
         val cy=if(focus==null)0f else (ys.min()+ys.max())/2
         val scale=min((w-78f).coerceAtLeast(1f)/(2*xs.maxOf{abs(it-cx)}.coerceAtLeast(1f)),
             (h-62f).coerceAtLeast(1f)/(2*ys.maxOf{abs(it-cy)}.coerceAtLeast(1f)))
+        val compact=frames.size>10
+        val nodeWidth=if(compact)32 else 60
+        val nodeHeight=if(compact)29 else 46
+        // Resolve only overlapping cards at fit scale. Preserve the original radial positions
+        // everywhere else. Pan and pinch transform this cached layout as a single unit.
+        val layout=remember(frames,focus,w,h){
+            val centers=Array(frames.size){i->val p=points.getValue(frames[i]);Offset(w/2+(p.x-cx)*scale,h/2+(p.y-cy)*scale)}
+            fun bounded(p:Offset)=Offset(p.x.coerceIn(nodeWidth/2f+1,w-nodeWidth/2f-1),p.y.coerceIn(nodeHeight/2f+1,h-nodeHeight/2f-1))
+            repeat(60){
+                for(i in centers.indices)for(j in i+1 until centers.size){
+                    val d=centers[j]-centers[i]
+                    val overlapX=nodeWidth+3f-abs(d.x);val overlapY=nodeHeight+3f-abs(d.y)
+                    if(overlapX>0f&&overlapY>0f){
+                        val shift=if(overlapX<overlapY)Offset((overlapX+.1f)*.5f*(if(d.x>=0)1 else -1),0f)
+                            else Offset(0f,(overlapY+.1f)*.5f*(if(d.y>=0)1 else -1))
+                        centers[i]=bounded(centers[i]-shift);centers[j]=bounded(centers[j]+shift)
+                    }
+                }
+            }
+            frames.indices.associate{frames[it] to centers[it]}
+        }
         fun pos(t:TankEvolution):Offset{
-            val p=points.getValue(t)
-            return Offset(w/2+panX+(p.x-cx)*scale*zoom,h/2+panY+(p.y-cy)*scale*zoom)
+            val origin=Offset(w/2,h/2)
+            return origin+Offset(panX,panY)+(layout.getValue(t)-origin)*zoom
         }
         Canvas(Modifier.fillMaxSize()){
             fun px(p:Offset)=Offset(p.x.dp.toPx(),p.y.dp.toPx())
@@ -178,8 +199,7 @@ private fun Lineage(frames:List<TankEvolution>,focus:TankEvolution?,ledger:Ledge
             FitText("Core",12f,if(ledger.tankCore)c.accent else c.ink2,Modifier.fillMaxWidth(),true)
         }
         for(t in frames){
-            val p=pos(t);val compact=frames.size>10
-            val width=if(compact)32 else 60;val height=if(compact)29 else 46
+            val p=pos(t);val width=nodeWidth;val height=nodeHeight
             Column(Modifier.offset((p.x-width/2).dp,(p.y-height/2).dp).size(width.dp,height.dp)
                 .depotPanel(if(t==focus)c.raised else c.surface).border(if(t==focus)2.dp else 1.dp,if(t==focus||ledger.canUnlockTank(t))c.accent else if(ledger.ownsTank(t))c.ink2 else c.line,RoundedCornerShape(10.dp)).clickable{select(t)}.semantics{contentDescription="Inspect ${t.label}";stateDescription=when{ledger.ownsTank(t)->"Owned";ledger.canUnlockTank(t)->"Available";else->"Locked"}},
                 horizontalAlignment=Alignment.CenterHorizontally){

@@ -1,0 +1,19 @@
+# Build 58 source verification
+
+The signed gameplay baseline is Build 57 at `78d73c75d4fbc0da168b5dbf7c121e4c0ba8d2d3`. Work began at the specified recovery branch head `6ec60708d0bfef5a4f807864a656f8d3b6ef6635`. The native store reference is Build 56 at `a149e78d7415d1f0f001c3aa52e326c44a95d99f`. The target is `com.kreatonik.tessel.debug`, version 58, `1.1.0-alpha.18.10`. Source validation runs without a distributable APK or a deployment.
+
+| Gate | Evidence |
+|---|---|
+| Android debug regression | Run `TESSEL_BALANCE_AUDIT=1 TESSEL_LOGBOOK_PROFILE=1 ./gradlew testDebugUnitTest`. Exercises real menu navigation, first-install settings, wipe/decline, unranked revive isolation, loss settlement, field-guide replay, migration, payment callbacks, expiry and storage failures. |
+| Native graphics | Run `./gradlew -Pshots testDebugUnitTest --tests '*ScreenshotsTankGeometry*' --tests '*ScreenshotsProgression*' --tests '*ScreenshotsOrganic*' --tests '*ScreenshotsBuild57*' --tests '*ScreenshotsBuild58*'`. Capture actual purchase interactions at two landscape sizes and measure time-separated pixels in isolated normal-enemy and boss attack demos. |
+| Multiplayer and accounts | 13 existing Ubuntu relay/TLS tests. Five standalone account-service tests, including concurrent acceptance, restart, both-direction blocking and official signature/audience/expiry verification. A separate Android integration test drives two test identities through HTTPS client/SQLite service exchange, request, accept, block and logout. It trusts only the fixture CA, still checks the host name, and uses an in-memory test session vault. |
+| Balance, compatibility and limits | JSON schema, generated binding check, mutation probes and original goldens cover 33 frames, 3,168 ability ranks and 7,128 mastery cases. The production profile remains **239 bytes**. Eight-seat checkpoint **4,560 bytes**. Packed capacity fixture **24,147 / 32,768 bytes**. Empty ledger **7,176 bytes**. Deep fixture **1,576,419 bytes**. Conservative encoded upper bound **1,673,160 / 2,097,152 bytes**. |
+| Staging handoff | Archive integrity checked. Includes a loopback-only launcher, locked dependencies, schema/version check, backup helper, environment example, OAuth certificate setup and tests. SHA-256 `35557b1bb794c7f5d04c0e7a3dfb4f7112e97f680819c0f3f57f954f1371f4ff`. |
+
+Local Android regression on the delivery source completed **486 tests, zero failures, zero skips** with both optional audit flags enabled. The native suite completed 33 tests, and the final six Build 58 graph/demo tests were repeated after the last layout adjustment. All 33 disclosed hull hit rectangles fit without pairwise overlap at both landscape sizes. The extracted Ubuntu ZIP passed its five tests. An online SQLite backup was restored and queried successfully.
+
+## What needs a phone or an owner decision
+
+The original certificate and APK verification came from the actual signed Build 57 artifact. Build 58’s debug resources, manifest, SDK integration, real game logic and native screens were exercised on the host. The owner’s physical install, local ledger, Google account, regional UMP state and ad inventory were not available. Consequently these checks do not establish what caused the original ten missing bosses on that particular device, prove live inventory delivery or confirm live OAuth. Repeated disk failures extending past process termination can still lose an uncommitted transaction. Staging endpoint, OAuth registration, physical two-phone callback/timeout behavior and the owner’s choice of research entry remain open.
+
+[Source workflow runs](https://github.com/alphasniper25/Tessel/actions/workflows/source-test.yml?query=branch%3Atest%2Falpha18.10-playtest-recovery) · [Root-cause and reward audit](RECOVERY.md) · [Native comparisons](GALLERY.md) · [Account service package](TESSEL-Build58-Accounts-Ubuntu.zip)

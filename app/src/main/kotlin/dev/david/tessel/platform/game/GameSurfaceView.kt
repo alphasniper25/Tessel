@@ -1261,7 +1261,12 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         val research=if(ledger!=null)ResearchProgress.reward(run.stage,run.bosses,run.won) else 0
         val entry=entryOf(run,left=false)
         val best = id?.let{ledger?.finishCampaign(it,entry,tally,by,localReceipt,if(playingAs==Role.CLIENT)lastGuestLog else encounters.report(it))} ?: (ledger?.record(entry) ?: false)
-        if(id!=null&&ledger?.state?.value?.campaign?.completed(id)!=true){summaryFlow.value=run;return}
+        if(id!=null&&ledger?.state?.value?.campaign?.completed(id)!=true){
+            eligibilityFlow.value="Could not write result · retrying storage"
+            handler.postDelayed({if(campaignId==id)eligibilityFlow.value=
+                if(ledger?.state?.value?.campaign?.completed(id)==true)"Result saved" else "Result could not be saved"},8500L)
+            summaryFlow.value=run;return
+        }
         recorded=true
         if(id==null){if(by>=0)tally.slain(by,run.stage);flushLog()}else tally.clear()
         val gems=if(ledger!=null)PassiveExpansion.reward(run.difficulty,run.stage,run.won,false)else 0

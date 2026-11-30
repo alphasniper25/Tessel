@@ -138,6 +138,11 @@ class Tally {
         dirty = true
     }
 
+    fun snapshot()=Tally().also{copy->
+        seen.copyInto(copy.seen); firstStage.copyInto(copy.firstStage)
+        defeated.copyInto(copy.defeated); killedYou.copyInto(copy.killedYou)
+        copy.tankMask=tankMask;copy.cardMask=cardMask;copy.perkMask=perkMask;copy.dirty=dirty
+    }
     val isEmpty get() = !dirty
 
     fun clear() {

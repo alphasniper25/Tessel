@@ -178,6 +178,17 @@ class StoresTest {
         assertTrue(LedgerStore(file).state.value.tankCore)
     }
 
+    @Test fun interruptedStageAutomaticallyRetriesAfterStorageRecovers(){
+        val file=File(dir,"ledger.dat");val store=LedgerStore(file);val id=java.util.UUID(58,811)
+        check(store.beginCampaign(id))
+        val r=dev.david.tessel.core.stats.StageReceipt(id,1,dev.david.tessel.core.content.TankEvolution.TWIN,0,3,1,false)
+        val obstruction=File(dir,"ledger.dat.new")
+        check(obstruction.mkdir());assertFalse(store.grantStage(r,30));check(obstruction.delete())
+        val timeout=System.nanoTime()+5_000_000_000L
+        while(store.state.value.campaign.progress(dev.david.tessel.core.stats.TaskMetric.KILLS,true,30)==0L && System.nanoTime()<timeout)Thread.sleep(25)
+        assertEquals(3L,LedgerStore(file).state.value.campaign.progress(dev.david.tessel.core.stats.TaskMetric.KILLS,true,30))
+    }
+
     @Test fun terminalWriteFailureRetriesLostRunKillsAndShopClaims(){
         val file=File(dir,"ledger.dat")
         val store=LedgerStore(file);val run=java.util.UUID(58,171)
