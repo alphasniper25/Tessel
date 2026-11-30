@@ -1,0 +1,66 @@
+name: TESSEL Build 57 authorized APK packaging
+on:
+  push:
+    branches: [build/alpha18.9-build57]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Require exact validated source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/$GH_REPO/actions/runs/46423998251 --jq .head_sha)" = "78d73c75d4fbc0da168b5dbf7c121e4c0ba8d2d3"
+          test "$(gh api repos/$GH_REPO/actions/runs/46423998251 --jq .conclusion)" = success
+          gh api repos/$GH_REPO/actions/runs/46423998251/jobs --jq '.jobs[] | [.name,.conclusion] | @tsv' > validation.tsv
+          cat validation.tsv
+          for job in balance source-test tank-screenshots ubuntu-relay; do
+            grep -Fx "$(printf '%s\tsuccess' "$job")" validation.tsv
+          done
+      - uses: actions/checkout@v4
+        with:
+          ref: 78d73c75d4fbc0da168b5dbf7c121e4c0ba8d2d3
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
+      - run: sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0"
+      - name: Assemble exact validated Build 57 source
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "78d73c75d4fbc0da168b5dbf7c121e4c0ba8d2d3"
+          python3 -B tools/balance/generate.py --check
+          chmod +x gradlew
+          for i in 1 2 3; do
+            if ./gradlew --no-daemon assembleDebug > gradle-package.log 2>&1; then cat gradle-package.log; break; fi
+            cat gradle-package.log
+            if ! grep -Eq 'status code 429|could not resolve plugin artifact|was not found in any of the following sources' gradle-package.log || [ "$i" = 3 ]; then exit 1; fi
+            sleep 15
+          done
+          mkdir -p intermediate
+          cp app/build/outputs/apk/debug/app-debug.apk intermediate/TESSEL-alpha18.9-build57-CI-INTERMEDIATE.apk
+          "${ANDROID_HOME}/build-tools/37.0.0/apksigner" verify --print-certs intermediate/TESSEL-alpha18.9-build57-CI-INTERMEDIATE.apk
+          "${ANDROID_HOME}/build-tools/37.0.0/aapt2" dump badging intermediate/TESSEL-alpha18.9-build57-CI-INTERMEDIATE.apk > intermediate/APK-BADGING.txt
+          head -1 intermediate/APK-BADGING.txt
+          git archive --format=zip --prefix=TESSEL-alpha18.9/ --output=intermediate/TESSEL-alpha18.9-build57-repository.zip HEAD
+          git rev-parse HEAD > intermediate/SOURCE-COMMIT.txt
+          mkdir -p signing-tools
+          cp "${ANDROID_HOME}/build-tools/37.0.0/lib/apksigner.jar" signing-tools/
+          cp "${ANDROID_HOME}/build-tools/37.0.0/aapt2" "${ANDROID_HOME}/build-tools/37.0.0/zipalign" signing-tools/
+          (cd signing-tools && zip ../intermediate/android-signing-tools.zip *)
+          (cd intermediate && sha256sum *.apk *.zip > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TESSEL-alpha18.9-build57-INTERMEDIATE-not-for-install
+          path: intermediate/
+          if-no-files-found: error
+          retention-days: 7
