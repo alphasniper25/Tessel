@@ -24,7 +24,7 @@ import dev.david.tessel.ui.theme.*
     }
 }
 @Composable internal fun CrewLibrary(store:CoopSave,contacts:LocalPlayers,roomName:String,rename:(String)->Unit,
-    online:Boolean,ready:Boolean,continueRun:(Checkpoint)->Unit,back:()->Unit){
+    online:Boolean,ready:Boolean,continueRun:(Checkpoint)->Unit,back:()->Unit,shareRoom:(()->Unit)?=null){
     val c=Theme.colors
     val runs by store.runs.collectAsState(); val people by contacts.people.collectAsState()
     var tab by rememberSaveable{mutableIntStateOf(0)}
@@ -68,6 +68,7 @@ import dev.david.tessel.ui.theme.*
                     }
                 }
             }else{
+                if(tab==1)AccountFriends(shareRoom)
                 FitText("On this phone · from matches you played",13f,c.ink2,Modifier.fillMaxWidth())
                 val shown=people.filter{!it.blocked&&(tab==2||it.saved)&&(it.label.contains(query,true)||it.alias.contains(query,true))}
                 if(shown.isEmpty())FitText(if(tab==1)"Save a player from Recent after a match." else "No matching recent players.",16f,c.ink,Modifier.fillMaxWidth())

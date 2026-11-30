@@ -79,7 +79,7 @@ class ScreenshotsOrganic {
         l.grantTestCurrency(0,B.Organic.coreGems+3*B.Organic.rootGems)
         var state by mutableStateOf(l.copy())
         fun update(b:Boolean):Boolean{if(b)state=l.copy();return b}
-        compose.setContent{TesselTheme{TankSpecializationScreen(state,{update(l.unlockTank(it))},{f,id->update(l.buyTankResearch(f,id))},{},
+        compose.setContent{TesselTheme{HistoricalTankScreen(state,{update(l.unlockTank(it))},{f,id->update(l.buyTankResearch(f,id))},{},
             {update(l.buyTankCore())},{update(l.buyBridge(it))},{f,n->update(l.prestige(f,n))})}}
         select("Tank Research Core");shot("05-locked-core");click("Unlock core · "+B.Organic.coreGems);click("Fit all");shot("06-five-starters")
         select("Machine Gun");click("Unlock tank · "+B.Organic.rootGems);click("Fit all");shot("07-machine-descendants")

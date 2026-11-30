@@ -824,7 +824,7 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
                     mySeat = start.you
                     playing = true
                     val encounter=java.util.UUID.randomUUID().toString()
-                    lastRoster.forEachIndexed { i,n -> if(i!=mySeat)localPlayers.met(localPlayers.key(0,encounter,i),n) }
+                    lastRoster.forEachIndexed { i,n -> if(i!=mySeat)localPlayers.recentSeat(encounter,i,n) }
                     game.names = lastRoster
                     stateFlow.value = LobbyState.Playing(host = false)
                     game.startCoopClient(toHost, start.you, start.players)

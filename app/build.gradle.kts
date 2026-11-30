@@ -19,8 +19,13 @@ android {
         applicationId = "com.kreatonik.tessel"
         minSdk = 26
         targetSdk = 37
-        versionCode = 57
-        versionName = "1.1.0-alpha.18.9"
+        for ((key,field) in mapOf("tesselAccountOrigin" to "ACCOUNT_ORIGIN","tesselGoogleAudience" to "GOOGLE_AUDIENCE")) {
+            val value=providers.gradleProperty(key).orNull.orEmpty()
+            require(value.all { it.isLetterOrDigit() || it in ":/-._" })
+            buildConfigField("String",field,"\"" + value + "\"")
+        }
+        versionCode = 58
+        versionName = "1.1.0-alpha.18.10"
         resValue("string", "app_name", "Tessel")
     }
 
@@ -73,6 +78,9 @@ dependencies {
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.foundation)
     implementation(libs.play.services.nearby)
+    implementation("androidx.credentials:credentials:1.5.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.5.0")
+    implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
     debugImplementation("com.google.android.gms:play-services-ads:25.5.0")
     debugImplementation("com.google.android.ump:user-messaging-platform:4.0.0")
     coreLibraryDesugaring(libs.desugar.jdk.libs)

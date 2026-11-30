@@ -4,7 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -40,6 +41,21 @@ fun HomeScreen(
 ) {
     AdaptiveMenu {
     val c=Theme.colors
+    var news by rememberSaveable{mutableStateOf(false)}
+    if(news){
+        androidx.activity.compose.BackHandler{news=false}
+        Column(Modifier.fillMaxSize().background(c.ground).windowInsetsPadding(WindowInsets.displayCutout).padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+            AccountHeader("News",ledger){news=false}
+            for(entry in releaseNews){
+                Column(Modifier.fillMaxWidth().depotPanel().padding(10.dp)){
+                    FitText(entry.edition,11f,c.accent,Modifier.fillMaxWidth())
+                    FitText(entry.title,19f,c.ink,Modifier.fillMaxWidth(),true)
+                    FitText(entry.detail,14f,c.ink2,Modifier.fillMaxWidth(),maxLines=2)
+                }
+            }
+        }
+        return@AdaptiveMenu
+    }
     val best=ledger.bestOverall()
     val xp=AccountProgress.xp(ledger.totals)
     Column(Modifier.fillMaxSize().background(c.ground).windowInsetsPadding(WindowInsets.displayCutout)
@@ -49,7 +65,7 @@ fun HomeScreen(
             ShardMark(Modifier.size(29.dp).semantics{contentDescription="Tessel logo"}.then(if(onLogo!=null)Modifier.clickable{onLogo()}else Modifier))
             Column(Modifier.weight(1f)){
                 FitText("TESSEL",24f,c.ink,Modifier.fillMaxWidth(),true)
-                FitText("KIRIGITO STUDIOS FEAT. PACACO",10f,c.accent,Modifier.fillMaxWidth())
+                FitText("Kirigito Studios feat. PEKEKO",10f,c.accent,Modifier.fillMaxWidth())
             }
             DepotWallet(DepotCurrency.GOLD,ledger.gold,Modifier.widthIn(min=65.dp,max=105.dp),onShop)
             DepotWallet(DepotCurrency.GEMS,ledger.gems,Modifier.widthIn(min=58.dp,max=85.dp),onShop)
@@ -61,7 +77,7 @@ fun HomeScreen(
                 DepotNav("Daily Rewards",DepotGlyph.GIFT,onDaily,Modifier.weight(1f).fillMaxWidth(),dailyReady)
                 DepotNav("Progression",DepotGlyph.TREE,onTree,Modifier.weight(1f).fillMaxWidth())
                 DepotNav("Rewards",DepotGlyph.MEDAL,onRewards,Modifier.weight(1f).fillMaxWidth())
-                DepotNav("Statistics",DepotGlyph.STATS,onStats,Modifier.weight(1f).fillMaxWidth())
+                DepotNav("News",DepotGlyph.CONTRACT,{news=true},Modifier.weight(1f).fillMaxWidth())
                 DepotNav("Logbook",DepotGlyph.ARSENAL,onCards,Modifier.weight(1f).fillMaxWidth())
                 DepotNav("Shop",DepotGlyph.SHOP,onShop,Modifier.weight(1f).fillMaxWidth())
             }
@@ -102,3 +118,9 @@ private fun HomeBattleCard(settings:Settings,coop:Boolean,onPlay:()->Unit,modifi
 }
 
 fun clock(seconds: Int) = "%d:%02d".format(seconds / 60, seconds % 60)
+
+private data class ReleaseNote(val edition:String,val title:String,val detail:String)
+private val releaseNews=listOf(
+    ReleaseNote("30 Nov 2026 · Build 58","Campaign objectives","Personal defeats and team bosses count at the shop or on defeat. Open Rewards to see your totals."),
+    ReleaseNote("30 Nov 2026 · Build 58","Supply Depot","Browse the four-hour selection or revisit any finish in the catalog. Find your statistics in your player profile.")
+)

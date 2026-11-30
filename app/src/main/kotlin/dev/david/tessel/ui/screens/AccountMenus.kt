@@ -37,6 +37,7 @@ internal fun RewardsScreen(ledger:Ledger,day:Long,initial:Int,claimDaily:()->Uni
             if(tab==0)DailySupplyContent(ledger,day,claimDaily,back,withHeader=false)
             else {
                 val milestone=tab==2
+                FitText(if(ledger.infiniteGold||ledger.infiniteGems)"Unranked test run · no XP or rewards" else if(milestone)"Lifetime milestones · claim each completed target" else "Daily tasks · reset 00:00 UTC",12f,c.ink2,Modifier.fillMaxWidth())
                 val tasks=if(milestone)TaskMetric.entries.toList() else ledger.campaign.featuredTasks(day)
                 Row(Modifier.fillMaxSize().padding(top=8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                     for(m in tasks){
@@ -48,7 +49,7 @@ internal fun RewardsScreen(ledger:Ledger,day:Long,initial:Int,claimDaily:()->Uni
                         Column(Modifier.weight(1f).fillMaxHeight().depotPanel().padding(10.dp),verticalArrangement=Arrangement.SpaceEvenly){
                             Glyph(if(m==TaskMetric.BOSSES)DepotGlyph.ARSENAL else if(milestone)DepotGlyph.MEDAL else DepotGlyph.CONTRACT,c.accent,Modifier.size(32.dp))
                             FitText(m.title,20f,c.ink,Modifier.fillMaxWidth(),true)
-                            FitText("${minOf(n,target)} / $target",16f,c.ink2,Modifier.fillMaxWidth())
+                            FitText("$n / $target",16f,c.ink2,Modifier.fillMaxWidth())
                             FitText("${prize.gold} Gold"+if(prize.gems>0)" · ${prize.gems} Gems" else "",14f,c.coin,Modifier.fillMaxWidth())
                             DepotAction(if(done)"Claimed" else "Claim",{claim(m,milestone,index)},Modifier.fillMaxWidth().height(36.dp),enabled=n>=target&&!done)
                         }
@@ -105,8 +106,17 @@ internal fun BulkButton(action:()->Int,enabled:Boolean){
     }
 }
 
+internal fun adHelp(state:dev.david.tessel.platform.ads.AdState)=when(state){
+    dev.david.tessel.platform.ads.AdState.OFF -> "Optional · tap to enable test ads first"
+    dev.david.tessel.platform.ads.AdState.PRIVACY -> "Tap to review consent"
+    dev.david.tessel.platform.ads.AdState.UNAVAILABLE -> "No ad available · tap to retry"
+    dev.david.tessel.platform.ads.AdState.READY -> "Test ad ready"
+    else -> state.label
+}
+internal fun adActionable(state:dev.david.tessel.platform.ads.AdState)=state !in listOf(dev.david.tessel.platform.ads.AdState.LOADING,dev.david.tessel.platform.ads.AdState.SHOWING)
+
 @Composable
-internal fun ContinuePanel(choice:dev.david.tessel.platform.game.GameSurfaceView.DefeatChoice,state:dev.david.tessel.platform.ads.AdState,watch:()->Unit,end:()->Unit,retry:()->Unit,leave:(()->Unit)?=null){
+internal fun ContinuePanel(choice:dev.david.tessel.platform.game.GameSurfaceView.DefeatChoice,state:dev.david.tessel.platform.ads.AdState,watch:()->Unit,end:()->Unit,retry:()->Unit,leave:(()->Unit)?=null,reason:String=""){
     val c=Theme.colors
     Box(Modifier.fillMaxSize().background(c.ground.copy(alpha=.88f)),contentAlignment=Alignment.Center){
         Column(Modifier.widthIn(max=360.dp).depotPanel().padding(16.dp).testTag("defeat-choice"),verticalArrangement=Arrangement.spacedBy(8.dp)){
@@ -114,7 +124,10 @@ internal fun ContinuePanel(choice:dev.david.tessel.platform.game.GameSurfaceView
             FitText(if(choice.waiting)"Your decision is recorded." else if(choice.canWatch)"One personal continue · ${dev.david.tessel.core.balance.GameBalance.Playtest.Continues.hpPercent}% health" else "Personal continue already used",14f,c.ink2,Modifier.fillMaxWidth())
             if(choice.waiting&&leave!=null)DepotAction("Leave match",leave,Modifier.fillMaxWidth().height(38.dp))
             if(!choice.waiting){
-                if(choice.canWatch)DepotAction(state.label,watch,Modifier.fillMaxWidth().height(40.dp),enabled=state==dev.david.tessel.platform.ads.AdState.READY)
+                if(choice.canWatch){
+                    FitText(if(reason.startsWith("Unranked"))reason else adHelp(state),12f,c.ink2,Modifier.fillMaxWidth())
+                    DepotAction("Watch test ad · Continue",watch,Modifier.fillMaxWidth().height(40.dp),enabled=adActionable(state),primary=true)
+                }
                 if(choice.canWatch&&state==dev.david.tessel.platform.ads.AdState.UNAVAILABLE)SmallButton("Retry loading",retry,Modifier.fillMaxWidth())
                 DepotAction("End run",end,Modifier.fillMaxWidth().height(40.dp))
             }
@@ -124,46 +137,54 @@ internal fun ContinuePanel(choice:dev.david.tessel.platform.game.GameSurfaceView
 
 @Composable
 internal fun WorkshopStore(settings:dev.david.tessel.platform.store.Settings,ledger:Ledger,initial:Int?,
-    tick:(Long)->Unit,buy:(WorkshopQuote)->Unit,back:()->Unit,clock:()->Long=System::currentTimeMillis){
+    tick:(Long)->Unit,buy:(WorkshopQuote)->Unit,back:()->Unit,clock:()->Long=System::currentTimeMillis,adState:dev.david.tessel.platform.ads.AdState?=null,onShopAd:()->Unit={}){
     var now by remember{mutableLongStateOf(clock())}
     LaunchedEffect(Unit){while(true){now=clock();kotlinx.coroutines.delay(1000)}}
     val current=Workshop.window(now)
     LaunchedEffect(current){tick(now)}
-    var featured by rememberSaveable{mutableStateOf(initial==null)}
-    var currency by rememberSaveable{mutableStateOf<DepotCurrency?>(null)}
-    var picked by rememberSaveable{mutableStateOf(initial)}
-    var page by rememberSaveable(featured){mutableIntStateOf(if(!featured&&initial!=null)Workshop.ids.indexOf(initial).coerceAtLeast(0)/6 else 0)}
+    val rules=dev.david.tessel.core.balance.GameBalance.Playtest.Cosmetics
     val window=ledger.campaign.window
-    val ids=if(featured)Workshop.featured(window,ledger.campaign.featuredOwned) else Workshop.ids
-    val end=(window+1)*dev.david.tessel.core.balance.GameBalance.Playtest.Cosmetics.windowHours*3600L
-    val left=(end-now/1000L).coerceIn(0,86400)
+    val stock=remember(window,ledger){Workshop.featured(window,ledger.campaign.featuredOwned,ledger.campaign::featuredRecipeOwned)}
+    val tabs=listOf("Featured","Catalog","Owned") + if(adState!=null)listOf("Free Gold") else emptyList()
+    var tab by rememberSaveable{mutableIntStateOf(if(initial==null)0 else 1)}
+    val ids=when(tab){0->stock;1->Workshop.ids;2->Workshop.ids.filter{Workshop.owned(ledger,it)};else->emptyList()}
+    var page by rememberSaveable(tab){mutableIntStateOf(if(tab==1&&initial!=null)Workshop.ids.indexOf(initial).coerceAtLeast(0)/3 else 0)}
+    val left=((window+1)*rules.windowHours*3600-now/1000).coerceIn(0,86400)
     val c=Theme.colors
     AdaptiveMenu{Column(Modifier.fillMaxSize().background(c.ground).windowInsetsPadding(WindowInsets.displayCutout).padding(8.dp)){
         AccountHeader("Supply Depot",ledger,back)
-        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-            DepotAction("Featured",{currency=null;featured=true;picked=null},Modifier.width(98.dp).height(35.dp),primary=featured&&currency==null)
-            DepotAction("Catalog",{currency=null;featured=false;picked=null},Modifier.width(98.dp).height(35.dp),primary=!featured&&currency==null)
-            for(v in DepotCurrency.entries)DepotAction(v.label,{currency=v},Modifier.width(62.dp).height(35.dp),primary=currency==v)
-            if(featured&&currency==null)FitText("Refresh in %d:%02d:%02d".format(left/3600,left/60%60,left%60),13f,c.ink2,Modifier.weight(1f))
-        }
-        if(currency!=null){CurrencyPreviews(currency!!);return@Column}
-        Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(12.dp)){
-            Column(Modifier.weight(.55f).fillMaxHeight(),verticalArrangement=Arrangement.SpaceEvenly){
-                if(ids.isEmpty())FitText("All featured items owned",18f,c.ink,Modifier.fillMaxWidth())
-                for(row in ids.drop(page*6).take(6).chunked(2))Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){
-                    for(id in row){val q=Workshop.quote(id)!!
-                        DepotAction(Workshop.item(id)?.title?:GarageCatalog.items[id].label,{picked=id},Modifier.weight(1f).height(38.dp),primary=id==picked,currency=q.currency)}
-                }
-                WorkshopPages(page,(ids.size+5)/6){page=it}
+        Row(Modifier.fillMaxSize().padding(top=5.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            Column(Modifier.width(110.dp).fillMaxHeight().depotPanel().padding(4.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
+                tabs.forEachIndexed{i,t->DepotNav(t,listOf(DepotGlyph.SHOP,DepotGlyph.TANK,DepotGlyph.CREST,DepotGlyph.GOLD)[i],{tab=i},Modifier.fillMaxWidth().weight(1f),tab==i)}
             }
-            val id=picked?.takeIf{it in ids}?:ids.firstOrNull()
-            if(id!=null)Column(Modifier.weight(.45f).fillMaxHeight(),horizontalAlignment=Alignment.CenterHorizontally){
-                WorkshopPreview(settings,ledger,id,Modifier.fillMaxWidth().weight(1f))
-                val q=Workshop.quote(id,if(featured)window else null)!!;val own=Workshop.owned(ledger,id)
-                FitText(Workshop.item(id)?.title?:GarageCatalog.items[id].label,18f,c.ink,Modifier.fillMaxWidth(),true)
-                val finish=Workshop.item(id)
-                val equipped=if(finish!=null)ledger.campaign.selected(finish.slot.ordinal)==id-Workshop.FIRST else settings.tankLook.get(GarageCatalog.items[id].slot)==id
-                DepotAction(if(equipped)"Equipped" else if(own)"Owned" else "Buy · ${q.price} ${q.currency.label}",{buy(q)},Modifier.fillMaxWidth().height(38.dp),enabled=!own&&(if(q.currency==DepotCurrency.GOLD)ledger.gold else ledger.gems)>=q.price,primary=!own)
+            Column(Modifier.fillMaxSize()){
+                FitText(if(tab==0)"Featured · %d:%02d:%02d".format(left/3600,left/60%60,left%60) else when(tab){1->"All cosmetics";2->"Your collection";else->"Daily test reward"},17f,c.ink,Modifier.fillMaxWidth(),true)
+                if(tab==3 && adState!=null){
+                    val remaining=ledger.campaign.remainingAds(now/86400000L,rules.shopAdDailyLimit)
+                    val blocked=ledger.infiniteGold||ledger.infiniteGems
+                    Column(Modifier.fillMaxSize().depotPanel().padding(12.dp),verticalArrangement=Arrangement.SpaceEvenly){
+                        FitText("+${rules.shopAdGold} Gold",22f,c.coin,Modifier.fillMaxWidth(),true)
+                        FitText(if(blocked)"Test wallets active · claims paused" else "$remaining / ${rules.shopAdDailyLimit} claims left today · resets at 00:00 UTC",15f,c.ink,Modifier.fillMaxWidth())
+                        FitText(adHelp(adState),14f,c.ink2,Modifier.fillMaxWidth())
+                        DepotAction("Watch test ad · Gold",onShopAd,Modifier.fillMaxWidth().height(40.dp),enabled=!blocked&&remaining>0&&adActionable(adState))
+                    }
+                }else{
+                    Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                        if(ids.isEmpty())FitText(if(tab==2)"Your purchases appear here" else "Collection complete",16f,c.ink2,Modifier.fillMaxWidth())
+                        for(id in ids.drop(page*3).take(3)){
+                            val f=Workshop.item(id);val q=Workshop.quote(id,if(tab==0)window else null)!!
+                            val own=Workshop.owned(ledger,id)
+                            val equipped=if(f!=null)ledger.campaign.selected(f.slot.ordinal)==id-Workshop.FIRST else settings.tankLook.get(GarageCatalog.items[id].slot)==id
+                            Column(Modifier.weight(1f).fillMaxHeight().depotPanel(if(initial==id)c.raised else c.surface).padding(5.dp)){
+                                FitText(f?.slot?.title?:GarageCatalog.items[id].slot.name,11f,c.ink2,Modifier.fillMaxWidth())
+                                WorkshopPreview(settings,ledger,id,Modifier.fillMaxWidth().weight(1f))
+                                FitText(f?.title?:GarageCatalog.items[id].label,15f,c.ink,Modifier.fillMaxWidth(),true,maxLines=2)
+                                DepotAction(if(own&&equipped)"Equipped" else if(own)"Owned" else "Buy · ${q.price} ${q.currency.label}",{buy(q)},Modifier.fillMaxWidth().height(36.dp),enabled=!own&&(if(q.currency==DepotCurrency.GOLD)ledger.gold else ledger.gems)>=q.price,currency=q.currency)
+                            }
+                        }
+                    }
+                    WorkshopPages(page,(ids.size+2)/3){page=it}
+                }
             }
         }
     }}

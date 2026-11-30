@@ -36,6 +36,14 @@ class LocalPlayers(private val prefs: SharedPreferences) {
         prefs.edit().putString("rows",list.toString()).apply()
         publish()
     }
+    // Guests cannot authenticate roster names. Collapse repeated suggestions only; never
+    // infer that a new peer owns an existing saved alias or is a verified account friend.
+    @Synchronized fun recentSeat(encounter:String,seat:Int,label:String){
+        val name=displayName(label,"Player")
+        val id=key(0,encounter,seat)
+        if(id !in rows && rows.values.any{it.label==name})return
+        met(id,label)
+    }
     @Synchronized fun met(key: String,label: String) {
         if(label.isBlank() || rows[key]?.blocked==true)return
         if(key !in rows && rows.size>=Rooms.maxFriends*3){
@@ -54,13 +62,4 @@ class LocalPlayers(private val prefs: SharedPreferences) {
     }
     @Synchronized fun remove(key:String){ rows.remove(key);persist() }
     @Synchronized fun block(key:String){rows[key]?.let{rows[key]=it.copy(saved=false,blocked=true,alias="");persist()}}
-}
-/** Future authenticated service boundary. The alpha never instantiates a remote provider. */
-interface SocialDirectory {
-    suspend fun request(friendCode:String)
-    suspend fun answer(requestId:String,accept:Boolean)
-    suspend fun setPresence(visible:Boolean)
-    suspend fun invite(friendId:String,liveRoomToken:String)
-    suspend fun block(friendId:String)
-    suspend fun deleteAccountData()
 }

@@ -48,7 +48,7 @@ import dev.david.tessel.ui.theme.Type
  * and the run in numbers.
  */
 @Composable
-fun RunOverCard(visible: Boolean, summary: RunSummary?, onAgain: () -> Unit, onHome: () -> Unit, rematch: RematchView? = null) {
+fun RunOverCard(visible: Boolean, summary: RunSummary?, onAgain: () -> Unit, onHome: () -> Unit, rematch: RematchView? = null,eligibility:String="") {
     val c = Theme.colors
     val shown = remember { Animatable(0f) }
     var present by remember { mutableStateOf(visible) }
@@ -98,6 +98,7 @@ fun RunOverCard(visible: Boolean, summary: RunSummary?, onAgain: () -> Unit, onH
                 Text(if (summary.won) "Run completed" else if (failedAtCore) "Run failed" else "Run over", Type.title1, c.ink)
                 val sub = summary.difficulty.label + if (summary.newBest) "  ·  New best" else ""
                 Text(sub, Type.subhead, c.ink2)
+                if(!summary.won&&eligibility.isNotBlank())Text(eligibility,Type.footnote,c.ink2)
                 Spacer(Modifier.height(Space.x4))
                 KilledBy(summary.killedBy)
                 ScoreBlock(summary)

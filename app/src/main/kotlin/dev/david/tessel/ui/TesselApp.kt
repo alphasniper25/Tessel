@@ -95,7 +95,18 @@ fun TesselApp(
     val technique by game.technique.collectAsState()
     val adState by ads.state.collectAsState()
     val decision by game.decision.collectAsState()
-    androidx.compose.runtime.DisposableEffect(ads,settings.rewardedContinues){ads.enable(settings.rewardedContinues);onDispose{ads.close()}}
+    val eligibility by game.eligibility.collectAsState()
+    androidx.compose.runtime.DisposableEffect(ads){onDispose{ads.close()}}
+    androidx.compose.runtime.LaunchedEffect(ads,settings.rewardedContinues){ads.enable(settings.rewardedContinues)}
+    fun requestAd(earned:()->Unit){
+        when(adState){
+            dev.david.tessel.platform.ads.AdState.OFF->store.update{it.copy(rewardedContinues=true)}
+            dev.david.tessel.platform.ads.AdState.PRIVACY->ads.privacy()
+            dev.david.tessel.platform.ads.AdState.UNAVAILABLE->ads.enable(true)
+            dev.david.tessel.platform.ads.AdState.READY->ads.show{if(it)earned()}
+            else->Unit
+        }
+    }
     val role by game.role.collectAsState()
     val shop by game.shop.collectAsState()
     val sandbox by game.sandbox.collectAsState()
@@ -269,10 +280,11 @@ fun TesselApp(
             }
         }
 
-        decision?.let{choice->dev.david.tessel.ui.screens.ContinuePanel(choice,adState,{ads.show{earned->if(earned)game.decideContinue(choice,true)}},{game.decideContinue(choice,false)},{ads.enable(settings.rewardedContinues)},leave=if(coop)({leaveCoop()}) else null)}
+        decision?.let{choice->dev.david.tessel.ui.screens.ContinuePanel(choice,adState,{requestAd{game.decideContinue(choice,true)}},{game.decideContinue(choice,false)},{ads.enable(settings.rewardedContinues)},reason=eligibility,leave=if(coop)({leaveCoop()}) else null)}
         RunOverCard(
             visible = mode == Mode.OVER && decision==null,
             summary = summary ?: lastSummary,
+            eligibility=eligibility,
             onAgain = { game.playAgain(settings.difficulty) },
             rematch = if (coop) rematch else null,
             onHome = { if (coop) leaveCoop() else game.leaveRun() },
@@ -412,7 +424,14 @@ fun TesselApp(
         if(depotOpen&&mode==Mode.HOME){
             dev.david.tessel.ui.screens.WorkshopStore(settings,ledger,shopItem,{ledgerStore.tickShop(it)},{q->
                 if(ledgerStore.checkout(q,System.currentTimeMillis()))game.menuSound()
-            },{depotOpen=false;shopItem=null;game.menuSound()})
+            },{depotOpen=false;shopItem=null;game.menuSound()},adState=if(dev.david.tessel.BuildConfig.DEBUG)adState else null,onShopAd={
+                if(adState==dev.david.tessel.platform.ads.AdState.READY){
+                    val token=java.util.UUID.randomUUID().leastSignificantBits
+                    if(ledgerStore.reserveShopAd(System.currentTimeMillis()/86400000L,token)){
+                        requestAd{ledgerStore.redeemShopAd(System.currentTimeMillis()/86400000L,token)}
+                    }
+                }else requestAd{}
+            })
         }
         if(dailyOpen&&mode==Mode.HOME){
             dev.david.tessel.ui.screens.RewardsScreen(ledger,today,rewardTab,{if(ledgerStore.claimDaily(today))game.menuSound()},
@@ -452,7 +471,7 @@ fun TesselApp(
             exit = slideOutHorizontally(Springs.ui()) { it } + fadeOut(Springs.ui()),
         ) {
             SettingsScreen(
-                onAdPrivacy=ads::privacy,
+                onAdPrivacy=ads::privacy,adDiagnostic="$eligibility · ${dev.david.tessel.ui.screens.adHelp(adState)}",onTestAd={requestAd{}},
                 settings = settings,
                 updater = updater,
                 inRun = mode != Mode.HOME,

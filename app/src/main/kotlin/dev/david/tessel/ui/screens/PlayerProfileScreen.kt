@@ -84,13 +84,7 @@ fun PlayerProfileScreen(initialName:String,ledger:Ledger,onName:(String)->Unit,o
             }
             Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(7.dp)){
                 Text("Account",Type.headline,c.ink)
-                // Deliberate placeholders: do not ask for credentials or imply authentication.
-                Row(Modifier.fillMaxWidth().background(c.surface,RoundedCornerShape(8.dp)).padding(10.dp),verticalAlignment=Alignment.CenterVertically){
-                    Box(Modifier.size(32.dp),contentAlignment=Alignment.Center){Text("G",Type.title2,c.ink2)}
-                    Column(Modifier.weight(1f).padding(start=8.dp)){
-                        Text("Google sign-in",Type.subhead,c.ink);Text("Not connected · planned",Type.footnote,c.ink3)
-                    }
-                }
+                AccountFriends()
                 Row(Modifier.fillMaxWidth().background(c.surface,RoundedCornerShape(8.dp)).padding(10.dp),verticalAlignment=Alignment.CenterVertically){
                     Canvas(Modifier.size(32.dp)){
                         val p=Path().apply{moveTo(size.width*.24f,size.height*.13f);lineTo(size.width*.82f,size.height*.5f);lineTo(size.width*.24f,size.height*.87f);close()}

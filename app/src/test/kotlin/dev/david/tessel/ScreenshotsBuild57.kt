@@ -125,7 +125,7 @@ open class ScreenshotsBuild57 {
         val id=UUID(3,4);ledger.campaign.begin(id)
         for(i in 1..3)ledger.campaign.award(StageReceipt(id,i,tank,48,2,0),0)
         var l by mutableStateOf(ledger.copy())
-        compose.setContent{TesselTheme{TankSpecializationScreen(l,{false},{_,_->false},{},onPrestige={f,n->ledger.prestige(f,n).also{l=ledger.copy()}})}}
+        compose.setContent{TesselTheme{HistoricalTankScreen(l,{false},{_,_->false},{},onPrestige={f,n->ledger.prestige(f,n).also{l=ledger.copy()}})}}
         val inspect=compose.onNodeWithTag("tank-specialization-map").fetchSemanticsNode().config[SemanticsActions.CustomActions]
         compose.runOnIdle{check(inspect.first{it.label=="Inspect Twin"}.action())}
         capture("root-level9");click("Compare stats");capture("root-live-stats");click("Overview")

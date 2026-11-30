@@ -152,7 +152,7 @@ private fun UnifiedMultiplayerHub(lobby:CoopLobby,state:LobbyState,saved:Checkpo
     }
     if(library){
         CrewLibrary(lobby.save,lobby.localPlayers,lobby.roomName,{lobby.roomName=it},online,if(online)verified&&network.canAttempt else localReady,
-            { cp-> library=false; if(online)lobby.hostOnline(address,false,pin,cp) else lobby.host(cp) },{library=false})
+            { cp-> library=false; if(online)lobby.hostOnline(address,false,pin,cp) else lobby.host(cp) },{library=false},shareRoom=if(state is LobbyState.Hosting&&state.code.isNotBlank())lobby::shareRoom else null)
         return
     }
     if(state is LobbyState.Searching&&state.invite!=null&&localReady)LaunchedEffect(state.invite){lobby.ensureLooking()}

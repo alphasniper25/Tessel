@@ -1,0 +1,54 @@
+package dev.david.tessel
+
+import android.graphics.Bitmap
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.*
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import dev.david.tessel.core.content.*
+import dev.david.tessel.core.stats.Ledger
+import dev.david.tessel.platform.ads.AdState
+import dev.david.tessel.platform.store.Settings
+import dev.david.tessel.ui.screens.*
+import dev.david.tessel.ui.theme.TesselTheme
+import org.junit.*
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk=[35],qualifiers="w914dp-h411dp-land-night-240dpi")
+open class ScreenshotsBuild58 {
+    @get:Rule val compose=createAndroidComposeRule<ComponentActivity>()
+    fun capture(name:String){
+        compose.waitForIdle()
+        val dir=File(System.getProperty("shots.dir"),"build58").apply{mkdirs()}
+        val w=compose.activity.resources.configuration.screenWidthDp
+        File(dir,"$name-$w.png").outputStream().use{compose.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG,100,it)}
+    }
+    @Test fun playerTasks(){
+        val l=Ledger().apply{grantTestCurrency(5000,500);migrateGarage(0)}
+        var state by mutableStateOf(l.copy())
+        fun update(ok:Boolean):Boolean{check(ok);state=l.copy();return ok}
+        var screen by mutableIntStateOf(0)
+        compose.setContent{TesselTheme{when(screen){
+            0,1->key(screen){TankSpecializationScreen(state,{update(l.unlockTank(it))},{f,id->update(l.buyTankResearch(f,id))},{},onCore={update(l.buyTankCore())},listFirst=screen==1)}
+            else->WorkshopStore(Settings(),state,null,{ms->if(l.campaign.acceptWindow(Workshop.window(ms),Workshop.snapshot(l)))state=l.copy()},{},{},clock={1000000000L},adState=AdState.OFF)
+        }}}
+        capture("radial-overview");compose.onNodeWithText("Unlock core",substring=true).performClick()
+        compose.onNodeWithContentDescription("Inspect Twin").performClick()
+        compose.onNodeWithText("Unlock Twin",substring=true).performClick();capture("twin-layer")
+        compose.onNodeWithText("Research ·",substring=true).performClick();capture("twin-next-rank")
+        compose.onNodeWithText("Shot damage  ▾").performClick();compose.onNodeWithText("Ability").performClick();capture("twin-ability")
+        compose.runOnIdle{screen=1};capture("list-overview")
+        compose.runOnIdle{screen=2};capture("depot-stock")
+        compose.onNodeWithText("Free Gold").performClick();capture("depot-sample-ad")
+    }
+}
+
+@Config(sdk=[35],qualifiers="w640dp-h320dp-land-night-160dpi")
+class ScreenshotsBuild58Compact:ScreenshotsBuild58()

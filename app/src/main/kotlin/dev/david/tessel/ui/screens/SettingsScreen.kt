@@ -62,6 +62,7 @@ fun SettingsScreen(
     onEditBreak: () -> Unit = {},
     fromProfile:Boolean=false,
     onAdPrivacy:()->Unit={},
+    adDiagnostic:String="",onTestAd:()->Unit={},
 ) {
     val c = Theme.colors
     Column(
@@ -128,6 +129,8 @@ fun SettingsScreen(
                 Group("Sound") {
                     if(dev.david.tessel.BuildConfig.DEBUG){
                         ToggleRow("Rewarded test continues",settings.rewardedContinues,{v->onChange{it.copy(rewardedContinues=v)}},detail="Optional after campaign defeat. Uses a Google test ad.")
+                        Text(adDiagnostic,Type.footnote,c.ink2)
+                        SecondaryButton("Try test ad · diagnostic",onTestAd)
                         if(settings.rewardedContinues)SecondaryButton("Ad privacy choices",onAdPrivacy)
                     }
                     ToggleRow("Sound effects", settings.sound, { v -> onChange { it.copy(sound = v) } }, detail = "Original layered combat and reward sounds.")
@@ -208,8 +211,8 @@ fun SettingsScreen(
                 ) {
                     Column(Modifier.padding(horizontal = Space.x4, vertical = Space.x3), verticalArrangement = Arrangement.spacedBy(Space.x1)) {
                         Text("Tessel", Type.headline, c.ink)
-                        Text("Kirigito Studios featuring Pacaco", Type.headline, c.accent)
-                        Text("Developed together by Kirigito Studios and Pacaco.", Type.footnote, c.ink2)
+                        Text("Kirigito Studios feat. PEKEKO", Type.headline, c.accent)
+                        Text("Developed together by Kirigito Studios and PEKEKO.", Type.footnote, c.ink2)
                         Text("Special thanks to David Steenvoorden for the original idea and prototype.", Type.body, c.ink2)
                         Text("Original prototype built together with Claude Code.", Type.footnote, c.ink2)
                     }

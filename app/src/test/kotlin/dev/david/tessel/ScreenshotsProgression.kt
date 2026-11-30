@@ -114,7 +114,7 @@ class ScreenshotsProgression{
         var state by mutableStateOf(l.copy())
         var tanks by mutableStateOf(false)
         compose.setContent{TesselTheme{
-            if(tanks)TankSpecializationScreen(state,{frame->l.unlockTank(frame).also{state=l.copy()}},{frame,id->l.buyTankResearch(frame,id).also{state=l.copy()}},{tanks=false},onCore={l.buyTankCore().also{state=l.copy()}})
+            if(tanks)HistoricalTankScreen(state,{frame->l.unlockTank(frame).also{state=l.copy()}},{frame,id->l.buyTankResearch(frame,id).also{state=l.copy()}},{tanks=false},onCore={l.buyTankCore().also{state=l.copy()}})
             else GeneralPassiveTreeScreen(state,{id->if(l.buyResearch(id))state=l.copy()},{track->if(l.buyLayer(track))state=l.copy()},{track->if(l.buyRepeat(track))state=l.copy()},{},onTanks={tanks=true})
         }}
         compose.onNodeWithText("Fit all").performClick();capture("42-all-major-gem-gates")
@@ -165,7 +165,7 @@ class ScreenshotsProgression{
         check(l.buyTankResearch(TankEvolution.OVERSEER,Techniques.rankId(TankEvolution.OVERSEER,1)))
         var state by mutableStateOf(l.copy())
         compose.setContent{TesselTheme{
-            TankSpecializationScreen(state,{f->l.unlockTank(f).also{state=l.copy()}},{f,id->l.buyTankResearch(f,id).also{state=l.copy()}},{})
+            HistoricalTankScreen(state,{f->l.unlockTank(f).also{state=l.copy()}},{f,id->l.buyTankResearch(f,id).also{state=l.copy()}},{})
         }}
         inspectTankType("Basic")
         capture("50-mastery-and-ability-map")
@@ -207,8 +207,8 @@ class ScreenshotsProgression{
         }}
         compose.onNodeWithTag("h11-home").assertExists();capture("18-h11-home")
         compose.onNodeWithText("Shop").performClick();compose.onNodeWithText("Featured").assertExists();capture("19-s13-featured")
-        compose.onNodeWithText("Gold").performClick();capture("20-gold-only")
-        compose.onNodeWithText("Gems").performClick();capture("21-gems-only")
+        compose.onNodeWithText("Owned").performClick();capture("20-owned-cosmetics")
+        compose.onNodeWithText("Featured").performClick();capture("21-featured-cosmetics")
         compose.onNodeWithText("Catalog").performClick();capture("22-workshop-catalog")
         compose.runOnIdle{screen=2};capture("25-daily-supply")
         compose.onNodeWithText("CLAIM FREE REWARD").performClick();compose.onNodeWithText("NEXT REWARD TOMORROW").assertExists()
