@@ -1,5 +1,7 @@
 # TESSEL Alpha.18.6 — phased development roadmap
 
+[Build 57 progression, reward and service update](build57/VERIFICATION.md). Earlier milestones and estimates below retain their original build context.
+
 Baseline: Build 53 (cb18bb82c943d299e3e03c3d9ba833dafc1f6d2d). New development branch: test/alpha18.6-stability. Build 54 is reserved for source validation only. No APK until the owner explicitly requests one. All phases retain current saves, purchase IDs, local multiplayer performance, and self-signed HTTPS support wherever compatible.
 
 ## Phase 1 — stability, multiplayer usability, developer controls

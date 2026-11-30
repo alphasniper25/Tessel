@@ -1,3 +1,5 @@
+> **Current playtest source** · [Alpha.18.9 / Build 57](development/CHANGELOG-1.1.0-alpha.18.9.md) · [Verification and native gallery](development/build57/VERIFICATION.md)
+
 > **Fork development:** TESSEL Alpha.18.6 — Kirigito Studios featuring Pacaco. See the [development roadmap](development/ROADMAP-ALPHA18.6.md) and [changelog](development/CHANGELOG-1.1.0-alpha.18.6.md). Build 54 is source-only until authorized. Historical upstream documentation below is retained for attribution and may describe older gameplay.
 
 # Tessel

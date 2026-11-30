@@ -1,5 +1,7 @@
 # TESSEL balance reference
 
+[Build 57 progression, reward and service update](../build57/BALANCE.md). Earlier milestones and estimates below retain their original build context.
+
 The Android app and the headless simulator use the same Kotlin values generated from `app/src/main/assets/balance/tessel_balance.json`. Edit the asset, then run the following commands from the repository root. A normal Android build runs the generator automatically. Standalone Kotlin users should regenerate before compiling. Python 3.9+ is sufficient for generation.
 
 ```sh

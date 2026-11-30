@@ -1,0 +1,87 @@
+frames 33 e3a0469e25d4b83e435031836461cbafcbc8265e2ed134c2826727ca90bab475
+abilities 3168 98b39850d65d8aa28bd0af49fd81a77005e6c5d1e339c58be23cca361eaf8594
+mastery 7128 90adaaa4eb6772c0e6a6c3e37e8af36bf1ce04bb264218adcfb2e06f6425dad4
+general 1993 5f5e04208c8ff6447b5f23a474f3df3f53211ccfe7bf3d38e5f3c8900609d168
+campaign 200 aa862752376bc4fa6200bd83116f7dfb6d238d2090bc7be807ee93453409f378
+shop 13205 f386209132f0dcd48996b8ad92c888b91ee9ab5597745e5c07179f71e051f3e7
+enemies 1600 32b83aaead4c982d0f1b33e82174a29041e56ed8abfdc1df9c90bdaafeccf28b
+account 33 fb296a827f0a4c169ef8bec9614ab963e02a7f305a068485038c73df35ecee7a
+ledger 592 1d6aa4d2859cf5eff8bcd8fe907ddb98e0ff7a77f1b7c78065eccec60f4f63c8
+checkpoint 532 ed4faf56edc7aa26278f8b6a264ca27cb347891509aedec3e9c2e0799a92403c
+wire36 743 3aefca2c8cc03b16c0ac3def532bca1ccd4f295c2d57271fef6b0033e00f14c8
+stage45 64058
+stage46-locked-after-save 64058
+stage46-unlocked 68862
+One 30-node route to six historical sector ends costs 7890 Gold.
+Full permanent core costs 12870 Gold.
+All seven tracks at layer 1: 2696 Gold, 14 Gems.
+All seven tracks at layer 2: 7658 Gold, 42 Gems.
+Prestige 0 grants 0 counts; universal power=0.0%, exact-type power=0.0%.
+Prestige 1 grants 2 counts; universal power=0.23076923%, exact-type power=2.4615386%.
+Prestige 2 grants 3 counts; universal power=0.3333333%, exact-type power=3.5555556%.
+Prestige 3 grants 4 counts; universal power=0.4285714%, exact-type power=4.5714283%.
+Twin prestige 1: cycle mastery 24 Gems, cumulative 34 Gems.
+Twin prestige 2: cycle mastery 24 Gems, cumulative 58 Gems.
+Twin prestige 3: cycle mastery 24 Gems, cumulative 82 Gems.
+general nodes=186 edges=426 crossings=0 occlusions=0 minDistance=98.20157541512737
+BASIC nodes=313 edges=755 crossings=0 occlusions=0 minDistance=156.031281384773
+TWIN nodes=313 edges=755 crossings=0 occlusions=0 minDistance=171.72219866017875
+MACHINE nodes=313 edges=755 crossings=0 occlusions=0 minDistance=164.39780455126052
+SNIPER nodes=313 edges=755 crossings=0 occlusions=0 minDistance=155.40012867376348
+RAMMER nodes=313 edges=755 crossings=0 occlusions=0 minDistance=165.70843363634492
+TRIPLET nodes=313 edges=755 crossings=0 occlusions=0 minDistance=194.59526332011328
+QUAD nodes=313 edges=755 crossings=0 occlusions=0 minDistance=160.82288564500246
+MINIGUN nodes=313 edges=755 crossings=0 occlusions=0 minDistance=164.51417868553872
+DESTROYER nodes=313 edges=755 crossings=0 occlusions=0 minDistance=156.84865893526387
+ASSASSIN nodes=313 edges=755 crossings=0 occlusions=0 minDistance=164.49981521902063
+OVERSEER nodes=313 edges=755 crossings=0 occlusions=0 minDistance=174.48167863558248
+SMASHER nodes=313 edges=755 crossings=0 occlusions=0 minDistance=161.12753393106755
+FORTRESS nodes=313 edges=755 crossings=0 occlusions=0 minDistance=164.76379092549112
+FOCUS nodes=313 edges=755 crossings=0 occlusions=0 minDistance=173.70659015260412
+FAN nodes=313 edges=755 crossings=0 occlusions=0 minDistance=187.36591327321278
+CROSSFIRE nodes=313 edges=755 crossings=0 occlusions=0 minDistance=162.11122220050925
+QUAD_GUARD nodes=313 edges=755 crossings=0 occlusions=0 minDistance=195.60912182863376
+GATLING nodes=313 edges=755 crossings=0 occlusions=0 minDistance=164.67226612785004
+SUPPRESSOR nodes=313 edges=755 crossings=0 occlusions=0 minDistance=140.87718553010518
+ANNIHILATOR nodes=313 edges=755 crossings=0 occlusions=0 minDistance=196.79640718596994
+ARTILLERY nodes=313 edges=755 crossings=0 occlusions=0 minDistance=163.18285949835192
+RANGER nodes=313 edges=755 crossings=0 occlusions=0 minDistance=158.27620866594876
+MARKSMAN nodes=313 edges=755 crossings=0 occlusions=0 minDistance=160.27998319480562
+OVERLORD nodes=313 edges=755 crossings=0 occlusions=0 minDistance=171.64871369747414
+SWARM nodes=313 edges=755 crossings=0 occlusions=0 minDistance=180.8276184541947
+SPIKE nodes=313 edges=755 crossings=0 occlusions=0 minDistance=168.84188588221397
+BLITZ nodes=313 edges=755 crossings=0 occlusions=0 minDistance=166.06509786357856
+LANDMINE nodes=313 edges=755 crossings=0 occlusions=0 minDistance=163.49107211723185
+GUARDIAN nodes=313 edges=755 crossings=0 occlusions=0 minDistance=138.12053582800993
+MOTHERSHIP nodes=313 edges=755 crossings=0 occlusions=0 minDistance=174.82025642563954
+PRISM nodes=313 edges=755 crossings=0 occlusions=0 minDistance=163.68675124269154
+DREADNOUGHT nodes=313 edges=755 crossings=0 occlusions=0 minDistance=148.99937500683583
+TEMPEST nodes=313 edges=755 crossings=0 occlusions=0 minDistance=163.55688334873045
+future-9-regions nodes=162 edges=365 crossings=0 occlusions=0 minDistance=96.56876151964022
+XP frame=BASIC tier=0 activity=35% xp/clear=2 clears-to-10=77 (all four difficulties)
+XP frame=BASIC tier=0 activity=65% xp/clear=5 clears-to-10=31 (all four difficulties)
+XP frame=BASIC tier=0 activity=90% xp/clear=7 clears-to-10=22 (all four difficulties)
+XP frame=TWIN tier=1 activity=35% xp/clear=3 clears-to-10=52 (all four difficulties)
+XP frame=TWIN tier=1 activity=65% xp/clear=6 clears-to-10=26 (all four difficulties)
+XP frame=TWIN tier=1 activity=90% xp/clear=9 clears-to-10=18 (all four difficulties)
+XP frame=OVERSEER tier=2 activity=35% xp/clear=4 clears-to-10=39 (all four difficulties)
+XP frame=OVERSEER tier=2 activity=65% xp/clear=8 clears-to-10=20 (all four difficulties)
+XP frame=OVERSEER tier=2 activity=90% xp/clear=11 clears-to-10=14 (all four difficulties)
+XP frame=OVERLORD tier=3 activity=35% xp/clear=5 clears-to-10=31 (all four difficulties)
+XP frame=OVERLORD tier=3 activity=65% xp/clear=9 clears-to-10=18 (all four difficulties)
+XP frame=OVERLORD tier=3 activity=90% xp/clear=13 clears-to-10=12 (all four difficulties)
+XP frame=PRISM tier=4 activity=35% xp/clear=5 clears-to-10=31 (all four difficulties)
+XP frame=PRISM tier=4 activity=65% xp/clear=10 clears-to-10=16 (all four difficulties)
+XP frame=PRISM tier=4 activity=90% xp/clear=15 clears-to-10=11 (all four difficulties)
+XP frame=DREADNOUGHT tier=4 activity=35% xp/clear=5 clears-to-10=31 (all four difficulties)
+XP frame=DREADNOUGHT tier=4 activity=65% xp/clear=10 clears-to-10=16 (all four difficulties)
+XP frame=DREADNOUGHT tier=4 activity=90% xp/clear=15 clears-to-10=11 (all four difficulties)
+Starter extent=4832.405 world units; Build 56 extent=108800.0; visible majors=14.
+full network nodes=10334 edges=24952 render-model heap delta=9585696 bytes generation=345.11469 ms
+1000 viewport traversals=176.760049 ms mean node candidates=23 mean edge candidates=111
+Audited 37 inter-region links against every edge and node.
+frame-full ledger=95875 profile=239 eight-seat checkpoint=4560 populated snapshot=810 packet ceiling=32768 bytes
+Capacity fixture of eight seats, full enemies, coins, events and projectile deltas: 24147 snapshot bytes.
+deep fixture IDs=16384 max-ID-length=95 runs=200 bytes=1571739 median-read-ms=85.749501
+empty ledger=2496 bytes; conservative encoded upper bound=1668480
+Twelve edited JSON fields reached production gameplay and purchase callers.
