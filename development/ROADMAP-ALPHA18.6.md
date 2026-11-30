@@ -114,3 +114,11 @@ Playable Build 56 source `a149e78d7415d1f0f001c3aa52e326c44a95d99f` passed [all 
 - [ ] Full source regression, native visual review, JSON and save/wire compatibility audit; no APK until separately requested.
 
 Phase 2B in-run pricing, full relay reconnection, real billing, trusted social services and unrelated roadmap items remain separate.
+
+### Additional owner scope (Build 57 Work package)
+- [ ] Remove Cards and old Missions from Logbook and retire obsolete card collection/card mission systems. Replace live old mission gating with tree-compatible availability, preserve upgrade IDs/rarity/stock/locked quotes and compatibility readers; keep Tanks, Enemies and actual Perks.
+- [ ] Home: clickable central tank opens Garage; replace Garage nav with Rewards, keep Daily Rewards shortcut into same Rewards view; consistent shared landscape templates and designer-led authored/licensed game-art polish.
+- [ ] New Rewards: daily claims, real tasks and milestones with meaningful account Gold/Gems; bounded, idempotent and fair rewards, no duplicate daily claim or developer farming.
+- [ ] Developer-only scoped Buy All for finite general/tank research, guarded transaction, no automatic prestige or secret leakage.
+- [ ] Individual tank XP earned from legitimate gameplay; cap at level 10, tank prestige eligible at level 10 with owned root, reset only that frame's active XP/mastery cycle, keep permanent entitlements; root inspector shows accurate tank stats, XP and compact prestige action.
+- [ ] Follow the latest [consolidated Work specification](PLAYTEST-POLISH-WORK-PLAN.md), sections J–O supersede conflicting earlier choices. No APK.
