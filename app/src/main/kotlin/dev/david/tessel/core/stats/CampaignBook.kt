@@ -16,7 +16,8 @@ class CampaignBook {
         const val FRAMES = 64
         const val EFFECT_SLOTS = 8
         const val V8_BYTES = 8 + FRAMES*4 + 8 + 8 + 3*8*3 + 4 + 8 + 8 + EFFECT_SLOTS + SLOTS*(16+4+4+4+4)
-        const val BYTES = V8_BYTES + SLOTS * 12 + 16 + 8 + 3 * 8 + 3 * 8
+        const val LOG_TYPES=64
+        const val BYTES = V8_BYTES + SLOTS * (12+4+LOG_TYPES*2) + 16 + 8 + 3 * 8 + 3 * 8
         private const val LIMIT = 1_000_000_000_000L
         val levels = with(Rules.Xp){intArrayOf(level1,level2,level3,level4,level5,level6,level7,level8,level9,level10)}
         fun level(xp:Int) = levels.count { it<=xp }.coerceAtLeast(1)
@@ -43,7 +44,7 @@ class CampaignBook {
     var window=-1L;private set
     var cosmetics=0L;private set
     private val equipped=IntArray(EFFECT_SLOTS){-1}
-    private data class Entry(val run:UUID,var stage:Int,var flags:Int,val order:Int,var defeatedStage:Int=0, var pending:Int=0, var kills:Int=0, var bosses:Int=0)
+    private data class Entry(val run:UUID,var stage:Int,var flags:Int,val order:Int,var defeatedStage:Int=0, var pending:Int=0, var kills:Int=0, var bosses:Int=0,var logStage:Int=0,val logCounts:IntArray=IntArray(LOG_TYPES))
     private val entries=linkedMapOf<UUID,Entry>()
     fun experience(f:TankEvolution)=xp[f.ordinal]
     fun resetXp(f:TankEvolution){xp[f.ordinal]=0}
@@ -117,6 +118,24 @@ class CampaignBook {
     private fun advanceDay(period:Long){
         if(period>day){day=period;daily.fill(0);dailyClaims=0}
     }
+    fun encounters(r:dev.david.tessel.core.net.EncounterReport,l:Ledger):Boolean {
+        val e=entries[r.run]?:return false
+        if(!open(r.run)||unranked(r.run)||!r.valid()||r.stage<e.logStage)return false
+        var changed=r.stage>e.logStage
+        if(changed){e.logStage=r.stage;e.logCounts.fill(0)}
+        for(i in r.defeated.indices){
+            if(r.seen and (1L shl i)==0L)continue
+            if(!l.seen[i]||r.stage<l.firstStage[i]){
+                l.seen[i]=true;l.firstStage[i]=r.stage;changed=true
+            }
+            val delta=r.defeated[i]-e.logCounts[i]
+            if(delta>0){
+                l.defeated[i]=(l.defeated[i].toLong()+delta).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+                e.logCounts[i]=r.defeated[i];changed=true
+            }
+        }
+        return changed
+    }
     fun award(receipt:StageReceipt,period:Long):Boolean{
         val e=entries[receipt.run]?:return false
         if(!open(receipt.run)||unranked(receipt.run)||receipt.stage !in 1..50||receipt.stage<=e.stage||
@@ -165,7 +184,8 @@ class CampaignBook {
         val ext=entries.values.iterator()
         repeat(SLOTS){
             val e=if(ext.hasNext())ext.next() else null
-            b.putInt(e?.pending?:0).putInt(e?.kills?:0).putInt(e?.bosses?:0)
+            b.putInt(e?.pending?:0).putInt(e?.kills?:0).putInt(e?.bosses?:0).putInt(e?.logStage?:0)
+            repeat(LOG_TYPES){i->b.putShort((e?.logCounts?.get(i)?:0).toShort())}
         }
         b.putLong(adDay).putInt(adCount).putInt(0).putLong(pendingAd)
         extra.forEach(b::putLong);windowExtra.forEach(b::putLong)
@@ -190,7 +210,10 @@ class CampaignBook {
             repeat(SLOTS){
                 val stage=b.int;val kills=b.int;val bosses=b.int
                 require(stage in 0..50&&kills in 0..10000&&bosses in 0..32)
-                if(rows.hasNext())rows.next().also{it.pending=stage;it.kills=kills;it.bosses=bosses}
+                val logStage=b.int.also{require(it in 0..50)}
+                val row=if(rows.hasNext())rows.next() else null
+                row?.also{it.pending=stage;it.kills=kills;it.bosses=bosses;it.logStage=logStage}
+                repeat(LOG_TYPES){i->val count=b.short.toInt();require(count in 0..10000);row?.logCounts?.set(i,count)}
             }
             adDay=b.long.also{require(it>=-1)};adCount=b.int.also{require(it in 0..100)};require(b.int==0);pendingAd=b.long
             for(a in listOf(extra,windowExtra))for(i in a.indices)a[i]=b.long.also{require(it in 0..0xffffffffL)}

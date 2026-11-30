@@ -97,6 +97,7 @@ fun DevScreen(
     onHaptic:(Int)->Unit,
     liveShop:ShopView?=null,
     onWallet:(Int,Int)->Unit={_,_->},
+    onCompleteFrame:((TankEvolution)->Int)?=null,
     backLabel:String="Settings",
     sandbox:Boolean=false,
     onBack: () -> Unit,
@@ -141,6 +142,7 @@ fun DevScreen(
             ) {
                 if(!inRun){
                     Group("Test wallet",footer="Debug only. Unlimited spending does not change the stored balances. Unlocks purchased during testing stay on this test account. Turn off to restore normal balances."){
+                        if(onCompleteFrame!=null && !inRun)BulkButton({onCompleteFrame(frame)},dev.infiniteGold&&dev.infiniteGems)
                         ToggleRow("Infinite Gold",dev.infiniteGold,{v->change{it.copy(infiniteGold=v)}})
                         ToggleRow("Infinite Gems",dev.infiniteGems,{v->change{it.copy(infiniteGems=v)}})
                     }

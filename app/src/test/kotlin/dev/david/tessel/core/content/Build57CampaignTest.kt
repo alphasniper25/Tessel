@@ -90,7 +90,7 @@ class Build57CampaignTest{
         RewardDelivery(decisions::add).apply{dismissed(pending::add);earned();earned();pending.single()();failed()}
         RewardDelivery(decisions::add).apply{dismissed{it()};earned()}
         RewardDelivery(decisions::add).apply{failed();earned()}
-        DisabledContinueAds().show(decisions::add)
+        DisabledContinueAds().show(AdPlacement.DIAGNOSTIC,decisions::add)
         assertEquals(listOf(true,false,false,false),decisions)
     }
     @Test fun shopMembershipCostsStableWindowAndHistory(){

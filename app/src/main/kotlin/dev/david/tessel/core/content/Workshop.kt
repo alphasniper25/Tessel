@@ -45,7 +45,8 @@ object Workshop{
         val out=ArrayList<Int>()
         for(round in 0 until available.size){
             val g=groups[Math.floorMod(window+round,groups.size.toLong()).toInt()]
-            val slot=Math.floorMod(window*7+Cosmetics.catalogSeed+round/groups.size+g.first(),g.size.toLong()).toInt()
+            val salt=java.lang.Integer.rotateLeft((g.first()+1)*0x45d9f3b,11)
+            val slot=Math.floorMod(window*7+Cosmetics.catalogSeed+round/groups.size+salt,g.size.toLong()).toInt()
             val id=g[slot]
             if(id !in out)out+=id
             if(out.size==Cosmetics.featuredSlots)break

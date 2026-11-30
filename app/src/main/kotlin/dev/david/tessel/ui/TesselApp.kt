@@ -98,12 +98,13 @@ fun TesselApp(
     val eligibility by game.eligibility.collectAsState()
     androidx.compose.runtime.DisposableEffect(ads){onDispose{ads.close()}}
     androidx.compose.runtime.LaunchedEffect(ads,settings.rewardedContinues){ads.enable(settings.rewardedContinues)}
-    fun requestAd(earned:()->Unit){
+    val adDiagnostic by ads.diagnostic.collectAsState()
+    fun requestAd(placement:dev.david.tessel.platform.ads.AdPlacement,earned:()->Unit){
         when(adState){
             dev.david.tessel.platform.ads.AdState.OFF->store.update{it.copy(rewardedContinues=true)}
             dev.david.tessel.platform.ads.AdState.PRIVACY->ads.privacy()
             dev.david.tessel.platform.ads.AdState.UNAVAILABLE->ads.enable(true)
-            dev.david.tessel.platform.ads.AdState.READY->ads.show{if(it)earned()}
+            dev.david.tessel.platform.ads.AdState.READY->ads.show(placement){if(it)earned()}
             else->Unit
         }
     }
@@ -280,7 +281,7 @@ fun TesselApp(
             }
         }
 
-        decision?.let{choice->dev.david.tessel.ui.screens.ContinuePanel(choice,adState,{requestAd{game.decideContinue(choice,true)}},{game.decideContinue(choice,false)},{ads.enable(settings.rewardedContinues)},reason=eligibility,leave=if(coop)({leaveCoop()}) else null)}
+        decision?.let{choice->dev.david.tessel.ui.screens.ContinuePanel(choice,adState,{requestAd(dev.david.tessel.platform.ads.AdPlacement.CONTINUE){game.decideContinue(choice,true)}},{game.decideContinue(choice,false)},{ads.enable(settings.rewardedContinues)},reason=eligibility,leave=if(coop)({leaveCoop()}) else null)}
         RunOverCard(
             visible = mode == Mode.OVER && decision==null,
             summary = summary ?: lastSummary,
@@ -428,9 +429,9 @@ fun TesselApp(
                 if(adState==dev.david.tessel.platform.ads.AdState.READY){
                     val token=java.util.UUID.randomUUID().leastSignificantBits
                     if(ledgerStore.reserveShopAd(System.currentTimeMillis()/86400000L,token)){
-                        requestAd{ledgerStore.redeemShopAd(System.currentTimeMillis()/86400000L,token)}
+                        requestAd(dev.david.tessel.platform.ads.AdPlacement.SHOP){ledgerStore.redeemShopAd(System.currentTimeMillis()/86400000L,token)}
                     }
-                }else requestAd{}
+                }else requestAd(dev.david.tessel.platform.ads.AdPlacement.SHOP){}
             })
         }
         if(dailyOpen&&mode==Mode.HOME){
@@ -471,7 +472,7 @@ fun TesselApp(
             exit = slideOutHorizontally(Springs.ui()) { it } + fadeOut(Springs.ui()),
         ) {
             SettingsScreen(
-                onAdPrivacy=ads::privacy,adDiagnostic="$eligibility · ${dev.david.tessel.ui.screens.adHelp(adState)}",onTestAd={requestAd{}},
+                onAdPrivacy=ads::privacy,adDiagnostic="$eligibility · $adDiagnostic",onTestAd={requestAd(dev.david.tessel.platform.ads.AdPlacement.DIAGNOSTIC){}},
                 settings = settings,
                 updater = updater,
                 inRun = mode != Mode.HOME,
@@ -502,7 +503,7 @@ fun TesselApp(
                 onTutorial = startTutorial,
                 sandbox=sandbox,
                 liveShop=shop.takeIf{mode==Mode.SHOP&&it?.devPreview==true},
-                onWallet=game::devWallet,
+                onWallet=game::devWallet,onCompleteFrame=if(dev.david.tessel.BuildConfig.DEBUG&&settings.devUnlocked)ledgerStore::completeCycle else null,
                 backLabel=if(settingsOpen)"Settings" else if(mode==Mode.SHOP)"Shop" else "Profile",
                 onSound=game::devSound,onHaptic=game::devHaptic,
                 onResult={ difficulty,scenario,won->
@@ -542,7 +543,6 @@ fun TesselApp(
                 if(tanksOpen)dev.david.tessel.ui.screens.TankSpecializationScreen(ledger,
                     onUnlock={frame->ledgerStore.unlockTank(frame)},onBuy={frame,id->ledgerStore.buyTankResearch(frame,id)},
                     onCore=ledgerStore::buyTankCore,onBridge=ledgerStore::buyBridge,
-                    bulk=if(dev.david.tessel.BuildConfig.DEBUG&&settings.devUnlocked)ledgerStore::completeCycle else null,
                     onPrestige=if(!lobbyOpen&&lobbyState==LobbyState.Idle)ledgerStore::prestige else null,
                     onBack={tanksOpen=false;game.menuSound()})
                 else dev.david.tessel.ui.screens.GeneralPassiveTreeScreen(ledger,{id->ledgerStore.buyResearch(id)},{track->ledgerStore.buyLayer(track)},{track->ledgerStore.buyRepeat(track)},{treeOpen=false;game.menuSound()},

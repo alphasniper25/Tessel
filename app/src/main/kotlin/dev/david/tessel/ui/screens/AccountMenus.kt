@@ -27,6 +27,12 @@ internal fun AccountHeader(title:String,ledger:Ledger,back:()->Unit){
 @Composable
 internal fun RewardsScreen(ledger:Ledger,day:Long,initial:Int,claimDaily:()->Unit,claim:(TaskMetric,Boolean,Long)->Unit,back:()->Unit){
     var tab by rememberSaveable(initial){mutableIntStateOf(initial)}
+    var preview by rememberSaveable{mutableStateOf(false)}
+    val demo=remember(day){Ledger().apply{
+        val run=java.util.UUID(58,1);campaign.begin(run)
+        campaign.award(StageReceipt(run,1,TankEvolution.BASIC,2,12,1),day)
+    }}
+    val data=if(preview)demo else ledger
     val c=Theme.colors
     AdaptiveMenu{
         Column(Modifier.fillMaxSize().background(c.ground).windowInsetsPadding(WindowInsets.displayCutout).padding(8.dp).testTag("rewards-center")){
@@ -34,15 +40,18 @@ internal fun RewardsScreen(ledger:Ledger,day:Long,initial:Int,claimDaily:()->Uni
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
                 listOf("Daily","Tasks","Milestones").forEachIndexed{i,name->DepotAction(name,{tab=i},Modifier.weight(1f).height(34.dp),primary=tab==i)}
             }
+            if(dev.david.tessel.BuildConfig.DEBUG && (ledger.infiniteGold||ledger.infiniteGems)){
+                SmallButton(if(preview)"Close sample progress" else "Preview sample progress",{preview=!preview;tab=2},Modifier.fillMaxWidth())
+            }
             if(tab==0)DailySupplyContent(ledger,day,claimDaily,back,withHeader=false)
             else {
                 val milestone=tab==2
-                FitText(if(ledger.infiniteGold||ledger.infiniteGems)"Unranked test run · no XP or rewards" else if(milestone)"Lifetime milestones · claim each completed target" else "Daily tasks · reset 00:00 UTC",12f,c.ink2,Modifier.fillMaxWidth())
+                FitText(if(preview)"Sample progress · disposable preview" else if(ledger.infiniteGold||ledger.infiniteGems)"Unranked test run · no XP or rewards" else if(milestone)"Lifetime milestones · claim each completed target" else "Daily tasks · reset 00:00 UTC",12f,c.ink2,Modifier.fillMaxWidth())
                 val tasks=if(milestone)TaskMetric.entries.toList() else ledger.campaign.featuredTasks(day)
                 Row(Modifier.fillMaxSize().padding(top=8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                     for(m in tasks){
                         val target=CampaignBook.target(m,milestone)
-                        val n=ledger.campaign.progress(m,milestone,day)
+                        val n=data.campaign.progress(m,milestone,day)
                         val prize=CampaignBook.prize(m,milestone)
                         val done=!milestone&&ledger.campaign.claimed(m,day)
                         val index=ledger.campaign.claimIndex(m,milestone)
@@ -51,7 +60,7 @@ internal fun RewardsScreen(ledger:Ledger,day:Long,initial:Int,claimDaily:()->Uni
                             FitText(m.title,20f,c.ink,Modifier.fillMaxWidth(),true)
                             FitText("$n / $target",16f,c.ink2,Modifier.fillMaxWidth())
                             FitText("${prize.gold} Gold"+if(prize.gems>0)" · ${prize.gems} Gems" else "",14f,c.coin,Modifier.fillMaxWidth())
-                            DepotAction(if(done)"Claimed" else "Claim",{claim(m,milestone,index)},Modifier.fillMaxWidth().height(36.dp),enabled=n>=target&&!done)
+                            DepotAction(if(done)"Claimed" else "Claim",{claim(m,milestone,index)},Modifier.fillMaxWidth().height(36.dp),enabled=n>=target&&!done&&!preview)
                         }
                     }
                 }
@@ -122,6 +131,7 @@ internal fun ContinuePanel(choice:dev.david.tessel.platform.game.GameSurfaceView
         Column(Modifier.widthIn(max=360.dp).depotPanel().padding(16.dp).testTag("defeat-choice"),verticalArrangement=Arrangement.spacedBy(8.dp)){
             FitText(if(choice.waiting)"Waiting for the team" else "Campaign defeat",24f,c.ink,Modifier.fillMaxWidth(),true)
             FitText(if(choice.waiting)"Your decision is recorded." else if(choice.canWatch)"One personal continue · ${dev.david.tessel.core.balance.GameBalance.Playtest.Continues.hpPercent}% health" else "Personal continue already used",14f,c.ink2,Modifier.fillMaxWidth())
+            FitText("This run · ${choice.kills} personal defeats · ${choice.bosses} team bosses",12f,c.ink2,Modifier.fillMaxWidth())
             if(choice.waiting&&leave!=null)DepotAction("Leave match",leave,Modifier.fillMaxWidth().height(38.dp))
             if(!choice.waiting){
                 if(choice.canWatch){
@@ -147,8 +157,12 @@ internal fun WorkshopStore(settings:dev.david.tessel.platform.store.Settings,led
     val stock=remember(window,ledger){Workshop.featured(window,ledger.campaign.featuredOwned,ledger.campaign::featuredRecipeOwned)}
     val tabs=listOf("Featured","Catalog","Owned") + if(adState!=null)listOf("Free Gold") else emptyList()
     var tab by rememberSaveable{mutableIntStateOf(if(initial==null)0 else 1)}
-    val ids=when(tab){0->stock;1->Workshop.ids;2->Workshop.ids.filter{Workshop.owned(ledger,it)};else->emptyList()}
-    var page by rememberSaveable(tab){mutableIntStateOf(if(tab==1&&initial!=null)Workshop.ids.indexOf(initial).coerceAtLeast(0)/3 else 0)}
+    fun category(id:Int)=Workshop.item(id)?.slot?.title?:GarageCatalog.items[id].slot.name.lowercase().replaceFirstChar{it.uppercase()}
+    val grouped=remember{Workshop.ids.groupBy(::category)}
+    var group by rememberSaveable{mutableStateOf(initial?.let(::category)?:grouped.keys.first())}
+    var choosing by rememberSaveable(tab){mutableStateOf(false)}
+    val ids=when(tab){0->stock;1->grouped[group].orEmpty();2->Workshop.ids.filter{Workshop.owned(ledger,it)};else->emptyList()}
+    var page by rememberSaveable(tab,group){mutableIntStateOf(if(tab==1&&initial!=null)ids.indexOf(initial).coerceAtLeast(0)/3 else 0)}
     val left=((window+1)*rules.windowHours*3600-now/1000).coerceIn(0,86400)
     val c=Theme.colors
     AdaptiveMenu{Column(Modifier.fillMaxSize().background(c.ground).windowInsetsPadding(WindowInsets.displayCutout).padding(8.dp)){
@@ -158,8 +172,13 @@ internal fun WorkshopStore(settings:dev.david.tessel.platform.store.Settings,led
                 tabs.forEachIndexed{i,t->DepotNav(t,listOf(DepotGlyph.SHOP,DepotGlyph.TANK,DepotGlyph.CREST,DepotGlyph.GOLD)[i],{tab=i},Modifier.fillMaxWidth().weight(1f),tab==i)}
             }
             Column(Modifier.fillMaxSize()){
-                FitText(if(tab==0)"Featured · %d:%02d:%02d".format(left/3600,left/60%60,left%60) else when(tab){1->"All cosmetics";2->"Your collection";else->"Daily test reward"},17f,c.ink,Modifier.fillMaxWidth(),true)
-                if(tab==3 && adState!=null){
+                if(tab==1)DepotAction("$group  ▾",{choosing=!choosing},Modifier.fillMaxWidth().height(33.dp))
+                else FitText(if(tab==0)"Featured · %d:%02d:%02d".format(left/3600,left/60%60,left%60) else when(tab){1->"All cosmetics";2->"Your collection";else->"Daily test reward"},17f,c.ink,Modifier.fillMaxWidth(),true)
+                if(choosing&&tab==1){
+                    for(row in grouped.keys.chunked(3))Row(Modifier.fillMaxWidth().weight(1f),horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                        for(name in row)DepotAction(name,{group=name;choosing=false},Modifier.weight(1f).fillMaxHeight())
+                    }
+                }else if(tab==3 && adState!=null){
                     val remaining=ledger.campaign.remainingAds(now/86400000L,rules.shopAdDailyLimit)
                     val blocked=ledger.infiniteGold||ledger.infiniteGems
                     Column(Modifier.fillMaxSize().depotPanel().padding(12.dp),verticalArrangement=Arrangement.SpaceEvenly){
@@ -176,7 +195,7 @@ internal fun WorkshopStore(settings:dev.david.tessel.platform.store.Settings,led
                             val own=Workshop.owned(ledger,id)
                             val equipped=if(f!=null)ledger.campaign.selected(f.slot.ordinal)==id-Workshop.FIRST else settings.tankLook.get(GarageCatalog.items[id].slot)==id
                             Column(Modifier.weight(1f).fillMaxHeight().depotPanel(if(initial==id)c.raised else c.surface).padding(5.dp)){
-                                FitText(f?.slot?.title?:GarageCatalog.items[id].slot.name,11f,c.ink2,Modifier.fillMaxWidth())
+                                FitText(f?.let{it.slot.title+" · "+listOf("Standard","Fine","Rare")[it.variant]}?:GarageCatalog.items[id].slot.name,11f,c.ink2,Modifier.fillMaxWidth())
                                 WorkshopPreview(settings,ledger,id,Modifier.fillMaxWidth().weight(1f))
                                 FitText(f?.title?:GarageCatalog.items[id].label,15f,c.ink,Modifier.fillMaxWidth(),true,maxLines=2)
                                 DepotAction(if(own&&equipped)"Equipped" else if(own)"Owned" else "Buy · ${q.price} ${q.currency.label}",{buy(q)},Modifier.fillMaxWidth().height(36.dp),enabled=!own&&(if(q.currency==DepotCurrency.GOLD)ledger.gold else ledger.gems)>=q.price,currency=q.currency)

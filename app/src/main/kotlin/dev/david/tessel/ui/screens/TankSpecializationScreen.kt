@@ -1,6 +1,9 @@
 package dev.david.tessel.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -42,7 +45,7 @@ private fun improvement(l:Ledger,f:TankEvolution,id:String):String {
 @Composable
 internal fun TankSpecializationScreen(ledger:Ledger,onUnlock:(TankEvolution)->Boolean,
     onBuy:(TankEvolution,String)->Boolean,onBack:()->Unit,onCore:()->Boolean={false},
-    onBridge:(String)->Boolean={false},onPrestige:((TankEvolution,Int)->Boolean)?=null,bulk:((TankEvolution)->Int)?=null,
+    onBridge:(String)->Boolean={false},onPrestige:((TankEvolution,Int)->Boolean)?=null,
     listFirst:Boolean=false) {
     var focus by rememberSaveable{mutableIntStateOf(-1)}
     var directory by rememberSaveable{mutableStateOf(listFirst)}
@@ -102,7 +105,11 @@ internal fun TankSpecializationScreen(ledger:Ledger,onUnlock:(TankEvolution)->Bo
                             val detail=remember(ledger,id,index){
                                 when{
                                     bridge!=null->"${bridge.a.label} + ${bridge.b.label} · +${bridge.counts} ${bridge.effect.title} counts on both tanks"
-                                    index==3->"Tap Ability in battle · ${ability.description((rank+1).coerceAtMost(Techniques.MAX_RANK))}"
+                                    index==3->{
+                                        val next=(rank+1).coerceAtMost(Techniques.MAX_RANK)
+                                        val previous=if(rank==0)"" else "${ability.duration(rank)}s → ${ability.duration(next)}s · "
+                                        "Tap Ability · $previous${ability.description(next)}"
+                                    }
                                     id!=null->improvement(ledger,f,id)
                                     else->"All ranks owned"
                                 }
@@ -131,7 +138,19 @@ internal fun TankSpecializationScreen(ledger:Ledger,onUnlock:(TankEvolution)->Bo
 @Composable
 private fun Lineage(frames:List<TankEvolution>,focus:TankEvolution?,ledger:Ledger,select:(TankEvolution)->Unit,modifier:Modifier){
     val c=Theme.colors
-    BoxWithConstraints(modifier.depotPanel()){
+    var zoom by rememberSaveable(focus){mutableFloatStateOf(1f)}
+    var panX by rememberSaveable(focus){mutableFloatStateOf(0f)}
+    var panY by rememberSaveable(focus){mutableFloatStateOf(0f)}
+    BoxWithConstraints(modifier.depotPanel().semantics{
+        customActions=listOf(CustomAccessibilityAction("Zoom in"){zoom=(zoom*1.3f).coerceAtMost(3f);true},
+            CustomAccessibilityAction("Fit lineage"){zoom=1f;panX=0f;panY=0f;true})
+    }.pointerInput(focus){
+        detectTransformGestures{_,pan,factor,_->
+            zoom=(zoom*factor).coerceIn(1f,3f)
+            panX=(panX+pan.x/density).coerceIn(-size.width/density*.5f,size.width/density*.5f)
+            panY=(panY+pan.y/density).coerceIn(-size.height/density*.5f,size.height/density*.5f)
+        }
+    }){
         val w=maxWidth.value;val h=maxHeight.value
         val points=frames.associateWith{TankSpecializationMap.root(it)}
         val xs=points.values.map{it.x}+(if(focus==null)listOf(0f) else emptyList())
@@ -142,18 +161,18 @@ private fun Lineage(frames:List<TankEvolution>,focus:TankEvolution?,ledger:Ledge
             (h-62f).coerceAtLeast(1f)/(2*ys.maxOf{abs(it-cy)}.coerceAtLeast(1f)))
         fun pos(t:TankEvolution):Offset{
             val p=points.getValue(t)
-            return Offset(w/2+(p.x-cx)*scale,h/2+(p.y-cy)*scale)
+            return Offset(w/2+panX+(p.x-cx)*scale*zoom,h/2+panY+(p.y-cy)*scale*zoom)
         }
         Canvas(Modifier.fillMaxSize()){
             fun px(p:Offset)=Offset(p.x.dp.toPx(),p.y.dp.toPx())
             for(t in frames){
                 val parent=OrganicResearch.parent(t)
-                if(parent==null&&focus==null||parent in frames)drawLine(if(ledger.ownsTank(t))c.accent else c.line,px(parent?.let(::pos)?:Offset(w/2,h/2)),px(pos(t)),2.dp.toPx())
+                if(parent==null&&focus==null||parent in frames)drawLine(if(ledger.ownsTank(t))c.accent else c.line,px(parent?.let(::pos)?:Offset(w/2+panX,h/2+panY)),px(pos(t)),2.dp.toPx())
             }
             for(b in OrganicResearch.bridges)if(b.a in frames&&b.b in frames)
                 drawLine(c.coin.copy(alpha=.5f),px(pos(b.a)),px(pos(b.b)),1.dp.toPx(),pathEffect=androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(4f,5f)))
         }
-        if(focus==null)Box(Modifier.align(Alignment.Center).size(42.dp,30.dp).depotPanel(c.raised),contentAlignment=Alignment.Center){
+        if(focus==null)Box(Modifier.align(Alignment.Center).offset(panX.dp,panY.dp).size(42.dp,30.dp).depotPanel(c.raised),contentAlignment=Alignment.Center){
             FitText("Core",12f,if(ledger.tankCore)c.accent else c.ink2,Modifier.fillMaxWidth(),true)
         }
         for(t in frames){

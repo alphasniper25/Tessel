@@ -30,6 +30,44 @@ open class ScreenshotsBuild58 {
         val w=compose.activity.resources.configuration.screenWidthDp
         File(dir,"$name-$w.png").outputStream().use{compose.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG,100,it)}
     }
+    @Test fun enemyAndBossAttackPixels(){
+        val renderer=dev.david.tessel.platform.game.Renderer(1f,dev.david.tessel.design.Palette.Dark)
+        val viewport=dev.david.tessel.platform.game.Viewport()
+        for(type in listOf(Bestiary.FANNER,Bestiary.GYRE)){
+            val sim=dev.david.tessel.core.sim.CodexDemo(TankEvolution.BASIC,type)
+            val bitmap=Bitmap.createBitmap(640,320,Bitmap.Config.ARGB_8888)
+            val dst=android.graphics.Canvas(bitmap)
+            val stick=dev.david.tessel.platform.input.StickView()
+            fun snapshot():IntArray{
+                val w=sim.world
+                viewport.preview(640,320,w.players.x[0]+65f,w.players.y[0])
+                renderer.draw(dst,w,1f,viewport,dev.david.tessel.platform.game.Shards(),stick,stick,0,preview=true)
+                return IntArray(640*320).also{bitmap.getPixels(it,0,640,0,0,640,320)}
+            }
+            val before=snapshot();sim.advance(70);val after=snapshot()
+            Assert.assertTrue(before.indices.count{before[it]!=after[it]}>200)
+        }
+    }
+    @Test fun researchFamiliesAndNews(){
+        val l=Ledger().apply{
+            setTestWallet(false,true);check(buyTankCore())
+            for(f in TankEvolution.entries){
+                merge(dev.david.tessel.core.stats.Tally().apply{discover(f)})
+                check(unlockTank(f))
+            }
+            setTestWallet(false,false)
+        }
+        var home by mutableStateOf(false)
+        compose.setContent{TesselTheme{if(home)HomeScreen(Settings(),l,{},{},{},{})
+            else TankSpecializationScreen(l,{false},{_,_->false},{})}}
+        for(f in listOf(TankEvolution.BASIC,TankEvolution.MACHINE,TankEvolution.SNIPER,TankEvolution.OVERSEER,TankEvolution.RAMMER,TankEvolution.PRISM)){
+            compose.onNodeWithText("Find tank").performClick()
+            compose.onAllNodesWithText(f.label).onFirst().performScrollTo().performClick()
+            compose.onNodeWithText(f.detail).assertExists()
+            capture("frame-"+f.name.lowercase())
+        }
+        compose.runOnIdle{home=true};compose.onNodeWithText("News").performClick();capture("news")
+    }
     @Test fun playerTasks(){
         val l=Ledger().apply{grantTestCurrency(5000,500);migrateGarage(0)}
         var state by mutableStateOf(l.copy())

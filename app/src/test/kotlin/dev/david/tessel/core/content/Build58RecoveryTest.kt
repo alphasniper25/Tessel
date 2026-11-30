@@ -44,6 +44,24 @@ class Build58RecoveryTest {
         assertEquals(10,l.defeated[0])
     }
 
+    @Test fun hostFieldGuideReceiptsSurviveRestartReplayAndMalformedPackets(){
+        val ledger=Ledger();val id=UUID(58,55);check(ledger.campaign.begin(id))
+        val counts=dev.david.tessel.core.net.EncounterCounter()
+        counts.observe(Bestiary.DOT,4);counts.observe(Bestiary.GYRE,4,true)
+        val first=counts.report(id)!!
+        val packet=dev.david.tessel.core.net.EncounterReport.read(first.bytes())!!
+        assertTrue(ledger.campaign.encounters(packet,ledger))
+        val restored=Ledger.read(ledger.write())!!
+        assertFalse(restored.campaign.encounters(packet,restored))
+        counts.observe(Bestiary.GYRE,4,true)
+        assertTrue(restored.campaign.encounters(counts.report(id)!!,restored))
+        counts.observe(Bestiary.GYRE,5,true)
+        assertTrue(restored.campaign.encounters(counts.report(id)!!,restored))
+        assertFalse(restored.campaign.encounters(first,restored))
+        assertEquals(3,restored.defeated[Bestiary.GYRE]);assertEquals(4,restored.firstStage[Bestiary.DOT])
+        assertNull(dev.david.tessel.core.net.EncounterReport.read(first.bytes().dropLast(1).toByteArray()))
+    }
+
     @Test fun finiteV1RecipesAndWindowOwnershipRoundTrip(){
         val l=Ledger();l.migrateGarage(0);l.grantTestCurrency(100000,10000)
         val all=Workshop.items

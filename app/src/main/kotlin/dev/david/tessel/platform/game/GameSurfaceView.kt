@@ -1,4 +1,6 @@
 package dev.david.tessel.platform.game
+import dev.david.tessel.core.net.EncounterReport
+import dev.david.tessel.core.net.EncounterCounter
 import dev.david.tessel.core.stats.CampaignBook
 import dev.david.tessel.core.net.CampaignMessage
 import dev.david.tessel.core.sim.CampaignProgress
@@ -277,9 +279,25 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     // Solo: the slot this run keeps itself in (-1 for none), and what this phone has met and beaten since the last flush.
     private var soloSlot = -1
     private val tally = Tally()
+    private val encounters=EncounterCounter()
+    private var hostSendsEncounters=false
     init {
-        world.onEncounter=tally::see
-        world.onDefeat=tally::defeat
+        world.onEncounter={type,stage->encounters.observe(type,stage);tally.see(type,stage)}
+        world.onDefeat={type,stage->
+            encounters.observe(type,stage,true)
+            if(campaignId==null)tally.defeat(type,stage)
+        }
+    }
+    private fun commitEncounters(){
+        if(playingAs==Role.CLIENT||excludedCampaign||cheating||devRun||practice!=null||world.duel.on||world.practice)return
+        val report=campaignId?.let(encounters::report)?:return
+        if(report.stage!=world.stage)return
+        ledger?.grantEncounters(report)
+        if(playingAs==Role.HOST){
+            val bytes=report.bytes()
+            for(p in 1 until world.playerCount)if(combatSeats and (1 shl p)!=0&&unreachable and (1 shl p)==0)
+                campaignHost?.send(p,bytes,false)
+        }
     }
     private var sandboxBook:dev.david.tessel.core.stats.CampaignBook?=null
     private val eligibilityFlow=MutableStateFlow("Campaign has not started")
@@ -291,7 +309,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     }
 
     /** This run is in the ledger already; it must not be written twice. */
-    data class DefeatChoice(val run:UUID,val attempt:Int,val canWatch:Boolean,val waiting:Boolean=false)
+    data class DefeatChoice(val run:UUID,val attempt:Int,val canWatch:Boolean,val waiting:Boolean=false,val kills:Int=0,val bosses:Int=0)
     private val decisionFlow=MutableStateFlow<DefeatChoice?>(null)
     val decision:StateFlow<DefeatChoice?> = decisionFlow
     private var attempt=0
@@ -329,7 +347,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         eligibilityFlow.value=if(sandboxBook!=null)"Unranked test run · no XP or rewards" else "Eligible · one personal continue"
         attempt=maxOf(attempt+1,world.stage*16);pendingSeats=eligible;earnedSeats=0
         val token=attempt
-        decisionFlow.value=DefeatChoice(id,attempt,eligible and 1!=0)
+        decisionFlow.value=DefeatChoice(id,attempt,eligible and 1!=0,kills=world.players.kills[0],bosses=world.bossesDown)
         keepDecisionLink()
         for(p in 1 until world.playerCount)if(team and (1 shl p)!=0)campaignHost?.send(p,CampaignMessage(CampaignMessage.DECIDE,id,attempt,p,if(eligible and (1 shl p)!=0)1 else 0).bytes(),false)
         handler.postDelayed({if(campaignId==id&&decisionFlow.value?.attempt==token)resolveDefeat()},Continues.decisionSeconds*1000L)
@@ -361,7 +379,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     }
     private fun guestDefeatMessage(m:CampaignMessage){
         when(m.kind){
-            CampaignMessage.DECIDE->{if(m.attempt<=attempt)return;attempt=m.attempt;guestAwaitTerminal=true;decisionFlow.value=DefeatChoice(m.id,m.attempt,m.value==1);keepDecisionLink();enter(Mode.OVER)}
+            CampaignMessage.DECIDE->{if(m.attempt<=attempt)return;attempt=m.attempt;guestAwaitTerminal=true;decisionFlow.value=DefeatChoice(m.id,m.attempt,m.value==1,kills=client?.latest?.kills?.get(me)?:0,bosses=client?.latest?.bossesDown?:0);keepDecisionLink();enter(Mode.OVER)}
             CampaignMessage.RESUME->{if(m.attempt!=attempt)return;ledger?.markUnranked(m.id);resetDecision();guestAwaitTerminal=true;restartClock();enter(Mode.PLAYING)}
             CampaignMessage.END->{if(m.attempt<attempt)return;resetDecision();terminalPending=true;client?.let(::followHost)}
         }
@@ -380,8 +398,10 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     private var combatSeats=0
     private var capableSeats=0
     private val participation=CampaignProgress()
+    private var localReceipt:dev.david.tessel.core.stats.StageReceipt?=null
+    private var lastGuestLog:EncounterReport?=null
     private fun beginTracked(id:UUID?=UUID.randomUUID(),restore:Boolean=false){
-        resetDecision();attempt=0;participation.reset()
+        resetDecision();attempt=0;localReceipt=null;lastGuestLog=null;participation.reset();encounters.reset()
         excludedCampaign=ledger?.state?.value?.let{it.infiniteGold||it.infiniteGems}==true
         excludedCampaign=excludedCampaign||devRun||id==unrankedCheckpoint
         sandboxBook=if(BuildConfig.DEBUG && excludedCampaign && playingAs==Role.SOLO)CampaignBook() else null
@@ -396,8 +416,8 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             (if(restore)ledger?.state?.value?.campaign?.open(it)==true else ledger?.beginCampaign(it)==true)}
     }
     private fun announceCampaign(p:Int){
-        val id=campaignId?:return
-        campaignHost?.send(p,CampaignMessage(CampaignMessage.BEGIN,id,seat=p,value=if(campaignRestored)1 else 0).bytes(),false)
+        val id=campaignId ?: if(excludedCampaign)unrankedCheckpoint else return
+        campaignHost?.send(p,CampaignMessage(CampaignMessage.BEGIN,id,seat=p,value=if(campaignRestored||excludedCampaign)1 else 0).bytes(),false)
     }
     private fun awardClear(cleared:Boolean=true){
         val id=campaignId?:return
@@ -405,7 +425,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         for(p in 0 until world.playerCount){
             if(unreachable and (1 shl p)!=0)continue
             val r=participation.receipt(world,id,p,cleared)?:continue
-            if(p==0)ledger?.grantStage(r,System.currentTimeMillis()/86400000L)
+            if(p==0){localReceipt=r;ledger?.grantStage(r,System.currentTimeMillis()/86400000L)}
             else if(capableSeats and (1 shl p)!=0 && (cleared&&r.xp>0 || combatSeats and (1 shl p)!=0))campaignHost?.send(p,CampaignMessage(
                 if(!cleared)CampaignMessage.PARTIAL else if(r.xp==0)CampaignMessage.SHORT_CLEAR else CampaignMessage.RECEIPT,id,seat=p,value=r.xp,stage=r.stage,frame=r.frame.ordinal,kills=r.kills,bosses=r.bosses).bytes(),false)
         }
@@ -414,18 +434,29 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         val msg=CampaignMessage.read(bytes)?:return
         if(playingAs==Role.HOST){
             if(from !in 1 until world.playerCount||!world.players.present[from])return
-            if(msg.kind==CampaignMessage.COMBAT_CAP){combatSeats=combatSeats or (1 shl from)}
+            if(msg.kind==CampaignMessage.COMBAT_CAP){
+                combatSeats=combatSeats or (1 shl from)
+                campaignHost?.send(from,CampaignMessage(CampaignMessage.COMBAT_CAP,CampaignMessage.ZERO,seat=from).bytes(),false)
+            }
             else if(msg.kind==CampaignMessage.CAPABILITY){capableSeats=capableSeats or (1 shl from);announceCampaign(from)}
             else if(msg.kind==CampaignMessage.ANSWER&&msg.id==campaignId&&msg.seat==from)answerDefeat(from,msg.attempt,msg.value==1)
         }else if(playingAs==Role.CLIENT&&from==0&&msg.seat==me){
             when(msg.kind){
+                CampaignMessage.COMBAT_CAP->hostSendsEncounters=true
                 CampaignMessage.BEGIN->{
                     if(campaignId==msg.id)return
-                    val book=ledger?.state?.value?.campaign
-                    if(msg.value==0&&book?.open(msg.id)!=true)ledger?.beginCampaign(msg.id)
+                    val wallet=ledger?.state?.value
+                    excludedCampaign=msg.id==unrankedCheckpoint || wallet?.let{it.infiniteGold||it.infiniteGems}==true
+                    eligibilityFlow.value=if(excludedCampaign)"Unranked test run · no XP or rewards" else "Host-confirmed campaign"
+                    val book=wallet?.campaign
+                    if(!excludedCampaign&&msg.value==0&&book?.open(msg.id)!=true)ledger?.beginCampaign(msg.id)
                     campaignId=msg.id;attempt=0;guestAwaitTerminal=true
                 }
-                CampaignMessage.RECEIPT,CampaignMessage.SHORT_CLEAR,CampaignMessage.PARTIAL->if(msg.id==campaignId)ledger?.grantStage(msg.receipt(),System.currentTimeMillis()/86400000L)
+                CampaignMessage.RECEIPT,CampaignMessage.SHORT_CLEAR,CampaignMessage.PARTIAL->if(msg.id==campaignId){
+                    val receipt=msg.receipt()
+                    if(localReceipt==null||receipt.stage>=localReceipt!!.stage)localReceipt=receipt
+                    ledger?.grantStage(receipt,System.currentTimeMillis()/86400000L)
+                }
                 else->if(msg.id==campaignId)guestDefeatMessage(msg)
             }
         }
@@ -744,6 +775,10 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     fun deliver(from: Int, bytes: ByteArray) {
         val arrived = System.nanoTime()
         handler.post {
+            if(Wire.typeOf(bytes)==EncounterReport.TYPE){
+                if(playingAs==Role.CLIENT && from==0 && hostSendsEncounters)EncounterReport.read(bytes)?.takeIf{it.run==campaignId}?.let{if(lastGuestLog==null||it.stage>=lastGuestLog!!.stage)lastGuestLog=it;ledger?.grantEncounters(it)}
+                return@post
+            }
             if(Wire.typeOf(bytes)==CampaignMessage.TYPE){campaignPacket(from,bytes);return@post}
             when (playingAs) {
                 Role.HOST -> host?.receive(from, bytes, arrived)
@@ -1196,6 +1231,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     }
 
     private fun flushLog() {
+        commitEncounters()
         // Practice and developer runs leave no trace in the logbook.
         if (practice != null || cheating || devRun || excludedCampaign || ledger?.state?.value?.let{it.infiniteGold||it.infiniteGems}==true || campaignId?.let{ledger?.state?.value?.campaign?.unranked(it)}==true) tally.clear() else ledger?.merge(tally)
     }
@@ -1224,7 +1260,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         val by = Cause.type(run.killedBy)
         val research=if(ledger!=null)ResearchProgress.reward(run.stage,run.bosses,run.won) else 0
         val entry=entryOf(run,left=false)
-        val best = id?.let{ledger?.finishCampaign(it,entry,tally,by)} ?: (ledger?.record(entry) ?: false)
+        val best = id?.let{ledger?.finishCampaign(it,entry,tally,by,localReceipt,if(playingAs==Role.CLIENT)lastGuestLog else encounters.report(it))} ?: (ledger?.record(entry) ?: false)
         if(id!=null&&ledger?.state?.value?.campaign?.completed(id)!=true){summaryFlow.value=run;return}
         recorded=true
         if(id==null){if(by>=0)tally.slain(by,run.stage);flushLog()}else tally.clear()
@@ -1400,7 +1436,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
                     if (type !in 0 until Bestiary.size) continue
                     val def = Bestiary.of(type)
                     if(ev.kind[i]==Events.ENEMY_KILLED && !def.boss) sfx.play(Sound.KILL, now, 65L, .65f)
-                    if(playingAs==Role.CLIENT && ev.kind[i]==Events.ENEMY_KILLED)tally.defeat(type, stageNow)
+                    if(playingAs==Role.CLIENT && !hostSendsEncounters && ev.kind[i]==Events.ENEMY_KILLED)tally.defeat(type, stageNow)
                     shards.burst(
                         def.shape, ev.x[i], ev.y[i], def.radius, ev.angle[i], ev.dx[i], ev.dy[i],
                         renderer.bodyOf(type), renderer.facetOf(type),
@@ -1470,6 +1506,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     }
 
     private fun handleTerminal(){
+        commitEncounters()
         awardClear(world.victory)
         if(beginDecision())return
         campaignId?.let{id->
@@ -1621,8 +1658,8 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     }
 
     private fun dropCoop() {
-        if(excludedCampaign||sandboxBook!=null)tally.clear()
-        sandboxBook=null;combatSeats=0;excludedCampaign=false;campaignId=null;campaignHost=null;campaignClient=null;capableSeats=0;participation.reset();resetDecision()
+        if(excludedCampaign||sandboxBook!=null||campaignId?.let{ledger?.state?.value?.campaign?.unranked(it)}==true)tally.clear()
+        localReceipt=null;lastGuestLog=null;hostSendsEncounters=false;encounters.reset();sandboxBook=null;combatSeats=0;excludedCampaign=false;campaignId=null;campaignHost=null;campaignClient=null;capableSeats=0;participation.reset();resetDecision()
         // Clear sandbox/practice discoveries before resetting the isolation flags.
         if(cheating||practice!=null)tally.clear()
         checkpoint = null

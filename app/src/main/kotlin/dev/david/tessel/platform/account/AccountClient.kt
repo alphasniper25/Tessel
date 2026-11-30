@@ -22,7 +22,13 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.net.ssl.HttpsURLConnection
 
 /** Keep only the short-lived TESSEL bearer, encrypted by a non-exportable per-install key. */
-internal class SessionVault(context:Context){
+internal interface SessionStorage {
+    fun read():String?
+    fun write(value:String)
+    fun clear()
+}
+
+internal class SessionVault(context:Context):SessionStorage{
     private val file=AtomicFile(File(context.noBackupFilesDir,"social.session"))
     private val alias="tessel.account.session.v1"
     private fun key():SecretKey{
@@ -33,7 +39,7 @@ internal class SessionVault(context:Context){
                 .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build())
         }.generateKey()
     }
-    @Synchronized fun read():String? {
+    @Synchronized override fun read():String? {
         if(!file.baseFile.exists())return null
         return runCatching{
             val data=file.readFully()
@@ -43,25 +49,28 @@ internal class SessionVault(context:Context){
             String(cipher.doFinal(data,12,data.size-12),Charsets.UTF_8)
         }.getOrNull()
     }
-    @Synchronized fun write(value:String){
+    @Synchronized override fun write(value:String){
         val cipher=Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE,key())
         val data=cipher.iv+cipher.doFinal(value.toByteArray())
         val stream=file.startWrite()
         try{stream.write(data);file.finishWrite(stream)}catch(e:Exception){file.failWrite(stream);throw e}
     }
-    @Synchronized fun clear()=file.delete()
+    @Synchronized override fun clear()=file.delete()
 }
 
-internal class AccountClient(context:Context){
-    private val vault=SessionVault(context.applicationContext)
-    private val origin=runCatching{URI(BuildConfig.ACCOUNT_ORIGIN).takeIf{it.scheme=="https"&&it.host!=null&&it.userInfo==null&&it.query==null&&it.fragment==null&&it.path in listOf("","/")}}.getOrNull()
-    val configured=origin!=null&&BuildConfig.GOOGLE_AUDIENCE.isNotBlank()
+internal class AccountClient(
+    private val vault:SessionStorage,originText:String,private val audience:String,
+    private val connect:(java.net.URL)->HttpsURLConnection={it.openConnection() as HttpsURLConnection}
+){
+    constructor(context:Context):this(SessionVault(context.applicationContext),BuildConfig.ACCOUNT_ORIGIN,BuildConfig.GOOGLE_AUDIENCE)
+    private val origin=runCatching{URI(originText).takeIf{it.scheme=="https"&&it.host!=null&&it.userInfo==null&&it.query==null&&it.fragment==null&&it.path in listOf("","/")}}.getOrNull()
+    val configured=origin!=null&&audience.isNotBlank()
     suspend fun signedIn()=withContext(Dispatchers.IO){vault.read()!=null}
 
     suspend fun request(action:String,body:JSONObject=JSONObject(),authenticated:Boolean=true):JSONObject=withContext(Dispatchers.IO){
         check(configured){"Staging endpoint and Google client ID required"}
-        val connection=origin!!.resolve("/v1/$action").toURL().openConnection() as HttpsURLConnection
+        val connection=connect(origin!!.resolve("/v1/$action").toURL())
         try{
             connection.requestMethod="POST";connection.doOutput=true;connection.instanceFollowRedirects=false
             connection.connectTimeout=8000;connection.readTimeout=12000
@@ -84,11 +93,15 @@ internal class AccountClient(context:Context){
 
     suspend fun signIn(activity:Activity){
         val nonce=request("challenge",authenticated=false).getString("nonce")
-        val option=GetSignInWithGoogleOption.Builder(BuildConfig.GOOGLE_AUDIENCE).setNonce(nonce).build()
+        val option=GetSignInWithGoogleOption.Builder(audience).setNonce(nonce).build()
         val manager=CredentialManager.create(activity)
         val result=manager.getCredential(activity,GetCredentialRequest.Builder().addCredentialOption(option).build()).credential
         check(result is CustomCredential&&result.type==GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL){"Google sign-in required"}
         val token=GoogleIdTokenCredential.createFrom(result.data).idToken
+        exchange(nonce,token)
+    }
+
+    internal suspend fun exchange(nonce:String,token:String){
         val session=request("exchange",JSONObject().put("nonce",nonce).put("token",token),false).getString("session")
         withContext(Dispatchers.IO){vault.write(session)}
     }

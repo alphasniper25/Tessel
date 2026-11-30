@@ -10,6 +10,7 @@ fun continueAds(activity:Activity):ContinueAds=TestUnitAds(activity)
 
 /** Alpha uses Google's sample app and rewarded unit only. All entry points execute on the main thread. */
 private class TestUnitAds(private val activity:Activity):ContinueAds{
+    override val diagnostic=MutableStateFlow("Opt-in required")
     override val state=MutableStateFlow(AdState.OFF)
     private val consent=UserMessagingPlatform.getConsentInformation(activity)
     private var enabled=false
@@ -19,15 +20,16 @@ private class TestUnitAds(private val activity:Activity):ContinueAds{
     override fun enable(value:Boolean){
         enabled=value;val key=++generation;ad=null
         if(!valid){state.value=AdState.OFF;return}
-        state.value=AdState.LOADING
+        diagnostic.value="Updating consent";state.value=AdState.LOADING
         consent.requestConsentInfoUpdate(activity,ConsentRequestParameters.Builder().build(),{
             if(!valid||key!=generation)return@requestConsentInfoUpdate
             UserMessagingPlatform.loadAndShowConsentFormIfRequired(activity){error->
                 if(valid&&key==generation){
-                    if(error!=null||!permitted())state.value=AdState.PRIVACY else load(key)
+                    if(error!=null||!permitted()){diagnostic.value="Consent required"+(error?.let{" (UMP ${it.errorCode})"}?:"");state.value=AdState.PRIVACY} else load(key)
                 }
             }
-        },{if(valid&&key==generation)state.value=AdState.UNAVAILABLE})
+        },{error->if(valid&&key==generation){diagnostic.value="Consent update unavailable (UMP ${error.errorCode})"
+            if(permitted())load(key) else state.value=AdState.UNAVAILABLE}})
     }
     private fun permitted():Boolean{
         val prefs=activity.getSharedPreferences(activity.packageName+"_preferences",0)
@@ -40,8 +42,8 @@ private class TestUnitAds(private val activity:Activity):ContinueAds{
         MobileAds.initialize(activity){
             activity.runOnUiThread{
                 if(valid&&key==generation&&permitted())RewardedAd.load(activity,"ca-app-pub-3940256099942544/5224354917",AdRequest.Builder().build(),object:RewardedAdLoadCallback(){
-                    override fun onAdLoaded(value:RewardedAd){if(valid&&key==generation){ad=value;state.value=AdState.READY}}
-                    override fun onAdFailedToLoad(error:LoadAdError){if(valid&&key==generation)state.value=AdState.UNAVAILABLE}
+                    override fun onAdLoaded(value:RewardedAd){if(valid&&key==generation){ad=value;diagnostic.value="Google demo rewarded unit ready";state.value=AdState.READY}}
+                    override fun onAdFailedToLoad(error:LoadAdError){if(valid&&key==generation){diagnostic.value="Ad load failed (${error.domain} ${error.code})";state.value=AdState.UNAVAILABLE}}
                 })
             }
         }
@@ -52,10 +54,11 @@ private class TestUnitAds(private val activity:Activity):ContinueAds{
             UserMessagingPlatform.showPrivacyOptionsForm(activity){enable(enabled)}
         else enable(true)
     }
-    override fun show(result:(Boolean)->Unit){
+    override fun show(placement:AdPlacement,result:(Boolean)->Unit){
         val one=ad
         if(!valid||one==null||!permitted()){result(false);return}
         val key=generation
+        diagnostic.value="Showing ${placement.name.lowercase()} sample ad"
         ad=null;state.value=AdState.SHOWING
         val token=RewardDelivery{if(valid&&key==generation)result(it)}
         one.fullScreenContentCallback=object:FullScreenContentCallback(){

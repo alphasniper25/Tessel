@@ -383,7 +383,7 @@ class Ledger {
     fun ownsCosmetic(id:Int)=GarageCatalog.owned(cosmeticOwned,id)
     fun checkout(q:WorkshopQuote,actualWindow:Long):Boolean{
         if(Workshop.quote(q.id,q.window)!=q||Workshop.owned(this,q.id))return false
-        if(q.window!=null&&(q.window!=maxOf(campaign.window,actualWindow)||q.window!=campaign.window||q.id !in Workshop.featured(q.window,campaign.featuredOwned,campaign::featuredRecipeOwned)))return false
+        if(q.window!=null&&(actualWindow<campaign.window||q.window!=maxOf(campaign.window,actualWindow)||q.window!=campaign.window||q.id !in Workshop.featured(q.window,campaign.featuredOwned,campaign::featuredRecipeOwned)))return false
         val f=Workshop.item(q.id)?:return buyCosmetic(q.id)
         when(q.currency){
             DepotCurrency.GOLD->{if(gold<q.price)return false;if(!infiniteGold)researchCores-=q.price}

@@ -122,50 +122,6 @@ internal fun DepotWallet(currency:DepotCurrency,amount:Int,modifier:Modifier=Mod
     }
 }
 @Composable
-private fun CurrencyArt(currency:DepotCurrency,modifier:Modifier){
-    val color=depotTint(currency)
-    Box(modifier,contentAlignment=Alignment.Center){
-        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy((-5).dp)){
-            Glyph(if(currency==DepotCurrency.GOLD)DepotGlyph.GOLD else DepotGlyph.GEM,color.copy(alpha=.78f),Modifier.size(31.dp))
-            Glyph(if(currency==DepotCurrency.GOLD)DepotGlyph.GOLD else DepotGlyph.GEM,color,Modifier.size(44.dp))
-            Glyph(if(currency==DepotCurrency.GOLD)DepotGlyph.GOLD else DepotGlyph.GEM,color.copy(alpha=.83f),Modifier.size(31.dp))
-        }
-    }
-}
-@Composable
-private fun PackCard(p:DepotPack,modifier:Modifier){
-    val c=Theme.colors;val tint=depotTint(p.currency)
-    Column(modifier.depotPanel().padding(6.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(3.dp)){
-        FitText(if(p.currency==DepotCurrency.GOLD)"GOLD PACK" else "GEM PACK",11f,tint,Modifier.fillMaxWidth(),true)
-        CurrencyArt(p.currency,Modifier.weight(1f).fillMaxWidth())
-        FitText("${p.amount} ${p.currency.label}",20f,c.ink,Modifier.fillMaxWidth(),true)
-        DepotAction("${p.samplePrice} · Preview",{},Modifier.fillMaxWidth().height(35.dp),enabled=false)
-    }
-}
-@Composable
-private fun AdCard(currency:DepotCurrency,modifier:Modifier){
-    val c=Theme.colors;val tint=depotTint(currency);val gold=currency==DepotCurrency.GOLD
-    val amount=if(gold)DepotCatalog.GOLD_AD_REWARD else DepotCatalog.GEM_AD_REWARD
-    val limit=if(gold)DepotCatalog.GOLD_AD_LIMIT else DepotCatalog.GEM_AD_LIMIT
-    Column(modifier.depotPanel().padding(5.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
-        Row(Modifier.weight(1f).fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
-            Glyph(if(gold)DepotGlyph.GOLD else DepotGlyph.GEM,tint,Modifier.size(27.dp))
-            Column(Modifier.weight(1f)){
-                FitText(if(gold)"FREE GOLD" else "FREE GEM",12f,tint,Modifier.fillMaxWidth(),true)
-                FitText("+$amount ${currency.label} · $limit/day",12f,c.ink,Modifier.fillMaxWidth(),true,maxLines=2)
-            }
-        }
-        DepotAction("Watch ad · Not connected",{},Modifier.fillMaxWidth().height(31.dp),enabled=false)
-    }
-}
-@Composable
-internal fun CurrencyPreviews(currency:DepotCurrency){
-    Row(Modifier.fillMaxSize().padding(top=6.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-        for(pack in DepotCatalog.packs(currency))PackCard(pack,Modifier.weight(1f).fillMaxHeight())
-        AdCard(currency,Modifier.weight(1f).fillMaxHeight())
-    }
-}
-@Composable
 fun DailySupplyScreen(ledger:Ledger,day:Long,onClaim:()->Unit,onBack:()->Unit){
     AdaptiveMenu{DailySupplyContent(ledger,day,onClaim,onBack)}
 }
