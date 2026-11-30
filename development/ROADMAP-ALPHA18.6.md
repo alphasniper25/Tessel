@@ -124,3 +124,15 @@ Phase 2B in-run pricing, full relay reconnection, real billing, trusted social s
 - [ ] Developer-only scoped Buy All for finite general/tank research, guarded transaction, no automatic prestige or secret leakage.
 - [ ] Individual tank XP earned from legitimate gameplay; cap at level 10, tank prestige eligible at level 10 with owned root, reset only that frame's active XP/mastery cycle, keep permanent entitlements; root inspector shows accurate tank stats, XP and compact prestige action.
 - [ ] Follow the latest [consolidated Work specification](PLAYTEST-POLISH-WORK-PLAN.md), sections J–O supersede conflicting earlier choices. No APK.
+
+## Alpha.18.10 / planned Build 58 — owner playtest recovery
+
+Verified signed Build 57 source `78d73c75d4fbc0da168b5dbf7c121e4c0ba8d2d3` ([CI](https://github.com/alphasniper25/Tessel/actions/runs/46423998251), [APK packaging](https://github.com/alphasniper25/Tessel/actions/runs/46433458005)). New source branch `test/alpha18.10-playtest-recovery`. [Work master specification](PLAYTEST-RECOVERY-BUILD58.md), documentation only.
+
+- [ ] Reproduce and repair missing continue ad, real test-ad placement in account shop and consent/lifecycle/eligibility diagnostics.
+- [ ] Reproduce and repair actual enemy/boss task progress, legitimate loss settlement, enemy Logbook and XP/receipt consistency; retain debug isolation.
+- [ ] Tank tree UX overhaul: current owner rating 2/10; use developer and player research, compact actual-type map, simpler ability/stat view and clear purchase/XP/prestige; preserve entitlements.
+- [ ] Restore familiar Build 56 cosmetic shop appearance, show working purchases only, add deterministic four-hour procedural cosmetic recipes with durable ownership and renderer.
+- [ ] Real friends foundation and Google Sign-In + separate Ubuntu account/social staging service; Firebase not required, no Discord, no live deployment.
+- [ ] Exact credits Kirigito Studios feat. PEKEKO, News/Upcoming, Statistics in profile, consistent art/navigation.
+- [ ] Migration, native previews, balance/Android/relay checks and hardware plan. No APK or live deployment until separately authorized.
