@@ -57,15 +57,15 @@ private class TestUnitAds(private val activity:Activity):ContinueAds{
         if(!valid||one==null||!permitted()){result(false);return}
         val key=generation
         ad=null;state.value=AdState.SHOWING
-        var delivered=false
-        fun deliver(ok:Boolean){if(!delivered&&valid&&key==generation){delivered=true;result(ok)}}
+        val token=RewardDelivery{if(valid&&key==generation)result(it)}
         one.fullScreenContentCallback=object:FullScreenContentCallback(){
             override fun onAdDismissedFullScreenContent(){
-                activity.window.decorView.post {deliver(false);if(valid&&key==generation)load(key)}
+                token.dismissed { settle -> activity.window.decorView.postDelayed({settle()},750L) }
+                if(valid&&key==generation)load(key)
             }
-            override fun onAdFailedToShowFullScreenContent(error:AdError){deliver(false);if(valid&&key==generation)load(key)}
+            override fun onAdFailedToShowFullScreenContent(error:AdError){token.failed();if(valid&&key==generation)load(key)}
         }
-        one.show(activity){deliver(true)}
+        one.show(activity){token.earned()}
     }
     override fun close(){enable(false)}
 }

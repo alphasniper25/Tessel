@@ -18,3 +18,14 @@ class DisabledContinueAds:ContinueAds{
     override fun show(result:(Boolean)->Unit){result(false)}
     override fun close(){}
 }
+
+/** A display token accepts one earned callback. Dismissal starts a short grace period for reordered callbacks. */
+class RewardDelivery(private val finish:(Boolean)->Unit) {
+    private var ended=false
+    @Synchronized private fun settle(earned:Boolean) {
+        if(!ended){ended=true;finish(earned)}
+    }
+    fun earned()=settle(true)
+    fun failed()=settle(false)
+    fun dismissed(afterGrace: (()->Unit)->Unit)=afterGrace { settle(false) }
+}

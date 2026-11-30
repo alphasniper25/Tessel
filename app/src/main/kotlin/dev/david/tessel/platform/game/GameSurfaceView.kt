@@ -172,10 +172,18 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
      * or with null when the run is over and there is nothing left to keep.
      */
     var onCampaignRematch: (() -> Boolean)? = null
-    fun canResume(cp:Checkpoint):Boolean = cp.campaignId?.let { id ->
-        ledger?.state?.value?.campaign?.resumable(id,cp.stage,cp.inShop) == true
-    } ?: true
-    var onCheckpoint: ((Checkpoint?) -> Unit)? = null
+    private fun checkpointId(cp:Checkpoint)=cp.campaignId?:UUID.nameUUIDFromBytes(cp.write())
+    fun canResume(cp:Checkpoint):Boolean {
+        val book=ledger?.state?.value?.campaign?:return true
+        val id=checkpointId(cp)
+        if(cp.campaignId==null&&!book.open(id)&&!book.completed(id))return true
+        return book.resumable(id,cp.stage,cp.inShop)
+    }
+    private fun trackRestored(cp:Checkpoint){
+        val id=checkpointId(cp)
+        beginTracked(id,cp.campaignId!=null||ledger?.state?.value?.campaign?.open(id)==true)
+    }
+    var onCheckpoint: ((Checkpoint?) -> Boolean)? = null
 
     /** Host: the run was saved for later at [Checkpoint]. Everyone stops here. Game thread. */
     var onSaved: ((Checkpoint) -> Unit)? = null
@@ -272,6 +280,18 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     private var attempt=0
     private var pendingSeats=0
     private var earnedSeats=0
+    private val decisionPulse=object:Runnable {
+        override fun run(){
+            if(decisionFlow.value==null || playingAs==Role.SOLO)return
+            if(!running){
+                val now=System.nanoTime()
+                host?.pump(now,false,unreachable!=0,false)
+                client?.idlePulse(now)
+            }
+            handler.postDelayed(this,250)
+        }
+    }
+    private fun keepDecisionLink(){handler.removeCallbacks(decisionPulse);handler.post(decisionPulse)}
     private var terminalPending=false
     private var guestAwaitTerminal=false
     private fun resetDecision(){terminalPending=false;decisionFlow.value=null;pendingSeats=0;earnedSeats=0;guestAwaitTerminal=false}
@@ -285,9 +305,10 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         var eligible=0
         for(p in 0 until world.playerCount)if(team and (1 shl p)!=0&&!book.consumed(id,p))eligible=eligible or (1 shl p)
         if(eligible==0||ledger?.freezeCampaign(id,world.stage)!=true)return false
-        attempt++;pendingSeats=eligible;earnedSeats=0
+        attempt=maxOf(attempt+1,world.stage*16);pendingSeats=eligible;earnedSeats=0
         val token=attempt
         decisionFlow.value=DefeatChoice(id,attempt,eligible and 1!=0)
+        keepDecisionLink()
         for(p in 1 until world.playerCount)if(team and (1 shl p)!=0)campaignHost?.send(p,CampaignMessage(CampaignMessage.DECIDE,id,attempt,p,if(eligible and (1 shl p)!=0)1 else 0).bytes(),false)
         handler.postDelayed({if(campaignId==id&&decisionFlow.value?.attempt==token)resolveDefeat()},Continues.decisionSeconds*1000L)
         enter(Mode.OVER)
@@ -298,7 +319,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         if(playingAs==Role.CLIENT){
             val sent=campaignClient?.send(CampaignMessage(CampaignMessage.ANSWER,choice.run,choice.attempt,me,if(earned)1 else 0).bytes(),false)==true
             if(sent)decisionFlow.value=choice.copy(waiting=true)
-        }else if(!choice.canWatch&&!earned){resolveDefeat()}else answerDefeat(0,choice.attempt,earned)
+        }else if(!choice.canWatch&&!earned){decisionFlow.value=choice.copy(waiting=true)}else answerDefeat(0,choice.attempt,earned)
     }
     private fun answerDefeat(seat:Int,nonce:Int,earned:Boolean){
         val choice=decisionFlow.value?:return
@@ -310,8 +331,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     }
     private fun resolveDefeat(){
         val choice=decisionFlow.value?:return
-        var revived=false
-        for(p in 0 until world.playerCount)if(earnedSeats and (1 shl p)!=0&&unreachable and (1 shl p)==0)revived=world.reviveSeat(p)||revived
+        val revived=world.resumeAfterWipe(earnedSeats and unreachable.inv())
         val kind=if(revived)CampaignMessage.RESUME else CampaignMessage.END
         for(p in 1 until world.playerCount)if(world.players.present[p])campaignHost?.send(p,CampaignMessage(kind,choice.run,choice.attempt,p).bytes(),false)
         resetDecision()
@@ -319,7 +339,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     }
     private fun guestDefeatMessage(m:CampaignMessage){
         when(m.kind){
-            CampaignMessage.DECIDE->{if(m.attempt<=attempt)return;attempt=m.attempt;guestAwaitTerminal=true;decisionFlow.value=DefeatChoice(m.id,m.attempt,m.value==1);enter(Mode.OVER)}
+            CampaignMessage.DECIDE->{if(m.attempt<=attempt)return;attempt=m.attempt;guestAwaitTerminal=true;decisionFlow.value=DefeatChoice(m.id,m.attempt,m.value==1);keepDecisionLink();enter(Mode.OVER)}
             CampaignMessage.RESUME->{if(m.attempt!=attempt)return;ledger?.markUnranked(m.id);resetDecision();guestAwaitTerminal=true;restartClock();enter(Mode.PLAYING)}
             CampaignMessage.END->{if(m.attempt<attempt)return;resetDecision();terminalPending=true;client?.let(::followHost)}
         }
@@ -569,18 +589,14 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     /** Carries on the solo run kept in [slot]: in the shop it stopped at, or from the start. */
     fun continueRun(slot: Int) = onGameThread {
         val saved = saves?.get(slot) ?: return@onGameThread
-        saved.checkpoint.campaignId?.let { id->
-            val book=ledger?.state?.value?.campaign
-            if(book!=null && !book.resumable(id,saved.checkpoint.stage,saved.checkpoint.inShop)){
-                saves?.delete(slot);return@onGameThread
-            }
-        }
+        if(!canResume(saved.checkpoint)){saves?.delete(slot);return@onGameThread}
         dropCoop()
         world.restore(saved.checkpoint, SystemClock.elapsedRealtimeNanos()) { it == HOST_PLAYER }
         world.players.appearance[0] = preferredLook
         soloSlot = slot
         applyDev()
-        beginTracked(saved.checkpoint.campaignId,true)
+        trackRestored(saved.checkpoint)
+        if(saved.checkpoint.campaignId==null&&campaignId!=null){saved.checkpoint.campaignId=campaignId;saves?.write(slot,saved.checkpoint)}
         freshRun()
         if (world.phase == Phase.SHOP) {
             publishShop()
@@ -637,7 +653,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             it.onShopChanged = { publishShop(); keep() }
             it.announceStart()
         }
-        campaignHost=link;beginTracked(saved.campaignId,true)
+        campaignHost=link;trackRestored(saved)
         keep()
         freshRun()
         if (world.phase == Phase.SHOP) {
@@ -734,7 +750,8 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             val run = summarize()
             if (run != null && run.seconds >= MIN_RECORDED_SECONDS) {
                 recorded = true
-                ledger?.record(entryOf(run, left = true))
+                val entry=entryOf(run,left=true)
+                campaignId?.let{ledger?.finishCampaign(it,entry)} ?: ledger?.record(entry)
             }
             if (soloSlot > 0) saves?.delete(soloSlot)
             soloSlot = -1
@@ -803,8 +820,8 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
 
     /** A phone dropped out mid-game ([player] 0 on a joining phone means the host). */
     fun linkLost(player: Int) = onGameThread {
-        if(playingAs==Role.HOST&&player>0)decisionFlow.value?.let{answerDefeat(player,it.attempt,false)}
         unreachable = unreachable or (1 shl player)
+        if(playingAs==Role.HOST&&player>0)decisionFlow.value?.let{answerDefeat(player,it.attempt,false)}
         host?.disconnect(player)
         if (playingAs == Role.HOST && current == Mode.PLAYING) enter(Mode.PAUSED)
         heldFlow.value = playingAs == Role.HOST
@@ -1032,7 +1049,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
                 } else if (current == Mode.SHOP && h.ready != publishedReady) {
                     publishShop()
                 } else if (current == Mode.OVER) {
-                    if (unreachable == 0 && h.allRematchReady()) restartHost()
+                    if (decisionFlow.value==null && unreachable == 0 && h.allRematchReady()) restartHost()
                     else {
                         var present = 0
                         for (p in 0 until world.playerCount) if (world.players.present[p]) present = present or (1 shl p)
@@ -1196,7 +1213,8 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     private fun saveAndStop() {
         if (playingAs != Role.HOST) return
         if (world.phase == Phase.SHOP) keep()
-        val cp = checkpoint ?: world.capture().also { onCheckpoint?.invoke(it) }
+        val cp = checkpoint ?: world.capture().also{it.campaignId=campaignId}
+        if(onCheckpoint?.invoke(cp)==false){return}
         onSaved?.invoke(cp)
         dropCoop()
         shards.clear()

@@ -78,7 +78,7 @@ jobs:
       - name: Capture native tank geometry and progression views
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon -Pshots testDebugUnitTest --tests '*ScreenshotsTankGeometry*' --tests '*ScreenshotsProgression*' --tests '*ScreenshotsOrganic*'
+          ./gradlew --no-daemon -Pshots testDebugUnitTest --tests '*ScreenshotsTankGeometry*' --tests '*ScreenshotsProgression*' --tests '*ScreenshotsOrganic*' --tests '*ScreenshotsBuild57*'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -87,6 +87,7 @@ jobs:
             docs/tank-geometry/*.png
             docs/progression/*.png
             docs/organic/*.png
+            docs/build57/*.png
           if-no-files-found: warn
           retention-days: 30
 

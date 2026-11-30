@@ -423,7 +423,13 @@ class World(seed: Long = 1L) {
 
     /** Leaves the shop and starts the next, harder stage. */
     private var phaseAtWipe=Phase.FIGHT
-    fun reviveSeat(seat:Int):Boolean{
+    fun resumeAfterWipe(earnedSeats:Int):Boolean{
+        if(phase!=Phase.OVER||victory||practice||duel.on)return false
+        var resumed=false
+        for(seat in 0 until playerCount)if(earnedSeats and (1 shl seat)!=0)resumed=reviveSeat(seat)||resumed
+        return resumed
+    }
+    private fun reviveSeat(seat:Int):Boolean{
         if(duel.on||practice||victory||seat !in 0 until playerCount||!players.present[seat]||players.hp[seat]>0)return false
         players.hp[seat]=maxOf(1,players.maxHp[seat]*dev.david.tessel.core.balance.GameBalance.Playtest.Continues.hpPercent/100)
         players.invuln[seat]=dev.david.tessel.core.balance.GameBalance.Playtest.Continues.graceTicks

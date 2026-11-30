@@ -44,7 +44,7 @@ class ScreenshotsOrganic {
         var state by mutableStateOf(l.copy())
         fun update(b:Boolean):Boolean{if(b)state=l.copy();return b}
         compose.setContent{TesselTheme{GeneralPassiveTreeScreen(state,{update(l.buyResearch(it))},{update(l.buyLayer(it))},{update(l.buyRepeat(it))},{},
-            onPrestige={update(l.prestige(null,it))})}}
+            onPrestige={update(l.prestige(null,it))},bulk={l.completeCycle(null).also{state=l.copy()}})}}
         click("Fit all");shot("01-general-core")
         compose.runOnIdle{
             for(s in SkillSector.entries)for(n in listOf(0,1,3,6,8))check(l.buyResearch(s.ordinal*9+n))
@@ -67,6 +67,12 @@ class ScreenshotsOrganic {
         click("Cancel");check(l.generalPrestige==0)
         click("Prestige");click("Review reset");click("Confirm reset");check(l.generalPrestige==1)
         click("Fit all");shot("15-post-prestige")
+        click("Buy all");shot("19-dev-buy-all");click("Complete tree");click("Close")
+        compose.runOnIdle{
+            while(l.generalPrestige<B.Organic.prestigeCap){l.completeCycle(null);check(l.prestige(null,l.generalPrestige))}
+            state=l.copy()
+        }
+        click("Prestige");shot("20-final-mastery")
     }
     @Test fun tankRegionsAndSharedResearch(){
         val l=Ledger()

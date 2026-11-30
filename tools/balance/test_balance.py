@@ -39,6 +39,7 @@ class ConfigurationTests(unittest.TestCase):
             ("tanks.drones.SWARM.cap", 9), ("global.base.softCapPerPlayer", 50),
             ("global.base.playerHp", 1), ("global.base.playerSpeed", float("nan")),
             ("global.evolution.tierTwo", 14), ("global.base.playerHp", 95),
+            ("playtest.xp.level9", 154), ("playtest.rooms.slots", 0), ("playtest.continues.hpPercent", 150),
             ("shop.healBase", 2.5), ("permanent.mastery.ranksPerLayer", 4),
         ]
         for path, value in cases:

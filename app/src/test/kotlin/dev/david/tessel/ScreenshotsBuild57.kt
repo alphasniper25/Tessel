@@ -1,0 +1,103 @@
+package dev.david.tessel
+
+import android.graphics.Bitmap
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import dev.david.tessel.core.content.*
+import dev.david.tessel.core.sim.Checkpoint
+import dev.david.tessel.core.stats.*
+import dev.david.tessel.platform.ads.AdState
+import dev.david.tessel.platform.game.GameSurfaceView.DefeatChoice
+import dev.david.tessel.platform.store.*
+import dev.david.tessel.ui.screens.*
+import dev.david.tessel.ui.theme.TesselTheme
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+import java.util.UUID
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk=[35],qualifiers="w914dp-h411dp-land-night-240dpi")
+open class ScreenshotsBuild57 {
+    @get:Rule val compose=createAndroidComposeRule<ComponentActivity>()
+    private val width get()=compose.activity.resources.configuration.screenWidthDp
+    private fun capture(name:String,node:SemanticsNodeInteraction=compose.onRoot()){
+        compose.mainClock.advanceTimeBy(100);compose.waitForIdle()
+        val dir=File(System.getProperty("shots.dir"),"build57").apply{mkdirs()}
+        File(dir,"$name-$width.png").outputStream().use{node.captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG,100,it)}
+    }
+    private fun click(text:String)=compose.onNodeWithText(text).performClick()
+    @Test fun account(){
+        val ledger=Ledger();val id=UUID(5,6);ledger.campaign.begin(id)
+        for(i in 1..22)ledger.campaign.award(StageReceipt(id,i,TankEvolution.TWIN,12,16,1),30)
+        ledger.grantTestCurrency(2000,20);ledger.migrateGarage(0)
+        ledger.checkout(Workshop.quote(100)!!,0)
+        var l by mutableStateOf(ledger.copy());var settings by mutableStateOf(Settings())
+        var screen by mutableIntStateOf(0)
+        compose.setContent { TesselTheme {
+            when(screen){
+                0->HomeScreen(settings,l,{},{},{},{},onGarage={screen=1},onRewards={screen=2})
+                1->GarageScreen(settings,l,{settings=it(settings)},{screen=0},equipFinish={ledger.campaign.equip(0,it-100);l=ledger.copy()})
+                2->RewardsScreen(l,30,0,{ledger.claimDaily(30);l=ledger.copy()},{m,b,x->ledger.claimTask(m,b,30,x);l=ledger.copy()},{screen=0})
+                else->WorkshopStore(settings,l,null,{ms->if(ledger.campaign.acceptWindow(Workshop.window(ms),Workshop.snapshot(ledger)))l=ledger.copy()},{q->ledger.checkout(q,Workshop.window(System.currentTimeMillis()));l=ledger.copy()},{screen=0})
+            }
+        }}
+        capture("home");compose.runOnIdle{screen=1}
+        click("Finishes");click("Amber edging · Owned");capture("garage-equipped")
+        click("Ice piping · Locked");capture("garage-locked")
+        click("‹ Home");click("Rewards");capture("rewards-daily");click("Tasks");capture("rewards-tasks")
+        compose.onAllNodesWithText("Claim")[0].performClick();capture("reward-claimed")
+        click("Milestones");capture("rewards-milestones")
+        compose.runOnIdle{screen=3};capture("shop-window");click("Catalog");capture("shop-catalog")
+    }
+    @Test fun crewAndDefeat(){
+        val a=compose.activity;val dir=File(a.cacheDir,"shot-runs-$width")
+        val store=CoopSave(dir);val people=LocalPlayers(a.getSharedPreferences("shot-people",0))
+        for((i,name) in listOf("Amber Kestrel","Copper Finch").withIndex()){
+            val cp=Checkpoint(Difficulty.NORMAL,4+i,5000,2,true,0).apply{names[0]="Pilot";names[1]="Alex";ids[1]=(i+1).toLong()}
+            store.begin(name,if(i==0)"Local" else "Online");store.write(cp)
+            val key=people.key(cp.ids[1],"",1);people.met(key,"Alex");if(i==0)people.save(key,"Flight lead")
+        }
+        var screen by mutableIntStateOf(0);var ad by mutableStateOf(AdState.READY)
+        var choice by mutableStateOf(DefeatChoice(UUID(1,2),1,true))
+        compose.setContent{TesselTheme{when(screen){
+            0->CrewLibrary(store,people,"Gold Comet",{},true,true,{}, {})
+            else->ContinuePanel(choice,ad,{choice=choice.copy(waiting=true)},{},{})
+        }}}
+        capture("crew-log");compose.onAllNodesWithText("Rename")[0].performClick();capture("crew-rename")
+        click("Friends");capture("crew-friends");click("Recent");capture("crew-recent")
+        compose.runOnIdle{screen=1};capture("continue-opt-in")
+        compose.runOnIdle{ad=AdState.UNAVAILABLE};capture("continue-unavailable")
+        compose.runOnIdle{ad=AdState.READY};click(AdState.READY.label);capture("continue-wait")
+    }
+    @Test fun tankLevels(){
+        val ledger=Ledger();val tank=TankEvolution.TWIN
+        ledger.grantTestCurrency(0,10000);ledger.buyTankCore();ledger.unlockTank(tank)
+        val id=UUID(3,4);ledger.campaign.begin(id)
+        for(i in 1..3)ledger.campaign.award(StageReceipt(id,i,tank,48,2,0),0)
+        var l by mutableStateOf(ledger.copy())
+        compose.setContent{TesselTheme{TankSpecializationScreen(l,{false},{_,_->false},{},onPrestige={f,n->ledger.prestige(f,n).also{l=ledger.copy()}})}}
+        val inspect=compose.onNodeWithTag("tank-specialization-map").fetchSemanticsNode().config[SemanticsActions.CustomActions]
+        compose.runOnIdle{check(inspect.first{it.label=="Inspect Twin"}.action())}
+        capture("root-level9");click("Compare stats");capture("root-live-stats");click("Overview")
+        compose.runOnIdle{ledger.campaign.award(StageReceipt(id,4,tank,10,2,0),0);l=ledger.copy()}
+        capture("root-level10");click("Prestige");click("Review reset")
+        capture("tank-reset-confirm",compose.onNodeWithTag("prestige-preview"));click("Confirm reset");capture("root-after-reset")
+    }
+}
+
+@Config(sdk=[35],qualifiers="w640dp-h320dp-land-night-240dpi")
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class ScreenshotsBuild57Short : ScreenshotsBuild57()

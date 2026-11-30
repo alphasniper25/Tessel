@@ -19,5 +19,7 @@ fun main() {
     val before = ledger.gems
     check(ledger.buyTankCore() && before - ledger.gems == 7)
     check(OrganicResearch.prestigeCounts(1) == 1 && OrganicResearch.prestigeCounts(3) == 3)
-    println("Ten edited JSON fields reached production gameplay and purchase callers.")
+    check(dev.david.tessel.core.stats.CampaignBook.level(166)==9)
+    check(Workshop.quote(100)!!.price==122)
+    println("Twelve edited JSON fields reached production gameplay and purchase callers.")
 }

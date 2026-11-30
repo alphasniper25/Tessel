@@ -60,7 +60,7 @@ fun HomeScreen(
             Column(Modifier.weight(.26f).fillMaxHeight().depotPanel().padding(5.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
                 DepotNav("Daily Rewards",DepotGlyph.GIFT,onDaily,Modifier.weight(1f).fillMaxWidth(),dailyReady)
                 DepotNav("Progression",DepotGlyph.TREE,onTree,Modifier.weight(1f).fillMaxWidth())
-                DepotNav("Rewards",DepotGlyph.GIFT,onRewards,Modifier.weight(1f).fillMaxWidth())
+                DepotNav("Rewards",DepotGlyph.MEDAL,onRewards,Modifier.weight(1f).fillMaxWidth())
                 DepotNav("Statistics",DepotGlyph.STATS,onStats,Modifier.weight(1f).fillMaxWidth())
                 DepotNav("Logbook",DepotGlyph.ARSENAL,onCards,Modifier.weight(1f).fillMaxWidth())
                 DepotNav("Shop",DepotGlyph.SHOP,onShop,Modifier.weight(1f).fillMaxWidth())
@@ -69,7 +69,8 @@ fun HomeScreen(
                 horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(3.dp)){
                 FitText("ACTIVE TANK · CUSTOMIZE",12f,c.accent,Modifier.fillMaxWidth(),true)
                 Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){
-                    TankPreview(settings.tankClass,settings.tankLook,Modifier.fillMaxSize())
+                    HangarPlate(Modifier.fillMaxSize())
+                    WorkshopPreview(settings,ledger,null,Modifier.fillMaxSize())
                 }
                 FitText(settings.tankClass.label.uppercase(),23f,c.ink,Modifier.fillMaxWidth(),true)
                 FitText("Level ${AccountProgress.level(xp)} · $xp XP",12f,c.ink2,Modifier.fillMaxWidth())

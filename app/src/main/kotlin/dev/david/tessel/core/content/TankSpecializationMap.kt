@@ -175,6 +175,7 @@ internal class TankSpecializationMap(
                 regions[f]=anchor
                 val localNodes=local.points.filterNot{it.root}.map{it.copy(x=it.x+anchor.x,y=it.y+anchor.y)}
                 neighborhoods[f]=localNodes+anchor
+                nodes+=anchor
                 nodes+=localNodes
                 edges+=local.edges
             }

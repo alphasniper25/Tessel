@@ -54,6 +54,11 @@ internal fun WorkshopPreview(settings:Settings,ledger:Ledger,id:Int?,modifier:Mo
     val legacy=id?.let{GarageCatalog.items.getOrNull(it)}
     val look=if(legacy!=null)settings.tankLook.equip(legacy.id,ledger.cosmeticOwned or (1 shl legacy.id)) else settings.tankLook
     val art=remember{dev.david.tessel.platform.game.FinishArt()}
+    val phase=remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(id,settings.effectsQuality){
+        if(settings.effectsQuality!=dev.david.tessel.platform.store.EffectsQuality.LOW && (id?.let(Workshop::item)!=null || FinishSlot.entries.any{ledger.campaign.selected(it.ordinal)>=0}))
+            while(true){kotlinx.coroutines.delay(65);phase.floatValue=(phase.floatValue+.07f)%1f}
+    }
     Box(modifier,contentAlignment=Alignment.Center){
         TankPreview(settings.tankClass,look,Modifier.fillMaxSize())
         androidx.compose.foundation.Canvas(Modifier.fillMaxSize()){
@@ -63,7 +68,7 @@ internal fun WorkshopPreview(settings:Settings,ledger:Ledger,id:Int?,modifier:Mo
                 val index=chosen?.id?.minus(Workshop.FIRST)?:ledger.campaign.selected(slot.ordinal)
                 if(index<0)continue
                 val x=when(slot){FinishSlot.CHARM->center.x+r*.65f;FinishSlot.TRAIL->center.x-r;FinishSlot.MUZZLE,FinishSlot.HIT,FinishSlot.BREAK,FinishSlot.DRONE->center.x+r*1.35f;else->center.x}
-                art.draw(drawContext.canvas.nativeCanvas,index,x,center.y,if(slot.ordinal<2)r else r*.48f)
+                art.draw(drawContext.canvas.nativeCanvas,index,x,center.y,if(slot.ordinal<2)r else r*(.39f+phase.floatValue*.17f),phase.floatValue)
             }
         }
     }
@@ -121,5 +126,26 @@ fun GarageScreen(settings: Settings, ledger: Ledger, onChange: ((Settings) -> Se
                 }
             }
         }
+    }
+}
+
+/** Open geometric turntable below the Home tank. Faint facets preserve the silhouette at small sizes. */
+@Composable internal fun HangarPlate(modifier:Modifier){
+    val c=Theme.colors
+    Canvas(modifier){
+        val r=size.minDimension*.43f
+        val path=androidx.compose.ui.graphics.Path()
+        fun ring(scale:Float){
+            path.reset()
+            for(i in 0..5){
+                val angle=(Math.PI/3*i)
+                val x=center.x+kotlin.math.cos(angle).toFloat()*r*scale
+                val y=center.y+kotlin.math.sin(angle).toFloat()*r*scale*.82f
+                if(i==0)path.moveTo(x,y)else path.lineTo(x,y)
+            }
+            path.close()
+        }
+        ring(1f);drawPath(path,c.accent.copy(alpha=.045f));drawPath(path,c.accent.copy(alpha=.24f),style=androidx.compose.ui.graphics.drawscope.Stroke(1.6f))
+        ring(.88f);drawPath(path,c.ink2.copy(alpha=.13f),style=androidx.compose.ui.graphics.drawscope.Stroke(1f))
     }
 }

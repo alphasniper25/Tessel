@@ -46,7 +46,7 @@ internal fun RewardsScreen(ledger:Ledger,day:Long,initial:Int,claimDaily:()->Uni
                         val done=!milestone&&ledger.campaign.claimed(m,day)
                         val index=ledger.campaign.claimIndex(m,milestone)
                         Column(Modifier.weight(1f).fillMaxHeight().depotPanel().padding(10.dp),verticalArrangement=Arrangement.SpaceEvenly){
-                            Glyph(if(m==TaskMetric.BOSSES)DepotGlyph.ARSENAL else DepotGlyph.STATS,c.accent,Modifier.size(32.dp))
+                            Glyph(if(m==TaskMetric.BOSSES)DepotGlyph.ARSENAL else if(milestone)DepotGlyph.MEDAL else DepotGlyph.CONTRACT,c.accent,Modifier.size(32.dp))
                             FitText(m.title,20f,c.ink,Modifier.fillMaxWidth(),true)
                             FitText("${minOf(n,target)} / $target",16f,c.ink2,Modifier.fillMaxWidth())
                             FitText("${prize.gold} Gold"+if(prize.gems>0)" · ${prize.gems} Gems" else "",14f,c.coin,Modifier.fillMaxWidth())
@@ -91,7 +91,7 @@ internal fun BulkButton(action:()->Int,enabled:Boolean){
     var confirm by remember{mutableStateOf(false)};var result by remember{mutableStateOf<String?>(null)}
     SmallButton("Buy all",{confirm=true},Modifier.width(66.dp))
     if(confirm)androidx.compose.ui.window.Dialog(onDismissRequest={confirm=false}){
-        Column(Modifier.depotPanel().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+        Column(Modifier.depotPanel().testTag("bulk-confirm").padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
             FitText(result?:if(enabled)"Complete eligible purchases on this tree?" else "Enable both developer wallets to complete this tree.",16f,Theme.colors.ink,Modifier.fillMaxWidth(),maxLines=2)
             FitText("Local test purchases persist. Stage and secret discovery requirements still apply.",12f,Theme.colors.ink2,Modifier.fillMaxWidth(),maxLines=2)
             Row{SmallButton("Close",{confirm=false;result=null},Modifier.weight(1f));SmallButton("Complete tree",{val n=action();result="$n purchases completed"},Modifier.weight(1f),enabled=enabled&&result==null)}

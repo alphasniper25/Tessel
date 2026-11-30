@@ -276,7 +276,7 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
     init {
         game.onCheckpoint = { cp ->
             if (cp == null) {
-                save.clear()
+                save.clear();true
             } else {
                 val ids = seatIds
                 val names = seatNames
@@ -864,7 +864,7 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
                 }
                 Wire.VERSION_MISMATCH -> end("These phones have different versions of Tessel. Install the same one on all of them.")
                 -1, Wire.HELLO -> Unit
-                else -> game.deliver(if (hosting) seatOf(endpointId) else 0, bytes)
+                else -> if(hosting || endpointId==hostEndpoint)game.deliver(if (hosting) seatOf(endpointId) else 0, bytes)
             }
     }
 

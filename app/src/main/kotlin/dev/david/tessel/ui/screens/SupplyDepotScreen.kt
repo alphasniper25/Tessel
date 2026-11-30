@@ -28,7 +28,7 @@ import dev.david.tessel.platform.store.Settings
 import dev.david.tessel.ui.components.pressScale
 import dev.david.tessel.ui.theme.Theme
 
-internal enum class DepotGlyph { GIFT,SHOP,TANK,STATS,TREE,ARSENAL,GOLD,GEM,PLAY,SERVER,NFC }
+internal enum class DepotGlyph { MEDAL,CREST,CONTRACT,GIFT,SHOP,TANK,STATS,TREE,ARSENAL,GOLD,GEM,PLAY,SERVER,NFC }
 private enum class DepotTab(val title:String,val icon:DepotGlyph){
     FEATURED("Featured",DepotGlyph.GIFT),SKINS("Tank skins",DepotGlyph.TANK),PARTS("Tank parts",DepotGlyph.ARSENAL),
     EFFECTS("Effects",DepotGlyph.TREE),BUNDLES("Bundles",DepotGlyph.GIFT),GOLD("Gold",DepotGlyph.GOLD),
@@ -56,6 +56,14 @@ internal fun Glyph(g:DepotGlyph,color:Color,modifier:Modifier=Modifier){
                 if(fill)drawCircle(color,r*w,Offset(cx*w,cy*w))else drawCircle(color,r*w,Offset(cx*w,cy*w),style=Stroke(sw))
             }
             when(g){
+                DepotGlyph.MEDAL,DepotGlyph.CREST->{
+                    val crest=g==DepotGlyph.CREST
+                    val shape=Path().apply{moveTo(.5f*w,.08f*w);lineTo(.84f*w,.23f*w);lineTo(.78f*w,.61f*w);lineTo(.5f*w,.85f*w);lineTo(.22f*w,.61f*w);lineTo(.16f*w,.23f*w);close()}
+                    drawPath(shape,color.copy(alpha=.22f));drawPath(shape,color,style=Stroke(sw*.7f))
+                    line(.30f,.49f,.50f,.29f);line(.50f,.29f,.70f,.49f)
+                    if(crest){line(.33f,.62f,.50f,.46f);line(.50f,.46f,.67f,.62f)} else circle(.50f,.56f,.08f,true)
+                }
+                DepotGlyph.CONTRACT->{rect(.21f,.14f,.78f,.84f);line(.32f,.46f,.44f,.59f);line(.44f,.59f,.69f,.32f);line(.35f,.71f,.65f,.71f)}
                 DepotGlyph.GIFT->{rect(.20f,.38f,.80f,.85f);rect(.13f,.23f,.87f,.38f);line(.50f,.23f,.50f,.85f);line(.50f,.23f,.29f,.08f);line(.50f,.23f,.71f,.08f)}
                 DepotGlyph.SHOP->{rect(.19f,.32f,.81f,.86f);drawArc(color,180f,180f,false,Offset(.33f*w,.08f*w),Size(.34f*w,.43f*w),style=Stroke(sw))}
                 DepotGlyph.TANK->{circle(.50f,.57f,.30f);circle(.50f,.57f,.12f);rect(.43f,.09f,.57f,.27f)}

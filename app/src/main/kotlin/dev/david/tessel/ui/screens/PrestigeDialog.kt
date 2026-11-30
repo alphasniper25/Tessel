@@ -25,7 +25,7 @@ internal fun PrestigeDialog(ledger:Ledger,frame:TankEvolution?,commit:(Int)->Boo
     val after=OrganicResearch.prestigeCounts((expected+1).coerceAtMost(B.Organic.prestigeCap))
     Dialog(onDismissRequest=dismiss) {
         Column(Modifier.fillMaxWidth().depotPanel().padding(12.dp).testTag("prestige-preview"),verticalArrangement=Arrangement.spacedBy(8.dp)){
-            FitText(if(confirm)"Confirm prestige" else "${frame?.label?:"General"} prestige · $expected / ${B.Organic.prestigeCap}",20f,c.ink,Modifier.fillMaxWidth(),true)
+            Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Glyph(DepotGlyph.CREST,c.accent,Modifier.size(30.dp));Spacer(Modifier.width(8.dp));FitText(if(confirm)"Confirm prestige" else "${frame?.label?:"General"} prestige · $expected / ${B.Organic.prestigeCap}",20f,c.ink,Modifier.fillMaxWidth(),true)}
             val limit=B.Organic.prestigeCap
             val locked=if(frame==null)"${ledger.coreRemaining} core nodes · ${ledger.ranksRemaining} ranks · ${ledger.gatesRemaining} gates left" else
                 "${(dev.david.tessel.core.stats.CampaignBook.levels.last()-ledger.campaign.experience(frame)).coerceAtLeast(0)} XP to level 10"
