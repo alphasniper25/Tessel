@@ -79,3 +79,18 @@ Playable Build 54 (780bd837844a18c87d415ae04080effc5215fc2f) remains immutable. 
 - [x] Ordinary tank research roots can be bought directly with Gems without prior campaign discovery. Secret types still need discovery. Campaign evolution and starting-tank eligibility unchanged. Existing research IDs, family gateway prerequisites/quotes and paid legacy branches retained; legacy/shared purchases and drone modes remain accessible through secondary controls, not class navigation.
 - [x] Local Kotlin probe using the exact committed map and ledger blobs: 33 tanks, 32 evolution links, 10,329 fully expanded nodes, 1,611,852 clearance pairs; stable positions, independent ordinary unlocks, secret gates, ledger and Wire 36 round-trips. Android regression: 447 passed, 0 failures/errors, 3 opt-in audits skipped. Balance parity and relay checks passed in [run 46310027553](https://github.com/alphasniper25/Tessel/actions/runs/46310027553).
 - [x] Native screenshot validation: passed on retry. No balance JSON or server changes. No APK assembled. Phase 2B shop economy remains next after layout validation.
+
+## Next follow-up — organic circular research networks, finite prestige and Logbook optimization
+
+Owner has clarified that the current separate lanes/ordinal tree are not the desired final layout. The Build 55 layout-polish baseline `ec64e508159cf0e419c659cc04a2f29a2cb3bbfd` passed all four [source validation jobs](https://github.com/alphasniper25/Tessel/actions/runs/46310822071). Preserve Build 54 and the verified Build 55 source.
+
+**Implementation specification and ChatGPT Work handoff:** [ORGANIC-RESEARCH-PRESTIGE-WORK-PLAN.md](ORGANIC-RESEARCH-PRESTIGE-WORK-PLAN.md). This is approved design direction, not implemented code. It takes priority over earlier topology proposals; all unrelated Phase 2B/3/4/5/6 work remains pending.
+
+- [ ] Reusable deterministic, true-circular organic graph template, stable anchors, visible-node rendering and future expansion capacity.
+- [ ] General passive tree: continuous full-circle annular mesh, nodes between sectors, circumferential and inter-band edges, no outward-only snowflake strands.
+- [ ] Tank core and five Gem-unlocked starting type roots (Basic, Twin, Machine Gun, Sniper, Rammer); reveal actual descendant types; protect secrets and preserve paid roots.
+- [ ] Individual organic neighborhoods for every tank, and optional compatible shared Gem bridges requiring both endpoint roots, with one purchase benefiting both exact types.
+- [ ] Replace effectively infinite progression with finite, optional prestige cycles. General eligibility across all seven required segments; independently scoped tank prestige. Model costs, preserve paid permanent entitlements, preview reset and bounded rewards, migrate old/deep saves without loss.
+- [ ] Central JSON integration, bounded serialization/profile/checkpoint compatibility, stress tests, future-content support.
+- [ ] Profile and optimize informational landscape Logbook and selected live demo lifecycle.
+- [ ] Native visual review, full regression, migration/economy report and source-only commits. No APK, no server changes.
