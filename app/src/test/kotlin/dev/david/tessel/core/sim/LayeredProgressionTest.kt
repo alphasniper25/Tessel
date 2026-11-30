@@ -48,12 +48,12 @@ class LayeredProgressionTest{
         val t=Tally();t.discover(f,IntArray(Upgrades.count).also{it[Upgrades.DAMAGE]=1},1);l.merge(t)
         assertTrue(l.knowsTank(f));assertTrue(l.knowsCard(Upgrades.DAMAGE));assertTrue(l.knowsPerk(0))
         assertFalse(l.knowsTank(TankEvolution.PRISM));assertFalse(l.buyTankResearch(f,exact))
-        assertTrue(l.buyTankResearch(f,fam));assertTrue(l.buyTankResearch(f,exact))
+        assertFalse(l.buyTankResearch(f,fam));assertTrue(l.buyTankCore());assertTrue(l.unlockTank(f));assertTrue(fam in l.expansions)
         assertEquals(0L,l.researchSkills)
         val r=Ledger.read(l.write())!!
         assertTrue(r.knowsTank(f));assertTrue(r.knowsCard(Upgrades.DAMAGE));assertEquals(l.expansions,r.expansions)
         assertNotNull(Wire.readLobbyChoice(Wire.lobbyChoice(1,LobbyChoice(expansion=l.expansionProfile))))
-        val v4=Ledger().write().let{it.copyOf(it.size-Ledger.V6_TAIL).also{b->b[2]=4}}
+        val v4=Ledger().write().let{it.copyOf(it.size-(Ledger.V6_TAIL+Ledger.V7_EXTRA)).also{b->b[2]=4}}
         assertTrue(Ledger.read(v4)!!.knowsTank(TankEvolution.BASIC))
     }
     @Test fun everyMajorCoreEndHasItsOwnGateAndSevenLanesAreIndependent(){
@@ -87,14 +87,14 @@ class LayeredProgressionTest{
     @Test fun v5MigrationPreservesFourLanesAndExistingPurchases(){
         val l=rich()
         val f=TankEvolution.BASIC
-        assertTrue(l.unlockTank(f))
+        l.prepareAncestors(f);assertTrue(l.unlockTank(f))
         val root=TankSpecializationMap.rootId(f)
         assertTrue(l.buyTankResearch(f,PassiveExpansion.children(root).first().id))
         for(sector in SkillSector.entries)for(i in listOf(0,1,3,6,8))assertTrue(l.buyResearch(sector.ordinal*9+i))
         for(t in GeneralTrack.entries.take(GeneralProgress.LEGACY_TRACKS)){
             assertTrue(l.buyLayer(t));repeat(3){assertTrue(l.buyRepeat(t))}
         }
-        val old=l.write().let{it.copyOf(it.size-(Ledger.V6_TAIL-Ledger.V5_TAIL)).also{b->b[2]=5}}
+        val old=l.write().let{it.copyOf(it.size-((Ledger.V6_TAIL+Ledger.V7_EXTRA)-Ledger.V5_TAIL)).also{b->b[2]=5}}
         val restored=Ledger.read(old)!!
         assertEquals(l.gold,restored.gold);assertEquals(l.gems,restored.gems)
         assertEquals(l.expansions,restored.expansions)
@@ -127,7 +127,7 @@ class LayeredProgressionTest{
         val rank=GeneralProgress.MAX_RANK
         val gates=rank/GeneralProgress.PER_LAYER
         val map=GeneralMap.create(listOf(rank),listOf(gates),GeneralTrack.DAMAGE,gates)
-        assertNotNull(map.byId[GeneralMap.id(GeneralTrack.DAMAGE,gates-1,7)])
+        assertNotNull(map.byId[GeneralMap.id(GeneralTrack.DAMAGE,dev.david.tessel.core.balance.GameBalance.Organic.generalCycleLayers-1,7)])
         assertNull(map.byId[GeneralMap.id(GeneralTrack.DAMAGE,gates,-1)])
         assertFalse(GeneralProgress.canRank(rank,gates,Int.MAX_VALUE))
         assertFalse(GeneralProgress.canGate(SkillGraph.MASK,GeneralTrack.DAMAGE,rank,gates,Int.MAX_VALUE))

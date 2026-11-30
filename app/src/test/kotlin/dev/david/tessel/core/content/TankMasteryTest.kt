@@ -12,7 +12,7 @@ class TankMasteryTest{
         for(frame in TankEvolution.entries){
             val l=Ledger();l.setTestWallet(true,true)
             val tally=Tally();tally.discover(frame);l.merge(tally)
-            assertTrue(l.unlockTank(frame))
+            l.prepareAncestors(frame);assertTrue(l.unlockTank(frame))
             assertEquals(3,TankMastery.roots(frame).size)
             for(effect in TankMastery.effects){
                 val sector=PassiveExpansion.frameId(frame)
@@ -47,7 +47,7 @@ class TankMasteryTest{
     }
     @Test fun masteryIsGemOnlyAndSpecificToOneTank(){
         val l=Ledger();l.grantTestCurrency(200,100_000)
-        val f=TankEvolution.BASIC;assertTrue(l.unlockTank(f))
+        val f=TankEvolution.BASIC;l.prepareAncestors(f);assertTrue(l.unlockTank(f))
         val effect=ExpansionEffect.POWER
         val sector=PassiveExpansion.frameId(f)
         val gold=l.gold;val before=l.expansionProfile

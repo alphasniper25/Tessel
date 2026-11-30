@@ -34,14 +34,14 @@ class TechniqueTest{
         repeat(15){l.record(RunEntry(1L,Difficulty.IMPOSSIBLE,50,1400,100,100,1000,10,1,-1,false,1000,100,0,0,0,5,true))}
         val f=TankEvolution.RAMMER
         listOf(0,1,3,6,8).forEach{assertTrue(l.buyResearch(it))}
-        assertFalse(l.buyExpansion(Techniques.rankId(f,1)))
+        assertFalse(l.buyTankResearch(f,Techniques.rankId(f,1)))
         assertTrue(l.buyExpansion(PassiveExpansion.root(0)))
         assertTrue(l.buyExpansion(PassiveExpansion.root(PassiveExpansion.familyId(f))))
-        assertTrue(l.buyExpansion(PassiveExpansion.root(PassiveExpansion.frameId(f))))
-        assertFalse(l.buyExpansion(Techniques.rankId(f,2)))
+        assertTrue(l.buyTankCore());assertTrue(l.unlockTank(f))
+        assertFalse(l.buyTankResearch(f,Techniques.rankId(f,2)))
         for(rank in 1..3){
             val id=Techniques.rankId(f,rank);val cost=Techniques.purchase(id)!!.price;val before=l.gems
-            assertTrue(l.buyExpansion(id));assertEquals(before-cost,l.gems);assertFalse(l.buyExpansion(id))
+            assertTrue(l.buyTankResearch(f,id));assertEquals(before-cost,l.gems);assertFalse(l.buyTankResearch(f,id))
         }
         val back=Ledger.read(l.write())!!
         assertEquals(l.expansions,back.expansions);assertEquals(l.gems,back.gems);assertEquals(3,back.expansionProfile.techniqueRank(f))

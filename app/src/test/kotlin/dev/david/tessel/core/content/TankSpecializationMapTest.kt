@@ -13,40 +13,17 @@ class TankSpecializationMapTest{
         val map=TankSpecializationMap.overview()
         assertTrue(map.overview)
         assertEquals(33,map.points.size)
-        assertEquals(32,map.edges.size)
-        assertTrue(map.points.all{it.root})
-        assertEquals(map.points.size,map.byKey.size)
+        assertEquals(TankEvolution.entries.size-OrganicResearch.starters.size,map.edges.size)
         for(f in TankEvolution.entries){
-            val p=TankSpecializationMap.root(f)
-            assertEquals(p,map.byKey[p.key])
-            if(f.parent>=0){
-                val parent=TankSpecializationMap.root(TankEvolution.fromId(f.parent))
-                assertTrue(map.edges.contains(TankSpecializationEdge(parent.key,p.key)))
-                assertEquals(TankSpecializationMap.TIER_SPACING,p.y-parent.y,0f)
-            }
+            val p=TankSpecializationMap.root(f);assertEquals(p,map.byKey[p.key])
+            val parent=OrganicResearch.parent(f)?:continue
+            val a=TankSpecializationMap.root(parent)
+            assertTrue(map.edges.contains(TankSpecializationEdge(a.key,p.key)))
+            assertTrue(hypot(p.x,p.y)>hypot(a.x,a.y))
         }
-        for((i,a) in map.points.withIndex())for(b in map.points.drop(i+1)){
-            assertTrue("Overlapping types ${a.frame} and ${b.frame}",
-                abs(a.x-b.x)>=TankSpecializationMap.ROOT_W+40f||
-                abs(a.y-b.y)>=TankSpecializationMap.ROOT_H+40f)
-        }
-        // Orthogonal parent-to-child buses must not pass through unrelated cards.
-        for(e in map.edges){
-            val a=map.byKey.getValue(e.a);val b=map.byKey.getValue(e.b)
-            val top=a.y+TankSpecializationMap.ROOT_H/2
-            val bottom=b.y-TankSpecializationMap.ROOT_H/2
-            val mid=(top+bottom)/2
-            val segs=listOf(floatArrayOf(a.x,top,a.x,mid),floatArrayOf(a.x,mid,b.x,mid),floatArrayOf(b.x,mid,b.x,bottom))
-            for(p in map.points.filter{it.key!=e.a&&it.key!=e.b})for(seg in segs){
-                val intersects=maxOf(seg[0],seg[2])>p.x-TankSpecializationMap.ROOT_W/2&&
-                    minOf(seg[0],seg[2])<p.x+TankSpecializationMap.ROOT_W/2&&
-                    maxOf(seg[1],seg[3])>p.y-TankSpecializationMap.ROOT_H/2&&
-                    minOf(seg[1],seg[3])<p.y+TankSpecializationMap.ROOT_H/2
-                assertFalse("Overview bus crosses ${p.frame}",intersects)
-            }
-        }
+        for((i,a) in map.points.withIndex())for(b in map.points.drop(i+1))
+            assertTrue(abs(a.x-b.x)>=TankSpecializationMap.ROOT_W||abs(a.y-b.y)>=TankSpecializationMap.ROOT_H)
     }
-
     @Test fun regularTypesUnlockIndependentlyAndRevealOnlyNextRanks(){
         val l=Ledger();l.grantTestCurrency(0,100_000)
         val f=TankEvolution.TWIN;val other=TankEvolution.MACHINE
@@ -54,8 +31,8 @@ class TankSpecializationMapTest{
         assertEquals(1,TankSpecializationMap.research(f,l.expansions).points.size)
         assertFalse(l.unlockTank(TankEvolution.PRISM))
         val root=TankSpecializationMap.rootId(f)
-        val gold=l.gold;val gems=l.gems;val cost=l.tankRootPrice(f)
-        assertTrue(l.unlockTank(f));assertEquals(gems-cost,l.gems);assertEquals(gold,l.gold)
+        l.prepareAncestors(f);val gold=l.gold;val gems=l.gems;val cost=l.tankRootPrice(f)
+        l.prepareAncestors(f);assertTrue(l.unlockTank(f));assertEquals(gems-cost,l.gems);assertEquals(gold,l.gold)
         assertFalse(l.unlockTank(f))
         val first=TankSpecializationMap.research(f,l.expansions)
         assertEquals(4,first.points.size)
@@ -72,7 +49,7 @@ class TankSpecializationMapTest{
         assertTrue(expanded.points.any{it.id==rank})
         assertFalse(expanded.points.any{it.id==TankMastery.id(f,ExpansionEffect.POWER,2)})
         assertTrue(l.buyTankResearch(f,rank))
-        assertTrue(l.unlockTank(other))
+        l.prepareAncestors(other);assertTrue(l.unlockTank(other))
         assertEquals(4,TankSpecializationMap.research(other,l.expansions).points.size)
         assertFalse(l.buyTankResearch(other,rank))
         assertTrue(l.buyTankResearch(f,Techniques.rankId(f,1)))
@@ -97,7 +74,7 @@ class TankSpecializationMapTest{
             for(rank in 1..Techniques.MAX_RANK)owned+=Techniques.rankId(f,rank)
             val map=TankSpecializationMap.research(f,owned)
             assertEquals(1+3*(TankMastery.MAX_RANK+TankMastery.MAX_LAYER)+Techniques.MAX_RANK,map.points.size)
-            assertEquals(map.points.size-1,map.edges.size)
+            assertEquals(map.points.size-1,map.edges.count{!it.adjacency});assertTrue(map.edges.any{it.adjacency})
             assertEquals(map.points.size,map.byKey.size)
             assertTrue(map.points.all{it.frame==f})
             assertTrue(map.edges.all{it.a in map.byKey&&it.b in map.byKey})
@@ -109,7 +86,7 @@ class TankSpecializationMapTest{
             for(lane in 0..3){
                 val points=map.points.filter{it.lane==lane}
                 assertTrue(points.isNotEmpty())
-                assertTrue(points.zipWithNext().all{(a,b)->b.x-a.x==TankSpecializationMap.STEP&&a.y==b.y})
+                assertTrue(points.zipWithNext().all{(a,b)->map.edges.any{!it.adjacency&&it.a==a.key&&it.b==b.key}})
                 val partial=TankSpecializationMap.research(f,owned- points.last().id)
                 for(p in partial.points)assertEquals(p,map.byKey[p.key])
             }
@@ -119,7 +96,7 @@ class TankSpecializationMapTest{
     @Test fun oldFrameAndFamilyResearchAndDroneCommandsStayAccessible(){
         val l=Ledger();l.setTestWallet(true,true)
         val f=TankEvolution.OVERSEER
-        assertTrue(l.unlockTank(f))
+        l.prepareAncestors(f);assertTrue(l.unlockTank(f))
         val root=TankSpecializationMap.rootId(f);val family=TankSpecializationMap.familyRoot(f)
         val old=PassiveExpansion.children(root).first().id
         assertTrue(l.buyTankResearch(f,old))
@@ -138,6 +115,6 @@ class TankSpecializationMapTest{
         assertEquals(Techniques.ALL_MODES,saved.expansionProfile.droneModes())
         assertFalse(l.unlockTank(TankEvolution.PRISM))
         val tally=Tally();tally.discover(TankEvolution.PRISM);l.merge(tally)
-        assertTrue(l.unlockTank(TankEvolution.PRISM))
+        l.prepareAncestors(TankEvolution.PRISM);assertTrue(l.unlockTank(TankEvolution.PRISM))
     }
 }

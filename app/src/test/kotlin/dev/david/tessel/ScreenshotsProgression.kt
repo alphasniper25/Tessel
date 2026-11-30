@@ -113,7 +113,7 @@ class ScreenshotsProgression{
         var state by mutableStateOf(l.copy())
         var tanks by mutableStateOf(false)
         compose.setContent{TesselTheme{
-            if(tanks)TankSpecializationScreen(state,{frame->l.unlockTank(frame).also{state=l.copy()}},{frame,id->l.buyTankResearch(frame,id).also{state=l.copy()}},{tanks=false})
+            if(tanks)TankSpecializationScreen(state,{frame->l.unlockTank(frame).also{state=l.copy()}},{frame,id->l.buyTankResearch(frame,id).also{state=l.copy()}},{tanks=false},onCore={l.buyTankCore().also{state=l.copy()}})
             else GeneralPassiveTreeScreen(state,{id->if(l.buyResearch(id))state=l.copy()},{track->if(l.buyLayer(track))state=l.copy()},{track->if(l.buyRepeat(track))state=l.copy()},{},onTanks={tanks=true})
         }}
         compose.onNodeWithText("Fit all").performClick();capture("42-all-major-gem-gates")
@@ -122,7 +122,7 @@ class ScreenshotsProgression{
         capture("43-fortune-repeat-branch")
         compose.onNodeWithText("Tanks").performClick()
         compose.onNodeWithTag("tank-specialization-map").assertIsDisplayed()
-        capture("47-tank-all-33-roots")
+        capture("47-locked-research-core");inspectTankType("Tank Research Core");compose.onNodeWithText("Unlock core · "+dev.david.tessel.core.balance.GameBalance.Organic.coreGems).performClick();compose.onNodeWithText("Fit all").performClick()
         inspectTankType("Basic")
         capture("44-tank-research-locked")
         compose.onNodeWithText("Unlock tank · "+l.tankRootPrice(TankEvolution.BASIC)).performClick()
@@ -133,7 +133,7 @@ class ScreenshotsProgression{
             state=l.copy()
         }
         capture("46-tank-progressive-reveal")
-        compose.onNodeWithText("All tanks").performClick()
+        compose.onNodeWithText("Fit all").performClick()
         inspectTankType("Twin")
         compose.onNodeWithText("Twin").assertExists()
         compose.onNodeWithText("Unlock tank · "+l.tankRootPrice(TankEvolution.TWIN)).performClick()
@@ -142,7 +142,7 @@ class ScreenshotsProgression{
         compose.onNodeWithText("Machine Gun").assertExists()
         compose.onNodeWithText("Unlock tank · "+l.tankRootPrice(TankEvolution.MACHINE)).performClick()
         capture("49-machine-gun-independent-research")
-        compose.onNodeWithText("All tanks").performClick()
+        compose.onNodeWithText("Fit all").performClick()
         inspectTankType("???")
         compose.onNodeWithText("UNDISCOVERED").assertExists()
         capture("52-secret-tank-research")
@@ -153,14 +153,14 @@ class ScreenshotsProgression{
         val l=dev.david.tessel.core.stats.Ledger()
         l.setTestWallet(true,true)
         val frame=TankEvolution.BASIC
-        check(l.unlockTank(frame))
+        l.prepareAncestors(frame);check(l.unlockTank(frame))
         val gate=TankMastery.id(frame,ExpansionEffect.POWER,1,true)
         check(l.buyTankResearch(frame,gate))
         repeat(8){check(l.buyTankResearch(frame,TankMastery.id(frame,ExpansionEffect.POWER,it+1)))}
         repeat(24){check(l.buyTankResearch(frame,Techniques.rankId(frame,it+1)))}
         val tally=dev.david.tessel.core.stats.Tally()
         tally.discover(TankEvolution.OVERSEER);l.merge(tally)
-        check(l.unlockTank(TankEvolution.OVERSEER))
+        l.prepareAncestors(TankEvolution.OVERSEER);check(l.unlockTank(TankEvolution.OVERSEER))
         check(l.buyTankResearch(TankEvolution.OVERSEER,Techniques.rankId(TankEvolution.OVERSEER,1)))
         var state by mutableStateOf(l.copy())
         compose.setContent{TesselTheme{
@@ -168,9 +168,9 @@ class ScreenshotsProgression{
         }}
         inspectTankType("Basic")
         capture("50-mastery-and-ability-map")
-        compose.onNodeWithText("Latest").performClick()
+        compose.onNodeWithText("Next").performClick()
         capture("53-deep-ability-frontier")
-        compose.onNodeWithText("All tanks").performClick();capture("51-tank-mastery-overview")
+        compose.onNodeWithText("Fit all").performClick();capture("51-tank-mastery-overview")
         inspectTankType("Overseer")
         compose.onNodeWithText("Drone modes").performClick()
         capture("54-legacy-drone-commands")

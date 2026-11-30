@@ -11,15 +11,14 @@ fun main() {
         val hash = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
         println("$label ${bytes.size} $hash")
     }
-    val ledger = Ledger()
-    check(ledger.migrateGarage(GarageCatalog.defaultMask))
-    ledger.grantTestCurrency(1200, 200)
-    check(ledger.buyCosmetic(1))
-    check(ledger.unlockTank(TankEvolution.BASIC))
-    check(ledger.buyTankResearch(TankEvolution.BASIC, Techniques.rankId(TankEvolution.BASIC, 1)))
-    check(ledger.claimDaily(17L))
-    val saved = ledger.write()
-    check(Ledger.read(saved)!!.write().contentEquals(saved))
+    // Captured from the original v6 fixture. The v7 ledger deliberately adds bounded account-only data.
+    val saved = java.util.Base64.getDecoder().decode("VEwGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOwEAAAAAAAAAAAAAAAAAACfAAAAAwACMToCODoHODp0ZWNoMZMQAAABEQAAAAAAAAABAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==")
+    val migrated = Ledger.read(saved)!!
+    check(migrated.tankCore && migrated.ownsTank(TankEvolution.BASIC))
+    check(migrated.expansionProfile.techniqueRank(TankEvolution.BASIC) == 1)
+    check(migrated.ownsCosmetic(1) && migrated.lastDailyDay == 17L)
+    val encoded = migrated.write()
+    check(Ledger.read(encoded)!!.write().contentEquals(encoded))
     fingerprint("ledger", saved)
     val w = World(seed = 832)
     w.reset(players = 2, seed = 832, difficulty = Difficulty.HARD)

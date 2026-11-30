@@ -55,7 +55,7 @@ class PassiveExpansionTest{
         assertTrue(PassiveExpansion.visibleChildren(root,l.expansions).isEmpty())
         assertTrue(l.buyExpansion(root))
         var id=root
-        repeat(9){
+        repeat(2){
             val a=PassiveExpansion.children(id);val b=PassiveExpansion.children(id)
             assertEquals(a,b);assertTrue(a.size in 3..4)
             assertTrue(a.all{PassiveExpansion.parent(it)==id})
@@ -63,6 +63,7 @@ class PassiveExpansionTest{
             assertEquals(a,PassiveExpansion.children(id))
             id=n.id
         }
+        assertFalse(l.buyExpansion(PassiveExpansion.children(id).first().id))
         assertFalse(PassiveExpansion.validOwnership(setOf("0:000"),true))
         assertNull(PassiveExpansion.node("999:"))
         assertNull(PassiveExpansion.node("0:999"))
@@ -75,7 +76,7 @@ class PassiveExpansionTest{
     @Test fun priorLedgerVersionGetsOneTimeVictoryCreditAndRetainsCoreSkills(){
         val l=richLedger(20)
         val v4=l.write()
-        val v3=v4.copyOf(v4.size-17-Ledger.V6_TAIL).also{it[2]=3}
+        val v3=v4.copyOf(v4.size-17-(Ledger.V6_TAIL+Ledger.V7_EXTRA)).also{it[2]=3}
         val v2=v3.copyOf(v3.size-6).also{it[2]=2}
         val migrated=Ledger.read(v2)!!
         assertEquals(20,migrated.gems);assertEquals(l.researchSkills,migrated.researchSkills)
