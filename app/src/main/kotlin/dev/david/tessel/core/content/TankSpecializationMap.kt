@@ -13,10 +13,24 @@ internal data class TankSpecializationPoint(
 internal data class TankSpecializationEdge(val a:String,val b:String,val adjacency:Boolean=false)
 internal class TankSpecializationMap(
     val points:List<TankSpecializationPoint>,val edges:List<TankSpecializationEdge>,
-    val overview:Boolean=false
+    val overview:Boolean=false, val overviewEdges:List<TankSpecializationEdge> = edges, val macroCount:Int=0
 ){
     val index=OrganicResearchGraph.Index(points,{it.x},{it.y},300f)
     val byKey=points.associateBy{it.key}
+    val majors by lazy { points.filter{it.root||it.id.startsWith("bridge-v1:")} }
+    private val pointTiles by lazy { OrganicResearchGraph.Tiles(points,{p->OrganicResearchGraph.Tiles.Box(p.x,p.y,p.x,p.y)}) }
+    private val edgeTiles by lazy { OrganicResearchGraph.Tiles(edges.dropLast(macroCount),{e->
+        val a=byKey.getValue(e.a);val b=byKey.getValue(e.b)
+        OrganicResearchGraph.Tiles.Box(minOf(a.x,b.x),minOf(a.y,b.y),maxOf(a.x,b.x),maxOf(a.y,b.y))
+    }) }
+    fun visiblePoints(local:Boolean,l:Float,t:Float,r:Float,b:Float,draw:(TankSpecializationPoint)->Unit){
+        if(local)pointTiles.visit(l,t,r,b,draw) else majors.forEach(draw)
+    }
+    fun visibleEdges(local:Boolean,l:Float,t:Float,r:Float,b:Float,draw:(TankSpecializationEdge)->Unit){
+        if(!local){overviewEdges.forEach(draw);return}
+        edgeTiles.visit(l,t,r,b,draw)
+        for(i in edges.size-macroCount until edges.size)draw(edges[i])
+    }
     val minX=points.minOf{it.x}-ROOT_W*.5f-45f
     val maxX=points.maxOf{it.x}+ROOT_W*.5f+45f
     val minY=points.minOf{it.y}-ROOT_H*.5f-45f
@@ -131,26 +145,43 @@ internal class TankSpecializationMap(
             val nodes=arrayListOf(core)
             val edges=ArrayList<TankSpecializationEdge>()
             val regions=LinkedHashMap<TankEvolution,TankSpecializationPoint>()
+            val neighborhoods=HashMap<TankEvolution,List<TankSpecializationPoint>>()
+            val macroEdges=ArrayList<TankSpecializationEdge>()
             val bridges=OrganicResearch.bridges.filter { ledger.ownsTank(it.a)&&ledger.ownsTank(it.b) }
             for (f in TankEvolution.entries.filter(ledger::revealsTank)) {
-                val anchor=root(f).let{it.copy(x=it.x*18f,y=it.y*18f)}
+                val anchor=root(f).let{it.copy(x=it.x*64f,y=it.y*64f)}
                 regions[f]=anchor
                 nodes+=anchor
                 val local=research(f,ledger.expansions)
-                local.points.filterNot{it.root}.mapTo(nodes){it.copy(x=it.x+anchor.x,y=it.y+anchor.y)}
+                val localNodes=local.points.filterNot{it.root}.map{it.copy(x=it.x+anchor.x,y=it.y+anchor.y)}
+                neighborhoods[f]=localNodes+anchor
+                nodes+=localNodes
                 edges+=local.edges
+            }
+            // Attach each long connection to an outward-facing node of the same neighborhood.
+            // Distant LOD collapses that neighborhood to the tank root on the same world map.
+            fun connect(a:TankSpecializationPoint,b:TankSpecializationPoint) {
+                macroEdges+=TankSpecializationEdge(a.key,b.key)
+                val left=if(a.root&&a.id!=OrganicResearch.CORE)neighborhoods.getValue(a.frame) else listOf(a)
+                val right=if(b.root&&b.id!=OrganicResearch.CORE)neighborhoods.getValue(b.frame) else listOf(b)
+                var u=a;var v=b
+                repeat(4) {
+                    val dx=(v.x-u.x).toDouble();val dy=(v.y-u.y).toDouble()
+                    u=left.maxBy{it.x*dx+it.y*dy};v=right.minBy{it.x*dx+it.y*dy}
+                }
+                edges+=TankSpecializationEdge(u.key,v.key)
             }
             for ((f,anchor) in regions) {
                 val parent=OrganicResearch.parent(f)
                 val upstream=if(parent==null)core else regions[parent]?:continue
                 val b=bridges.firstOrNull{it.a==parent&&it.b==f}
-                if(b==null)edges+=TankSpecializationEdge(upstream.key,anchor.key)
+                if(b==null)connect(upstream,anchor)
                 else {
                     val joint=TankSpecializationPoint(f,b.id,(upstream.x+anchor.x)*.5f,(upstream.y+anchor.y)*.5f)
-                    nodes+=joint;edges+=TankSpecializationEdge(upstream.key,joint.key);edges+=TankSpecializationEdge(joint.key,anchor.key)
+                    nodes+=joint;connect(upstream,joint);connect(joint,anchor)
                 }
             }
-            return TankSpecializationMap(nodes,edges,true)
+            return TankSpecializationMap(nodes,edges,true,macroEdges,macroEdges.size)
         }
         /** Compatibility access to old generated purchases and shared drone
          * command licenses. The normal research map never groups types by family.

@@ -4301,7 +4301,11 @@
         "prestigeCap",
         "prestigeCountCap",
         "bridgeStackCap",
-        "bridges"
+        "bridges",
+        "generalGoldPercent",
+        "generalGemPercent",
+        "firstMasteryGateGems",
+        "legacyPurchaseDepth"
       ],
       "properties": {
         "coreGems": {
@@ -4387,6 +4391,30 @@
             "DESTROYER_ANNIHILATOR_POWER",
             "OVERSEER_OVERLORD_TEMPO"
           ]
+        },
+        "generalGoldPercent": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "Percent of the discounted original price for a cycle rank."
+        },
+        "generalGemPercent": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "Percent of the discounted original price for a cycle gate."
+        },
+        "firstMasteryGateGems": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10,
+          "description": "First local mastery gate price."
+        },
+        "legacyPurchaseDepth": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4,
+          "description": "Maximum depth for remaining legacy branches. Historical deeper IDs are preserved."
         }
       }
     }

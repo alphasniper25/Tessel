@@ -16,7 +16,7 @@ class LayeredProgressionTest{
         assertFalse(l.buyLayer(t));assertFalse(l.buyRepeat(t))
         listOf(45,46,48,51,53).forEach{assertTrue(l.buyResearch(it))}
         val gold=l.gold;val gems=l.gems
-        assertTrue(l.buyLayer(t));assertEquals(gems-GeneralProgress.gemPrice(0),l.gems);assertEquals(gold,l.gold)
+        assertTrue(l.buyLayer(t));assertEquals(gems-l.layerPrice(0),l.gems);assertEquals(gold,l.gold)
         assertFalse(l.buyLayer(t))
         val before=l.expansionProfile.factor(TankEvolution.BASIC,ExpansionEffect.POWER)
         repeat(8){assertTrue(l.buyRepeat(t))}

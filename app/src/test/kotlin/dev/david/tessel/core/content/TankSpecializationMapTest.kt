@@ -79,9 +79,9 @@ class TankSpecializationMapTest{
             assertTrue(map.points.all{it.frame==f})
             assertTrue(map.edges.all{it.a in map.byKey&&it.b in map.byKey})
             for((i,a) in map.points.withIndex())for(b in map.points.drop(i+1)){
-                val halfW=((if(a.root)TankSpecializationMap.ROOT_W else TankSpecializationMap.NODE_W)+(if(b.root)TankSpecializationMap.ROOT_W else TankSpecializationMap.NODE_W))/2
-                val halfH=((if(a.root)TankSpecializationMap.ROOT_H else TankSpecializationMap.NODE_H)+(if(b.root)TankSpecializationMap.ROOT_H else TankSpecializationMap.NODE_H))/2
-                assertTrue("Overlapping research ${a.key} ${b.key}",abs(a.x-b.x)>=halfW+40f||abs(a.y-b.y)>=halfH+40f)
+                val radiusA=if(a.root)110f else 49f
+                val radiusB=if(b.root)110f else 49f
+                assertTrue("Overlapping circular hit areas ${a.key} ${b.key}",hypot(a.x-b.x,a.y-b.y)>radiusA+radiusB+40f)
             }
             for(lane in 0..3){
                 val points=map.points.filter{it.lane==lane}

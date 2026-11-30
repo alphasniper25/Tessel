@@ -22,6 +22,9 @@ class ConfigurationTests(unittest.TestCase):
 
     def test_invalid_configurations(self):
         cases = [
+            ("organic.generalRequiredLayers", 4), ("organic.prestigeCountCap", 2),
+            ("organic.bridges.TWIN_TRIPLET_POWER.second","TWIN"),
+            ("organic.bridges.TWIN_TRIPLET_POWER.counts",3),
             ("schemaVersion", 2), ("schemaVersion", True), ("global.base.clearSeconds", 0),
             ("reserved.dailyTasks.active", True), ("abilities.frames.BASIC.profile", "UNKNOWN"),
             ("abilities.frames.BASIC.profile", "MELEE"), ("abilities.profiles.DRONE.boost", "POWER"),

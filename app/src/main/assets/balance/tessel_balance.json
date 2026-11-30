@@ -2704,7 +2704,7 @@
     "generalCycleLayers": 2,
     "generalRequiredLayers": 1,
     "tankRequiredRanks": 2,
-    "abilityMilestone": 3,
+    "abilityMilestone": 1,
     "prestigeCap": 3,
     "prestigeCountCap": 4,
     "bridgeStackCap": 2,
@@ -2741,6 +2741,10 @@
         "gems": 5,
         "counts": 1
       }
-    }
+    },
+    "generalGoldPercent": 25,
+    "generalGemPercent": 33,
+    "firstMasteryGateGems": 2,
+    "legacyPurchaseDepth": 2
   }
 }

@@ -143,8 +143,8 @@ class ScreenshotsProgression{
         compose.onNodeWithText("Unlock tank · "+l.tankRootPrice(TankEvolution.MACHINE)).performClick()
         capture("49-machine-gun-independent-research")
         compose.onNodeWithText("Fit all").performClick()
-        inspectTankType("???")
-        compose.onNodeWithText("UNDISCOVERED").assertExists()
+        val exposed=compose.onNodeWithTag("tank-specialization-map").fetchSemanticsNode().config[SemanticsActions.CustomActions]
+        check(exposed.none{it.label.contains("Prism")||it.label.contains("Dreadnought")||it.label.contains("Tempest")})
         capture("52-secret-tank-research")
         compose.onNodeWithText("‹ Passives").performClick()
         compose.onNodeWithTag("unified-passive-map").assertIsDisplayed()
@@ -172,7 +172,7 @@ class ScreenshotsProgression{
         capture("53-deep-ability-frontier")
         compose.onNodeWithText("Fit all").performClick();capture("51-tank-mastery-overview")
         inspectTankType("Overseer")
-        compose.onNodeWithText("Drone modes").performClick()
+        compose.onNodeWithText("Legacy & licenses").performClick()
         capture("54-legacy-drone-commands")
     }
     @Test fun techniqueNativePreviews(){
@@ -181,11 +181,11 @@ class ScreenshotsProgression{
         listOf(0,1,3,6,8).forEach{check(ledger.buyResearch(it))};check(ledger.buyExpansion(PassiveExpansion.root(0)))
         val ram=TankEvolution.RAMMER
         check(ledger.buyExpansion(PassiveExpansion.root(PassiveExpansion.familyId(ram))))
-        check(ledger.buyExpansion(PassiveExpansion.root(PassiveExpansion.frameId(ram))))
+        ledger.prepareAncestors(ram);check(ledger.unlockTank(ram))
         check(ledger.buyExpansion(PassiveExpansion.root(Techniques.droneSector)))
         var sector by mutableStateOf(PassiveExpansion.frameId(ram))
         var state by mutableStateOf(ledger.copy())
-        compose.setContent{TesselTheme{TechniquePanel(state,sector,{id->if(ledger.buyExpansion(id))state=ledger.copy()}, {})}}
+        compose.setContent{TesselTheme{TechniquePanel(state,sector,{id->if(ledger.buyTankResearch(ram,id))state=ledger.copy()}, {})}}
         capture("15-rammer-active-skill")
         compose.onNodeWithText("Unlock · 5").performClick();capture("16-rammer-active-skill-owned")
         compose.runOnIdle{sector=Techniques.droneSector};capture("17-drone-modes")

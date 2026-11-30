@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
@@ -91,6 +92,12 @@ private fun TankNetworkContent(ledger:Ledger,onUnlock:(TankEvolution)->Boolean,o
         else->ledger.canBuyTankResearch(p.frame,p.id)
     }
     val names=remember(map){map.points.associate{it.key to title(it)}}
+    val density=LocalDensity.current.density
+    val widths=remember(names,density){map.points.associate{p->
+        paint.textSize=(if(p.root)11f else 9f)*density
+        p.key to paint.measureText(names.getValue(p.key))
+    }}
+    val labelBoxes=remember{FloatArray(4*256)}
     val states=remember(ledger,map){map.points.associate{it.key to (owned(it) to available(it))}}
     fun unit(w:Float,h:Float)=min(w/1900f,h/1300f).coerceAtLeast(.0001f)
     fun fit(){cx=(map.minX+map.maxX)/2;cy=(map.minY+map.maxY)/2
@@ -159,21 +166,24 @@ private fun TankNetworkContent(ledger:Ledger,onUnlock:(TankEvolution)->Boolean,o
                     else if(p.id in bridgeById)(58f*s).coerceIn(5.dp.toPx(),18.dp.toPx()) else (49f*s).coerceIn(1.6.dp.toPx(),17.dp.toPx())
                 val showLocal=zoom>=.10f
                 val colors=listOf(Color(0xFFF0AA74),Color(0xFF69CBB8),Color(0xFFB59AE6),Color(0xFF78ADF0))
-                for(e in map.edges){
+                val l=cx-(size.width/2+140.dp.toPx())/s;val t=cy-(size.height/2+45.dp.toPx())/s
+                val right=2*cx-l;val bottom=2*cy-t
+                map.visibleEdges(showLocal,l,t,right,bottom){e->
                     val a=map.byKey.getValue(e.a);val b=map.byKey.getValue(e.b)
-                    if(!showLocal&&(!major(a)||!major(b)))continue
+                    if(!showLocal&&(!major(a)||!major(b)))return@visibleEdges
                     val u=at(a);val v=at(b)
-                    if(max(u.x,v.x)<0||min(u.x,v.x)>size.width||max(u.y,v.y)<0||min(u.y,v.y)>size.height)continue
+                    if(max(u.x,v.x)<0||min(u.x,v.x)>size.width||max(u.y,v.y)<0||min(u.y,v.y)>size.height)return@visibleEdges
                     val d=v-u;val len=d.getDistance()
-                    if(len<=radius(a)+radius(b))continue
+                    if(len<=radius(a)+radius(b))return@visibleEdges
                     val shared=a.id in bridgeById||b.id in bridgeById
                     val tint=if(shared)gem else if(b.root)c.accent else colors.getOrElse(b.lane){c.ink2}
                     drawLine(tint.copy(alpha=if(e.adjacency).22f else .74f),u+d*(radius(a)/len),v-d*(radius(b)/len),(if(e.adjacency).65f else 1.35f).dp.toPx())
                 }
-                for(p in map.points){
-                    if(!showLocal&&!major(p))continue
+                var labels=0
+                map.visiblePoints(showLocal,l,t,right,bottom){p->
+                    if(!showLocal&&!major(p))return@visiblePoints
                     val o=at(p);val r=radius(p)
-                    if(o.x < -r*3||o.x>size.width+r*3||o.y < -r*3||o.y>size.height+r*3)continue
+                    if(o.x < -r*3||o.x>size.width+r*3||o.y < -r*3||o.y>size.height+r*3)return@visiblePoints
                     val (have,can)=states.getValue(p.key)
                     val tint=if(isCore(p)||p.id in bridgeById)gem else if(p.root)c.accent else colors.getOrElse(p.lane){c.ink2}
                     drawCircle(c.ground,r,o);drawCircle(tint.copy(alpha=if(have).4f else .09f),r,o)
@@ -186,6 +196,11 @@ private fun TankNetworkContent(ledger:Ledger,onUnlock:(TankEvolution)->Boolean,o
                     if(p.root||p.key==selected||p.id in bridgeById&&zoom>.04f||showLocal&&s>.35f){
                         val label=if(!major(p)&&p.key!=selected)names.getValue(p.key).substringAfter(" · ") else names.getValue(p.key)
                         paint.textSize=(if(p.root)11f else 9f).dp.toPx()
+                        val half=(widths[p.key]?:0f)*.5f+2.dp.toPx();val top=o.y+r
+                        val x1=o.x-half;val x2=o.x+half;val y2=top+paint.textSize+4.dp.toPx()
+                        if(labels+4>labelBoxes.size)return@visiblePoints
+                        for(i in 0 until labels step 4)if(x1<labelBoxes[i+2]&&x2>labelBoxes[i]&&top<labelBoxes[i+3]&&y2>labelBoxes[i+1])return@visiblePoints
+                        labelBoxes[labels++]=x1;labelBoxes[labels++]=top;labelBoxes[labels++]=x2;labelBoxes[labels++]=y2
                         paint.style=Paint.Style.STROKE;paint.strokeWidth=3.dp.toPx();paint.color=c.surface.toArgb()
                         drawContext.canvas.nativeCanvas.drawText(label,o.x,o.y+r+paint.textSize+2f,paint)
                         paint.style=Paint.Style.FILL;paint.color=c.ink.toArgb();drawContext.canvas.nativeCanvas.drawText(label,o.x,o.y+r+paint.textSize+2f,paint)

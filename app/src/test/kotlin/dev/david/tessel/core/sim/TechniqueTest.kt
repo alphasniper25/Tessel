@@ -123,7 +123,7 @@ class TechniqueTest{
     @Test fun maximumRankSurvivesLedgerProfileSnapshotAndCheckpoint(){
         val l=Ledger();l.setTestWallet(true,true)
         val f=TankEvolution.BASIC
-        assertTrue(l.unlockTank(f))
+        l.prepareAncestors(f);assertTrue(l.unlockTank(f))
         assertFalse(l.buyTankResearch(f,Techniques.rankId(f,2)))
         for(rank in 1..Techniques.MAX_RANK)assertTrue(l.buyTankResearch(f,Techniques.rankId(f,rank)))
         val restored=Ledger.read(l.write())!!

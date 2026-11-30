@@ -1,0 +1,77 @@
+package dev.david.tessel.core.content
+
+import dev.david.tessel.core.balance.GameBalance as B
+import dev.david.tessel.core.stats.*
+import dev.david.tessel.core.net.*
+import org.junit.Assert.*
+import org.junit.Test
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+
+class OrganicTransactionsTest {
+    private fun funds()=Ledger().apply{grantTestCurrency(1_000_000,100000)}
+    private fun Ledger.generalReady(layers:Int){
+        record(RunEntry(1L,Difficulty.HARD,50,1000,50,50,500,10,1,-1,false,500,40,0,0,0,8,true))
+        for(s in SkillSector.entries)for(i in listOf(0,1,3,6,8)){
+            val id=s.ordinal*9+i;if(!SkillGraph.owns(researchSkills,id))check(buyResearch(id))
+        }
+        for(t in GeneralTrack.entries)repeat(layers){check(buyLayer(t));repeat(GeneralProgress.PER_LAYER){check(buyRepeat(t))}}
+    }
+    @Test fun everyStarterOrderAndProtectedSecrets(){
+        fun perm(xs:List<TankEvolution>):List<List<TankEvolution>> = if(xs.isEmpty())listOf(emptyList()) else xs.flatMap{x->perm(xs-x).map{listOf(x)+it}}
+        for(order in perm(OrganicResearch.starters)){
+            val l=funds()
+            assertEquals(1,TankSpecializationMap.network(l).points.size)
+            assertFalse(l.unlockTank(order.first()));assertTrue(l.buyTankCore());assertFalse(l.buyTankCore())
+            assertEquals(OrganicResearch.starters.toSet(),TankEvolution.entries.filter(l::revealsTank).toSet())
+            for(f in order){assertTrue(l.unlockTank(f));assertFalse(l.unlockTank(f))}
+            assertFalse(l.unlockTank(TankEvolution.OVERLORD));assertFalse(l.revealsTank(TankEvolution.PRISM))
+            assertTrue(l.unlockTank(TankEvolution.OVERSEER));assertTrue(l.unlockTank(TankEvolution.OVERLORD))
+        }
+    }
+    @Test fun sharedCountsArePaidOnceScopedAndPersistent(){
+        for(b in OrganicResearch.bridges){
+            val l=funds();l.prepareAncestors(b.a);assertTrue(l.unlockTank(b.a));assertFalse(l.buyBridge(b.id))
+            l.prepareAncestors(b.b);assertTrue(l.unlockTank(b.b))
+            val original=l.expansionProfile;val wallet=l.gems
+            assertTrue(l.buyBridge(b.id));assertFalse(l.buyBridge(b.id));assertEquals(wallet-b.gems,l.gems)
+            val after=Ledger.read(l.write())!!.expansionProfile
+            for(f in TankEvolution.entries)for(e in ExpansionEffect.entries){
+                val v=original.count(PassiveExpansion.frameId(f),e)
+                assertEquals(v+if(b.applies(f)&&e==b.effect)b.counts else 0,after.count(PassiveExpansion.frameId(f),e))
+            }
+            assertTrue(b.gems<2*B.Permanent.Mastery.rankBase*b.counts)
+            assertEquals(after,Wire.readLobbyChoice(Wire.lobbyChoice(2,LobbyChoice(expansion=after)))!!.second.expansion)
+        }
+    }
+    @Test fun resetScopeCapsAndReplay(){
+        val l=funds();val b=OrganicResearch.bridges.first()
+        l.prepareAncestors(b.a);check(l.unlockTank(b.a));check(l.unlockTank(b.b));check(l.buyBridge(b.id))
+        for(f in listOf(b.a,b.b)){
+            for(n in 1..B.Organic.abilityMilestone)check(l.buyTankResearch(f,Techniques.rankId(f,n)))
+            for(e in TankMastery.effects){check(l.buyTankResearch(f,TankMastery.id(f,e,1,true)));for(n in 1..B.Organic.tankRequiredRanks)check(l.buyTankResearch(f,TankMastery.id(f,e,n)))}
+        }
+        l.generalReady(1)
+        val w=l.gold to l.gems;val permanent=l.researchSkills
+        check(l.prestige(b.a,0));assertFalse(l.prestige(b.a,0));assertTrue(l.prestigeEligible(b.b))
+        assertEquals(0,l.masteryRank(b.a,ExpansionEffect.POWER));assertEquals(B.Organic.abilityMilestone,Techniques.rank(b.a,l.expansions))
+        check(l.prestige(null,0));assertFalse(l.prestige(null,0));assertEquals(w,l.gold to l.gems)
+        assertEquals(permanent,l.researchSkills);assertTrue(l.ownsBridge(b));assertTrue(GeneralTrack.entries.all{l.rank(it)==0&&l.gates(it)==0})
+        val restored=Ledger.read(l.write())!!;assertArrayEquals(l.write(),restored.write())
+        for(n in 1 until B.Organic.prestigeCap){l.generalReady(1);check(l.prestige(null,n))}
+        l.generalReady(1);assertFalse(l.prestige(null,B.Organic.prestigeCap))
+        assertTrue(OrganicResearch.prestigeCounts(l.generalPrestige)<=B.Organic.prestigeCountCap)
+    }
+    @Test fun oldLargeCountersSurviveUntilConfirmedAndRetainExcess(){
+        val l=funds();l.generalReady(1)
+        val old=l.write().let{it.copyOf(it.size-Ledger.V7_EXTRA)};old[2]=6
+        val b=ByteBuffer.wrap(old).order(ByteOrder.LITTLE_ENDIAN)
+        for(t in GeneralTrack.entries){val i=old.size-8*GeneralTrack.entries.size+t.ordinal*8;b.putInt(i,800);b.putInt(i+4,100)}
+        val imported=Ledger.read(old)!!;assertEquals(800,imported.rank(GeneralTrack.DAMAGE));assertEquals(0,imported.generalPrestige)
+        assertFalse(imported.buyLayer(GeneralTrack.DAMAGE));val wallet=imported.gold to imported.gems
+        assertTrue(imported.prestige(null,0))
+        assertEquals(800-B.Organic.generalCycleLayers*8,imported.carried(GeneralTrack.DAMAGE))
+        assertEquals(wallet,imported.gold to imported.gems);assertArrayEquals(imported.write(),Ledger.read(imported.write())!!.write())
+        assertNull(Ledger.read(imported.write().dropLast(1).toByteArray()))
+    }
+}

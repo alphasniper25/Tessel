@@ -62,11 +62,18 @@ class LedgerStore(private val file: File) {
 
     fun buyLayer(track:dev.david.tessel.core.content.GeneralTrack)=synchronized(lock){if(!ledger.buyLayer(track))false else{publish();true}}
     fun buyRepeat(track:dev.david.tessel.core.content.GeneralTrack)=synchronized(lock){if(!ledger.buyRepeat(track))false else{publish();true}}
-    fun buyTankCore()=synchronized(lock){if(!ledger.buyTankCore())false else{publish();true}}
-    fun buyBridge(id:String)=synchronized(lock){if(!ledger.buyBridge(id))false else{publish();true}}
-    fun prestige(frame:dev.david.tessel.core.content.TankEvolution?,expected:Int)=synchronized(lock){
-        if(!ledger.prestige(frame,expected))false else{publish();true}
+    private fun confirmed(change:(Ledger)->Boolean):Boolean=synchronized(lock){
+        val candidate=ledger.copy()
+        if(!change(candidate))return@synchronized false
+        val bytes=candidate.write()
+        // Queue behind every older snapshot. Commit the rename before acknowledging a reset.
+        val saved=disk.submit<Boolean>{try{writeAtomic(bytes);true}catch(_:IOException){false}}.get()
+        if(saved){ledger=candidate;flow.value=candidate.copy()}
+        saved
     }
+    fun buyTankCore()=confirmed{it.buyTankCore()}
+    fun buyBridge(id:String)=confirmed{it.buyBridge(id)}
+    fun prestige(frame:dev.david.tessel.core.content.TankEvolution?,expected:Int)=confirmed{it.prestige(frame,expected)}
     fun unlockTank(frame:dev.david.tessel.core.content.TankEvolution)=synchronized(lock){if(!ledger.unlockTank(frame))false else{publish();true}}
     fun buyTankResearch(frame:dev.david.tessel.core.content.TankEvolution,id:String)=synchronized(lock){if(!ledger.buyTankResearch(frame,id))false else{publish();true}}
     fun setTestWallet(gold:Boolean,gems:Boolean)=synchronized(lock){
@@ -104,14 +111,18 @@ class LedgerStore(private val file: File) {
         disk.submit {}.get()
     }
 
+    private fun writeAtomic(bytes:ByteArray) {
+        val next=File(file.parentFile,file.name+".new")
+        java.io.FileOutputStream(next).use{it.write(bytes);it.fd.sync()}
+        java.nio.file.Files.move(next.toPath(),file.toPath(),java.nio.file.StandardCopyOption.ATOMIC_MOVE,java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+    }
+
     private fun publish() {
         flow.value = ledger.copy()
         val bytes = ledger.write()
         disk.execute {
-            val next = File(file.parentFile, file.name + ".new")
             try {
-                next.writeBytes(bytes)
-                java.nio.file.Files.move(next.toPath(),file.toPath(),java.nio.file.StandardCopyOption.ATOMIC_MOVE,java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+                writeAtomic(bytes)
             } catch (_: IOException) {
             }
         }

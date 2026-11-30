@@ -141,7 +141,7 @@ private fun GeneralPassiveContent(ledger:Ledger,onGold:(Int)->Unit,onLayer:(Gene
                     val u=pos(a);val v=pos(b);val delta=v-u;val len=delta.getDistance()
                     val ra=((if(a.gate)32f else 25f)*sc).coerceIn(2.5.dp.toPx(),36.dp.toPx())
                     val rb=((if(b.gate)32f else 25f)*sc).coerceIn(2.5.dp.toPx(),36.dp.toPx())
-                    if(len>ra+rb)edge(u+delta*(ra/len),v-delta*(rb/len),color(b).copy(alpha=if(link.adjacency).25f else if(own(a)&&own(b)).9f else if(own(a)||buy(b)).66f else .38f),(if(link.adjacency).65f else 1.35f).dp.toPx())
+                    if(len>ra+rb)edge(u+delta*(ra/len),v-delta*(rb/len),color(b).copy(alpha=if(link.adjacency).65f else if(own(a)&&own(b)).9f else if(own(a)||buy(b)).66f else .38f),(if(link.adjacency).85f else 1.45f).dp.toPx())
                 }
                 val hub=pos(0f,0f)
                 drawCircle(c.ground,max(7.dp.toPx(),28f*sc),hub);drawCircle(c.accent,max(7.dp.toPx(),28f*sc),hub,style=Stroke(1.4.dp.toPx()))
@@ -167,7 +167,7 @@ private fun GeneralPassiveContent(ledger:Ledger,onGold:(Int)->Unit,onLayer:(Gene
                         p.id==selected->title(p)
                         else->null
                     }
-                    if(label!=null&&(sc>.29f||p.id==selected)){
+                    if(label!=null&&(sc>.6f||p.id==selected)){
                         paint.textSize=(36f*sc).coerceIn(8.dp.toPx(),13.dp.toPx())
                         paint.style=Paint.Style.STROKE;paint.strokeWidth=2.dp.toPx();paint.color=c.surface.toArgb()
                         drawContext.canvas.nativeCanvas.drawText(label,at.x,at.y-r-4.dp.toPx(),paint)
@@ -228,6 +228,11 @@ private fun GeneralPassiveContent(ledger:Ledger,onGold:(Int)->Unit,onLayer:(Gene
                 }
             }
         }
-        FitText("Gold skills · Gem layer gates · Drag / pinch · Tanks opens Gem specialization",11f,c.ink2,Modifier.fillMaxWidth(),maxLines=2)
+        Row(Modifier.fillMaxWidth().height(26.dp),horizontalArrangement=Arrangement.spacedBy(4.dp)){
+            for(t in GeneralTrack.entries){
+                val label=when(t){GeneralTrack.RATE->"Firing";GeneralTrack.REFRESH->"Refresh";else->t.title}
+                SmallButton(label,{jump(t.ordinal)},Modifier.weight(1f),active=focusTrack==t)
+            }
+        }
     }
 }

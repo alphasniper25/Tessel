@@ -2,6 +2,7 @@ package dev.david.tessel.platform.game
 
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -170,7 +171,7 @@ class PlayDialogTest {
         compose.onNodeWithText("Core").performClick()
         compose.onNodeWithText("CORE NETWORK · 100%").assertIsDisplayed()
         fun tapCore(id:Int){
-            val n=SkillGraph.nodes[id]
+            val n=dev.david.tessel.core.content.GeneralMap.create(emptyList(),emptyList()).byId.getValue("core:$id")
             compose.onNodeWithTag("unified-passive-map").performTouchInput{
                 val w=width.toFloat();val h=height.toFloat()
                 val scale=minOf(w/2300f,h/1380f)
@@ -187,10 +188,11 @@ class PlayDialogTest {
         compose.onNodeWithText("Quick Refresh").assertDoesNotExist()
         compose.onNodeWithText("Tanks").performClick()
         compose.onNodeWithTag("tank-specialization-map").assertIsDisplayed()
-        compose.onNodeWithText("Tank ›").performClick()
-        compose.onNodeWithText("Twin").assertIsDisplayed()
-        compose.onNodeWithText("Unlock tank ·",substring=true).assertExists()
-        compose.onNodeWithText("All tanks").performClick()
+        compose.onNodeWithText("Tank ›").assertIsNotEnabled()
+        compose.onNodeWithText("Core").performClick()
+        compose.onNodeWithText("Tank Research Core").assertIsDisplayed()
+        compose.onNodeWithText("Unlock core ·",substring=true).assertIsNotEnabled()
+        compose.onNodeWithText("Fit all").performClick()
         compose.onNodeWithTag("tank-specialization-map").assertIsDisplayed()
         compose.onNodeWithText("‹ Passives").performClick()
         compose.onNodeWithTag("unified-passive-map").assertIsDisplayed()

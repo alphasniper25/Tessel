@@ -129,6 +129,8 @@ def check_relationships(data, schema):
             raise ValueError(f"{path}: {message}")
     organic = data["organic"]
     require(organic["generalRequiredLayers"] <= organic["generalCycleLayers"], "organic", "unreachable general prestige")
+    require(organic["prestigeCountCap"] >= organic["prestigeCap"] + 1, "organic", "each prestige must grant a count")
+    require(len(organic["bridges"]) <= 63, "organic.bridges", "ownership bit budget exceeded")
     frames = schema["properties"]["tanks"]["properties"]["frames"]["x-index"]
     for key, row in organic["bridges"].items():
         a, b, effect = row["first"], row["second"], row["effect"]

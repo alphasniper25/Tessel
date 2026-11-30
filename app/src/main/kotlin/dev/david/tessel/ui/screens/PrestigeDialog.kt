@@ -33,7 +33,7 @@ internal fun PrestigeDialog(ledger:Ledger,frame:TankEvolution?,commit:(Int)->Boo
                     for(e in TankMastery.effects)FitText("${e.title} · ${ledger.masteryRank(frame,e)} / ${B.Organic.tankRequiredRanks} ranks",13f,c.ink,Modifier.fillMaxWidth())
                     FitText("Permanent ability · ${Techniques.rank(frame,ledger.expansions)} / ${B.Organic.abilityMilestone}",13f,c.ink,Modifier.fillMaxWidth())
                 }
-                val scope=if(frame==null)"All seven repeat tracks reset to zero ranks and gates. Excess historical ranks above the cycle cap carry over." else
+                val scope=if(frame==null)"All seven repeat tracks reset to zero ranks and gates. Excess historical ranks and purchased gates above the cycle cap carry over." else
                     "Only ${frame.label}’s three cycle mastery tracks and gates reset. Imported mastery retains its permanent stat floor and license record."
                 FitText(scope,13f,c.ink2,Modifier.fillMaxWidth(),maxLines=4)
                 FitText("Wallets, core research, other tanks, abilities, drone modes, bridges and saved campaigns are kept.",13f,c.ink2,Modifier.fillMaxWidth(),maxLines=3)

@@ -3,8 +3,8 @@
 - [x] Verified Build 55 at ccbdaa1, its four CI jobs and the independent development branch.
 - [x] Audited current account maps, v6 reader, profile serialization and selected Logbook demos.
 - [ ] Capture old and new economy and Logbook results.
-- [ ] Build a shared deterministic planar mesh and both research maps.
-- [ ] Implement the paid tank core, parent gates and exact-type bridges.
+- [x] Build a shared deterministic planar mesh and both research maps.
+- [x] Implement the paid tank core, parent gates and exact-type bridges.
 - [ ] Implement bounded prestige, atomic persistence and old-save migration.
 - [ ] Verify graph clearances, prices, reset scope, maximum saves and wire compatibility.
 - [ ] Capture and inspect native game previews. Run four source-only CI jobs.

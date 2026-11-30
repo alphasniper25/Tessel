@@ -22,9 +22,11 @@ internal object OrganicResearchGraph {
     fun point(key: String, sector: Int, sectors: Int, index: Int, inner: Double, gap: Double, rotation: Double): XY {
         val cell = cell(index)
         val pitch = 2*PI/sectors
-        val radius = inner + gap*(cell.row + .19*jitter(key))
-        val shift = .08*sin(cell.row*1.91 + sector*.81)
-        val angle = rotation + pitch*(sector + (cell.column-1 + shift + .19*jitter("a$key"))/3)
+        val slotAngle=rotation+pitch*(sector+(cell.column-1)/3.0)
+        val drift=.42*sin(slotAngle*3 + cell.row*.43)+.23*cos(slotAngle*5-cell.row*.61)
+        val radius = inner + gap*(cell.row + drift + .34*jitter(key))
+        val shift = .18*sin(cell.row*1.43 + sector*.81)
+        val angle = rotation + pitch*(sector + (cell.column-1 + (shift + .32*jitter("a$key"))*inner/radius)/3)
         return polar(radius,angle)
     }
     /** Cross-row and circumferential neighbors. Prerequisite semantics remain with the caller. */
@@ -46,6 +48,27 @@ internal object OrganicResearchGraph {
         var width=4
         while(n>=width){n-=width;width*=2}
         return (n+.5)/width-.5
+    }
+    /** Place small local shapes in world tiles, visiting each overlapping item once per query. */
+    class Tiles<T>(private val items:List<T>, private val bounds:(T)->Box,private val pitch:Float=1400f) {
+        data class Box(val l:Float,val t:Float,val r:Float,val b:Float)
+        private class Entry<T>(val item:T,val box:Box,val left:Int,val top:Int)
+        private val buckets=HashMap<Long,MutableList<Entry<T>>>()
+        private fun cell(x:Float)=floor(x/pitch).toInt()
+        private fun key(x:Int,y:Int)=(x.toLong() shl 32) xor (y.toLong() and 0xffffffffL)
+        init {
+            for(item in items){
+                val box=bounds(item);val e=Entry(item,box,cell(box.l),cell(box.t))
+                for(x in e.left..cell(box.r))for(y in e.top..cell(box.b))buckets.getOrPut(key(x,y)){ArrayList()}.add(e)
+            }
+        }
+        fun visit(l:Float,t:Float,r:Float,b:Float,draw:(T)->Unit){
+            val left=cell(l);val top=cell(t)
+            for(x in left..cell(r))for(y in top..cell(b)){
+                val batch=buckets[key(x,y)]?:continue
+                for(e in batch)if(x==maxOf(left,e.left)&&y==maxOf(top,e.top)&&e.box.l<=r&&e.box.r>=l&&e.box.t<=b&&e.box.b>=t)draw(e.item)
+            }
+        }
     }
     class Index<T>(points: List<T>, private val x:(T)->Float, private val y:(T)->Float, private val pitch:Float) {
         private fun key(a:Int,b:Int)=(a.toLong() shl 32) xor (b.toLong() and 0xffffffffL)
