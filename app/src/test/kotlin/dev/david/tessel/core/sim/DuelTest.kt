@@ -89,7 +89,7 @@ class DuelTest {
         assertEquals(2, back.totals.pvpPlayed)
         assertEquals(1, back.totals.pvpWins)
         // A genuine v2 has neither the gem balance nor expansion count.
-        val v2 = l.write().let { it.copyOf(it.size - (Ledger.V6_TAIL+Ledger.V7_EXTRA) - 17 - 6).also { bytes -> bytes[2] = 2 } }
+        val v2 = l.write().let { it.copyOf(it.size - (Ledger.V6_TAIL+(Ledger.V7_EXTRA+dev.david.tessel.core.stats.CampaignBook.BYTES)) - 17 - 6).also { bytes -> bytes[2] = 2 } }
         assertEquals(1, Ledger.read(v2)!!.totals.pvpWins)
         val v1 = v2.copyOf(v2.size - 16).also { bytes -> bytes[2] = 1 }
         assertEquals(1, Ledger.read(v1)!!.totals.pvpWins)

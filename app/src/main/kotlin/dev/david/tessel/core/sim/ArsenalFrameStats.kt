@@ -9,12 +9,14 @@ data class ArsenalStat(val label:String,val value:String)
 data class ArsenalFrameStats(val primary:List<ArsenalStat>,val secondary:List<ArsenalStat>,val limitation:String){
     companion object {
         private fun f(v:Float)=String.format(Locale.US,"%.2f",v).trimEnd('0').trimEnd('.')
-        fun forFrame(frame:TankEvolution):ArsenalFrameStats{
+        fun forFrame(frame:TankEvolution,profile:ExpansionProfile=ExpansionProfile.EMPTY,core:Long=0L):ArsenalFrameStats{
             val p=PlayerState().apply{
                 reset(1)
                 evolution[0]=frame
+                expansionProfiles[0]=profile
                 maxHp[0]=Balance.PLAYER_HP+frame.hullBonus
                 hp[0]=maxHp[0]
+                seedResearch(0,core)
             }
             val main=mutableListOf(ArsenalStat("Base HP",p.maxHp[0].toString()),ArsenalStat("Movement","${f(p.moveSpeed(0))} u/s"))
             val extra=mutableListOf(

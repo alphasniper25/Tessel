@@ -79,7 +79,15 @@ class Checkpoint(
     val ids = LongArray(MAX_PLAYERS)
     val names = Array(MAX_PLAYERS) { "" }
 
+    var campaignId:java.util.UUID?=null
+
     fun write(): ByteArray {
+        val raw=writeLegacy()
+        val id=campaignId?:return raw
+        return ByteBuffer.allocate(raw.size+19).order(ByteOrder.LITTLE_ENDIAN)
+            .put(84).put(82).put(1).putLong(id.mostSignificantBits).putLong(id.leastSignificantBits).put(raw).array()
+    }
+    private fun writeLegacy(): ByteArray {
         val buf = ByteBuffer.allocate(88 + players * (190 + Upgrades.count * 5 + SHOP_SLOTS * 6 + ExpansionProfile.BYTES + 2)).order(ByteOrder.LITTLE_ENDIAN)
         buf.put('T'.code.toByte())
         buf.put('C'.code.toByte())
@@ -147,6 +155,13 @@ class Checkpoint(
 
         /** Null when [bytes] are not a save this version can read. */
         fun read(bytes: ByteArray): Checkpoint? {
+            if(bytes.size>32768)return null
+            if(bytes.size>=22&&bytes[0].toInt()==84&&bytes[1].toInt()==82){
+                if(bytes[2].toInt()!=1||bytes[19].toInt()!=84||bytes[20].toInt()!=67)return null
+                val b=ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN);b.position(3)
+                val id=java.util.UUID(b.long,b.long);if(id==java.util.UUID(0,0))return null
+                return read(bytes.copyOfRange(19,bytes.size))?.also{it.campaignId=id}
+            }
             val buf = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
             return try {
                 if (buf.get() != 'T'.code.toByte() || buf.get() != 'C'.code.toByte()) return null

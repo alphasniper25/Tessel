@@ -55,21 +55,22 @@ class GeneralMap(val points:List<GeneralPoint>,val edges:List<GeneralEdge>){
             val core=points.filter{it.core!=null}
             val hub=GeneralPoint("hub",0f,0f)
             val spokes=core.filter{it.core!!.root}.map{hub to it}
+            OrganicResearchGraph.neighbors(ordered.size,slots){a,b->link(a,b,true)}
             val occupied=edges.map{lookup.getValue(it.a) to lookup.getValue(it.b)}.toMutableList()
             occupied.addAll(spokes)
-            val pairs=core.flatMapIndexed{i,a->core.drop(i+1).filter{it.core!!.sector!=a.core!!.sector}.map{a to it}}
-                .sortedBy{(a,b)->hypot(a.x-b.x,a.y-b.y)}
+            val inner=points.filter{it.track!=null&&it.layer==0&&it.step in -1..1}
+            val pairs=(core.flatMapIndexed{i,a->core.drop(i+1).filter{it.core!!.sector!=a.core!!.sector}.map{a to it}}
+                + core.flatMap{a->inner.map{b->a to b}}).sortedBy{(a,b)->hypot(a.x-b.x,a.y-b.y)}
             val degree=HashMap<String,Int>()
             for((a,b) in pairs){
                 val dx=b.x-a.x;val dy=b.y-a.y;val len=dx*dx+dy*dy
-                if(len>400f*400f||(degree[a.id]?:0)>=2||(degree[b.id]?:0)>=2)continue
+                if(len>(if(b.track==null)400f*400f else 650f*650f)||(degree[a.id]?:0)>=2||(degree[b.id]?:0)>=2)continue
                 if(occupied.any{(u,v)->a!=u&&a!=v&&b!=u&&b!=v&&cross(a,b,u)*cross(a,b,v)<0&&cross(u,v,a)*cross(u,v,b)<0})continue
-                if((core+hub).any{n->n!=a&&n!=b&&run{val t=(((n.x-a.x)*dx+(n.y-a.y)*dy)/len).coerceIn(0f,1f);hypot(n.x-a.x-t*dx,n.y-a.y-t*dy)<54f}})continue
+                if((points+hub).any{n->n!=a&&n!=b&&run{val t=(((n.x-a.x)*dx+(n.y-a.y)*dy)/len).coerceIn(0f,1f);hypot(n.x-a.x-t*dx,n.y-a.y-t*dy)<54f}})continue
                 if(occupied.any{(u,v)->u==a&&v==b||u==b&&v==a})continue
                 edges+=GeneralEdge(a.id,b.id,true);occupied+=a to b
                 degree[a.id]=(degree[a.id]?:0)+1;degree[b.id]=(degree[b.id]?:0)+1
             }
-            OrganicResearchGraph.neighbors(ordered.size,slots){a,b->link(a,b,true)}
             return GeneralMap(points,edges)
         }
     }

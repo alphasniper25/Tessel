@@ -11,6 +11,8 @@ fun main(){
     val start=l.gold
     for(s in SkillSector.entries)for(i in listOf(0,1,3,6,8))check(l.buyResearch(s.ordinal*9+i))
     println("One 30-node route to six historical sector ends costs ${start-l.gold} Gold.")
+    repeat(60){for(n in SkillGraph.nodes)l.buyResearch(n.id)}
+    println("Full permanent core costs ${start-l.gold} Gold.")
     val gold=l.gold;val gems=l.gems
     repeat(B.Organic.generalCycleLayers){layer->
         for(t in GeneralTrack.entries){check(l.buyLayer(t));repeat(GeneralProgress.PER_LAYER){check(l.buyRepeat(t))}}
@@ -30,6 +32,7 @@ fun main(){
             check(l.buyTankResearch(f,TankMastery.id(f,e,1,true)))
             for(n in 1..B.Organic.tankRequiredRanks)check(l.buyTankResearch(f,TankMastery.id(f,e,n)))
         }
+        val run=java.util.UUID.randomUUID();check(l.campaign.begin(run));repeat(4){check(l.campaign.award(dev.david.tessel.core.stats.StageReceipt(run,it+1,f,40,0,0),0))}
         check(l.prestige(f,cycle));println("Twin prestige ${cycle+1}: cycle mastery ${wallet-l.gems} Gems, cumulative ${prior-l.gems} Gems.")
     }
 }

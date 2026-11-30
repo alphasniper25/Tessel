@@ -32,6 +32,13 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 class Renderer(private val density: Float, palette: Palette) {
+    var finishBook:dev.david.tessel.core.stats.CampaignBook?=null
+    var reducedFinishes=false
+    private val finishArt=FinishArt()
+    private val finishBursts=CosmeticBursts()
+    fun cosmeticEvent(slot:dev.david.tessel.core.content.FinishSlot,x:Float,y:Float,tick:Int){
+        if(!reducedFinishes)finishBursts.add(finishBook?.selected(slot.ordinal)?:-1,x,y,tick)
+    }
     var showStats = false
     var gridStep=72f
     var zoom = 1.60f
@@ -108,6 +115,7 @@ class Renderer(private val density: Float, palette: Palette) {
         shards.draw(canvas, view, fill)
         drawBullets(canvas, w, blend, view)
         drawHostile(canvas, w, blend, view)
+        if(!reducedFinishes)finishBursts.draw(canvas,finishArt,view,w.tick)
         drawDroneWing(canvas,w,blend,view)
         for (p in 0 until w.playerCount) {
             if (!w.players.present[p]) continue
@@ -469,6 +477,18 @@ class Renderer(private val density: Float, palette: Palette) {
         tankArt.draw(canvas, x, y, Balance.PLAYER_RADIUS * view.scale, pl.aimX[p], pl.aimY[p], pl.character[p], pl.appearance[p],
             if (hurt) palette.danger else playerBody, if (hurt) palette.danger else playerFacet, palette.ground, hurt,
             if (pl.invuln[p] > 0 && !hurt) GRACE_ALPHA else 255, pl.evolution[p], pl.shieldCooldown[p],barrelCount=pl.volley(p),projectileRadius=pl.visualBulletRadius(p))
+        val book=finishBook
+        if(book!=null){
+            val r=Balance.PLAYER_RADIUS*view.scale
+            for(slot in 0..2){val id=book.selected(slot)
+                if(id>=0)finishArt.draw(canvas,id,if(slot==2)x+r*.63f else x,if(slot==2)y-r*.45f else y,if(slot==2)r*.38f else r,if(reducedFinishes)0f else (w.tick%120)/120f)
+            }
+            if(!reducedFinishes&&(kotlin.math.abs(pl.x[p]-pl.prevX[p])+kotlin.math.abs(pl.y[p]-pl.prevY[p])>.01f)){
+                val index=book.selected(3)
+                if(index>=0){canvas.save();canvas.rotate(Math.toDegrees(kotlin.math.atan2((pl.y[p]-pl.prevY[p]).toDouble(),(pl.x[p]-pl.prevX[p]).toDouble())).toFloat(),x,y)
+                    finishArt.draw(canvas,index,x-r,y,r);canvas.restore()}
+            }
+        }
     }
 
     private fun drawHealth(canvas: Canvas, w: World, p: Int, blend: Float, view: Viewport, self: Boolean) {

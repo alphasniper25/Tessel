@@ -105,6 +105,7 @@ data class Settings(
     val relayAddress:String="",
     val relayCertificatePin:String="",
     val allowInsecureRelay:Boolean=false,
+    val rewardedContinues:Boolean=false,
     val abilityTreeShop:Boolean=true, // Legacy preference retained; live shop always uses the map.
 )
 
@@ -134,6 +135,7 @@ class SettingsStore(context: Context) {
             .putInt("sound_volume", next.soundVolume.coerceIn(0,100))
             .putBoolean("menu_sounds", next.menuSounds)
             .putString("fps_limit",next.fpsLimit.name)
+            .putBoolean("rewarded_continues",next.rewardedContinues)
             .putString("effects_quality",next.effectsQuality.name)
             .putBoolean("ability_tree_shop",next.abilityTreeShop)
             .putBoolean("nearby_bluetooth",next.nearbyBluetooth)
@@ -178,6 +180,7 @@ class SettingsStore(context: Context) {
         soundVolume = prefs.getInt("sound_volume",75).coerceIn(0,100),
         menuSounds = prefs.getBoolean("menu_sounds",true),
         fpsLimit=enumOr(prefs.getString("fps_limit",null),FpsLimit.SIXTY),
+        rewardedContinues=prefs.getBoolean("rewarded_continues",false),
         effectsQuality=enumOr(prefs.getString("effects_quality",null),EffectsQuality.MEDIUM),
         nearbyBluetooth=prefs.getBoolean("nearby_bluetooth",true),
         nearbyWifi=prefs.getBoolean("nearby_wifi",true),

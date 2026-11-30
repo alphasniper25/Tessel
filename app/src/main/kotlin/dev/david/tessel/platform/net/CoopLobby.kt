@@ -158,6 +158,22 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
     /** The co-op run this phone hosted that can be carried on, if any. */
     val save = CoopSave(activity.applicationContext)
 
+    val localPlayers = dev.david.tessel.platform.store.LocalPlayers(activity.getSharedPreferences("recent-crews",0))
+    var roomName = save.suggestedName()
+    private fun transportName() = if (isRelay) "Online" else "Local"
+    private fun recordGuests(present: BooleanArray) {
+        val encounter=java.util.UUID.randomUUID().toString()
+        for(i in 1 until present.size) if(present[i])
+            localPlayers.met(localPlayers.key(seatIds[i],encounter,i),seatNames[i])
+    }
+    fun shareRoom() {
+        val current=state.value as? LobbyState.Hosting ?:return
+        if(playing || current.code.isBlank())return
+        val text="Join my TESSEL " + transportName().lowercase() + " room with code " + current.code
+        val share=android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT,text)
+        activity.startActivity(android.content.Intent.createChooser(share,"Share room code"))
+    }
+
     /** Stays with this install, so a saved run can give each phone its own seat back. */
     private val myId: Long = activity.getSharedPreferences("tessel", android.content.Context.MODE_PRIVATE).let { prefs ->
         prefs.getLong(KEY_ID, 0L).takeIf { it != 0L } ?: SecureRandom().nextLong().let { if (it == 0L) 1L else it }.also {
@@ -271,6 +287,7 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
                 save.write(cp)
             }
         }
+        game.onCampaignRematch = { save.begin(save.suggestedName(),transportName()) }
         game.onSaved = { cp -> main.post { savedForLater(cp.nextStage) } }
         TapInbox.name = myName
         activity.lifecycle.addObserver(object : DefaultLifecycleObserver {
@@ -417,6 +434,10 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
         // Seats are packed so players are numbered 1, 2, 3... with no gaps.
         val taken = seats.filterNotNull().filter { it.connected }
         if (taken.isEmpty()) return
+        if (duel == null && !save.begin(roomName,transportName())) {
+            end("All hosted save slots are full. Delete a saved run to start a new campaign.", "Saved runs full")
+            return
+        }
         seats.fill(null)
         taken.forEachIndexed { k, seat -> seats[k + 1] = seat }
         val players = taken.size + 1
@@ -429,6 +450,7 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
         broadcastRoster(names)
         game.names = names
         stateFlow.value = LobbyState.Playing(host = true)
+        recordGuests(BooleanArray(players){true})
         game.startCoopHost(toPlayers, difficulty, players, duel, choices)
         for (k in 1 until players) offerDirect(k)
     }
@@ -437,6 +459,10 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
     private fun startSaved(cp: Checkpoint) {
         val seated = BooleanArray(cp.players) { it == 0 || seats[it]?.connected == true }
         if (seated.count { it } < 2) return
+        if (!game.canResume(cp) || !save.activate(cp)) {
+            end("This checkpoint is no longer resumable.", "Run unavailable")
+            return
+        }
         stopLooking()
         playing = true
         resuming = null
@@ -454,12 +480,13 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
         broadcastRoster(names)
         game.names = names
         stateFlow.value = LobbyState.Playing(host = true)
+        recordGuests(seated)
         game.continueCoopHost(toPlayers, cp, seated)
         for (k in 1 until cp.players) if (seated[k]) offerDirect(k)
     }
 
     /** Throws away the saved run. */
-    fun discardSave() = save.clear()
+    fun discardSave() = save.discardSelected()
 
     /** Host only, while waiting on a dropped phone: play on without it. */
     fun continueWithout() {
@@ -790,6 +817,8 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
                     val start = Wire.readStart(bytes)
                     mySeat = start.you
                     playing = true
+                    val encounter=java.util.UUID.randomUUID().toString()
+                    lastRoster.forEachIndexed { i,n -> if(i!=mySeat)localPlayers.met(localPlayers.key(0,encounter,i),n) }
                     game.names = lastRoster
                     stateFlow.value = LobbyState.Playing(host = false)
                     game.startCoopClient(toHost, start.you, start.players)

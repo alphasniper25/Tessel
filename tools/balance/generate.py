@@ -127,8 +127,10 @@ def check_relationships(data, schema):
     def require(condition, path, message):
         if not condition:
             raise ValueError(f"{path}: {message}")
+    curve = data["playtest"]["xp"]
+    require(all(curve[f"level{n}"] < curve[f"level{n+1}"] for n in range(1,10)), "playtest.xp", "levels must increase")
     organic = data["organic"]
-    require(organic["generalRequiredLayers"] <= organic["generalCycleLayers"], "organic", "unreachable general prestige")
+    require(organic["generalRequiredLayers"] == organic["generalCycleLayers"], "organic", "unreachable general prestige")
     require(organic["prestigeCountCap"] >= organic["firstPrestigeCounts"] + (organic["prestigeCap"] - 1) * organic["nextPrestigeCounts"], "organic", "each prestige must grant a count")
     require(len(organic["bridges"]) <= 63, "organic.bridges", "ownership bit budget exceeded")
     frames = schema["properties"]["tanks"]["properties"]["frames"]["x-index"]

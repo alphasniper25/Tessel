@@ -35,6 +35,7 @@ fun HomeScreen(
     playerName: String = "Player",
     onShop: () -> Unit = {},
     onDaily: () -> Unit = {},
+    onRewards: () -> Unit = onDaily,
     dailyReady:Boolean=false,
 ) {
     AdaptiveMenu {
@@ -59,14 +60,14 @@ fun HomeScreen(
             Column(Modifier.weight(.26f).fillMaxHeight().depotPanel().padding(5.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
                 DepotNav("Daily Rewards",DepotGlyph.GIFT,onDaily,Modifier.weight(1f).fillMaxWidth(),dailyReady)
                 DepotNav("Progression",DepotGlyph.TREE,onTree,Modifier.weight(1f).fillMaxWidth())
-                DepotNav("Tank Garage",DepotGlyph.TANK,onGarage,Modifier.weight(1f).fillMaxWidth())
+                DepotNav("Rewards",DepotGlyph.GIFT,onRewards,Modifier.weight(1f).fillMaxWidth())
                 DepotNav("Statistics",DepotGlyph.STATS,onStats,Modifier.weight(1f).fillMaxWidth())
                 DepotNav("Logbook",DepotGlyph.ARSENAL,onCards,Modifier.weight(1f).fillMaxWidth())
                 DepotNav("Shop",DepotGlyph.SHOP,onShop,Modifier.weight(1f).fillMaxWidth())
             }
-            Column(Modifier.weight(.42f).fillMaxHeight().depotPanel().padding(8.dp),
+            Column(Modifier.weight(.42f).fillMaxHeight().depotPanel().clickable(onClickLabel="Customize active tank",onClick=onGarage).padding(8.dp),
                 horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(3.dp)){
-                FitText("ACTIVE TANK",12f,c.accent,Modifier.fillMaxWidth(),true)
+                FitText("ACTIVE TANK · CUSTOMIZE",12f,c.accent,Modifier.fillMaxWidth(),true)
                 Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){
                     TankPreview(settings.tankClass,settings.tankLook,Modifier.fillMaxSize())
                 }

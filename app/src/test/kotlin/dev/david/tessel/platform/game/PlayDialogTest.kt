@@ -203,7 +203,7 @@ class PlayDialogTest {
 
     @Test
     fun homeNavigationOrderAndStudioCredits(){
-        val order=listOf("Daily Rewards","Progression","Tank Garage","Statistics","Logbook","Shop")
+        val order=listOf("Daily Rewards","Progression","Rewards","Statistics","Logbook","Shop")
         val bounds=order.map{compose.onNodeWithText(it).getUnclippedBoundsInRoot()}
         for(i in 0 until bounds.lastIndex)assertTrue("${order[i]} before ${order[i+1]}",bounds[i].bottom<=bounds[i+1].top)
         compose.onNodeWithText("Settings").performClick()
@@ -273,13 +273,9 @@ class PlayDialogTest {
         compose.onNodeWithText("‹ Home").performClick()
         compose.mainClock.advanceTimeBy(1000)
         compose.onNodeWithText("Shop").performClick()
-        compose.onNodeWithTag("s13-supply-depot").assertIsDisplayed()
-        compose.onNodeWithTag("depot-tab-GOLD").performClick()
-        assertEquals(3,compose.onAllNodesWithText("GOLD PACK").fetchSemanticsNodes().size)
-        compose.onNodeWithText("GEM PACK").assertDoesNotExist()
-        compose.onNodeWithTag("depot-tab-GEMS").performClick()
-        assertEquals(3,compose.onAllNodesWithText("GEM PACK").fetchSemanticsNodes().size)
-        compose.onNodeWithText("GOLD PACK").assertDoesNotExist()
+        compose.onNodeWithText("Featured").assertIsDisplayed()
+        compose.onNodeWithText("Catalog").performClick()
+        compose.onNodeWithText("Catalog").assertIsDisplayed()
         compose.onNodeWithText("‹ Home").performClick()
         compose.mainClock.advanceTimeBy(1000)
         compose.onNodeWithText("Play").assertIsDisplayed()

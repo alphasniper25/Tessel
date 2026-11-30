@@ -53,7 +53,7 @@ class LayeredProgressionTest{
         val r=Ledger.read(l.write())!!
         assertTrue(r.knowsTank(f));assertTrue(r.knowsCard(Upgrades.DAMAGE));assertEquals(l.expansions,r.expansions)
         assertNotNull(Wire.readLobbyChoice(Wire.lobbyChoice(1,LobbyChoice(expansion=l.expansionProfile))))
-        val v4=Ledger().write().let{it.copyOf(it.size-(Ledger.V6_TAIL+Ledger.V7_EXTRA)).also{b->b[2]=4}}
+        val v4=Ledger().write().let{it.copyOf(it.size-(Ledger.V6_TAIL+(Ledger.V7_EXTRA+dev.david.tessel.core.stats.CampaignBook.BYTES))).also{b->b[2]=4}}
         assertTrue(Ledger.read(v4)!!.knowsTank(TankEvolution.BASIC))
     }
     @Test fun everyMajorCoreEndHasItsOwnGateAndSevenLanesAreIndependent(){
@@ -94,7 +94,7 @@ class LayeredProgressionTest{
         for(t in GeneralTrack.entries.take(GeneralProgress.LEGACY_TRACKS)){
             assertTrue(l.buyLayer(t));repeat(3){assertTrue(l.buyRepeat(t))}
         }
-        val old=l.write().let{it.copyOf(it.size-((Ledger.V6_TAIL+Ledger.V7_EXTRA)-Ledger.V5_TAIL)).also{b->b[2]=5}}
+        val old=l.write().let{it.copyOf(it.size-((Ledger.V6_TAIL+(Ledger.V7_EXTRA+dev.david.tessel.core.stats.CampaignBook.BYTES))-Ledger.V5_TAIL)).also{b->b[2]=5}}
         val restored=Ledger.read(old)!!
         assertEquals(l.gold,restored.gold);assertEquals(l.gems,restored.gems)
         assertEquals(l.expansions,restored.expansions)

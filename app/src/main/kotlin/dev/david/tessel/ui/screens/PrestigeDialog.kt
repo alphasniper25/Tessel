@@ -24,21 +24,17 @@ internal fun PrestigeDialog(ledger:Ledger,frame:TankEvolution?,commit:(Int)->Boo
     val before=OrganicResearch.prestigeCounts(expected)
     val after=OrganicResearch.prestigeCounts((expected+1).coerceAtMost(B.Organic.prestigeCap))
     Dialog(onDismissRequest=dismiss) {
-        Column(Modifier.fillMaxWidth().fillMaxHeight(.95f).depotPanel().padding(12.dp).testTag("prestige-preview"),verticalArrangement=Arrangement.spacedBy(5.dp)){
+        Column(Modifier.fillMaxWidth().depotPanel().padding(12.dp).testTag("prestige-preview"),verticalArrangement=Arrangement.spacedBy(8.dp)){
             FitText(if(confirm)"Confirm prestige" else "${frame?.label?:"General"} prestige · $expected / ${B.Organic.prestigeCap}",20f,c.ink,Modifier.fillMaxWidth(),true)
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(4.dp)){
-                if(frame==null)for(t in GeneralTrack.entries){
-                    FitText("${t.title} · ${ledger.rank(t)/GeneralProgress.PER_LAYER} / ${B.Organic.generalRequiredLayers} completed layers (${ledger.rank(t)} ranks)",13f,c.ink,Modifier.fillMaxWidth())
-                }else{
-                    for(e in TankMastery.effects)FitText("${e.title} · ${ledger.masteryRank(frame,e)} / ${B.Organic.tankRequiredRanks} ranks",13f,c.ink,Modifier.fillMaxWidth())
-                    FitText("Permanent ability · ${Techniques.rank(frame,ledger.expansions)} / ${B.Organic.abilityMilestone}",13f,c.ink,Modifier.fillMaxWidth())
-                }
-                val scope=if(frame==null)"All seven repeat tracks reset to zero ranks and gates. Excess historical ranks and purchased gates above the cycle cap carry over." else
-                    "Only ${frame.label}’s three cycle mastery tracks and gates reset. Imported mastery retains its permanent stat floor and license record."
-                FitText(scope,13f,c.ink2,Modifier.fillMaxWidth(),maxLines=4)
-                FitText("Wallets, core research, other tanks, abilities, drone modes, bridges and saved campaigns are kept.",13f,c.ink2,Modifier.fillMaxWidth(),maxLines=3)
-                FitText("Permanent ${if(frame==null)"combat track" else "exact-type power"} counts: $before → $after. Repeat effects fall immediately and recover as you rebuild.",14f,c.accent,Modifier.fillMaxWidth(),maxLines=3)
+            val limit=B.Organic.prestigeCap
+            val locked=if(frame==null)"${ledger.coreRemaining} core nodes · ${ledger.ranksRemaining} ranks · ${ledger.gatesRemaining} gates left" else
+                "${(dev.david.tessel.core.stats.CampaignBook.levels.last()-ledger.campaign.experience(frame)).coerceAtLeast(0)} XP to level 10"
+            FitText(if(expected>=limit)"Final mastery" else if(eligible)"Ready to prestige" else locked,18f,c.accent,Modifier.fillMaxWidth(),true)
+            if(frame==null) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(3.dp)){
+                for(t in GeneralTrack.entries)Box(Modifier.weight(1f).height(5.dp).background(if(ledger.rank(t)>=ledger.cycleRanks)c.accent else c.track))
             }
+            FitText("Permanent ${if(frame==null)"combat" else "power"} bonus · $before → $after research counts",14f,c.ink,Modifier.fillMaxWidth())
+            FitText(if(frame==null)"Resets cycle ranks and gates. Keeps core research and wallet." else "Resets this tank’s XP and active mastery. Keeps licenses, bridges and wallet.",13f,c.ink2,Modifier.fillMaxWidth(),maxLines=2)
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
                 SmallButton("Cancel",dismiss,Modifier.weight(1f))
                 SmallButton(if(expected>=B.Organic.prestigeCap)"Final mastery" else if(confirm)"Confirm reset" else "Review reset",{

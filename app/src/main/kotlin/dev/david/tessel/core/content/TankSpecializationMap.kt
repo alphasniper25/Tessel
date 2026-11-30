@@ -10,7 +10,7 @@ internal data class TankSpecializationPoint(
     val key get()=key(frame,id)
     companion object{fun key(frame:TankEvolution,id:String)="${frame.ordinal}|$id"}
 }
-internal data class TankSpecializationEdge(val a:String,val b:String,val adjacency:Boolean=false)
+internal data class TankSpecializationEdge(val a:String,val b:String,val adjacency:Boolean=false,val backbone:Boolean=false)
 internal class TankSpecializationMap(
     val points:List<TankSpecializationPoint>,val edges:List<TankSpecializationEdge>,
     val overview:Boolean=false, val overviewEdges:List<TankSpecializationEdge> = edges, val macroCount:Int=0
@@ -148,11 +148,31 @@ internal class TankSpecializationMap(
             val neighborhoods=HashMap<TankEvolution,List<TankSpecializationPoint>>()
             val macroEdges=ArrayList<TankSpecializationEdge>()
             val bridges=OrganicResearch.bridges.filter { ledger.ownsTank(it.a)&&ledger.ownsTank(it.b) }
-            for (f in TankEvolution.entries.filter(ledger::revealsTank)) {
-                val anchor=root(f).let{it.copy(x=it.x*64f,y=it.y*64f)}
+            val localMaps=TankEvolution.entries.filter(ledger::revealsTank).associateWith { research(it,ledger.expansions) }
+            val footprint=localMaps.mapValues { (_,m)->m.points.maxOf { kotlin.math.hypot(it.x,it.y) }+200f }
+            fun starter(f:TankEvolution):TankEvolution=OrganicResearch.parent(f)?.let(::starter)?:f
+            val scale=HashMap<TankEvolution,Float>()
+            for((family,group) in localMaps.keys.groupBy(::starter)){
+                val base=root(family)
+                val direction=kotlin.math.atan2(base.y,base.x)
+                var factor=.8f
+                for((i,f) in group.withIndex()){
+                    val p=root(f)
+                    val radius=kotlin.math.hypot(p.x,p.y)
+                    val angle=kotlin.math.abs(kotlin.math.atan2(kotlin.math.sin(kotlin.math.atan2(p.y,p.x)-direction),kotlin.math.cos(kotlin.math.atan2(p.y,p.x)-direction)))
+                    val distanceToSide=radius*kotlin.math.sin((Math.PI.toFloat()/5-angle).coerceAtLeast(.01f))
+                    factor=maxOf(factor,(footprint.getValue(f)+220f)/distanceToSide)
+                    for(g in group.take(i)){
+                        val q=root(g)
+                        factor=maxOf(factor,(footprint.getValue(f)+footprint.getValue(g)+520f)/kotlin.math.hypot(q.x-p.x,q.y-p.y))
+                    }
+                }
+                scale[family]=factor
+            }
+            for ((f,local) in localMaps) {
+                val factor=scale.getValue(starter(f))
+                val anchor=root(f).let{it.copy(x=it.x*factor,y=it.y*factor)}
                 regions[f]=anchor
-                nodes+=anchor
-                val local=research(f,ledger.expansions)
                 val localNodes=local.points.filterNot{it.root}.map{it.copy(x=it.x+anchor.x,y=it.y+anchor.y)}
                 neighborhoods[f]=localNodes+anchor
                 nodes+=localNodes
@@ -160,8 +180,14 @@ internal class TankSpecializationMap(
             }
             // Attach each long connection to an outward-facing node of the same neighborhood.
             // Distant LOD collapses that neighborhood to the tank root on the same world map.
+            val localPaths=edges.groupBy { it.b }.mapValues { (_,v)->v.firstOrNull{!it.adjacency} }
+            val trunks=HashSet<TankSpecializationEdge>()
+            fun trace(port:TankSpecializationPoint){
+                var key=port.key
+                while(true){val next=localPaths[key]?:break;trunks+=next;key=next.a}
+            }
             fun connect(a:TankSpecializationPoint,b:TankSpecializationPoint,navigation:Boolean=false) {
-                macroEdges+=TankSpecializationEdge(a.key,b.key,navigation)
+                macroEdges+=TankSpecializationEdge(a.key,b.key,navigation,backbone=true)
                 val left=if(a.root&&a.id!=OrganicResearch.CORE)neighborhoods.getValue(a.frame) else listOf(a)
                 val right=if(b.root&&b.id!=OrganicResearch.CORE)neighborhoods.getValue(b.frame) else listOf(b)
                 var u=a;var v=b
@@ -169,7 +195,8 @@ internal class TankSpecializationMap(
                     val dx=(v.x-u.x).toDouble();val dy=(v.y-u.y).toDouble()
                     u=left.maxBy{it.x*dx+it.y*dy};v=right.minBy{it.x*dx+it.y*dy}
                 }
-                edges+=TankSpecializationEdge(u.key,v.key,navigation)
+                trace(u);trace(v)
+                edges+=TankSpecializationEdge(u.key,v.key,navigation,backbone=true)
             }
             for ((f,anchor) in regions) {
                 val parent=OrganicResearch.parent(f)
@@ -181,7 +208,7 @@ internal class TankSpecializationMap(
                     nodes+=joint;connect(upstream,joint);connect(joint,anchor)
                 }
             }
-            return TankSpecializationMap(nodes,edges,true,macroEdges,macroEdges.size)
+            return TankSpecializationMap(nodes,edges.map{if(it in trunks)it.copy(backbone=true) else it},true,macroEdges,macroEdges.size)
         }
         /** Compatibility access to old generated purchases and shared drone
          * command licenses. The normal research map never groups types by family.

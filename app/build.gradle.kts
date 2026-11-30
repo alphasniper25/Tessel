@@ -73,6 +73,8 @@ dependencies {
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.foundation)
     implementation(libs.play.services.nearby)
+    debugImplementation("com.google.android.gms:play-services-ads:25.5.0")
+    debugImplementation("com.google.android.ump:user-messaging-platform:4.0.0")
     coreLibraryDesugaring(libs.desugar.jdk.libs)
 
     testImplementation(libs.junit)

@@ -1,4 +1,7 @@
 package dev.david.tessel.core.stats
+import dev.david.tessel.core.content.Workshop
+import dev.david.tessel.core.content.WorkshopQuote
+import dev.david.tessel.core.content.SkillGraph
 
 import dev.david.tessel.core.balance.GameBalance as B
 
@@ -152,6 +155,46 @@ class Tally {
  * score per difficulty and the logbook of enemies. Kept in one small file.
  */
 class Ledger {
+    var campaign=CampaignBook(); private set
+    val cycleRanks get()=B.Organic.generalCycleLayers*GeneralProgress.PER_LAYER
+    val coreRemaining get()=SkillGraph.COUNT-SkillGraph.count(researchSkills)
+    val ranksRemaining get()=GeneralTrack.entries.sumOf{(cycleRanks-rank(it)).coerceAtLeast(0)}
+    val gatesRemaining get()=GeneralTrack.entries.sumOf{(B.Organic.generalCycleLayers-gates(it)).coerceAtLeast(0)}
+    fun claimTask(m:TaskMetric,milestone:Boolean,day:Long,expected:Long):Boolean{
+        val prize=CampaignBook.prize(m,milestone)
+        if(prize.gold>Int.MAX_VALUE-researchCores||prize.gems>PassiveExpansion.MAX_GEMS-gemBalance)return false
+        if(!campaign.claim(m,milestone,day,expected))return false
+        researchCores+=prize.gold;gemBalance+=prize.gems;return true
+    }
+    /** Finite developer purchases use exactly the same gates and IDs as manual checkout. */
+    fun completeCycle(frame:TankEvolution?):Int{
+        if(!infiniteGold||!infiniteGems)return 0
+        var bought=0
+        if(frame==null){
+            repeat(SkillGraph.COUNT){
+                var changed=false
+                for(n in SkillGraph.nodes)if(buyResearch(n.id)){bought++;changed=true}
+                if(!changed)return@repeat
+            }
+            for(t in GeneralTrack.entries)repeat(B.Organic.generalCycleLayers){
+                if(buyLayer(t))bought++
+                repeat(GeneralProgress.PER_LAYER){if(buyRepeat(t))bought++}
+            }
+        }else{
+            if(frame.secret&&!knowsTank(frame))return 0
+            if(buyTankCore())bought++
+            val path=generateSequence(frame){OrganicResearch.parent(it)}.toList().asReversed()
+            for(f in path)if(unlockTank(f))bought++
+            if(!ownsTank(frame))return bought
+            for(e in TankMastery.effects)for(n in 1..TankMastery.MAX_RANK){
+                if((n-1)%8==0&&buyTankResearch(frame,TankMastery.id(frame,e,(n-1)/8+1,true)))bought++
+                if(buyTankResearch(frame,TankMastery.id(frame,e,n)))bought++
+            }
+            for(n in 1..Techniques.MAX_RANK)if(buyTankResearch(frame,Techniques.rankId(frame,n)))bought++
+            for(b in OrganicResearch.bridges)if(b.applies(frame)&&buyBridge(b.id))bought++
+        }
+        return bought
+    }
     /** Newest first, at most [MAX_RUNS]. */
     val runs = ArrayList<RunEntry>()
     val totals = Totals()
@@ -221,9 +264,8 @@ class Ledger {
     }
     fun prestigeEligible(f: TankEvolution?): Boolean {
         if (level(f) >= B.Organic.prestigeCap) return false
-        if (f == null) return GeneralTrack.entries.all { rank(it) / GeneralProgress.PER_LAYER >= B.Organic.generalRequiredLayers }
-        return ownsTank(f) && Techniques.rank(f,expansions) >= B.Organic.abilityMilestone &&
-            TankMastery.effects.all { masteryRank(f,it) >= B.Organic.tankRequiredRanks }
+        if (f == null) return coreRemaining==0 && ranksRemaining==0 && gatesRemaining==0
+        return ownsTank(f) && CampaignBook.level(campaign.experience(f))==10
     }
     /** Called only by the account's confirmed Home action. The expected level rejects replay. */
     fun prestige(f: TankEvolution?, expected: Int): Boolean {
@@ -239,6 +281,7 @@ class Ledger {
             generalPrestige++
         } else {
             expansions = expansions.filterTo(linkedSetOf()) { TankMastery.purchase(it)?.frame != f }
+            campaign.resetXp(f)
             framePrestige[f.ordinal]++
         }
         return true
@@ -332,6 +375,16 @@ class Ledger {
         return true
     }
     fun ownsCosmetic(id:Int)=GarageCatalog.owned(cosmeticOwned,id)
+    fun checkout(q:WorkshopQuote,actualWindow:Long):Boolean{
+        if(Workshop.quote(q.id,q.window)!=q||Workshop.owned(this,q.id))return false
+        if(q.window!=null&&(q.window!=maxOf(campaign.window,actualWindow)||q.window!=campaign.window||q.id !in Workshop.featured(q.window,campaign.featuredOwned)))return false
+        val f=Workshop.item(q.id)?:return buyCosmetic(q.id)
+        when(q.currency){
+            DepotCurrency.GOLD->{if(gold<q.price)return false;if(!infiniteGold)researchCores-=q.price}
+            DepotCurrency.GEMS->{if(gems<q.price)return false;if(!infiniteGems)gemBalance-=q.price}
+        }
+        campaign.ownEffect(f.id-Workshop.FIRST);return true
+    }
     fun buyCosmetic(id:Int):Boolean {
         if(!garageMigrated||ownsCosmetic(id))return false
         val offer=DepotCatalog.cosmetic(id)?:return false
@@ -353,7 +406,7 @@ class Ledger {
         return true
     }
     /** Erasing run history must not silently erase previously purchased cosmetics or reopen a daily claim. */
-    fun clearedHistory()=Ledger().also{it.cosmeticOwned=cosmeticOwned;it.garageMigrated=garageMigrated;it.lastDailyDay=lastDailyDay;it.dailyIndex=dailyIndex}
+    fun clearedHistory()=copy(includeHistory=false)
     fun canBuyExpansion(id:String):Boolean{
         val old = PassiveExpansion.node(id)
         if (old != null && (old.depth > B.Organic.legacyPurchaseDepth || old.sector >= PassiveExpansion.FRAME_BASE)) return false
@@ -437,9 +490,10 @@ class Ledger {
         }
     }
 
-    fun copy(): Ledger {
+    fun copy(includeHistory:Boolean=true): Ledger {
         val c = Ledger()
-        c.runs.addAll(runs)
+        c.campaign=campaign.copy()
+        if(includeHistory)c.runs.addAll(runs)
         c.researchCores=researchCores;c.researchSkills=researchSkills;c.researchStage=researchStage
         c.tankCore=tankCore;c.generalPrestige=generalPrestige;c.bridgeMask=bridgeMask
         carryGates.copyInto(c.carryGates);carryRanks.copyInto(c.carryRanks);framePrestige.copyInto(c.framePrestige)
@@ -448,6 +502,7 @@ class Ledger {
         c.discoveredTanks=discoveredTanks;c.discoveredCards=discoveredCards;c.discoveredPerks=discoveredPerks
         repeatRanks.copyInto(c.repeatRanks);repeatGates.copyInto(c.repeatGates)
         c.cosmeticOwned=cosmeticOwned;c.garageMigrated=garageMigrated;c.lastDailyDay=lastDailyDay;c.dailyIndex=dailyIndex
+        if(!includeHistory)return c
         c.totals.also { t ->
             val o = totals
             t.runs = o.runs; t.seconds = o.seconds; t.kills = o.kills; t.damage = o.damage; t.shots = o.shots
@@ -464,7 +519,7 @@ class Ledger {
     }
 
     fun write(): ByteArray {
-        val buf = ByteBuffer.allocate(V7_EXTRA + 352 + (GeneralTrack.entries.size-GeneralProgress.LEGACY_TRACKS)*8 + Bestiary.size * 16 + runs.size * RUN_BYTES + expansions.sumOf{1+it.length}).order(ByteOrder.LITTLE_ENDIAN)
+        val buf = ByteBuffer.allocate(CampaignBook.BYTES + V7_EXTRA + 352 + (GeneralTrack.entries.size-GeneralProgress.LEGACY_TRACKS)*8 + Bestiary.size * 16 + runs.size * RUN_BYTES + expansions.sumOf{1+it.length}).order(ByteOrder.LITTLE_ENDIAN)
         buf.put('T'.code.toByte())
         buf.put('L'.code.toByte())
         buf.put(FORMAT.toByte())
@@ -523,6 +578,7 @@ class Ledger {
         framePrestige.forEach { buf.put(it.toByte()) }
         veteran.forEach { buf.put(it.toByte()) }
         veteranGates.forEach { buf.put(it.toByte()) }
+        campaign.write(buf)
         val out = ByteArray(buf.position())
         buf.flip()
         buf.get(out)
@@ -530,12 +586,12 @@ class Ledger {
     }
 
     companion object {
-        const val FORMAT = 7
+        const val FORMAT = 8
         private const val STORED_FRAMES=64
         val V7_EXTRA get() = 10 + GeneralTrack.entries.size * 8 + STORED_FRAMES * (1 + 2 * TankMastery.effects.size)
         const val V5_TAIL = 20 + 4*8
         val V6_TAIL get()=20+GeneralTrack.entries.size*8
-        private fun tail(format:Int)=when{format>=7->V6_TAIL+V7_EXTRA;format>=6->V6_TAIL;format>=5->V5_TAIL;else->0}
+        private fun tail(format:Int)=when{format>=8->V6_TAIL+V7_EXTRA+CampaignBook.BYTES;format>=7->V6_TAIL+V7_EXTRA;format>=6->V6_TAIL;format>=5->V5_TAIL;else->0}
         const val MAX_RUNS = 200
         const val MAX_FILE_BYTES = 2 * 1024 * 1024
 
@@ -674,6 +730,7 @@ class Ledger {
                         require(l.tankCore || TankEvolution.entries.none(l::ownsTank))
                         require(OrganicResearch.bridges.all { !l.ownsBridge(it) || l.ownsTank(it.a) && l.ownsTank(it.b) })
                     }
+                    if(format>=8)l.campaign.read(buf)
                     require(buf.remaining()==0)
                 }
                 if (format < 7) l.importVeteran()

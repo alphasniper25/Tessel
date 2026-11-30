@@ -107,6 +107,7 @@ fun LobbyScreen(lobby:CoopLobby,state:LobbyState,saved:Checkpoint?,settings:Sett
 private fun UnifiedMultiplayerHub(lobby:CoopLobby,state:LobbyState,saved:Checkpoint?,settings:Settings,onBack:()->Unit,onChange:((Settings)->Settings)->Unit,serverProbe:((Boolean,String)->Unit)->Unit){
     val c=Theme.colors;val context=LocalContext.current
     var online by rememberSaveable{mutableStateOf(lobby.isRelay||state is LobbyState.Idle)}
+    var library by rememberSaveable{mutableStateOf(false)}
     val address=DefaultRelay.URL;val pin=DefaultRelay.PIN
     val focusManager=LocalFocusManager.current
     val keyboard=LocalSoftwareKeyboardController.current
@@ -149,16 +150,27 @@ private fun UnifiedMultiplayerHub(lobby:CoopLobby,state:LobbyState,saved:Checkpo
             delay(if(verified)30_000L else 6_000L)
         }
     }
+    if(library){
+        CrewLibrary(lobby.save,lobby.localPlayers,lobby.roomName,{lobby.roomName=it},online,if(online)verified&&network.canAttempt else localReady,
+            { cp-> library=false; if(online)lobby.hostOnline(address,false,pin,cp) else lobby.host(cp) },{library=false})
+        return
+    }
     if(state is LobbyState.Searching&&state.invite!=null&&localReady)LaunchedEffect(state.invite){lobby.ensureLooking()}
     Column(Modifier.fillMaxSize().background(c.ground).windowInsetsPadding(WindowInsets.displayCutout).padding(8.dp).testTag("unified-multiplayer-hub"),
         verticalArrangement=Arrangement.spacedBy(6.dp)){
         Row(Modifier.fillMaxWidth().height(46.dp).depotPanel().padding(horizontal=5.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
             DepotAction("‹ Home",onBack,Modifier.width(75.dp).height(38.dp))
             FitText(if(inPrep)"MATCH PREPARATION" else "PLAY TOGETHER",23f,c.ink,Modifier.weight(1f),true)
+            if (!inPrep) DepotAction("Runs & friends",{library=true},Modifier.width(100.dp).height(36.dp))
+            if (state is LobbyState.Hosting && state.code.isNotBlank()) DepotAction("Share code",lobby::shareRoom,Modifier.width(98.dp).height(36.dp))
             FitText(if(online)"ONLINE / TLS" else "LOCAL MULTIPLAYER",12f,if(online)c.ink2 else c.accent,Modifier.widthIn(max=140.dp),true)
         }
         if(inPrep){
             Column(Modifier.weight(1f).fillMaxWidth().depotPanel().verticalScroll(rememberScrollState()).padding(12.dp)){
+                if(state is LobbyState.Hosting && state.resume==null){
+                    var label by remember{mutableStateOf(lobby.roomName)}
+                    CrewField("Run name on this phone",label){ label=it; lobby.roomName=it }
+                }
                 Stage(lobby,state,saved,settings)
             }
             return@Column

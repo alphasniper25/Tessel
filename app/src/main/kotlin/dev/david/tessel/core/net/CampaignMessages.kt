@@ -1,0 +1,32 @@
+package dev.david.tessel.core.net
+
+import dev.david.tessel.core.content.TankEvolution
+import dev.david.tessel.core.stats.StageReceipt
+import java.util.UUID
+
+/** Optional, versioned control frames over wire 36. Snapshots and inputs keep the old layout. */
+data class CampaignMessage(val kind:Int,val id:UUID,val attempt:Int=0,val seat:Int=0,val value:Int=0,
+    val stage:Int=0,val frame:Int=0,val kills:Int=0,val bosses:Int=0){
+    fun bytes():ByteArray{
+        val b=Wire.buffer(44);Wire.begin(b,TYPE)
+        b.put(1).put(kind.toByte()).putLong(id.mostSignificantBits).putLong(id.leastSignificantBits)
+        b.putInt(attempt).put(seat.toByte()).putInt(value).put(stage.toByte()).put(frame.toByte()).putShort(kills.toShort()).put(bosses.toByte())
+        return Wire.finish(b)
+    }
+    fun receipt()=StageReceipt(id,stage,TankEvolution.entries[frame],value,kills,bosses)
+    companion object{
+        const val TYPE=16
+        const val CAPABILITY=1;const val BEGIN=2;const val RECEIPT=3;const val DECIDE=4;const val ANSWER=5
+        const val RESUME=6;const val END=7
+        val ZERO=UUID(0,0)
+        fun read(bytes:ByteArray):CampaignMessage?{
+            if(bytes.size!=36||Wire.typeOf(bytes)!=TYPE)return null
+            val b=Wire.open(bytes);if(b.get().toInt()!=1)return null
+            val kind=b.get().toInt();val id=UUID(b.long,b.long)
+            val m=CampaignMessage(kind,id,b.int,b.get().toInt(),b.int,b.get().toInt(),b.get().toInt(),b.short.toInt(),b.get().toInt())
+            if(kind !in CAPABILITY..END||m.seat !in 0..7||m.attempt<0||m.stage !in 0..50||m.frame !in TankEvolution.entries.indices||m.kills !in 0..10000||m.bosses !in 0..32)return null
+            if(kind!=CAPABILITY&&id==ZERO)return null
+            return m
+        }
+    }
+}

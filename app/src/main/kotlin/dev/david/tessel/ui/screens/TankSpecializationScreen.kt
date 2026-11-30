@@ -43,13 +43,13 @@ import java.util.Locale
 @Composable
 internal fun TankSpecializationScreen(ledger:Ledger,onUnlock:(TankEvolution)->Boolean,
     onBuy:(TankEvolution,String)->Boolean,onBack:()->Unit,onCore:()->Boolean={false},
-    onBridge:(String)->Boolean={false},onPrestige:((TankEvolution,Int)->Boolean)?=null) {
-    AdaptiveMenu { TankNetworkContent(ledger,onUnlock,onBuy,onBack,onCore,onBridge,onPrestige) }
+    onBridge:(String)->Boolean={false},onPrestige:((TankEvolution,Int)->Boolean)?=null,bulk:((TankEvolution)->Int)?=null) {
+    AdaptiveMenu { TankNetworkContent(ledger,onUnlock,onBuy,onBack,onCore,onBridge,onPrestige,bulk) }
 }
 
 @Composable
 private fun TankNetworkContent(ledger:Ledger,onUnlock:(TankEvolution)->Boolean,onBuy:(TankEvolution,String)->Boolean,
-    onBack:()->Unit,onCore:()->Boolean,onBridge:(String)->Boolean,onPrestige:((TankEvolution,Int)->Boolean)?) {
+    onBack:()->Unit,onCore:()->Boolean,onBridge:(String)->Boolean,onPrestige:((TankEvolution,Int)->Boolean)?,bulk:((TankEvolution)->Int)?) {
     val c=Theme.colors
     val gem=depotTint(DepotCurrency.GEMS)
     val map=remember(ledger.expansions,ledger.tankCore,ledger.discoveredTanks){TankSpecializationMap.network(ledger)}
@@ -65,6 +65,15 @@ private fun TankNetworkContent(ledger:Ledger,onUnlock:(TankEvolution)->Boolean,o
     var vp by remember{mutableStateOf(IntSize.Zero)}
     var legacy by rememberSaveable{mutableStateOf<String?>(null)}
     var prestige by rememberSaveable{mutableStateOf(false)}
+    var previousMap by remember { mutableStateOf(map) }
+    SideEffect {
+        if(previousMap!==map){
+            val key=TankEvolution.entries.getOrNull(focus)?.let{TankSpecializationMap.root(it).key}
+            val old=previousMap.byKey[key];val next=map.byKey[key]
+            if(old!=null&&next!=null){cx+=next.x-old.x;cy+=next.y-old.y}
+            previousMap=map
+        }
+    }
     val node=map.byKey[selected]
     val frame=TankEvolution.entries.getOrNull(focus)
     val roots=remember(map){map.points.filter{it.root&&it.id!=OrganicResearch.CORE}}
@@ -136,6 +145,7 @@ private fun TankNetworkContent(ledger:Ledger,onUnlock:(TankEvolution)->Boolean,o
             SmallButton("Tank ›",{navigate(1)},Modifier.width(61.dp),enabled=roots.isNotEmpty())
             SmallButton("Next",{latest()},Modifier.width(52.dp))
             Spacer(Modifier.weight(1f))
+            if(frame!=null&&bulk!=null)BulkButton({bulk(frame)},ledger.infiniteGold&&ledger.infiniteGems)
             if(frame!=null&&ledger.ownsTank(frame)&&onPrestige!=null)SmallButton("Prestige",{prestige=true},Modifier.width(70.dp))
         }
         Row(Modifier.weight(1f),horizontalArrangement=Arrangement.spacedBy(5.dp)){
@@ -177,7 +187,7 @@ private fun TankNetworkContent(ledger:Ledger,onUnlock:(TankEvolution)->Boolean,o
                     if(len<=radius(a)+radius(b))return@visibleEdges
                     val shared=a.id in bridgeById||b.id in bridgeById
                     val tint=if(shared)gem else if(b.root)c.accent else colors.getOrElse(b.lane){c.ink2}
-                    drawLine(tint.copy(alpha=if(e.adjacency).22f else .74f),u+d*(radius(a)/len),v-d*(radius(b)/len),(if(e.adjacency).65f else 1.35f).dp.toPx())
+                    drawLine(tint.copy(alpha=if(e.backbone)1f else if(e.adjacency).22f else .74f),u+d*(radius(a)/len),v-d*(radius(b)/len),(if(e.backbone)2.4f else if(e.adjacency).65f else 1.35f).dp.toPx())
                 }
                 var labels=0
                 map.visiblePoints(showLocal,l,t,right,bottom){p->
@@ -220,7 +230,8 @@ private fun TankNetworkContent(ledger:Ledger,onUnlock:(TankEvolution)->Boolean,o
                         mastery!=null->"${mastery.label} · exact tank only. Rank ${mastery.number} of ${TankMastery.MAX_RANK}. Veteran floor ${ledger.veteranRank(node.frame,mastery.effect)}."
                         else->Techniques.of(node.frame).description(Techniques.rankOf(node.frame,node.id))
                     }
-                    FitText(text,13f,c.ink2,Modifier.weight(1f),maxLines=8)
+                    if(node.root&&!isCore(node))TankRootDetails(ledger,node.frame,Modifier.weight(1f))
+                    else FitText(text,13f,c.ink2,Modifier.weight(1f),maxLines=8)
                     DepotAction(if(have)"Owned" else if(isCore(node))"Unlock core · $cost" else if(node.root)"Unlock tank · $cost" else "Unlock · $cost",{
                         when{isCore(node)->onCore();b!=null->onBridge(b.id);node.root->onUnlock(node.frame);else->onBuy(node.frame,node.id)}
                     },Modifier.fillMaxWidth().height(36.dp),enabled=available(node),primary=available(node),currency=if(have)null else DepotCurrency.GEMS)

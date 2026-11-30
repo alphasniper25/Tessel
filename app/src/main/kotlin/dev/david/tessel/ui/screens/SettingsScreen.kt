@@ -61,6 +61,7 @@ fun SettingsScreen(
     onUnlockDev: () -> Unit = {},
     onEditBreak: () -> Unit = {},
     fromProfile:Boolean=false,
+    onAdPrivacy:()->Unit={},
 ) {
     val c = Theme.colors
     Column(
@@ -125,6 +126,10 @@ fun SettingsScreen(
                 }
 
                 Group("Sound") {
+                    if(dev.david.tessel.BuildConfig.DEBUG){
+                        ToggleRow("Rewarded test continues",settings.rewardedContinues,{v->onChange{it.copy(rewardedContinues=v)}},detail="Optional after campaign defeat. Uses a Google test ad.")
+                        if(settings.rewardedContinues)SecondaryButton("Ad privacy choices",onAdPrivacy)
+                    }
                     ToggleRow("Sound effects", settings.sound, { v -> onChange { it.copy(sound = v) } }, detail = "Original layered combat and reward sounds.")
                     Divider()
                     ToggleRow("Menu sounds", settings.menuSounds, { v -> onChange { it.copy(menuSounds = v) } }, enabled = settings.sound)

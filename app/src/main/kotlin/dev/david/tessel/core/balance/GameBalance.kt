@@ -2,7 +2,7 @@
 package dev.david.tessel.core.balance
 
 object GameBalance {
-    const val CHECKSUM = "1510802efa74cb7f0a9c574ba94220e31f2cf5fe849a77a665a3d7cb2f3bf45c"
+    const val CHECKSUM = "bccdb364eda2c862245087646eefe3e1aed34900a5a03bde160848c049836216"
     class DifficultyTuning(
         val spawn: Float,
         val speed: Float,
@@ -918,7 +918,7 @@ object GameBalance {
         const val coreGems: Int = 2
         const val rootGems: Int = 3
         const val generalCycleLayers: Int = 2
-        const val generalRequiredLayers: Int = 1
+        const val generalRequiredLayers: Int = 2
         const val tankRequiredRanks: Int = 2
         const val abilityMilestone: Int = 1
         const val prestigeCap: Int = 3
@@ -941,5 +941,56 @@ object GameBalance {
         const val legacyPurchaseDepth: Int = 2
         const val firstPrestigeCounts: Int = 2
         const val nextPrestigeCounts: Int = 1
+    }
+    object Playtest {
+        object Xp {
+            const val level1: Int = 0
+            const val level2: Int = 6
+            const val level3: Int = 14
+            const val level4: Int = 24
+            const val level5: Int = 38
+            const val level6: Int = 54
+            const val level7: Int = 74
+            const val level8: Int = 98
+            const val level9: Int = 124
+            const val level10: Int = 154
+            const val ticksPerPoint: Int = 180
+            const val minActiveTicks: Int = 120
+            const val tierBonusPercent: Int = 25
+            const val maxPerStage: Int = 48
+        }
+        object Rewards {
+            const val dailyStageTarget: Int = 3
+            const val dailyKillTarget: Int = 30
+            const val dailyBossTarget: Int = 1
+            const val stageGold: Int = 45
+            const val killGold: Int = 40
+            const val bossGold: Int = 20
+            const val dailyGems: Int = 1
+            const val milestoneStages: Int = 20
+            const val milestoneKills: Int = 250
+            const val milestoneBosses: Int = 5
+            const val milestoneGold: Int = 120
+            const val milestoneGems: Int = 2
+        }
+        object Cosmetics {
+            const val windowHours: Int = 4
+            const val featuredSlots: Int = 6
+            const val catalogSeed: Int = 5709
+            const val baseGold: Int = 120
+            const val variantGold: Int = 45
+            const val gemPrice: Int = 3
+            const val maxDecorations: Int = 36
+        }
+        object Continues {
+            const val perSeat: Int = 1
+            const val hpPercent: Int = 50
+            const val graceTicks: Int = 120
+            const val decisionSeconds: Int = 100
+        }
+        object Rooms {
+            const val slots: Int = 5
+            const val maxFriends: Int = 40
+        }
     }
 }

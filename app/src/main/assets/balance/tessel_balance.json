@@ -2702,7 +2702,7 @@
     "coreGems": 2,
     "rootGems": 3,
     "generalCycleLayers": 2,
-    "generalRequiredLayers": 1,
+    "generalRequiredLayers": 2,
     "tankRequiredRanks": 2,
     "abilityMilestone": 1,
     "prestigeCap": 3,
@@ -2748,5 +2748,56 @@
     "generalGemPercent": 33,
     "firstMasteryGateGems": 2,
     "legacyPurchaseDepth": 2
+  },
+  "playtest": {
+    "xp": {
+      "level1": 0,
+      "level2": 6,
+      "level3": 14,
+      "level4": 24,
+      "level5": 38,
+      "level6": 54,
+      "level7": 74,
+      "level8": 98,
+      "level9": 124,
+      "level10": 154,
+      "ticksPerPoint": 180,
+      "minActiveTicks": 120,
+      "tierBonusPercent": 25,
+      "maxPerStage": 48
+    },
+    "rewards": {
+      "dailyStageTarget": 3,
+      "dailyKillTarget": 30,
+      "dailyBossTarget": 1,
+      "stageGold": 45,
+      "killGold": 40,
+      "bossGold": 20,
+      "dailyGems": 1,
+      "milestoneStages": 20,
+      "milestoneKills": 250,
+      "milestoneBosses": 5,
+      "milestoneGold": 120,
+      "milestoneGems": 2
+    },
+    "cosmetics": {
+      "windowHours": 4,
+      "featuredSlots": 6,
+      "catalogSeed": 5709,
+      "baseGold": 120,
+      "variantGold": 45,
+      "gemPrice": 3,
+      "maxDecorations": 36
+    },
+    "continues": {
+      "perSeat": 1,
+      "hpPercent": 50,
+      "graceTicks": 120,
+      "decisionSeconds": 100
+    },
+    "rooms": {
+      "slots": 5,
+      "maxFriends": 40
+    }
   }
 }

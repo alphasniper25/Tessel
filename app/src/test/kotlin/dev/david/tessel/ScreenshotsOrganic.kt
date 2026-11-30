@@ -58,6 +58,7 @@ class ScreenshotsOrganic {
         }
         click("Fit all");shot("03-full-band")
         compose.runOnIdle{
+            repeat(60){for(n in SkillGraph.nodes)l.buyResearch(n.id)}
             for(t in GeneralTrack.entries){check(l.buyLayer(t));repeat(8){check(l.buyRepeat(t))}}
             state=l.copy()
         }

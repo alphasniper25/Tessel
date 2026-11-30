@@ -12,10 +12,12 @@ class OrganicTransactionsTest {
     private fun funds()=Ledger().apply{grantTestCurrency(1_000_000,100000)}
     private fun Ledger.generalReady(layers:Int){
         record(RunEntry(1L,Difficulty.HARD,50,1000,50,50,500,10,1,-1,false,500,40,0,0,0,8,true))
-        for(s in SkillSector.entries)for(i in listOf(0,1,3,6,8)){
-            val id=s.ordinal*9+i;if(!SkillGraph.owns(researchSkills,id))check(buyResearch(id))
-        }
+        repeat(SkillGraph.nodes.size){ for(node in SkillGraph.nodes) if(!SkillGraph.owns(researchSkills,node.id))buyResearch(node.id) }
         for(t in GeneralTrack.entries)repeat(layers){check(buyLayer(t));repeat(GeneralProgress.PER_LAYER){check(buyRepeat(t))}}
+    }
+    private fun Ledger.reachTen(f:TankEvolution){
+        val id=java.util.UUID.randomUUID();check(campaign.begin(id))
+        repeat(4){check(campaign.award(StageReceipt(id,it+1,f,40,0,0),0))}
     }
     @Test fun everyStarterOrderAndProtectedSecrets(){
         fun perm(xs:List<TankEvolution>):List<List<TankEvolution>> = if(xs.isEmpty())listOf(emptyList()) else xs.flatMap{x->perm(xs-x).map{listOf(x)+it}}
@@ -51,20 +53,21 @@ class OrganicTransactionsTest {
             for(n in 1..B.Organic.abilityMilestone)check(l.buyTankResearch(f,Techniques.rankId(f,n)))
             for(e in TankMastery.effects){check(l.buyTankResearch(f,TankMastery.id(f,e,1,true)));for(n in 1..B.Organic.tankRequiredRanks)check(l.buyTankResearch(f,TankMastery.id(f,e,n)))}
         }
-        l.generalReady(1)
+        l.generalReady(B.Organic.generalCycleLayers)
+        for(f in listOf(b.a,b.b)) l.reachTen(f)
         val w=l.gold to l.gems;val permanent=l.researchSkills
         check(l.prestige(b.a,0));assertFalse(l.prestige(b.a,0));assertTrue(l.prestigeEligible(b.b))
         assertEquals(0,l.masteryRank(b.a,ExpansionEffect.POWER));assertEquals(B.Organic.abilityMilestone,Techniques.rank(b.a,l.expansions))
         check(l.prestige(null,0));assertFalse(l.prestige(null,0));assertEquals(w,l.gold to l.gems)
         assertEquals(permanent,l.researchSkills);assertTrue(l.ownsBridge(b));assertTrue(GeneralTrack.entries.all{l.rank(it)==0&&l.gates(it)==0})
         val restored=Ledger.read(l.write())!!;assertArrayEquals(l.write(),restored.write())
-        for(n in 1 until B.Organic.prestigeCap){l.generalReady(1);check(l.prestige(null,n))}
-        l.generalReady(1);assertFalse(l.prestige(null,B.Organic.prestigeCap))
+        for(n in 1 until B.Organic.prestigeCap){l.generalReady(B.Organic.generalCycleLayers);check(l.prestige(null,n))}
+        l.generalReady(B.Organic.generalCycleLayers);assertFalse(l.prestige(null,B.Organic.prestigeCap))
         assertTrue(OrganicResearch.prestigeCounts(l.generalPrestige)<=B.Organic.prestigeCountCap)
     }
     @Test fun oldLargeCountersSurviveUntilConfirmedAndRetainExcess(){
-        val l=funds();l.generalReady(1)
-        val old=l.write().let{it.copyOf(it.size-Ledger.V7_EXTRA)};old[2]=6
+        val l=funds();l.generalReady(B.Organic.generalCycleLayers)
+        val old=l.write().let{it.copyOf(it.size-(Ledger.V7_EXTRA+dev.david.tessel.core.stats.CampaignBook.BYTES))};old[2]=6
         val b=ByteBuffer.wrap(old).order(ByteOrder.LITTLE_ENDIAN)
         for(t in GeneralTrack.entries){val i=old.size-8*GeneralTrack.entries.size+t.ordinal*8;b.putInt(i,800);b.putInt(i+4,100)}
         val imported=Ledger.read(old)!!;assertEquals(800,imported.rank(GeneralTrack.DAMAGE));assertEquals(0,imported.generalPrestige)
@@ -85,10 +88,11 @@ class OrganicTransactionsTest {
         // A legal Build 55 account could unlock a regular type directly.
         val data=l.expansions.filterNot{it==OrganicResearch.root(TankEvolution.OVERSEER)||it==OrganicResearch.root(TankEvolution.SNIPER)}.toSet()
         Ledger::class.java.getDeclaredField("expansions").apply{isAccessible=true}.set(l,data)
-        val bytes=l.write().let{it.copyOf(it.size-Ledger.V7_EXTRA)};bytes[2]=6
+        val bytes=l.write().let{it.copyOf(it.size-(Ledger.V7_EXTRA+dev.david.tessel.core.stats.CampaignBook.BYTES))};bytes[2]=6
         val old=Ledger.read(bytes)!!;assertTrue(old.ownsTank(f));assertFalse(old.ownsTank(TankEvolution.OVERSEER))
         val map=TankSpecializationMap.network(old);val orphan=TankSpecializationMap.root(f)
         assertTrue(map.overviewEdges.any{it.b==orphan.key})
+        assertEquals(0,old.campaign.experience(f));assertFalse(old.prestige(f,0));old.reachTen(f)
         assertTrue(old.prestige(f,0))
         val loaded=Ledger.read(old.write())!!
         for(e in TankMastery.effects){
@@ -100,10 +104,10 @@ class OrganicTransactionsTest {
         assertFalse(loaded.prestige(f,1))
     }
     @Test fun gatesAloneAndAnUnfinishedSeventhTrackCannotQualify(){
-        val l=funds();l.generalReady(1)
+        val l=funds();l.generalReady(B.Organic.generalCycleLayers)
         val encoded=l.write()
-        val offset=encoded.size-Ledger.V7_EXTRA-8
-        ByteBuffer.wrap(encoded).order(ByteOrder.LITTLE_ENDIAN).putInt(offset,7)
+        val offset=encoded.size-(Ledger.V7_EXTRA+dev.david.tessel.core.stats.CampaignBook.BYTES)-8
+        ByteBuffer.wrap(encoded).order(ByteOrder.LITTLE_ENDIAN).putInt(offset,15)
         val missed=Ledger.read(encoded)!!
         assertFalse(missed.prestigeEligible(null));assertFalse(missed.prestige(null,0))
         assertTrue(missed.buyRepeat(GeneralTrack.TRADE));assertTrue(missed.prestigeEligible(null))

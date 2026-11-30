@@ -406,6 +406,7 @@ class World(seed: Long = 1L) {
 
         when {
             !duel.on && nobodyStanding() -> {
+                phaseAtWipe=phase
                 phase = Phase.OVER
                 events.add(Events.RUN_OVER, 0)
             }
@@ -421,6 +422,16 @@ class World(seed: Long = 1L) {
     }
 
     /** Leaves the shop and starts the next, harder stage. */
+    private var phaseAtWipe=Phase.FIGHT
+    fun reviveSeat(seat:Int):Boolean{
+        if(duel.on||practice||victory||seat !in 0 until playerCount||!players.present[seat]||players.hp[seat]>0)return false
+        players.hp[seat]=maxOf(1,players.maxHp[seat]*dev.david.tessel.core.balance.GameBalance.Playtest.Continues.hpPercent/100)
+        players.invuln[seat]=dev.david.tessel.core.balance.GameBalance.Playtest.Continues.graceTicks
+        players.revive[seat]=0;players.killedBy[seat]=Cause.NONE
+        phase=phaseAtWipe
+        return true
+    }
+
     fun nextStage() {
         if (phase != Phase.SHOP) return
         stage++

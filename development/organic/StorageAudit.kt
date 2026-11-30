@@ -30,7 +30,7 @@ fun main(){
     val m=network!!
     var scanned=0;var edgeCount=0
     val center=TankSpecializationMap.root(TankEvolution.TWIN)
-    val x=center.x*64f;val y=center.y*64f
+    val pos=m.byKey.getValue(center.key);val x=pos.x;val y=pos.y
     val scan=measureNanoTime{repeat(1000){
         m.visiblePoints(true,x-1500,y-900,x+1500,y+900){scanned++}
         m.visibleEdges(true,x-1500,y-900,x+1500,y+900){edgeCount++}

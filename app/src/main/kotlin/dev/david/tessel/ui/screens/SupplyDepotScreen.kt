@@ -277,13 +277,13 @@ fun DailySupplyScreen(ledger:Ledger,day:Long,onClaim:()->Unit,onBack:()->Unit){
     AdaptiveMenu{DailySupplyContent(ledger,day,onClaim,onBack)}
 }
 @Composable
-private fun DailySupplyContent(ledger:Ledger,day:Long,onClaim:()->Unit,onBack:()->Unit){
-    val c=Theme.colors;val canClaim=BuildConfig.DEBUG&&ledger.canClaimDaily(day)
+internal fun DailySupplyContent(ledger:Ledger,day:Long,onClaim:()->Unit,onBack:()->Unit,withHeader:Boolean=true){
+    val c=Theme.colors;val canClaim=ledger.canClaimDaily(day)
     val next=DepotCatalog.daily[ledger.dailyIndex]
     val claimedToday=ledger.lastDailyDay==day
     val shownDay=if(claimedToday)(ledger.dailyIndex+6)%7 else ledger.dailyIndex
     Column(Modifier.fillMaxSize().background(c.ground).windowInsetsPadding(WindowInsets.displayCutout).padding(horizontal=14.dp,vertical=10.dp).testTag("daily-supply"),verticalArrangement=Arrangement.spacedBy(7.dp)){
-        Row(Modifier.fillMaxWidth().height(44.dp).depotPanel().padding(horizontal=6.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
+        if(withHeader)Row(Modifier.fillMaxWidth().height(44.dp).depotPanel().padding(horizontal=6.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
             DepotAction("‹ Home",onBack,Modifier.width(76.dp).height(36.dp))
             FitText("DAILY SUPPLY DROP",23f,c.ink,Modifier.weight(1f),true)
             DepotWallet(DepotCurrency.GOLD,ledger.gold,Modifier.width(90.dp))

@@ -88,10 +88,14 @@ fun TesselApp(
     val settings by store.settings.collectAsState()
     val ledger by ledgerStore.state.collectAsState()
     val savedRuns by soloSaves.saves.collectAsState()
+    val ads=remember(game){(game.context as? android.app.Activity)?.let{dev.david.tessel.platform.ads.continueAds(it)} ?: dev.david.tessel.platform.ads.DisabledContinueAds()}
     val mode by game.mode.collectAsState()
     val battleFrame by game.battleFrame.collectAsState()
     val specialMode by game.specialMode.collectAsState()
     val technique by game.technique.collectAsState()
+    val adState by ads.state.collectAsState()
+    val decision by game.decision.collectAsState()
+    androidx.compose.runtime.DisposableEffect(ads,settings.rewardedContinues){ads.enable(settings.rewardedContinues);onDispose{ads.close()}}
     val role by game.role.collectAsState()
     val shop by game.shop.collectAsState()
     val sandbox by game.sandbox.collectAsState()
@@ -112,8 +116,10 @@ fun TesselApp(
     var lobbyOpen by rememberSaveable { mutableStateOf(false) }
     var statsOpen by rememberSaveable { mutableStateOf(false) }
     var cardsOpen by rememberSaveable { mutableStateOf(false) }
+    var shopItem by rememberSaveable{mutableStateOf<Int?>(null)}
     var garageOpen by rememberSaveable { mutableStateOf(false) }
     var depotOpen by rememberSaveable { mutableStateOf(false) }
+    var rewardTab by rememberSaveable { mutableStateOf(0) }
     var dailyOpen by rememberSaveable { mutableStateOf(false) }
     var promptedDay by rememberSaveable { mutableStateOf(-1L) }
     var today by remember { mutableStateOf(System.currentTimeMillis()/86_400_000L) }
@@ -166,7 +172,7 @@ fun TesselApp(
 
     val dailyEligible=dev.david.tessel.BuildConfig.DEBUG&&settings.tutorialSeen&&onStart==null&&mode==Mode.HOME&&!settingsOpen&&!lobbyOpen&&!statsOpen&&!cardsOpen&&!garageOpen&&!treeOpen&&!playOpen&&!profileOpen&&!depotOpen&&!devOpen
     LaunchedEffect(dailyEligible,today,ledger.lastDailyDay){
-        if(dailyEligible&&ledger.canClaimDaily(today)&&promptedDay!=today){promptedDay=today;dailyOpen=true}
+        if(dailyEligible&&ledger.canClaimDaily(today)&&promptedDay!=today){promptedDay=today;rewardTab=0;dailyOpen=true}
     }
 
     val leaveCoop = {
@@ -247,7 +253,7 @@ fun TesselApp(
             )
         }
 
-        // Classic ShopPanel retained for reference; no legacy setting can reopen it.
+        // The upgrade network owns all temporary purchases.
         if(mode==Mode.SHOP&&!treeOpen&&!devOpen){
             (shop?:lastShop)?.let{
                 dev.david.tessel.ui.screens.UpgradeWorkspace(it,settings.vibration,game::buy,game::heal,game::reroll,game::nextStage,
@@ -256,8 +262,9 @@ fun TesselApp(
             }
         }
 
+        decision?.let{choice->dev.david.tessel.ui.screens.ContinuePanel(choice,adState,{ads.show{earned->if(earned)game.decideContinue(choice,true)}},{game.decideContinue(choice,false)},{ads.enable(settings.rewardedContinues)})}
         RunOverCard(
-            visible = mode == Mode.OVER,
+            visible = mode == Mode.OVER && decision==null,
             summary = summary ?: lastSummary,
             onAgain = { game.playAgain(settings.difficulty) },
             rematch = if (coop) rematch else null,
@@ -305,8 +312,9 @@ fun TesselApp(
                 onCards = { game.menuSound();cardsOpen = true },
                 onGarage = { game.menuSound();garageOpen = true },
                 onShop = { game.menuSound();depotOpen=true },
-                onDaily = { game.menuSound();dailyOpen=true;promptedDay=today },
-                dailyReady=dev.david.tessel.BuildConfig.DEBUG&&ledger.canClaimDaily(today),
+                onRewards={game.menuSound();rewardTab=1;dailyOpen=true;promptedDay=today},
+                onDaily = { game.menuSound();rewardTab=0;dailyOpen=true;promptedDay=today },
+                dailyReady=ledger.canClaimDaily(today),
                 onTree = { game.menuSound();treeOpen=true },
                 onSettings = { game.menuSound();settingsOpen = true },
                 onProfile = { game.menuSound();profileOpen=true },
@@ -391,17 +399,17 @@ fun TesselApp(
         }
 
         AnimatedVisibility(visible = garageOpen && mode == Mode.HOME, enter = fadeIn(Springs.ui()), exit = fadeOut(Springs.ui())) {
-            dev.david.tessel.ui.screens.GarageScreen(settings, ledger, store::update, onBack = { garageOpen = false },onShop={garageOpen=false;depotOpen=true;game.menuSound()})
+            dev.david.tessel.ui.screens.GarageScreen(settings, ledger, store::update, onBack = { garageOpen = false },onShop={shopItem=null;garageOpen=false;depotOpen=true;game.menuSound()},equipFinish={ledgerStore.equipFinish(it)},resetFinishes={ledgerStore.resetFinishes()},locate={shopItem=it;garageOpen=false;depotOpen=true})
         }
 
         if(depotOpen&&mode==Mode.HOME){
-            dev.david.tessel.ui.screens.SupplyDepotScreen(settings,ledger,onBack={depotOpen=false;game.menuSound()},onCosmetic={id->
-                val own=ledgerStore.state.value.ownsCosmetic(id)||ledgerStore.buyCosmetic(id)
-                if(own){val mask=ledgerStore.state.value.cosmeticOwned;store.update{old->old.copy(cosmeticOwned=mask,tankLook=old.tankLook.equip(id,mask))};game.menuSound()}
-            })
+            dev.david.tessel.ui.screens.WorkshopStore(settings,ledger,shopItem,{ledgerStore.tickShop(it)},{q->
+                if(ledgerStore.checkout(q,System.currentTimeMillis()))game.menuSound()
+            },{depotOpen=false;shopItem=null;game.menuSound()})
         }
         if(dailyOpen&&mode==Mode.HOME){
-            dev.david.tessel.ui.screens.DailySupplyScreen(ledger,today,onClaim={if(ledgerStore.claimDaily(today))game.menuSound()},onBack={dailyOpen=false;game.menuSound()})
+            dev.david.tessel.ui.screens.RewardsScreen(ledger,today,rewardTab,{if(ledgerStore.claimDaily(today))game.menuSound()},
+                {m,mile,expected->if(ledgerStore.claimTask(m,mile,today,expected))game.menuSound()},{dailyOpen=false;game.menuSound()})
         }
 
         // A new install offers the tutorial once. Drawn after the home screen, or that would cover it.
@@ -437,6 +445,7 @@ fun TesselApp(
             exit = slideOutHorizontally(Springs.ui()) { it } + fadeOut(Springs.ui()),
         ) {
             SettingsScreen(
+                onAdPrivacy=ads::privacy,
                 settings = settings,
                 updater = updater,
                 inRun = mode != Mode.HOME,
@@ -507,10 +516,11 @@ fun TesselApp(
                 if(tanksOpen)dev.david.tessel.ui.screens.TankSpecializationScreen(ledger,
                     onUnlock={frame->ledgerStore.unlockTank(frame)},onBuy={frame,id->ledgerStore.buyTankResearch(frame,id)},
                     onCore=ledgerStore::buyTankCore,onBridge=ledgerStore::buyBridge,
+                    bulk=if(dev.david.tessel.BuildConfig.DEBUG&&settings.devUnlocked)ledgerStore::completeCycle else null,
                     onPrestige=if(!lobbyOpen&&lobbyState==LobbyState.Idle)ledgerStore::prestige else null,
                     onBack={tanksOpen=false;game.menuSound()})
                 else dev.david.tessel.ui.screens.GeneralPassiveTreeScreen(ledger,{id->ledgerStore.buyResearch(id)},{track->ledgerStore.buyLayer(track)},{track->ledgerStore.buyRepeat(track)},{treeOpen=false;game.menuSound()},
-                    onTanks={tanksOpen=true;game.menuSound()},onPrestige=if(!lobbyOpen&&lobbyState==LobbyState.Idle)({n->ledgerStore.prestige(null,n)})else null)
+                    bulk=if(dev.david.tessel.BuildConfig.DEBUG&&settings.devUnlocked)({ledgerStore.completeCycle(null)})else null,onTanks={tanksOpen=true;game.menuSound()},onPrestige=if(!lobbyOpen&&lobbyState==LobbyState.Idle)({n->ledgerStore.prestige(null,n)})else null)
             }
             else dev.david.tessel.ui.screens.SkillTreeScreen(
                 clearedStage=if(account)ledger.researchStage else currentShop?.stage ?: ((run?.stage ?: 1)-1).coerceAtLeast(0),
@@ -551,6 +561,7 @@ fun TesselApp(
             }
             mode == Mode.PLAYING -> game.pause()
             mode == Mode.PAUSED -> game.resume()
+            mode == Mode.OVER && decision!=null -> decision?.let{game.decideContinue(it,false)}
             mode == Mode.OVER -> if (coop) leaveCoop() else game.leaveRun()
             // The shop only closes through Next Stage or Ready.
             else -> Unit

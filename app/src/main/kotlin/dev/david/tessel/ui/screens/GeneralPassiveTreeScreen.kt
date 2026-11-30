@@ -36,11 +36,11 @@ import dev.david.tessel.ui.theme.Theme
 import kotlin.math.*
 
 @Composable
-fun GeneralPassiveTreeScreen(ledger:Ledger,onGold:(Int)->Unit,onLayer:(GeneralTrack)->Unit,onRank:(GeneralTrack)->Unit,onBack:()->Unit,onTanks:()->Unit={},onPrestige:((Int)->Boolean)?=null){
-    AdaptiveMenu{GeneralPassiveContent(ledger,onGold,onLayer,onRank,onBack,onTanks,onPrestige)}
+fun GeneralPassiveTreeScreen(ledger:Ledger,onGold:(Int)->Unit,onLayer:(GeneralTrack)->Unit,onRank:(GeneralTrack)->Unit,onBack:()->Unit,onTanks:()->Unit={},onPrestige:((Int)->Boolean)?=null,bulk:(()->Int)?=null){
+    AdaptiveMenu{GeneralPassiveContent(ledger,onGold,onLayer,onRank,onBack,onTanks,onPrestige,bulk)}
 }
 @Composable
-private fun GeneralPassiveContent(ledger:Ledger,onGold:(Int)->Unit,onLayer:(GeneralTrack)->Unit,onRank:(GeneralTrack)->Unit,onBack:()->Unit,onTanks:()->Unit,onPrestige:((Int)->Boolean)?){
+private fun GeneralPassiveContent(ledger:Ledger,onGold:(Int)->Unit,onLayer:(GeneralTrack)->Unit,onRank:(GeneralTrack)->Unit,onBack:()->Unit,onTanks:()->Unit,onPrestige:((Int)->Boolean)?,bulk:(()->Int)?){
     val c=Theme.colors;val goldTint=depotTint(DepotCurrency.GOLD);val gemTint=depotTint(DepotCurrency.GEMS)
     var prestige by rememberSaveable{mutableStateOf(false)}
     if(prestige&&onPrestige!=null)PrestigeDialog(ledger,null,onPrestige){prestige=false}
@@ -106,6 +106,7 @@ private fun GeneralPassiveContent(ledger:Ledger,onGold:(Int)->Unit,onLayer:(Gene
             SmallButton("Next",{
                 map.points.firstOrNull(::buy)?.let{p->inspect(p);cx=p.x;cy=p.y;zoom=1.65f}
             },Modifier.width(46.dp))
+            if(bulk!=null)BulkButton(bulk,ledger.infiniteGold&&ledger.infiniteGems)
             if(onPrestige!=null)SmallButton("Prestige",{prestige=true},Modifier.width(67.dp))
             SmallButton("Tanks",onTanks,Modifier.width(72.dp),active=true)
         }

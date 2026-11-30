@@ -48,10 +48,7 @@ class LedgerStore(private val file: File) {
         publish();true
     }
 
-    fun claimDaily(day:Long):Boolean=synchronized(lock){
-        if(!dev.david.tessel.BuildConfig.DEBUG||!ledger.claimDaily(day))return@synchronized false
-        publish();true
-    }
+    fun claimDaily(day:Long)=confirmed{it.claimDaily(day)}
 
     fun buyResearch(id:Int):Boolean=synchronized(lock){
         if(!ledger.buyResearch(id))return@synchronized false
@@ -73,6 +70,38 @@ class LedgerStore(private val file: File) {
         val saved=disk.submit<Boolean>{try{writeAtomic(bytes);true}catch(_:IOException){false}}.get()
         if(saved){ledger=candidate;flow.value=candidate.copy()}
         saved
+    }
+    @Volatile var developerUnlocked = false
+    fun beginCampaign(id:java.util.UUID)=confirmed{!it.infiniteGold&&!it.infiniteGems&&it.campaign.begin(id)}
+    fun grantStage(receipt:dev.david.tessel.core.stats.StageReceipt,day:Long)=confirmed{!it.infiniteGold&&!it.infiniteGems&&it.campaign.award(receipt,day)}
+    fun freezeCampaign(id:java.util.UUID,stage:Int)=confirmed{it.campaign.freeze(id,stage)}
+    fun consumeContinue(id:java.util.UUID,seat:Int,unranked:Boolean=false)=confirmed{
+        if(!it.campaign.consume(id,seat))false else {if(unranked)it.campaign.markUnranked(id);true}
+    }
+    fun markUnranked(id:java.util.UUID)=confirmed{it.campaign.markUnranked(id)}
+    fun finishCampaign(id:java.util.UUID,entry:RunEntry):Boolean{
+        var best=false
+        return confirmed{if(!it.campaign.markEnded(id))false else{if(!it.campaign.unranked(id))best=it.record(entry);true}} && best
+    }
+    fun claimTask(m:dev.david.tessel.core.stats.TaskMetric,milestone:Boolean,day:Long,expected:Long)=confirmed{it.claimTask(m,milestone,day,expected)}
+    fun completeCycle(f:dev.david.tessel.core.content.TankEvolution?):Int{
+        var count=0
+        val saved=confirmed{
+            if(!dev.david.tessel.BuildConfig.DEBUG||!developerUnlocked)return@confirmed false
+            count=it.completeCycle(f);count>0
+        }
+        return if(saved)count else 0
+    }
+    fun tickShop(millis:Long)=confirmed{it.campaign.acceptWindow(dev.david.tessel.core.content.Workshop.window(millis),dev.david.tessel.core.content.Workshop.snapshot(it))}
+    fun checkout(q:dev.david.tessel.core.content.WorkshopQuote,millis:Long)=confirmed{it.checkout(q,dev.david.tessel.core.content.Workshop.window(millis))}
+    fun equipFinish(id:Int)=confirmed{l->
+        val f=dev.david.tessel.core.content.Workshop.item(id)?:return@confirmed false
+        l.campaign.equip(f.slot.ordinal,id-dev.david.tessel.core.content.Workshop.FIRST)
+    }
+    fun resetFinishes()=confirmed{l->
+        var changed=false
+        for(i in 0 until dev.david.tessel.core.stats.CampaignBook.EFFECT_SLOTS)changed=l.campaign.equip(i,-1)||changed
+        changed
     }
     fun buyTankCore()=confirmed{it.buyTankCore()}
     fun buyBridge(id:String)=confirmed{it.buyBridge(id)}
