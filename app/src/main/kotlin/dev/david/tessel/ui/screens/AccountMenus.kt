@@ -63,18 +63,21 @@ internal fun RewardsScreen(ledger:Ledger,day:Long,initial:Int,claimDaily:()->Uni
 internal fun TankRootDetails(ledger:Ledger,frame:TankEvolution,modifier:Modifier){
     val c=Theme.colors
     var details by rememberSaveable(frame){mutableStateOf(false)}
+    var statPage by rememberSaveable(frame){mutableIntStateOf(0)}
     val xp=ledger.campaign.experience(frame);val level=CampaignBook.level(xp)
     val profile=remember(ledger){ledger.expansionProfile}
     val base=remember(frame){ArsenalFrameStats.forFrame(frame)}
     val actual=remember(frame,profile,ledger.researchSkills){ArsenalFrameStats.forFrame(frame,profile,ledger.researchSkills)}
+    val groups=remember(base,actual){(base.primary+base.secondary).zip(actual.primary+actual.secondary)
+        .filterNot{it.first.label in listOf("Unlock","Evolves from")}.chunked(3)}
     Column(modifier,verticalArrangement=Arrangement.SpaceEvenly){
         Row(verticalAlignment=Alignment.CenterVertically){
             TankPreview(CharacterDef.BALANCED,TankLook(),Modifier.size(36.dp),frame)
             FitText("Tier ${frame.tier} · Prestige ${ledger.level(frame)}",13f,c.ink,Modifier.weight(1f))
         }
         if(details){
-            for((a,b) in base.primary.zip(actual.primary))FitText("${a.label}  ${a.value} → ${b.value}",12f,c.ink,Modifier.fillMaxWidth())
-            FitText("Balanced · no run upgrades",11f,c.ink2,Modifier.fillMaxWidth())
+            for((a,b) in groups[statPage%groups.size])FitText("${a.label}  ${a.value} → ${b.value}",12f,c.ink,Modifier.fillMaxWidth())
+            FitText("Balanced · Normal · no run upgrades",11f,c.ink2,Modifier.fillMaxWidth())
         }else{
             FitText("Level $level · $xp / ${CampaignBook.levels.last()} XP",14f,c.accent,Modifier.fillMaxWidth(),true)
             Box(Modifier.fillMaxWidth().height(4.dp).background(c.track)){Box(Modifier.fillMaxWidth((xp.toFloat()/CampaignBook.levels.last()).coerceIn(0f,1f)).fillMaxHeight().background(c.accent))}
@@ -82,7 +85,10 @@ internal fun TankRootDetails(ledger:Ledger,frame:TankEvolution,modifier:Modifier
             FitText("Ability ${profile.techniqueRank(frame)} · ${TankMastery.effects.sumOf{ledger.masteryRank(frame,it)}} mastery ranks",12f,c.ink,Modifier.fillMaxWidth())
             FitText("Shared links ${OrganicResearch.bridges.count{it.applies(frame)&&ledger.ownsBridge(it)}} · ${Techniques.of(frame).name}",12f,c.ink2,Modifier.fillMaxWidth())
         }
-        SmallButton(if(details)"Overview" else "Compare stats",{details=!details},Modifier.fillMaxWidth())
+        Row(horizontalArrangement=Arrangement.spacedBy(3.dp)){
+            SmallButton(if(details)"Overview" else "Compare stats",{details=!details},Modifier.weight(1f))
+            if(details&&groups.size>1)SmallButton("More ${statPage+1}/${groups.size}",{statPage=(statPage+1)%groups.size},Modifier.weight(1f))
+        }
     }
 }
 

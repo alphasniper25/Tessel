@@ -241,6 +241,6 @@ private fun TankNetworkContent(ledger:Ledger,onUnlock:(TankEvolution)->Boolean,o
         }
         FitText("Solid lines show progression · Faint links join neighboring research · Violet links share a purchase",11f,c.ink2,Modifier.fillMaxWidth())
     }
-    if(prestige&&frame!=null&&onPrestige!=null)PrestigeDialog(ledger,frame,{onPrestige(frame,it)},{prestige=false})
+    if(prestige&&frame!=null&&onPrestige!=null)PrestigeDialog(ledger,frame,{onPrestige(frame,it)}){prestige=false}
     if(legacy!=null&&frame!=null)LegacyResearchDialog(ledger,frame,onBuy){legacy=null}
 }

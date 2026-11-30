@@ -51,7 +51,7 @@ class ScreenshotsOrganic {
             for(t in GeneralTrack.entries.take(3)){check(l.buyLayer(t));repeat(4){check(l.buyRepeat(t))}}
             state=l.copy()
         }
-        click("Fit all");shot("02-partial")
+        click("Fit all");shot("02-partial");click("Prestige");click("Show missing");shot("21-missing-nodes");click("Clear marks")
         compose.runOnIdle{
             for(t in GeneralTrack.entries){if(l.gates(t)==0)check(l.buyLayer(t));repeat(8-l.rank(t)){check(l.buyRepeat(t))}}
             state=l.copy()

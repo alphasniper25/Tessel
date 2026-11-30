@@ -43,7 +43,8 @@ fun GeneralPassiveTreeScreen(ledger:Ledger,onGold:(Int)->Unit,onLayer:(GeneralTr
 private fun GeneralPassiveContent(ledger:Ledger,onGold:(Int)->Unit,onLayer:(GeneralTrack)->Unit,onRank:(GeneralTrack)->Unit,onBack:()->Unit,onTanks:()->Unit,onPrestige:((Int)->Boolean)?,bulk:(()->Int)?){
     val c=Theme.colors;val goldTint=depotTint(DepotCurrency.GOLD);val gemTint=depotTint(DepotCurrency.GEMS)
     var prestige by rememberSaveable{mutableStateOf(false)}
-    if(prestige&&onPrestige!=null)PrestigeDialog(ledger,null,onPrestige){prestige=false}
+    var showMissing by rememberSaveable{mutableStateOf(false)}
+    if(prestige&&onPrestige!=null)PrestigeDialog(ledger,null,onPrestige,missing={showMissing=true;prestige=false}){prestige=false}
     val mask=ledger.researchSkills
     val ranks=GeneralTrack.entries.map{ledger.rank(it)}
     val gates=GeneralTrack.entries.map{ledger.gates(it)}
@@ -106,6 +107,7 @@ private fun GeneralPassiveContent(ledger:Ledger,onGold:(Int)->Unit,onLayer:(Gene
             SmallButton("Next",{
                 map.points.firstOrNull(::buy)?.let{p->inspect(p);cx=p.x;cy=p.y;zoom=1.65f}
             },Modifier.width(46.dp))
+            if(showMissing)SmallButton("Clear marks",{showMissing=false},Modifier.width(72.dp))
             if(bulk!=null)BulkButton(bulk,ledger.infiniteGold&&ledger.infiniteGems)
             if(onPrestige!=null)SmallButton("Prestige",{prestige=true},Modifier.width(67.dp))
             SmallButton("Tanks",onTanks,Modifier.width(72.dp),active=true)
@@ -150,6 +152,7 @@ private fun GeneralPassiveContent(ledger:Ledger,onGold:(Int)->Unit,onLayer:(Gene
                     val at=pos(p);val r=((if(p.gate)32f else 25f)*sc).coerceIn(2.5.dp.toPx(),36.dp.toPx())
                     if(at.x+r*1.5f<0||at.x-r*1.5f>w||at.y+r*1.5f<0||at.y-r*1.5f>h)continue
                     val have=own(p);val available=buy(p);val tint=color(p);val show=reveal(p)
+                    if(showMissing&&!have&&(p.core!=null||p.layer<dev.david.tessel.core.balance.GameBalance.Organic.generalCycleLayers))drawCircle(c.coin,r*1.55f,at,style=Stroke(1.8.dp.toPx()))
                     if(available||p.id==selected)drawCircle(tint.copy(alpha=.21f),r*1.42f,at)
                     if(p.gate){
                         val diamond=Path().apply{moveTo(at.x,at.y-r);lineTo(at.x+r,at.y);lineTo(at.x,at.y+r);lineTo(at.x-r,at.y);close()}

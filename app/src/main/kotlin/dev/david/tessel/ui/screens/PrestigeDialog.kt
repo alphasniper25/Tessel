@@ -16,7 +16,7 @@ import dev.david.tessel.core.stats.Ledger
 import dev.david.tessel.ui.theme.Theme
 
 @Composable
-internal fun PrestigeDialog(ledger:Ledger,frame:TankEvolution?,commit:(Int)->Boolean,dismiss:()->Unit) {
+internal fun PrestigeDialog(ledger:Ledger,frame:TankEvolution?,commit:(Int)->Boolean,missing:(()->Unit)?=null,dismiss:()->Unit) {
     val c=Theme.colors
     val expected=rememberSaveable(frame){ledger.level(frame)}
     var confirm by rememberSaveable(frame){mutableStateOf(false)}
@@ -37,6 +37,7 @@ internal fun PrestigeDialog(ledger:Ledger,frame:TankEvolution?,commit:(Int)->Boo
             FitText(if(frame==null)"Resets cycle ranks and gates. Keeps core research and wallet." else "Resets this tank’s XP and active mastery. Keeps licenses, bridges and wallet.",13f,c.ink2,Modifier.fillMaxWidth(),maxLines=2)
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
                 SmallButton("Cancel",dismiss,Modifier.weight(1f))
+                if(missing!=null&&!eligible&&expected<limit)SmallButton("Show missing",missing,Modifier.weight(1f))
                 SmallButton(if(expected>=B.Organic.prestigeCap)"Final mastery" else if(confirm)"Confirm reset" else "Review reset",{
                     if(confirm){if(commit(expected))dismiss()}else confirm=true
                 },Modifier.weight(1.4f),enabled=eligible)
