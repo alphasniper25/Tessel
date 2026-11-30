@@ -10,11 +10,12 @@ internal data class TankSpecializationPoint(
     val key get()=key(frame,id)
     companion object{fun key(frame:TankEvolution,id:String)="${frame.ordinal}|$id"}
 }
-internal data class TankSpecializationEdge(val a:String,val b:String)
+internal data class TankSpecializationEdge(val a:String,val b:String,val adjacency:Boolean=false)
 internal class TankSpecializationMap(
     val points:List<TankSpecializationPoint>,val edges:List<TankSpecializationEdge>,
     val overview:Boolean=false
 ){
+    val index=OrganicResearchGraph.Index(points,{it.x},{it.y},300f)
     val byKey=points.associateBy{it.key}
     val minX=points.minOf{it.x}-ROOT_W*.5f-45f
     val maxX=points.maxOf{it.x}+ROOT_W*.5f+45f
@@ -36,17 +37,15 @@ internal class TankSpecializationMap(
         fun familyRoot(frame:TankEvolution)=PassiveExpansion.root(PassiveExpansion.familyId(frame))
         private val evolutionRoots:Map<TankEvolution,TankSpecializationPoint> by lazy{
             val result=linkedMapOf<TankEvolution,TankSpecializationPoint>()
-            var leaf=0
-            fun place(f:TankEvolution,depth:Int):Float{
-                val children=TankEvolution.entries.filter{it.parent==f.ordinal}
-                val x=if(children.isEmpty())leaf++*TYPE_SPACING
-                    else children.map{place(it,depth+1)}.let{(it.first()+it.last())*.5f}
-                result[f]=TankSpecializationPoint(f,rootId(f),x,depth*TIER_SPACING,root=true)
-                return x
+            fun place(f:TankEvolution,depth:Int,angle:Double,width:Double) {
+                val pos=OrganicResearchGraph.polar(1700.0+depth*2050.0,angle)
+                result[f]=TankSpecializationPoint(f,rootId(f),pos.x,pos.y,root=true)
+                TankEvolution.entries.filter{it !in OrganicResearch.starters && it.parent==f.ordinal}.forEachIndexed { slot,child ->
+                    place(child,depth+1,angle+width*OrganicResearchGraph.childOffset(slot),width*.47)
+                }
             }
-            place(TankEvolution.BASIC,0)
-            val center=(result.values.minOf{it.x}+result.values.maxOf{it.x})*.5f
-            result.mapValues{(_,p)->p.copy(x=p.x-center)}
+            OrganicResearch.starters.forEachIndexed{i,f->place(f,0,-Math.PI/2+i*2*Math.PI/5,2*Math.PI/5)}
+            result
         }
         fun root(frame:TankEvolution)=evolutionRoots.getValue(frame)
         fun detailRoot(frame:TankEvolution)=TankSpecializationPoint(frame,rootId(frame),0f,0f,root=true)
@@ -87,9 +86,9 @@ internal class TankSpecializationMap(
         }
         /** One full hierarchy, with every regular type placed at its actual
          * parent/child branch. Secret roots have a stable reserved location. */
-        fun overview():TankSpecializationMap{
-            val points=TankEvolution.entries.map(::root)
-            val edges=TankEvolution.entries.filter{it.parent>=0}.map{f->
+        fun overview(visible:(TankEvolution)->Boolean={true}):TankSpecializationMap{
+            val points=TankEvolution.entries.filter(visible).map(::root)
+            val edges=TankEvolution.entries.filter{visible(it)&&OrganicResearch.parent(it)?.let(visible)==true}.map{f->
                 TankSpecializationEdge(root(TankEvolution.fromId(f.parent)).key,root(f).key)
             }
             return TankSpecializationMap(points,edges,true)
@@ -101,16 +100,20 @@ internal class TankSpecializationMap(
             val root=detailRoot(frame)
             val points=arrayListOf(root)
             val edges=ArrayList<TankSpecializationEdge>()
+            val slots=mutableMapOf<Triple<Int,Int,Int>,String>()
             val starts=designedRoots(frame)
             val shown=visibleChildren(frame,root.id,owned)
             for((lane,start) in starts.withIndex()){
                 if(start !in shown)continue
-                val y=(lane-1.5f)*LANE_SPACING
+
                 var id:String?=start
                 var previous=root
                 var depth=1
                 while(id!=null){
-                    val p=TankSpecializationPoint(frame,id,FIRST_X+(depth-1)*STEP,y,depth=depth,lane=lane)
+                    val at=OrganicResearchGraph.point(id,lane,4,depth-1,785.0,340.0,-1.2)
+                    val cell=OrganicResearchGraph.cell(depth-1)
+                    val p=TankSpecializationPoint(frame,id,at.x,at.y,depth=depth,lane=lane)
+                    slots[Triple(lane,cell.row,cell.column)]=p.key
                     points+=p;edges+=TankSpecializationEdge(previous.key,p.key)
                     if(id !in owned)break
                     previous=p
@@ -118,6 +121,8 @@ internal class TankSpecializationMap(
                     depth++
                 }
             }
+            val used=edges.mapTo(hashSetOf()){setOf(it.a,it.b)}
+            OrganicResearchGraph.neighbors(4,slots){a,b->if(used.add(setOf(a,b)))edges+=TankSpecializationEdge(a,b,true)}
             return TankSpecializationMap(points,edges)
         }
         /** Compatibility access to old generated purchases and shared drone
