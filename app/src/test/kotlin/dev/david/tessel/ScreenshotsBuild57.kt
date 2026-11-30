@@ -108,6 +108,17 @@ open class ScreenshotsBuild57 {
         File(dir,"earned-seat-battle-$width.png").outputStream().use{bitmap.compress(Bitmap.CompressFormat.PNG,100,it)}
         bitmap.recycle()
     }
+    @Test fun namedRoomAndInvitation(){
+        val game=dev.david.tessel.platform.game.GameSurfaceView(compose.activity)
+        val lobby=dev.david.tessel.platform.net.CoopLobby(compose.activity,game)
+        lobby.roomName="Amber Kestrel"
+        var state by mutableStateOf(dev.david.tessel.platform.net.LobbyState.Hosting("ABC234",listOf("Flight lead")))
+        compose.setContent{TesselTheme{LobbyScreen(lobby,state,null,Settings(),{},serverProbe={it(false,"Offline fixture")})}}
+        compose.onNodeWithText("Share code").assertIsDisplayed()
+        capture("named-room-invite")
+        compose.runOnIdle{state=state.copy(resume=dev.david.tessel.platform.net.Resume(7,Difficulty.NORMAL,listOf("Flight lead"),listOf(true)))}
+        capture("resume-room")
+    }
     @Test fun tankLevels(){
         val ledger=Ledger();val tank=TankEvolution.TWIN
         ledger.grantTestCurrency(0,10000);ledger.buyTankCore();ledger.unlockTank(tank)

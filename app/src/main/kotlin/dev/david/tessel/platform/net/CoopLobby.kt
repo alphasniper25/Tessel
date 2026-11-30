@@ -81,6 +81,12 @@ sealed interface LobbyState {
     data class Ended(val message: String, val title: String = "Game over") : LobbyState
 }
 
+internal fun hostInvitation(state:LobbyState,playing:Boolean,transport:String):String? {
+    val host=state as? LobbyState.Hosting?:return null
+    if(playing||host.code.isBlank())return null
+    return "Join my TESSEL "+transport.lowercase()+" room with code "+host.code
+}
+
 /** A saved run being hosted again: who played in seats 1 and up last time, and which of those seats are filled now. */
 data class Resume(val stage: Int, val difficulty: Difficulty, val names: List<String>, val filled: List<Boolean>)
 
@@ -167,9 +173,7 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
             localPlayers.met(localPlayers.key(seatIds[i],encounter,i),seatNames[i])
     }
     fun shareRoom() {
-        val current=state.value as? LobbyState.Hosting ?:return
-        if(playing || current.code.isBlank())return
-        val text="Join my TESSEL " + transportName().lowercase() + " room with code " + current.code
+        val text=hostInvitation(state.value,playing,transportName())?:return
         val share=android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT,text)
         activity.startActivity(android.content.Intent.createChooser(share,"Share room code"))
     }

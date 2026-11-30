@@ -100,12 +100,13 @@ internal fun BulkButton(action:()->Int,enabled:Boolean){
 }
 
 @Composable
-internal fun ContinuePanel(choice:dev.david.tessel.platform.game.GameSurfaceView.DefeatChoice,state:dev.david.tessel.platform.ads.AdState,watch:()->Unit,end:()->Unit,retry:()->Unit){
+internal fun ContinuePanel(choice:dev.david.tessel.platform.game.GameSurfaceView.DefeatChoice,state:dev.david.tessel.platform.ads.AdState,watch:()->Unit,end:()->Unit,retry:()->Unit,leave:(()->Unit)?=null){
     val c=Theme.colors
     Box(Modifier.fillMaxSize().background(c.ground.copy(alpha=.88f)),contentAlignment=Alignment.Center){
         Column(Modifier.widthIn(max=360.dp).depotPanel().padding(16.dp).testTag("defeat-choice"),verticalArrangement=Arrangement.spacedBy(8.dp)){
             FitText(if(choice.waiting)"Waiting for the team" else "Campaign defeat",24f,c.ink,Modifier.fillMaxWidth(),true)
             FitText(if(choice.waiting)"Your decision is recorded." else if(choice.canWatch)"One personal continue · ${dev.david.tessel.core.balance.GameBalance.Playtest.Continues.hpPercent}% health" else "Personal continue already used",14f,c.ink2,Modifier.fillMaxWidth())
+            if(choice.waiting&&leave!=null)DepotAction("Leave match",leave,Modifier.fillMaxWidth().height(38.dp))
             if(!choice.waiting){
                 if(choice.canWatch)DepotAction(state.label,watch,Modifier.fillMaxWidth().height(40.dp),enabled=state==dev.david.tessel.platform.ads.AdState.READY)
                 if(choice.canWatch&&state==dev.david.tessel.platform.ads.AdState.UNAVAILABLE)SmallButton("Retry loading",retry,Modifier.fillMaxWidth())

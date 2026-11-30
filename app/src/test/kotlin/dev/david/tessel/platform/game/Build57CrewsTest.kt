@@ -54,6 +54,12 @@ class Build57CrewsTest {
         val broken=LedgerStore(File(parent,"ledger.bin"))
         assertFalse(broken.beginCampaign(UUID.randomUUID()));assertEquals(0,broken.state.value.gold)
     }
+    @Test fun sharingRequiresCurrentOpenHostRoom(){
+        val room=dev.david.tessel.platform.net.LobbyState.Hosting("ABC234", emptyList())
+        assertTrue(dev.david.tessel.platform.net.hostInvitation(room,false,"Local")!!.contains(room.code))
+        assertNull(dev.david.tessel.platform.net.hostInvitation(room,true,"Local"))
+        assertNull(dev.david.tessel.platform.net.hostInvitation(dev.david.tessel.platform.net.LobbyState.Idle,false,"Online"))
+    }
     @Test fun duplicateLabelsRemainSeparateAndPrivate(){
         val ctx=ApplicationProvider.getApplicationContext<Context>()
         val prefs=ctx.getSharedPreferences("crews-test",0);prefs.edit().clear().commit()

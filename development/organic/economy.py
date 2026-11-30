@@ -23,11 +23,13 @@ def ability(drone,ranks):
     b=cfg['abilities']['prices']['DRONE' if drone else 'STANDARD']
     return sum((b['first'] if n==1 else b['second'] if n==2 else b['third']+(n-3)//b['linearDivisor']+(n-3)**2//b['quadraticDivisor']) for n in range(1,ranks+1))
 threshold=o['tankRequiredRanks'];rank=o['abilityMilestone'];root=o['rootGems'];core=o['coreGems']
-rows=[('Ten-layer proposal',*general(10,False)),('General eligibility',*general(o['generalRequiredLayers'])),('Full general cycle',*general(o['generalCycleLayers'])),
-      ('First Twin prestige',0,core+root+mastery(1,threshold)+ability(False,rank)),
-      ('Repeat Twin after reset',0,mastery(1,threshold)),('Three Twin prestiges',0,core+root+3*mastery(1,threshold)+ability(False,rank)),
-      ('Twin + Machine + Overseer first prestige',0,core+4*root+2*(mastery(1,threshold)+ability(False,rank))+mastery(2,threshold)+ability(True,rank)),
-      ('Max out all Twin mastery and ability ranks first',0,core+root+mastery(1,64)+ability(False,96))]
+# Initial permanent-core cost is measured by EconomyAudit with its deterministic purchase order.
+cycle_gold,cycle_gems=general(o['generalCycleLayers'])
+rows=[('First general prestige including measured original core',12870+cycle_gold,cycle_gems),
+      ('General prestige after core completed',cycle_gold,cycle_gems),
+      ('Twin root from empty account before gameplay XP',0,core+root),
+      ('Repeat Twin prestige with level 10 XP',0,0),
+      ('Optional full Twin mastery and ability',0,core+root+mastery(1,64)+ability(False,96))]
 print('scenario,gold,gems,beginner_runs,intermediate_runs,experienced_runs')
 for label,g,c in rows:
     runs=[]

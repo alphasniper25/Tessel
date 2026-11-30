@@ -172,8 +172,11 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
      * or with null when the run is over and there is nothing left to keep.
      */
     var onCampaignRematch: (() -> Boolean)? = null
+    private val unrankedCheckpoint=UUID(0,57)
+    private fun trackedCheckpoint()=world.capture().also{it.campaignId=if(excludedCampaign)unrankedCheckpoint else campaignId}
     private fun checkpointId(cp:Checkpoint)=cp.campaignId?:UUID.nameUUIDFromBytes(cp.write())
     fun canResume(cp:Checkpoint):Boolean {
+        if(cp.campaignId==unrankedCheckpoint)return true
         val book=ledger?.state?.value?.campaign?:return true
         val id=checkpointId(cp)
         if(cp.campaignId==null&&!book.open(id)&&!book.completed(id))return true
@@ -182,6 +185,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     private fun trackRestored(cp:Checkpoint){
         val id=checkpointId(cp)
         beginTracked(id,cp.campaignId!=null||ledger?.state?.value?.campaign?.open(id)==true)
+        if(id==unrankedCheckpoint)excludedCampaign=true
     }
     var onCheckpoint: ((Checkpoint?) -> Boolean)? = null
 
@@ -1137,12 +1141,12 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     private fun keep() {
         when (playingAs) {
             Role.HOST -> {
-                val cp = world.capture().also{it.campaignId=campaignId}
+                val cp = trackedCheckpoint()
                 checkpoint = cp
                 onCheckpoint?.invoke(cp)
             }
             // Alone the run keeps itself in its slot, so it outlives the app being closed.
-            Role.SOLO -> if (soloSlot > 0) saves?.write(soloSlot, world.capture().also{it.campaignId=campaignId})
+            Role.SOLO -> if (soloSlot > 0) saves?.write(soloSlot, trackedCheckpoint())
             Role.CLIENT -> Unit
         }
     }
@@ -1224,7 +1228,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     private fun saveAndStop() {
         if (playingAs != Role.HOST) return
         if (world.phase == Phase.SHOP) keep()
-        val cp = checkpoint ?: world.capture().also{it.campaignId=campaignId}
+        val cp = checkpoint ?: trackedCheckpoint()
         if(onCheckpoint?.invoke(cp)==false){return}
         onSaved?.invoke(cp)
         dropCoop()

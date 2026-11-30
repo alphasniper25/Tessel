@@ -269,7 +269,7 @@ fun TesselApp(
             }
         }
 
-        decision?.let{choice->dev.david.tessel.ui.screens.ContinuePanel(choice,adState,{ads.show{earned->if(earned)game.decideContinue(choice,true)}},{game.decideContinue(choice,false)},{ads.enable(settings.rewardedContinues)})}
+        decision?.let{choice->dev.david.tessel.ui.screens.ContinuePanel(choice,adState,{ads.show{earned->if(earned)game.decideContinue(choice,true)}},{game.decideContinue(choice,false)},{ads.enable(settings.rewardedContinues)},leave=if(coop)({leaveCoop()}) else null)}
         RunOverCard(
             visible = mode == Mode.OVER && decision==null,
             summary = summary ?: lastSummary,
@@ -568,7 +568,7 @@ fun TesselApp(
             }
             mode == Mode.PLAYING -> game.pause()
             mode == Mode.PAUSED -> game.resume()
-            mode == Mode.OVER && decision!=null -> decision?.let{game.decideContinue(it,false)}
+            mode == Mode.OVER && decision!=null -> decision?.let{if(it.waiting&&coop)leaveCoop() else game.decideContinue(it,false)}
             mode == Mode.OVER -> if (coop) leaveCoop() else game.leaveRun()
             // The shop only closes through Next Stage or Ready.
             else -> Unit
