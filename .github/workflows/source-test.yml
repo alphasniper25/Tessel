@@ -1,7 +1,7 @@
-name: TESSEL Alpha.18.7 Build 55 source validation only
+name: TESSEL Alpha.18.8 Build 56 source validation only
 on:
   push:
-    branches: [test/alpha18.7-tank-type-tree]
+    branches: [test/alpha18.8-organic-research]
 concurrency:
   group: alpha18-tree-fit-${{ github.ref }}
   cancel-in-progress: true
