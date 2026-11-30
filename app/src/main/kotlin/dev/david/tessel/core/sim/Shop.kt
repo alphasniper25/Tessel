@@ -11,7 +11,7 @@ import dev.david.tessel.core.content.Perks
 import dev.david.tessel.core.content.SkillTree
 import dev.david.tessel.core.content.SkillGraph
 import dev.david.tessel.core.content.SkillBonus
-import dev.david.tessel.core.content.CardMission
+import dev.david.tessel.core.content.UpgradeOffers
 import dev.david.tessel.core.content.Upgrades
 import dev.david.tessel.core.content.UpgradeStat
 import kotlin.math.min
@@ -157,7 +157,7 @@ class Shop {
             if(item(0,slot)>=0)continue
             val candidates=(0 until Upgrades.count).filter { id->
                 id !in used&&Upgrades.availableAt(id,w.stage)&&Upgrades.offered(id,w.players.evolution[0])&&
-                    CardMission.eligible(id,w.players.missionMask[0],CardRarity.COMMON)&&remainingLevels(w,0,id)>0
+                    UpgradeOffers.matches(id, CardRarity.COMMON)&&remainingLevels(w,0,id)>0
             }
             if(candidates.isNotEmpty()){
                 val id=candidates[w.rng.int(0,candidates.lastIndex)]
@@ -223,7 +223,7 @@ class Shop {
     }
 
     fun canBuy(w: World, p: Int, slot: Int) = p in 0 until w.playerCount && slot in 0 until SHOP_SLOTS &&
-        !perkPending(p) && Upgrades.availableAt(item(p,slot),w.stage) && Upgrades.offered(item(p,slot),w.players.evolution[p]) && !maxed(w, p, slot) && CardMission.eligible(item(p, slot), w.players.missionMask[p], rarity(p, slot)) && w.players.coins[p] >= price(w, p, slot)
+        !perkPending(p) && Upgrades.availableAt(item(p,slot),w.stage) && Upgrades.offered(item(p,slot),w.players.evolution[p]) && !maxed(w, p, slot) && UpgradeOffers.matches(item(p, slot), rarity(p, slot)) && w.players.coins[p] >= price(w, p, slot)
 
     fun buy(w: World, p: Int, slot: Int): Boolean {
         if (!canBuy(w, p, slot)) return false
@@ -269,7 +269,7 @@ class Shop {
 
     fun canReroll(w: World, p: Int) = p in 0 until w.playerCount &&
         !perkPending(p) && locks[p].any { !it } && w.players.coins[p] >= rerollPrice(w, p) &&
-        (0 until Upgrades.count).any { u -> Upgrades.availableAt(u,w.stage) && CardMission.eligible(u, w.players.missionMask[p]) && Upgrades.offered(u,w.players.evolution[p]) && remainingLevels(w,p,u)>0 &&
+        (0 until Upgrades.count).any { u -> Upgrades.availableAt(u,w.stage) && Upgrades.offered(u,w.players.evolution[p]) && remainingLevels(w,p,u)>0 &&
             (0 until SHOP_SLOTS).none { slot -> locked(p, slot) && item(p, slot) == u } }
 
     fun reroll(w: World, p: Int): Boolean {
@@ -312,8 +312,8 @@ class Shop {
             if(cp.loadedUpgradeCount <= Upgrades.RESERVE_POWER && Upgrades.availableAt(Upgrades.RESERVE_POWER, w.stage) &&
                 (0 until SHOP_SLOTS).all { maxed(w,p,it) }) restock(w,p)
             // Old saved offers may contain retired cards.
-            for(slot in 0 until SHOP_SLOTS) if(item(p,slot)>=0 && (!Upgrades.availableAt(item(p,slot),w.stage) || !Upgrades.offered(item(p,slot),w.players.evolution[p]) || !CardMission.eligible(item(p,slot),w.players.missionMask[p],rarity(p,slot)))) {
-                val available=(0 until Upgrades.count).filter { u -> Upgrades.availableAt(u,w.stage) && Upgrades.offered(u,w.players.evolution[p]) && remainingLevels(w,p,u)>0 && CardMission.eligible(u,w.players.missionMask[p],CardRarity.COMMON) && (0 until SHOP_SLOTS).none{item(p,it)==u} }
+            for(slot in 0 until SHOP_SLOTS) if(item(p,slot)>=0 && (!Upgrades.availableAt(item(p,slot),w.stage) || !Upgrades.offered(item(p,slot),w.players.evolution[p]) || !UpgradeOffers.matches(item(p,slot), rarity(p,slot)))) {
+                val available=(0 until Upgrades.count).filter { u -> Upgrades.availableAt(u,w.stage) && Upgrades.offered(u,w.players.evolution[p]) && remainingLevels(w,p,u)>0 && UpgradeOffers.matches(u, CardRarity.COMMON) && (0 until SHOP_SLOTS).none{item(p,it)==u} }
                 stock[p][slot]=if(available.isEmpty()) -1 else CardCode.pack(available[w.rng.int(0,available.lastIndex)],CardRarity.COMMON)
                 locks[p][slot]=false;quotes[p][slot]=0
             }
@@ -325,20 +325,20 @@ class Shop {
         // Reserve every retained offer before drawing anything, even a lock in the last slot.
         for (slot in 0 until SHOP_SLOTS) {
             val u = item(p, slot)
-            if (locked(p, slot) && u >= 0 && Upgrades.availableAt(u,w.stage) && Upgrades.offered(u,w.players.evolution[p]) && CardMission.eligible(u, w.players.missionMask[p], rarity(p, slot)) && !maxed(w, p, slot)) used[u] = true
+            if (locked(p, slot) && u >= 0 && Upgrades.availableAt(u,w.stage) && Upgrades.offered(u,w.players.evolution[p]) && UpgradeOffers.matches(u, rarity(p, slot)) && !maxed(w, p, slot)) used[u] = true
             else { locks[p][slot] = false; stock[p][slot] = -1; quotes[p][slot] = 0 }
         }
         val character = w.players.character[p]
         for (slot in 0 until SHOP_SLOTS) {
             if (locked(p, slot)) continue
-            val available = (0 until Upgrades.count).filter { !used[it] && Upgrades.availableAt(it,w.stage) && CardMission.eligible(it, w.players.missionMask[p]) && Upgrades.offered(it,w.players.evolution[p]) && remainingLevels(w,p,it)>0 }
+            val available = (0 until Upgrades.count).filter { !used[it] && Upgrades.availableAt(it,w.stage) && Upgrades.offered(it,w.players.evolution[p]) && remainingLevels(w,p,it)>0 }
             if (available.isEmpty()) continue
             var tier = CardRarity.roll(w.rng, w.players.skill(p,SkillBonus.LUCK))
-            var pool = available.filter { CardMission.eligible(it, w.players.missionMask[p], tier) }
-            // Only if every starter is capped/retained: still offer an eligible mission card.
+            var pool = available.filter { UpgradeOffers.matches(it, tier) }
+            // Only if every starter is capped/retained: still offer an eligible fixed-rarity upgrade.
             if (pool.isEmpty()) {
-                tier = CardMission.forUpgrade(available.first())!!.rarity
-                pool = available.filter { CardMission.eligible(it, w.players.missionMask[p], tier) }
+                tier = UpgradeOffers.fixedRarity(available.first())!!
+                pool = available.filter { UpgradeOffers.matches(it, tier) }
             }
             // Roll family first: adding more cards to a family does not inflate its odds.
             val families = CardFamily.entries.filter { family -> pool.any { Upgrades.family(it,w.players.evolution[p]) == family } }

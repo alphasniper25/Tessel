@@ -26,7 +26,7 @@ class LogbookLandscapeTest {
     }
     @get:Rule val compose=createAndroidComposeRule<ComponentActivity>()
     @Test fun landscapeListUsesMultipleColumnsAndReadableCards(){
-        compose.setContent{TesselTheme{CardCollectionScreen(discovered(),onBack={})}}
+        compose.setContent{TesselTheme{LogbookScreen(discovered(),onBack={})}}
         compose.onNodeWithTag("landscape-logbook").assertIsDisplayed()
         compose.onNodeWithText("Machine Gun").assertIsDisplayed()
         compose.onNodeWithText("Prism Railgun").assertDoesNotExist()
@@ -34,16 +34,15 @@ class LogbookLandscapeTest {
         val b=compose.onNodeWithTag("logbook-tank-"+TankEvolution.TWIN.ordinal).getUnclippedBoundsInRoot()
         assertTrue(b.left>a.left)
         assertEquals(a.top.value,b.top.value,1f)
-        compose.onNodeWithText("Cards").performClick()
-        compose.onNodeWithText("Damage").performClick()
-        compose.onNodeWithText("Run rank limit").assertIsDisplayed()
-        compose.onNodeWithText("Logbook").performClick()
-        compose.onNodeWithText("Cards").assertIsDisplayed()
+        compose.onNodeWithText("Cards").assertDoesNotExist()
+        compose.onNodeWithText("Missions").assertDoesNotExist()
+        compose.onNodeWithText("Perks").performClick()
+        compose.onNodeWithText("Enemies").assertIsDisplayed()
     }
     @Test fun tankAndEnemyDetailsAreInformationalAndShowLivePreviewBesideStats(){
         val ledger=discovered()
         val before=ledger.write()
-        compose.setContent{TesselTheme{CardCollectionScreen(ledger,onBack={})}}
+        compose.setContent{TesselTheme{LogbookScreen(ledger,onBack={})}}
         compose.onNodeWithText("Machine Gun").performClick()
         compose.onNodeWithTag("logbook-detail-layout").assertIsDisplayed()
         compose.onNodeWithTag("tank-diagram").assertIsDisplayed()

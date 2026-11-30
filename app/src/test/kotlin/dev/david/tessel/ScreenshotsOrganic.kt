@@ -111,7 +111,7 @@ class ScreenshotsOrganic {
     }
     @Test fun informationalLogbook(){
         val l=funded();val t=Tally();t.discover(TankEvolution.MACHINE);t.see(Bestiary.FANNER,6);l.merge(t)
-        compose.setContent{TesselTheme{CardCollectionScreen(l,onBack={})}}
+        compose.setContent{TesselTheme{LogbookScreen(l,onBack={})}}
         shot("17-logbook");click("Machine Gun");assertLiveDemo();shot("18-tank-demo");click("Logbook");click("Enemies")
         compose.onNodeWithTag("logbook-enemy-"+Bestiary.FANNER).performClick();assertLiveDemo();shot("18-enemy-demo")
     }

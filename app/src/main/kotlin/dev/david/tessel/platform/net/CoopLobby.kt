@@ -202,7 +202,7 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
         if(!Readiness.internet(activity).canAttempt){stateFlow.value=LobbyState.Ended(Readiness.internet(activity).detail,"No network");return}
         if(RelayTransport.endpoint(address,allowHttp)==null){stateFlow.value=LobbyState.Ended("Enter https://hostname/tessel or tls://hostname:8765. HTTP requires debug opt-in.","Invalid server address");return}
         reset();onlineSelected=true;hosting=asHost;resuming=if(asHost)saved else null
-        if(asHost)readyLobby.set(0,readyLobby.revision,LobbyChoice(game.preferredCharacter,game.cardUnlockMask(),false,game.preferredLook,game.researchMask(),game.expansionProfile()))
+        if(asHost)readyLobby.set(0,readyLobby.revision,LobbyChoice(game.preferredCharacter,game.legacyOfferMask(),false,game.preferredLook,game.researchMask(),game.expansionProfile()))
         stateFlow.value=LobbyState.Connecting("Ubuntu server")
         lateinit var connection:RelayTransport
         connection=RelayTransport(address,if(asHost)RelayTransport.CREATE else RelayTransport.JOIN,myName,myId,room,allowHttp,certificatePin){
@@ -332,7 +332,7 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
         reset();onlineSelected=false
         resuming = saved
         hosting = true
-        readyLobby.set(0, readyLobby.revision, LobbyChoice(game.preferredCharacter, game.cardUnlockMask(), false, game.preferredLook,game.researchMask(),game.expansionProfile()))
+        readyLobby.set(0, readyLobby.revision, LobbyChoice(game.preferredCharacter, game.legacyOfferMask(), false, game.preferredLook,game.researchMask(),game.expansionProfile()))
         code = newCode()
         publishHosting()
         advertise()
@@ -383,12 +383,12 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
 
     fun chooseCharacter(character: CharacterDef) {
         val old = if (hosting) readyLobby.get(0) else guestStatus?.let { it.choices[it.self] } ?: return
-        updateChoice(old.copy(character = character, ready = false, missionMask = game.cardUnlockMask(), appearance = game.preferredLook,researchSkills=game.researchMask(),expansion=game.expansionProfile()))
+        updateChoice(old.copy(character = character, ready = false, missionMask = game.legacyOfferMask(), appearance = game.preferredLook,researchSkills=game.researchMask(),expansion=game.expansionProfile()))
     }
 
     fun setReady(value: Boolean) {
         val old = if (hosting) readyLobby.get(0) else guestStatus?.let { it.choices[it.self] } ?: return
-        updateChoice(old.copy(ready = value, missionMask = game.cardUnlockMask(), appearance = game.preferredLook,researchSkills=game.researchMask(),expansion=game.expansionProfile()))
+        updateChoice(old.copy(ready = value, missionMask = game.legacyOfferMask(), appearance = game.preferredLook,researchSkills=game.researchMask(),expansion=game.expansionProfile()))
     }
 
     private fun updateChoice(choice: LobbyChoice) {
@@ -768,7 +768,7 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
                     guestStatus = status
                     if (first) {
                         val choice = status.choices[status.self]
-                        if (choice.character != game.preferredCharacter || choice.appearance != game.preferredLook || choice.researchSkills!=game.researchMask() || choice.expansion!=game.expansionProfile()) updateChoice(choice.copy(character = game.preferredCharacter, ready = false, missionMask = game.cardUnlockMask(), appearance = game.preferredLook,researchSkills=game.researchMask(),expansion=game.expansionProfile()))
+                        if (choice.character != game.preferredCharacter || choice.appearance != game.preferredLook || choice.researchSkills!=game.researchMask() || choice.expansion!=game.expansionProfile()) updateChoice(choice.copy(character = game.preferredCharacter, ready = false, missionMask = game.legacyOfferMask(), appearance = game.preferredLook,researchSkills=game.researchMask(),expansion=game.expansionProfile()))
                     }
                     val now = stateFlow.value
                     if (now is LobbyState.Joined) stateFlow.value = now.copy(readiness = status)

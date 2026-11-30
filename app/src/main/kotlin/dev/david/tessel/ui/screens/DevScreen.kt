@@ -42,7 +42,7 @@ import dev.david.tessel.core.content.SkillGraph
 import dev.david.tessel.core.content.SkillTree
 import dev.david.tessel.core.content.CardCode
 import dev.david.tessel.core.content.CardRarity
-import dev.david.tessel.core.content.CardMission
+import dev.david.tessel.core.content.UpgradeOffers
 import dev.david.tessel.core.dev.DevScenario
 import dev.david.tessel.core.dev.DevReward
 import dev.david.tessel.core.content.Difficulty
@@ -112,9 +112,8 @@ fun DevScreen(
     var skillMask by remember { mutableStateOf(0L) }
     var health by remember { mutableStateOf("") }
     var stock by remember { mutableStateOf(listOf(-1,-1,-1)) }
-    var allMissions by remember { mutableStateOf(true) }
     androidx.compose.runtime.LaunchedEffect(frame){stock=stock.map{raw->if(CardCode.item(raw)>=0&&!Upgrades.offered(CardCode.item(raw),frame))-1 else raw}}
-    fun scenario()=DevScenario(frame,skillMask,health.toIntOrNull()?:-1,stock,DevReward.NONE,allMissions,character)
+    fun scenario()=DevScenario(frame,skillMask,health.toIntOrNull()?:-1,stock,DevReward.NONE,character)
 
     Column(
         Modifier
@@ -257,7 +256,6 @@ fun DevScreen(
                         Text("Starting HP (blank = full)",Type.footnote,c.ink2)
                         NumberEntry(health,{health=it},Modifier.fillMaxWidth())
                     }
-                    ToggleRow("All mission cards unlocked",allMissions,{allMissions=it})
                     Column(Modifier.padding(Space.x3),verticalArrangement=Arrangement.spacedBy(6.dp)){
                         Text("Shop preview stock",Type.headline,c.ink)
                         for(slot in 0..2){
@@ -268,14 +266,14 @@ fun DevScreen(
                             Text("Offer ${slot+1}: "+if(id<0)"Random" else Upgrades.cardName(id,frame)+" · "+CardCode.tier(raw).label,Type.subhead,if(id<0)c.ink2 else c.accent)
                             Segmented(CardRarity.entries.map{it.label},rarity.ordinal,{i->
                                 defaultRarity=CardRarity.entries[i]
-                                if(id>=0)stock=stock.toMutableList().also{it[slot]=CardCode.pack(id,CardMission.forUpgrade(id)?.rarity?:defaultRarity)}
+                                if(id>=0)stock=stock.toMutableList().also{it[slot]=CardCode.pack(id,UpgradeOffers.fixedRarity(id)?:defaultRarity)}
                             })
                             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(4.dp)){
                                 SecondaryButton("Random",{stock=stock.toMutableList().also{it[slot]=-1}},tint=if(id<0)c.accent else c.ink)
                                 for(u in (0 until Upgrades.count).filter{Upgrades.offered(it,frame)})SecondaryButton(Upgrades.cardName(u,frame),{
                                     stock=stock.toMutableList().also{a->
                                         for(i in a.indices)if(CardCode.item(a[i])==u)a[i]=-1
-                                        a[slot]=CardCode.pack(u,CardMission.forUpgrade(u)?.rarity?:rarity)
+                                        a[slot]=CardCode.pack(u,UpgradeOffers.fixedRarity(u)?:rarity)
                                     }
                                 },tint=if(id==u)c.accent else c.ink)
                             }
@@ -334,7 +332,7 @@ fun DevScreen(
 
                 Group("Reset", footer = "Reset puts every option above back to normal. Turn off developer mode to hide this page.") {
                     Row(Modifier.padding(Space.x3), horizontalArrangement = Arrangement.spacedBy(Space.x3)) {
-                        SecondaryButton("Reset Developer Settings", { change { Dev() };frame=TankEvolution.BASIC;skillMask=0L;health="";stock=listOf(-1,-1,-1);allMissions=true }, Modifier.weight(1f), tint = c.danger)
+                        SecondaryButton("Reset Developer Settings", { change { Dev() };frame=TankEvolution.BASIC;skillMask=0L;health="";stock=listOf(-1,-1,-1) }, Modifier.weight(1f), tint = c.danger)
                         SecondaryButton("Turn off", { onChange { it.copy(devUnlocked = false, dev = Dev()) }; onBack() }, Modifier.width(96.dp))
                     }
                 }

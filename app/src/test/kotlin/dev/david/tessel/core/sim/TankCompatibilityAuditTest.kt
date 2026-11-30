@@ -10,9 +10,9 @@ class TankCompatibilityAuditTest{
         for(f in TankEvolution.entries)for(id in 0 until Upgrades.count){
             if(!Upgrades.offered(id,f))continue
             val w=World(seed=91L+f.ordinal);w.skipTo(27);w.devSetFrame(f)
-            val p=w.players;p.coins[0]=1000000;p.missionMask[0]=CardMission.allMask
+            val p=w.players;p.coins[0]=1000000;p.missionMask[0]=UpgradeOffers.LEGACY_MASK
             w.devOpenShop();w.shop.devReward(w,dev.david.tessel.core.dev.DevReward.NONE)
-            val rarity=CardMission.forUpgrade(id)?.rarity?:CardRarity.RARE
+            val rarity=UpgradeOffers.fixedRarity(id)?:CardRarity.RARE
             w.shop.devStock(w,listOf(CardCode.pack(id,rarity),-1,-1))
             assertEquals(id,w.shop.item(0,0))
             val n=w.shop.levelsBought(w,0,0)

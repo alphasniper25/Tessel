@@ -46,8 +46,7 @@ class AbilityShopData(
         fun capture(w:World,seat:Int,scratch:PlayerState):AbilityShopData{
             val pl=w.players;val f=pl.evolution[seat];val ranks=pl.levels[seat].copyOf()
             val caps=IntArray(Upgrades.count){id->
-                if(!Upgrades.offered(id,f)||(!Upgrades.availableAt(id,w.stage)&&ranks[id]==0)||
-                    (!CardMission.eligible(id,pl.missionMask[seat])&&ranks[id]==0))-1
+                if(!Upgrades.offered(id,f)||(!Upgrades.availableAt(id,w.stage)&&ranks[id]==0))-1
                 else ranks[id]+pl.usefulCardLevels(seat,id,(Upgrades.runCap(id)-ranks[id]).coerceAtLeast(0))
             }
             val metrics=values(pl,seat)

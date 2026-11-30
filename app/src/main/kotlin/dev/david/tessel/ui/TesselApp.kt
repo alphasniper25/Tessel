@@ -1,7 +1,7 @@
 package dev.david.tessel.ui
 
 import androidx.activity.compose.BackHandler
-import dev.david.tessel.ui.screens.CardCollectionScreen
+import dev.david.tessel.ui.screens.LogbookScreen
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -387,7 +387,7 @@ fun TesselApp(
         // Keep the entire app in landscape. Dispose the informational logbook
         // and its combat preview immediately on exit.
         if(logbookVisible) {
-            CardCollectionScreen(ledger,onBack={cardsOpen=false;game.menuSound()},onTap=game::menuSound)
+            LogbookScreen(ledger,onBack={cardsOpen=false;game.menuSound()},onTap=game::menuSound)
         }
 
         AnimatedVisibility(visible = garageOpen && mode == Mode.HOME, enter = fadeIn(Springs.ui()), exit = fadeOut(Springs.ui())) {

@@ -164,7 +164,7 @@ class HostSession(private val world: World, private val send: (player: Int, byte
     /** The same ready mask is used on the game-over screen, but only a distinct action can set it. */
     fun markRematchReady(player: Int, unlockMask: Int) {
         if (world.phase != Phase.OVER || player !in 0 until world.playerCount || !world.players.present[player] || linked and (1 shl player) == 0) return
-        rematchMasks[player] = unlockMask and dev.david.tessel.core.content.CardMission.allMask
+        rematchMasks[player] = unlockMask and dev.david.tessel.core.content.UpgradeOffers.LEGACY_MASK
         ready = ready or (1 shl player)
     }
 

@@ -3,7 +3,7 @@ package dev.david.tessel.core.sim
 import dev.david.tessel.core.content.Difficulty
 import dev.david.tessel.core.content.CardCode
 import dev.david.tessel.core.content.CharacterDef
-import dev.david.tessel.core.content.CardMission
+import dev.david.tessel.core.content.UpgradeOffers
 import dev.david.tessel.core.content.Perks
 import dev.david.tessel.core.content.SkillGraph
 import dev.david.tessel.core.content.SkillTree
@@ -206,7 +206,7 @@ class Checkpoint(
                     }
                     if (format >= 4) {
                         cp.character[p] = CharacterDef.fromId(buf.get().toInt())
-                        if (format >= 5) cp.missionMask[p] = buf.int and CardMission.allMask
+                        if (format >= 5) cp.missionMask[p] = buf.int and UpgradeOffers.LEGACY_MASK
                         if (format >= 6) cp.appearance[p] = dev.david.tessel.core.content.TankLook.fromCode(buf.short.toInt() and 0xFFFF)
                         if(format >= 7) {
                             cp.evolution[p] = dev.david.tessel.core.content.TankEvolution.fromId(buf.get().toInt())

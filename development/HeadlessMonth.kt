@@ -92,16 +92,16 @@ private fun profile(id:Int,days:Int,out:File, maxSeconds:Int) {
     out.bufferedWriter().use { writer ->
         for(day in 1..days){
             val seed=(id+1L)*100003L+day*7919L;val rng=Rng(seed xor 0xCAFE);val w=World(seed);w.reset(team,seed,difficulty)
-            for(p in 0 until team){w.players.chooseCharacter(p,if(p==0)cls else CharacterDef.entries[(id+day)%4],difficulty.bonusHp);w.players.missionMask[p]=if(p==0)CardMission.mask(ledger) else 0}
+            for(p in 0 until team){w.players.chooseCharacter(p,if(p==0)cls else CharacterDef.entries[(id+day)%4],difficulty.bonusHp);w.players.missionMask[p]=if(p==0)UpgradeOffers.LEGACY_MASK else 0}
             val bots=Array(team){p->Agent(skill,(style+p)%4,Rng(seed+p*19))};val input=Array(MAX_PLAYERS){PlayerInput()}
             var purchases=0;var firstCoins=-1;var firstBuy=-1;var peak=0;var steps=0;var tier1="None"
             while(!w.over && steps<maxSeconds*TICK_HZ){
                 if(w.phase==Phase.SHOP){if(w.stage==1)firstCoins=w.players.coins[0];for(p in 0 until team){val n=shop(w,p,(style+p)%4,skill,rng,id%5==0 && p==0);if(p==0){purchases+=n;if(w.stage==1)firstBuy=n}};if(w.stage==5)tier1=w.players.evolution[0].label;w.nextStage()}
                 for(p in 0 until team)bots[p].drive(w,p,input[p]);w.step(input);w.events.clear();steps++;peak=max(peak,w.enemies.count)
             }
-            val pl=w.players;val cause=pl.killedBy[0];val ended=w.over;val unlocks=CardMission.mask(ledger)
+            val pl=w.players;val cause=pl.killedBy[0];val ended=w.over;val unlocks=UpgradeOffers.LEGACY_MASK
             if(ended)ledger.add(RunEntry(day.toLong(),difficulty,w.stage,steps/TICK_HZ,w.score(0),pl.kills[0],pl.earned[0],w.bossesDown,team,cause,false,pl.dealt[0].toInt(),pl.fired[0],pl.taken[0],pl.downs[0],pl.revived[0],pl.bought(0),w.victory))
-            writer.appendLine(listOf(id,day,skill,style,id%5==0,cls.label,difficulty.name,team,seed,w.stage,w.victory,ended,steps/TICK_HZ,firstCoins,firstBuy,purchases,tier1,pl.evolution[0].label,pl.kills[0],pl.earned[0],pl.taken[0],w.bossesDown,peak,cause,unlocks,CardMission.mask(ledger)).joinToString(","));writer.flush()
+            writer.appendLine(listOf(id,day,skill,style,id%5==0,cls.label,difficulty.name,team,seed,w.stage,w.victory,ended,steps/TICK_HZ,firstCoins,firstBuy,purchases,tier1,pl.evolution[0].label,pl.kills[0],pl.earned[0],pl.taken[0],w.bossesDown,peak,cause,unlocks,UpgradeOffers.LEGACY_MASK).joinToString(","));writer.flush()
         }
     }
 }

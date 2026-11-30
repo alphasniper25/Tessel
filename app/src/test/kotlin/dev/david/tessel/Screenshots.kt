@@ -49,7 +49,7 @@ import dev.david.tessel.platform.store.Settings
 import dev.david.tessel.platform.update.Updater
 import dev.david.tessel.ui.screens.HomeScreen
 import dev.david.tessel.ui.screens.SettingsScreen
-import dev.david.tessel.ui.screens.ShopPanel
+import dev.david.tessel.ui.screens.UpgradeWorkspace
 import dev.david.tessel.ui.screens.PausePanel
 import dev.david.tessel.ui.screens.RunOverCard
 import dev.david.tessel.ui.screens.SavedGame
@@ -255,7 +255,7 @@ class Screenshots {
                 Box(Modifier.fillMaxSize()) {
                     Image(arena.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
                     Sheet(visible = true, onDismiss = null) {
-                        ShopPanel(shop, vibrate = false, onBuy = {}, onHeal = {}, onReroll = {}, onNext = {})
+                        UpgradeWorkspace(shop,false,{},{},{},{},{},{_,_->},{},{})
                     }
                 }
             }

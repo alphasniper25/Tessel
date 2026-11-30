@@ -107,7 +107,7 @@ private fun cohortProfile(id:Int,days:Int,out:File,maxSeconds:Int,sessionLimit:I
                 val branch=if(motive==5 || (motive==8 && day%7==0)) rng.int(0,4) else preference
                 val secret=branch==4; val style=if(secret) rng.int(0,2) else branch
                 val w=World(seed);w.reset(team,seed,difficulty)
-                for(p in 0 until team){w.players.chooseCharacter(p,if(p==0)cls else CharacterDef.entries[(id+day+session)%4],difficulty.bonusHp);w.players.missionMask[p]=if(p==0)CardMission.mask(ledger) else 0}
+                for(p in 0 until team){w.players.chooseCharacter(p,if(p==0)cls else CharacterDef.entries[(id+day+session)%4],difficulty.bonusHp);w.players.missionMask[p]=if(p==0)UpgradeOffers.LEGACY_MASK else 0}
                 val bots=Array(team){p->CohortAgent(skill,(style+p)%4,Rng(seed+p*19))};val input=Array(MAX_PLAYERS){PlayerInput()}
                 var purchases=0;var firstCoins=-1;var firstBuy=-1;var peak=0;var steps=0;var tier1="None"
                 val limit=minOf(maxSeconds,if(motive==7) 420 else if(motive==0) 1050 else maxSeconds)
@@ -115,10 +115,10 @@ private fun cohortProfile(id:Int,days:Int,out:File,maxSeconds:Int,sessionLimit:I
                     if(w.phase==Phase.SHOP){if(w.stage==1)firstCoins=w.players.coins[0];for(p in 0 until team){val n=cohortShop(w,p,(style+p)%4,skill,rng,secret && p==0,motive);if(p==0){purchases+=n;if(w.stage==1)firstBuy=n}};if(w.stage==5)tier1=w.players.evolution[0].label;w.nextStage()}
                     for(p in 0 until team)bots[p].drive(w,p,input[p]);w.step(input);w.events.clear();steps++;peak=max(peak,w.enemies.count)
                 }
-                val pl=w.players;val cause=pl.killedBy[0];val ended=w.over;val unlocks=CardMission.mask(ledger)
+                val pl=w.players;val cause=pl.killedBy[0];val ended=w.over;val unlocks=UpgradeOffers.LEGACY_MASK
                 ledger.add(RunEntry(day*10L+session,difficulty,w.stage,steps/TICK_HZ,w.score(0),pl.kills[0],pl.earned[0],w.bossesDown,team,cause,!ended,pl.dealt[0].toInt(),pl.fired[0],pl.taken[0],pl.downs[0],pl.revived[0],pl.bought(0),w.victory))
                 recentStage=w.stage; priorRuns++; if(w.victory)wins++
-                writer.appendLine(listOf(id,archetype,motives[motive],styles[preference],gender,day,session,skill,styles[branch],cls.label,difficulty.name,team,seed,w.stage,w.victory,ended,steps/TICK_HZ,firstCoins,firstBuy,purchases,tier1,pl.evolution[0].label,pl.kills[0],pl.earned[0],pl.taken[0],w.bossesDown,peak,cause,unlocks,CardMission.mask(ledger)).joinToString(","));writer.flush()
+                writer.appendLine(listOf(id,archetype,motives[motive],styles[preference],gender,day,session,skill,styles[branch],cls.label,difficulty.name,team,seed,w.stage,w.victory,ended,steps/TICK_HZ,firstCoins,firstBuy,purchases,tier1,pl.evolution[0].label,pl.kills[0],pl.earned[0],pl.taken[0],w.bossesDown,peak,cause,unlocks,UpgradeOffers.LEGACY_MASK).joinToString(","));writer.flush()
             }
         }
     }

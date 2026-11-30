@@ -170,7 +170,7 @@ object Wire {
     private fun getChoice(buf: ByteBuffer): LobbyChoice {
         val c = dev.david.tessel.core.content.CharacterDef.entries.getOrNull(buf.get().toInt()) ?: error("Invalid character")
         val mask = buf.int
-        require(mask and dev.david.tessel.core.content.CardMission.allMask.inv() == 0)
+        require(mask and dev.david.tessel.core.content.UpgradeOffers.LEGACY_MASK.inv() == 0)
         val ready = buf.get().toInt(); require(ready in 0..1)
         val look=dev.david.tessel.core.content.TankLook.fromCode(buf.short.toInt() and 0xFFFF)
         val research=dev.david.tessel.core.content.ResearchProgress.connectedMask(buf.long)

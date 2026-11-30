@@ -43,7 +43,7 @@ class ScreenshotsProgression{
     }
     private fun sample(frame:TankEvolution,stage:Int=27):ShopView{
         val w=World(seed=42);w.skipTo(stage);w.devSetFrame(frame);w.players.coins[0]=if(stage==1)55 else 750
-        w.players.missionMask[0]=CardMission.allMask;if(stage>1){w.devSetUpgrade(Upgrades.DAMAGE,4);w.devSetUpgrade(Upgrades.MAX_HEALTH,2)}
+        w.players.missionMask[0]=UpgradeOffers.LEGACY_MASK;if(stage>1){w.devSetUpgrade(Upgrades.DAMAGE,4);w.devSetUpgrade(Upgrades.MAX_HEALTH,2)}
         w.devOpenShop();w.shop.devReward(w,DevReward.NONE)
         val specialized=when{frame.drones->Upgrades.DRONE_POWER;frame.melee->Upgrades.SHIELD_RECHARGE;frame.precisionCrit->Upgrades.CRITICAL_CHANCE;frame.heavyCannon->Upgrades.CANNON_CYCLE;else->Upgrades.CALIBER}
         w.shop.devStock(w,listOf(CardCode.pack(Upgrades.DAMAGE,CardRarity.LEGENDARY),CardCode.pack(specialized,CardRarity.RARE),CardCode.pack(Upgrades.REGEN,CardRarity.COMMON)))
@@ -88,7 +88,7 @@ class ScreenshotsProgression{
         var screen by mutableIntStateOf(0)
         compose.setContent{TesselTheme{
             if(screen==0)GeneralPassiveTreeScreen(state,{id->if(ledger.buyResearch(id))state=ledger.copy()},{t->if(ledger.buyLayer(t))state=ledger.copy()},{t->if(ledger.buyRepeat(t))state=ledger.copy()},{screen=1})
-            else CardCollectionScreen(state,onBack={screen=0})
+            else LogbookScreen(state,onBack={screen=0})
         }}
         capture("30-general-passive-core")
         compose.onNodeWithText("Fit all").performClick();capture("31-general-passive-layer")

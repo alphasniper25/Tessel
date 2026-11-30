@@ -38,7 +38,7 @@ class LogbookProfileTest {
             println("LOGBOOK $name "+(System.nanoTime()-start)/1_000_000.0)
             println("PROFILE $name cpu-ms="+(mx.currentThreadCpuTime-cpu)/1_000_000.0+" composition-batches="+(changes()-compositions))
         }
-        measure("open"){compose.setContent{TesselTheme{CardCollectionScreen(ledger,onBack={})}}}
+        measure("open"){compose.setContent{TesselTheme{LogbookScreen(ledger,onBack={})}}}
         repeat(4){
             measure("scroll"){ compose.onAllNodes(hasScrollToIndexAction())[0].performScrollToIndex(3) }
             measure("scroll-back"){ compose.onAllNodes(hasScrollToIndexAction())[0].performScrollToIndex(0) }
@@ -47,14 +47,14 @@ class LogbookProfileTest {
             measure("tank-detail"){compose.onNodeWithText("Machine Gun").performClick()}
             measure("demo-1000ms"){compose.mainClock.advanceTimeBy(1000)}
             measure("close"){compose.onNodeWithText("Logbook").performClick()}
-            measure("cards-tab"){compose.onNodeWithText("Cards").performClick()}
+            measure("perks-tab"){compose.onNodeWithText("Perks").performClick()}
             measure("tanks-tab"){compose.onNodeWithText("Tanks").performClick()}
         }
     }
 
     @Test fun selectedEnemyAndRetainedHeap(){
         org.junit.Assume.assumeTrue(System.getenv("TESSEL_LOGBOOK_PROFILE")=="1")
-        compose.setContent { TesselTheme { CardCollectionScreen(discovered(),onBack={}) } }
+        compose.setContent { TesselTheme { LogbookScreen(discovered(),onBack={}) } }
         fun heap():Long {
             compose.waitForIdle()
             System.gc()

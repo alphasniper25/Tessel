@@ -1,7 +1,7 @@
 package dev.david.tessel.core.net
 
 import dev.david.tessel.core.content.CharacterDef
-import dev.david.tessel.core.content.CardMission
+import dev.david.tessel.core.content.UpgradeOffers
 import dev.david.tessel.core.sim.MAX_PLAYERS
 
 data class LobbyChoice(val character: CharacterDef = CharacterDef.BALANCED, val missionMask: Int = 0, val ready: Boolean = false, val appearance: dev.david.tessel.core.content.TankLook = dev.david.tessel.core.content.TankLook(), val researchSkills:Long=0L,val expansion:dev.david.tessel.core.content.ExpansionProfile=dev.david.tessel.core.content.ExpansionProfile.EMPTY)
@@ -17,7 +17,7 @@ class LobbyReady {
     fun get(seat: Int) = choices[seat]
     fun set(seat: Int, epoch: Int, choice: LobbyChoice): Boolean {
         if (epoch != revision || seat !in choices.indices) return false
-        choices[seat] = choice.copy(missionMask = choice.missionMask and CardMission.allMask,researchSkills=dev.david.tessel.core.content.ResearchProgress.connectedMask(choice.researchSkills))
+        choices[seat] = choice.copy(missionMask = choice.missionMask and UpgradeOffers.LEGACY_MASK,researchSkills=dev.david.tessel.core.content.ResearchProgress.connectedMask(choice.researchSkills))
         return true
     }
     fun allReady(seats: List<Int>) = seats.size >= 2 && seats.all { it in choices.indices && choices[it].ready }

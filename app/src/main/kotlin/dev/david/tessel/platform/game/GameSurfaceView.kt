@@ -26,7 +26,7 @@ import androidx.core.view.WindowInsetsCompat
 import dev.david.tessel.core.content.TankEvolution
 import dev.david.tessel.core.content.Bestiary
 import dev.david.tessel.core.content.Shape
-import dev.david.tessel.core.content.CardMission
+import dev.david.tessel.core.content.UpgradeOffers
 import dev.david.tessel.core.content.CharacterDef
 import dev.david.tessel.core.content.TankLook
 import dev.david.tessel.core.net.LobbyChoice
@@ -179,7 +179,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
 
     fun researchMask():Long=ledger?.state?.value?.researchSkills?:0L
     fun expansionProfile():ExpansionProfile=ledger?.state?.value?.expansionProfile?:ExpansionProfile.EMPTY
-    fun cardUnlockMask(): Int = ledger?.state?.value?.totals?.let(CardMission::mask) ?: 0
+    fun legacyOfferMask(): Int = UpgradeOffers.LEGACY_MASK
 
     /** Solo runs kept for later. Set before the first run. */
     @Volatile var saves: SoloSaves? = null
@@ -336,7 +336,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         world.reset(players = 1, seed = SystemClock.elapsedRealtimeNanos(), difficulty = difficulty)
         world.players.chooseCharacter(0, character, difficulty.bonusHp)
         world.players.appearance[0] = preferredLook
-        world.players.missionMask[0] = cardUnlockMask()
+        world.players.missionMask[0] = legacyOfferMask()
         if(!cheat){world.players.seedResearch(0,researchMask());world.players.expansionProfiles[0]=expansionProfile()}
         if (cheat) {
             world.players.techniquePreview[0]=true
@@ -348,7 +348,6 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             world.devPerks(dev.perks.filter{it in 0 until SkillTree.ORIGINAL_PERKS}.toSet())
             world.devSetFrame(scenario.frame)
             world.devSetSkillMask(scenario.skillMask)
-            if(scenario.allMissions)world.players.missionMask[0]=CardMission.allMask
             if(scenario.hp>=0)world.players.hp[0]=scenario.hp.coerceIn(1,world.players.maxHp[0])
         }
         soloSlot = slot
@@ -479,7 +478,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             for (p in 0 until players) {
                 val choice = choices.getOrNull(p) ?: continue
                 world.players.chooseCharacter(p, choice.character, difficulty.bonusHp)
-                world.players.missionMask[p] = choice.missionMask and CardMission.allMask
+                world.players.missionMask[p] = choice.missionMask and UpgradeOffers.LEGACY_MASK
                 world.players.seedResearch(p,choice.researchSkills)
                 world.players.expansionProfiles[p]=choice.expansion
             }
@@ -585,8 +584,8 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     fun playAgain(difficulty: Difficulty) = onGameThread {
         when (playingAs) {
             Role.SOLO -> if(devRun){if(devUnlocked)beginSolo(difficulty,withDev=true,character=lastDevScenario.character,scenario=lastDevScenario) else {dropCoop();enter(Mode.HOME)}} else beginSolo(difficulty, character = world.players.character[0])
-            Role.HOST -> if (current == Mode.OVER) host?.markRematchReady(0, cardUnlockMask())
-            Role.CLIENT -> if (current == Mode.OVER) client?.action(Wire.RESTART, cardUnlockMask())
+            Role.HOST -> if (current == Mode.OVER) host?.markRematchReady(0, legacyOfferMask())
+            Role.CLIENT -> if (current == Mode.OVER) client?.action(Wire.RESTART, legacyOfferMask())
         }
     }
 
@@ -917,7 +916,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             for (i in 0 until en.count) tally.see(en.type[i], shown.stage)
             if(!(if(playingAs==Role.CLIENT)client?.latest?.duel==true else shown.duel.on)){
                 val snap=if(playingAs==Role.CLIENT)client?.latest else null
-                tally.discover(snap?.evolution?.get(me)?:shown.players.evolution[me],if(playingAs==Role.CLIENT)null else shown.players.levels[me],snap?.perks?.get(me)?:shown.players.perks[me])
+                tally.discover(snap?.evolution?.get(me)?:shown.players.evolution[me],null,snap?.perks?.get(me)?:shown.players.perks[me])
             }
         }
         if(current==Mode.PLAYING) combatAudio(shown,now)
@@ -1426,7 +1425,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         val s = world.shop
         val pl = world.players
         val me = HOST_PLAYER
-        if(practice==null&&!cheating&&!world.duel.on){tally.discover(pl.evolution[me],pl.levels[me],pl.perks[me]);flushLog()}
+        if(practice==null&&!cheating&&!world.duel.on){tally.discover(pl.evolution[me],null,pl.perks[me]);flushLog()}
         val offers = ArrayList<ShopOffer>(SHOP_SLOTS)
         for (slot in 0 until SHOP_SLOTS) {
             val u = s.item(me, slot)
@@ -1505,7 +1504,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         for (k in 0 until TankEvolution.REWARD_SLOTS) key = key * 31 + s.perkOffer[k]
         if (key == clientShopKey && shopFlow.value != null) return
         clientShopKey = key
-        if(practice==null&&!cheating&&!s.duel){tally.discover(s.evolution[me],s.ability?.ranks,s.perks[me]);flushLog()}
+        if(practice==null&&!cheating&&!s.duel){tally.discover(s.evolution[me],null,s.perks[me]);flushLog()}
         val prior=shopFlow.value
         shopSoundPending?.let { sound ->
             val changed=prior!=null && prior.stage==s.stage && when(sound) {

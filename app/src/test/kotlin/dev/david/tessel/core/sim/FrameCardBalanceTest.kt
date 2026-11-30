@@ -44,7 +44,7 @@ class FrameCardBalanceTest {
     @Test fun allFrameShopRollsHaveRealCompatibleCards(){
         for(frame in TankEvolution.entries){
             val w=World(seed=88L+frame.ordinal);w.reset(seed=88L+frame.ordinal);w.skipTo(27)
-            w.devSetFrame(frame);w.players.coins[0]=1000000;w.players.missionMask[0]=CardMission.allMask
+            w.devSetFrame(frame);w.players.coins[0]=1000000;w.players.missionMask[0]=UpgradeOffers.LEGACY_MASK
             w.devOpenShop();w.shop.devReward(w,dev.david.tessel.core.dev.DevReward.NONE)
             repeat(30){
                 val ids=(0 until SHOP_SLOTS).map{w.shop.item(0,it)}

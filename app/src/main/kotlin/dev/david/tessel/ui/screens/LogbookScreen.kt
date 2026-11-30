@@ -47,10 +47,9 @@ private fun FilterBar(options:List<String>,selected:Int,choose:(Int)->Unit) {
 private val logbookSpecs = TankEvolution.entries.map { frame -> lazy { ArsenalFrameStats.forFrame(frame) } }
 
 private fun f(v:Float)=String.format(Locale.US,"%.2f",v).trimEnd('0').trimEnd('.')
-private fun familyName(f:CardFamily)=f.name.lowercase().replaceFirstChar { it.uppercase() }
 
 @Composable
-fun CardCollectionScreen(ledger:Ledger,onBack:()->Unit,onTap:()->Unit={}) {
+fun LogbookScreen(ledger:Ledger,onBack:()->Unit,onTap:()->Unit={}) {
     AdaptiveMenu{LandscapeLogbook(ledger,onBack,onTap)}
 }
 
@@ -63,23 +62,16 @@ private fun LandscapeLogbook(ledger:Ledger,onBack:()->Unit,onTap:()->Unit){
     var tab by rememberSaveable{mutableIntStateOf(0)}
     var build by rememberSaveable{mutableIntStateOf(0)}
     var tier by rememberSaveable{mutableIntStateOf(0)}
-    var status by rememberSaveable{mutableIntStateOf(0)}
-    var family by rememberSaveable{mutableIntStateOf(0)}
-    var cardBuild by rememberSaveable{mutableIntStateOf(0)}
-    var moreFilters by rememberSaveable{mutableStateOf(false)}
     var frameId by rememberSaveable{mutableIntStateOf(-1)}
-    var cardId by rememberSaveable{mutableIntStateOf(-1)}
     var enemyId by rememberSaveable{mutableIntStateOf(-1)}
     val tankScroll=rememberLazyListState()
-    val cardScroll=rememberLazyListState()
-    val missionScroll=rememberLazyListState()
-    val detail=frameId>=0 || cardId>=0 || enemyId>=0
-    val back={onTap();if(detail){frameId=-1;cardId=-1;enemyId=-1}else onBack()}
+    val detail=frameId>=0 || enemyId>=0
+    val back={onTap();if(detail){frameId=-1;enemyId=-1}else onBack()}
     BackHandler(onBack=back)
     BoxWithConstraints(Modifier.fillMaxSize().background(c.ground).testTag("landscape-logbook")){
         val wide=maxWidth>=700.dp
         val columns=if(maxWidth>=900.dp)3 else if(maxWidth>=550.dp)2 else 1
-        val tabs=listOf("Tanks","Cards","Missions","Enemies","Perks")
+        val tabs=listOf("Tanks","Enemies","Perks")
         Column(Modifier.fillMaxSize().padding(horizontal=8.dp,vertical=5.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
         Row(Modifier.fillMaxWidth().height(46.dp).depotPanel().padding(horizontal=5.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
             BackButton(if(detail)"Logbook" else "Home",back)
@@ -94,8 +86,6 @@ private fun LandscapeLogbook(ledger:Ledger,onBack:()->Unit,onTap:()->Unit){
         if(frameId>=0&&ledger.knowsTank(TankEvolution.fromId(frameId))){
             val frame=TankEvolution.fromId(frameId)
             TankDetails(frame,Modifier.weight(1f))
-        }else if(cardId>=0&&ledger.knowsCard(cardId)){
-            CardDetails(cardId,ledger,Modifier.weight(1f))
         }else if(enemyId>=0&&ledger.seen.getOrElse(enemyId){false}){
             EnemyDetails(enemyId,ledger,Modifier.weight(1f))
         }else{
@@ -131,69 +121,10 @@ private fun LandscapeLogbook(ledger:Ledger,onBack:()->Unit,onTap:()->Unit){
                     if(filtered.isEmpty())item{Text("No tanks match these filters.",Type.body,c.ink2)}
                     item{Spacer(Modifier.height(12.dp))}
                 }
-            }else if(tab==3){
+            }else if(tab==1){
                 EnemyLogbook(ledger,{enemyId=it;onTap()},Modifier.weight(1f),columns)
-            }else if(tab==4){
-                PerkLogbook(ledger,Modifier.weight(1f))
             }else{
-                FilterBar(listOf("All","Unlocked","Locked","Legacy"),status,{status=it})
-                Row(Modifier.fillMaxWidth().padding(vertical=4.dp),verticalAlignment=Alignment.CenterVertically){
-                    Text(if(moreFilters)"Compatible builds" else "Filter by build",Type.footnote,c.ink2,Modifier.weight(1f))
-                    Text(if(moreFilters)"Hide" else "Show",Type.subhead,c.accent,Modifier.clickable{if(moreFilters)cardBuild=0;moreFilters=!moreFilters}.padding(horizontal=12.dp,vertical=8.dp))
-                }
-                if(moreFilters){FilterBar(BuildFilter.entries.map{it.label},cardBuild,{cardBuild=it})}
-                Spacer(Modifier.height(4.dp))
-                FilterBar(listOf("All families")+CardFamily.entries.map(::familyName),family,{family=it})
-                val cards=remember(ledger,tab,family,cardBuild,status){(0 until Upgrades.count).filter { id ->
-                    val mission=CardMission.forUpgrade(id)
-                    val legacy=CodexCatalog.legacy(id)
-                    val unlocked=!legacy && (mission==null || mission.unlocked(totals))
-                    (tab!=2 || mission!=null) &&
-                    (if(!ledger.knowsCard(id))family==0&&cardBuild==0&&status==0 else
-                        (family==0 || Upgrades.of(id).family.ordinal==family-1) &&
-                        (cardBuild==0 || CodexCatalog.compatible(id,BuildFilter.entries[cardBuild])) &&
-                        when(status){1->unlocked;2->!legacy&&!unlocked;3->legacy;else->true})
-                }
-                }
-                val cardRows=remember(cards,columns){cards.chunked(columns)}
-                Text(if(tab==2)"${CardMission.entries.count{it.unlocked(totals)}} / ${CardMission.entries.size} missions unlocked · rewards enter new runs" else "${cards.size} cards · Tap for stats and compatible builds",Type.footnote,c.ink2,Modifier.padding(vertical=4.dp))
-                LazyColumn(Modifier.weight(1f).fillMaxWidth(),state=if(tab==2)missionScroll else cardScroll,verticalArrangement=Arrangement.spacedBy(6.dp)){
-                    items(cardRows,key={it.first()}){row->
-                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                            for(id in row){
-                                val def=Upgrades.of(id);val mission=CardMission.forUpgrade(id)
-                                val legacy=CodexCatalog.legacy(id);val locked=mission!=null&&!mission.unlocked(totals)
-                                val known=ledger.knowsCard(id)
-                                Column(Modifier.weight(1f).background(c.surface,RoundedCornerShape(10.dp)).clickable(enabled=known){onTap();cardId=id}.padding(11.dp)){
-                                    if(!known){
-                                        Text("???",Type.headline,c.ink3)
-                                        Text(if(tab==2)"Unknown mission reward" else "Purchase this upgrade in a campaign to discover it.",Type.footnote,c.ink2)
-                                        if(tab==2&&mission!=null){Text(mission.goal,Type.footnote,c.ink2);Text("${mission.progress(totals).coerceAtMost(mission.target)} / ${mission.target}",Type.caption,c.ink2)}
-                                    }else{
-                                    Text(when{legacy->"LEGACY";locked->"LOCKED";mission!=null->mission.rarity.label.uppercase();Upgrades.firstStage(id)==15->"STAGE 15+";else->familyName(def.family).uppercase()},Type.caption,if(locked||legacy)c.ink3 else c.accent)
-                                    Row(verticalAlignment=Alignment.CenterVertically){
-                                        Text(def.name,Type.headline,c.ink,Modifier.weight(1f),maxLines=2);Chevron(c.ink3)
-                                    }
-                                    Text(def.blurb,Type.footnote,c.ink2,maxLines=2)
-                                    if(mission!=null) {
-                                        if(tab==2)Text(mission.goal,Type.footnote,c.ink2)
-                                        val progress=mission.progress(totals).coerceAtMost(mission.target)
-                                        Row(Modifier.fillMaxWidth().padding(top=5.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                                            Box(Modifier.weight(1f).height(4.dp).background(c.track,RoundedCornerShape(2.dp))){
-                                                Box(Modifier.fillMaxWidth(progress.toFloat()/mission.target).height(4.dp).background(c.accent,RoundedCornerShape(2.dp)))
-                                            }
-                                            Text("$progress / ${mission.target}",Type.caption,c.ink2)
-                                        }
-                                    }
-                                    }
-                                }
-                            }
-                            if(row.size<columns)Spacer(Modifier.weight(1f))
-                        }
-                    }
-                    if(cards.isEmpty())item{Text("No cards match these filters.",Type.body,c.ink2)}
-                    item{Spacer(Modifier.height(12.dp))}
-                }
+                PerkLogbook(ledger,Modifier.weight(1f))
             }
         }
         }
@@ -289,35 +220,6 @@ private fun DiagramValue(stat:ArsenalStat,align:TextAlign){
     }
 }
 
-@Composable
-private fun CardDetails(id:Int,ledger:Ledger,modifier:Modifier){
-    val c=Theme.colors;val def=Upgrades.of(id);val mission=CardMission.forUpgrade(id)
-    Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical=Space.x2),verticalArrangement=Arrangement.spacedBy(8.dp)){
-        Text(def.name,Type.largeTitle,c.ink)
-        Text(def.blurb,Type.body,c.ink2)
-        DetailStat("Family",familyName(def.family))
-        DetailStat("Run rank limit",Upgrades.runCap(id).toString())
-        if(CodexCatalog.legacy(id)){
-            Text("Legacy only: existing old saves may contain this card, but it no longer appears in new shops.",Type.body,c.ink2)
-        }else{
-            val stage=CodexCatalog.firstStage(id)
-            DetailStat("First eligible stage",stage.toString())
-            DetailStat("First-rank base price","${Upgrades.price(id,0,stage)} coins (before rarity, character and skill discounts)")
-            Text("Rarity & rank gains",Type.headline,c.ink)
-            for(rarity in CardRarity.entries.filter{mission==null||it==mission.rarity})
-                DetailStat(rarity.label,"Up to ${rarity.levels} rank(s) · ${rarity.weight}% initial base roll")
-            if(mission!=null){
-                Text(if(mission.unlocked(ledger.totals))"Mission complete" else "Unlock mission",Type.headline,c.accent)
-                Text(mission.goal,Type.body,c.ink)
-                Text("${mission.progress(ledger.totals).coerceAtMost(mission.target)} / ${mission.target}",Type.subhead,c.ink2)
-            }
-            Text("Compatible tank families",Type.headline,c.ink)
-            Text(BuildFilter.entries.filter{it!=BuildFilter.ALL && CodexCatalog.compatible(id,it)}.joinToString(" · "){it.label},Type.body,c.ink2)
-            Text("Exact compatible frames",Type.headline,c.ink)
-            Text(TankEvolution.entries.filter{ledger.knowsTank(it)&&Upgrades.offered(id,it)}.joinToString(" · "){it.label}.ifBlank{"Discover compatible tanks in campaign."},Type.footnote,c.ink2)
-        }
-    }
-}
 @Composable
 private fun DetailStat(label:String,value:String){
     val c=Theme.colors

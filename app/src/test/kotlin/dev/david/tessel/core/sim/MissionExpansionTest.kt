@@ -6,28 +6,23 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class MissionExpansionTest{
-    @Test fun thresholdsUseDurableTotalsAndStableIds(){
-        val t=Totals();assertEquals(0,CardMission.mask(t));assertEquals(8,CardMission.entries.size)
-        t.kills=999;t.shots=9999;t.revives=4;t.deepest=24
-        assertFalse(CardMission.SCAVENGER.unlocked(t));assertFalse(CardMission.PHASE_CAPACITOR.unlocked(t))
-        assertFalse(CardMission.GUARDIAN_KIT.unlocked(t));assertFalse(CardMission.DRONE_RELAY.unlocked(t))
-        t.kills++;t.shots++;t.revives++;t.deepest++
-        for(m in CardMission.entries.drop(4))assertTrue(m.unlocked(t))
-        assertEquals(255,CardMission.allMask);assertEquals(1,CardMission.FIELD_MEDIC.bit);assertEquals(128,CardMission.DRONE_RELAY.bit)
-    }
-    @Test fun newMissionCardsRespectRarityUnlockAndTankCompatibility(){
-        for(m in CardMission.entries.drop(4)){
-            assertFalse(CardMission.eligible(m.upgrade,0))
-            assertTrue(CardMission.eligible(m.upgrade,m.bit,m.rarity))
-            for(tier in CardRarity.entries.filter{it!=m.rarity})assertFalse(CardMission.eligible(m.upgrade,m.bit,tier))
-            assertTrue(Upgrades.availableAt(m.upgrade,1))
+    @Test fun formerUnlocksUseExactFrameStageAndRarityWithAnEmptyMask(){
+        val ids=listOf(Upgrades.FIELD_MEDIC,Upgrades.AFTERBURNER,Upgrades.TITAN_PLATING,Upgrades.CORE_BREAKER,
+            Upgrades.SCAVENGER,Upgrades.PHASE_CAPACITOR,Upgrades.GUARDIAN_KIT,Upgrades.DRONE_RELAY)
+        for(f in TankEvolution.entries){
+            val w=World(47);w.reset(1,47);w.devSetFrame(f)
+            val data=AbilityShopData.capture(w,0,PlayerState())
+            for(id in ids){
+                assertEquals(Upgrades.offered(id,f)&&Upgrades.availableAt(id,w.stage),data.caps[id]>=0)
+                assertEquals(1,CardRarity.entries.count{UpgradeOffers.matches(id,it)})
+            }
         }
         assertFalse(Upgrades.offered(Upgrades.DRONE_RELAY,TankEvolution.BASIC))
         assertTrue(Upgrades.offered(Upgrades.DRONE_RELAY,TankEvolution.OVERSEER))
         assertFalse(Upgrades.offered(Upgrades.PHASE_CAPACITOR,TankEvolution.SPIKE))
     }
     @Test fun allEightMissionBitsRoundTripThroughLobbyRematchAndSave(){
-        val all=CardMission.allMask
+        val all=UpgradeOffers.LEGACY_MASK
         val choice=LobbyChoice(CharacterDef.BALANCED,all,true)
         assertEquals(1 to choice,Wire.readLobbyChoice(Wire.lobbyChoice(1,choice)))
         val w=World(seed=9L);w.reset(2,9L);w.players.missionMask[1]=all
