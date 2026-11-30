@@ -2,7 +2,7 @@
 package dev.david.tessel.core.balance
 
 object GameBalance {
-    const val CHECKSUM = "f925a5ee5b8a1e93850faeeb3f2e8c0b04bc8bc70b7e5e88a18c62a3e1a20843"
+    const val CHECKSUM = "1510802efa74cb7f0a9c574ba94220e31f2cf5fe849a77a665a3d7cb2f3bf45c"
     class DifficultyTuning(
         val spawn: Float,
         val speed: Float,
@@ -939,5 +939,7 @@ object GameBalance {
         const val generalGemPercent: Int = 33
         const val firstMasteryGateGems: Int = 2
         const val legacyPurchaseDepth: Int = 2
+        const val firstPrestigeCounts: Int = 2
+        const val nextPrestigeCounts: Int = 1
     }
 }

@@ -38,12 +38,45 @@ fun main(){
     val retained=heap()-prior
     println("full network nodes=${m.points.size} edges=${m.edges.size} render-model heap delta=$retained bytes generation=${gen/1e6} ms")
     println("1000 viewport traversals=${scan/1e6} ms mean node candidates=${scanned/1000} mean edge candidates=${edgeCount/1000}")
+    check(m.points.all{it.key in m.byKey})
+    val hullLinks=m.edges.takeLast(m.macroCount)
+    fun orient(a:TankSpecializationPoint,b:TankSpecializationPoint,c:TankSpecializationPoint)=
+        (b.x-a.x).toDouble()*(c.y-a.y)-(b.y-a.y).toDouble()*(c.x-a.x)
+    for(edge in hullLinks){
+        val a=m.byKey.getValue(edge.a);val b=m.byKey.getValue(edge.b)
+        for(other in m.edges){
+            val u=m.byKey.getValue(other.a);val v=m.byKey.getValue(other.b)
+            check(orient(a,b,u)*orient(a,b,v)>=0||orient(u,v,a)*orient(u,v,b)>=0){"Inter-region crossing $edge $other"}
+        }
+        for(p in m.points){
+            if(p==a||p==b)continue
+            val dx=(b.x-a.x).toDouble();val dy=(b.y-a.y).toDouble()
+            val t=(((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy)).coerceIn(0.0,1.0)
+            check(kotlin.math.hypot(p.x-a.x-t*dx,p.y-a.y-t*dy)>49.0){"Inter-region line crosses ${p.key}"}
+        }
+    }
+    println("Audited ${hullLinks.size} inter-region links against every edge and node.")
     val profile=l.expansionProfile
     check(ExpansionProfile.read(Wire.buffer(ExpansionProfile.BYTES).also{profile.write(it);it.flip()})==profile)
     val w=World(23);w.reset(players=MAX_PLAYERS,seed=23,difficulty=Difficulty.HARD);for(i in 0 until MAX_PLAYERS)w.players.expansionProfiles[i]=profile
-    val cp=w.capture().write();check(Checkpoint.read(cp)!=null)
+    val captured=w.capture()
+    captured.names.indices.forEach{captured.names[it]="x".repeat(60)}
+    val cp=captured.write();check(Checkpoint.read(cp)!=null)
     val wire=Wire.buffer(MAX_MESSAGE*2);Protocol.writeSnapshot(wire,w,false,false,0,Events(),Events(),Events(),0,Echo())
     println("frame-full ledger=${l.write().size} profile=${ExpansionProfile.BYTES} eight-seat checkpoint=${cp.size} populated snapshot=${Wire.finish(wire).size} packet ceiling=$MAX_MESSAGE bytes")
+    repeat(MAX_ENEMIES){w.enemies.add(it,Bestiary.DOT,300f,300f,2f)}
+    repeat(MAX_COINS){w.coins.add(it,500f,500f,0f,0f,1)}
+    val born=Events(SNAPSHOT_SHOTS);val gone=Events(SNAPSHOT_SHOTS);val outbox=Events(SNAPSHOT_EVENTS)
+    repeat(SNAPSHOT_SHOTS){born.add(1,it);gone.add(1,it)}
+    repeat(SNAPSHOT_EVENTS){outbox.add(1,0)}
+    w.core.show(1,0,0,1f)
+    val hazard=w.core.hazards
+    hazard.show(1f,0,0,1f,1f,hazard.x.size,FloatArray(hazard.x.size),FloatArray(hazard.x.size))
+    w.adopt(w.tick,45,Phase.SHOP,0,MAX_PLAYERS,Difficulty.HARD,-1,0f);w.shop.open(w)
+    wire.clear();Protocol.writeSnapshot(wire,w,false,false,0,outbox,born,gone,0,Echo())
+    val dense=Wire.finish(wire);check(dense.size<=MAX_MESSAGE)
+    Protocol.readSnapshot(Wire.open(dense),Snapshot())
+    println("Capacity fixture of eight seats, full enemies, coins, events and projectile deltas: ${dense.size} snapshot bytes.")
     // Near the historic 16,384 ID limit, use deep, valid prefixes and retained run history.
     val source=linkedSetOf(PassiveExpansion.root(PassiveExpansion.familyId(TankEvolution.BASIC)),OrganicResearch.root(TankEvolution.BASIC))
     var id=OrganicResearch.root(TankEvolution.BASIC)

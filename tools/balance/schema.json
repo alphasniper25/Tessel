@@ -4305,7 +4305,9 @@
         "generalGoldPercent",
         "generalGemPercent",
         "firstMasteryGateGems",
-        "legacyPurchaseDepth"
+        "legacyPurchaseDepth",
+        "firstPrestigeCounts",
+        "nextPrestigeCounts"
       ],
       "properties": {
         "coreGems": {
@@ -4415,6 +4417,18 @@
           "minimum": 0,
           "maximum": 4,
           "description": "Maximum depth for remaining legacy branches. Historical deeper IDs are preserved."
+        },
+        "firstPrestigeCounts": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 12,
+          "description": "Permanent effect counts at the first completed prestige."
+        },
+        "nextPrestigeCounts": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 12,
+          "description": "Additional permanent effect counts per subsequent prestige."
         }
       }
     }

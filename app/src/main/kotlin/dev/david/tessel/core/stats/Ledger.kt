@@ -537,12 +537,14 @@ class Ledger {
         val V6_TAIL get()=20+GeneralTrack.entries.size*8
         private fun tail(format:Int)=when{format>=7->V6_TAIL+V7_EXTRA;format>=6->V6_TAIL;format>=5->V5_TAIL;else->0}
         const val MAX_RUNS = 200
+        const val MAX_FILE_BYTES = 2 * 1024 * 1024
 
         /** Room for one entry in [write]. */
         private const val RUN_BYTES = 56
 
         /** Null when [bytes] are not a ledger this version can read. */
         fun read(bytes: ByteArray): Ledger? {
+            if (bytes.size > MAX_FILE_BYTES) return null
             val buf = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
             return try {
                 if (buf.get() != 'T'.code.toByte() || buf.get() != 'L'.code.toByte()) return null
@@ -575,6 +577,7 @@ class Ledger {
                     }
                 }
                 val n = buf.short.toInt()
+                require(n in 0..MAX_RUNS)
                 for (i in 0 until n) {
                     val endedAt = buf.long
                     val difficulty = Difficulty.entries.getOrNull(buf.get().toInt()) ?: return null

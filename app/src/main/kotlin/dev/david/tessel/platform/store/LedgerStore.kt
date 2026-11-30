@@ -18,17 +18,20 @@ import java.util.concurrent.Executors
 class LedgerStore(private val file: File) {
     private val disk = Executors.newSingleThreadExecutor { r -> Thread(r, "ledger").apply { isDaemon = true } }
     private val lock = Any()
+    private var preserveOriginal = false
     private var ledger = load()
     private val flow = MutableStateFlow(ledger.copy())
     val state: StateFlow<Ledger> = flow
 
     private fun load(): Ledger {
-        val bytes = try {
-            if (file.exists()) file.readBytes() else null
+        if (!file.exists()) return Ledger()
+        val decoded = try {
+            if (file.length() <= Ledger.MAX_FILE_BYTES) Ledger.read(file.readBytes()) else null
         } catch (_: IOException) {
             null
         }
-        return bytes?.let { Ledger.read(it) } ?: Ledger()
+        preserveOriginal = decoded == null
+        return decoded ?: Ledger()
     }
 
     /** Adds a finished run. True when it is the best solo score on its difficulty so far. */
@@ -114,6 +117,17 @@ class LedgerStore(private val file: File) {
     private fun writeAtomic(bytes:ByteArray) {
         val next=File(file.parentFile,file.name+".new")
         java.io.FileOutputStream(next).use{it.write(bytes);it.fd.sync()}
+        if (preserveOriginal) {
+            // Preserve an unreadable or newer-format original before the first replacement.
+            val backup = java.nio.file.Files.createTempFile(file.absoluteFile.parentFile.toPath(), "ledger-unreadable-", ".bak")
+            try {
+                java.nio.file.Files.copy(file.toPath(), backup, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+            } catch (failure: IOException) {
+                java.nio.file.Files.deleteIfExists(backup)
+                throw failure
+            }
+            preserveOriginal = false
+        }
         java.nio.file.Files.move(next.toPath(),file.toPath(),java.nio.file.StandardCopyOption.ATOMIC_MOVE,java.nio.file.StandardCopyOption.REPLACE_EXISTING)
     }
 

@@ -22,6 +22,7 @@ class ConfigurationTests(unittest.TestCase):
 
     def test_invalid_configurations(self):
         cases = [
+            ("organic.firstPrestigeCounts", 4), ("organic.nextPrestigeCounts", 3),
             ("organic.generalRequiredLayers", 4), ("organic.prestigeCountCap", 2),
             ("organic.bridges.TWIN_TRIPLET_POWER.second","TWIN"),
             ("organic.bridges.TWIN_TRIPLET_POWER.counts",3),

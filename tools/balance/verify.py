@@ -25,13 +25,16 @@ def check_baseline(compiler, tmp):
     jar = tmp / "baseline-comparison.jar"
     checks = [("BalanceGolden", "golden.sha256"), ("CompatibilityGolden", "compatibility.sha256"),
               ("ShopQuoteGolden", "shop-quotes.txt")]
-    compile_probe(compiler, CORE, [GOLD / (name + ".kt") for name, _ in checks], jar)
+    audits = sorted((ROOT / "development/organic").glob("*Audit.kt"))
+    compile_probe(compiler, CORE, [GOLD / (name + ".kt") for name, _ in checks] + audits, jar)
     for name, filename in checks:
         result = execute(jar, name)
         expected = (GOLD / filename).read_text()
         if result != expected:
             raise ValueError("".join(difflib.unified_diff(expected.splitlines(True), result.splitlines(True), filename, "candidate")))
         print(result, end="")
+    for audit in audits:
+        subprocess.run(["java", "-Xmx2g", "-cp", str(jar), "dev.david.tessel.core.content." + audit.stem + "Kt"], check=True)
 
 
 def check_edited_config(compiler, tmp):

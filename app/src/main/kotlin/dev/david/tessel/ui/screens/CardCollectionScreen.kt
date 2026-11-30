@@ -22,6 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.david.tessel.core.content.*
@@ -43,6 +44,8 @@ private fun FilterBar(options:List<String>,selected:Int,choose:(Int)->Unit) {
         }
     }
 }
+private val logbookSpecs = TankEvolution.entries.map { frame -> lazy { ArsenalFrameStats.forFrame(frame) } }
+
 private fun f(v:Float)=String.format(Locale.US,"%.2f",v).trimEnd('0').trimEnd('.')
 private fun familyName(f:CardFamily)=f.name.lowercase().replaceFirstChar { it.uppercase() }
 
@@ -114,7 +117,7 @@ private fun LandscapeLogbook(ledger:Ledger,onBack:()->Unit,onTap:()->Unit){
                             for(frame in row){
                                 val known=ledger.knowsTank(frame)
                                 Row(Modifier.weight(1f).heightIn(min=72.dp).background(c.surface,RoundedCornerShape(8.dp)).testTag("logbook-tank-"+frame.ordinal).clickable(enabled=known){onTap();frameId=frame.ordinal}.padding(horizontal=10.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                                    if(known)TankPreview(CharacterDef.BALANCED,TankLook(),Modifier.size(60.dp),frame) else MysteryMark(Modifier.size(60.dp))
+                                    if(known)TankPreview(CharacterDef.BALANCED,TankLook(),Modifier.size(60.dp).graphicsLayer(),frame) else MysteryMark(Modifier.size(60.dp))
                                     Column(Modifier.weight(1f)){
                                         Text(if(known)frame.label else "???",Type.headline,if(known)c.ink else c.ink3,maxLines=2)
                                         Text(if(!known)"Not yet piloted" else if(frame.secret)"Secret · ${CodexCatalog.role(frame)}" else "Tier ${frame.tier} · ${CodexCatalog.role(frame)}",Type.caption,if(known&&frame.secret)c.coin else c.ink2,maxLines=2)
@@ -221,7 +224,7 @@ private fun LogbookDetails(modifier:Modifier,information:@Composable ColumnScope
 @Composable
 private fun TankDetails(frame:TankEvolution,modifier:Modifier) {
     val c=Theme.colors
-    val spec=remember(frame){ArsenalFrameStats.forFrame(frame)}
+    val spec=logbookSpecs[frame.ordinal].value
     LogbookDetails(modifier.testTag("tank-details"),information={
         Text(frame.label,Type.largeTitle,c.ink)
         Text(CodexCatalog.role(frame),Type.subhead,c.accent)
@@ -240,7 +243,7 @@ private fun TankDetails(frame:TankEvolution,modifier:Modifier) {
 @Composable
 private fun TankDiagram(frame:TankEvolution,stats:List<ArsenalStat>){
     val c=Theme.colors
-    BoxWithConstraints(Modifier.fillMaxWidth().height(176.dp).background(c.surface,RoundedCornerShape(10.dp)).testTag("tank-diagram")){
+    BoxWithConstraints(Modifier.fillMaxWidth().height(176.dp).background(c.surface,RoundedCornerShape(10.dp)).graphicsLayer().testTag("tank-diagram")){
         val spriteSize=minOf(150.dp,maxWidth*.38f)
         Canvas(Modifier.fillMaxSize()){
             val w=size.width;val h=size.height

@@ -160,8 +160,8 @@ internal class TankSpecializationMap(
             }
             // Attach each long connection to an outward-facing node of the same neighborhood.
             // Distant LOD collapses that neighborhood to the tank root on the same world map.
-            fun connect(a:TankSpecializationPoint,b:TankSpecializationPoint) {
-                macroEdges+=TankSpecializationEdge(a.key,b.key)
+            fun connect(a:TankSpecializationPoint,b:TankSpecializationPoint,navigation:Boolean=false) {
+                macroEdges+=TankSpecializationEdge(a.key,b.key,navigation)
                 val left=if(a.root&&a.id!=OrganicResearch.CORE)neighborhoods.getValue(a.frame) else listOf(a)
                 val right=if(b.root&&b.id!=OrganicResearch.CORE)neighborhoods.getValue(b.frame) else listOf(b)
                 var u=a;var v=b
@@ -169,13 +169,13 @@ internal class TankSpecializationMap(
                     val dx=(v.x-u.x).toDouble();val dy=(v.y-u.y).toDouble()
                     u=left.maxBy{it.x*dx+it.y*dy};v=right.minBy{it.x*dx+it.y*dy}
                 }
-                edges+=TankSpecializationEdge(u.key,v.key)
+                edges+=TankSpecializationEdge(u.key,v.key,navigation)
             }
             for ((f,anchor) in regions) {
                 val parent=OrganicResearch.parent(f)
-                val upstream=if(parent==null)core else regions[parent]?:continue
+                val upstream=parent?.let(regions::get)?:core
                 val b=bridges.firstOrNull{it.a==parent&&it.b==f}
-                if(b==null)connect(upstream,anchor)
+                if(b==null)connect(upstream,anchor,parent!=null&&upstream==core)
                 else {
                     val joint=TankSpecializationPoint(f,b.id,(upstream.x+anchor.x)*.5f,(upstream.y+anchor.y)*.5f)
                     nodes+=joint;connect(upstream,joint);connect(joint,anchor)

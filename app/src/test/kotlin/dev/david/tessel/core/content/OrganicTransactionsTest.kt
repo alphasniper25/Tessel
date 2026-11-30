@@ -74,4 +74,39 @@ class OrganicTransactionsTest {
         assertEquals(wallet,imported.gold to imported.gems);assertArrayEquals(imported.write(),Ledger.read(imported.write())!!.write())
         assertNull(Ledger.read(imported.write().dropLast(1).toByteArray()))
     }
+    @Test fun grandfatheredOrphanAndPaidMasteryStayEffectiveAfterReset(){
+        val l=funds();val f=TankEvolution.OVERLORD
+        l.prepareAncestors(f);check(l.unlockTank(f))
+        for(e in TankMastery.effects){
+            check(l.buyTankResearch(f,TankMastery.id(f,e,1,true)))
+            for(n in 1..6)check(l.buyTankResearch(f,TankMastery.id(f,e,n)))
+        }
+        for(n in 1..3)check(l.buyTankResearch(f,Techniques.rankId(f,n)))
+        // A legal Build 55 account could unlock a regular type directly.
+        val data=l.expansions.filterNot{it==OrganicResearch.root(TankEvolution.OVERSEER)||it==OrganicResearch.root(TankEvolution.SNIPER)}.toSet()
+        Ledger::class.java.getDeclaredField("expansions").apply{isAccessible=true}.set(l,data)
+        val bytes=l.write().let{it.copyOf(it.size-Ledger.V7_EXTRA)};bytes[2]=6
+        val old=Ledger.read(bytes)!!;assertTrue(old.ownsTank(f));assertFalse(old.ownsTank(TankEvolution.OVERSEER))
+        val map=TankSpecializationMap.network(old);val orphan=TankSpecializationMap.root(f)
+        assertTrue(map.overviewEdges.any{it.b==orphan.key})
+        assertTrue(old.prestige(f,0))
+        val loaded=Ledger.read(old.write())!!
+        for(e in TankMastery.effects){
+            assertEquals(6,loaded.veteranRank(f,e));assertEquals(1,loaded.veteranGate(f,e))
+            assertEquals(0,loaded.masteryRank(f,e))
+            assertTrue(loaded.expansionProfile.count(PassiveExpansion.frameId(f),e)>=6)
+        }
+        assertEquals(3,loaded.expansionProfile.techniqueRank(f))
+        assertFalse(loaded.prestige(f,1))
+    }
+    @Test fun gatesAloneAndAnUnfinishedSeventhTrackCannotQualify(){
+        val l=funds();l.generalReady(1)
+        val encoded=l.write()
+        val offset=encoded.size-Ledger.V7_EXTRA-8
+        ByteBuffer.wrap(encoded).order(ByteOrder.LITTLE_ENDIAN).putInt(offset,7)
+        val missed=Ledger.read(encoded)!!
+        assertFalse(missed.prestigeEligible(null));assertFalse(missed.prestige(null,0))
+        assertTrue(missed.buyRepeat(GeneralTrack.TRADE));assertTrue(missed.prestigeEligible(null))
+    }
+
 }

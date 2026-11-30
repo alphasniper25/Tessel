@@ -2707,6 +2707,8 @@
     "abilityMilestone": 1,
     "prestigeCap": 3,
     "prestigeCountCap": 4,
+    "firstPrestigeCounts": 2,
+    "nextPrestigeCounts": 1,
     "bridgeStackCap": 2,
     "bridges": {
       "TWIN_TRIPLET_POWER": {

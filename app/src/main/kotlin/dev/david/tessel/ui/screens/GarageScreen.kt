@@ -26,9 +26,10 @@ import dev.david.tessel.ui.theme.*
 fun TankPreview(character: CharacterDef, look: TankLook, modifier: Modifier = Modifier, evolution: TankEvolution = TankEvolution.BASIC, projectileRadius:Float=TankWeaponGeometry.baseRadius(evolution)) {
     val colors = Theme.colors
     val art = remember { TankArt() }
+    val radiusFactor=remember(evolution,projectileRadius){minOf(if(evolution==TankEvolution.BASIC) .30f else .20f, .42f/(TankWeaponGeometry.mounts(evolution,projectileRadius=projectileRadius).maxOfOrNull{kotlin.math.hypot(it.tipX,it.tipY)+it.tipWidth*.5f}?:1f).coerceAtLeast(1f))}
     Canvas(modifier) {
         art.draw(drawContext.canvas.nativeCanvas, size.width * .46f, size.height * .5f,
-            minOf(size.width,size.height)*minOf(if(evolution==TankEvolution.BASIC) .30f else .20f, .42f/(TankWeaponGeometry.mounts(evolution,projectileRadius=projectileRadius).maxOfOrNull{kotlin.math.hypot(it.tipX,it.tipY)+it.tipWidth*.5f}?:1f).coerceAtLeast(1f)), .8f, -.6f, character, look,
+            minOf(size.width,size.height)*radiusFactor, .8f, -.6f, character, look,
             if (colors.dark) dev.david.tessel.design.mix(colors.ink.toArgb(), colors.ground.toArgb(), .16f) else colors.ink.toArgb(),
             if (colors.dark) colors.ink.toArgb() else dev.david.tessel.design.mix(colors.ink.toArgb(), colors.ground.toArgb(), .32f), colors.ground.toArgb(), evolution=evolution,projectileRadius=projectileRadius)
     }

@@ -137,4 +137,57 @@ class StoresTest {
         assertNotNull(store.state.value)
         assertEquals(0, store.state.value.runs.size)
     }
+
+    @Test
+    fun confirmedBridgeRacesChargeOnceAndSurviveRestart() {
+        val file = File(dir, "ledger.dat")
+        val l = dev.david.tessel.core.stats.Ledger()
+        val bridge = dev.david.tessel.core.content.OrganicResearch.bridges.first()
+        l.grantTestCurrency(0, 100)
+        check(l.buyTankCore() && l.unlockTank(bridge.a) && l.unlockTank(bridge.b))
+        file.writeBytes(l.write())
+        val store = LedgerStore(file)
+        val callers = java.util.concurrent.Executors.newFixedThreadPool(4)
+        try {
+            val attempts = (1..8).map { java.util.concurrent.Callable { store.buyBridge(bridge.id) } }
+            assertEquals(1, callers.invokeAll(attempts).count { it.get() })
+        } finally {
+            callers.shutdown()
+        }
+        val reopened = LedgerStore(file)
+        assertTrue(reopened.state.value.ownsBridge(bridge))
+        assertEquals(l.gems - bridge.gems, reopened.state.value.gems)
+        assertFalse(reopened.buyBridge(bridge.id))
+    }
+
+    @Test
+    fun interruptedWriteKeepsWalletAndOriginalFile() {
+        val file = File(dir, "ledger.dat")
+        val l = dev.david.tessel.core.stats.Ledger()
+        l.grantTestCurrency(0, 10)
+        val before = l.write()
+        file.writeBytes(before)
+        val store = LedgerStore(file)
+        File(dir, "ledger.dat.new").mkdir()
+        assertFalse(store.buyTankCore())
+        assertFalse(store.state.value.tankCore)
+        assertEquals(l.gems, store.state.value.gems)
+        org.junit.Assert.assertArrayEquals(before, file.readBytes())
+        File(dir, "ledger.dat.new").delete()
+        assertTrue(store.buyTankCore())
+        assertTrue(LedgerStore(file).state.value.tankCore)
+    }
+
+    @Test
+    fun futureOrOversizedLedgerIsPreservedBeforeReplacement() {
+        val file = File(dir, "ledger.dat")
+        val original = ByteArray(dev.david.tessel.core.stats.Ledger.MAX_FILE_BYTES + 1) { 17 }
+        file.writeBytes(original)
+        val store = LedgerStore(file)
+        store.record(entry(45))
+        store.settle()
+        val backup = dir.listFiles()!!.single { it.name.startsWith("ledger-unreadable-") }
+        org.junit.Assert.assertArrayEquals(original, backup.readBytes())
+        assertEquals(45, LedgerStore(file).state.value.bestOn(Difficulty.NORMAL)!!.score)
+    }
 }

@@ -37,6 +37,9 @@ fun main(){
         val m=TankSpecializationMap.research(f,owned)
         bad+=audit(f.name,m.points.map{P(it.key,it.x.toDouble(),it.y.toDouble())},m.edges.map{it.a to it.b},50.0)
     }
+    val slotsNew=(0..15).map(OrganicResearchGraph::childOffset)
+    check(slotsNew.distinct().size==slotsNew.size && slotsNew.all{it in -.5.. .5})
+    check(general.edges.any{it.adjacency&&general.byId[it.a]?.track==GeneralTrack.DAMAGE&&general.byId[it.b]?.track==GeneralTrack.REFRESH})
     val future=(0 until 9).flatMap{s->(0 until 18).map{i->val k="$s-$i";val p=OrganicResearchGraph.point(k,s,9,i,1100.0,190.0,-1.0);P(k,p.x.toDouble(),p.y.toDouble())}}
     val slots=(0 until 9).flatMap{s->(0 until 18).map{i->val c=OrganicResearchGraph.cell(i);Triple(s,c.row,c.column) to "$s-$i"}}.toMap()
     val links=mutableListOf<Pair<String,String>>();OrganicResearchGraph.neighbors(9,slots){a,b->links+=a to b}

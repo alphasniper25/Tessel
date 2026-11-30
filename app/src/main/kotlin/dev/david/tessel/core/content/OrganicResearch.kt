@@ -17,5 +17,6 @@ internal object OrganicResearch {
         Bridge(index, TankEvolution.valueOf(row.first), TankEvolution.valueOf(row.second),
             ExpansionEffect.valueOf(row.effect), row.title, row.gems, row.counts)
     }
-    fun prestigeCounts(level: Int) = minOf(B.Organic.prestigeCountCap, level + if (level > 0) 1 else 0)
+    fun prestigeCounts(level: Int) = if (level <= 0) 0 else
+        minOf(B.Organic.prestigeCountCap, B.Organic.firstPrestigeCounts + (level - 1) * B.Organic.nextPrestigeCounts)
 }
