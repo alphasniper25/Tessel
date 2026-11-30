@@ -1,5 +1,6 @@
 package dev.david.tessel.ui
 
+import dev.david.tessel.platform.ads.requestRewarded
 import androidx.activity.compose.BackHandler
 import dev.david.tessel.ui.screens.LogbookScreen
 import androidx.compose.animation.AnimatedVisibility
@@ -100,13 +101,7 @@ fun TesselApp(
     androidx.compose.runtime.LaunchedEffect(ads,settings.rewardedContinues){ads.enable(settings.rewardedContinues)}
     val adDiagnostic by ads.diagnostic.collectAsState()
     fun requestAd(placement:dev.david.tessel.platform.ads.AdPlacement,earned:()->Unit){
-        when(adState){
-            dev.david.tessel.platform.ads.AdState.OFF->store.update{it.copy(rewardedContinues=true)}
-            dev.david.tessel.platform.ads.AdState.PRIVACY->ads.privacy()
-            dev.david.tessel.platform.ads.AdState.UNAVAILABLE->ads.enable(true)
-            dev.david.tessel.platform.ads.AdState.READY->ads.show(placement){if(it)earned()}
-            else->Unit
-        }
+        ads.requestRewarded(placement,{store.update{it.copy(rewardedContinues=true)}},earned)
     }
     val role by game.role.collectAsState()
     val shop by game.shop.collectAsState()

@@ -44,7 +44,7 @@ private tailrec fun Context.activity():Activity?=when(this){is Activity->this;is
     Column(Modifier.fillMaxWidth().depotPanel().padding(8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
         FitText(if(signed)"Friend code · ${info.optString("code")}" else "Account friends",17f,c.ink,Modifier.fillMaxWidth(),true)
         if(!client.configured){
-            FitText("Google sign-in needs the staging server and OAuth client ID. Local players remain available below.",13f,c.ink2,Modifier.fillMaxWidth(),maxLines=2)
+            FitText("Google sign-in needs the staging server and OAuth client ID. Local play and saved runs stay available.",13f,c.ink2,Modifier.fillMaxWidth(),maxLines=2)
         }else if(!signed){
             DepotAction("Sign in with Google",{perform{client.signIn(context.activity()?:error("Open from TESSEL"));note=""}},Modifier.fillMaxWidth().height(38.dp),enabled=!busy)
         }else{

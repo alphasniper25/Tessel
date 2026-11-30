@@ -13,6 +13,16 @@ interface ContinueAds{
     fun show(placement:AdPlacement,result:(Boolean)->Unit)
     fun close()
 }
+/** An explicit user tap starts consent, retries inventory or displays exactly one placement. */
+fun ContinueAds.requestRewarded(placement:AdPlacement,optIn:()->Unit,earned:()->Unit){
+    when(state.value){
+        AdState.OFF->optIn()
+        AdState.PRIVACY->privacy()
+        AdState.UNAVAILABLE->enable(true)
+        AdState.READY->show(placement){if(it)earned()}
+        AdState.LOADING,AdState.SHOWING->Unit
+    }
+}
 class DisabledContinueAds:ContinueAds{
     override val diagnostic=MutableStateFlow("Sample provider unavailable in this build")
     override val state=MutableStateFlow(AdState.OFF)

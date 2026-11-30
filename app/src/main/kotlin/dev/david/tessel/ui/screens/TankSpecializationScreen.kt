@@ -4,6 +4,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.*
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -179,7 +181,7 @@ private fun Lineage(frames:List<TankEvolution>,focus:TankEvolution?,ledger:Ledge
             val p=pos(t);val compact=frames.size>10
             val width=if(compact)32 else 60;val height=if(compact)29 else 46
             Column(Modifier.offset((p.x-width/2).dp,(p.y-height/2).dp).size(width.dp,height.dp)
-                .depotPanel(if(t==focus)c.raised else c.surface).clickable{select(t)}.semantics{contentDescription="Inspect ${t.label}"},
+                .depotPanel(if(t==focus)c.raised else c.surface).border(if(t==focus)2.dp else 1.dp,if(t==focus||ledger.canUnlockTank(t))c.accent else if(ledger.ownsTank(t))c.ink2 else c.line,RoundedCornerShape(10.dp)).clickable{select(t)}.semantics{contentDescription="Inspect ${t.label}";stateDescription=when{ledger.ownsTank(t)->"Owned";ledger.canUnlockTank(t)->"Available";else->"Locked"}},
                 horizontalAlignment=Alignment.CenterHorizontally){
                 TankPreview(CharacterDef.BALANCED,TankLook(),Modifier.fillMaxWidth().weight(1f),t)
                 if(!compact)FitText(t.label,10f,if(ledger.ownsTank(t))c.accent else c.ink,Modifier.fillMaxWidth())

@@ -178,6 +178,27 @@ class StoresTest {
         assertTrue(LedgerStore(file).state.value.tankCore)
     }
 
+    @Test fun terminalWriteFailureRetriesLostRunKillsAndShopClaims(){
+        val file=File(dir,"ledger.dat")
+        val store=LedgerStore(file);val run=java.util.UUID(58,171)
+        check(store.beginCampaign(run))
+        val r=dev.david.tessel.core.stats.StageReceipt(run,1,dev.david.tessel.core.content.TankEvolution.BASIC,0,10,1,false)
+        val temp=File(dir,"ledger.dat.new")
+        check(temp.mkdir())
+        assertFalse(store.grantStage(r,30))
+        assertFalse(store.finishCampaign(run,entry(3),receipt=r))
+        check(temp.delete())
+        store.finishCampaign(run,entry(3),receipt=r)
+        val reopened=LedgerStore(file)
+        assertTrue(reopened.state.value.campaign.completed(run))
+        assertEquals(1L,reopened.state.value.campaign.progress(dev.david.tessel.core.stats.TaskMetric.BOSSES,true,30))
+        check(reopened.reserveShopAd(30,991))
+        check(temp.mkdir());assertFalse(reopened.redeemShopAd(30,991));check(temp.delete())
+        val retry=LedgerStore(file);val gold=retry.state.value.gold
+        assertTrue(retry.redeemShopAd(30,991));assertEquals(gold+30,retry.state.value.gold)
+        assertFalse(LedgerStore(file).redeemShopAd(30,991))
+    }
+
     @Test
     fun futureOrOversizedLedgerIsPreservedBeforeReplacement() {
         val file = File(dir, "ledger.dat")
