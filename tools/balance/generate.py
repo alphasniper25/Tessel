@@ -114,6 +114,8 @@ def generate(asset, schema):
                         lines.append(pad + "        " + ", ".join(ids[start:start+6]) + ",")
                     lines.append(f"{pad}    )")
                     lines.append(f"{pad}    operator fun get(id: Int) = rows[id]")
+                    if key == "bridges":
+                        lines.append(f"{pad}    val all get() = rows.toList()")
                 lines.append(pad + "}")
             else:
                 lines.append(f"{pad}const val {key}: {kotlin_type(s)} = {literal(value, s)}")
@@ -125,6 +127,14 @@ def check_relationships(data, schema):
     def require(condition, path, message):
         if not condition:
             raise ValueError(f"{path}: {message}")
+    organic = data["organic"]
+    require(organic["generalRequiredLayers"] <= organic["generalCycleLayers"], "organic", "unreachable general prestige")
+    frames = schema["properties"]["tanks"]["properties"]["frames"]["x-index"]
+    for key, row in organic["bridges"].items():
+        a, b, effect = row["first"], row["second"], row["effect"]
+        require(frames.index(a) < frames.index(b) and key == f"{a}_{b}_{effect}", key, "non-canonical bridge")
+        require(row["counts"] <= organic["bridgeStackCap"], key, "bridge exceeds its stack cap")
+
 
     base = data["global"]["base"]
     require(base["softCap"] + 7 * base["softCapPerPlayer"] <= 400, "global.base.softCap", "exceeds the enemy pool at eight seats")

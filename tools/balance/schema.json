@@ -4287,6 +4287,108 @@
         "cosmeticCosts"
       ],
       "additionalProperties": false
+    },
+    "organic": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "coreGems",
+        "rootGems",
+        "generalCycleLayers",
+        "generalRequiredLayers",
+        "tankRequiredRanks",
+        "abilityMilestone",
+        "prestigeCap",
+        "prestigeCountCap",
+        "bridgeStackCap",
+        "bridges"
+      ],
+      "properties": {
+        "coreGems": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20,
+          "description": "First tank research entitlement, in Gems."
+        },
+        "rootGems": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 30,
+          "description": "Each exact tank root, including the compatible legacy gateway."
+        },
+        "generalCycleLayers": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10,
+          "description": "Maximum new eight-rank layers in a cycle per track."
+        },
+        "generalRequiredLayers": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10,
+          "description": "Completed layers required independently in all seven tracks."
+        },
+        "tankRequiredRanks": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64,
+          "description": "Purchased mastery ranks in each exact-type lane for prestige."
+        },
+        "abilityMilestone": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 96,
+          "description": "Permanent ability rank required for frame prestige."
+        },
+        "prestigeCap": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10,
+          "description": "Final prestige level per scope."
+        },
+        "prestigeCountCap": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 12,
+          "description": "Maximum additive research counts through the existing diminishing-return profile."
+        },
+        "bridgeStackCap": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 6,
+          "description": "Maximum shared research counts per frame and effect."
+        },
+        "bridges": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "TWIN_TRIPLET_POWER",
+            "MACHINE_MINIGUN_TEMPO",
+            "DESTROYER_ANNIHILATOR_POWER",
+            "OVERSEER_OVERLORD_TEMPO"
+          ],
+          "properties": {
+            "TWIN_TRIPLET_POWER": {
+              "$ref": "#/$defs/BridgeTuning"
+            },
+            "MACHINE_MINIGUN_TEMPO": {
+              "$ref": "#/$defs/BridgeTuning"
+            },
+            "DESTROYER_ANNIHILATOR_POWER": {
+              "$ref": "#/$defs/BridgeTuning"
+            },
+            "OVERSEER_OVERLORD_TEMPO": {
+              "$ref": "#/$defs/BridgeTuning"
+            }
+          },
+          "x-index": [
+            "TWIN_TRIPLET_POWER",
+            "MACHINE_MINIGUN_TEMPO",
+            "DESTROYER_ANNIHILATOR_POWER",
+            "OVERSEER_OVERLORD_TEMPO"
+          ]
+        }
+      }
     }
   },
   "required": [
@@ -4298,7 +4400,8 @@
     "permanent",
     "shop",
     "enemies",
-    "economy"
+    "economy",
+    "organic"
   ],
   "additionalProperties": false,
   "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -5106,6 +5209,120 @@
         "economy"
       ],
       "additionalProperties": false
+    },
+    "BridgeTuning": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "first",
+        "second",
+        "effect",
+        "title",
+        "gems",
+        "counts"
+      ],
+      "properties": {
+        "first": {
+          "type": "string",
+          "enum": [
+            "BASIC",
+            "TWIN",
+            "MACHINE",
+            "SNIPER",
+            "RAMMER",
+            "TRIPLET",
+            "QUAD",
+            "MINIGUN",
+            "DESTROYER",
+            "ASSASSIN",
+            "OVERSEER",
+            "SMASHER",
+            "FORTRESS",
+            "FOCUS",
+            "FAN",
+            "CROSSFIRE",
+            "QUAD_GUARD",
+            "GATLING",
+            "SUPPRESSOR",
+            "ANNIHILATOR",
+            "ARTILLERY",
+            "RANGER",
+            "MARKSMAN",
+            "OVERLORD",
+            "SWARM",
+            "SPIKE",
+            "BLITZ",
+            "LANDMINE",
+            "GUARDIAN",
+            "MOTHERSHIP",
+            "PRISM",
+            "DREADNOUGHT",
+            "TEMPEST"
+          ]
+        },
+        "second": {
+          "type": "string",
+          "enum": [
+            "BASIC",
+            "TWIN",
+            "MACHINE",
+            "SNIPER",
+            "RAMMER",
+            "TRIPLET",
+            "QUAD",
+            "MINIGUN",
+            "DESTROYER",
+            "ASSASSIN",
+            "OVERSEER",
+            "SMASHER",
+            "FORTRESS",
+            "FOCUS",
+            "FAN",
+            "CROSSFIRE",
+            "QUAD_GUARD",
+            "GATLING",
+            "SUPPRESSOR",
+            "ANNIHILATOR",
+            "ARTILLERY",
+            "RANGER",
+            "MARKSMAN",
+            "OVERLORD",
+            "SWARM",
+            "SPIKE",
+            "BLITZ",
+            "LANDMINE",
+            "GUARDIAN",
+            "MOTHERSHIP",
+            "PRISM",
+            "DREADNOUGHT",
+            "TEMPEST"
+          ]
+        },
+        "effect": {
+          "type": "string",
+          "enum": [
+            "POWER",
+            "TEMPO",
+            "SIGNATURE"
+          ]
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "gems": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "Gem quote"
+        },
+        "counts": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4,
+          "description": "Exact-frame effect counts"
+        }
+      }
     }
   }
 }

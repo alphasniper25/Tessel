@@ -2,7 +2,7 @@
 package dev.david.tessel.core.balance
 
 object GameBalance {
-    const val CHECKSUM = "2257cbce73da6c8bd6081a08944b8133729196ca7a501a6ac31d431d589f975b"
+    const val CHECKSUM = "156bd5ec4a45138ecf66f546fb5817b8abe65d887b0a30b5aec028fa9d65ffcf"
     class DifficultyTuning(
         val spawn: Float,
         val speed: Float,
@@ -125,6 +125,14 @@ object GameBalance {
         val ram: Int,
         val mobility: Int,
         val economy: Int,
+    )
+    class BridgeTuning(
+        val first: String,
+        val second: String,
+        val effect: String,
+        val title: String,
+        val gems: Int,
+        val counts: Int,
     )
     const val schemaVersion: Int = 1
     object Global {
@@ -904,6 +912,28 @@ object GameBalance {
             const val ITEM_23: Int = 80
             const val ITEM_24: Int = 85
             const val ITEM_25: Int = 85
+        }
+    }
+    object Organic {
+        const val coreGems: Int = 2
+        const val rootGems: Int = 3
+        const val generalCycleLayers: Int = 2
+        const val generalRequiredLayers: Int = 1
+        const val tankRequiredRanks: Int = 2
+        const val abilityMilestone: Int = 3
+        const val prestigeCap: Int = 3
+        const val prestigeCountCap: Int = 4
+        const val bridgeStackCap: Int = 2
+        object Bridges {
+            val TWIN_TRIPLET_POWER = BridgeTuning("TWIN", "TRIPLET", "POWER", "Barrel calibration", 5, 1)
+            val MACHINE_MINIGUN_TEMPO = BridgeTuning("MACHINE", "MINIGUN", "TEMPO", "Cycle timing", 5, 1)
+            val DESTROYER_ANNIHILATOR_POWER = BridgeTuning("DESTROYER", "ANNIHILATOR", "POWER", "Heavy-shell tuning", 5, 1)
+            val OVERSEER_OVERLORD_TEMPO = BridgeTuning("OVERSEER", "OVERLORD", "TEMPO", "Drone replacement", 5, 1)
+            private val rows = arrayOf(
+                TWIN_TRIPLET_POWER, MACHINE_MINIGUN_TEMPO, DESTROYER_ANNIHILATOR_POWER, OVERSEER_OVERLORD_TEMPO,
+            )
+            operator fun get(id: Int) = rows[id]
+            val all get() = rows.toList()
         }
     }
 }

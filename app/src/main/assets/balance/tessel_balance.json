@@ -2697,5 +2697,50 @@
       "ITEM_24": 85,
       "ITEM_25": 85
     }
+  },
+  "organic": {
+    "coreGems": 2,
+    "rootGems": 3,
+    "generalCycleLayers": 2,
+    "generalRequiredLayers": 1,
+    "tankRequiredRanks": 2,
+    "abilityMilestone": 3,
+    "prestigeCap": 3,
+    "prestigeCountCap": 4,
+    "bridgeStackCap": 2,
+    "bridges": {
+      "TWIN_TRIPLET_POWER": {
+        "first": "TWIN",
+        "second": "TRIPLET",
+        "effect": "POWER",
+        "title": "Barrel calibration",
+        "gems": 5,
+        "counts": 1
+      },
+      "MACHINE_MINIGUN_TEMPO": {
+        "first": "MACHINE",
+        "second": "MINIGUN",
+        "effect": "TEMPO",
+        "title": "Cycle timing",
+        "gems": 5,
+        "counts": 1
+      },
+      "DESTROYER_ANNIHILATOR_POWER": {
+        "first": "DESTROYER",
+        "second": "ANNIHILATOR",
+        "effect": "POWER",
+        "title": "Heavy-shell tuning",
+        "gems": 5,
+        "counts": 1
+      },
+      "OVERSEER_OVERLORD_TEMPO": {
+        "first": "OVERSEER",
+        "second": "OVERLORD",
+        "effect": "TEMPO",
+        "title": "Drone replacement",
+        "gems": 5,
+        "counts": 1
+      }
+    }
   }
 }
