@@ -84,14 +84,18 @@ class ScreenshotsOrganic {
             val tally=Tally();TankEvolution.entries.forEach{tally.discover(it)};l.merge(tally)
             for(f in TankEvolution.entries)if(!l.ownsTank(f)){l.prepareAncestors(f);check(l.unlockTank(f))}
             for(f in listOf(TankEvolution.TWIN,TankEvolution.MACHINE,TankEvolution.OVERSEER)){
-                for(e in TankMastery.effects){check(l.buyTankResearch(f,TankMastery.id(f,e,1,true)));repeat(5){check(l.buyTankResearch(f,TankMastery.id(f,e,it+1)))}}
-                for(r in 1..5)check(l.buyTankResearch(f,Techniques.rankId(f,r)))
+                val ranks=if(f==TankEvolution.TWIN)24 else 5
+                for(e in TankMastery.effects)for(r in 1..ranks) {
+                    if((r-1)%8==0)check(l.buyTankResearch(f,TankMastery.id(f,e,(r-1)/8+1,true)))
+                    check(l.buyTankResearch(f,TankMastery.id(f,e,r)))
+                }
+                for(r in 1..ranks)check(l.buyTankResearch(f,Techniques.rankId(f,r)))
             }
             state=l.copy()
         }
         click("Fit all");shot("09-connected-tank-network")
         for(f in listOf(TankEvolution.TWIN,TankEvolution.MACHINE,TankEvolution.OVERSEER)){
-            select(f.label);click("×");click("−");click("−");shot("08-neighborhood-"+f.name.lowercase())
+            select(f.label);click("×");repeat(if(f==TankEvolution.TWIN)5 else 2){click("−")};shot("08-neighborhood-"+f.name.lowercase())
         }
         select("Twin");click("Prestige");shot("16-tank-prestige")
     }
