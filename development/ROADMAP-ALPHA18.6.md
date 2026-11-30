@@ -96,3 +96,21 @@ Owner has clarified that the current separate lanes/ordinal tree are not the des
 - [x] Native visual review, full regression, migration/economy report and source-only commits. No APK, no server changes.
 
 The Alpha.18.8 source implementation, measurements, migration rules and native gallery are recorded in the [validation report](organic/VERIFICATION.md). The [detailed checklist](organic/CHECKLIST.md) links this checkpoint to its evidence. Build 54 remains the playable baseline.
+
+## Alpha.18.9 / planned Build 57 — owner playtest polish package
+
+Playable Build 56 source `a149e78d7415d1f0f001c3aa52e326c44a95d99f` passed [all source checks](https://github.com/alphasniper25/Tessel/actions/runs/46389231236); [APK packaging](https://github.com/alphasniper25/Tessel/actions/runs/46389442642) succeeded. Preserve those checkpoints.
+
+**Authoritative Work specification:** [PLAYTEST-POLISH-WORK-PLAN.md](PLAYTEST-POLISH-WORK-PLAN.md). New branch `test/alpha18.9-playtest-polish`; documentation handoff only. The owner asks ChatGPT Work to implement the following, not this preparation turn.
+
+- [ ] Continue the existing general passive center pattern outward; fix unintended gaps and missing connections.
+- [ ] General prestige after full displayed finite cycle completion, concise eligibility/confirmation and final mastery; preserve old rewards.
+- [ ] Adaptive tank tree spacing, compact early map, gradual organic growth around continuous lineage/backbone; preserve all exact types, bridges and secret rules.
+- [ ] Optional rewarded personal continue after actual campaign defeat, solo/co-op, test ads and consent, host-authoritative coordination, exactly-once run finalization; production config and verified reward service gated.
+- [ ] Compact landscape Garage with tap-to-equip owned items and no unnecessary scrolling.
+- [ ] Scalable cosmetic ownership, real visual effects/trinkets, four-hour rotating Featured shop with stable offers and explicit transactions.
+- [ ] Multiple host-local named co-op saves/log, generated/editable room names, rename/resume/delete, legacy migration.
+- [ ] Local friends foundation and invitation sharing; authenticated online friends/backend contract prepared, no fake presence or live deployment.
+- [ ] Full source regression, native visual review, JSON and save/wire compatibility audit; no APK until separately requested.
+
+Phase 2B in-run pricing, full relay reconnection, real billing, trusted social services and unrelated roadmap items remain separate.
