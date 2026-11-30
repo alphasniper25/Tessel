@@ -2,6 +2,8 @@
 
 The images use Android Compose and the live Android game renderer under Robolectric native graphics. The baseline shop capture comes from Build 56. The old tank and shop captures come from Build 57. Simulated accounts, clocks, ad availability and enemy encounters make the comparison reproducible. The gallery contains neither a live Google ad creative nor a live Google sign-in screen.
 
+The owner selected the radial overview with **Find tank** available. The comparison below preserves the two candidates as reviewed. The final Home → Progression route opens the radial view directly and also offers Passives.
+
 ## Tank research candidates
 
 ![Previous network, radial entry, list entry and Twin upgrade](previews/research.webp)

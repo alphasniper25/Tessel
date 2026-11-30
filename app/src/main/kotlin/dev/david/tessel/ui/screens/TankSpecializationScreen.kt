@@ -48,7 +48,7 @@ private fun improvement(l:Ledger,f:TankEvolution,id:String):String {
 internal fun TankSpecializationScreen(ledger:Ledger,onUnlock:(TankEvolution)->Boolean,
     onBuy:(TankEvolution,String)->Boolean,onBack:()->Unit,onCore:()->Boolean={false},
     onBridge:(String)->Boolean={false},onPrestige:((TankEvolution,Int)->Boolean)?=null,
-    listFirst:Boolean=false) {
+    listFirst:Boolean=false,backLabel:String="‹ Home",onPassives:(()->Unit)?=null) {
     var focus by rememberSaveable{mutableIntStateOf(-1)}
     var directory by rememberSaveable{mutableStateOf(listFirst)}
     var lane by rememberSaveable(focus){mutableIntStateOf(0)}
@@ -61,9 +61,10 @@ internal fun TankSpecializationScreen(ledger:Ledger,onUnlock:(TankEvolution)->Bo
     val c=Theme.colors
     AdaptiveMenu { Column(Modifier.fillMaxSize().background(c.ground).windowInsetsPadding(WindowInsets.displayCutout).padding(8.dp)){
         Row(Modifier.fillMaxWidth().height(37.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-            DepotAction(if(f!=null||directory)"‹ Overview" else "‹ Progression",::back,Modifier.width(103.dp).fillMaxHeight())
+            DepotAction(if(f!=null||directory)"‹ Overview" else backLabel,::back,Modifier.width(103.dp).fillMaxHeight())
             FitText(f?.label?:"Tank research",22f,c.ink,Modifier.weight(1f),true)
             DepotWallet(DepotCurrency.GEMS,ledger.gems)
+            if(f==null&&!directory&&onPassives!=null)DepotAction("Passives",onPassives,Modifier.width(77.dp).fillMaxHeight())
             DepotAction("Find tank",{directory=!directory},Modifier.width(88.dp).fillMaxHeight())
         }
         Row(Modifier.fillMaxSize().padding(top=5.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){

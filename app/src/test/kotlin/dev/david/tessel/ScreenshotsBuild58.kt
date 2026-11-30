@@ -80,7 +80,7 @@ open class ScreenshotsBuild58 {
         fun update(ok:Boolean):Boolean{check(ok);state=l.copy();return ok}
         var screen by mutableIntStateOf(0)
         compose.setContent{TesselTheme{when(screen){
-            0,1->key(screen){TankSpecializationScreen(state,{update(l.unlockTank(it))},{f,id->update(l.buyTankResearch(f,id))},{},onCore={update(l.buyTankCore())},listFirst=screen==1)}
+            0,1->key(screen){TankSpecializationScreen(state,{update(l.unlockTank(it))},{f,id->update(l.buyTankResearch(f,id))},{},onCore={update(l.buyTankCore())},listFirst=screen==1,onPassives={})}
             else->WorkshopStore(Settings(),state,null,{ms->if(l.campaign.acceptWindow(Workshop.window(ms),Workshop.snapshot(l)))state=l.copy()},{},{},clock={1000000000L},adState=AdState.OFF)
         }}}
         capture("radial-overview");compose.onNodeWithText("Unlock core",substring=true).performClick()

@@ -4,7 +4,7 @@
 
 - Players can opt into a Google sample rewarded continue directly after defeat. Settings has an independent diagnostic. The Supply Depot offers an optional sample ad for 30 Gold, up to twice per UTC day.
 - Personal enemy kills and team boss defeats survive an ordinary loss. The frame XP threshold remains in effect. Duplicate settlements and duplicate field-guide packets are ignored.
-- Tank research opens with the evolution map. One exact-tank panel contains the next rank, its measured effect, its price and the active ability. Find tank opens the list alternative.
+- Home → Progression opens with the owner-selected radial evolution map. Passives stays accessible from the overview. One exact-tank panel contains the next rank, its measured effect, its price and the active ability. Find tank opens the list alternative.
 - The Supply Depot restores the Build 56 category rail and product cards. Four-hour featured stock can include 96 stable generated finishes. Purchased items remain accessible in the catalog and garage.
 - News opens from Home. Statistics opens from the player profile. The credits identify **Kirigito Studios feat. PEKEKO** and retain David Steenvoorden’s original attribution.
 - Google Credential Manager and a separate HTTPS/SQLite account service support friend codes, requests, acceptance, decline, removal, blocking and opt-in presence. The staging service needs owner configuration and deployment. Existing local multiplayer remains usable.

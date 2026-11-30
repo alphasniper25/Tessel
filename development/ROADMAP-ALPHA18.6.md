@@ -147,4 +147,4 @@ The source branch implements loss-safe kill and boss receipts, enemy discovery a
 - [Source validation and remaining device checks](build58/VERIFICATION.md)
 - [Ubuntu account setup](../accounts/README.md)
 
-Owner review of the research entry, physical solo/two-phone ads and configured Google sign-in remain open. Build 57 remains the signed playable baseline.
+The owner selected the radial overview with Find tank available. Physical solo/two-phone ads and configured Google sign-in remain open. Build 57 remains the signed playable baseline.
