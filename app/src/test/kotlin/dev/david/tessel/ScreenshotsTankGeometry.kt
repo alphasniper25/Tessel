@@ -89,6 +89,41 @@ class ScreenshotsTankGeometry {
         File(out,"drone-art-and-effects.png").outputStream().use{image.compress(Bitmap.CompressFormat.PNG,100,it)}
         image.recycle()
     }
+    @Test fun triangularDroneSilhouetteAndCombatScale(){
+        val out=File(System.getProperty("shots.dir")?:"docs","tank-geometry").apply{mkdirs()}
+        val art=dev.david.tessel.platform.game.DroneArt()
+        val bg=Color.rgb(18,26,32)
+        val frames=TankEvolution.entries.filter{it.drones}
+        val blue=Color.rgb(109,171,178);val blueLight=Color.rgb(160,209,211)
+        val orange=Color.rgb(204,133,91);val orangeLight=Color.rgb(249,194,139)
+        val image=Bitmap.createBitmap(1024,frames.size*170,Bitmap.Config.ARGB_8888)
+        val c=Canvas(image);c.drawColor(bg)
+        val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=Color.WHITE;textSize=21f}
+        for((i,f) in frames.withIndex()){
+            val y=85f+i*170f
+            c.drawText(f.label,20f,y,paint)
+            val check=Bitmap.createBitmap(128,128,Bitmap.Config.ARGB_8888)
+            val cc=Canvas(check);cc.drawColor(bg)
+            art.draw(cc,64f,64f,42f,0f,f,blue,blueLight,bg,1f,0f)
+            // Forward point and two rear shoulders have colored body pixels;
+            // both empty spaces outside the triangle stay background.
+            org.junit.Assert.assertNotEquals(f.label,bg,check.getPixel(94,64))
+            org.junit.Assert.assertNotEquals(f.label,bg,check.getPixel(48,83))
+            org.junit.Assert.assertNotEquals(f.label,bg,check.getPixel(48,45))
+            org.junit.Assert.assertEquals(f.label,bg,check.getPixel(91,86))
+            org.junit.Assert.assertEquals(f.label,bg,check.getPixel(91,42))
+            c.drawBitmap(check,250f,y-64f,null)
+            check.recycle()
+            art.draw(c,450f,y,42f,-.75f,f,orange,orangeLight,bg,.55f,.5f)
+            for((j,r) in listOf(8f,12f,16f).withIndex()){
+                art.draw(c,610f+j*130f,y-22f,r,0f,f,blue,blueLight,bg,1f,0f)
+                art.draw(c,610f+j*130f,y+22f,r,.9f,f,orange,orangeLight,bg,.5f,.65f)
+            }
+        }
+        File(out,"triangular-drones-combat-scale.png").outputStream().use{image.compress(Bitmap.CompressFormat.PNG,100,it)}
+        image.recycle()
+    }
+
     @Test fun caliberComparison(){
         val out=File(System.getProperty("shots.dir")?:"docs","tank-geometry").apply{mkdirs()}
         val art=TankArt();val paint=Paint(Paint.ANTI_ALIAS_FLAG)

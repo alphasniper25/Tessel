@@ -10,3 +10,7 @@ Source-only Build 56 follows the Build 55 checkpoint. Android package and signin
 - Added native screenshots, old-save and concurrency fixtures, geometry checks, payload capacity measurements and economy simulations.
 
 [Verification, limitations and measured balance](organic/VERIFICATION.md) · [Full-size native captures](organic/previews/) · [Checklist](organic/CHECKLIST.md)
+
+## Authorized Build 56 visual polish and packaging
+- Replace the old multi-corner drone hull with a clean forward-pointing triangle, tank-style facets and a small circular core; subtly different proportions and internal trim for all five drone frames. Retain owner colors, rotation, health and pulse effects. Only DroneArt and its native gallery changed; no physical drone or balance changes.
+- Owner explicitly authorized a signed debug test APK from GitHub Actions after validation. Preserve earlier source and release checkpoints; private test signing stays outside GitHub. Same-version phones recommended; v7 ledger cannot be read by older APKs. No Ubuntu redeployment.
