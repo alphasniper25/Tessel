@@ -15,5 +15,9 @@ fun main() {
     check(Bestiary.of(Bestiary.DOT).hp == 9f)
     val ledger = Ledger()
     check(ledger.claimDaily(1) && ledger.gold == 303)
-    println("Eight edited JSON fields reached production gameplay and purchase callers.")
+    ledger.grantTestCurrency(0, 8)
+    val before = ledger.gems
+    check(ledger.buyTankCore() && before - ledger.gems == 7)
+    check(OrganicResearch.prestigeCounts(1) == 1 && OrganicResearch.prestigeCounts(3) == 3)
+    println("Ten edited JSON fields reached production gameplay and purchase callers.")
 }

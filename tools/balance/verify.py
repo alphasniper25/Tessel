@@ -47,6 +47,8 @@ def check_edited_config(compiler, tmp):
     asset["shop"]["upgrades"]["DAMAGE"]["basePrice"] = 19
     asset["enemies"]["types"]["DOT"]["hp"] = 9.0
     asset["economy"]["daily"]["DAY_1"]["gold"] = 303
+    asset["organic"]["coreGems"] = 7
+    asset["organic"]["firstPrestigeCounts"] = 1
     staged = tmp / "core"
     shutil.copytree(CORE, staged)
     (staged / OUTPUT.relative_to(CORE)).write_text(generate(asset, load(SCHEMA)))

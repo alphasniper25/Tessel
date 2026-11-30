@@ -9,10 +9,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
@@ -46,17 +46,18 @@ fun CodexCombatPreview(frame:TankEvolution,modifier:Modifier=Modifier,enemyType:
     val native=remember(bitmap){android.graphics.Canvas(bitmap)}
     val img=remember(bitmap){bitmap.asImageBitmap()}
     var refresh by remember(frame){mutableIntStateOf(0)}
+    val focused=LocalWindowInfo.current.isWindowFocused
     val view=LocalView.current
     val lifecycle=androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     var visible by remember{mutableStateOf(false)}
-    var active by remember(lifecycle){mutableStateOf(lifecycle?.currentState?.isAtLeast(Lifecycle.State.RESUMED) ?: true)}
+    var active by remember(lifecycle){mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))}
     DisposableEffect(lifecycle){
-        val observer=LifecycleEventObserver{_,_->active=lifecycle?.currentState?.isAtLeast(Lifecycle.State.RESUMED) ?: true}
-        lifecycle?.addObserver(observer)
-        onDispose{lifecycle?.removeObserver(observer)}
+        val observer=LifecycleEventObserver{_,_->active=lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)}
+        lifecycle.addObserver(observer)
+        onDispose{lifecycle.removeObserver(observer)}
     }
-    LaunchedEffect(sim,active,visible) {
-        while(active&&visible) {
+    LaunchedEffect(sim,active,visible,focused) {
+        while(active&&visible&&focused) {
             delay(33L)
             if(sim.advance(2))shards.clear()
             val ev=sim.world.events
