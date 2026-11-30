@@ -47,6 +47,33 @@ class RunFlowTest {
         }
     }
 
+    private fun wipe():GameSurfaceView.DefeatChoice {
+        val cls=GameSurfaceView::class.java
+        val worker=cls.getDeclaredField("handler").apply{isAccessible=true}.get(game) as android.os.Handler
+        val world=cls.getDeclaredField("world").apply{isAccessible=true}.get(game) as dev.david.tessel.core.sim.World
+        worker.post{
+            world.players.hp[0]=0
+            world.step(Array(dev.david.tessel.core.sim.MAX_PLAYERS){dev.david.tessel.core.sim.PlayerInput()})
+            cls.getDeclaredMethod("react",dev.david.tessel.core.sim.Events::class.java,Long::class.javaPrimitiveType).apply{isAccessible=true}.invoke(game,world.events,0L)
+        }
+        waitFor("real defeat decision"){game.decision.value!=null}
+        return game.decision.value!!
+    }
+
+    @Test fun optionalContinueOnFirstInstallAndIsolatedWallet(){
+        game.startRun(Difficulty.NORMAL);waitFor("ranked campaign"){game.mode.value==Mode.PLAYING}
+        val ranked=wipe();assertTrue(ranked.canWatch)
+        game.decideContinue(ranked,false);waitFor("ranked result"){game.decision.value==null}
+        game.leaveRun();waitFor("home"){game.mode.value==Mode.HOME}
+        val baseline=game.ledger!!.state.value.totals.runs
+        game.ledger!!.setTestWallet(true,false)
+        game.startRun(Difficulty.NORMAL);waitFor("unranked campaign"){game.mode.value==Mode.PLAYING}
+        val sandbox=wipe();assertTrue(game.eligibility.value.startsWith("Unranked"))
+        game.decideContinue(sandbox,true);waitFor("sandbox revival"){game.mode.value==Mode.PLAYING}
+        assertEquals(baseline,game.ledger!!.state.value.totals.runs)
+        assertTrue(!game.ledger!!.state.value.campaign.open(sandbox.run))
+    }
+
     @Test
     fun saveAndQuitThenANewRunThenContinue() {
         game.startRun(Difficulty.NORMAL)

@@ -12,13 +12,24 @@ import kotlin.math.*
 class FinishArt{
     private val pen=Paint(Paint.ANTI_ALIAS_FLAG)
     private val path=Path()
-    private val colors=intArrayOf(0xffffbc60.toInt(),0xff83d6ff.toInt(),0xff75e3b9.toInt())
+    private val colors=intArrayOf(0xffffbc60.toInt(),0xff83d6ff.toInt(),0xff75e3b9.toInt(),0xffd4acff.toInt())
     fun draw(c:Canvas,index:Int,x:Float,y:Float,r:Float,phase:Float=0f,alpha:Int=220){
         val item=Workshop.items.getOrNull(index)?:return
         if(r<=0)return
         val v=item.variant
-        pen.color=colors[v];pen.alpha=alpha.coerceIn(0,255);pen.style=Paint.Style.STROKE;pen.strokeWidth=max(1f,r*.10f);pen.strokeCap=Paint.Cap.ROUND
+        pen.color=colors[item.palette];pen.alpha=alpha.coerceIn(0,255);pen.style=Paint.Style.STROKE;pen.strokeWidth=max(1f,r*.10f);pen.strokeCap=Paint.Cap.ROUND
         c.save();c.translate(x,y);c.scale(r,r);pen.strokeWidth=.095f
+        if(item.pattern>0){
+            c.rotate((item.pattern-1)*11f)
+            pen.strokeWidth=.065f
+            for(i in 0..item.pattern){
+                val angle=(i*2*Math.PI/(item.pattern+1))
+                val ax=.57f*cos(angle).toFloat();val ay=.57f*sin(angle).toFloat()
+                if(v==0)c.drawCircle(ax,ay,.09f,pen)
+                else if(v==1)c.drawRect(ax-.07f,ay-.07f,ax+.07f,ay+.07f,pen)
+                else c.drawLine(ax,ay,ax*1.35f,ay*1.35f,pen)
+            }
+        }
         fun line(a:Float,b:Float,d:Float,e:Float)=c.drawLine(a,b,d,e,pen)
         when(item.slot){
             FinishSlot.TRIM->for(i in 0..3){c.drawArc(-.89f,-.89f,.89f,.89f,i*90f+v*9f,30f+v*10f,false,pen)}

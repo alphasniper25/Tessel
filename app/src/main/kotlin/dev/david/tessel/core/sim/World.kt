@@ -618,11 +618,14 @@ class World(seed: Long = 1L) {
         enemies.maxHp[i] *= Elite.HEALTH
     }
 
+    var onEncounter: ((Int,Int)->Unit)? = null
+    var onDefeat: ((Int,Int)->Unit)? = null
+
     fun spawnEnemy(type: Int, x: Float, y: Float): Int {
         val def = Bestiary.of(type)
         val hp = (if (def.boss) def.hp * bossHpScale() else def.hp * enemyHpScale()) * devHealth[type]
         val i = enemies.add(nextId++, type, x, y, hp)
-        if (i >= 0) brains.prepare(i)
+        if (i >= 0) { brains.prepare(i);onEncounter?.invoke(type,stage) }
         return i
     }
 
@@ -1196,6 +1199,7 @@ class World(seed: Long = 1L) {
         val def = Bestiary.of(e.type[j])
         events.add(Events.ENEMY_KILLED, e.type[j], e.x[j], e.y[j], ux, uy, e.angle[j], e.id[j])
         players.kills[owner]++
+        onDefeat?.invoke(e.type[j],stage)
         val elite = e.elite[j] in 1 until Elite.COUNT
         players.points[owner] += Scoring.kill(e.type[j]) * (if (elite) 3 else 1)
         if (elite && rng.nextFloat() < Elite.SURGE_CHANCE) players.surge[owner] = Elite.SURGE_SECONDS * TICK_HZ

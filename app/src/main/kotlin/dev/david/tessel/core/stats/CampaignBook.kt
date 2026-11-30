@@ -6,7 +6,7 @@ import java.nio.ByteBuffer
 import java.util.UUID
 
 /** Only host-generated stage receipts reach this bounded, account-local journal. */
-data class StageReceipt(val run: UUID, val stage: Int, val frame: TankEvolution, val xp: Int, val kills: Int, val bosses: Int)
+data class StageReceipt(val run: UUID, val stage: Int, val frame: TankEvolution, val xp: Int, val kills: Int, val bosses: Int, val cleared: Boolean = true)
 data class AccountPrize(val gold: Int, val gems: Int)
 enum class TaskMetric(val title: String) { STAGES("Clear stages"), KILLS("Defeat enemies"), BOSSES("Defeat bosses") }
 
@@ -15,7 +15,8 @@ class CampaignBook {
         const val SLOTS = 32
         const val FRAMES = 64
         const val EFFECT_SLOTS = 8
-        const val BYTES = 8 + FRAMES*4 + 8 + 8 + 3*8*3 + 4 + 8 + 8 + EFFECT_SLOTS + SLOTS*(16+4+4+4+4)
+        const val V8_BYTES = 8 + FRAMES*4 + 8 + 8 + 3*8*3 + 4 + 8 + 8 + EFFECT_SLOTS + SLOTS*(16+4+4+4+4)
+        const val BYTES = V8_BYTES + SLOTS * 12 + 16 + 8 + 3 * 8 + 3 * 8
         private const val LIMIT = 1_000_000_000_000L
         val levels = with(Rules.Xp){intArrayOf(level1,level2,level3,level4,level5,level6,level7,level8,level9,level10)}
         fun level(xp:Int) = levels.count { it<=xp }.coerceAtLeast(1)
@@ -42,14 +43,40 @@ class CampaignBook {
     var window=-1L;private set
     var cosmetics=0L;private set
     private val equipped=IntArray(EFFECT_SLOTS){-1}
-    private data class Entry(val run:UUID,var stage:Int,var flags:Int,val order:Int,var defeatedStage:Int=0)
+    private data class Entry(val run:UUID,var stage:Int,var flags:Int,val order:Int,var defeatedStage:Int=0, var pending:Int=0, var kills:Int=0, var bosses:Int=0)
     private val entries=linkedMapOf<UUID,Entry>()
     fun experience(f:TankEvolution)=xp[f.ordinal]
     fun resetXp(f:TankEvolution){xp[f.ordinal]=0}
     var featuredOwned=0L; private set
-    fun acceptWindow(now:Long,owned:Long):Boolean { if(now<=window)return false;window=now;featuredOwned=owned;return true }
-    fun ownsEffect(index:Int)=index in 0..62 && cosmetics and (1L shl index)!=0L
-    fun ownEffect(index:Int){require(index in 0..62);cosmetics=cosmetics or (1L shl index)}
+    fun acceptWindow(now:Long,owned:Long):Boolean { if(now<=window)return false;window=now;featuredOwned=owned;extra.copyInto(windowExtra);return true }
+    // V1 recipe IDs 124..219 use their own bits; the legacy mask stays byte compatible.
+    private val extra=LongArray(3)
+    private val windowExtra=LongArray(3)
+    fun featuredRecipeOwned(index:Int):Boolean = index in 24..119 && windowExtra[(index-24)/32] and (1L shl ((index-24)%32))!=0L
+    fun ownsEffect(index:Int):Boolean = when(index){
+        in 0..23 -> cosmetics and (1L shl index)!=0L
+        in 24..119 -> extra[(index-24)/32] and (1L shl ((index-24)%32))!=0L
+        else -> false
+    }
+    fun ownEffect(index:Int){
+        require(index in 0..119)
+        if(index<24) cosmetics=cosmetics or (1L shl index)
+        else { val word=(index-24)/32; extra[word]=extra[word] or (1L shl ((index-24)%32)) }
+    }
+    var adDay=-1L; private set
+    var adCount=0; private set
+    private var pendingAd=0L
+    fun remainingAds(period:Long,limit:Int)=when { period<adDay -> 0; period>adDay -> limit; else -> (limit-adCount).coerceAtLeast(0) }
+    fun reserveAd(period:Long,token:Long,limit:Int):Boolean{
+        if(period<0||token==0L||remainingAds(period,limit)==0)return false
+        if(period>adDay){adDay=period;adCount=0}
+        pendingAd=token
+        return true
+    }
+    fun redeemAd(period:Long,token:Long,limit:Int):Boolean{
+        if(token==0L||period!=adDay||token!=pendingAd||adCount>=limit)return false
+        pendingAd=0; adCount++;return true
+    }
     fun selected(slot:Int)=equipped[slot]
     fun equip(slot:Int,index:Int):Boolean{
         if(slot !in equipped.indices || (index != -1 && !ownsEffect(index)) || equipped[slot]==index)return false
@@ -93,11 +120,17 @@ class CampaignBook {
     fun award(receipt:StageReceipt,period:Long):Boolean{
         val e=entries[receipt.run]?:return false
         if(!open(receipt.run)||unranked(receipt.run)||receipt.stage !in 1..50||receipt.stage<=e.stage||
-            receipt.xp !in 1..Rules.Xp.maxPerStage||receipt.kills !in 0..10000||receipt.bosses !in 0..32||period<0)return false
-        e.stage=receipt.stage
+            receipt.xp !in 0..Rules.Xp.maxPerStage||receipt.kills !in 0..10000||receipt.bosses !in 0..32||period<0)return false
+        if(receipt.stage<e.pending || !receipt.cleared && receipt.xp!=0)return false
+        if(e.pending!=receipt.stage){e.pending=receipt.stage;e.kills=0;e.bosses=0}
+        val killDelta=(receipt.kills-e.kills).coerceAtLeast(0)
+        val bossDelta=(receipt.bosses-e.bosses).coerceAtLeast(0)
+        if(!receipt.cleared && killDelta==0 && bossDelta==0)return false
+        e.kills=maxOf(e.kills,receipt.kills);e.bosses=maxOf(e.bosses,receipt.bosses)
+        if(receipt.cleared)e.stage=receipt.stage
         xp[receipt.frame.ordinal]=(experience(receipt.frame)+receipt.xp).coerceAtMost(levels.last())
         advanceDay(period)
-        val amounts=intArrayOf(1,receipt.kills,receipt.bosses)
+        val amounts=intArrayOf(if(receipt.cleared)1 else 0,killDelta,bossDelta)
         for(i in amounts.indices){
             total[i]=(total[i]+amounts[i]).coerceAtMost(LIMIT)
             if(period==day)daily[i]=(daily[i]+amounts[i]).coerceAtMost(LIMIT)
@@ -129,8 +162,15 @@ class CampaignBook {
             b.putLong(e?.run?.mostSignificantBits?:0).putLong(e?.run?.leastSignificantBits?:0)
             b.putInt(e?.stage?:0).putInt(e?.flags?:0).putInt(e?.order?:0).putInt(e?.defeatedStage?:0)
         }
+        val ext=entries.values.iterator()
+        repeat(SLOTS){
+            val e=if(ext.hasNext())ext.next() else null
+            b.putInt(e?.pending?:0).putInt(e?.kills?:0).putInt(e?.bosses?:0)
+        }
+        b.putLong(adDay).putInt(adCount).putInt(0).putLong(pendingAd)
+        extra.forEach(b::putLong);windowExtra.forEach(b::putLong)
     }
-    fun read(b:ByteBuffer){
+    fun read(b:ByteBuffer,version:Int=9){
         for(i in xp.indices)xp[i]=b.int.also{require(it in 0..4000)}
         day=b.long.also{require(it>=-1)};clock=b.long.also{require(it in 0..Int.MAX_VALUE.toLong())}
         for(a in listOf(total,daily,claimedMilestones))for(i in a.indices)a[i]=b.long.also{require(it in 0..LIMIT)}
@@ -138,13 +178,24 @@ class CampaignBook {
         featuredOwned=b.long.also{require(it>=0)}
         dailyClaims=b.int.also{require(it in 0..7)};window=b.long.also{require(it>=-1)}
         cosmetics=b.long.also{require(it>=0)}
-        for(i in equipped.indices)equipped[i]=b.get().toInt().also{require(it == -1||ownsEffect(it))}
+        for(i in equipped.indices)equipped[i]=b.get().toInt().also{require(it in -1..119)}
         entries.clear()
         repeat(SLOTS){
             val id=UUID(b.long,b.long);val e=Entry(id,b.int,b.int,b.int,b.int)
             if(id!=UUID(0,0)){require(e.defeatedStage in 0..50&&e.stage in 0..50&&e.flags in 0..1023&&e.order in 1..clock&&entries.put(id,e)==null)}
             else require(e.stage==0&&e.flags==0&&e.order==0)
         }
+        if(version>=9){
+            val rows=entries.values.iterator()
+            repeat(SLOTS){
+                val stage=b.int;val kills=b.int;val bosses=b.int
+                require(stage in 0..50&&kills in 0..10000&&bosses in 0..32)
+                if(rows.hasNext())rows.next().also{it.pending=stage;it.kills=kills;it.bosses=bosses}
+            }
+            adDay=b.long.also{require(it>=-1)};adCount=b.int.also{require(it in 0..100)};require(b.int==0);pendingAd=b.long
+            for(a in listOf(extra,windowExtra))for(i in a.indices)a[i]=b.long.also{require(it in 0..0xffffffffL)}
+        }
+        require(equipped.all{it == -1 || ownsEffect(it)})
     }
     fun copy()=CampaignBook().also{val b=ByteBuffer.allocate(BYTES);write(b);b.flip();it.read(b)}
 }

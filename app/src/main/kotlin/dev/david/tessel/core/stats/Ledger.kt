@@ -160,6 +160,12 @@ class Ledger {
     val coreRemaining get()=SkillGraph.COUNT-SkillGraph.count(researchSkills)
     val ranksRemaining get()=GeneralTrack.entries.sumOf{(cycleRanks-rank(it)).coerceAtLeast(0)}
     val gatesRemaining get()=GeneralTrack.entries.sumOf{(B.Organic.generalCycleLayers-gates(it)).coerceAtLeast(0)}
+    fun redeemShopAd(day:Long,token:Long,reward:Int,limit:Int):Boolean{
+        if(infiniteGold||infiniteGems||reward<=0||researchCores>Int.MAX_VALUE-reward)return false
+        if(!campaign.redeemAd(day,token,limit))return false
+        researchCores+=reward
+        return true
+    }
     fun claimTask(m:TaskMetric,milestone:Boolean,day:Long,expected:Long):Boolean{
         val prize=CampaignBook.prize(m,milestone)
         if(prize.gold>Int.MAX_VALUE-researchCores||prize.gems>PassiveExpansion.MAX_GEMS-gemBalance)return false
@@ -377,7 +383,7 @@ class Ledger {
     fun ownsCosmetic(id:Int)=GarageCatalog.owned(cosmeticOwned,id)
     fun checkout(q:WorkshopQuote,actualWindow:Long):Boolean{
         if(Workshop.quote(q.id,q.window)!=q||Workshop.owned(this,q.id))return false
-        if(q.window!=null&&(q.window!=maxOf(campaign.window,actualWindow)||q.window!=campaign.window||q.id !in Workshop.featured(q.window,campaign.featuredOwned)))return false
+        if(q.window!=null&&(q.window!=maxOf(campaign.window,actualWindow)||q.window!=campaign.window||q.id !in Workshop.featured(q.window,campaign.featuredOwned,campaign::featuredRecipeOwned)))return false
         val f=Workshop.item(q.id)?:return buyCosmetic(q.id)
         when(q.currency){
             DepotCurrency.GOLD->{if(gold<q.price)return false;if(!infiniteGold)researchCores-=q.price}
@@ -586,12 +592,12 @@ class Ledger {
     }
 
     companion object {
-        const val FORMAT = 8
+        const val FORMAT = 9
         private const val STORED_FRAMES=64
         val V7_EXTRA get() = 10 + GeneralTrack.entries.size * 8 + STORED_FRAMES * (1 + 2 * TankMastery.effects.size)
         const val V5_TAIL = 20 + 4*8
         val V6_TAIL get()=20+GeneralTrack.entries.size*8
-        private fun tail(format:Int)=when{format>=8->V6_TAIL+V7_EXTRA+CampaignBook.BYTES;format>=7->V6_TAIL+V7_EXTRA;format>=6->V6_TAIL;format>=5->V5_TAIL;else->0}
+        private fun tail(format:Int)=when{format>=9->V6_TAIL+V7_EXTRA+CampaignBook.BYTES;format==8->V6_TAIL+V7_EXTRA+CampaignBook.V8_BYTES;format>=7->V6_TAIL+V7_EXTRA;format>=6->V6_TAIL;format>=5->V5_TAIL;else->0}
         const val MAX_RUNS = 200
         const val MAX_FILE_BYTES = 2 * 1024 * 1024
 
@@ -730,7 +736,7 @@ class Ledger {
                         require(l.tankCore || TankEvolution.entries.none(l::ownsTank))
                         require(OrganicResearch.bridges.all { !l.ownsBridge(it) || l.ownsTank(it.a) && l.ownsTank(it.b) })
                     }
-                    if(format>=8)l.campaign.read(buf)
+                    if(format>=8)l.campaign.read(buf,format)
                     require(buf.remaining()==0)
                 }
                 if (format < 7) l.importVeteran()

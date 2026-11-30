@@ -4679,6 +4679,24 @@
               "minimum": 1,
               "maximum": 96,
               "description": "cosmetics maxDecorations."
+            },
+            "shopAdGold": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "description": "Debug sample ad Gold reward."
+            },
+            "shopAdDailyLimit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12,
+              "description": "Maximum rewarded shop claims per UTC day."
+            },
+            "recipesPerSlotV1": {
+              "type": "integer",
+              "minimum": 12,
+              "maximum": 12,
+              "description": "Immutable version-one descriptors per channel. Extend in a new version."
             }
           },
           "required": [
@@ -4688,7 +4706,10 @@
             "baseGold",
             "variantGold",
             "gemPrice",
-            "maxDecorations"
+            "maxDecorations",
+            "shopAdGold",
+            "shopAdDailyLimit",
+            "recipesPerSlotV1"
           ]
         },
         "continues": {

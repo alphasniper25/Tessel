@@ -13,22 +13,23 @@ data class CampaignMessage(val kind:Int,val id:UUID,val attempt:Int=0,val seat:I
         b.putInt(attempt).put(seat.toByte()).putInt(value).put(stage.toByte()).put(frame.toByte()).putShort(kills.toShort()).put(bosses.toByte())
         return Wire.finish(b)
     }
-    fun receipt()=StageReceipt(id,stage,TankEvolution.entries[frame],value,kills,bosses)
+    fun receipt()=StageReceipt(id,stage,TankEvolution.entries[frame],value,kills,bosses,kind!=PARTIAL)
     companion object{
         const val TYPE=16
         const val CAPABILITY=1;const val BEGIN=2;const val RECEIPT=3;const val DECIDE=4;const val ANSWER=5
-        const val RESUME=6;const val END=7
+        const val RESUME=6;const val END=7;const val COMBAT_CAP=8;const val PARTIAL=9;const val SHORT_CLEAR=10
         val ZERO=UUID(0,0)
         fun read(bytes:ByteArray):CampaignMessage?{
             if(bytes.size!=36||Wire.typeOf(bytes)!=TYPE)return null
             val b=Wire.open(bytes);if(b.get().toInt()!=1)return null
             val kind=b.get().toInt();val id=UUID(b.long,b.long)
             val m=CampaignMessage(kind,id,b.int,b.get().toInt(),b.int,b.get().toInt(),b.get().toInt(),b.short.toInt(),b.get().toInt())
-            if(kind !in CAPABILITY..END||m.seat !in 0..7||m.attempt<0||m.stage !in 0..50||m.frame !in TankEvolution.entries.indices||m.kills !in 0..10000||m.bosses !in 0..32)return null
-            if(kind!=CAPABILITY&&id==ZERO)return null
-            if(kind==CAPABILITY&&(id!=ZERO||m.value!=0))return null
+            if(kind !in CAPABILITY..SHORT_CLEAR||m.seat !in 0..7||m.attempt<0||m.stage !in 0..50||m.frame !in TankEvolution.entries.indices||m.kills !in 0..10000||m.bosses !in 0..32)return null
+            if(kind !in listOf(CAPABILITY,COMBAT_CAP)&&id==ZERO)return null
+            if(kind in listOf(CAPABILITY,COMBAT_CAP)&&(id!=ZERO||m.value!=0))return null
             if(kind in listOf(BEGIN,DECIDE,ANSWER)&&m.value !in 0..1)return null
             if(kind==RECEIPT&&(m.stage==0||m.value !in 1..dev.david.tessel.core.balance.GameBalance.Playtest.Xp.maxPerStage))return null
+            if(kind in listOf(PARTIAL,SHORT_CLEAR)&&(m.stage==0||m.value!=0))return null
             return m
         }
     }

@@ -14,23 +14,27 @@ class CampaignProgress {
     private val frame=IntArray(MAX_PLAYERS){-1}
     private val kills=IntArray(MAX_PLAYERS)
     private var bosses=0
+    private val damage=FloatArray(MAX_PLAYERS)
+    private val revives=IntArray(MAX_PLAYERS)
     fun reset(){stage=-1;active.fill(0);frame.fill(-1)}
     fun step(w:World,commands:Array<PlayerInput>,localEngaged:Boolean,disconnected:Int){
-        if(w.phase!=Phase.FIGHT||w.practice||w.duel.on)return
+        if((w.phase!=Phase.FIGHT && w.phase!=Phase.CLEAR)||w.practice||w.duel.on)return
         if(stage!=w.stage){stage=w.stage;active.fill(0);frame.fill(-1);bosses=w.bossesDown}
         for(p in 0 until w.playerCount){
             if(!w.players.alive(p)||disconnected and (1 shl p)!=0)continue
             val f=w.players.evolution[p].ordinal
-            if(frame[p]!=f){frame[p]=f;kills[p]=w.players.kills[p];active[p]=0}
+            if(frame[p]!=f){frame[p]=f;kills[p]=w.players.kills[p];damage[p]=w.players.dealt[p];revives[p]=w.players.revived[p];active[p]=0}
             val input=commands[p]
-            val engaged=if(p==0)localEngaged else abs(input.moveX)+abs(input.moveY)>.08f
+            val engaged=if(p==0)localEngaged else input.fire || input.ability || abs(input.moveX)+abs(input.moveY)>.08f
             if(engaged&&active[p]<TICK_HZ*600)active[p]++
         }
     }
-    fun receipt(w:World,id:UUID,p:Int):StageReceipt?{
-        if(stage!=w.stage||p !in 0 until w.playerCount||!w.players.present[p]||active[p]<Xp.minActiveTicks)return null
+    fun receipt(w:World,id:UUID,p:Int,cleared:Boolean=true):StageReceipt?{
+        if(stage!=w.stage||p !in 0 until w.playerCount||!w.players.present[p])return null
         val f=TankEvolution.entries.getOrNull(frame[p])?:return null
-        val points=((active[p].toLong()*(100+f.tier*Xp.tierBonusPercent))/(100*Xp.ticksPerPoint)).toInt().coerceIn(1,Xp.maxPerStage)
-        return StageReceipt(id,stage,f,points,(w.players.kills[p]-kills[p]).coerceIn(0,10000),(w.bossesDown-bosses).coerceIn(0,32))
+        val participated=active[p]>=Xp.minActiveTicks || w.players.kills[p]>kills[p] || w.players.dealt[p]>damage[p] || w.players.revived[p]>revives[p]
+        if(!participated)return null
+        val points=if(!cleared||active[p]<Xp.minActiveTicks)0 else ((active[p].toLong()*(100+f.tier*Xp.tierBonusPercent))/(100*Xp.ticksPerPoint)).toInt().coerceIn(1,Xp.maxPerStage)
+        return StageReceipt(id,stage,f,points,(w.players.kills[p]-kills[p]).coerceIn(0,10000),(w.bossesDown-bosses).coerceIn(0,32),cleared)
     }
 }

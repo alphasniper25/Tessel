@@ -2787,7 +2787,10 @@
       "baseGold": 120,
       "variantGold": 45,
       "gemPrice": 3,
-      "maxDecorations": 36
+      "maxDecorations": 36,
+      "shopAdGold": 30,
+      "shopAdDailyLimit": 2,
+      "recipesPerSlotV1": 12
     },
     "continues": {
       "perSeat": 1,

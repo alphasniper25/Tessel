@@ -103,6 +103,15 @@ class LedgerStore(private val file: File) {
         }
         return if(saved)count else 0
     }
+    fun reserveShopAd(day:Long,token:Long)=confirmed{
+        dev.david.tessel.BuildConfig.DEBUG && !it.infiniteGold && !it.infiniteGems &&
+            it.campaign.reserveAd(day,token,dev.david.tessel.core.balance.GameBalance.Playtest.Cosmetics.shopAdDailyLimit)
+    }
+    fun redeemShopAd(day:Long,token:Long)=confirmed{
+        with(dev.david.tessel.core.balance.GameBalance.Playtest.Cosmetics){
+            dev.david.tessel.BuildConfig.DEBUG && it.redeemShopAd(day,token,shopAdGold,shopAdDailyLimit)
+        }
+    }
     fun tickShop(millis:Long)=confirmed{it.campaign.acceptWindow(dev.david.tessel.core.content.Workshop.window(millis),dev.david.tessel.core.content.Workshop.snapshot(it))}
     fun checkout(q:dev.david.tessel.core.content.WorkshopQuote,millis:Long)=confirmed{it.checkout(q,dev.david.tessel.core.content.Workshop.window(millis))}
     fun equipFinish(id:Int)=confirmed{l->
