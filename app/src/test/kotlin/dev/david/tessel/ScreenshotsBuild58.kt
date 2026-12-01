@@ -105,9 +105,8 @@ open class ScreenshotsBuild58 {
                 state=l.copy()
             }
             compose.onNodeWithText("Prestige · opens ring $target").performClick()
-            compose.onNodeWithText("Review reset").performClick()
-            compose.onNodeWithText("Confirm reset").performClick()
-            compose.onNodeWithText("Ring $target · Ranks",substring=true).assertExists()
+            compose.onNodeWithText("Prestige tank").performClick()
+            compose.onNodeWithText("Shot damage").assertExists()
             check(l.tankRings(f)==target)
             capture("ring-$target-open")
         }
@@ -119,15 +118,15 @@ open class ScreenshotsBuild58 {
         fun update(ok:Boolean):Boolean{check(ok);state=l.copy();return ok}
         var screen by mutableIntStateOf(0)
         compose.setContent{TesselTheme{when(screen){
-            0,1->key(screen){TankSpecializationScreen(state,{update(l.unlockTank(it))},{f,id->update(l.buyTankResearch(f,id))},{},onCore={update(l.buyTankCore())},onPassives={},onMastery={f,id->update(l.buyMasteryWithGate(f,id))})}
+            0,1->key(screen){TankSpecializationScreen(state,{update(l.checkoutTank(it))},{f,id->update(l.buyTankResearch(f,id))},{},onPassives={},onMastery={f,id->update(l.buyMasteryWithGate(f,id))})}
             else->WorkshopStore(Settings(),state,null,{ms->if(l.campaign.acceptWindow(Workshop.window(ms),Workshop.snapshot(l)))state=l.copy()},{},{},clock={1000000000L},adState=AdState.OFF)
         }}}
-        capture("radial-overview");compose.onNodeWithContentDescription("Inspect Basic").performClick();compose.onNodeWithText("Unlock core",substring=true).performClick()
+        capture("radial-overview");compose.onNodeWithContentDescription("Inspect Basic").performClick();compose.onNodeWithText("Unlock Basic",substring=true).performClick()
         compose.onNodeWithContentDescription("Inspect Twin").performClick()
         compose.onNodeWithContentDescription("Inspect Twin").performClick()
         compose.onNodeWithText("Unlock Twin",substring=true).performClick();capture("twin-layer")
         compose.onNodeWithContentDescription("Ring 1 · Shot damage").performClick()
-        compose.onNodeWithText("Buy rank 1",substring=true).performClick();capture("twin-next-rank")
+        compose.onNodeWithTag("buy-tank-stat-0").performClick();capture("twin-next-rank")
         compose.onNodeWithContentDescription("Inspect Twin").performClick();capture("twin-ability")
         compose.runOnIdle{screen=1};capture("basic-lineage")
         compose.runOnIdle{screen=2};capture("depot-stock")

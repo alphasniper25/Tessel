@@ -52,9 +52,9 @@ class TankSpecializationMapTest{
         l.prepareAncestors(other);assertTrue(l.unlockTank(other))
         assertEquals(4,TankSpecializationMap.research(other,l.expansions).points.size)
         assertFalse(l.buyTankResearch(other,rank))
-        assertTrue(l.buyTankResearch(f,Techniques.rankId(f,1)))
+        assertFalse(l.buyTankResearch(f,Techniques.rankId(f,1)))
         assertEquals(1,l.expansionProfile.techniqueRank(f))
-        assertEquals(0,l.expansionProfile.techniqueRank(other))
+        assertEquals(1,l.expansionProfile.techniqueRank(other))
         val loaded=Ledger.read(l.write())!!
         assertEquals(l.expansions,loaded.expansions);assertEquals(l.gems,loaded.gems)
         assertEquals(l.expansionProfile,loaded.expansionProfile)

@@ -106,7 +106,7 @@ class StageShopRecoveryTest {
         val id=TankMastery.id(f,effect,1);val price=l.masteryPrice(f,id)!!
         val old=l.gems;assertTrue(l.buyMasteryWithGate(f,id));assertEquals(old-price,l.gems)
         assertFalse(l.buyMasteryWithGate(f,id));assertFalse(l.buyMasteryWithGate(f,TankMastery.id(f,effect,9)))
-        assertTrue(l.buyTankResearch(f,Techniques.rankId(f,1)))
+        assertEquals(1,l.expansionProfile.techniqueRank(f))
         val own=l.expansionProfile
         val kit=mapOf(f to TankLoadout.DEFAULT.toggle(0).toggle(TankLoadout.ABILITY))
         val active=l.equippedProfile(kit)

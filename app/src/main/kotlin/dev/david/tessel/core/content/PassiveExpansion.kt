@@ -118,7 +118,10 @@ object PassiveExpansion{
     }
     fun validOwnership(owned:Set<String>,hasCore:Boolean):Boolean{
         if(owned.size>MAX_OWNED||(!hasCore&&owned.any{it.startsWith("0:")}))return false
-        return owned.all{id->node(id)?.let{n->parent(n)?.let{it in owned||(n.sector!=UNIVERSAL&&n.path.isEmpty()&&it==root(UNIVERSAL))}?:true}?: (Techniques.purchase(id)?.parent in owned)}
+        return owned.all{id->
+            val fitting=TankFitting.frame(id)
+            if(fitting!=null)return@all TankFitting.parent(fitting,TankFitting.number(id,fitting)!!) in owned
+            node(id)?.let{n->parent(n)?.let{it in owned||(n.sector!=UNIVERSAL&&n.path.isEmpty()&&it==root(UNIVERSAL))}?:true}?: (Techniques.purchase(id)?.let{Techniques.hasParent(it,owned)}==true)}
     }
     fun reward(difficulty:Difficulty,stage:Int,won:Boolean,left:Boolean)=
         if(won&&!left&&stage>=CoreRules.STAGE)B.Economy.DifficultyRewards[difficulty.ordinal].victoryGems else 0
@@ -129,9 +132,14 @@ object PassiveExpansion{
         return owned.asSequence().filter{it.startsWith("$sector:")}.flatMap{children(it).asSequence()}
             .filter{it.id !in owned}.sortedWith(compareBy<ExpansionNode>{it.depth}.thenBy{it.id}).toList()
     }
+    fun statCountLimit(sector:Int,effect:ExpansionEffect)=when{
+        sector==UNIVERSAL -> GeneralProgress.MAX_EFFECTIVE
+        sector>=FRAME_BASE && effect==ExpansionEffect.POWER -> MAX_COUNT+B.Organic.prestigeCountCap
+        else -> MAX_COUNT
+    }
     fun percent(count:Int,sector:Int,effect:ExpansionEffect=ExpansionEffect.POWER):Float{
         val ceiling=if(effect==ExpansionEffect.SIGNATURE)when{sector==UNIVERSAL->0f;sector<FRAME_BASE->B.Permanent.Research.familySignature;else->B.Permanent.Research.frameSignature} else when{sector==UNIVERSAL->B.Permanent.Research.universalEffect;sector<FRAME_BASE->B.Permanent.Research.familyEffect;else->B.Permanent.Research.frameEffect}
-        val n=count.coerceIn(0,if(sector==UNIVERSAL)GeneralProgress.MAX_EFFECTIVE else MAX_COUNT).toFloat()
+        val n=count.coerceIn(0,statCountLimit(sector,effect)).toFloat()
         return ceiling*n/(n+B.Permanent.Research.halfCount)
     }
 }
@@ -157,6 +165,11 @@ class ExpansionProfile private constructor(private val counts:List<Int>){
                 (if(PassiveExpansion.signature(frame).ordinal==k)e else 0f)
         }
     }
+    private val fittingFactors=FloatArray(TankEvolution.entries.size){index->
+        1f+PassiveExpansion.percent(counts[PRE_FITTING_BYTES+index],PassiveExpansion.FRAME_BASE+index,ExpansionEffect.SIGNATURE)
+    }
+    fun fittingFactor(frame:TankEvolution)=fittingFactors[frame.ordinal]
+    fun hasFittings()=counts.subList(PRE_FITTING_BYTES,BYTES).any{it>0}
     fun factor(frame:TankEvolution,effect:ExpansionEffect)=factors[frame.ordinal][effect.ordinal]
     fun signatureFactor(frame:TankEvolution,effect:SignatureEffect)=signatures[frame.ordinal][effect.ordinal]
     fun count(sector:Int,effect:ExpansionEffect)=counts[sector*ExpansionEffect.entries.size+effect.ordinal]
@@ -166,36 +179,43 @@ class ExpansionProfile private constructor(private val counts:List<Int>){
     fun requiresCore()=counts.take(ExpansionEffect.entries.size).any{it>0}
     override fun equals(other:Any?)=other is ExpansionProfile&&counts==other.counts
     override fun hashCode()=counts.hashCode()
-    fun write(buf:ByteBuffer){for(c in counts)buf.put(c.toByte())}
+    fun write(buf:ByteBuffer,includeFittings:Boolean=true){for(i in 0 until if(includeFittings)BYTES else PRE_FITTING_BYTES)buf.put(counts[i].toByte())}
     companion object{
         val BASE_BYTES get()=PassiveExpansion.sectorCount*ExpansionEffect.entries.size
-        val BYTES get()=BASE_BYTES+TankEvolution.entries.size+1
+        val PRE_FITTING_BYTES get()=BASE_BYTES+TankEvolution.entries.size+1
+        val BYTES get()=PRE_FITTING_BYTES+TankEvolution.entries.size
         val EMPTY by lazy{ExpansionProfile(List(BYTES){0})}
-        fun fromOwned(owned:Set<String>,ranks:List<Int> = emptyList(), frameBonus: ((TankEvolution,ExpansionEffect)->Int)? = null):ExpansionProfile{
+        fun fromOwned(owned:Set<String>,ranks:List<Int> = emptyList(), abilityEnabled:(TankEvolution)->Boolean={true}, prestigePower:(TankEvolution)->Int={0}, frameBonus: ((TankEvolution,ExpansionEffect)->Int)? = null):ExpansionProfile{
             val counts=IntArray(BYTES)
             for(id in owned){if(TankMastery.purchase(id)?.gate==true)continue;val n=PassiveExpansion.node(id)?:continue;val i=n.sector*ExpansionEffect.entries.size+n.effect.ordinal
                 counts[i]=(counts[i]+1).coerceAtMost(PassiveExpansion.MAX_COUNT)}
             for(track in GeneralTrack.entries){val effect=track.effect?:continue;val i=effect.ordinal;counts[i]=(counts[i]+(ranks.getOrNull(track.ordinal)?:0).coerceIn(0,GeneralProgress.MAX_EFFECTIVE)).coerceAtMost(GeneralProgress.MAX_EFFECTIVE)}
             for(f in TankEvolution.entries){
-                counts[BASE_BYTES+f.ordinal]=Techniques.rank(f,owned)
+                counts[PRE_FITTING_BYTES+f.ordinal]=TankFitting.rank(f,owned)
+                counts[BASE_BYTES+f.ordinal]=if(abilityEnabled(f))Techniques.rank(f,owned) else 0
                 if (frameBonus != null && PassiveExpansion.root(PassiveExpansion.frameId(f)) in owned) {
                     for (e in ExpansionEffect.entries) {
                         val i = PassiveExpansion.frameId(f) * ExpansionEffect.entries.size + e.ordinal
-                        counts[i] = (counts[i] + frameBonus(f,e)).coerceAtMost(PassiveExpansion.MAX_COUNT)
+                        counts[i] = (counts[i] + frameBonus(f,e)).coerceAtMost(PassiveExpansion.MAX_COUNT) +
+                            if(e==ExpansionEffect.POWER)prestigePower(f).coerceIn(0,B.Organic.prestigeCountCap) else 0
                     }
                 }
             }
             counts[BASE_BYTES+TankEvolution.entries.size]=Techniques.modes(owned) and Techniques.ASSAULT.inv()
             return if(counts.all{it==0})EMPTY else ExpansionProfile(counts.toList())
         }
-        fun read(buf:ByteBuffer,legacy:Boolean=false):ExpansionProfile{
-            val counts=List(BYTES){i->if(legacy&&i>=BASE_BYTES)0 else (buf.get().toInt() and 255)}
-            require(counts.take(BASE_BYTES).withIndex().all{(i,n)->n<=if(i<ExpansionEffect.entries.size)GeneralProgress.MAX_EFFECTIVE else PassiveExpansion.MAX_COUNT})
+        fun read(buf:ByteBuffer,legacy:Boolean=false,includeFittings:Boolean=true):ExpansionProfile{
+            val counts=List(BYTES){i->if(legacy&&i>=BASE_BYTES || !includeFittings&&i>=PRE_FITTING_BYTES)0 else (buf.get().toInt() and 255)}
+            require(counts.take(BASE_BYTES).withIndex().all{(i,n)->n<=PassiveExpansion.statCountLimit(i/ExpansionEffect.entries.size,ExpansionEffect.entries[i%ExpansionEffect.entries.size])})
             require(counts.take(BASE_BYTES).sum()<=PassiveExpansion.MAX_OWNED&&counts[ExpansionEffect.SIGNATURE.ordinal]==0)
             fun unlocked(s:Int)=(0 until ExpansionEffect.entries.size).any{counts[s*ExpansionEffect.entries.size+it]>0}
             for(sector in PassiveExpansion.sectors)if(unlocked(sector.id))require(sector.parent?.let{it==PassiveExpansion.UNIVERSAL||unlocked(it)}?:true)
             for(f in TankEvolution.entries){val rank=counts[BASE_BYTES+f.ordinal];require(rank in 0..Techniques.MAX_RANK);if(rank>0)require(unlocked(PassiveExpansion.frameId(f)))}
-            val modes=counts.last();require(modes and (Techniques.FOCUS or Techniques.GUARD).inv()==0)
+            for(f in TankEvolution.entries){
+                val fitting=counts[PRE_FITTING_BYTES+f.ordinal]
+                require(fitting in 0..TankMastery.MAX_RANK && (fitting==0 || unlocked(PassiveExpansion.frameId(f))))
+            }
+            val modes=counts[PRE_FITTING_BYTES-1];require(modes and (Techniques.FOCUS or Techniques.GUARD).inv()==0)
             if(modes!=0)require(unlocked(Techniques.droneSector))
             return if(counts.all{it==0})EMPTY else ExpansionProfile(counts)
         }

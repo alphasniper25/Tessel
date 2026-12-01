@@ -50,7 +50,7 @@ class OrganicTransactionsTest {
         val l=funds();val b=OrganicResearch.bridges.first()
         l.prepareAncestors(b.a);check(l.unlockTank(b.a));check(l.unlockTank(b.b));check(l.buyBridge(b.id))
         for(f in listOf(b.a,b.b)){
-            for(n in 1..B.Organic.abilityMilestone)check(l.buyTankResearch(f,Techniques.rankId(f,n)))
+            for(n in 2..B.Organic.abilityMilestone)check(l.buyTankResearch(f,Techniques.rankId(f,n)))
             for(e in TankMastery.effects){check(l.buyTankResearch(f,TankMastery.id(f,e,1,true)));for(n in 1..B.Organic.tankRequiredRanks)check(l.buyTankResearch(f,TankMastery.id(f,e,n)))}
         }
         l.generalReady(B.Organic.generalCycleLayers)
@@ -84,7 +84,7 @@ class OrganicTransactionsTest {
             check(l.buyTankResearch(f,TankMastery.id(f,e,1,true)))
             for(n in 1..6)check(l.buyTankResearch(f,TankMastery.id(f,e,n)))
         }
-        for(n in 1..3)check(l.buyTankResearch(f,Techniques.rankId(f,n)))
+        for(n in 2..3)check(l.buyTankResearch(f,Techniques.rankId(f,n)))
         // A legal Build 55 account could unlock a regular type directly.
         val data=l.expansions.filterNot{it==OrganicResearch.root(TankEvolution.OVERSEER)||it==OrganicResearch.root(TankEvolution.SNIPER)}.toSet()
         Ledger::class.java.getDeclaredField("expansions").apply{isAccessible=true}.set(l,data)

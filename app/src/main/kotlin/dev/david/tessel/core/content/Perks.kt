@@ -26,6 +26,11 @@ object Perks {
     const val TRADE_II = 17
     const val TRADE_III = 18
 
+    const val POINT_DEFENSE = 19
+    const val PIT_STOP = 20
+    const val SECOND_LOOK = 21
+    val bossCards=(0..HAGGLER).toList()+(POINT_DEFENSE..SECOND_LOOK).toList()
+
     private val defs = arrayOf(
         PerkDef("Second Wind", "Once a stage, a hit that would down you leaves you on one health."),
         PerkDef("Thick Skin", "Two more health pips, filled."),
@@ -46,6 +51,9 @@ object Perks {
         PerkDef("Trade I", "5% discount on newly priced upgrade cards."),
         PerkDef("Trade II", "10% discount on newly priced upgrade cards."),
         PerkDef("Trade III", "15% discount on newly priced upgrade cards."),
+        PerkDef("Point Defense", "Each shot can cancel one weaker enemy shot. Ram and drone tanks instead intercept a shot at the hull every ${B.Tanks.Perks.pointDefenseSeconds}s."),
+        PerkDef("Pit Stop", "Recover ${B.Tanks.Perks.pitStopHeal} HP when leaving each stage shop."),
+        PerkDef("Second Look", "Your first paid reroll each stage costs ${B.Tanks.Perks.firstRerollPercent}% of its usual price."),
     )
 
     val count get() = defs.size

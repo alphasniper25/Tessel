@@ -150,6 +150,24 @@ class CoopLoopTest {
     }
 
     @Test
+    fun guestSeesTheRammerReturnShotAndTheHostResolvesItsDamage(){
+        val rammer=dev.david.tessel.core.content.TankEvolution.RAMMER
+        val pl=world.players
+        world.spawning=false
+        world.devSetFrame(rammer)
+        pl.expansionProfiles[0]=dev.david.tessel.core.content.ExpansionProfile.fromOwned(setOf(
+            dev.david.tessel.core.content.OrganicResearch.root(rammer),
+            dev.david.tessel.core.content.PassiveExpansion.root(dev.david.tessel.core.content.PassiveExpansion.familyId(rammer))))
+        run(.5f,false)
+        world.spawnHostile(pl.x[0]+30f,pl.y[0],kotlin.math.PI.toFloat(),200f)
+        assertTrue(world.activateTechnique(0))
+        run(.32f,false)
+        val shots=client.view.bullets
+        assertTrue((0 until shots.count).any{shots.owner[it]==0 && shots.vx[it]>190f})
+        assertEquals(pl.maxHp[0],pl.hp[0])
+    }
+
+    @Test
     fun theClientsShotsCountWhereItsScreenSawThemLand() {
         world.spawning = false
         run(0.5f)

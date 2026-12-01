@@ -33,7 +33,7 @@ data class ArsenalFrameStats(val primary:List<ArsenalStat>,val secondary:List<Ar
                     extra+=listOf(
                         ArsenalStat("Drone capacity","${drone.cap} units"),
                         ArsenalStat("Drone health","${drone.hp} HP each"),
-                        ArsenalStat("Command range","${f(drone.reach)} u"),
+                        ArsenalStat("Command range","${f(p.droneCommandRange(0))} u"),
                         ArsenalStat("Drone speed","${f(drone.speed)} u/s"),
                         ArsenalStat("Drone diameter","${f(p.droneRadius(0)*2f)} u"),
                         ArsenalStat("Targets per attack",p.droneTargets(0).toString()),
@@ -46,6 +46,7 @@ data class ArsenalFrameStats(val primary:List<ArsenalStat>,val secondary:List<Ar
                     main+=ArsenalStat("Ram impact",f(p.ramDamage(0)))
                     main+=ArsenalStat("Shield recharge","${f(p.shieldTicks(0)/TICK_HZ.toFloat())} s")
                     extra+=listOf(ArsenalStat("Regeneration","${p.regenSeconds(0)} s per HP"),
+                        ArsenalStat("Pulse reach","${f(p.pulseReach(0))} u"),
                         ArsenalStat("Impact radius","${f(frame.impactRadius)} u"),
                         ArsenalStat("Projectile armor",frame.projectileArmor.toString()))
                     "Must move into enemies to deal impact damage"

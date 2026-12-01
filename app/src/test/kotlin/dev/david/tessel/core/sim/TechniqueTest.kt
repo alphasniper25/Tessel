@@ -38,8 +38,9 @@ class TechniqueTest{
         assertTrue(l.buyExpansion(PassiveExpansion.root(0)))
         assertTrue(l.buyExpansion(PassiveExpansion.root(PassiveExpansion.familyId(f))))
         assertTrue(l.buyTankCore());assertTrue(l.unlockTank(f))
-        assertFalse(l.buyTankResearch(f,Techniques.rankId(f,2)))
-        for(rank in 1..3){
+        assertEquals(1,l.expansionProfile.techniqueRank(f))
+        assertFalse(l.buyTankResearch(f,Techniques.rankId(f,3)))
+        for(rank in 2..3){
             val id=Techniques.rankId(f,rank);val cost=Techniques.purchase(id)!!.price;val before=l.gems
             assertTrue(l.buyTankResearch(f,id));assertEquals(before-cost,l.gems);assertFalse(l.buyTankResearch(f,id))
         }
@@ -124,8 +125,9 @@ class TechniqueTest{
         val l=Ledger();l.setTestWallet(true,true)
         val f=TankEvolution.BASIC
         l.prepareAncestors(f);assertTrue(l.unlockTank(f))
-        assertFalse(l.buyTankResearch(f,Techniques.rankId(f,2)))
-        for(rank in 1..Techniques.MAX_RANK)assertTrue(l.buyTankResearch(f,Techniques.rankId(f,rank)))
+        assertEquals(1,l.expansionProfile.techniqueRank(f))
+        assertFalse(l.buyTankResearch(f,Techniques.rankId(f,3)))
+        for(rank in 2..Techniques.MAX_RANK)assertTrue(l.buyTankResearch(f,Techniques.rankId(f,rank)))
         val restored=Ledger.read(l.write())!!
         assertEquals(l.expansions,restored.expansions)
         assertEquals(96,restored.expansionProfile.techniqueRank(f))
@@ -136,7 +138,7 @@ class TechniqueTest{
         val before=p.damage(0)
         assertTrue(w.activateTechnique(0))
         assertEquals(before*Techniques.of(f).multiplier(96),p.damage(0),.001f)
-        assertTrue(p.counterShots(0))
+        assertFalse(p.counterShots(0))
         val buf=Wire.buffer(MAX_MESSAGE*2);Protocol.writeSnapshot(buf,w,false,false,0,Events(),Events(),Events(),1,Echo())
         val snap=Snapshot();Protocol.readSnapshot(Wire.open(Wire.finish(buf)),snap)
         assertEquals(96,snap.techniqueRank[0])
@@ -150,10 +152,10 @@ class TechniqueTest{
         assertFalse(cold.activateTechnique(0))
     }
 
-    @Test fun rankThreeInterceptionRemainsLicensedAndRecoveryStartsAfterUse(){
+    @Test fun rankThreeNeedsThePointDefensePerkAndRecoveryStartsAfterUse(){
         val w=World(seed=6);w.spawning=false
         val p=w.players;p.expansionProfiles[0]=profile(TankEvolution.BASIC,3)
-        assertTrue(p.counterShots(0));assertTrue(w.activateTechnique(0))
+        assertFalse(p.counterShots(0));assertTrue(w.activateTechnique(0))
         val cooldown=p.techniqueCooldown[0]
         val inputs=Array(MAX_PLAYERS){PlayerInput()}
         repeat(30){w.step(inputs)}

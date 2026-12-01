@@ -133,8 +133,8 @@ open class ScreenshotsBuild57 {
         compose.runOnIdle{check(inspect.first{it.label=="Inspect Twin"}.action())}
         capture("root-level9");click("Compare stats");capture("root-live-stats");click("Overview")
         compose.runOnIdle{ledger.campaign.award(StageReceipt(id,4,tank,10,2,0),0);l=ledger.copy()}
-        capture("root-level10");click("Prestige");click("Review reset")
-        capture("tank-reset-confirm",compose.onNodeWithTag("prestige-preview"));click("Confirm reset");capture("root-after-reset")
+        capture("root-level10");click("Prestige")
+        capture("tank-reset-confirm",compose.onNodeWithTag("prestige-preview"));click("Prestige tank");capture("root-after-reset")
     }
 }
 

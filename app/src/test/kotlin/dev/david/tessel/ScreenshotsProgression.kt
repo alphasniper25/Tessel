@@ -173,11 +173,11 @@ class ScreenshotsProgression{
         val gate=TankMastery.id(frame,ExpansionEffect.POWER,1,true)
         check(l.buyTankResearch(frame,gate))
         repeat(8){check(l.buyTankResearch(frame,TankMastery.id(frame,ExpansionEffect.POWER,it+1)))}
-        repeat(24){check(l.buyTankResearch(frame,Techniques.rankId(frame,it+1)))}
+        for(rank in 2..24)check(l.buyTankResearch(frame,Techniques.rankId(frame,rank)))
         val tally=dev.david.tessel.core.stats.Tally()
         tally.discover(TankEvolution.OVERSEER);l.merge(tally)
         l.prepareAncestors(TankEvolution.OVERSEER);check(l.unlockTank(TankEvolution.OVERSEER))
-        check(l.buyTankResearch(TankEvolution.OVERSEER,Techniques.rankId(TankEvolution.OVERSEER,1)))
+        check(l.expansionProfile.techniqueRank(TankEvolution.OVERSEER)==1)
         var state by mutableStateOf(l.copy())
         compose.setContent{TesselTheme{
             HistoricalTankScreen(state,{f->l.unlockTank(f).also{state=l.copy()}},{f,id->l.buyTankResearch(f,id).also{state=l.copy()}},{})

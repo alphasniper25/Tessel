@@ -100,6 +100,9 @@ class World(seed: Long = 1L) {
     /** Enemy shots. Same storage as the players' bullets, owner -1. */
     val hostile = BulletPool(MAX_HOSTILE)
     private val counterGrid=Grid(96f,-BULLET_MARGIN,-BULLET_MARGIN,ARENA_W+BULLET_MARGIN,ARENA_H+BULLET_MARGIN,MAX_BULLETS)
+    private fun teamCanDeflect()=!duel.on&&(0 until playerCount).any{p->
+        players.present[p] && players.evolution[p]==TankEvolution.RAMMER && players.techniqueRank(p)>0
+    }
     private fun teamCounterShots()=!duel.on&&(0 until playerCount).any{players.present[it]&&players.counterShots(it)}
     val enemies = EnemyPool(MAX_ENEMIES)
     val coins = CoinPool(MAX_COINS)
@@ -158,7 +161,7 @@ class World(seed: Long = 1L) {
         if(next==0)pl.cardQuality[0]=UpgradeOffers.withQuality(pl.cardQuality[0],id,null)
     }
     fun devSetPerk(id:Int,owned:Boolean){
-        if(id !in 0 until dev.david.tessel.core.content.SkillTree.ORIGINAL_PERKS)return
+        if(id !in Perks.bossCards)return
         val pl=players;val before=pl.has(0,id)
         if(before==owned)return
         pl.perks[0]=if(owned)pl.perks[0] or (1 shl id) else pl.perks[0] and (1 shl id).inv()
@@ -318,8 +321,9 @@ class World(seed: Long = 1L) {
         pl.techniqueActive[p]=def.duration(rank)*TICK_HZ
         events.add(Events.TECHNIQUE,p,pl.x[p],pl.y[p])
         if(def.kind==dev.david.tessel.core.content.TechniqueKind.PULSE){
-            val e=enemies;val reach=def.pulseReach(rank)
+            val e=enemies;val reach=pl.pulseReach(p)
             val hit=pl.ramDamage(p)*def.pulseStrength(rank)
+            if(def.deflects)reflectIncoming(p,reach,hit)
             val limit=e.count
             for(j in 0 until limit){
                 if(e.hp[j]<=0f||core.docked(j))continue
@@ -338,6 +342,32 @@ class World(seed: Long = 1L) {
             }
         }
         return true
+    }
+
+    private fun reflectIncoming(p:Int,reach:Float,damage:Float){
+        val h=hostile
+        val x=players.x[p]; val y=players.y[p]
+        repeat(B.Abilities.Curves.deflectLimit){
+            var best=-1
+            var nearest=reach*reach
+            for(i in 0 until h.count){
+                val dx=h.x[i]-x;val dy=h.y[i]-y
+                val distance=dx*dx+dy*dy
+                if(h.life[i]>0 && distance<=nearest && dx*h.vx[i]+dy*h.vy[i]<0f){
+                    best=i;nearest=distance
+                }
+            }
+            if(best<0)return
+            val i=best
+            val shot=bullets.add(nextId++,h.x[i],h.y[i],-h.vx[i],-h.vy[i],TICK_HZ,damage,h.radius[i],0,p)
+            if(shot<0)return
+            val speed=sqrt(h.vx[i]*h.vx[i]+h.vy[i]*h.vy[i]).coerceAtLeast(.001f)
+            events.add(Events.DEFLECTION,p,h.x[i],h.y[i],-h.vx[i]/speed,-h.vy[i]/speed,ref=speed.roundToInt().coerceIn(1,65535))
+            h.life[i]=0
+            droneWing.markIntercepted(h.id[i],tick)
+            events.add(Events.HOSTILE_GONE,h.id[i])
+            events.add(Events.DRONE_BLOCK,p,h.x[i],h.y[i])
+        }
     }
 
     /** Auto aim chooses the closest visible target; manual fire always wins.
@@ -375,6 +405,7 @@ class World(seed: Long = 1L) {
         for (p in 0 until playerCount) if (players.present[p]) {
             // Recharge begins after the active interval; prolonged licenses
             // never turn into permanent automation. Shop time remains paused.
+            if(players.defenseCooldown[p]>0)players.defenseCooldown[p]--
             if(players.techniqueActive[p]>0)players.techniqueActive[p]--
             else if(players.techniqueCooldown[p]>0)players.techniqueCooldown[p]--
             if(!players.alive(p))players.techniqueActive[p]=0
@@ -456,6 +487,9 @@ class World(seed: Long = 1L) {
         phase = Phase.FIGHT
         // Anyone who went down comes back for the new stage at half health.
         for (p in 0 until playerCount) {
+            if(players.alive(p) && players.has(p,Perks.PIT_STOP))
+                players.hp[p]=min(players.maxHp[p],players.hp[p]+B.Tanks.Perks.pitStopHeal)
+            players.defenseCooldown[p]=0
             if (players.present[p] && players.hp[p] == 0) {
                 players.hp[p] = max(1, players.maxHp[p] / 2)
                 players.killedBy[p] = Cause.NONE
@@ -690,7 +724,7 @@ class World(seed: Long = 1L) {
         var cause = Cause.NONE
         if (shot16 >= 0) {
             // Drone pilots' hostile-shot collisions are decided by the same host as the wing.
-            if(players.evolution[p].drones || teamCounterShots() || droneWing.interceptedRecently(shot16,tick)) return
+            if(players.evolution[p].drones || teamCounterShots() || teamCanDeflect() || droneWing.interceptedRecently(shot16,tick)) return
             val h = hostile
             for (i in 0 until h.count) {
                 if (h.id[i] and 0xFFFF != shot16 || h.life[i] <= 0) continue
@@ -1249,6 +1283,7 @@ class World(seed: Long = 1L) {
         val h = hostile
         val pl = players
         val counter=teamCounterShots()
+        val hostDecidesHits=counter || teamCanDeflect()
         val b=bullets
         var padding=0f
         var hasCounter=false
@@ -1276,7 +1311,7 @@ class World(seed: Long = 1L) {
             var player=-1;var first=Float.POSITIVE_INFINITY
             val ax=h.prevX[i];val ay=h.prevY[i];val bx=h.x[i];val by=h.y[i]
             for(p in 0 until playerCount){
-                if(!pl.alive(p)||pl.invuln[p]>0||(remote[p]&&!pl.evolution[p].drones&&!counter))continue
+                if(!pl.alive(p)||pl.invuln[p]>0||(remote[p]&&!pl.evolution[p].drones&&!hostDecidesHits))continue
                 val reach=h.radius[i]+Balance.PLAYER_RADIUS*GRAZE
                 val t=contactTime(ax,ay,bx,by,pl.prevX[p],pl.prevY[p],pl.x[p],pl.y[p],reach)
                 if(t<first){first=t;player=p}
@@ -1318,7 +1353,11 @@ class World(seed: Long = 1L) {
             if(player>=0){
                 h.life[i]=0
                 events.add(Events.HOSTILE_GONE,h.id[i])
-                hurtPlayer(player,Cause.shot(h.source[i]),allowRam=false)
+                if(!duel.on && pl.counterShots(player) && (pl.evolution[player].melee || pl.evolution[player].drones) && pl.defenseCooldown[player]==0){
+                    pl.defenseCooldown[player]=B.Tanks.Perks.pointDefenseSeconds*TICK_HZ
+                    droneWing.markIntercepted(h.id[i],tick)
+                    events.add(Events.DRONE_BLOCK,player,h.x[i],h.y[i])
+                }else hurtPlayer(player,Cause.shot(h.source[i]),allowRam=false)
             }
         }
     }

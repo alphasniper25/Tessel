@@ -58,7 +58,7 @@ class Shop {
         if (!force && w.stage % Bestiary.BOSS_EVERY != 0 && w.devBoss < 0) return
         var n = 0
         val free = IntArray(Perks.count)
-        for (k in 0 until SkillTree.ORIGINAL_PERKS) if (!w.players.has(p, k)) free[n++] = k
+        for (k in Perks.bossCards) if (!w.players.has(p, k)) free[n++] = k
         for (slot in 0 until minOf(Perks.OFFERED, n)) {
             val pick = w.rng.int(slot, n - 1)
             val held = free[slot]
@@ -113,7 +113,7 @@ class Shop {
         val k = offers.getOrNull(p)?.getOrNull(slot) ?: return false
         if (k < 0 || w.players.has(p,k)) return false
         val pl = w.players
-        if (SkillTree.isNode(k)) return false
+        if (k !in Perks.bossCards) return false
         pl.perks[p] = pl.perks[p] or (1 shl k)
         if (k == Perks.THICK_SKIN) {
             pl.maxHp[p] += 2
@@ -324,7 +324,8 @@ class Shop {
 
     fun freeRefreshesLeft(w:World,p:Int)=(w.players.skill(p,SkillBonus.FREE_REFRESH)-freeUsed[p]).coerceAtLeast(0)
     fun rerollPrice(w: World, p: Int): Int =
-        if(freeRefreshesLeft(w,p)>0)0 else (Upgrades.rerollPrice(w.stage,rerolls[p])*(1.0-w.players.skill(p,SkillBonus.REROLL_DISCOUNT)*.01)*w.players.runLayers[p].discount(GeneralTrack.REFRESH)).roundToInt().coerceAtLeast(1)
+        if(freeRefreshesLeft(w,p)>0)0 else (Upgrades.rerollPrice(w.stage,rerolls[p])*(1.0-w.players.skill(p,SkillBonus.REROLL_DISCOUNT)*.01)*w.players.runLayers[p].discount(GeneralTrack.REFRESH)*
+            (if(rerolls[p]==0 && w.players.has(p,Perks.SECOND_LOOK))B.Tanks.Perks.firstRerollPercent/100.0 else 1.0)).roundToInt().coerceAtLeast(1)
 
     fun canReroll(w: World, p: Int) = p in 0 until w.playerCount &&
         !perkPending(p) && (0 until SHOP_SLOTS).any { !locked(p,it) || maxed(w,p,it) } && w.players.coins[p] >= rerollPrice(w, p) &&

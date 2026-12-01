@@ -2,7 +2,7 @@
 package dev.david.tessel.core.balance
 
 object GameBalance {
-    const val CHECKSUM = "528b8a02173426cdb5c3a2e05ab4771e00d467b12d2136fadd12ce42b011b11f"
+    const val CHECKSUM = "17a01edb5277e53081b86f774d4419b472bec0bc22db236d0838b993e2ae1151"
     class DifficultyTuning(
         val spawn: Float,
         val speed: Float,
@@ -345,6 +345,9 @@ object GameBalance {
             const val quickFeetMove: Float = 1.15f
             const val siphonShare: Float = 0.15f
             const val magnetFactor: Float = 2.0f
+            const val pointDefenseSeconds: Int = 4
+            const val pitStopHeal: Int = 1
+            const val firstRerollPercent: Int = 50
         }
     }
     object Abilities {
@@ -367,7 +370,7 @@ object GameBalance {
             val TWIN = AbilityTuning("Twin Lock", "MULTIBARREL", 0, -1)
             val MACHINE = AbilityTuning("Rapid Lock", "RAPID", 0, -1)
             val SNIPER = AbilityTuning("Deadeye", "PRECISION", 0, -1)
-            val RAMMER = AbilityTuning("Pulse", "MELEE", 0, -1)
+            val RAMMER = AbilityTuning("Deflection Pulse", "MELEE", 0, -1)
             val TRIPLET = AbilityTuning("Triple Lock", "MULTIBARREL", 0, -1)
             val QUAD = AbilityTuning("Wide Lock", "MULTIBARREL", 0, -1)
             val MINIGUN = AbilityTuning("Rapid Track", "RAPID", 0, -1)
@@ -421,6 +424,7 @@ object GameBalance {
             const val pulseBonusPower: Float = 0.65f
             const val pulseBasePush: Float = 70.0f
             const val pulseBonusPush: Float = 135.0f
+            const val deflectLimit: Int = 3
         }
         object Prices {
             val DRONE = AbilityPriceCurve(3, 5, 7, 3, 450)
@@ -431,7 +435,6 @@ object GameBalance {
             operator fun get(id: Int) = rows[id]
         }
         const val secretSurcharge: Int = 3
-        const val counterRank: Int = 3
         const val focusPrice: Int = 4
         const val guardPrice: Int = 5
         const val rankLimit: Int = 96
@@ -545,10 +548,10 @@ object GameBalance {
             const val priceCap: Int = 200
             const val halfCount: Float = 24.0f
             const val familySignature: Float = 0.02f
-            const val frameSignature: Float = 0.16f
+            const val frameSignature: Float = 0.24f
             const val universalEffect: Float = 0.03f
             const val familyEffect: Float = 0.04f
-            const val frameEffect: Float = 0.32f
+            const val frameEffect: Float = 0.4f
             const val gatewayMultiplier: Int = 2
             const val effectiveRankLimit: Int = 64
             const val gemWalletLimit: Int = 1000000

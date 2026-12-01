@@ -731,7 +731,10 @@
       "lastStandDamage": 1.5,
       "quickFeetMove": 1.15,
       "siphonShare": 0.15,
-      "magnetFactor": 2.0
+      "magnetFactor": 2.0,
+      "pointDefenseSeconds": 4,
+      "pitStopHeal": 1,
+      "firstRerollPercent": 50
     }
   },
   "abilities": {
@@ -812,7 +815,7 @@
         "strengthOverrideBp": -1
       },
       "RAMMER": {
-        "name": "Pulse",
+        "name": "Deflection Pulse",
         "profile": "MELEE",
         "cooldownOverride": 0,
         "strengthOverrideBp": -1
@@ -1000,7 +1003,8 @@
       "pulseBasePower": 0.15,
       "pulseBonusPower": 0.65,
       "pulseBasePush": 70.0,
-      "pulseBonusPush": 135.0
+      "pulseBonusPush": 135.0,
+      "deflectLimit": 3
     },
     "prices": {
       "DRONE": {
@@ -1019,7 +1023,6 @@
       }
     },
     "secretSurcharge": 3,
-    "counterRank": 3,
     "focusPrice": 4,
     "guardPrice": 5,
     "rankLimit": 96,
@@ -1360,10 +1363,10 @@
       "priceCap": 200,
       "halfCount": 24.0,
       "familySignature": 0.02,
-      "frameSignature": 0.16,
+      "frameSignature": 0.24,
       "universalEffect": 0.03,
       "familyEffect": 0.04,
-      "frameEffect": 0.32,
+      "frameEffect": 0.4,
       "gatewayMultiplier": 2,
       "effectiveRankLimit": 64,
       "gemWalletLimit": 1000000

@@ -184,24 +184,27 @@ object Wire {
         require(research!=0L||!expansion.requiresCore())
         return LobbyChoice(c,mask,ready==1,look,research,expansion)
     }
-    fun lobbySync(): ByteArray { val b = buffer(4); begin(b, LOBBY_SYNC); return finish(b) }
+    fun lobbySync(): ByteArray { val b = buffer(8); begin(b, LOBBY_SYNC); b.putInt(LOBBY_RULES); return finish(b) }
+    private const val LOBBY_RULES=0x54533634
+    fun currentLobbyRules(bytes:ByteArray)=bytes.size>=8 && open(bytes).getInt(bytes.size-4)==LOBBY_RULES
     fun lobbyChoice(epoch: Int, choice: LobbyChoice): ByteArray {
-        val buf = buffer(24+dev.david.tessel.core.content.ExpansionProfile.BYTES); begin(buf, LOBBY_CHOICE); buf.putInt(epoch); putChoice(buf, choice); return finish(buf)
+        val buf = buffer(28+dev.david.tessel.core.content.ExpansionProfile.BYTES); begin(buf, LOBBY_CHOICE); buf.putInt(epoch); putChoice(buf, choice);buf.putInt(LOBBY_RULES); return finish(buf)
     }
     fun readLobbyChoice(bytes: ByteArray): Pair<Int, LobbyChoice>? = runCatching {
-        require(typeOf(bytes) == LOBBY_CHOICE && bytes.size == 24+dev.david.tessel.core.content.ExpansionProfile.BYTES)
+        require(typeOf(bytes) == LOBBY_CHOICE && currentLobbyRules(bytes) && bytes.size == 28+dev.david.tessel.core.content.ExpansionProfile.BYTES)
         val b = open(bytes); b.int to getChoice(b)
     }.getOrNull()
     fun lobbyStatus(status: LobbyStatus): ByteArray {
-        val buf = buffer(10 + status.choices.size * (16+dev.david.tessel.core.content.ExpansionProfile.BYTES)); begin(buf, LOBBY_STATUS)
+        val buf = buffer(14 + status.choices.size * (16+dev.david.tessel.core.content.ExpansionProfile.BYTES)); begin(buf, LOBBY_STATUS)
         buf.putInt(status.revision); buf.put(status.self.toByte()); buf.put(status.choices.size.toByte())
         for (c in status.choices) putChoice(buf, c)
+        buf.putInt(LOBBY_RULES)
         return finish(buf)
     }
     fun readLobbyStatus(bytes: ByteArray): LobbyStatus? = runCatching {
-        require(typeOf(bytes) == LOBBY_STATUS && bytes.size >= 10)
+        require(typeOf(bytes) == LOBBY_STATUS && currentLobbyRules(bytes) && bytes.size >= 14)
         val b = open(bytes); val epoch = b.int; val self = b.get().toInt(); val n = b.get().toInt()
-        require(n in 1..dev.david.tessel.core.sim.MAX_PLAYERS && self in 0 until n && b.remaining() == n * (16+dev.david.tessel.core.content.ExpansionProfile.BYTES))
+        require(n in 1..dev.david.tessel.core.sim.MAX_PLAYERS && self in 0 until n && b.remaining() == 4+n * (16+dev.david.tessel.core.content.ExpansionProfile.BYTES))
         LobbyStatus(epoch, self, List(n) { getChoice(b) })
     }.getOrNull()
 

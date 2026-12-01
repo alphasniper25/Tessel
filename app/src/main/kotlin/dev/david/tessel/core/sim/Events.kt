@@ -82,5 +82,7 @@ class Events(private val capacity: Int = 512) {
         const val DRONE_LAUNCH = 21
         const val DRONE_STRIKE = 22
         const val TECHNIQUE = 23
+        /** A returned hostile shot. Direction is normalized and ref is its speed. */
+        const val DEFLECTION = 24
     }
 }

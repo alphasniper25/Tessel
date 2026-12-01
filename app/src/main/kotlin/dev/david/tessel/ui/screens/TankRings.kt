@@ -22,8 +22,8 @@ import dev.david.tessel.core.content.*
 import dev.david.tessel.ui.theme.Theme
 import kotlin.math.*
 
-private val ringRadii = listOf(.165f,.255f,.345f)
-private val statGlyphs = listOf(SkillBonus.DAMAGE,SkillBonus.FIRE_RATE,SkillBonus.RANGE)
+private val ringRadii = listOf(.165f,.255f,.335f)
+private val statGlyphs = listOf(SkillBonus.DAMAGE,SkillBonus.FIRE_RATE,SkillBonus.RANGE,SkillBonus.PICKUP)
 
 @Composable
 internal fun TankRings(frame:TankEvolution, relatives:List<TankEvolution>, route:TankEvolution?,
@@ -63,11 +63,11 @@ internal fun TankRings(frame:TankEvolution, relatives:List<TankEvolution>, route
             }
             if(opened>0)for((index,radius) in ringRadii.withIndex())for(stat in statGlyphs.indices){
                 val ring=index+1
-                val angle=(-90+stat*120+if(index==1)60 else 0)*PI/180
+                val angle=(-90+stat*90+if(index==1)45 else 0)*PI/180
                 val chosen=ring==selectedRing&&stat==selectedStat
                 val tint=when{chosen->c.accent;ring<=opened->c.ink;else->c.ink2.copy(alpha=.65f)}
-                val label=TankMastery.purchase(TankMastery.id(frame,TankMastery.effects[stat],1))!!.label
-                Box(disc(cos(angle).toFloat()*radius,sin(angle).toFloat()*radius,.098f)
+                val label=TankMastery.effects.getOrNull(stat)?.let{MasteryPurchase(frame,it,1,false).label} ?: TankFitting.label(frame)
+                Box(disc(cos(angle).toFloat()*radius,sin(angle).toFloat()*radius,.088f)
                     .background(c.ground).border(if(chosen)2.dp else 1.dp,tint,CircleShape)
                     .clickable{inspect(ring,stat)}.semantics{
                         contentDescription="Ring $ring · $label"

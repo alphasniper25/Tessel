@@ -93,7 +93,7 @@ class PassiveExpansionTest{
             val after=if(f.melee)p.ramDamage(0) else if(f.drones)p.droneImpact(0) else p.damage(0)
             val expected=profile.factor(f,ExpansionEffect.POWER)*(if(f.melee)profile.signatureFactor(f,SignatureEffect.RAM_POWER) else if(f.drones)profile.signatureFactor(f,SignatureEffect.DRONE_POWER) else 1f)
             assertEquals(f.label,base*expected,after,.001f)
-            assertEquals(speed*profile.factor(f,ExpansionEffect.MOBILITY),p.moveSpeed(0),.001f)
+            assertEquals(speed*profile.factor(f,ExpansionEffect.MOBILITY)*profile.signatureFactor(f,SignatureEffect.RAM_POWER),p.moveSpeed(0),.001f)
             assertTrue(p.regenIntervalTicks(0)<=regen)
             for(e in ExpansionEffect.entries)assertTrue(profile.factor(f,e) in 1f..1.24f)
             for(e in SignatureEffect.entries)assertTrue(profile.signatureFactor(f,e) in 1f..1.10f)

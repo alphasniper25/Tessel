@@ -19,6 +19,7 @@ fun main(){
         for(e in TankMastery.effects)for(r in 1..TankMastery.MAX_RANK){
             all+=TankMastery.id(f,e,r);all+=TankMastery.id(f,e,(r-1)/8+1,true)
         }
+        for(r in 1..TankMastery.MAX_RANK)all+=TankFitting.id(f,r)
         for(r in 1..Techniques.MAX_RANK)all+=Techniques.rankId(f,r)
     }
     l.fixtureOwned(all)

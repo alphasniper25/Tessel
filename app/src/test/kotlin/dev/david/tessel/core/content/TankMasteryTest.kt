@@ -30,7 +30,8 @@ class TankMasteryTest{
                     for(rank in (layer-1)*TankMastery.PER_LAYER+1..layer*TankMastery.PER_LAYER){
                         val id=TankMastery.id(frame,effect,rank)
                         assertTrue(id,l.buyTankResearch(frame,id))
-                        before=(before+1).coerceAtMost(PassiveExpansion.MAX_COUNT)
+                        val extra=if(effect==ExpansionEffect.POWER)OrganicResearch.prestigeCounts(l.level(frame)) else 0
+                        before=(before+1).coerceAtMost(PassiveExpansion.MAX_COUNT+extra)
                         assertEquals(before,l.expansionProfile.count(sector,effect))
                         assertFalse(l.buyTankResearch(frame,id))
                     }

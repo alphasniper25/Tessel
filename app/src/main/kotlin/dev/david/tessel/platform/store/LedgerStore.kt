@@ -156,6 +156,7 @@ class LedgerStore(private val file: File) {
     fun buyTankCore()=confirmed{it.buyTankCore()}
     fun buyBridge(id:String)=confirmed{it.buyBridge(id)}
     fun prestige(frame:dev.david.tessel.core.content.TankEvolution?,expected:Int)=confirmed{accountAtHome&&it.prestige(frame,expected)}
+    fun checkoutTank(frame:TankEvolution)=confirmed{it.checkoutTank(frame)}
     fun unlockTank(frame:dev.david.tessel.core.content.TankEvolution)=synchronized(lock){if(!ledger.unlockTank(frame))false else{publish();true}}
     fun buyMasteryWithGate(frame:dev.david.tessel.core.content.TankEvolution,id:String)=confirmed{it.buyMasteryWithGate(frame,id)}
     fun buyTankResearch(frame:dev.david.tessel.core.content.TankEvolution,id:String)=synchronized(lock){if(!ledger.buyTankResearch(frame,id))false else{publish();true}}

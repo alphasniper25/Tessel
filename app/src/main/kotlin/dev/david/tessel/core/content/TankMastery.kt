@@ -12,7 +12,12 @@ internal data class MasteryPurchase(val frame:TankEvolution,val effect:Expansion
     val label get()=when(effect){
         ExpansionEffect.POWER->when{frame.drones->"Drone impact";frame.melee->"Ram damage";frame.heavyCannon->"Shell damage";else->"Shot damage"}
         ExpansionEffect.TEMPO->when{frame.drones->"Drone replacement";frame.melee->"Shield recharge";else->"Reload speed"}
-        else->PassiveExpansion.signature(frame).label
+        else->when(PassiveExpansion.signature(frame)){
+            SignatureEffect.RAM_POWER->"Charge speed"
+            SignatureEffect.FIRING->"Projectile range"
+            SignatureEffect.DRONE_POWER->"Drone diameter"
+            else->PassiveExpansion.signature(frame).label
+        }
     }
     val price get()=if(gate){val n=number-1;B.Permanent.Mastery.gateBase+B.Permanent.Mastery.gateStep*n+n*n/B.Permanent.Mastery.gateQuadraticDivisor+frame.tier}
         else B.Permanent.Mastery.rankBase+(number-1)/B.Permanent.Mastery.rankPriceInterval+(layer-1)
@@ -62,4 +67,35 @@ internal object TankMastery{
         }
         return listOf(purchase(next)!!.expansionNode())
     }
+}
+
+/** A fourth, exact-frame stat. Its save IDs do not change the three historical mastery slots. */
+internal object TankFitting {
+    const val SLOT=4
+    fun label(frame:TankEvolution)=when{
+        frame.melee->"Pulse reach"
+        frame.drones->"Command range"
+        PassiveExpansion.signature(frame)==SignatureEffect.CALIBER->"Projectile range"
+        else->"Projectile size"
+    }
+    fun id(f:TankEvolution,n:Int)="${PassiveExpansion.frameId(f)}:fit$n"
+    fun number(id:String,f:TankEvolution):Int? {
+        val n=id.substringAfter(":fit","").toIntOrNull() ?: return null
+        return n.takeIf{it in 1..TankMastery.MAX_RANK && id==id(f,n)}
+    }
+    fun frame(id:String):TankEvolution? {
+        if(":fit" !in id)return null
+        val sector=id.substringBefore(':').toIntOrNull() ?: return null
+        return TankEvolution.entries.getOrNull(sector-PassiveExpansion.FRAME_BASE)?.takeIf{number(id,it)!=null}
+    }
+    fun rank(f:TankEvolution,owned:Set<String>):Int {
+        var low=0;var high=TankMastery.MAX_RANK
+        while(low<high){
+            val mid=(low+high+1)/2
+            if(id(f,mid) in owned)low=mid else high=mid-1
+        }
+        return low
+    }
+    fun price(f:TankEvolution,rank:Int)=MasteryPurchase(f,ExpansionEffect.SIGNATURE,rank,false).price
+    fun parent(f:TankEvolution,n:Int)=if(n==1)PassiveExpansion.root(PassiveExpansion.frameId(f)) else id(f,n-1)
 }

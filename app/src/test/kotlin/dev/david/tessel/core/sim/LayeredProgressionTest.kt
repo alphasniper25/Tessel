@@ -134,8 +134,7 @@ class LayeredProgressionTest{
     }
     private fun counterWorld(power:Float,licensed:Boolean):World{
         val w=World(seed=2);w.spawning=false
-        val f=TankEvolution.BASIC
-        if(licensed)w.players.expansionProfiles[0]=ExpansionProfile.fromOwned(setOf(PassiveExpansion.root(PassiveExpansion.familyId(f)),PassiveExpansion.root(PassiveExpansion.frameId(f)))+(1..3).map{Techniques.rankId(f,it)})
+        if(licensed)w.players.perks[0]=1 shl Perks.POINT_DEFENSE
         val x=400f;val y=200f
         val i=w.bullets.add(100,x,y,0f,0f,10,10f,8f,0,0)
         w.bullets.counterPower[i]=power
@@ -143,7 +142,7 @@ class LayeredProgressionTest{
         w.step(Array(MAX_PLAYERS){PlayerInput()})
         return w
     }
-    @Test fun shooterInterceptionIsLicensedAndStrictlyStronger(){
+    @Test fun shooterInterceptionRequiresThePerkAndAStrongerShot(){
         val strong=counterWorld(2f,true)
         assertEquals(0,strong.hostile.count);assertEquals(1,strong.bullets.count)
         assertEquals(0f,strong.bullets.counterPower[0],0f)

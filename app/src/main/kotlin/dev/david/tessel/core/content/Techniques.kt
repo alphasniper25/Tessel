@@ -10,7 +10,7 @@ import java.util.Locale
 enum class TechniqueKind { AUTO_AIM, PULSE, WING_SURGE }
 enum class TechniqueBoost { POWER, TEMPO, RANGE, DRONE_IMPACT, PULSE }
 data class TechniqueDef(val name:String,val kind:TechniqueKind,val seconds:Int,val cooldown:Int,
-    val boost:TechniqueBoost, val strengthCeilingBp:Int){
+    val boost:TechniqueBoost, val strengthCeilingBp:Int,val deflects:Boolean=false){
     fun duration(rank:Int):Int{
         if(rank<=0)return 0
         if(kind==TechniqueKind.PULSE)return 1
@@ -30,13 +30,13 @@ data class TechniqueDef(val name:String,val kind:TechniqueKind,val seconds:Int,v
     fun pulseReach(rank:Int)=B.Abilities.Curves.pulseBaseReach+B.Abilities.Curves.pulseBonusReach*rank.coerceIn(0,Techniques.MAX_RANK)/(rank.coerceIn(0,Techniques.MAX_RANK)+B.Abilities.Curves.pulseHalfRank)
     fun pulseStrength(rank:Int)=B.Abilities.Curves.pulseBasePower+B.Abilities.Curves.pulseBonusPower*rank.coerceIn(0,Techniques.MAX_RANK)/(rank.coerceIn(0,Techniques.MAX_RANK)+B.Abilities.Curves.pulseHalfRank)
     fun pulsePush(rank:Int)=B.Abilities.Curves.pulseBasePush+B.Abilities.Curves.pulseBonusPush*rank.coerceIn(0,Techniques.MAX_RANK)/(rank.coerceIn(0,Techniques.MAX_RANK)+B.Abilities.Curves.pulseHalfRank)
-    fun description(rank:Int):String{
+    fun description(rank:Int,reach:Float=pulseReach(rank)):String{
         val bonus=String.format(Locale.US,"%.2f",boostBp(rank)/100f)
         val text=when(kind){
             TechniqueKind.AUTO_AIM->"${duration(rank)}s aim assist; manual aim takes priority. +$bonus% "+when(boost){
                 TechniqueBoost.TEMPO->"firing rate";TechniqueBoost.RANGE->"projectile range";else->"shot damage"
-            }+" while active."+if(rank>=Techniques.COUNTER_RANK)" Stronger shots can intercept hostile projectiles." else ""
-            TechniqueKind.PULSE->"Pulse: ${(pulseStrength(rank)*100).toInt()}% ram impact within ${pulseReach(rank).toInt()} units. Pushes regular enemies, not bosses."
+            }+" while active."
+            TechniqueKind.PULSE->"Pulse: ${(pulseStrength(rank)*100).toInt()}% ram impact within ${reach.toInt()} units. Pushes regular enemies."+if(deflects)" Returns up to ${B.Abilities.Curves.deflectLimit} incoming shots." else ""
             TechniqueKind.WING_SURGE->"+$bonus% drone impact for ${duration(rank)}s. Physical drone limits remain."
         }
         return "$text ${recovery(rank)}s recovery after use."
@@ -45,7 +45,6 @@ data class TechniqueDef(val name:String,val kind:TechniqueKind,val seconds:Int,v
 data class TechniquePurchase(val id:String,val sector:Int,val title:String,val price:Int,val parent:String)
 object Techniques{
     const val MAX_RANK=B.Abilities.rankLimit
-    const val COUNTER_RANK=B.Abilities.counterRank // Preserve every existing rank-three interception license.
     const val MAX_TIMER_TICKS=6000
     const val ASSAULT=1
     const val FOCUS=2
@@ -66,7 +65,7 @@ object Techniques{
         }
         TechniqueDef(entry.name, TechniqueKind.valueOf(profile.kind), profile.baseSeconds,
             if (entry.cooldownOverride == 0) profile.cooldownSeconds else entry.cooldownOverride,
-            TechniqueBoost.valueOf(profile.boost), if (entry.strengthOverrideBp < 0) profile.strengthCeilingBp else entry.strengthOverrideBp)
+            TechniqueBoost.valueOf(profile.boost), if (entry.strengthOverrideBp < 0) profile.strengthCeilingBp else entry.strengthOverrideBp, frame==TankEvolution.RAMMER)
     }
     fun of(frame:TankEvolution)=defs[frame.ordinal]
     fun rankId(frame:TankEvolution,rank:Int)="${PassiveExpansion.frameId(frame)}:tech$rank"
@@ -97,9 +96,17 @@ object Techniques{
     }
     fun canBuy(id:String,owned:Set<String>,gems:Int,hasCore:Boolean):Boolean{
         val n=purchase(id)?:return false
-        return hasCore&&owned.size<PassiveExpansion.MAX_OWNED&&id !in owned&&n.parent in owned&&gems>=n.price
+        return hasCore&&owned.size<PassiveExpansion.MAX_OWNED&&id !in owned&&hasParent(n,owned)&&gems>=n.price && !(n.id.endsWith(":tech1") && n.parent in owned)
     }
-    fun rank(frame:TankEvolution,owned:Set<String>)=(1..MAX_RANK).takeWhile{rankId(frame,it) in owned}.size
+    fun rank(frame:TankEvolution,owned:Set<String>):Int {
+        if(PassiveExpansion.root(PassiveExpansion.frameId(frame)) !in owned)return 0
+        return 1+(2..MAX_RANK).takeWhile{rankId(frame,it) in owned}.size
+    }
+    fun hasParent(item:TechniquePurchase, owned:Set<String>):Boolean {
+        if(item.parent in owned)return true
+        val frame=TankEvolution.entries.getOrNull(item.sector-PassiveExpansion.FRAME_BASE) ?: return false
+        return item.id==rankId(frame,2) && PassiveExpansion.root(item.sector) in owned
+    }
     fun modes(owned:Set<String>)=ASSAULT or (if(modeId(1) in owned)FOCUS else 0) or (if(modeId(2) in owned)GUARD else 0)
     fun allowedMode(mask:Int,requested:Int)=if(requested in 0..2&&mask and (1 shl requested)!=0)requested else 0
     // Legacy preview surfaces only show a small moving window, not 96 columns.

@@ -568,7 +568,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             world.players.coins[0] = dev.startCoins
             world.bringDevBoss()
             world.devUpgrades(dev.upgrades)
-            world.devPerks(dev.perks.filter{it in 0 until SkillTree.ORIGINAL_PERKS}.toSet())
+            world.devPerks(dev.perks.filter{it in Perks.bossCards}.toSet())
             world.devSetFrame(scenario.frame)
             world.devSetSkillMask(scenario.skillMask)
             if(scenario.hp>=0)world.players.hp[0]=scenario.hp.coerceIn(1,world.players.maxHp[0])

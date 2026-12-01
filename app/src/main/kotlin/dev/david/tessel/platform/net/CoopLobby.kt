@@ -783,18 +783,22 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
     private fun receiveBytes(endpointId:String,bytes:ByteArray){
             when (Wire.typeOf(bytes)) {
                 Wire.LOBBY_SYNC -> {
-                    if (hosting && !playing && bytes.size == 4 && seats.getOrNull(seatOf(endpointId))?.connected == true) { broadcastRoster(); broadcastReady() }
+                    if (!hosting || playing || seats.getOrNull(seatOf(endpointId))?.connected != true) return
+                    if (!Wire.currentLobbyRules(bytes)) { end("Install the same TESSEL build on both phones to play together."); return }
+                    if (bytes.size == 8) { broadcastRoster(); broadcastReady() }
                 }
                 Wire.LOBBY_CHOICE -> {
                     if (!hosting || playing) return
                     val seat = seatOf(endpointId)
                     if (seat <= 0 || seats[seat]?.connected != true) return
+                    if(!Wire.currentLobbyRules(bytes)){end("Install the same TESSEL build on both phones to play together.");return}
                     val (epoch, choice) = Wire.readLobbyChoice(bytes) ?: return
                     if (readyLobby.set(seat, epoch, choice)) { publishHosting(); broadcastReady() }
                     else broadcastReady()
                 }
                 Wire.LOBBY_STATUS -> {
                     if (hosting || playing || endpointId != hostEndpoint) return
+                    if(!Wire.currentLobbyRules(bytes)){end("Install the same TESSEL build on both phones to play together.");return}
                     val status = Wire.readLobbyStatus(bytes) ?: return
                     if (guestStatus != null && status.revision < guestStatus!!.revision) return
                     val first = guestStatus == null

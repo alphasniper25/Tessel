@@ -13,6 +13,7 @@ import dev.david.tessel.core.content.DepotCurrency
 import dev.david.tessel.core.content.Difficulty
 import dev.david.tessel.core.content.PassiveExpansion
 import dev.david.tessel.core.content.ExpansionProfile
+import dev.david.tessel.core.content.TankFitting
 import dev.david.tessel.core.content.Techniques
 import dev.david.tessel.core.content.TankMastery
 import dev.david.tessel.core.content.TankEvolution
@@ -203,6 +204,7 @@ class Ledger {
                 if((n-1)%8==0&&buyTankResearch(frame,TankMastery.id(frame,e,(n-1)/8+1,true)))bought++
                 if(buyTankResearch(frame,TankMastery.id(frame,e,n)))bought++
             }
+            for(n in 1..TankMastery.lastRank(tankRings(frame)))if(buyTankResearch(frame,TankFitting.id(frame,n)))bought++
             for(n in 1..Techniques.MAX_RANK)if(buyTankResearch(frame,Techniques.rankId(frame,n)))bought++
             for(b in OrganicResearch.bridges)if(b.applies(frame)&&buyBridge(b.id))bought++
         }
@@ -253,6 +255,7 @@ class Ledger {
                     for(gate in 1..TankMastery.MAX_LAYER)all.add(TankMastery.id(frame,effect,gate,true))
                     for(rank in 1..TankMastery.MAX_RANK)all.add(TankMastery.id(frame,effect,rank))
                 }
+                for(rank in 1..TankMastery.MAX_RANK)all.add(TankFitting.id(frame,rank))
                 for(rank in 1..Techniques.MAX_RANK)all.add(Techniques.rankId(frame,rank))
             }
             all.add(Techniques.modeId(1));all.add(Techniques.modeId(2))
@@ -375,6 +378,8 @@ class Ledger {
     val expansionProfile get() = equippedProfile(emptyMap())
     fun equippedProfile(loadouts: Map<TankEvolution,TankLoadout>):ExpansionProfile {
         val equipped = if(loadouts.values.none { it.disabled!=0 }) expansions else expansions.filterTo(mutableSetOf()) { id ->
+            val fit=TankFitting.frame(id)
+            if(fit!=null)return@filterTo loadouts[fit]?.equipped(TankFitting.SLOT)!=false
             val mastery=TankMastery.purchase(id)
             if(mastery!=null) loadouts[mastery.frame]?.equipped(TankMastery.effects.indexOf(mastery.effect))!=false
             else {
@@ -385,11 +390,11 @@ class Ledger {
         }
         return ExpansionProfile.fromOwned(equipped,GeneralTrack.entries.map {
         effectiveRank(it) + OrganicResearch.prestigeCounts(generalPrestige)
-    }) { frame, effect ->
+    },abilityEnabled={f->loadouts[f]?.equipped(TankLoadout.ABILITY)!=false},
+        prestigePower={f->OrganicResearch.prestigeCounts(level(f))}) { frame, effect ->
         val bridge = OrganicResearch.bridges.sumOf { if (it.effect == effect && it.applies(frame) && ownsBridge(it)) it.counts else 0 }
         val old = if (effect in TankMastery.effects) (veteranRank(frame,effect) - masteryRank(frame,effect)).coerceAtLeast(0) else 0
         old + bridge.coerceAtMost(B.Organic.bridgeStackCap) + when(effect){
-            ExpansionEffect.POWER -> OrganicResearch.prestigeCounts(level(frame))
             ExpansionEffect.MOBILITY -> mobilityFromPlay(frame)
             else -> 0
         }
@@ -418,7 +423,7 @@ class Ledger {
         if(!canBuyRepeat(t))return false
         if(!infiniteGold)researchCores-=repeatPrice(rank(t));repeatRanks[t.ordinal]++;return true
     }
-    fun tankResearchPrice(id:String):Int?=Techniques.purchase(id)?.price?:TankMastery.purchase(id)?.let{if(it.gate&&it.number==1)B.Organic.firstMasteryGateGems else it.price}?:PassiveExpansion.node(id)?.price?.let{it*B.Permanent.Research.gatewayMultiplier}
+    fun tankResearchPrice(id:String):Int?=TankFitting.frame(id)?.let{TankFitting.price(it,TankFitting.number(id,it)!!)}?:Techniques.purchase(id)?.price?:TankMastery.purchase(id)?.let{if(it.gate&&it.number==1)B.Organic.firstMasteryGateGems else it.price}?:PassiveExpansion.node(id)?.price?.let{it*B.Permanent.Research.gatewayMultiplier}
     /** One explicit transaction for the frame gateway and any missing family
      * prerequisite. Existing family/root purchases are never charged twice.
      * Research unlocks do not change the campaign's evolution rules. */
@@ -426,6 +431,19 @@ class Ledger {
         val root=PassiveExpansion.root(PassiveExpansion.frameId(frame))
         if(root in expansions)return 0
         return B.Organic.rootGems
+    }
+    fun tankCheckoutPrice(frame:TankEvolution)=tankRootPrice(frame)+if(tankCore)0 else B.Organic.coreGems
+    fun canCheckoutTank(frame:TankEvolution):Boolean{
+        val family=PassiveExpansion.root(PassiveExpansion.familyId(frame))
+        val parent=OrganicResearch.parent(frame)
+        val missing=if(family in expansions)1 else 2
+        return knowsTank(frame) && !ownsTank(frame) && (parent==null || ownsTank(parent)) &&
+            expansions.size<=PassiveExpansion.MAX_OWNED-missing && gems>=tankCheckoutPrice(frame)
+    }
+    fun checkoutTank(frame:TankEvolution):Boolean{
+        if(!canCheckoutTank(frame))return false
+        if(!tankCore)check(buyTankCore())
+        return unlockTank(frame)
     }
     fun canUnlockTank(frame:TankEvolution):Boolean{
         val root=PassiveExpansion.root(PassiveExpansion.frameId(frame))
@@ -444,6 +462,8 @@ class Ledger {
     }
     fun canBuyTankResearch(frame:TankEvolution,id:String):Boolean{
         if(!ownsTank(frame)||id in expansions||expansions.size>=PassiveExpansion.MAX_OWNED)return false
+        val fitting=TankFitting.number(id,frame)
+        if(fitting!=null)return fitting<=TankMastery.lastRank(tankRings(frame)) && TankFitting.parent(frame,fitting) in expansions && gems>=TankFitting.price(frame,fitting)
         val mastery=TankMastery.purchase(id)
         if(mastery!=null && mastery.layer*TankMastery.PER_LAYER>TankMastery.lastRank(tankRings(frame)))return false
         val node=PassiveExpansion.node(id);val tech=Techniques.purchase(id)
@@ -451,7 +471,8 @@ class Ledger {
         if(sector!=PassiveExpansion.familyId(frame)&&sector!=PassiveExpansion.frameId(frame))return false
         val parent=if(node!=null)PassiveExpansion.parent(node) else tech?.parent
         if(node != null && TankMastery.purchase(id) == null && (node.path.isEmpty() || node.depth > B.Organic.legacyPurchaseDepth)) return false
-        val connected=parent==null||parent==PassiveExpansion.root(0)||parent in expansions
+        if(tech!=null && id==Techniques.rankId(frame,1))return false
+        val connected=parent==null||parent==PassiveExpansion.root(0)||parent in expansions||tech?.let{Techniques.hasParent(it,expansions)}==true
         return connected&&gems>=(tankResearchPrice(id)?:Int.MAX_VALUE)
     }
     fun masteryPrice(frame:TankEvolution,id:String):Int? {

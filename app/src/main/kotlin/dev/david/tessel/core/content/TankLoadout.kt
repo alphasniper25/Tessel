@@ -15,7 +15,7 @@ data class TankLoadout(val disabled: Int = 0, val droneMode: Int = 0) {
                 val parts=row.split(',')
                 if(parts.size!=3)continue
                 val frame=TankEvolution.entries.firstOrNull{it.name==parts[0]} ?: continue
-                val disabled=parts[1].toIntOrNull()?.takeIf{it in 0..15} ?: continue
+                val disabled=parts[1].toIntOrNull()?.takeIf{it in 0..31} ?: continue
                 val mode=parts[2].toIntOrNull()?.takeIf{it in 0..2} ?: continue
                 put(frame,TankLoadout(disabled,if(frame.drones)mode else 0))
             }

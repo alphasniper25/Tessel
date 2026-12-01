@@ -25,7 +25,8 @@ fun main(){
     }
     val f=TankEvolution.TWIN;val prior=l.gems
     check(l.buyTankCore());check(l.unlockTank(f))
-    for(n in 1..B.Organic.abilityMilestone)check(l.buyTankResearch(f,Techniques.rankId(f,n)))
+    check(l.expansionProfile.techniqueRank(f)==1)
+    for(n in 2..B.Organic.abilityMilestone)check(l.buyTankResearch(f,Techniques.rankId(f,n)))
     for(cycle in 0 until B.Organic.prestigeCap){
         val wallet=l.gems
         for(e in TankMastery.effects){
@@ -35,6 +36,7 @@ fun main(){
                 check(l.buyTankResearch(f,TankMastery.id(f,e,n)))
             }
         }
+        for(n in TankFitting.rank(f,l.expansions)+1..TankMastery.lastRank(l.tankRings(f)))check(l.buyTankResearch(f,TankFitting.id(f,n)))
         val run=java.util.UUID.randomUUID();check(l.campaign.begin(run));repeat(4){check(l.campaign.award(dev.david.tessel.core.stats.StageReceipt(run,it+1,f,40,0,0),0))}
         check(l.prestige(f,cycle));println("Twin prestige ${cycle+1}: cycle mastery ${wallet-l.gems} Gems, cumulative ${prior-l.gems} Gems.")
     }

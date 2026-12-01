@@ -535,10 +535,9 @@ fun TesselApp(
             if(account){
                 var tanksOpen by rememberSaveable{mutableStateOf(false)}
                 if(tanksOpen)dev.david.tessel.ui.screens.TankSpecializationScreen(ledger,
-                    onUnlock={frame->ledgerStore.unlockTank(frame)},onBuy={frame,id->ledgerStore.buyTankResearch(frame,id)},
+                    onUnlock=ledgerStore::checkoutTank,onBuy={frame,id->ledgerStore.buyTankResearch(frame,id)},
                     loadouts=settings.tankLoadouts,onLoadout={f,l->store.update { old->old.copy(tankLoadouts=old.tankLoadouts+(f to l)) }},
                     onMastery=ledgerStore::buyMasteryWithGate,
-                    onCore=ledgerStore::buyTankCore,onBridge=ledgerStore::buyBridge,
                     onPrestige=if(!lobbyOpen&&lobbyState==LobbyState.Idle)ledgerStore::prestige else null,
                     backLabel="Passives",onBack={tanksOpen=false;game.menuSound()})
                 else dev.david.tessel.ui.screens.GeneralPassiveTreeScreen(ledger,{id->ledgerStore.buyResearch(id)},{track->ledgerStore.buyLayer(track)},{track->ledgerStore.buyRepeat(track)},{treeOpen=false;game.menuSound()},

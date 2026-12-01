@@ -35,13 +35,21 @@ internal fun PrestigeDialog(ledger:Ledger,frame:TankEvolution?,commit:(Int)->Boo
             if(frame==null) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(3.dp)){
                 for(t in GeneralTrack.entries)Box(Modifier.weight(1f).height(5.dp).background(if(ledger.rank(t)>=ledger.cycleRanks)c.accent else c.track))
             }
-            FitText("Permanent ${if(frame==null)"combat" else "power"} bonus · $before → $after research counts",14f,c.ink,Modifier.fillMaxWidth())
+            if(frame==null)FitText("Permanent combat bonus · $before → $after research counts",14f,c.ink,Modifier.fillMaxWidth())
+            else{
+                val gain=remember(ledger,frame){
+                    val sector=PassiveExpansion.frameId(frame)
+                    val count=ledger.expansionProfile.count(sector,ExpansionEffect.POWER)
+                    100f*(PassiveExpansion.percent(count+after-before,sector)-PassiveExpansion.percent(count,sector))
+                }
+                FitText("Permanent weapon power +${"%.2f".format(java.util.Locale.US,gain)}%",14f,c.ink,Modifier.fillMaxWidth())
+            }
             FitText(if(frame==null)"Resets cycle ranks and gates. Keeps core research and wallet." else "Restarts this tank at level 1. Purchased stats and earned track speed carry forward.",13f,c.ink2,Modifier.fillMaxWidth(),maxLines=2)
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
                 SmallButton("Cancel",dismiss,Modifier.weight(1f))
                 if(missing!=null&&!eligible&&expected<limit)SmallButton("Show missing",missing,Modifier.weight(1f))
-                SmallButton(if(expected>=B.Organic.prestigeCap)"Final mastery" else if(confirm)"Confirm reset" else "Review reset",{
-                    if(confirm){if(commit(expected))dismiss()}else confirm=true
+                SmallButton(if(expected>=B.Organic.prestigeCap)"Final mastery" else if(frame!=null)"Prestige tank" else if(confirm)"Confirm reset" else "Review reset",{
+                    if(frame!=null || confirm){if(commit(expected))dismiss()}else confirm=true
                 },Modifier.weight(1.4f),enabled=eligible)
             }
         }

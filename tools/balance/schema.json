@@ -1263,6 +1263,24 @@
               "minimum": 0.01,
               "maximum": 10,
               "description": "Magnet Core pickup radius multiplier."
+            },
+            "pointDefenseSeconds": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10,
+              "description": "Hull interception cooldown for ram and drone tanks, in seconds."
+            },
+            "pitStopHeal": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 4,
+              "description": "Health restored to a surviving tank when leaving a stage shop."
+            },
+            "firstRerollPercent": {
+              "type": "integer",
+              "minimum": 10,
+              "maximum": 90,
+              "description": "Percentage of the normal price paid on the first paid reroll."
             }
           },
           "required": [
@@ -1272,7 +1290,10 @@
             "lastStandDamage",
             "quickFeetMove",
             "siphonShare",
-            "magnetFactor"
+            "magnetFactor",
+            "pointDefenseSeconds",
+            "pitStopHeal",
+            "firstRerollPercent"
           ],
           "additionalProperties": false
         }
@@ -1597,6 +1618,12 @@
               "minimum": 0,
               "maximum": 2000,
               "description": "Maximum additional knockback speed."
+            },
+            "deflectLimit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 6,
+              "description": "Maximum number of incoming shots a Rammer pulse can return."
             }
           },
           "required": [
@@ -1613,7 +1640,8 @@
             "pulseBasePower",
             "pulseBonusPower",
             "pulseBasePush",
-            "pulseBonusPush"
+            "pulseBonusPush",
+            "deflectLimit"
           ],
           "additionalProperties": false
         },
@@ -1643,12 +1671,6 @@
           "minimum": 0,
           "maximum": 1000,
           "description": "Extra Gems per rank for secret frames."
-        },
-        "counterRank": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 96,
-          "description": "Minimum shooter license rank for interception."
         },
         "focusPrice": {
           "type": "integer",
@@ -1682,7 +1704,6 @@
         "curves",
         "prices",
         "secretSurcharge",
-        "counterRank",
         "focusPrice",
         "guardPrice",
         "rankLimit",

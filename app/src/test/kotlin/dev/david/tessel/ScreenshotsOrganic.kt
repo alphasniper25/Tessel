@@ -88,7 +88,7 @@ class ScreenshotsOrganic {
                     if((r-1)%8==0)check(l.buyTankResearch(f,TankMastery.id(f,e,(r-1)/8+1,true)))
                     check(l.buyTankResearch(f,TankMastery.id(f,e,r)))
                 }
-                for(r in 1..ranks)check(l.buyTankResearch(f,Techniques.rankId(f,r)))
+                for(r in 2..ranks)check(l.buyTankResearch(f,Techniques.rankId(f,r)))
             }
             state=l.copy()
         }

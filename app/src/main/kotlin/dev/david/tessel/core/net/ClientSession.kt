@@ -3,6 +3,8 @@ package dev.david.tessel.core.net
 import dev.david.tessel.core.sim.MAX_PLAYERS
 
 import dev.david.tessel.core.content.Balance
+import dev.david.tessel.core.content.Perks
+import dev.david.tessel.core.content.TankEvolution
 import dev.david.tessel.core.content.Bestiary
 import dev.david.tessel.core.sim.ARENA_H
 import dev.david.tessel.core.sim.ARENA_W
@@ -466,8 +468,9 @@ class ClientSession(val me: Int, private var players: Int, private val send: (By
                 when {
                     // Another player fired: fly a copy of their volley here.
                     ev.kind[n] == Events.SHOT -> ghostVolley(top, ev.who[n], ev.x[n], ev.y[n], ev.dx[n], ev.dy[n])
+                    ev.kind[n] == Events.DEFLECTION -> ghosts.add(ghostId--,ev.x[n],ev.y[n],ev.dx[n]*ev.ref[n],ev.dy[n]*ev.ref[n],TICK_HZ,0f,Balance.HOSTILE_RADIUS,0,ev.who[n])
                     // This phone already knew it was hit, and buzzed then.
-                    ev.kind[n] == Events.PLAYER_HIT && ev.who[n] == me && !(top.evolution[me].drones && ev.ref[n]==1) -> Unit
+                    ev.kind[n] == Events.PLAYER_HIT && ev.who[n] == me && !(hostDecidesShots(top) && ev.ref[n]==1) -> Unit
                     // Already shown breaking here, the moment this phone's shot finished it.
                     (ev.kind[n] == Events.ENEMY_KILLED || ev.kind[n] == Events.ENEMY_GONE) && settle(ev.ref[n]) -> Unit
                     else -> v.events.add(ev.kind[n], ev.who[n], ev.x[n], ev.y[n], ev.dx[n], ev.dy[n], ev.angle[n], ev.ref[n])
@@ -475,6 +478,11 @@ class ClientSession(val me: Int, private var players: Int, private val send: (By
             }
             eventsThrough = s.seq
         }
+    }
+
+    private fun hostDecidesShots(s:Snapshot)=s.evolution[me].drones || !s.duel && (0 until MAX_PLAYERS).any{p->
+        s.present and (1 shl p)!=0 && (s.perks[p] and (1 shl Perks.POINT_DEFENSE)!=0 ||
+            s.evolution[p]==TankEvolution.RAMMER && s.techniqueRank[p]>0)
     }
 
     /** Touching a drawn enemy, or a drawn enemy shot reaching the player, costs a pip. Told to the host. */
@@ -485,8 +493,7 @@ class ClientSession(val me: Int, private var players: Int, private val send: (By
         // A drone pilot's projectile damage is host-authoritative so delayed
         // drone snapshots cannot produce a false local hit before interception.
         val snap=latest
-        val counter=snap!=null&&!snap.duel&&(0 until MAX_PLAYERS).any{p->snap.present and (1 shl p)!=0&&!snap.evolution[p].drones&&!snap.evolution[p].melee&&snap.techniqueRank[p]>=dev.david.tessel.core.content.Techniques.COUNTER_RANK}
-        if(!counter&&snap?.evolution?.get(me)?.drones!=true) for (i in 0 until drift.count) {
+        if(snap!=null && !hostDecidesShots(snap)) for (i in 0 until drift.count) {
             if (renderTick < drift.born[i]) continue
             val dx = drift.x(i, renderTick) - px
             val dy = drift.y(i, renderTick) - py
