@@ -194,6 +194,37 @@ class StoresTest {
         assertEquals(3L,LedgerStore(file).state.value.campaign.progress(dev.david.tessel.core.stats.TaskMetric.KILLS,true,30))
     }
 
+    @Test fun levelAndFreeRankTransactionsAreAtomicAcrossRepeatedTapsAndDiskFailure(){
+        val file=File(dir,"ledger.dat")
+        val f=TankEvolution.BASIC
+        val l=dev.david.tessel.core.stats.Ledger().apply{grantTestCurrency(0,50);check(checkoutTank(f))}
+        file.writeBytes(l.write())
+        val store=LedgerStore(file)
+        val initial=l.gems
+        val quote=l.tankLevelQuote(f)!!
+        val failed=File(dir,"ledger.dat.new")
+        assertTrue(failed.mkdir())
+        assertFalse(store.buyTankLevel(quote))
+        assertEquals(initial,store.state.value.gems)
+        assertTrue(failed.delete())
+        val callers=java.util.concurrent.Executors.newFixedThreadPool(3)
+        try{
+            fun race(action:()->Boolean)=callers.invokeAll(List(6){java.util.concurrent.Callable{action()}}).count{it.get()}
+            assertEquals(1,race{store.buyTankLevel(quote)})
+            val rank=dev.david.tessel.core.content.TankFitting.id(f,1)
+            assertTrue(failed.mkdir())
+            assertFalse(store.trainTankRank(f,rank))
+            assertEquals(1,store.state.value.freeTankUpgrades(f))
+            assertTrue(failed.delete())
+            assertEquals(1,race{store.trainTankRank(f,rank)})
+            val restored=LedgerStore(file).state.value
+            assertEquals(initial-quote.gems,restored.gems)
+            assertEquals(0,restored.freeTankUpgrades(f))
+            assertEquals(2,CampaignBook.level(restored.campaign.experience(f)))
+            assertTrue(rank in restored.expansions)
+        }finally{callers.shutdownNow()}
+    }
+
     @Test fun firstStageDefeatPaysOnceOnTheFinalTankEvenAfterRestart(){
         val file=File(dir,"ledger.dat")
         val run=java.util.UUID.randomUUID()

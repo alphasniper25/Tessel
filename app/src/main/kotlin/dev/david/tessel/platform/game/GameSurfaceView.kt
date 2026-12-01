@@ -2,6 +2,7 @@ package dev.david.tessel.platform.game
 import dev.david.tessel.core.net.EncounterReport
 import dev.david.tessel.core.net.EncounterCounter
 import dev.david.tessel.core.stats.CampaignBook
+import dev.david.tessel.core.stats.freeUpgradeText
 import dev.david.tessel.core.net.CampaignMessage
 import dev.david.tessel.core.sim.CampaignProgress
 import dev.david.tessel.core.balance.GameBalance.Playtest.Continues
@@ -413,8 +414,13 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         if(ledger?.grantStage(r,System.currentTimeMillis()/86400000L)!=true || !r.cleared)return
         val after=ledger?.state?.value?.campaign?.experience(r.frame) ?: return
         val level=CampaignBook.level(after)
-        xpNoticeFlow.value=if(after>before)"${r.frame.label} +${after-before} XP · Lv $level"
-            else if(level==10)"${r.frame.label} · Lv 10 · Ready for prestige" else "${r.frame.label} · +0 XP"
+        val gained=level-CampaignBook.level(before)
+        xpNoticeFlow.value=when{
+            gained>0 -> "${r.frame.label} +${after-before} XP · Level $level · "+freeUpgradeText(gained)
+            after>before -> "${r.frame.label} +${after-before} XP · Lv $level"
+            level==CampaignBook.levels.size -> "${r.frame.label} · Level $level · XP full"
+            else -> "${r.frame.label} · +0 XP"
+        }
     }
     private var localReceipt:dev.david.tessel.core.stats.StageReceipt?=null
     private var lastGuestLog:EncounterReport?=null

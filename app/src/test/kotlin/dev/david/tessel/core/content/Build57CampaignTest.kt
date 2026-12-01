@@ -106,6 +106,6 @@ class Build57CampaignTest{
     @Test fun bulkRequiresBothWalletsAndDoesNotGrantAccountCredit(){
         val l=Ledger();l.setTestWallet(true,false);assertEquals(0,l.completeCycle(twin))
         l.setTestWallet(true,true);assertEquals(0,l.completeCycle(TankEvolution.PRISM));assertTrue(l.completeCycle(twin)>0)
-        assertEquals(0,l.completeCycle(twin));assertEquals(0,l.campaign.experience(twin));assertFalse(l.prestigeEligible(twin));assertEquals(0,l.totals.runs)
+        assertEquals(0,l.completeCycle(twin));assertEquals(CampaignBook.levels.last(),l.campaign.experience(twin));assertTrue(l.prestigeEligible(twin));assertEquals(0,l.totals.runs)
     }
 }

@@ -21,5 +21,11 @@ fun main() {
     check(OrganicResearch.prestigeCounts(1) == 1 && OrganicResearch.prestigeCounts(3) == 3)
     check(dev.david.tessel.core.stats.CampaignBook.level(166)==9)
     check(Workshop.quote(100)!!.price==122)
-    println("Twelve edited JSON fields reached production gameplay and purchase callers.")
+    ledger.grantTestCurrency(0,100)
+    check(ledger.checkoutTank(TankEvolution.BASIC))
+    val quote=ledger.tankLevelQuote(TankEvolution.BASIC)!!
+    check(quote.gems==3*dev.david.tessel.core.stats.CampaignBook.levels[1])
+    val balance=ledger.gems
+    check(ledger.buyTankLevel(quote) && ledger.gems==balance-quote.gems)
+    println("Thirteen edited JSON fields reached production gameplay and purchase callers.")
 }

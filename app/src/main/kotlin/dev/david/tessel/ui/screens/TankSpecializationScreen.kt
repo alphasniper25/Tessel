@@ -4,6 +4,9 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.ui.window.Dialog
+import androidx.compose.foundation.progressSemantics
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -14,7 +17,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.testTag
-import dev.david.tessel.core.balance.GameBalance
 import dev.david.tessel.core.content.*
 import dev.david.tessel.core.sim.ArsenalFrameStats
 import dev.david.tessel.core.stats.*
@@ -87,7 +89,8 @@ internal fun TankSpecializationScreen(ledger:Ledger,onUnlock:(TankEvolution)->Bo
     onBuy:(TankEvolution,String)->Boolean,onBack:()->Unit,onPrestige:((TankEvolution,Int)->Boolean)?=null,
     backLabel:String="Home",onPassives:(()->Unit)?=null,
     loadouts:Map<TankEvolution,TankLoadout> = emptyMap(),onLoadout:((TankEvolution,TankLoadout)->Unit)?=null,
-    onMastery:((TankEvolution,String)->Boolean)?=null) {
+    onMastery:((TankEvolution,String)->Boolean)?=null,
+    onLevelUp:((TankLevelQuote)->Boolean)?=null,onTrain:((TankEvolution,String)->Boolean)?=null) {
     var focus by rememberSaveable{mutableIntStateOf(TankEvolution.BASIC.ordinal)}
     var lane by rememberSaveable(focus){mutableIntStateOf(0)}
     // -1 shows the overview, 0 the core, and 1–3 the selected research ring.
@@ -118,78 +121,90 @@ internal fun TankSpecializationScreen(ledger:Ledger,onUnlock:(TankEvolution)->Bo
                 TankRings(f,relatives,next,opened,ring,lane,Modifier.fillMaxWidth().weight(1f),
                     go={hull->focus=hull.ordinal;if(focus==destination)destination=-1},
                     onCore={ring=0},inspect={tier,stat->ring=tier;lane=stat})
-                val xp=ledger.campaign.experience(f)
-                val level=CampaignBook.level(xp)
-                val xpText=if(level<10)"$xp / ${CampaignBook.levels[level]} XP" else "$xp XP"
-                FitText("Level $level · $xpText · Prestige ${ledger.level(f)}",13f,c.accent,Modifier.fillMaxWidth().height(22.dp))
-                if(opened>0 && ledger.prestigeEligible(f) && onPrestige!=null)
-                    SmallButton(if(opened<TankMastery.RINGS)"Prestige · opens ring ${opened+1}" else "Prestige",
-                        {prestige=true},Modifier.fillMaxWidth())
+                if(ledger.infiniteGems || ledger.infiniteGold)
+                    FitText("Turn off the unlimited wallet to earn XP in runs.",12f,c.ink2,Modifier.fillMaxWidth().padding(top=3.dp))
             }
             val kit=loadouts[f] ?: TankLoadout.DEFAULT
             val quotes=remember(ledger,f,loadouts){if(opened==0)emptyList() else tankQuotes(f,ledger,loadouts,opened)}
-            val order=if(ring>0)listOf(lane)+((0..3)-lane) else (0..3).toList()
-            key(focus,ring,lane){
-                Column(Modifier.weight(.47f).fillMaxHeight().depotPanel().verticalScroll(rememberScrollState()).padding(10.dp),
-                    verticalArrangement=Arrangement.spacedBy(5.dp)){
-                    FitText(f.label,22f,c.ink,Modifier.fillMaxWidth(),true)
-                    if(next!=null)FitText("To ${target?.label} · next ${next.label}",13f,c.accent,Modifier.fillMaxWidth())
-                    if(parent!=null)FitText("Evolved from ${parent.label}",12f,c.ink2,Modifier.fillMaxWidth())
-                    val ability=Techniques.of(f)
-                    if(opened==0){
-                        FitText(ability.name,17f,c.accent,Modifier.fillMaxWidth(),true)
-                        FitText(ability.description(1),14f,c.ink,Modifier.fillMaxWidth(),maxLines=4)
-                        val required=OrganicResearch.parent(f)
-                        if(required!=null && !ledger.ownsTank(required))FitText("Unlock ${required.label} first",14f,c.ink2,Modifier.fillMaxWidth())
-                        GemAction("Unlock ${f.label}",ledger.tankCheckoutPrice(f),ledger.canCheckoutTank(f)){onUnlock(f)}
-                        FitText("Includes ${ability.name}",12f,c.ink2,Modifier.fillMaxWidth())
-                    }else{
-                        if(ring==0){
-                            val rank=Techniques.rank(f,ledger.expansions)
-                            FitText("${ability.name} · Rank $rank",17f,c.accent,Modifier.fillMaxWidth(),true)
-                            val reach=remember(f,ledger,loadouts){ability.pulseReach(rank)*ledger.equippedProfile(loadouts).fittingFactor(f)}
-                            FitText(ability.description(rank,reach),14f,c.ink,Modifier.fillMaxWidth(),maxLines=4)
-                            Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
-                                if(rank<Techniques.MAX_RANK){
-                                    val id=Techniques.rankId(f,rank+1)
-                                    SmallButton("Upgrade · ${ledger.tankResearchPrice(id)} Gems",{onBuy(f,id)},Modifier.weight(1f),enabled=ledger.canBuyTankResearch(f,id),active=true)
+            val free=ledger.freeTankUpgrades(f)
+            val canTrain=free>0 && onTrain!=null
+            val order=when{
+                ring==0 || ring>opened -> emptyList()
+                ring>0 -> listOf(lane)+((0..3)-lane)
+                else -> (0..3).toList()
+            }
+            Column(Modifier.weight(.47f).fillMaxHeight().depotPanel().padding(9.dp)){
+                TankLevelHeader(f,ledger,opened,onLevelUp,
+                    if(onPrestige!=null)({prestige=true}) else null)
+                key(focus,ring,lane){
+                    Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(top=5.dp),
+                        verticalArrangement=Arrangement.spacedBy(5.dp)){
+                        if(next!=null)FitText("To ${target?.label} · next ${next.label}",13f,c.accent,Modifier.fillMaxWidth())
+                        if(parent!=null)FitText("Evolved from ${parent.label}",12f,c.ink2,Modifier.fillMaxWidth())
+                        val ability=Techniques.of(f)
+                        if(opened==0){
+                            FitText(ability.name,17f,c.accent,Modifier.fillMaxWidth(),true)
+                            FitText(ability.description(1),14f,c.ink,Modifier.fillMaxWidth(),maxLines=4)
+                            val required=OrganicResearch.parent(f)
+                            if(required!=null && !ledger.ownsTank(required))FitText("Unlock ${required.label} first",14f,c.ink2,Modifier.fillMaxWidth())
+                            GemAction("Unlock ${f.label}",ledger.tankCheckoutPrice(f),ledger.canCheckoutTank(f)){onUnlock(f)}
+                            FitText("Includes ${ability.name}",12f,c.ink2,Modifier.fillMaxWidth())
+                        }else{
+                            if(ring==0){
+                                val rank=Techniques.rank(f,ledger.expansions)
+                                FitText("${ability.name} · Rank $rank",17f,c.accent,Modifier.fillMaxWidth(),true)
+                                val reach=remember(f,ledger,loadouts){ability.pulseReach(rank)*ledger.equippedProfile(loadouts).fittingFactor(f)}
+                                FitText(ability.description(rank,reach),14f,c.ink,Modifier.fillMaxWidth(),maxLines=4)
+                                Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                                    if(rank<Techniques.MAX_RANK){
+                                        val id=Techniques.rankId(f,rank+1)
+                                        SmallButton(if(canTrain)"Use free upgrade" else "Upgrade · ${ledger.tankResearchPrice(id)} Gems",
+                                            {if(canTrain)onTrain?.invoke(f,id) else onBuy(f,id)},Modifier.weight(1f).testTag("upgrade-tank-ability"),
+                                            enabled=if(canTrain)ledger.canTrainTankAbility(f,id) else ledger.canBuyTankResearch(f,id),active=true)
+                                    }
+                                    if(onLoadout!=null)SmallButton(if(kit.equipped(TankLoadout.ABILITY))"Unequip ability" else "Equip ability",
+                                        {onLoadout(f,kit.toggle(TankLoadout.ABILITY))},Modifier.weight(1f))
                                 }
-                                if(onLoadout!=null)SmallButton(if(kit.equipped(TankLoadout.ABILITY))"Unequip ability" else "Equip ability",
-                                    {onLoadout(f,kit.toggle(TankLoadout.ABILITY))},Modifier.weight(1f))
-                            }
-                            if(f.drones && onLoadout!=null)Row(horizontalArrangement=Arrangement.spacedBy(3.dp)){
-                                for((mode,name) in listOf("Assault","Focus","Guard").withIndex()){
-                                    val unlocked=Techniques.allowedMode(Techniques.modes(ledger.expansions),mode)==mode
-                                    val id=if(unlocked)"" else Techniques.modeId(mode)
-                                    SmallButton(if(unlocked)name else "$name · ${ledger.tankResearchPrice(id)} Gems",{
-                                        if(unlocked||onBuy(f,id))onLoadout(f,kit.copy(droneMode=mode))
-                                    },Modifier.weight(1f),enabled=unlocked||ledger.canBuyTankResearch(f,id),active=unlocked&&kit.droneMode==mode)
+                                if(f.drones && onLoadout!=null)Row(horizontalArrangement=Arrangement.spacedBy(3.dp)){
+                                    for((mode,name) in listOf("Assault","Focus","Guard").withIndex()){
+                                        val unlocked=Techniques.allowedMode(Techniques.modes(ledger.expansions),mode)==mode
+                                        val id=if(unlocked)"" else Techniques.modeId(mode)
+                                        SmallButton(if(unlocked)name else "$name · ${ledger.tankResearchPrice(id)} Gems",{
+                                            if(unlocked||onBuy(f,id))onLoadout(f,kit.copy(droneMode=mode))
+                                        },Modifier.weight(1f),enabled=unlocked||ledger.canBuyTankResearch(f,id),active=unlocked&&kit.droneMode==mode)
+                                    }
                                 }
                             }
-                        }
-                        if(ring>opened)
-                            FitText("Reach level 10 with ${f.label} and prestige to open ring $ring.",14f,c.accent,Modifier.fillMaxWidth(),maxLines=2)
-                        for(stat in order){
-                            val quote=quotes[stat]
-                            val id=quote.id
-                            val price=quote.price
-                            val slot=quote.slot
-                            val rank=quote.rank
-                            val label=quote.label
-                            Row(Modifier.fillMaxWidth().depotPanel(if(ring in 1..opened && lane==stat)c.raised else c.surface).padding(6.dp),
-                                verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                                Column(Modifier.weight(1f)){
-                                    FitText(label,16f,c.ink,Modifier.fillMaxWidth(),true)
-                                    val after=quote.next
-                                    val live=if(after!=null && after!=quote.current)"${quote.current} → $after" else quote.current
-                                    FitText("Rank $rank · $live",12f,c.ink2,Modifier.fillMaxWidth(),maxLines=2)
-                                }
-                                if(id!=null && price!=null)SmallButton("$price Gems",{if(stat==3)onBuy(f,id) else onMastery?.invoke(f,id)},Modifier.width(75.dp).testTag("buy-tank-stat-$stat"),
-                                    enabled=(stat==3 || onMastery!=null) && quote.next!=null && ledger.gems>=price,active=true)
-                                else FitText(if(quote.capped)"At stat cap" else if(opened<TankMastery.RINGS)"Prestige for more" else "Max rank",12f,c.ink2,Modifier.width(75.dp),maxLines=2)
+                            if(ring>opened){
+                                val unlockPrestige=ring-1
+                                val hint=if(ledger.prestigeEligible(f))"Ring $ring opens at prestige $unlockPrestige."
+                                    else "Reach level 10 with ${f.label} to prestige. Ring $ring opens at prestige $unlockPrestige."
+                                FitText(hint,14f,c.accent,Modifier.fillMaxWidth(),maxLines=2)
                             }
-                            if(onLoadout!=null && rank>0 && (stat==lane&&ring>0||!kit.equipped(slot)))
-                                SmallButton(if(kit.equipped(slot))"Unequip stat" else "Equip stat",{onLoadout(f,kit.toggle(slot))},Modifier.fillMaxWidth())
+                            for(stat in order){
+                                val quote=quotes[stat]
+                                val id=quote.id
+                                val price=quote.price
+                                val slot=quote.slot
+                                val rank=quote.rank
+                                val label=quote.label
+                                Row(Modifier.fillMaxWidth().depotPanel(if(ring in 1..opened && lane==stat)c.raised else c.surface).padding(6.dp),
+                                    verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                                    Column(Modifier.weight(1f)){
+                                        FitText(label,16f,c.ink,Modifier.fillMaxWidth(),true)
+                                        val after=quote.next
+                                        val live=if(after!=null && after!=quote.current)"${quote.current} → $after" else quote.current
+                                        FitText("Rank $rank · $live",12f,c.ink2,Modifier.fillMaxWidth(),maxLines=2)
+                                    }
+                                    if(id!=null && price!=null)SmallButton(if(canTrain)"Use free upgrade" else "$price Gems",
+                                        {if(canTrain)onTrain?.invoke(f,id) else if(stat==3)onBuy(f,id) else onMastery?.invoke(f,id)},
+                                        Modifier.width(if(canTrain)89.dp else 75.dp).testTag("buy-tank-stat-$stat"),
+                                        enabled=quote.next!=null && (canTrain || (stat==3 || onMastery!=null) && ledger.gems>=price),active=true)
+                                    else FitText(if(quote.capped)"At stat cap" else if(opened<TankMastery.RINGS)"Prestige for more" else "Max rank",12f,c.ink2,Modifier.width(75.dp),maxLines=2)
+                                }
+                                if(onLoadout!=null && rank>0 && (stat==lane&&ring>0||!kit.equipped(slot)))
+                                    SmallButton(if(kit.equipped(slot))"Unequip stat" else "Equip stat",{onLoadout(f,kit.toggle(slot))},Modifier.fillMaxWidth())
+                            }
                         }
                     }
                 }
@@ -210,6 +225,43 @@ internal fun TankSpecializationScreen(ledger:Ledger,onUnlock:(TankEvolution)->Bo
         }
     }
     if(prestige&&onPrestige!=null)PrestigeDialog(ledger,f,{onPrestige(f,it)}){prestige=false}
+}
+
+@Composable
+private fun TankLevelHeader(frame:TankEvolution,ledger:Ledger,opened:Int,onLevelUp:((TankLevelQuote)->Boolean)?,onPrestige:(()->Unit)?){
+    val c=Theme.colors
+    val xp=ledger.campaign.experience(frame)
+    val progress=CampaignBook.levelProgress(xp)
+    val prestige=ledger.level(frame)
+    val quote=ledger.tankLevelQuote(frame)
+    val free=ledger.freeTankUpgrades(frame)
+    Column(Modifier.fillMaxWidth().testTag("tank-level-header"),verticalArrangement=Arrangement.spacedBy(3.dp)){
+        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
+            FitText(frame.label,22f,c.ink,Modifier.weight(1f),true)
+            FitText("Level ${progress.level}",18f,c.accent,bold=true)
+        }
+        val fraction=if(progress.full)1f else progress.earned.toFloat()/progress.required
+        Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(c.track).progressSemantics(fraction)){
+            Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(c.accent))
+        }
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
+            Column(Modifier.weight(1f)){
+                val xpLabel=if(progress.full)"$xp XP · Max level" else "${progress.earned} / ${progress.required} XP"
+                FitText("$xpLabel · Prestige $prestige",13f,c.ink,Modifier.fillMaxWidth())
+                if(opened>0 && (free>0 || !progress.full)){
+                    val hint=if(free>0)freeUpgradeText(free) else "Next level earns a free upgrade"
+                    FitText(hint,12f,if(free>0)c.accent else c.ink2,Modifier.fillMaxWidth())
+                }
+            }
+            if(quote!=null && onLevelUp!=null){
+                val unit=if(quote.gems==1)"Gem" else "Gems"
+                SmallButton("Level up · ${quote.gems} $unit",{onLevelUp(quote)},
+                    Modifier.width(134.dp).testTag("tank-level-up"),enabled=ledger.gems>=quote.gems,active=ledger.gems>=quote.gems)
+            }else if(onPrestige!=null && ledger.prestigeEligible(frame))
+                SmallButton(if(opened<TankMastery.RINGS)"Prestige · opens ring ${opened+1}" else "Prestige",onPrestige,Modifier.width(116.dp))
+        }
+        Spacer(Modifier.fillMaxWidth().height(1.dp).background(c.line))
+    }
 }
 
 @Composable

@@ -50,6 +50,7 @@ def check_edited_config(compiler, tmp):
     asset["organic"]["coreGems"] = 7
     asset["organic"]["firstPrestigeCounts"] = 1
     asset["playtest"]["xp"]["level10"] = 167
+    asset["playtest"]["xp"]["gemsPerMissingXp"] = 3
     asset["playtest"]["cosmetics"]["baseGold"] = 122
     staged = tmp / "core"
     shutil.copytree(CORE, staged)

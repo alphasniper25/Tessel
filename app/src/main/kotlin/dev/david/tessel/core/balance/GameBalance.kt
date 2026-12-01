@@ -2,7 +2,7 @@
 package dev.david.tessel.core.balance
 
 object GameBalance {
-    const val CHECKSUM = "17a01edb5277e53081b86f774d4419b472bec0bc22db236d0838b993e2ae1151"
+    const val CHECKSUM = "5d58d15bcbfa56c0f9ff72c900c407e42f8950d010024f9eff0b195f4ed2d297"
     class DifficultyTuning(
         val spawn: Float,
         val speed: Float,
@@ -968,6 +968,7 @@ object GameBalance {
             const val tierBonusPercent: Int = 25
             const val defeatFinish: Int = 2
             const val victoryFinish: Int = 8
+            const val gemsPerMissingXp: Int = 1
             const val maxPerStage: Int = 48
         }
         object Rewards {

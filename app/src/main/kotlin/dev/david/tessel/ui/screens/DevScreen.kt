@@ -161,7 +161,7 @@ fun DevScreen(
                                     }finally{busy=false}
                                 }
                             }
-                            ActionLine("Buy all","Own all cosmetics, tank research and permanent levels.",!busy){apply(true)}
+                            ActionLine("Buy all","Own all cosmetics and upgrades. Bring every tank to level 10.",!busy){apply(true)}
                             ActionLine("Discover all","Reveal every tank, enemy, perk and upgrade in the Logbook.",!busy){apply(false)}
                             if(status.isNotEmpty())Text(status,Type.footnote,c.ink2)
                         }

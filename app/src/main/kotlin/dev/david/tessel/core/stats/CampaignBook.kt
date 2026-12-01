@@ -7,7 +7,14 @@ import java.util.UUID
 
 /** Only host-generated stage receipts reach this bounded, account-local journal. */
 data class StageReceipt(val run: UUID, val stage: Int, val frame: TankEvolution, val xp: Int, val kills: Int, val bosses: Int, val cleared: Boolean = true)
+internal fun freeUpgradeText(count:Int)="$count free "+(if(count==1)"upgrade" else "upgrades")
 data class TankXpAward(val frame:TankEvolution,val earned:Int,val total:Int)
+/** XP within one tank level, projected from the existing cumulative save value. */
+data class TankLevelProgress(val level:Int,val earned:Int,val required:Int) {
+    val full get()=level==CampaignBook.levels.size
+    val remaining get()=required-earned
+}
+data class TankLevelQuote(val frame:TankEvolution,val prestige:Int,val xp:Int,val gems:Int)
 data class AccountPrize(val gold: Int, val gems: Int)
 enum class TaskMetric(val title: String) { STAGES("Clear stages"), KILLS("Defeat enemies"), BOSSES("Defeat bosses") }
 
@@ -22,6 +29,15 @@ class CampaignBook {
         private const val LIMIT = 1_000_000_000_000L
         val levels = with(Rules.Xp){intArrayOf(level1,level2,level3,level4,level5,level6,level7,level8,level9,level10)}
         fun level(xp:Int) = levels.count { it<=xp }.coerceAtLeast(1)
+        fun levelProgress(xp:Int):TankLevelProgress {
+            val level=level(xp)
+            val index=level-1
+            if(level==levels.size){
+                val last=levels[index]-levels[index-1]
+                return TankLevelProgress(level,last,last)
+            }
+            return TankLevelProgress(level,(xp-levels[index]).coerceAtLeast(0),levels[index+1]-levels[index])
+        }
         fun target(metric:TaskMetric,milestone:Boolean):Long = with(Rules.Rewards) {
             when(metric){
                 TaskMetric.STAGES -> if(milestone)milestoneStages else dailyStageTarget
@@ -48,6 +64,12 @@ class CampaignBook {
     private data class Entry(val run:UUID,var stage:Int,var flags:Int,val order:Int,var defeatedStage:Int=0, var pending:Int=0, var kills:Int=0, var bosses:Int=0,var logStage:Int=0,val logCounts:IntArray=IntArray(LOG_TYPES))
     private val entries=linkedMapOf<UUID,Entry>()
     fun experience(f:TankEvolution)=xp[f.ordinal]
+    internal fun finishLevel(frame:TankEvolution):Boolean {
+        val progress=levelProgress(experience(frame))
+        if(progress.full)return false
+        addTankXp(frame,progress.remaining)
+        return true
+    }
     fun resetXp(f:TankEvolution){xp[f.ordinal]=0}
     var featuredOwned=0L; private set
     fun acceptWindow(now:Long,owned:Long):Boolean { if(now<=window)return false;window=now;featuredOwned=owned;extra.copyInto(windowExtra);return true }

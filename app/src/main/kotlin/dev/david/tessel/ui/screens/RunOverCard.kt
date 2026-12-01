@@ -101,7 +101,9 @@ fun RunOverCard(visible: Boolean, summary: RunSummary?, onAgain: () -> Unit, onH
                 summary.tankXp?.let{xp->
                     val level=dev.david.tessel.core.stats.CampaignBook.level(xp.total)
                     val progress=if(xp.earned>0)"+${xp.earned} finish XP" else "XP full"
-                    Text("${xp.frame.label} · $progress · Level $level",Type.subhead,c.accent,Modifier.padding(top=4.dp))
+                    val gained=level-dev.david.tessel.core.stats.CampaignBook.level(xp.total-xp.earned)
+                    val reward=if(gained>0)" · "+dev.david.tessel.core.stats.freeUpgradeText(gained) else ""
+                    Text("${xp.frame.label} · $progress · Level $level$reward",Type.subhead,c.accent,Modifier.padding(top=4.dp))
                 }
                 if(!summary.won&&eligibility.isNotBlank())Text(eligibility,Type.footnote,c.ink2)
                 Spacer(Modifier.height(Space.x4))

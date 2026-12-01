@@ -1,7 +1,7 @@
-name: TESSEL Alpha.18.16 Build 64 source validation only
+name: TESSEL Alpha.18.17 Build 65 source validation only
 on:
   push:
-    branches: [test/alpha18.16-tank-tech-perks]
+    branches: [test/alpha18.17-tank-levels]
 concurrency:
   group: alpha18-tree-fit-${{ github.ref }}
   cancel-in-progress: true
@@ -55,7 +55,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: TESSEL-alpha18.16-android-regression
+          name: TESSEL-alpha18.17-android-regression
           path: app/build/test-results/testDebugUnitTest/
           if-no-files-found: ignore
           retention-days: 7
@@ -82,7 +82,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: TESSEL-alpha18.16-native-previews
+          name: TESSEL-alpha18.17-native-previews
           path: |
             docs/tank-geometry/*.png
             docs/progression/*.png
@@ -109,14 +109,14 @@ jobs:
           cd ..
           test -f server/AGENTS.md
           mkdir -p handoff
-          git archive --format=zip --prefix=TESSEL-server/ --output=handoff/TESSEL-alpha18.16-Ubuntu-Hermes.zip HEAD:server
+          git archive --format=zip --prefix=TESSEL-server/ --output=handoff/TESSEL-alpha18.17-Ubuntu-Hermes.zip HEAD:server
           (cd accounts && python -m pip install -q -r requirements.lock && python -B -m unittest -v test_service)
           git archive --format=zip --prefix=TESSEL-accounts/ --output=handoff/TESSEL-Build62-Accounts-Ubuntu.zip HEAD:accounts
           git rev-parse HEAD > handoff/SOURCE-COMMIT.txt
           sha256sum handoff/*.zip > handoff/SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: TESSEL-alpha18.16-Ubuntu-Hermes-handoff
+          name: TESSEL-alpha18.17-Ubuntu-Hermes-handoff
           path: handoff/
           if-no-files-found: error
           retention-days: 30

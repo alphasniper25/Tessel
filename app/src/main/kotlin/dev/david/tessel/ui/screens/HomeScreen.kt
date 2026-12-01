@@ -122,6 +122,7 @@ fun clock(seconds: Int) = "%d:%02d".format(seconds / 60, seconds % 60)
 
 private data class ReleaseNote(val edition:String,val title:String,val detail:String)
 private val releaseNews=listOf(
+    ReleaseNote("1 Dec 2026 · Build 65","Tank levels","See your tank’s XP on every node. Each level earns a free upgrade. Gems can finish the current level or buy ranks directly."),
     ReleaseNote("1 Dec 2026 · Build 64","Tank tech and boss perks","Unlock a tank with its ability included. Buy its stats beside the rings. Rammer returns incoming shots. Point Defense, Pit Stop and Second Look join the boss rewards."),
     ReleaseNote("1 Dec 2026 · Build 63","Tank cores, XP and upgrade rarity","Tap a tank core for its ability. Tap a ring to see the stat and buy the next rank with Gems. Finished campaigns show tank XP. One-rank shop cards gain strength with rarity, and rank bundles fit the space left."),
     ReleaseNote("1 Dec 2026 · Build 62","Run expansions and tank loadouts","Gem layers open coin ranks during a run. Capped shops draw reserve upgrades. Equip purchased tank research in Loadout and see tank XP after each clear."),

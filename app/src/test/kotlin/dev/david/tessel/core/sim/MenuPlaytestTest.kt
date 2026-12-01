@@ -44,6 +44,8 @@ class MenuPlaytestTest {
         assertTrue(OrganicResearch.bridges.all(r::ownsBridge))
         assertEquals(0,r.coreRemaining+r.ranksRemaining+r.gatesRemaining)
         for(f in TankEvolution.entries){
+            assertEquals(10,dev.david.tessel.core.stats.CampaignBook.level(r.campaign.experience(f)))
+            assertEquals(0,r.level(f))
             assertTrue(r.ownsTank(f));assertEquals(Techniques.MAX_RANK,Techniques.rank(f,r.expansions))
             assertTrue(TankMastery.effects.all{r.masteryRank(f,it)==TankMastery.MAX_RANK})
         }

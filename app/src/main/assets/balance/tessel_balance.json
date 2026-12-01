@@ -2779,7 +2779,8 @@
       "tierBonusPercent": 25,
       "defeatFinish": 2,
       "victoryFinish": 8,
-      "maxPerStage": 48
+      "maxPerStage": 48,
+      "gemsPerMissingXp": 1
     },
     "rewards": {
       "dailyStageTarget": 3,

@@ -112,6 +112,44 @@ open class ScreenshotsBuild58 {
         }
     }
 
+    @Test fun tankLevelsStayOnScreenWhileBuyingAndTraining(){
+        val f=TankEvolution.BASIC
+        val l=Ledger().apply{grantTestCurrency(0,200);check(checkoutTank(f))}
+        val run=java.util.UUID(65,1)
+        check(l.campaign.begin(run))
+        check(l.campaign.award(dev.david.tessel.core.stats.StageReceipt(run,1,f,2,0,0),0))
+        var state by mutableStateOf(l.copy())
+        fun update(ok:Boolean):Boolean {check(ok);state=l.copy();return true}
+        compose.setContent{TesselTheme{TankSpecializationScreen(state,{update(l.checkoutTank(it))},{t,id->update(l.buyTankResearch(t,id))},{},
+            onLevelUp={update(l.buyTankLevel(it))},onTrain={t,id->update(l.trainTankRank(t,id))},
+            onMastery={t,id->update(l.buyMasteryWithGate(t,id))},onLoadout={_,_->})}}
+        compose.onNodeWithText("Level 1").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Inspect Basic").performClick()
+        compose.onNodeWithText("2 / 6 XP · Prestige 0").assertIsDisplayed()
+        compose.onNodeWithText("Shot damage").assertDoesNotExist()
+        val before=l.gems
+        compose.onNodeWithText("Level up · 4 Gems").performClick()
+        compose.onNodeWithText("Level 2").assertIsDisplayed()
+        compose.onNodeWithText("0 / 8 XP · Prestige 0").assertIsDisplayed()
+        compose.onNodeWithText("1 free upgrade").assertIsDisplayed()
+        compose.runOnIdle{
+            check(l.campaign.award(dev.david.tessel.core.stats.StageReceipt(run,2,f,3,0,0),0))
+            state=l.copy()
+        }
+        compose.onNodeWithText("3 / 8 XP · Prestige 0").assertIsDisplayed()
+        capture("tank-level-core")
+        compose.onNodeWithContentDescription("Ring 1 · Shot damage").performClick()
+        compose.onNodeWithTag("buy-tank-stat-3").performScrollTo()
+        compose.onNodeWithText("Level 2").assertIsDisplayed()
+        compose.onNodeWithTag("buy-tank-stat-0").performScrollTo().performClick()
+        Assert.assertEquals(before-4,l.gems)
+        Assert.assertEquals(1,l.masteryRank(f,ExpansionEffect.POWER))
+        capture("tank-level-stat")
+        compose.onNodeWithContentDescription("Ring 2 · Shot damage").performClick()
+        compose.onNodeWithText("Level 2").assertIsDisplayed()
+        compose.onNodeWithText("3 / 8 XP · Prestige 0").assertIsDisplayed()
+    }
+
     @Test fun playerTasks(){
         val l=Ledger().apply{grantTestCurrency(5000,500);migrateGarage(0);merge(dev.david.tessel.core.stats.Tally().apply{discover(TankEvolution.TWIN)})}
         var state by mutableStateOf(l.copy())

@@ -4580,6 +4580,12 @@
               "maximum": 48,
               "description": "Tank XP for completing a ranked campaign."
             },
+            "gemsPerMissingXp": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10,
+              "description": "Gem cost per missing XP when finishing the selected tank's current level."
+            },
             "maxPerStage": {
               "type": "integer",
               "minimum": 8,
@@ -4603,7 +4609,8 @@
             "tierBonusPercent",
             "defeatFinish",
             "victoryFinish",
-            "maxPerStage"
+            "maxPerStage",
+            "gemsPerMissingXp"
           ]
         },
         "rewards": {

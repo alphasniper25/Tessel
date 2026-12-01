@@ -84,8 +84,13 @@ class TankTechPerksTest {
         var profile=l.expansionProfile
         val sibling=profile.factor(TankEvolution.TWIN,ExpansionEffect.POWER)
         for(cycle in 1..B.Organic.prestigeCap){
-            assertFalse(l.prestigeEligible(basic))
-            l.earnTankPrestige(basic)
+            if(cycle==1){
+                assertTrue(l.prestigeEligible(basic))
+                assertTrue(l.prestige(basic,0))
+            }else{
+                assertFalse(l.prestigeEligible(basic))
+                l.earnTankPrestige(basic)
+            }
             val next=l.expansionProfile
             assertTrue(next.factor(basic,ExpansionEffect.POWER)>profile.factor(basic,ExpansionEffect.POWER))
             assertEquals(sibling,next.factor(TankEvolution.TWIN,ExpansionEffect.POWER),0f)
