@@ -28,7 +28,7 @@ private val statGlyphs = listOf(SkillBonus.DAMAGE,SkillBonus.FIRE_RATE,SkillBonu
 @Composable
 internal fun TankRings(frame:TankEvolution, relatives:List<TankEvolution>, route:TankEvolution?,
     opened:Int, selectedRing:Int, selectedStat:Int, modifier:Modifier,
-    go:(TankEvolution)->Unit, inspect:(Int,Int)->Unit) {
+    go:(TankEvolution)->Unit, onCore:()->Unit, inspect:(Int,Int)->Unit) {
     val c=Theme.colors
     val navigate by rememberUpdatedState(go)
     BoxWithConstraints(modifier.clip(RoundedCornerShape(8.dp)).background(c.surface)) {
@@ -92,8 +92,8 @@ internal fun TankRings(frame:TankEvolution, relatives:List<TankEvolution>, route
                     TankPreview(CharacterDef.BALANCED,TankLook(),Modifier.fillMaxSize(),hull)
                 }
             }
-            Box(disc(0f,0f,.174f).background(c.ground).border(2.dp,c.accent,CircleShape)
-                .semantics{contentDescription="Inspect ${frame.label}"},contentAlignment=Alignment.Center){
+            Box(disc(0f,0f,.174f).background(c.ground).border(if(selectedRing==0) 3.dp else 1.dp,c.accent,CircleShape)
+                .clickable(onClickLabel="Choose ability",onClick=onCore).semantics{contentDescription="Inspect ${frame.label}"},contentAlignment=Alignment.Center){
                 TankPreview(CharacterDef.BALANCED,TankLook(),Modifier.fillMaxSize(.92f),frame)
             }
         }

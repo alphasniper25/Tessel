@@ -1,6 +1,11 @@
 package dev.david.tessel.platform.store
 
 import dev.david.tessel.core.content.Bestiary
+import dev.david.tessel.core.content.TankEvolution
+import dev.david.tessel.core.balance.GameBalance.Playtest.Xp
+import dev.david.tessel.core.stats.CampaignBook
+import dev.david.tessel.core.stats.StageReceipt
+import dev.david.tessel.core.stats.TankXpAward
 import dev.david.tessel.core.content.Difficulty
 import dev.david.tessel.core.sim.Cause
 import dev.david.tessel.core.sim.Checkpoint
@@ -33,10 +38,10 @@ class StoresTest {
     private fun checkpoint(stage: Int, points: Int = 0) =
         Checkpoint(Difficulty.NORMAL, stage, stage * 3900, 1, true, 0).also { it.points[0] = points }
 
-    private fun entry(score: Int) = RunEntry(
-        endedAt = 1L, difficulty = Difficulty.NORMAL, stage = 4, seconds = 200, score = score, kills = 50, coins = 90, bosses = 0,
-        players = 1, killedBy = Cause.touch(Bestiary.SLAB), left = false, damage = 400, shots = 300, hitsTaken = 3,
-        downed = 0, revives = 0, upgrades = 4,
+    private fun entry(score: Int, stage:Int=4, won:Boolean=false, left:Boolean=false) = RunEntry(
+        endedAt = 1L, difficulty = Difficulty.NORMAL, stage = stage, seconds = 200, score = score, kills = 50, coins = 90, bosses = 0,
+        players = 1, killedBy = Cause.touch(Bestiary.SLAB), left = left, damage = 400, shots = 300, hitsTaken = 3,
+        downed = 0, revives = 0, upgrades = 4, won=won,
     )
 
     @Test
@@ -189,6 +194,61 @@ class StoresTest {
         assertEquals(3L,LedgerStore(file).state.value.campaign.progress(dev.david.tessel.core.stats.TaskMetric.KILLS,true,30))
     }
 
+    @Test fun firstStageDefeatPaysOnceOnTheFinalTankEvenAfterRestart(){
+        val file=File(dir,"ledger.dat")
+        val run=java.util.UUID.randomUUID()
+        val tank=TankEvolution.TWIN
+        val store=LedgerStore(file)
+        check(store.beginCampaign(run))
+        check(store.freezeCampaign(run,1))
+        assertEquals(0,LedgerStore(file).state.value.campaign.experience(tank))
+        var shown:TankXpAward?=null
+        store.finishCampaign(run,entry(2,stage=1),finalFrame=tank){_,xp->shown=xp}
+        assertEquals(TankXpAward(tank,Xp.defeatFinish,Xp.defeatFinish),shown)
+        val reopened=LedgerStore(file)
+        reopened.finishCampaign(run,entry(2,stage=1),finalFrame=tank){_,_->error("duplicate result")}
+        assertEquals(Xp.defeatFinish,reopened.state.value.campaign.experience(tank))
+        assertEquals(0,reopened.state.value.campaign.experience(TankEvolution.BASIC))
+    }
+
+    @Test fun stageReceiptsAndVictoryCreditTheCorrectHullsAndRespectTheLevelCap(){
+        val store=LedgerStore(File(dir,"ledger.dat"))
+        val run=java.util.UUID.randomUUID()
+        val tank=TankEvolution.MACHINE
+        check(store.beginCampaign(run))
+        check(store.grantStage(StageReceipt(run,1,TankEvolution.BASIC,3,1,0),30))
+        val last=StageReceipt(run,50,tank,6,2,1)
+        check(store.grantStage(last,30))
+        var shown:TankXpAward?=null
+        store.finishCampaign(run,entry(12,50,won=true),receipt=last,finalFrame=tank){_,xp->shown=xp}
+        assertEquals(TankXpAward(tank,Xp.victoryFinish,6+Xp.victoryFinish),shown)
+        assertEquals(3,store.state.value.campaign.experience(TankEvolution.BASIC))
+        val next=java.util.UUID.randomUUID()
+        check(store.beginCampaign(next))
+        var stage=1
+        val cap=CampaignBook.levels.last()
+        while(store.state.value.campaign.experience(tank)<cap-1){
+            val amount=minOf(Xp.maxPerStage,cap-1-store.state.value.campaign.experience(tank))
+            check(store.grantStage(StageReceipt(next,stage++,tank,amount,1,0),30))
+        }
+        store.finishCampaign(next,entry(1),finalFrame=tank){_,xp->shown=xp}
+        assertEquals(TankXpAward(tank,1,cap),shown)
+        assertEquals(10,CampaignBook.level(shown!!.total))
+    }
+
+    @Test fun leavingOrFinishingAnUnrankedCampaignGivesNoFinishXp(){
+        val store=LedgerStore(File(dir,"ledger.dat"))
+        val frame=TankEvolution.BASIC
+        for(i in 0..2){
+            val id=java.util.UUID.randomUUID()
+            check(store.beginCampaign(id))
+            if(i==1)check(store.markUnranked(id))
+            if(i==2)store.setTestWallet(false,true)
+            store.finishCampaign(id,entry(1,left=i==0),finalFrame=frame){_,xp->assertNull(xp)}
+        }
+        assertEquals(0,store.state.value.campaign.experience(frame))
+    }
+
     @Test fun terminalWriteFailureRetriesLostRunKillsAndShopClaims(){
         val file=File(dir,"ledger.dat")
         val store=LedgerStore(file);val run=java.util.UUID(58,171)
@@ -197,11 +257,12 @@ class StoresTest {
         val temp=File(dir,"ledger.dat.new")
         check(temp.mkdir())
         assertFalse(store.grantStage(r,30))
-        assertFalse(store.finishCampaign(run,entry(3),receipt=r))
+        assertFalse(store.finishCampaign(run,entry(3),receipt=r,finalFrame=r.frame))
         check(temp.delete())
-        store.finishCampaign(run,entry(3),receipt=r)
+        store.finishCampaign(run,entry(3),receipt=r,finalFrame=r.frame)
         val reopened=LedgerStore(file)
         assertTrue(reopened.state.value.campaign.completed(run))
+        assertEquals(Xp.defeatFinish,reopened.state.value.campaign.experience(r.frame))
         assertEquals(1L,reopened.state.value.campaign.progress(dev.david.tessel.core.stats.TaskMetric.BOSSES,true,30))
         check(reopened.reserveShopAd(30,991))
         check(temp.mkdir());assertFalse(reopened.redeemShopAd(30,991));check(temp.delete())

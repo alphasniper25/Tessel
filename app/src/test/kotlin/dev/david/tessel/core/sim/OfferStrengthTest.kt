@@ -1,0 +1,127 @@
+package dev.david.tessel.core.sim
+
+import dev.david.tessel.core.content.*
+import dev.david.tessel.core.net.*
+import org.junit.Assert.*
+import org.junit.Test
+
+class OfferStrengthTest {
+    private fun shop(frame:TankEvolution=TankEvolution.BASIC):World {
+        val w=World(seed=63)
+        w.reset(1,63)
+        w.adopt(40,43,Phase.SHOP,0,1,Difficulty.NORMAL,-1,0f)
+        w.players.evolution[0]=frame
+        w.players.coins[0]=1_000_000
+        w.shop.open(w)
+        return w
+    }
+
+    @Test fun previousLegendaryLockFitsTheRemainingRanksAndNeverRaisesItsQuote(){
+        val w=shop()
+        val cp=w.capture()
+        val id=Upgrades.DAMAGE
+        val cap=Upgrades.runCap(id)
+        for(room in 1..5){
+            cp.levels[0][id]=cap-room
+            cp.stock[0][0]=CardCode.pack(id,CardRarity.LEGENDARY)
+            cp.locked[0][0]=true
+            cp.quotes[0][0]=23
+            w.restore(Checkpoint.read(cp.write())!!,63){true}
+            assertEquals(CardRarity.entries[room-1],w.shop.rarity(0,0))
+            assertEquals(room,w.shop.levelsBought(w,0,0))
+            assertTrue(w.shop.locked(0,0))
+            assertTrue(w.shop.price(w,0,0)<=23)
+            assertTrue(w.shop.buy(w,0,0))
+            assertEquals(cap,w.players.levels[0][id])
+        }
+    }
+
+    @Test fun normalDrawsNeverOversellARankBundleAndSinglesCanRollDifferentStrengths(){
+        val w=shop()
+        for(id in 0 until Upgrades.count)if(!UpgradeOffers.hasQuality(id))
+            w.players.levels[0][id]=(Upgrades.runCap(id)-3).coerceAtLeast(0)
+        val qualities=mutableMapOf<Int,MutableSet<CardRarity>>()
+        repeat(400){
+            w.shop.open(w)
+            for(slot in 0 until SHOP_SLOTS){
+                val id=w.shop.item(0,slot)
+                if(id<0)continue
+                val tier=w.shop.rarity(0,slot)
+                if(UpgradeOffers.hasQuality(id))qualities.getOrPut(id){mutableSetOf()}.add(tier)
+                else {
+                    assertEquals(tier.levels,w.shop.levelsBought(w,0,slot))
+                    assertTrue(tier.levels<=3)
+                }
+            }
+        }
+        assertTrue(qualities.values.any{CardRarity.LEGENDARY in it && CardRarity.COMMON in it})
+    }
+
+    @Test fun allSingleRankCardForecastsMatchPurchasesAndSavedCombatStatsAtEveryRarity(){
+        val frames=listOf(TankEvolution.BASIC,TankEvolution.OVERSEER,TankEvolution.RAMMER)
+        for(frame in frames)for(id in 0 until Upgrades.count){
+            if(!UpgradeOffers.hasQuality(id)||!Upgrades.offered(id,frame))continue
+            val byTier=mutableListOf<FloatArray>()
+            for(tier in CardRarity.entries){
+                val w=shop(frame)
+                w.shop.devStock(w,listOf(CardCode.pack(id,tier)))
+                val quote=w.shop.price(w,0,0)
+                val before=w.players.coins[0]
+                val data=w.shop.abilityData(w,0)
+                assertEquals(1,w.shop.levelsBought(w,0,0))
+                assertTrue("Purchase $id $frame $tier",w.shop.buy(w,0,0))
+                assertEquals(1,w.players.levels[0][id]);assertEquals(before-quote,w.players.coins[0])
+                val actual=AbilityShopData.values(w.players,0)
+                assertArrayEquals(data.forecasts[0],actual,.0001f)
+                byTier.add(actual)
+                val cp=Checkpoint.read(w.capture().write())!!
+                val resumed=World(seed=79)
+                resumed.restore(cp,79){true}
+                assertArrayEquals(actual,AbilityShopData.values(resumed.players,0),.0001f)
+            }
+            assertTrue("No legendary benefit for $frame $id",byTier.first().indices.any{
+                byTier.first()[it].isFinite() && kotlin.math.abs(byTier.first()[it]-byTier.last()[it])>.0001f
+            })
+        }
+    }
+
+    @Test fun coOpReceivesEachSeatsAuthoritativeQuoteAndStatForecast(){
+        val w=World(seed=11)
+        w.reset(2,11)
+        w.adopt(40,43,Phase.SHOP,0,2,Difficulty.NORMAL,-1,0f)
+        val cp=w.capture()
+        val id=Upgrades.CORE_BREAKER
+        for(seat in 0..1){
+            cp.stockSaved[seat]=true
+            cp.stock[seat][0]=CardCode.pack(id,if(seat==0)CardRarity.COMMON else CardRarity.LEGENDARY)
+            cp.coins[seat]=500000
+        }
+        w.restore(cp,11){true}
+        for(seat in 0..1){
+            val buf=Wire.buffer(MAX_MESSAGE*2)
+            Protocol.writeSnapshot(buf,w,false,false,0,Events(),Events(),Events(),seat,Echo())
+            val s=Snapshot()
+            Protocol.readSnapshot(Wire.open(Wire.finish(buf)),s)
+            assertEquals(w.shop.rarity(seat,0),s.shopRarity[0])
+            assertEquals(w.shop.price(w,seat,0),s.shopPrice[0])
+            val metric=TankMetric.DAMAGE.ordinal
+            val preview=s.ability!!.forecasts[0][metric]
+            assertTrue(w.shop.buy(w,seat,0))
+            assertEquals(preview,w.players.damage(seat),.0001f)
+        }
+        assertTrue(w.players.damage(1)>w.players.damage(0))
+    }
+
+    @Test fun coreBreakerScalesItsOwnBonusWhileOlderPurchasesRetainTheirAuthoredValue(){
+        val w=shop()
+        val base=w.players.damage(0)
+        val id=Upgrades.CORE_BREAKER
+        for(tier in CardRarity.entries){
+            w.players.levels[0][id]=1
+            w.players.cardQuality[0]=UpgradeOffers.withQuality(0,id,tier)
+            assertEquals(base*(1f+.32f*tier.strengthPercent/100),w.players.damage(0),.0001f)
+        }
+        w.players.cardQuality[0]=0
+        assertEquals(base*1.8f,w.players.damage(0),.0001f)
+    }
+}

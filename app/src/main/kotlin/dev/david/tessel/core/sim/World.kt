@@ -15,6 +15,7 @@ import dev.david.tessel.core.content.Elite
 import dev.david.tessel.core.content.Perks
 import dev.david.tessel.core.content.Scoring
 import dev.david.tessel.core.content.Upgrades
+import dev.david.tessel.core.content.UpgradeOffers
 import dev.david.tessel.core.content.UpgradeStat
 import dev.david.tessel.core.rng.Rng
 import kotlin.math.PI
@@ -151,7 +152,10 @@ class World(seed: Long = 1L) {
         val pl=players
         val old=pl.levels[0][id];val next=level.coerceIn(0,Upgrades.of(id).maxLevel)
         pl.levels[0][id]=next
-        devHull(((next-old)*Upgrades.amount(id,UpgradeStat.MAX_HP)).toInt())
+        val quality=UpgradeOffers.quality(pl.cardQuality[0],id)
+        val hp=if(quality==null)Upgrades.amount(id,UpgradeStat.MAX_HP).toInt() else Upgrades.purchaseHp(id,1,quality)
+        devHull((next-old)*hp)
+        if(next==0)pl.cardQuality[0]=UpgradeOffers.withQuality(pl.cardQuality[0],id,null)
     }
     fun devSetPerk(id:Int,owned:Boolean){
         if(id !in 0 until dev.david.tessel.core.content.SkillTree.ORIGINAL_PERKS)return
@@ -489,6 +493,7 @@ class World(seed: Long = 1L) {
             cp.skillNodes[p]=pl.skillMask(p)
             cp.startingSkillNodes[p]=pl.startingSkillNodes[p]
             cp.expansionProfiles[p]=pl.expansionProfiles[p]
+            cp.cardQuality[p]=pl.cardQuality[p]
             cp.runLayers[p]=pl.runLayers[p]
             cp.techniqueCooldown[p]=pl.techniqueCooldown[p]
             cp.character[p] = pl.character[p]
@@ -527,6 +532,7 @@ class World(seed: Long = 1L) {
             pl.startingSkillNodes[p]=cp.startingSkillNodes[p]
             pl.setSkills(p,cp.skillNodes[p] or SkillGraph.fromLegacy(cp.perks[p]))
             pl.expansionProfiles[p]=cp.expansionProfiles[p]
+            pl.cardQuality[p]=cp.cardQuality[p]
             pl.runLayers[p]=cp.runLayers[p]
             pl.techniqueCooldown[p]=cp.techniqueCooldown[p];pl.techniqueActive[p]=0
             pl.character[p] = cp.character[p]
@@ -542,6 +548,7 @@ class World(seed: Long = 1L) {
                 val refund=if(u==Upgrades.RAM_DAMAGE)pl.upgradeSpent[p][u] else (pl.upgradeSpent[p][u]*.7).toInt()
                 pl.coins[p]=(pl.coins[p].toLong()+refund.coerceAtLeast(0)).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
                 pl.upgradeSpent[p][u]=0;pl.levels[p][u]=0
+                pl.cardQuality[p]=UpgradeOffers.withQuality(pl.cardQuality[p],u,null)
             }
             pl.appearance[p] = cp.appearance[p]
             pl.missionMask[p] = cp.missionMask[p]

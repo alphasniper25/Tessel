@@ -126,8 +126,9 @@ class RunSummary(
     val coinsInHand: Int = 0,
     val researchEarned:Int=0,
     val gemsEarned:Int=0,
+    val tankXp:dev.david.tessel.core.stats.TankXpAward?=null,
 ) {
     val you get() = team.firstOrNull { it.you }
 
-    fun withBest(best: Boolean,research:Int=researchEarned,gems:Int=gemsEarned) = RunSummary(seconds, stage, kills, coins, difficulty, players, bosses, team, score, breakdown, killedBy, best, perks, duel, won, skillNodes, coinsInHand,research,gems)
+    fun withBest(best: Boolean,research:Int=researchEarned,gems:Int=gemsEarned,xp:dev.david.tessel.core.stats.TankXpAward?=tankXp) = RunSummary(seconds, stage, kills, coins, difficulty, players, bosses, team, score, breakdown, killedBy, best, perks, duel, won, skillNodes, coinsInHand,research,gems,xp)
 }

@@ -59,6 +59,7 @@ class Checkpoint(
     val skillNodes=LongArray(MAX_PLAYERS)
     val startingSkillNodes=LongArray(MAX_PLAYERS)
     val expansionProfiles=Array(MAX_PLAYERS){ExpansionProfile.EMPTY}
+    val cardQuality=IntArray(MAX_PLAYERS)
     val runLayers = Array(MAX_PLAYERS) { dev.david.tessel.core.content.RunLayers.EMPTY }
     val techniqueCooldown=IntArray(MAX_PLAYERS)
     val heals = IntArray(MAX_PLAYERS)
@@ -89,12 +90,13 @@ class Checkpoint(
             .put(84).put(82).put(1).putLong(id.mostSignificantBits).putLong(id.leastSignificantBits).put(raw).array()
     }
     private fun writeLegacy(): ByteArray {
-        val buf = ByteBuffer.allocate(88 + players * (190 + Upgrades.count * 5 + SHOP_SLOTS * 6 + ExpansionProfile.BYTES + 14)).order(ByteOrder.LITTLE_ENDIAN)
+        val buf = ByteBuffer.allocate(88 + players * (190 + Upgrades.count * 5 + SHOP_SLOTS * 6 + ExpansionProfile.BYTES + 18)).order(ByteOrder.LITTLE_ENDIAN)
         buf.put('T'.code.toByte())
         buf.put('C'.code.toByte())
-        val layered=(0 until players).any { runLayers[it].gates != 0 }
+        val graded=(0 until players).any{cardQuality[it]!=0}
+        val layered=graded || (0 until players).any { runLayers[it].gates != 0 }
         val expanded=layered || expansionProfiles.take(players).any{!it.isEmpty()}
-        buf.put((if(layered)LAYER_FORMAT else if(expanded)EXPANDED_FORMAT else FORMAT).toByte())
+        buf.put((if(graded)QUALITY_FORMAT else if(layered)LAYER_FORMAT else if(expanded)EXPANDED_FORMAT else FORMAT).toByte())
         buf.put(difficulty.ordinal.toByte())
         buf.putShort(stage.toShort())
         buf.putInt(tick)
@@ -144,6 +146,7 @@ class Checkpoint(
         if(startingSkillNodes.any{it!=0L}||expanded){buf.putInt(0x52534348);for(p in 0 until players)buf.putLong(startingSkillNodes[p])}
         if(expanded){buf.putInt(0x4558504E);for(p in 0 until players){expansionProfiles[p].write(buf);buf.putShort(techniqueCooldown[p].coerceIn(0,6000).toShort())}}
         if(layered)for(p in 0 until players)runLayers[p].write(buf)
+        if(graded)for(p in 0 until players)buf.putInt(cardQuality[p])
         val out = ByteArray(buf.position())
         buf.flip()
         buf.get(out)
@@ -155,6 +158,7 @@ class Checkpoint(
         const val FORMAT = 8
         const val EXPANDED_FORMAT=11 // v10 used the profile without techniques; v9 was the discarded rework.
         const val LAYER_FORMAT=12
+        const val QUALITY_FORMAT=13
         private const val OLDEST = 1
 
         /** Null when [bytes] are not a save this version can read. */
@@ -170,7 +174,7 @@ class Checkpoint(
             return try {
                 if (buf.get() != 'T'.code.toByte() || buf.get() != 'C'.code.toByte()) return null
                 val format = buf.get().toInt()
-                if (format !in OLDEST..LAYER_FORMAT) return null // Read the discarded rework's format 9; write original format 8.
+                if (format !in OLDEST..QUALITY_FORMAT) return null // Read the discarded rework's format 9; write original format 8.
                 val difficulty = Difficulty.entries.getOrNull(buf.get().toInt()) ?: return null
                 val stage = buf.short.toInt()
                 val tick = buf.int
@@ -254,14 +258,15 @@ class Checkpoint(
                     // Old unclaimed milestone offers must never become mandatory on upgrade.
                     for(k in cp.perkOffer[p].indices)if(SkillTree.isNode(cp.perkOffer[p][k]))cp.perkOffer[p][k]=-1
                 }
-                if(format in 10..LAYER_FORMAT){
+                if(format in 10..QUALITY_FORMAT){
                     val legacy=format==10
                     val bytes=if(legacy)ExpansionProfile.BASE_BYTES else ExpansionProfile.BYTES+2
-                    if(buf.remaining()!=8+players*(8+bytes+(if(format==LAYER_FORMAT)12 else 0))||buf.int!=0x52534348)return null
+                    if(buf.remaining()!=8+players*(8+bytes+(if(format==QUALITY_FORMAT)16 else if(format==LAYER_FORMAT)12 else 0))||buf.int!=0x52534348)return null
                     for(p in 0 until players)cp.startingSkillNodes[p]=dev.david.tessel.core.content.ResearchProgress.connectedMask(buf.long and cp.skillNodes[p])
                     if(buf.int!=0x4558504E)return null
                     for(p in 0 until players){cp.expansionProfiles[p]=ExpansionProfile.read(buf,legacy);if(!legacy)cp.techniqueCooldown[p]=(buf.short.toInt() and 65535).coerceAtMost(6000)}
-                    if(format==LAYER_FORMAT)for(p in 0 until players)cp.runLayers[p]=dev.david.tessel.core.content.RunLayers.read(buf)
+                    if(format>=LAYER_FORMAT)for(p in 0 until players)cp.runLayers[p]=dev.david.tessel.core.content.RunLayers.read(buf)
+                    if(format==QUALITY_FORMAT)for(p in 0 until players)cp.cardQuality[p]=buf.int.also{require(dev.david.tessel.core.content.UpgradeOffers.validQuality(it))}
                 }else if(format==8&&buf.remaining()==4+players*8){
                     if(buf.int!=0x52534348)return null
                     for(p in 0 until players)cp.startingSkillNodes[p]=dev.david.tessel.core.content.ResearchProgress.connectedMask(buf.long and cp.skillNodes[p])

@@ -27,7 +27,7 @@ class AbilityShopData(
             put(TankMetric.REGEN,p.regenIntervalTicks(seat)/TICK_HZ.toFloat())
             put(TankMetric.SPEED,p.moveSpeed(seat));put(TankMetric.WEALTH,p.wealth(seat)*100f)
             put(TankMetric.MAGNET,p.magnet(seat))
-            put(TankMetric.HEAL,(Upgrades.HEAL_AMOUNT+Upgrades.delta(p.levels[seat],UpgradeStat.HEAL).toInt()+p.skill(seat,SkillBonus.HEAL_POWER)).toFloat())
+            put(TankMetric.HEAL,(Upgrades.HEAL_AMOUNT+p.upgradeDelta(seat,UpgradeStat.HEAL).toInt()+p.skill(seat,SkillBonus.HEAL_POWER)).toFloat())
             if(f.melee)put(TankMetric.SHIELD,p.shieldTicks(seat)/TICK_HZ.toFloat())
             else if(f.drones){
                 val d=f.droneSpec!!
@@ -56,10 +56,13 @@ class AbilityShopData(
             scratch.startingSkillNodes[0]=pl.startingSkillNodes[seat];scratch.setSkills(0,pl.skillMask(seat));scratch.expansionProfiles[0]=pl.expansionProfiles[seat];scratch.surge[0]=pl.surge[seat];scratch.sinceHit[0]=pl.sinceHit[seat]
             val forecasts=Array(SHOP_SLOTS){slot->
                 val id=w.shop.item(seat,slot);val levels=w.shop.levelsBought(w,seat,slot)
+                scratch.cardQuality[0]=pl.cardQuality[seat]
                 ranks.copyInto(scratch.levels[0]);scratch.hp[0]=pl.hp[seat];scratch.maxHp[0]=pl.maxHp[seat]
                 if(id>=0&&levels>0&&Upgrades.offered(id,f)){
                     scratch.levels[0][id]+=levels
-                    val hp=(Upgrades.amount(id,UpgradeStat.MAX_HP)*levels).toInt()
+                    val tier=w.shop.rarity(seat,slot)
+                    scratch.cardQuality[0]=UpgradeOffers.withQuality(scratch.cardQuality[0],id,tier)
+                    val hp=Upgrades.purchaseHp(id,levels,tier)
                     scratch.maxHp[0]+=hp
                     scratch.hp[0]=(scratch.hp[0]+hp).coerceAtMost(scratch.maxHp[0])
                 }

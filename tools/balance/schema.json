@@ -4547,6 +4547,18 @@
               "maximum": 100,
               "description": "xp tierBonusPercent."
             },
+            "defeatFinish": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 48,
+              "description": "Tank XP for a ranked campaign ending in defeat."
+            },
+            "victoryFinish": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 48,
+              "description": "Tank XP for completing a ranked campaign."
+            },
             "maxPerStage": {
               "type": "integer",
               "minimum": 8,
@@ -4568,6 +4580,8 @@
             "ticksPerPoint",
             "minActiveTicks",
             "tierBonusPercent",
+            "defeatFinish",
+            "victoryFinish",
             "maxPerStage"
           ]
         },
@@ -5292,6 +5306,12 @@
           "maximum": 8,
           "description": "Maximum ranks bought together in one card."
         },
+        "strengthPercent": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 300,
+          "description": "Percent of the common stat increase for single-rank cards."
+        },
         "premium": {
           "type": "number",
           "minimum": 0.1,
@@ -5303,7 +5323,8 @@
       "required": [
         "weight",
         "levels",
-        "premium"
+        "premium",
+        "strengthPercent"
       ],
       "additionalProperties": false
     },

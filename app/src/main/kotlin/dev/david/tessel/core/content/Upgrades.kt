@@ -152,10 +152,41 @@ object Upgrades {
         defs.flatMapIndexed { id, def -> def.effects.filter { it.stat.ordinal == i }.map { Contribution(id, it.amount) } }.toTypedArray()
     }
 
-    fun delta(levels: IntArray, stat: UpgradeStat): Float {
-        var result = 0f
-        for (c in byStat[stat.ordinal]) result += levels[c.id] * c.amount
+    fun delta(levels:IntArray,stat:UpgradeStat,quality:Int=0):Float {
+        var result=0f
+        for(c in byStat[stat.ordinal]){
+            val ranks=levels[c.id]
+            if(ranks==0)continue
+            val tier=if(quality==0)null else UpgradeOffers.quality(quality,c.id)
+            result+=ranks*(if(tier==null)c.amount else scaledAmount(c.id,stat,c.amount,tier))
+        }
         return result
+    }
+
+    private fun scaledAmount(id:Int,stat:UpgradeStat,base:Float,tier:CardRarity):Float {
+        val amount=base*UpgradeOffers.powerScale(id,tier)
+        return if(stat==UpgradeStat.MAX_HP || stat==UpgradeStat.HEAL)amount.roundToInt().toFloat() else amount
+    }
+    fun purchaseHp(id:Int,ranks:Int,tier:CardRarity)=(ranks*scaledAmount(id,UpgradeStat.MAX_HP,amount(id,UpgradeStat.MAX_HP),tier)).toInt()
+
+    fun offerBlurb(id:Int,ranks:Int,frame:TankEvolution,tier:CardRarity):String {
+        if(!UpgradeOffers.hasQuality(id))return cardBlurb(id,ranks,frame)
+        fun amountFor(stat:UpgradeStat)=scaledAmount(id,stat,amount(id,stat),tier)
+        fun pct(stat:UpgradeStat,factor:Float=1f):String {
+            val tenths=(amountFor(stat)*factor*1000f).roundToInt()
+            return if(tenths%10==0)"${tenths/10}%" else "${tenths/10}.${tenths%10}%"
+        }
+        return when(id){
+            FIELD_MEDIC -> "+${amountFor(UpgradeStat.HEAL).toInt()} HP per shop heal"
+            AFTERBURNER -> "+${pct(UpgradeStat.SPEED_BONUS)} movement speed"
+            TITAN_PLATING -> "+${amountFor(UpgradeStat.MAX_HP).toInt()} filled HP"+if(frame.melee)" · +${"%.1f".format(java.util.Locale.US,amountFor(UpgradeStat.RAM))} ram damage" else ""
+            CORE_BREAKER -> "+${pct(UpgradeStat.DAMAGE_BONUS)} "+if(frame.drones)"drone impact damage" else "bullet damage"
+            SCAVENGER -> "+${pct(UpgradeStat.MAGNET)} pickup radius · +${pct(UpgradeStat.WEALTH)} coin value"
+            PHASE_CAPACITOR -> if(frame.drones)"+${pct(UpgradeStat.FIRE_RATE)} replacement rate · +${pct(UpgradeStat.RANGE,.5f)} command range"
+                else "+${pct(UpgradeStat.FIRE_RATE)} firing rate · +${pct(UpgradeStat.RANGE)} range"
+            GUARDIAN_KIT -> "+${amountFor(UpgradeStat.MAX_HP).toInt()} filled HP · +${amountFor(UpgradeStat.HEAL).toInt()} HP per heal"
+            else -> "+${pct(UpgradeStat.DRONE_POWER)} drone impact damage"
+        }
     }
 
     /** Used when buying a card with an immediate effect, or setting up a developer run. */

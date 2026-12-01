@@ -2,6 +2,8 @@ package dev.david.tessel.platform.store
 
 import dev.david.tessel.core.stats.Ledger
 import dev.david.tessel.core.stats.RunEntry
+import dev.david.tessel.core.content.TankEvolution
+import dev.david.tessel.core.stats.TankXpAward
 import dev.david.tessel.core.stats.Tally
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -88,17 +90,21 @@ class LedgerStore(private val file: File) {
         if(!it.campaign.consume(id,seat))false else {if(unranked)it.campaign.markUnranked(id);true}
     }
     fun markUnranked(id:java.util.UUID)=confirmed{it.campaign.markUnranked(id)}
-    fun finishCampaign(id:java.util.UUID,entry:RunEntry,tally:Tally?=null,cause:Int=-1,receipt:dev.david.tessel.core.stats.StageReceipt?=null,log:dev.david.tessel.core.net.EncounterReport?=null,attempt:Int=0):Boolean{
+    fun finishCampaign(id:java.util.UUID,entry:RunEntry,tally:Tally?=null,cause:Int=-1,receipt:dev.david.tessel.core.stats.StageReceipt?=null,log:dev.david.tessel.core.net.EncounterReport?=null,
+        finalFrame:TankEvolution?=null,attempt:Int=0,onSaved:((Boolean,TankXpAward?)->Unit)?=null):Boolean{
         var best=false
+        var xp:TankXpAward?=null
         val saved=confirmed({
             val stable=tally?.snapshot()
-            retryAfter(attempt){finishCampaign(id,entry,stable,cause,receipt,log,attempt+1)}
+            retryAfter(attempt){finishCampaign(id,entry,stable,cause,receipt,log,finalFrame,attempt+1,onSaved)}
         }){next->
             if(!next.infiniteGold&&!next.infiniteGems&&!next.campaign.unranked(id)){
                 receipt?.takeIf{it.run==id}?.let{next.campaign.award(it,System.currentTimeMillis()/86400000L)}
                 log?.takeIf{it.run==id}?.let{next.campaign.encounters(it,next)}
             }
-            if(!next.campaign.markEnded(id))return@confirmed false
+            if(!next.campaign.open(id))return@confirmed false
+            val tank=finalFrame?.takeUnless{entry.left || next.infiniteGold || next.infiniteGems}
+            xp=next.campaign.finish(id,tank,entry.won)
             if(!next.campaign.unranked(id)){
                 best=next.record(entry)
                 if(tally!=null)next.merge(tally)
@@ -106,6 +112,7 @@ class LedgerStore(private val file: File) {
             }
             true
         }
+        if(saved)onSaved?.invoke(best,xp)
         return saved&&best
     }
     fun claimTask(m:dev.david.tessel.core.stats.TaskMetric,milestone:Boolean,day:Long,expected:Long)=confirmed{it.claimTask(m,milestone,day,expected)}

@@ -2,7 +2,7 @@
 package dev.david.tessel.core.balance
 
 object GameBalance {
-    const val CHECKSUM = "2eb62e13e1a3f67ed7d6102accd1aff1bd4ab788cb8f0a38b40096366ccfe3d5"
+    const val CHECKSUM = "528b8a02173426cdb5c3a2e05ab4771e00d467b12d2136fadd12ce42b011b11f"
     class DifficultyTuning(
         val spawn: Float,
         val speed: Float,
@@ -74,6 +74,7 @@ object GameBalance {
     class RarityTuning(
         val weight: Int,
         val levels: Int,
+        val strengthPercent: Int,
         val premium: Double,
     )
     class EnemyTuning(
@@ -624,11 +625,11 @@ object GameBalance {
         const val reserveGrowth: Double = 1.16
         const val healBase: Int = 8
         object Rarities {
-            val COMMON = RarityTuning(50, 1, 1.0)
-            val UNCOMMON = RarityTuning(27, 2, 1.03)
-            val RARE = RarityTuning(15, 3, 1.1)
-            val EPIC = RarityTuning(7, 4, 1.15)
-            val LEGENDARY = RarityTuning(1, 5, 1.2)
+            val COMMON = RarityTuning(50, 1, 100, 1.0)
+            val UNCOMMON = RarityTuning(27, 2, 120, 1.03)
+            val RARE = RarityTuning(15, 3, 150, 1.1)
+            val EPIC = RarityTuning(7, 4, 190, 1.15)
+            val LEGENDARY = RarityTuning(1, 5, 250, 1.2)
             private val rows = arrayOf(
                 COMMON, UNCOMMON, RARE, EPIC, LEGENDARY,
             )
@@ -962,6 +963,8 @@ object GameBalance {
             const val ticksPerPoint: Int = 180
             const val minActiveTicks: Int = 120
             const val tierBonusPercent: Int = 25
+            const val defeatFinish: Int = 2
+            const val victoryFinish: Int = 8
             const val maxPerStage: Int = 48
         }
         object Rewards {

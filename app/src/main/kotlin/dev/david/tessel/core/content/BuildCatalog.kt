@@ -28,9 +28,9 @@ enum class CharacterDef(
 }
 
 /** Rarity is sampled independently of family and character; levels are capped by remaining room. */
-enum class CardRarity(val label: String, val weight: Int, val levels: Int, val premium: Double) {
-    COMMON("Common", B.Shop.Rarities.COMMON.weight, B.Shop.Rarities.COMMON.levels, B.Shop.Rarities.COMMON.premium), UNCOMMON("Uncommon", B.Shop.Rarities.UNCOMMON.weight, B.Shop.Rarities.UNCOMMON.levels, B.Shop.Rarities.UNCOMMON.premium),
-    RARE("Rare", B.Shop.Rarities.RARE.weight, B.Shop.Rarities.RARE.levels, B.Shop.Rarities.RARE.premium), EPIC("Epic", B.Shop.Rarities.EPIC.weight, B.Shop.Rarities.EPIC.levels, B.Shop.Rarities.EPIC.premium), LEGENDARY("Legendary", B.Shop.Rarities.LEGENDARY.weight, B.Shop.Rarities.LEGENDARY.levels, B.Shop.Rarities.LEGENDARY.premium);
+enum class CardRarity(val label: String, val weight: Int, val levels: Int, val premium: Double, val strengthPercent:Int) {
+    COMMON("Common", B.Shop.Rarities.COMMON.weight, B.Shop.Rarities.COMMON.levels, B.Shop.Rarities.COMMON.premium, B.Shop.Rarities.COMMON.strengthPercent), UNCOMMON("Uncommon", B.Shop.Rarities.UNCOMMON.weight, B.Shop.Rarities.UNCOMMON.levels, B.Shop.Rarities.UNCOMMON.premium, B.Shop.Rarities.UNCOMMON.strengthPercent),
+    RARE("Rare", B.Shop.Rarities.RARE.weight, B.Shop.Rarities.RARE.levels, B.Shop.Rarities.RARE.premium, B.Shop.Rarities.RARE.strengthPercent), EPIC("Epic", B.Shop.Rarities.EPIC.weight, B.Shop.Rarities.EPIC.levels, B.Shop.Rarities.EPIC.premium, B.Shop.Rarities.EPIC.strengthPercent), LEGENDARY("Legendary", B.Shop.Rarities.LEGENDARY.weight, B.Shop.Rarities.LEGENDARY.levels, B.Shop.Rarities.LEGENDARY.premium, B.Shop.Rarities.LEGENDARY.strengthPercent);
     companion object {
         fun fromId(id: Int) = entries.getOrElse(id) { COMMON }
         fun roll(rng: Rng, luck: Int = 0): CardRarity {

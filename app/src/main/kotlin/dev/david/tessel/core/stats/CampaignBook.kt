@@ -7,6 +7,7 @@ import java.util.UUID
 
 /** Only host-generated stage receipts reach this bounded, account-local journal. */
 data class StageReceipt(val run: UUID, val stage: Int, val frame: TankEvolution, val xp: Int, val kills: Int, val bosses: Int, val cleared: Boolean = true)
+data class TankXpAward(val frame:TankEvolution,val earned:Int,val total:Int)
 data class AccountPrize(val gold: Int, val gems: Int)
 enum class TaskMetric(val title: String) { STAGES("Clear stages"), KILLS("Defeat enemies"), BOSSES("Defeat bosses") }
 
@@ -103,6 +104,18 @@ class CampaignBook {
     }
     fun completed(run:UUID)=entries[run]?.let{it.flags and 1!=0}==true
     fun markEnded(run:UUID):Boolean {val e=entries[run]?:return false;if(e.flags and 1!=0)return false;e.flags=e.flags or 1;return true}
+    /** Executes inside the same ledger transaction as the result and completed flag. */
+    fun finish(run:UUID,frame:TankEvolution?,won:Boolean):TankXpAward? {
+        if(!markEnded(run) || frame==null || unranked(run))return null
+        return addTankXp(frame,if(won)Rules.Xp.victoryFinish else Rules.Xp.defeatFinish)
+    }
+    private fun addTankXp(frame:TankEvolution,amount:Int):TankXpAward {
+        val before=experience(frame)
+        val earned=minOf(amount,(levels.last()-before).coerceAtLeast(0))
+        xp[frame.ordinal]=before+earned
+        return TankXpAward(frame,earned,before+earned)
+    }
+
     fun unranked(run:UUID)=(entries[run]?.flags?:0) and 512 != 0
     fun markUnranked(run:UUID):Boolean{
         val e=entries[run]?:return false
@@ -147,7 +160,7 @@ class CampaignBook {
         if(!receipt.cleared && killDelta==0 && bossDelta==0)return false
         e.kills=maxOf(e.kills,receipt.kills);e.bosses=maxOf(e.bosses,receipt.bosses)
         if(receipt.cleared)e.stage=receipt.stage
-        xp[receipt.frame.ordinal]=(experience(receipt.frame)+receipt.xp).coerceAtMost(levels.last())
+        addTankXp(receipt.frame,receipt.xp)
         advanceDay(period)
         val amounts=intArrayOf(if(receipt.cleared)1 else 0,killDelta,bossDelta)
         for(i in amounts.indices){

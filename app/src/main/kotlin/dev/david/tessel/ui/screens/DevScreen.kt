@@ -290,14 +290,14 @@ fun DevScreen(
                             Text("Offer ${slot+1}: "+if(id<0)"Random" else Upgrades.cardName(id,frame)+" · "+CardCode.tier(raw).label,Type.subhead,if(id<0)c.ink2 else c.accent)
                             Segmented(CardRarity.entries.map{it.label},rarity.ordinal,{i->
                                 defaultRarity=CardRarity.entries[i]
-                                if(id>=0)stock=stock.toMutableList().also{it[slot]=CardCode.pack(id,UpgradeOffers.fixedRarity(id)?:defaultRarity)}
+                                if(id>=0)stock=stock.toMutableList().also{it[slot]=CardCode.pack(id,defaultRarity)}
                             })
                             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(4.dp)){
                                 SecondaryButton("Random",{stock=stock.toMutableList().also{it[slot]=-1}},tint=if(id<0)c.accent else c.ink)
                                 for(u in (0 until Upgrades.count).filter{Upgrades.offered(it,frame)})SecondaryButton(Upgrades.cardName(u,frame),{
                                     stock=stock.toMutableList().also{a->
                                         for(i in a.indices)if(CardCode.item(a[i])==u)a[i]=-1
-                                        a[slot]=CardCode.pack(u,UpgradeOffers.fixedRarity(u)?:rarity)
+                                        a[slot]=CardCode.pack(u,rarity)
                                     }
                                 },tint=if(id==u)c.accent else c.ink)
                             }

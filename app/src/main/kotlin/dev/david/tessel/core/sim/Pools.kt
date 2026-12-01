@@ -83,6 +83,8 @@ class PlayerState {
 
     /** Shop upgrade levels, indexed by [Upgrades] id. */
     val levels = Array(MAX_PLAYERS) { IntArray(Upgrades.count) }
+    val cardQuality=IntArray(MAX_PLAYERS)
+    fun upgradeDelta(p:Int,stat:UpgradeStat)=Upgrades.delta(levels[p],stat,cardQuality[p])
     val missionMask = IntArray(MAX_PLAYERS)
 
     fun alive(i: Int) = hp[i] > 0 && present[i]
@@ -152,11 +154,11 @@ class PlayerState {
     fun has(p: Int, perk: Int) = perks[p] shr perk and 1 != 0
 
     fun damage(p: Int): Float {
-        var d = scaled(p, UpgradeStat.DAMAGE, Balance.BULLET_DAMAGE) * character[p].damageScale * (1f + Upgrades.delta(levels[p], UpgradeStat.DAMAGE_BONUS))
+        var d = scaled(p, UpgradeStat.DAMAGE, Balance.BULLET_DAMAGE) * character[p].damageScale * (1f + upgradeDelta(p,UpgradeStat.DAMAGE_BONUS))
         if (has(p, Perks.HEAVY_ROUNDS)) d *= B.Tanks.Perks.heavyRoundsDamage
         if (has(p, Perks.LAST_STAND) && hp[p] in 1..2) d *= B.Tanks.Perks.lastStandDamage
         if (surge[p] > 0) d *= Elite.SURGE_DAMAGE
-        return d * evolution[p].damage * skillFactor(p,SkillBonus.DAMAGE) * expansionFactor(p,ExpansionEffect.POWER) * techniqueMultiplier(p,TechniqueBoost.POWER) * if(evolution[p].drones) 1f + Upgrades.delta(levels[p],UpgradeStat.DRONE_POWER) else 1f
+        return d * evolution[p].damage * skillFactor(p,SkillBonus.DAMAGE) * expansionFactor(p,ExpansionEffect.POWER) * techniqueMultiplier(p,TechniqueBoost.POWER) * if(evolution[p].drones) 1f + upgradeDelta(p,UpgradeStat.DRONE_POWER) else 1f
     }
 
     fun fireRate(p: Int): Float {
@@ -166,16 +168,16 @@ class PlayerState {
         if (surge[p] > 0) r *= Elite.SURGE_FIRE
         return r * evolution[p].rate * skillFactor(p,SkillBonus.FIRE_RATE) * expansionFactor(p,ExpansionEffect.TEMPO) * signatureFactor(p,SignatureEffect.FIRING) * techniqueMultiplier(p,TechniqueBoost.TEMPO)
     }
-    fun volley(p: Int) = if (evolution[p] == TankEvolution.BASIC) 1 + Upgrades.delta(levels[p], UpgradeStat.VOLLEY).toInt() else evolution[p].barrels
+    fun volley(p: Int) = if (evolution[p] == TankEvolution.BASIC) 1 + upgradeDelta(p,UpgradeStat.VOLLEY).toInt() else evolution[p].barrels
     fun bulletSpeed(p: Int) = scaled(p, UpgradeStat.VELOCITY, Balance.BULLET_SPEED) * evolution[p].velocity
-    fun pierce(p: Int) = evolution[p].extraPierce + Upgrades.delta(levels[p], UpgradeStat.PIERCE).toInt() + if (has(p, Perks.HEAVY_ROUNDS)) 1 else 0
+    fun pierce(p: Int) = evolution[p].extraPierce + upgradeDelta(p,UpgradeStat.PIERCE).toInt() + if (has(p, Perks.HEAVY_ROUNDS)) 1 else 0
     fun range(p: Int) = scaled(p, UpgradeStat.RANGE, Balance.BULLET_RANGE) * evolution[p].reach * skillFactor(p,SkillBonus.RANGE) * signatureFactor(p,SignatureEffect.RANGE) * techniqueMultiplier(p,TechniqueBoost.RANGE)
-    fun moveSpeed(p: Int) = scaled(p, UpgradeStat.SPEED, Balance.PLAYER_SPEED) * character[p].speedScale * evolution[p].move * (1f + Upgrades.delta(levels[p], UpgradeStat.SPEED_BONUS)) * skillFactor(p,SkillBonus.SPEED) * expansionFactor(p,ExpansionEffect.MOBILITY) * if (has(p, Perks.QUICK_FEET)) B.Tanks.Perks.quickFeetMove else 1f
-    fun ramDamage(p: Int) = if(!evolution[p].melee)0f else (character[p].ramBase + Upgrades.delta(levels[p], UpgradeStat.RAM) + evolution[p].ram * (1f + Upgrades.delta(levels[p], UpgradeStat.DAMAGE) + B.Tanks.Combat.ramStatShare * Upgrades.delta(levels[p], UpgradeStat.RAM))) * skillFactor(p,SkillBonus.DAMAGE) * expansionFactor(p,ExpansionEffect.POWER) * signatureFactor(p,SignatureEffect.RAM_POWER)
+    fun moveSpeed(p: Int) = scaled(p, UpgradeStat.SPEED, Balance.PLAYER_SPEED) * character[p].speedScale * evolution[p].move * (1f + upgradeDelta(p,UpgradeStat.SPEED_BONUS)) * skillFactor(p,SkillBonus.SPEED) * expansionFactor(p,ExpansionEffect.MOBILITY) * if (has(p, Perks.QUICK_FEET)) B.Tanks.Perks.quickFeetMove else 1f
+    fun ramDamage(p: Int) = if(!evolution[p].melee)0f else (character[p].ramBase + upgradeDelta(p,UpgradeStat.RAM) + evolution[p].ram * (1f + upgradeDelta(p,UpgradeStat.DAMAGE) + B.Tanks.Combat.ramStatShare * upgradeDelta(p,UpgradeStat.RAM))) * skillFactor(p,SkillBonus.DAMAGE) * expansionFactor(p,ExpansionEffect.POWER) * signatureFactor(p,SignatureEffect.RAM_POWER)
     val regenProgress=IntArray(MAX_PLAYERS)
-    fun criticalChance(p:Int)=if(evolution[p].melee)0f else ((if(evolution[p].precisionCrit)B.Tanks.Combat.precisionCritChance else B.Tanks.Combat.critChance)+Upgrades.delta(levels[p],UpgradeStat.CRIT_CHANCE)).coerceAtMost(B.Tanks.Combat.maxCritChance)
-    fun criticalMultiplier(p:Int)=if(evolution[p].melee)1f else ((if(evolution[p].precisionCrit)B.Tanks.Combat.precisionCritMultiplier else B.Tanks.Combat.critMultiplier)+Upgrades.delta(levels[p],UpgradeStat.CRIT_POWER))*signatureFactor(p,SignatureEffect.CRITICAL)
-    fun regenSeconds(p:Int)=regenAt(p,Upgrades.delta(levels[p],UpgradeStat.REGEN).toInt())
+    fun criticalChance(p:Int)=if(evolution[p].melee)0f else ((if(evolution[p].precisionCrit)B.Tanks.Combat.precisionCritChance else B.Tanks.Combat.critChance)+upgradeDelta(p,UpgradeStat.CRIT_CHANCE)).coerceAtMost(B.Tanks.Combat.maxCritChance)
+    fun criticalMultiplier(p:Int)=if(evolution[p].melee)1f else ((if(evolution[p].precisionCrit)B.Tanks.Combat.precisionCritMultiplier else B.Tanks.Combat.critMultiplier)+upgradeDelta(p,UpgradeStat.CRIT_POWER))*signatureFactor(p,SignatureEffect.CRITICAL)
+    fun regenSeconds(p:Int)=regenAt(p,upgradeDelta(p,UpgradeStat.REGEN).toInt())
     /** Actual interval, allowing a small permanent repair bonus even below a full second. */
     fun regenIntervalTicks(p:Int)=(regenSeconds(p)*TICK_HZ/expansionFactor(p,ExpansionEffect.REPAIR)).toInt().coerceAtLeast(if(evolution[p].melee)3*TICK_HZ else 5*TICK_HZ)
     private fun regenAt(p:Int,level:Int):Int {
@@ -184,7 +186,7 @@ class PlayerState {
         
         return (base-B.Tanks.Combat.regenStep*level).coerceAtLeast(if(evolution[p].melee)4 else 6)
     }
-    fun shieldTicks(p:Int,extra:Float=0f) = if(!evolution[p].melee)0 else (evolution[p].shieldSeconds*TICK_HZ / ((1f+Upgrades.delta(levels[p],UpgradeStat.SHIELD_RECHARGE)+extra)*expansionFactor(p,ExpansionEffect.TEMPO))).toInt().coerceAtLeast(B.Tanks.Combat.minShieldTicks)
+    fun shieldTicks(p:Int,extra:Float=0f) = if(!evolution[p].melee)0 else (evolution[p].shieldSeconds*TICK_HZ / ((1f+upgradeDelta(p,UpgradeStat.SHIELD_RECHARGE)+extra)*expansionFactor(p,ExpansionEffect.TEMPO))).toInt().coerceAtLeast(B.Tanks.Combat.minShieldTicks)
     fun ramMoving(p:Int)=ramMoveX[p]*ramMoveX[p]+ramMoveY[p]*ramMoveY[p]>.0001f
     fun ramToward(p:Int,dx:Float,dy:Float):Boolean{
         val x=ramMoveX[p];val y=ramMoveY[p];val dot=x*dx+y*dy
@@ -193,11 +195,11 @@ class PlayerState {
     fun droneImpact(p:Int)=evolution[p].droneSpec?.let{damage(p)*it.impact*signatureFactor(p,SignatureEffect.DRONE_POWER)*techniqueMultiplier(p,TechniqueBoost.DRONE_IMPACT)}?:0f
     fun droneCommandRange(p:Int,extra:Float=0f):Float {
         val spec=evolution[p].droneSpec?:return 0f
-        return (spec.reach*(1f+(Upgrades.delta(levels[p],UpgradeStat.RANGE)+extra)*.5f+skill(p,SkillBonus.RANGE)*.005f)).coerceAtMost(B.Tanks.Combat.maxDroneRange)
+        return (spec.reach*(1f+(upgradeDelta(p,UpgradeStat.RANGE)+extra)*.5f+skill(p,SkillBonus.RANGE)*.005f)).coerceAtMost(B.Tanks.Combat.maxDroneRange)
     }
     fun droneReplacementTicks(p:Int,extra:Float=0f,temporary:Boolean=true):Int {
         val spec=evolution[p].droneSpec?:return 0
-        var rate=(1f+Upgrades.delta(levels[p],UpgradeStat.FIRE_RATE)+extra)*character[p].fireScale*skillFactor(p,SkillBonus.FIRE_RATE)*expansionFactor(p,ExpansionEffect.TEMPO)
+        var rate=(1f+upgradeDelta(p,UpgradeStat.FIRE_RATE)+extra)*character[p].fireScale*skillFactor(p,SkillBonus.FIRE_RATE)*expansionFactor(p,ExpansionEffect.TEMPO)
         if(has(p,Perks.HEAVY_ROUNDS))rate*=B.Tanks.Perks.heavyRoundsFire
         if(temporary&&has(p,Perks.OVERCLOCK)&&sinceHit[p]>=OVERCLOCK_TICKS)rate*=B.Tanks.Perks.overclockRate
         if(temporary&&surge[p]>0)rate*=Elite.SURGE_FIRE
@@ -215,7 +217,7 @@ class PlayerState {
         }
         if(evolution[p].drones&&id==Upgrades.PIERCE)return minOf(requested,(5-droneTargets(p)).coerceAtLeast(0))
         if(id==Upgrades.REGEN){
-            val old=Upgrades.delta(levels[p],UpgradeStat.REGEN).toInt()
+            val old=upgradeDelta(p,UpgradeStat.REGEN).toInt()
             var useful=0
             for(n in 1..requested)if(regenAt(p,old+n)!=regenAt(p,old+n-1))useful=n
             return useful
@@ -231,17 +233,17 @@ class PlayerState {
         }
         return useful
     }
-    fun wealth(p: Int) = (runLayers[p].factor(GeneralTrack.FORTUNE)-1f) + Upgrades.delta(levels[p], UpgradeStat.WEALTH)+(if(has(p,Perks.SIPHON))B.Tanks.Perks.siphonShare else 0f)
+    fun wealth(p: Int) = (runLayers[p].factor(GeneralTrack.FORTUNE)-1f) + upgradeDelta(p,UpgradeStat.WEALTH)+(if(has(p,Perks.SIPHON))B.Tanks.Perks.siphonShare else 0f)
     fun magnet(p: Int) = scaled(p, UpgradeStat.MAGNET, Balance.MAGNET_RADIUS) * skillFactor(p,SkillBonus.PICKUP) * if (has(p, Perks.MAGNET_CORE)) B.Tanks.Perks.magnetFactor else 1f
     fun droneRadius(p:Int)=scaled(p,UpgradeStat.CALIBER,DroneWing.RADIUS)*signatureFactor(p,SignatureEffect.DRONE_RADIUS)
-    fun droneTargets(p:Int)=if(evolution[p].drones)(1+Upgrades.delta(levels[p],UpgradeStat.PIERCE).toInt()+if(has(p,Perks.HEAVY_ROUNDS))1 else 0).coerceIn(1,5) else 0
+    fun droneTargets(p:Int)=if(evolution[p].drones)(1+upgradeDelta(p,UpgradeStat.PIERCE).toInt()+if(has(p,Perks.HEAVY_ROUNDS))1 else 0).coerceIn(1,5) else 0
     // Snapshot radius is the current weapon's physical contact radius.
     fun bulletRadius(p: Int) = if(evolution[p].drones)droneRadius(p) else scaled(p, UpgradeStat.CALIBER, dev.david.tessel.core.content.TankWeaponGeometry.baseRadius(evolution[p]))*signatureFactor(p,SignatureEffect.CALIBER)
     // A joining phone uses the actual host radius, not its partial replica ranks.
     val remoteVisualRadius=FloatArray(MAX_PLAYERS)
     fun visualBulletRadius(p:Int)=remoteVisualRadius[p].takeIf{it>0f}?:bulletRadius(p)
 
-    private fun scaled(p: Int, stat: UpgradeStat, base: Float) = base * (1f + Upgrades.delta(levels[p], stat))
+    private fun scaled(p: Int, stat: UpgradeStat, base: Float) = base * (1f + upgradeDelta(p,stat))
 
     /** [bonusHp] comes from the difficulty: Easy starts with more health, Impossible with less. */
     fun reset(count: Int, bonusHp: Int = 0) {
@@ -280,7 +282,7 @@ class PlayerState {
             levels[i].fill(0)
             missionMask[i] = 0
             perks[i] = 0
-            runLayers[i]=RunLayers.EMPTY;startingSkillNodes[i]=0L;expansionProfiles[i]=ExpansionProfile.EMPTY;techniqueActive[i]=0;techniqueCooldown[i]=0;techniquePreview[i]=false;setSkills(i,0L)
+            cardQuality[i]=0;runLayers[i]=RunLayers.EMPTY;startingSkillNodes[i]=0L;expansionProfiles[i]=ExpansionProfile.EMPTY;techniqueActive[i]=0;techniqueCooldown[i]=0;techniquePreview[i]=false;setSkills(i,0L)
             windUsed[i] = false
             sinceHit[i] = OVERCLOCK_TICKS
             surge[i] = 0

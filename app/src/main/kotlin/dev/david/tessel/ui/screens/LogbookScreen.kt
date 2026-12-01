@@ -333,6 +333,8 @@ private fun UpgradeDetails(id:Int,modifier:Modifier){
     }
     LogbookDetails(modifier,information={
         Text(Upgrades.of(id).name,Type.largeTitle,c.ink)
+        val ref=UpgradeOffers.referenceRarity(id)
+        if(ref!=null)Text("${ref.label} example · strength varies by rarity",Type.footnote,c.ink2)
         Text(Upgrades.cardBlurb(id,1,frame),Type.body,c.ink2)
         DetailStat("Demo tank",frame.label)
         for((name,change) in changes)DetailStat(name,change)

@@ -80,13 +80,24 @@ class MenuPatchInteractionTest{
             ledger.buyTankResearch(tank,id).also{state=ledger.copy()}
         },{},loadouts=kits,onLoadout={frame,kit->kits=kits+(frame to kit)},
         onMastery={frame,id->ledger.buyMasteryWithGate(frame,id).also{state=ledger.copy()}})}}
-        val price=ledger.masteryPrice(f,TankMastery.id(f,ExpansionEffect.POWER,1))
+        ui.onNodeWithText("Base HP").assertDoesNotExist()
+        ui.onNodeWithText("Buy rank",substring=true).assertDoesNotExist()
+        val wallet=ledger.gems
+        ui.onNodeWithContentDescription("Inspect Basic").performClick()
+        ui.onNodeWithText("Shot damage").assertDoesNotExist()
+        val abilityPrice=ledger.tankResearchPrice(Techniques.rankId(f,1))!!
+        ui.onNodeWithText("Unlock ability · $abilityPrice Gems").performScrollTo().performClick()
+        ui.runOnIdle{assertEquals(wallet-abilityPrice,ledger.gems);assertEquals(1,Techniques.rank(f,ledger.expansions))}
+        ui.onNodeWithText("Unequip ability").performClick()
+        ui.onNodeWithText("Equip ability").performClick()
+        ui.onNodeWithContentDescription("Ring 1 · Shot damage").performClick()
+        val price=ledger.masteryPrice(f,TankMastery.id(f,ExpansionEffect.POWER,1))!!
+        ui.onNodeWithText("→",substring=true).assertExists()
         ui.onNodeWithText("Buy rank 1 · $price Gems").performScrollTo().performClick()
-        ui.onNodeWithText("Loadout").performScrollTo().performClick()
-        ui.onNodeWithText("Shot damage · Equipped · 1").performClick()
-        ui.onNodeWithText("Shot damage · Equip · 1").assertIsDisplayed()
-        ui.onNodeWithText("Close").performClick()
-        ui.onNodeWithText("More upgrades").performScrollTo().performClick()
+        ui.runOnIdle{assertEquals(wallet-abilityPrice-price,ledger.gems);assertEquals(1,ledger.masteryRank(f,ExpansionEffect.POWER))}
+        ui.onNodeWithText("Unequip stat").performScrollTo().performClick()
+        ui.onNodeWithText("Equip stat").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("Other upgrades").performScrollTo().performClick()
         ui.onNodeWithText("Shared family").performClick()
         ui.onNodeWithTag("tank-research").assertIsDisplayed()
     }
@@ -100,14 +111,14 @@ class MenuPatchInteractionTest{
         ui.onNodeWithText("To Triplet · next Twin").assertExists()
         ui.onNodeWithContentDescription("Inspect Triplet").assertDoesNotExist()
         ui.onNodeWithContentDescription("Inspect Twin").performClick()
-        ui.onNodeWithText("Ability").performClick()
-        ui.onNodeWithText(Techniques.of(TankEvolution.TWIN).name+" · Rank",substring=true).assertExists()
+        ui.onNodeWithContentDescription("Inspect Twin").performClick()
+        ui.onNodeWithText(Techniques.of(TankEvolution.TWIN).name).assertExists()
         ui.onNodeWithContentDescription("Inspect Triplet").performClick()
         ui.onNodeWithText("Evolved from Twin").assertExists()
         ui.onNodeWithContentDescription("Inspect Triplet").performTouchInput{
             swipe(center,center+androidx.compose.ui.geometry.Offset(115f,0f),260)
         }
-        ui.onNodeWithText("Two parallel forward barrels").assertExists()
+        ui.onNodeWithText("Evolved from Basic").assertExists()
     }
 
     @Test fun discoveryFillsOnlyNonemptyFiltersAndOpensAnUpgradeDemo(){

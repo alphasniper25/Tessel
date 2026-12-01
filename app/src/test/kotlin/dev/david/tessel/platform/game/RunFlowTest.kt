@@ -2,6 +2,8 @@ package dev.david.tessel.platform.game
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import dev.david.tessel.core.content.TankEvolution
+import dev.david.tessel.core.balance.GameBalance.Playtest.Xp
 import dev.david.tessel.core.content.Difficulty
 import dev.david.tessel.platform.store.LedgerStore
 import dev.david.tessel.platform.store.SoloSaves
@@ -47,23 +49,48 @@ class RunFlowTest {
         }
     }
 
-    private fun wipe():GameSurfaceView.DefeatChoice {
+    private fun combatEvent(change:(dev.david.tessel.core.sim.World)->Unit){
         val cls=GameSurfaceView::class.java
         val worker=cls.getDeclaredField("handler").apply{isAccessible=true}.get(game) as android.os.Handler
         val world=cls.getDeclaredField("world").apply{isAccessible=true}.get(game) as dev.david.tessel.core.sim.World
         worker.post{
+            change(world)
+            cls.getDeclaredMethod("react",dev.david.tessel.core.sim.Events::class.java,Long::class.javaPrimitiveType).apply{isAccessible=true}.invoke(game,world.events,0L)
+        }
+    }
+
+    private fun wipe():GameSurfaceView.DefeatChoice {
+        combatEvent{world->
             world.players.hp[0]=0
             world.step(Array(dev.david.tessel.core.sim.MAX_PLAYERS){dev.david.tessel.core.sim.PlayerInput()})
-            cls.getDeclaredMethod("react",dev.david.tessel.core.sim.Events::class.java,Long::class.javaPrimitiveType).apply{isAccessible=true}.invoke(game,world.events,0L)
         }
         waitFor("real defeat decision"){game.decision.value!=null}
         return game.decision.value!!
     }
 
+    @Test fun beatingTheCoreShowsTheSavedXpForTheFinalEvolution(){
+        game.startRun(Difficulty.NORMAL)
+        waitFor("ranked campaign"){game.mode.value==Mode.PLAYING}
+        combatEvent{world->
+            world.players.evolution[0]=TankEvolution.MACHINE
+            world.win()
+        }
+        waitFor("victory reward"){game.summary.value?.tankXp!=null}
+        val summary=game.summary.value!!
+        assertTrue(summary.won)
+        val xp=summary.tankXp!!
+        assertEquals(TankEvolution.MACHINE,xp.frame)
+        assertEquals(Xp.victoryFinish,xp.earned)
+        assertEquals(xp.total,LedgerStore(File(dir,"ledger.dat")).state.value.campaign.experience(xp.frame))
+    }
+
     @Test fun optionalContinueOnFirstInstallAndIsolatedWallet(){
         game.startRun(Difficulty.NORMAL);waitFor("ranked campaign"){game.mode.value==Mode.PLAYING}
         val ranked=wipe();assertTrue(ranked.canWatch)
-        game.decideContinue(ranked,false);waitFor("ranked result"){game.decision.value==null}
+        assertEquals(0,game.ledger!!.state.value.campaign.experience(TankEvolution.BASIC))
+        game.decideContinue(ranked,false);waitFor("ranked result"){game.summary.value?.tankXp!=null}
+        assertEquals(Xp.defeatFinish,game.summary.value!!.tankXp!!.earned)
+        assertEquals(Xp.defeatFinish,game.ledger!!.state.value.campaign.experience(TankEvolution.BASIC))
         game.leaveRun();waitFor("home"){game.mode.value==Mode.HOME}
         val baseline=game.ledger!!.state.value.totals.runs
         game.ledger!!.setTestWallet(true,false)

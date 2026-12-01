@@ -323,7 +323,8 @@ private fun UpgradeInspector(shop:ShopView,id:Int,onClose:()->Unit,onBuy:(Int)->
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
                 Column(Modifier.weight(1f)){
                     FitText(Upgrades.cardName(id,shop.frame),18f,c.ink,Modifier.fillMaxWidth(),true)
-                    FitText(if(offer==null)"Not offered" else "${offer.rarity.label} · +${offer.levels} ranks",13f,tint,Modifier.fillMaxWidth())
+                    FitText(if(offer==null)"Not offered" else if(UpgradeOffers.hasQuality(id))"${offer.rarity.label} · ${offer.rarity.strengthPercent}% strength"
+                        else "${offer.rarity.label} · +${offer.levels} ${if(offer.levels==1)"rank" else "ranks"}",13f,tint,Modifier.fillMaxWidth())
                 }
                 SmallButton("×",onClose,Modifier.width(40.dp))
             }
@@ -336,7 +337,10 @@ private fun UpgradeInspector(shop:ShopView,id:Int,onClose:()->Unit,onBuy:(Int)->
                     drawCircle(if(active)tint else c.ink3.copy(alpha=.50f),rr,at,style=Stroke(.8.dp.toPx()))
                 }
             }
-            FitText(Upgrades.cardBlurb(id,offer?.levels?.coerceAtLeast(1)?:1,shop.frame),12f,c.ink2,Modifier.fillMaxWidth().height(if(compact)29.dp else 38.dp),maxLines=3)
+            val description=if(offer!=null)Upgrades.offerBlurb(id,offer.levels,shop.frame,offer.rarity)
+                else if(UpgradeOffers.hasQuality(id))"One rank · effect depends on rarity"
+                else Upgrades.cardBlurb(id,1,shop.frame)
+            FitText(description,12f,c.ink2,Modifier.fillMaxWidth().height(if(compact)29.dp else 38.dp),maxLines=3)
             if(offer!=null){
                 FitText(if(canBuy)"Ready to buy · ${offer.price} coins" else if(offer.maxed)"Rank capped" else if(shop.selfReady)"Waiting for team" else "Requires ${offer.price} coins",12f,if(canBuy)c.accent else c.ink2,Modifier.fillMaxWidth())
                 // Forecast grid scales with the available area; action row is always visible.

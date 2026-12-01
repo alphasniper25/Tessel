@@ -1682,27 +1682,32 @@
       "COMMON": {
         "weight": 50,
         "levels": 1,
-        "premium": 1.0
+        "premium": 1.0,
+        "strengthPercent": 100
       },
       "UNCOMMON": {
         "weight": 27,
         "levels": 2,
-        "premium": 1.03
+        "premium": 1.03,
+        "strengthPercent": 120
       },
       "RARE": {
         "weight": 15,
         "levels": 3,
-        "premium": 1.1
+        "premium": 1.1,
+        "strengthPercent": 150
       },
       "EPIC": {
         "weight": 7,
         "levels": 4,
-        "premium": 1.15
+        "premium": 1.15,
+        "strengthPercent": 190
       },
       "LEGENDARY": {
         "weight": 1,
         "levels": 5,
-        "premium": 1.2
+        "premium": 1.2,
+        "strengthPercent": 250
       }
     },
     "maxLuckShift": 12,
@@ -2769,6 +2774,8 @@
       "ticksPerPoint": 180,
       "minActiveTicks": 120,
       "tierBonusPercent": 25,
+      "defeatFinish": 2,
+      "victoryFinish": 8,
       "maxPerStage": 48
     },
     "rewards": {

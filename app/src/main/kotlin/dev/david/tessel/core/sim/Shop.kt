@@ -101,6 +101,7 @@ class Shop {
                 pl.coins[p] = dev.david.tessel.core.content.CampaignEconomy.addCoins(pl.coins[p], (pl.upgradeSpent[p][u]*B.Shop.refundShare).toInt())
                 pl.upgradeSpent[p][u]=0
                 pl.levels[p][u]=0
+                pl.cardQuality[p]=UpgradeOffers.withQuality(pl.cardQuality[p],u,null)
             }
             val hpGain=(next.hullBonus-pl.evolution[p].hullBonus).coerceAtLeast(0)
             pl.maxHp[p]+=hpGain; if(pl.hp[p]>0) pl.hp[p]=min(pl.maxHp[p],pl.hp[p]+hpGain)
@@ -119,6 +120,7 @@ class Shop {
             pl.hp[p] = min(pl.hp[p] + 2, pl.maxHp[p])
         }
         offers[p].fill(-1)
+        for(slot in 0 until SHOP_SLOTS)fitSlot(w,p,slot)
         return true
     }
 
@@ -142,6 +144,7 @@ class Shop {
             val state = pl.runLayers[p]
             pl.coins[p] -= state.price(track)
             pl.runLayers[p] = state.next(track)
+            for(slot in 0 until SHOP_SLOTS)fitSlot(w,p,slot)
             return true
         }
         val node=SkillGraph.nodes[id]
@@ -151,6 +154,7 @@ class Shop {
             pl.maxHp[p]+=node.amount
             if(pl.hp[p]>0)pl.hp[p]=min(pl.maxHp[p],pl.hp[p]+node.amount)
         }
+        for(slot in 0 until SHOP_SLOTS)fitSlot(w,p,slot)
         return true
     }
 
@@ -162,7 +166,7 @@ class Shop {
         val used=mutableSetOf<Int>()
         for(slot in 0 until SHOP_SLOTS){
             val raw=requested.getOrElse(slot){-1};val id=CardCode.item(raw)
-            if(id>=0&&Upgrades.offered(id,w.players.evolution[0])&&used.add(id))stock[0][slot]=raw
+            if(id>=0&&Upgrades.offered(id,w.players.evolution[0])&&remainingLevels(w,0,id)>0&&used.add(id))stock[0][slot]=CardCode.pack(id,offerTier(w,0,id,CardCode.tier(raw)))
         }
         // Preserve the original random choices where they do not conflict with a forced node.
         for(slot in 0 until SHOP_SLOTS){
@@ -174,7 +178,7 @@ class Shop {
             if(item(0,slot)>=0)continue
             val candidates=(0 until Upgrades.count).filter { id->
                 id !in used&&Upgrades.availableAt(id,w.stage)&&Upgrades.offered(id,w.players.evolution[0])&&
-                    UpgradeOffers.matches(id, CardRarity.COMMON)&&remainingLevels(w,0,id)>0
+                    remainingLevels(w,0,id)>0
             }
             if(candidates.isNotEmpty()){
                 val id=candidates[w.rng.int(0,candidates.lastIndex)]
@@ -225,6 +229,30 @@ class Shop {
         return minOf(rarity(p, slot).levels,remainingLevels(w,p,u))
     }
 
+    private fun offerTier(w:World,p:Int,id:Int,tier:CardRarity):CardRarity {
+        val fitted=UpgradeOffers.fit(id,tier,remainingLevels(w,p,id))
+        // Drone command range and replacement time have hard caps. At a cap, choose
+        // the cheapest variant that produces the rolled offer's exact combat values.
+        if(id!=Upgrades.PHASE_CAPACITOR || !w.players.evolution[p].drones)return fitted
+        val pl=w.players
+        fun range(t:CardRarity)=pl.droneCommandRange(p,Upgrades.amount(id,UpgradeStat.RANGE)*UpgradeOffers.powerScale(id,t))
+        fun refill(t:CardRarity)=pl.droneReplacementTicks(p,Upgrades.amount(id,UpgradeStat.FIRE_RATE)*UpgradeOffers.powerScale(id,t),false)
+        val reach=range(fitted)
+        val ticks=refill(fitted)
+        return CardRarity.entries.first{it.ordinal<=fitted.ordinal && range(it)==reach && refill(it)==ticks}
+    }
+
+    private fun fitSlot(w:World,p:Int,slot:Int){
+        val id=item(p,slot)
+        if(id<0)return
+        val current=rarity(p,slot)
+        val fitted=offerTier(w,p,id,current)
+        if(fitted!=current){
+            stock[p][slot]=CardCode.pack(id,fitted)
+            if(locked(p,slot))quotes[p][slot]=minOf(quotes[p][slot],calculatePrice(w,p,slot))
+        }
+    }
+
     fun maxed(w: World, p: Int, slot: Int) = levelsBought(w, p, slot) == 0
 
     private fun calculatePrice(w: World, p: Int, slot: Int): Int {
@@ -232,7 +260,7 @@ class Shop {
         if (u < 0) return 0
         var total = 0.0
         for (k in 0 until levelsBought(w, p, slot)) total += Upgrades.price(u, w.players.levels[p][u] + k, w.stage)
-        total *= rarity(p, slot).premium
+        total *= rarity(p, slot).premium * UpgradeOffers.powerScale(u,rarity(p,slot))
         if (w.players.has(p, Perks.HAGGLER)) total *= B.Shop.hagglerMultiplier
         if(w.players.character[p] == dev.david.tessel.core.content.CharacterDef.BALANCED) total *= B.Shop.balancedMultiplier
         total *= 1.0 - w.players.skill(p,SkillBonus.CARD_DISCOUNT)*.01
@@ -252,7 +280,7 @@ class Shop {
     }
 
     fun canBuy(w: World, p: Int, slot: Int) = p in 0 until w.playerCount && slot in 0 until SHOP_SLOTS &&
-        !perkPending(p) && available(w,p,item(p,slot)) && Upgrades.offered(item(p,slot),w.players.evolution[p]) && !maxed(w, p, slot) && UpgradeOffers.matches(item(p, slot), rarity(p, slot)) && w.players.coins[p] >= price(w, p, slot)
+        !perkPending(p) && available(w,p,item(p,slot)) && Upgrades.offered(item(p,slot),w.players.evolution[p]) && !maxed(w, p, slot) && w.players.coins[p] >= price(w, p, slot)
 
     fun buy(w: World, p: Int, slot: Int): Boolean {
         if (!canBuy(w, p, slot)) return false
@@ -263,7 +291,8 @@ class Shop {
         pl.coins[p] -= paid
         pl.upgradeSpent[p][u] = (pl.upgradeSpent[p][u].toLong()+paid).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
         pl.levels[p][u] += n
-        val addedHp = (n * Upgrades.amount(u, UpgradeStat.MAX_HP)).toInt()
+        pl.cardQuality[p]=UpgradeOffers.withQuality(pl.cardQuality[p],u,rarity(p,slot))
+        val addedHp=Upgrades.purchaseHp(u,n,rarity(p,slot))
         if (addedHp > 0) {
             pl.maxHp[p] += addedHp
             pl.hp[p] = min(pl.hp[p] + addedHp, pl.maxHp[p])
@@ -271,12 +300,13 @@ class Shop {
         stock[p][slot] = -1
         locks[p][slot] = false
         quotes[p][slot] = 0
+        for(other in 0 until SHOP_SLOTS)fitSlot(w,p,other)
         return true
     }
 
     fun healPrice(w: World,p:Int=0) = (Upgrades.healPrice(w.stage)*(1.0-w.players.skill(p,SkillBonus.HEAL_DISCOUNT)*.01)).roundToInt().coerceAtLeast(1)
 
-    fun healAmount(w: World, p: Int) = Upgrades.HEAL_AMOUNT + Upgrades.delta(w.players.levels[p], UpgradeStat.HEAL).toInt() + w.players.skill(p,SkillBonus.HEAL_POWER)
+    fun healAmount(w: World, p: Int) = Upgrades.HEAL_AMOUNT + w.players.upgradeDelta(p,UpgradeStat.HEAL).toInt() + w.players.skill(p,SkillBonus.HEAL_POWER)
 
     fun healsLeft(p: Int) = Upgrades.HEALS_PER_SHOP - heals[p]
 
@@ -343,9 +373,10 @@ class Shop {
             for(slot in 0 until SHOP_SLOTS) if(locks[p][slot] && maxed(w,p,slot)) {
                 locks[p][slot]=false; quotes[p][slot]=0; stock[p][slot]=-1
             }
+            for(slot in 0 until SHOP_SLOTS)fitSlot(w,p,slot)
             // Old saved offers may contain retired cards.
-            for(slot in 0 until SHOP_SLOTS) if(item(p,slot)>=0 && (!available(w,p,item(p,slot)) || !Upgrades.offered(item(p,slot),w.players.evolution[p]) || !UpgradeOffers.matches(item(p,slot), rarity(p,slot)))) {
-                val available=(0 until Upgrades.count).filter { u -> available(w,p,u) && Upgrades.offered(u,w.players.evolution[p]) && remainingLevels(w,p,u)>0 && UpgradeOffers.matches(u, CardRarity.COMMON) && (0 until SHOP_SLOTS).none{item(p,it)==u} }
+            for(slot in 0 until SHOP_SLOTS) if(item(p,slot)>=0 && (!available(w,p,item(p,slot)) || !Upgrades.offered(item(p,slot),w.players.evolution[p]))) {
+                val available=(0 until Upgrades.count).filter { u -> available(w,p,u) && Upgrades.offered(u,w.players.evolution[p]) && remainingLevels(w,p,u)>0 && (0 until SHOP_SLOTS).none{item(p,it)==u} }
                 stock[p][slot]=if(available.isEmpty()) -1 else CardCode.pack(available[w.rng.int(0,available.lastIndex)],CardRarity.COMMON)
                 locks[p][slot]=false;quotes[p][slot]=0
             }
@@ -357,7 +388,8 @@ class Shop {
         // Reserve every retained offer before drawing anything, even a lock in the last slot.
         for (slot in 0 until SHOP_SLOTS) {
             val u = item(p, slot)
-            if (locked(p, slot) && u >= 0 && available(w,p,u) && Upgrades.offered(u,w.players.evolution[p]) && UpgradeOffers.matches(u, rarity(p, slot)) && !maxed(w, p, slot)) used[u] = true
+            fitSlot(w,p,slot)
+            if (locked(p, slot) && u >= 0 && available(w,p,u) && Upgrades.offered(u,w.players.evolution[p]) && !maxed(w, p, slot)) used[u] = true
             else { locks[p][slot] = false; stock[p][slot] = -1; quotes[p][slot] = 0 }
         }
         val character = w.players.character[p]
@@ -366,11 +398,11 @@ class Shop {
             val available = (0 until Upgrades.count).filter { !used[it] && available(w,p,it) && Upgrades.offered(it,w.players.evolution[p]) && remainingLevels(w,p,it)>0 }
             if (available.isEmpty()) continue
             var tier = CardRarity.roll(w.rng, w.players.skill(p,SkillBonus.LUCK))
-            var pool = available.filter { UpgradeOffers.matches(it, tier) }
+            var pool = available.filter { UpgradeOffers.inDrawPool(it, tier) }
             // Only if every starter is capped/retained: still offer an eligible fixed-rarity upgrade.
             if (pool.isEmpty()) {
-                tier = UpgradeOffers.fixedRarity(available.first())!!
-                pool = available.filter { UpgradeOffers.matches(it, tier) }
+                tier = UpgradeOffers.referenceRarity(available.first())!!
+                pool = available.filter { UpgradeOffers.inDrawPool(it, tier) }
             }
             // Roll family first: adding more cards to a family does not inflate its odds.
             val families = CardFamily.entries.filter { family -> pool.any { Upgrades.family(it,w.players.evolution[p]) == family } }
@@ -383,7 +415,8 @@ class Shop {
             val candidates = pool.filter { Upgrades.family(it,w.players.evolution[p]) == family }
             val u = candidates[w.rng.int(0, candidates.lastIndex)]
             used[u] = true
-            stock[p][slot] = CardCode.pack(u, tier)
+            val quality=if(UpgradeOffers.hasQuality(u))CardRarity.roll(w.rng,w.players.skill(p,SkillBonus.LUCK)) else tier
+            stock[p][slot] = CardCode.pack(u,offerTier(w,p,u,quality))
         }
     }
 }

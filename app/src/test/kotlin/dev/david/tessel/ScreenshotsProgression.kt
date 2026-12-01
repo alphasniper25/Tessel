@@ -42,20 +42,31 @@ class ScreenshotsProgression{
         compose.mainClock.advanceTimeBy(1500);compose.waitForIdle()
         File(out,"$name.png").outputStream().use{compose.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG,100,it)}
     }
-    private fun sample(frame:TankEvolution,stage:Int=27):ShopView{
+    private fun sample(frame:TankEvolution,stage:Int=27,firstCard:Int=CardCode.pack(Upgrades.DAMAGE,CardRarity.LEGENDARY)):ShopView{
         val w=World(seed=42);w.skipTo(stage);w.devSetFrame(frame);w.players.coins[0]=if(stage==1)55 else 750
         w.players.missionMask[0]=UpgradeOffers.LEGACY_MASK;if(stage>1){w.devSetUpgrade(Upgrades.DAMAGE,4);w.devSetUpgrade(Upgrades.MAX_HEALTH,2)}
         w.devOpenShop();w.shop.devReward(w,DevReward.NONE)
         val specialized=when{frame.drones->Upgrades.DRONE_POWER;frame.melee->Upgrades.SHIELD_RECHARGE;frame.precisionCrit->Upgrades.CRITICAL_CHANCE;frame.heavyCannon->Upgrades.CANNON_CYCLE;else->Upgrades.CALIBER}
-        w.shop.devStock(w,listOf(CardCode.pack(Upgrades.DAMAGE,CardRarity.LEGENDARY),CardCode.pack(specialized,CardRarity.RARE),CardCode.pack(Upgrades.REGEN,CardRarity.COMMON)))
+        w.shop.devStock(w,listOf(firstCard,CardCode.pack(specialized,CardRarity.RARE),CardCode.pack(Upgrades.REGEN,CardRarity.COMMON)))
         val p=w.players;val s=w.shop
         val offers=(0 until SHOP_SLOTS).map{slot->
             val id=s.item(0,slot)
             if(id<0)ShopOffer(slot,"Empty","",0,0,0,true,false,empty=true)
-            else ShopOffer(slot,Upgrades.cardName(id,frame),Upgrades.cardBlurb(id,s.levelsBought(w,0,slot),frame),p.levels[0][id],Upgrades.runCap(id),s.price(w,0,slot),s.maxed(w,0,slot),s.canBuy(w,0,slot),levels=s.levelsBought(w,0,slot),rarity=s.rarity(0,slot),locked=s.locked(0,slot),upgradeId=id)
+            else ShopOffer(slot,Upgrades.cardName(id,frame),Upgrades.offerBlurb(id,s.levelsBought(w,0,slot),frame,s.rarity(0,slot)),p.levels[0][id],Upgrades.runCap(id),s.price(w,0,slot),s.maxed(w,0,slot),s.canBuy(w,0,slot),levels=s.levelsBought(w,0,slot),rarity=s.rarity(0,slot),locked=s.locked(0,slot),upgradeId=id)
         }
         return ShopView(w.stage,p.coins[0],p.hp[0],p.maxHp[0],offers,s.healPrice(w,0),s.healsLeft(0),s.canHeal(w,0),s.rerollPrice(w,0),s.canReroll(w,0),frame=frame,ability=s.abilityData(w,0))
     }
+    @Test fun inspectorShowsSingleRankQualityAndItsActualDamage(){
+        val view=sample(TankEvolution.BASIC,43,CardCode.pack(Upgrades.CORE_BREAKER,CardRarity.LEGENDARY))
+        compose.setContent{TesselTheme{UpgradeWorkspace(view,false,{}, {}, {}, {},{}, {_,_->}, {}, {})}}
+        val actions=compose.onNodeWithTag("upgrade-map").fetchSemanticsNode().config[SemanticsActions.CustomActions]
+        compose.runOnIdle{check(actions.first{it.label=="Inspect Core Breaker"}.action())}
+        compose.onNodeWithText("Legendary · 250% strength").assertIsDisplayed()
+        compose.onNodeWithText("+80% bullet damage").assertExists()
+        compose.onNodeWithText("Rank 0 → 1 / 1").assertExists()
+        capture("single-rank-strength")
+    }
+
     @Test fun permanentGemSectorPreviews(){
         val ledger=dev.david.tessel.core.stats.Ledger()
         repeat(20){ledger.record(dev.david.tessel.core.stats.RunEntry(1L,Difficulty.IMPOSSIBLE,50,1500,100,100,1000,10,1,-1,false,1000,100,0,0,0,5,true))}

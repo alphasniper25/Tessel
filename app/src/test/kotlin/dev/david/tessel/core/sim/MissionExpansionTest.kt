@@ -14,7 +14,7 @@ class MissionExpansionTest{
             val data=AbilityShopData.capture(w,0,PlayerState())
             for(id in ids){
                 assertEquals(Upgrades.offered(id,f)&&Upgrades.availableAt(id,w.stage),data.caps[id]>=0)
-                assertEquals(1,CardRarity.entries.count{UpgradeOffers.matches(id,it)})
+                assertEquals(1,CardRarity.entries.count{UpgradeOffers.inDrawPool(id,it)})
             }
         }
         assertFalse(Upgrades.offered(Upgrades.DRONE_RELAY,TankEvolution.BASIC))

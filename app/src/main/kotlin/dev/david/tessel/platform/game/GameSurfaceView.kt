@@ -1273,19 +1273,29 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             summaryFlow.value = run
             return
         }
-        if (recorded || cheating || devRun || excludedCampaign || ledger?.state?.value?.let{it.infiniteGold||it.infiniteGems}==true) {
+        if (recorded) return
+        if (cheating || devRun || excludedCampaign || ledger?.state?.value?.let{it.infiniteGold||it.infiniteGems}==true) {
             summaryFlow.value = run
             return
         }
         val id=campaignId
         if(id!=null && ledger?.state?.value?.campaign?.let{it.unranked(id)||it.completed(id)}==true){
             if(ledger?.state?.value?.campaign?.open(id)==true)ledger?.finishCampaign(id,entryOf(run,left=false))
-            recorded=true;tally.clear();summaryFlow.value=run;return
+            recorded=true;tally.clear();if(summaryFlow.value==null)summaryFlow.value=run;return
         }
         val by = Cause.type(run.killedBy)
         val research=if(ledger!=null)ResearchProgress.reward(run.stage,run.bosses,run.won) else 0
         val entry=entryOf(run,left=false)
-        val best = id?.let{ledger?.finishCampaign(it,entry,tally,by,localReceipt,if(playingAs==Role.CLIENT)lastGuestLog else encounters.report(it))} ?: (ledger?.record(entry) ?: false)
+        val gems=if(ledger!=null)PassiveExpansion.reward(run.difficulty,run.stage,run.won,false)else 0
+        val frame=if(playingAs==Role.CLIENT)client?.latest?.evolution?.get(me) else world.players.evolution[me]
+        val resultStore=ledger
+        val best=if(id!=null && resultStore!=null){
+            resultStore.finishCampaign(id,entry,tally,by,localReceipt,
+                if(playingAs==Role.CLIENT)lastGuestLog else encounters.report(id),finalFrame=frame){isBest,xp->
+                // The callback also runs if the disk write succeeds on a later retry.
+                handler.post{if(campaignId==id)summaryFlow.value=run.withBest(isBest,research,gems,xp)}
+            }
+        } else ledger?.record(entry) ?: false
         if(id!=null&&ledger?.state?.value?.campaign?.completed(id)!=true){
             eligibilityFlow.value="Could not write result · retrying storage"
             handler.postDelayed({if(campaignId==id)eligibilityFlow.value=
@@ -1294,8 +1304,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         }
         recorded=true
         if(id==null){if(by>=0)tally.slain(by,run.stage);flushLog()}else tally.clear()
-        val gems=if(ledger!=null)PassiveExpansion.reward(run.difficulty,run.stage,run.won,false)else 0
-        summaryFlow.value = run.withBest(best,research,gems)
+        if(id==null)summaryFlow.value=run.withBest(best,research,gems)
     }
 
     private fun entryOf(run: RunSummary, left: Boolean): RunEntry {
@@ -1734,7 +1743,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             offers += ShopOffer(
                 slot = slot,
                 name = Upgrades.cardName(u,pl.evolution[me]),
-                blurb = Upgrades.cardBlurb(u,s.levelsBought(world,me,slot),pl.evolution[me]),
+                blurb = Upgrades.offerBlurb(u,s.levelsBought(world,me,slot),pl.evolution[me],s.rarity(me,slot)),
                 level = pl.levels[me][u],
                 maxLevel = Upgrades.runCap(u),
                 price = s.price(world, me, slot),
@@ -1829,7 +1838,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             offers += ShopOffer(
                 slot = slot,
                 name = Upgrades.cardName(u,s.evolution[me]),
-                blurb = Upgrades.cardBlurb(u,s.shopLevels[slot],s.evolution[me]),
+                blurb = Upgrades.offerBlurb(u,s.shopLevels[slot],s.evolution[me],s.shopRarity[slot]),
                 level = s.shopLevel[slot],
                 maxLevel = Upgrades.runCap(u),
                 price = s.shopPrice[slot],
