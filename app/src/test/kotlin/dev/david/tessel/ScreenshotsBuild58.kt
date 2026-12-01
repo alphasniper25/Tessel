@@ -154,7 +154,7 @@ open class ScreenshotsBuild58 {
         compose.onNodeWithText("3 / 8 XP · Prestige 0").assertIsDisplayed()
         capture("tank-level-core")
         compose.onNodeWithContentDescription("Ring 1 · Shot damage").performClick()
-        compose.onNodeWithTag("buy-tank-stat-3").performScrollTo()
+        compose.onNodeWithTag("buy-tank-stat-0").performScrollTo()
         compose.onNodeWithText("Level 2").assertIsDisplayed()
         compose.onNodeWithTag("buy-tank-stat-0").performScrollTo().performClick()
         Assert.assertEquals(before-4,l.gems)
