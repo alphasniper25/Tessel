@@ -25,6 +25,21 @@ import org.robolectric.annotation.Config
 class MenuPatchInteractionTest{
     @get:Rule val ui=createAndroidComposeRule<ComponentActivity>()
 
+    @Test fun upgradeMapRestoresBothPreviousShopLayouts(){
+        val frame=TankEvolution.BASIC
+        val id=Upgrades.DAMAGE
+        val oldCamera=UpgradeMapSession.StateSaver.restore(listOf(frame.ordinal.toFloat(),2f,17f,-8f,id.toFloat()))!!
+        oldCamera.useFrame(frame)
+        assertEquals(id,oldCamera.selected)
+        assertEquals(dev.david.tessel.core.content.UpgradeMapCamera(2f,17f,-8f),oldCamera.camera)
+        val circleMenu=UpgradeMapSession.StateSaver.restore(listOf(frame.ordinal,Upgrades.family(id,frame).ordinal,id))!!
+        circleMenu.useFrame(frame)
+        assertEquals(id,circleMenu.selected)
+        assertEquals(dev.david.tessel.core.content.UpgradeMapCamera(),circleMenu.camera)
+        circleMenu.useFrame(TankEvolution.TWIN)
+        assertEquals(-1,circleMenu.selected)
+    }
+
     @Test fun purchasesLeaveBothStoreListsAndCanBeEquippedFromGarage(){
         val ledger=Ledger().apply{migrateGarage(0);grantTestCurrency(20000,1000)}
         val millis=60000L

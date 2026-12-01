@@ -292,16 +292,31 @@ class ScreenshotsProgression{
         compose.onNodeWithText("Stats").performClick();capture("05-live-stats")
         compose.onNodeWithText("Passives").performClick();capture("06-passives-original")
         compose.onNodeWithText("Upgrade Tree").performClick();capture("07-upgrade-map-fit")
-        compose.onNodeWithContentDescription("Inspect Gun").performClick()
-        compose.onNodeWithContentDescription("Inspect Damage").performClick()
+        val fixture=sample(TankEvolution.ANNIHILATOR)
+        val graph=UpgradeNetwork.create(fixture.frame,fixture.ability!!.caps,fixture.offers.map{it.upgradeId}.toSet())
+        val target=graph.lanes.first{it.id==Upgrades.DAMAGE}.nodes[fixture.ability.ranks[Upgrades.DAMAGE]]
+        compose.onNodeWithTag("upgrade-map").performTouchInput{
+            val cam=UpgradeMapCamera()
+            click(Offset(cam.sx(target.x,width.toFloat(),height.toFloat(),graph),cam.sy(target.y,width.toFloat(),height.toFloat(),graph)))
+        }
         compose.onNodeWithTag("upgrade-inspector").assertExists()
         capture("08-upgrade-inspector")
         compose.onNodeWithText("×").performClick()
-        compose.onNodeWithContentDescription("Inspect Gun").performClick()
-        compose.onNodeWithContentDescription("Inspect Health").performClick()
-        capture("09-health-levels")
-        compose.onNodeWithContentDescription("Inspect Regeneration").performClick()
+        compose.onNodeWithTag("upgrade-overview").assertDoesNotExist()
+        compose.onNodeWithText("+").performClick();compose.onNodeWithText("+").performClick()
+        compose.onNodeWithTag("upgrade-map").performTouchInput{
+            swipe(Offset(width*.5f,height*.5f),Offset(width*.58f,height*.38f),400)
+        }
+        compose.onNodeWithTag("upgrade-overview").assertDoesNotExist()
+        capture("09-zoom-and-pan-no-overview")
+        compose.onNodeWithText("Fit").performClick()
+        compose.onNodeWithTag("upgrade-map").performTouchInput{
+            val cam=UpgradeMapCamera()
+            click(Offset(cam.sx(target.x,width.toFloat(),height.toFloat(),graph),cam.sy(target.y,width.toFloat(),height.toFloat(),graph)))
+        }
         compose.onNodeWithTag("upgrade-inspector").assertExists()
+        compose.onNodeWithText("Offers").performClick();compose.onNodeWithTag("upgrade-inspector").assertExists()
+        compose.onNodeWithTag("upgrade-overview").assertDoesNotExist()
         capture("29-fit-with-offer")
         compose.onNodeWithText("×").performClick()
         compose.runOnIdle{home=true};capture("10-permanent-skill-tree")

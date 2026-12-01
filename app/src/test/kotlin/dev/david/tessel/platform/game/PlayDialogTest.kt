@@ -239,6 +239,42 @@ class PlayDialogTest {
     }
 
     @Test
+    fun savedRunUpgradeMapKeepsTheCameraAndBuysTheLockedOfferAfterAReroll(){
+        val cp=Checkpoint(Difficulty.NORMAL,3,3*3900,1,true,0)
+        cp.present[0]=true;cp.hp[0]=10;cp.maxHp[0]=10;cp.coins[0]=500
+        saves.write(1,cp)
+        compose.onNodeWithText("Play").performClick()
+        compose.onNodeWithText("Continue").performClick()
+        waitForMode(Mode.SHOP)
+        compose.onNodeWithTag("upgrade-map").assertIsDisplayed()
+        val shop=game.shop.value!!
+        val offer=shop.offers.first{!it.empty && !it.maxed}
+        compose.onNodeWithText("+").performClick()
+        compose.onNodeWithText("133% ·",substring=true).assertIsDisplayed()
+        compose.onNodeWithText("Offers").performClick()
+        compose.onNodeWithText("Lock").performClick()
+        compose.waitUntil(5000){game.shop.value!!.offers[offer.slot].locked}
+        compose.onNodeWithText("Reroll ·",substring=true).performClick()
+        compose.waitUntil(5000){
+            val current=game.shop.value!!
+            current.coins<shop.coins || current.freeRefreshesLeft<shop.freeRefreshesLeft
+        }
+        val rolled=game.shop.value!!
+        assertEquals(offer.upgradeId,rolled.offers[offer.slot].upgradeId)
+        val rank=rolled.ability!!.ranks[offer.upgradeId]
+        compose.onNodeWithText("Buy ${offer.price}").performClick()
+        compose.waitUntil(5000){game.shop.value!!.ability!!.ranks[offer.upgradeId]>rank}
+        assertEquals(rolled.coins-offer.price,game.shop.value!!.coins)
+        assertEquals(rank+offer.levels,game.shop.value!!.ability!!.ranks[offer.upgradeId])
+        compose.onNodeWithText("Stats").performClick()
+        compose.onNodeWithText("Upgrade Tree").performClick()
+        compose.onNodeWithTag("upgrade-inspector").assertIsDisplayed()
+        compose.onNodeWithText("133% ·",substring=true).assertIsDisplayed()
+        compose.onNodeWithText("Next Stage").performClick()
+        waitForMode(Mode.PLAYING)
+    }
+
+    @Test
     fun h11DailyAndDepotRoutesAreOptionalAndSeparate(){
         compose.onNodeWithText("Rewards").performClick()
         compose.onNodeWithText("Daily").performClick()

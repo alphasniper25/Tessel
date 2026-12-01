@@ -122,6 +122,7 @@ fun clock(seconds: Int) = "%d:%02d".format(seconds / 60, seconds % 60)
 
 private data class ReleaseNote(val edition:String,val title:String,val detail:String)
 private val releaseNews=listOf(
+    ReleaseNote("1 Dec 2026 · Build 61","In-run upgrade tree","Between stages, the Upgrade Tree shows your tank’s connected rank paths again. Tap a rank to inspect it or Offers to find a purchase."),
     ReleaseNote("1 Dec 2026 · Build 60","Passive tree and tank rings","Expand the passive tree with Gems. Reach tank level 10 and prestige to open more stat ranks while keeping your purchases."),
     ReleaseNote("1 Dec 2026 · Build 59","Tank research and Logbook","Follow a discovered hull to its parent or its next evolution. Open an upgrade in the Logbook to compare its base and level-one effects."),
     ReleaseNote("30 Nov 2026 · Build 58","Campaign objectives","Personal defeats and team bosses count at the shop or on defeat. Open Rewards to see your totals."),
