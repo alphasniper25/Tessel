@@ -71,6 +71,26 @@ class MenuPatchInteractionTest{
         ui.onNodeWithTag("equip-$id").assertIsNotEnabled()
     }
 
+    @Test fun tankResearchBuysARankAndEquipsItFromTheLoadout(){
+        val f=TankEvolution.BASIC
+        val ledger=Ledger().apply{grantTestCurrency(0,1000);check(buyTankCore());check(unlockTank(f))}
+        var state by mutableStateOf(ledger.copy())
+        var kits by mutableStateOf(emptyMap<TankEvolution,TankLoadout>())
+        ui.setContent {TesselTheme{TankSpecializationScreen(state,{false},{tank,id->
+            ledger.buyTankResearch(tank,id).also{state=ledger.copy()}
+        },{},loadouts=kits,onLoadout={frame,kit->kits=kits+(frame to kit)},
+        onMastery={frame,id->ledger.buyMasteryWithGate(frame,id).also{state=ledger.copy()}})}}
+        val price=ledger.masteryPrice(f,TankMastery.id(f,ExpansionEffect.POWER,1))
+        ui.onNodeWithText("Buy rank 1 · $price Gems").performScrollTo().performClick()
+        ui.onNodeWithText("Loadout").performScrollTo().performClick()
+        ui.onNodeWithText("Shot damage · Equipped · 1").performClick()
+        ui.onNodeWithText("Shot damage · Equip · 1").assertIsDisplayed()
+        ui.onNodeWithText("Close").performClick()
+        ui.onNodeWithText("More upgrades").performScrollTo().performClick()
+        ui.onNodeWithText("Shared family").performClick()
+        ui.onNodeWithTag("tank-research").assertIsDisplayed()
+    }
+
     @Test fun touchingAnUpgradeAndSlidingToTheParentFollowOneLineage(){
         val ledger=Ledger().apply{buyEverything()}
         ui.setContent {TesselTheme{TankSpecializationScreen(ledger,{false},{_,_->false},{})}}

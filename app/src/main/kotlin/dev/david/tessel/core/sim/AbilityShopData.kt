@@ -45,11 +45,13 @@ class AbilityShopData(
         }
         fun capture(w:World,seat:Int,scratch:PlayerState):AbilityShopData{
             val pl=w.players;val f=pl.evolution[seat];val ranks=pl.levels[seat].copyOf()
+            val reservesOpen=w.shop.reservesOpen(w,seat)
             val caps=IntArray(Upgrades.count){id->
-                if(!Upgrades.offered(id,f)||(!Upgrades.availableAt(id,w.stage)&&ranks[id]==0))-1
+                if(!Upgrades.offered(id,f)||(!Upgrades.availableAt(id,w.stage)&&!(reservesOpen && id in Upgrades.RESERVE_POWER..Upgrades.RESERVE_DRIVE)&&ranks[id]==0))-1
                 else ranks[id]+pl.usefulCardLevels(seat,id,(Upgrades.runCap(id)-ranks[id]).coerceAtLeast(0))
             }
             val metrics=values(pl,seat)
+            scratch.runLayers[0]=pl.runLayers[seat]
             scratch.evolution[0]=f;scratch.character[0]=pl.character[seat];scratch.perks[0]=pl.perks[seat]
             scratch.startingSkillNodes[0]=pl.startingSkillNodes[seat];scratch.setSkills(0,pl.skillMask(seat));scratch.expansionProfiles[0]=pl.expansionProfiles[seat];scratch.surge[0]=pl.surge[seat];scratch.sinceHit[0]=pl.sinceHit[seat]
             val forecasts=Array(SHOP_SLOTS){slot->

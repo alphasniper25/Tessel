@@ -2,7 +2,7 @@
 package dev.david.tessel.core.balance
 
 object GameBalance {
-    const val CHECKSUM = "1ad6df49eaab1bb6924280a923ff9f67161b4618470ae7f69ca493f421362a41"
+    const val CHECKSUM = "2eb62e13e1a3f67ed7d6102accd1aff1bd4ab788cb8f0a38b40096366ccfe3d5"
     class DifficultyTuning(
         val spawn: Float,
         val speed: Float,
@@ -571,6 +571,8 @@ object GameBalance {
         object PassivePrices {
             const val ownershipGrowth: Double = 1.055
             const val grace: Int = 6
+            const val runBonusPercent: Int = 1
+            const val runDiscountBp: Int = 50
         }
         object Upgrades {
             val DAMAGE = UpgradeTuning(10, 25, 12, 0.15f, 0.0f, 1, "ALL")

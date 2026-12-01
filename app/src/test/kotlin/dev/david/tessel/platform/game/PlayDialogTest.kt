@@ -239,6 +239,35 @@ class PlayDialogTest {
     }
 
     @Test
+    fun savedMachineShopBuysAnExpandedPassiveAndUsesTheFreeReroll(){
+        val cp=Checkpoint(Difficulty.NORMAL,13,50700,1,true,2)
+        cp.present[0]=true;cp.hp[0]=19;cp.maxHp[0]=27;cp.coins[0]=808;cp.stockSaved[0]=true
+        cp.skillNodes[0]=SkillGraph.MASK;cp.startingSkillNodes[0]=SkillGraph.MASK
+        val track=dev.david.tessel.core.content.GeneralTrack.DAMAGE
+        val account=game.ledger!!
+        account.record(dev.david.tessel.core.stats.RunEntry(1,Difficulty.NORMAL,50,1200,100,100,1000,10,1,-1,false,1000,100,0,0,0,5,true))
+        account.grantTestCurrency(20000,100)
+        listOf(45,46,48,51,53).forEach{check(account.buyResearch(it))}
+        check(account.buyLayer(track))
+        assertEquals(0,cp.runLayers[0].gates) // Pre-patch campaign, opened using the paid account gate.
+        cp.evolution[0]=dev.david.tessel.core.content.TankEvolution.MACHINE
+        val u=dev.david.tessel.core.content.Upgrades
+        for(id in 0 until u.count)if(id !in u.RESERVE_POWER..u.RESERVE_DRIVE && u.offered(id,cp.evolution[0]))cp.levels[0][id]=u.runCap(id)
+        saves.write(1,cp)
+        compose.onNodeWithText("Play").performClick();compose.onNodeWithText("Continue").performClick();waitForMode(Mode.SHOP)
+        compose.onNodeWithText("Reroll · FREE (1)").performClick()
+        compose.waitUntil(5000){game.shop.value?.freeRefreshesLeft==0}
+        assertEquals(808,game.shop.value!!.coins)
+        assertEquals(3,game.shop.value!!.offers.count{!it.empty})
+        compose.onNodeWithText("Passives").performClick()
+        compose.onNodeWithText("Expanded ranks").performClick()
+        compose.onNodeWithText("Buy rank 1 · 120 coins").performClick()
+        compose.waitUntil(5000){game.shop.value?.runLayers?.rank(track)==1}
+        assertEquals(688,game.shop.value!!.coins)
+        compose.onNodeWithText("Run rank 1 / 8",substring=true).assertIsDisplayed()
+    }
+
+    @Test
     fun savedRunUpgradeMapKeepsTheCameraAndBuysTheLockedOfferAfterAReroll(){
         val cp=Checkpoint(Difficulty.NORMAL,3,3*3900,1,true,0)
         cp.present[0]=true;cp.hp[0]=10;cp.maxHp[0]=10;cp.coins[0]=500

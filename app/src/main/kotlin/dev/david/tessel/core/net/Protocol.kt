@@ -226,6 +226,8 @@ object Protocol {
             buf.put((if (s.canReroll(w, forPlayer)) 1 else 0).toByte())
             for (k in 0 until TankEvolution.REWARD_SLOTS) buf.put(s.rewardOffer(forPlayer, k).toByte())
             s.abilityData(w,forPlayer).write(buf)
+            // Optional trailing seat data. Build 61 readers stop after the ability forecasts.
+            if (pl.runLayers[forPlayer].gates != 0) pl.runLayers[forPlayer].write(buf)
         }
     }
 
@@ -367,6 +369,7 @@ object Protocol {
         }
 
         s.hasShop = buf.get().toInt() != 0
+        s.runLayers = dev.david.tessel.core.content.RunLayers.EMPTY
         if (s.hasShop) {
             for (slot in 0 until SHOP_SLOTS) {
                 val raw = buf.short.toInt()
@@ -391,6 +394,7 @@ object Protocol {
                 s.perkOffer[k] = if (TankEvolution.validReward(id)) id else -1
             }
             s.ability=dev.david.tessel.core.sim.AbilityShopData.read(buf)
+            if(buf.remaining()==12)s.runLayers=dev.david.tessel.core.content.RunLayers.read(buf)
         }else s.ability=null
     }
 

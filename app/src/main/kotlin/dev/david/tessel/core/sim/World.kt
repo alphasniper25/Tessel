@@ -489,6 +489,7 @@ class World(seed: Long = 1L) {
             cp.skillNodes[p]=pl.skillMask(p)
             cp.startingSkillNodes[p]=pl.startingSkillNodes[p]
             cp.expansionProfiles[p]=pl.expansionProfiles[p]
+            cp.runLayers[p]=pl.runLayers[p]
             cp.techniqueCooldown[p]=pl.techniqueCooldown[p]
             cp.character[p] = pl.character[p]
             cp.evolution[p] = pl.evolution[p]
@@ -526,6 +527,7 @@ class World(seed: Long = 1L) {
             pl.startingSkillNodes[p]=cp.startingSkillNodes[p]
             pl.setSkills(p,cp.skillNodes[p] or SkillGraph.fromLegacy(cp.perks[p]))
             pl.expansionProfiles[p]=cp.expansionProfiles[p]
+            pl.runLayers[p]=cp.runLayers[p]
             pl.techniqueCooldown[p]=cp.techniqueCooldown[p];pl.techniqueActive[p]=0
             pl.character[p] = cp.character[p]
             pl.evolution[p] = cp.evolution[p]

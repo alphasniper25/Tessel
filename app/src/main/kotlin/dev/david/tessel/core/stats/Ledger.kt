@@ -17,6 +17,7 @@ import dev.david.tessel.core.content.Techniques
 import dev.david.tessel.core.content.TankMastery
 import dev.david.tessel.core.content.TankEvolution
 import dev.david.tessel.core.content.Upgrades
+import dev.david.tessel.core.content.TankLoadout
 import dev.david.tessel.core.content.GeneralProgress
 import dev.david.tessel.core.content.GeneralTrack
 import dev.david.tessel.core.content.OrganicResearch
@@ -366,9 +367,23 @@ class Ledger {
             values[index] = maxOf(values[index],m.number)
         }
     }
+    val runGates get() = dev.david.tessel.core.content.RunLayers.pack { track ->
+        if (generalPrestige > 0) B.Organic.generalCycleLayers else gates(track)
+    }
     fun rank(track:GeneralTrack)=repeatRanks[track.ordinal]
     fun gates(track:GeneralTrack)=repeatGates[track.ordinal]
-    val expansionProfile get() = ExpansionProfile.fromOwned(expansions,GeneralTrack.entries.map {
+    val expansionProfile get() = equippedProfile(emptyMap())
+    fun equippedProfile(loadouts: Map<TankEvolution,TankLoadout>):ExpansionProfile {
+        val equipped = if(loadouts.values.none { it.disabled!=0 }) expansions else expansions.filterTo(mutableSetOf()) { id ->
+            val mastery=TankMastery.purchase(id)
+            if(mastery!=null) loadouts[mastery.frame]?.equipped(TankMastery.effects.indexOf(mastery.effect))!=false
+            else {
+                val tech=Techniques.purchase(id)
+                val frame=tech?.let { TankEvolution.entries.getOrNull(it.sector-PassiveExpansion.FRAME_BASE) }
+                frame==null || loadouts[frame]?.equipped(TankLoadout.ABILITY)!=false
+            }
+        }
+        return ExpansionProfile.fromOwned(equipped,GeneralTrack.entries.map {
         effectiveRank(it) + OrganicResearch.prestigeCounts(generalPrestige)
     }) { frame, effect ->
         val bridge = OrganicResearch.bridges.sumOf { if (it.effect == effect && it.applies(frame) && ownsBridge(it)) it.counts else 0 }
@@ -378,6 +393,7 @@ class Ledger {
             ExpansionEffect.MOBILITY -> mobilityFromPlay(frame)
             else -> 0
         }
+    }
     }
     private fun recordedTank(f:TankEvolution)=discoveredTanks and (1L shl f.ordinal)!=0L || ownsTank(f)
     fun knowsTank(f:TankEvolution):Boolean = recordedTank(f) || TankEvolution.entries.any { child ->
@@ -437,6 +453,24 @@ class Ledger {
         if(node != null && TankMastery.purchase(id) == null && (node.path.isEmpty() || node.depth > B.Organic.legacyPurchaseDepth)) return false
         val connected=parent==null||parent==PassiveExpansion.root(0)||parent in expansions
         return connected&&gems>=(tankResearchPrice(id)?:Int.MAX_VALUE)
+    }
+    fun masteryPrice(frame:TankEvolution,id:String):Int? {
+        val rank=TankMastery.purchase(id) ?: return null
+        if(rank.frame!=frame || rank.gate || id in expansions)return null
+        val gate=TankMastery.purchase(rank.parent)
+        val missing=gate?.takeIf{it.gate && it.id !in expansions}
+        return (tankResearchPrice(id) ?: return null) + (missing?.let{tankResearchPrice(it.id)} ?: 0)
+    }
+    fun buyMasteryWithGate(frame:TankEvolution,id:String):Boolean {
+        val cost=masteryPrice(frame,id) ?: return false
+        if(gems<cost)return false
+        if(canBuyTankResearch(frame,id))return buyTankResearch(frame,id)
+        val gate=TankMastery.purchase(TankMastery.purchase(id)!!.parent) ?: return false
+        if(!gate.gate || !canBuyTankResearch(frame,gate.id) || expansions.size+2>PassiveExpansion.MAX_OWNED)return false
+        // Both belong to the same ring and the gate is this rank's direct parent.
+        if(!infiniteGems)gemBalance-=cost
+        expansions=expansions+gate.id+id
+        return true
     }
     fun buyTankResearch(frame:TankEvolution,id:String):Boolean{
         if(!canBuyTankResearch(frame,id))return false

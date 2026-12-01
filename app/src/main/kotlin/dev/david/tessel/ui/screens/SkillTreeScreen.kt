@@ -50,7 +50,7 @@ private fun sectorTint(sector:SkillSector,dark:Boolean):Color {
 @Composable
 fun SkillTreeScreen(clearedStage:Int,mask:Long,coins:Int,canSpend:Boolean,
     onSpend:(Int)->Unit,onBack:()->Unit,backLabel:String="Home",permanent:Boolean=false,embedded:Boolean=false,
-    expansionGems:Int=0,onExpansion:(()->Unit)?=null) {
+    expansionGems:Int=0,onExpansion:(()->Unit)?=null,runLayers:RunLayers=RunLayers.EMPTY) {
     val c=Theme.colors
     fun cost(id:Int)=if(permanent)ResearchProgress.price(mask,id) else SkillGraph.price(mask,id)
     fun affordable(id:Int)=if(permanent)ResearchProgress.canBuy(mask,id,clearedStage,coins) else SkillGraph.canBuy(mask,id,clearedStage,coins)
@@ -60,6 +60,11 @@ fun SkillTreeScreen(clearedStage:Int,mask:Long,coins:Int,canSpend:Boolean,
     var py by rememberSaveable { mutableFloatStateOf(0f) }
     var viewport by remember { mutableStateOf(IntSize.Zero) }
     var pending by remember { mutableStateOf<Long?>(null) }
+    val tracks=remember(runLayers.gates){GeneralTrack.entries.filter{runLayers.layers(it)>0}}
+    val currentTracks by rememberUpdatedState(tracks)
+    fun trackX(t:GeneralTrack)=1090f*cos(t.angle)
+    fun trackY(t:GeneralTrack)=640f*sin(t.angle)
+    fun selectTrack(t:GeneralTrack){selected=SkillGraph.COUNT+t.ordinal}
     val currentMask by rememberUpdatedState(mask)
     val camera=SkillMapCamera(zoom,px,py)
     val states=remember(mask){Array(SkillGraph.COUNT){SkillGraph.visibility(mask,it)}}
@@ -75,7 +80,7 @@ fun SkillTreeScreen(clearedStage:Int,mask:Long,coins:Int,canSpend:Boolean,
     LaunchedEffect(mask,pending){
         if(pending!=null){if(pending==mask)delay(1600L);pending=null}
     }
-    LaunchedEffect(mask){if(selected>=0&&SkillGraph.visibility(mask,selected)==SkillVisibility.HIDDEN)selected=-1}
+    LaunchedEffect(mask){if(selected in 0 until SkillGraph.COUNT&&SkillGraph.visibility(mask,selected)==SkillVisibility.HIDDEN)selected=-1}
     BackHandler{if(selected>=0)selected=-1 else onBack()}
     Column(if(embedded)Modifier.fillMaxSize().background(c.ground) else Modifier.fillMaxSize().background(c.ground).windowInsetsPadding(WindowInsets.displayCutout).padding(horizontal=Space.x2)){
         if(!embedded)Row(Modifier.fillMaxWidth().height(48.dp),verticalAlignment=Alignment.CenterVertically){
@@ -93,7 +98,7 @@ fun SkillTreeScreen(clearedStage:Int,mask:Long,coins:Int,canSpend:Boolean,
                     contentDescription="Skill map. $discovered discovered out of ${SkillGraph.COUNT}. Pinch to zoom. Drag to pan."
                     customActions=SkillGraph.nodes.filter{states[it.id]!=SkillVisibility.HIDDEN}.map{n->
                         CustomAccessibilityAction("Inspect ${n.name}"){inspect(n.id);true}
-                    }
+                    }+tracks.map{t->CustomAccessibilityAction("Inspect expanded "+t.title){selectTrack(t);true}}
                 }
                 .pointerInput(Unit){
                     detectTransformGestures { centroid,pan,change,_ ->
@@ -102,6 +107,12 @@ fun SkillTreeScreen(clearedStage:Int,mask:Long,coins:Int,canSpend:Boolean,
                 }
                 .pointerInput(Unit){
                     detectTapGestures { at ->
+                        val live=SkillMapCamera(zoom,px,py)
+                        val w=size.width.toFloat();val h=size.height.toFloat()
+                        val track=currentTracks.minByOrNull{t->hypot(live.sx(trackX(t),w,h)-at.x,live.sy(trackY(t),w,h)-at.y)}
+                        if(track!=null && hypot(live.sx(trackX(track),w,h)-at.x,live.sy(trackY(track),w,h)-at.y)<=max(13.dp.toPx(),32f*live.scale(w,h))){
+                            selectTrack(track);return@detectTapGestures
+                        }
                         val id=SkillMapCamera(zoom,px,py).hitDiscovered(size.width.toFloat(),size.height.toFloat(),at.x,at.y,12.dp.toPx(),currentMask)
                         if(id!=null)inspect(id) else selected=-1
                     }
@@ -154,6 +165,17 @@ fun SkillTreeScreen(clearedStage:Int,mask:Long,coins:Int,canSpend:Boolean,
                     skillGlyph(n.bonus,at,radius*.57f,if(own)c.ground else tint.copy(alpha=if(buy)1f else .82f))
                     if(own)drawCircle(tint,radius*.15f,at+Offset(radius*.78f,-radius*.78f))
                 }
+                for(t in tracks){
+                    val at=point(trackX(t),trackY(t))
+                    val root=point(t.coreId)
+                    val tint=sectorTint(t.sector,c.dark)
+                    val r=(30f*scale).coerceIn(6.dp.toPx(),36.dp.toPx())
+                    drawLine(tint.copy(alpha=.65f),root,at,1.3.dp.toPx())
+                    drawCircle(c.ground,r,at)
+                    drawCircle(tint.copy(alpha=.22f),r,at)
+                    drawCircle(tint,r,at,style=Stroke(if(selected==SkillGraph.COUNT+t.ordinal)2.5.dp.toPx() else 1.5.dp.toPx()))
+                    skillGlyph(t.glyph,at,r*.58f,tint)
+                }
                 // Root sector names remain public, but deeper identities are not disclosed.
                 for(sector in SkillSector.entries){
                     val outer=SkillGraph.nodes[sector.ordinal*9+8]
@@ -172,11 +194,41 @@ fun SkillTreeScreen(clearedStage:Int,mask:Long,coins:Int,canSpend:Boolean,
                 MapButton("−",{resize(.75f)})
                 MapButton("+",{resize(1.33f)})
                 MapButton("Fit",{update(SkillMapCamera())})
+                if(tracks.isNotEmpty())MapButton("Expanded ranks",{
+                    val index=tracks.indexOfFirst{selected==SkillGraph.COUNT+it.ordinal}
+                    selectTrack(tracks[(index+1)%tracks.size])
+                })
                 Text("${(zoom*100).roundToInt()}%",Type.caption,c.ink2,Modifier.padding(horizontal=4.dp))
             }
             Column(Modifier.align(Alignment.BottomStart).padding(7.dp)){
                 Text("$discovered / ${SkillGraph.COUNT} discovered",Type.footnote,c.ink2)
                 Text(if(clearedStage<SkillGraph.FIRST_STAGE)"Purchases start after stage 3" else "Drag · Pinch · Tap a revealed node",Type.caption,c.ink3)
+            }
+            val track=tracks.firstOrNull{selected==SkillGraph.COUNT+it.ordinal}
+            if(track!=null){
+                val rank=runLayers.rank(track)
+                val cap=runLayers.limit(track)
+                val price=runLayers.price(track)
+                val canBuy=canSpend && clearedStage>=SkillGraph.FIRST_STAGE && rank<cap && coins>=price
+                val combat=dev.david.tessel.core.balance.GameBalance.Shop.PassivePrices.runBonusPercent
+                val discount=dev.david.tessel.core.balance.GameBalance.Shop.PassivePrices.runDiscountBp / 100f
+                val detail=when(track){
+                    GeneralTrack.DAMAGE->"+$combat% weapon power"
+                    GeneralTrack.RATE->"+$combat% firing, drone replacement or shield recovery rate"
+                    GeneralTrack.REPAIR->"+$combat% regeneration rate"
+                    GeneralTrack.MOVEMENT->"+$combat% movement speed"
+                    GeneralTrack.FORTUNE->"+$combat% coin pickup value"
+                    GeneralTrack.REFRESH->"$discount% off paid rerolls"
+                    GeneralTrack.TRADE->"$discount% off newly priced upgrades"
+                }
+                val panel=if(wide)Modifier.align(Alignment.CenterEnd).width(260.dp) else Modifier.align(Alignment.BottomCenter).fillMaxWidth(.88f)
+                Column(panel.padding(6.dp).depotPanel().padding(10.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
+                    Row(verticalAlignment=Alignment.CenterVertically){FitText(track.title,18f,c.ink,Modifier.weight(1f),true);MapButton("×",{selected=-1})}
+                    Text("Run rank $rank / $cap · ${runLayers.layers(track)} Gem layers",Type.footnote,c.accent)
+                    Text("$detail per rank this run",Type.footnote,c.ink)
+                    val action=when{rank>=cap->"Layer complete";clearedStage<SkillGraph.FIRST_STAGE->"Opens after stage 3";else->"Buy rank ${rank+1} · $price coins"}
+                    PrimaryButton(action,{onSpend(RunLayers.action(track,rank))},Modifier.fillMaxWidth(),enabled=canBuy)
+                }
             }
             val n=SkillGraph.nodes.getOrNull(selected)?.takeIf{states[it.id]!=SkillVisibility.HIDDEN}
             if(n!=null){

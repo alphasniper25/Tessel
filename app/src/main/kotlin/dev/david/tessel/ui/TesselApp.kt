@@ -97,6 +97,7 @@ fun TesselApp(
     val technique by game.technique.collectAsState()
     val adState by ads.state.collectAsState()
     val decision by game.decision.collectAsState()
+    val xpNotice by game.xpNotice.collectAsState()
     val eligibility by game.eligibility.collectAsState()
     androidx.compose.runtime.DisposableEffect(ads){onDispose{ads.close()}}
     androidx.compose.runtime.LaunchedEffect(ads,settings.rewardedContinues){ads.enable(settings.rewardedContinues)}
@@ -267,7 +268,11 @@ fun TesselApp(
             (shop?:lastShop)?.let{
                 dev.david.tessel.ui.screens.UpgradeWorkspace(it,settings.vibration,game::buy,game::heal,game::reroll,game::nextStage,
                     game::pickPerk,game::setCardLocked,game::buySkill,if(sandbox)game::leaveRun else game::saveForLater,
-                    onDev=if(it.devPreview&&settings.devUnlocked)({devOpen=true;game.menuSound()})else null,session=upgradeSession)
+                    onDev=if(it.devPreview&&settings.devUnlocked)({devOpen=true;game.menuSound()})else null,session=upgradeSession,xpNotice=when{
+                        sandbox || eligibility.startsWith("Unranked")->"Test run · no XP"
+                        xpNotice.isNotEmpty()->xpNotice
+                        else->"${it.frame.label} · ${ledger.campaign.experience(it.frame)} XP"
+                    })
             }
         }
 
@@ -531,6 +536,8 @@ fun TesselApp(
                 var tanksOpen by rememberSaveable{mutableStateOf(false)}
                 if(tanksOpen)dev.david.tessel.ui.screens.TankSpecializationScreen(ledger,
                     onUnlock={frame->ledgerStore.unlockTank(frame)},onBuy={frame,id->ledgerStore.buyTankResearch(frame,id)},
+                    loadouts=settings.tankLoadouts,onLoadout={f,l->store.update { old->old.copy(tankLoadouts=old.tankLoadouts+(f to l)) }},
+                    onMastery=ledgerStore::buyMasteryWithGate,
                     onCore=ledgerStore::buyTankCore,onBridge=ledgerStore::buyBridge,
                     onPrestige=if(!lobbyOpen&&lobbyState==LobbyState.Idle)ledgerStore::prestige else null,
                     backLabel="Passives",onBack={tanksOpen=false;game.menuSound()})
@@ -542,6 +549,7 @@ fun TesselApp(
                 mask=if(account)ledger.researchSkills else currentShop?.skillNodes ?: run?.skillNodes ?: 0L,
                 coins=if(account)ledger.gold else currentShop?.coins ?: run?.coinsInHand ?: 0,
                 canSpend=account || (currentShop!=null && !currentShop.selfReady && currentShop.perkOffers.isEmpty()),
+                runLayers=currentShop?.runLayers ?: dev.david.tessel.core.content.RunLayers.EMPTY,
                 onSpend={id->if(account)ledgerStore.buyResearch(id) else game.buySkill(id)},
                 permanent=account,
                 onBack={treeOpen=false;game.menuSound()},

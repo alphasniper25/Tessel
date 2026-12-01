@@ -175,6 +175,7 @@ class Snapshot {
     var healsLeft = 0
     var canHeal = false
     var rerollPrice = 0
+    var runLayers = dev.david.tessel.core.content.RunLayers.EMPTY
     var freeRefreshesLeft=0
     var canReroll = false
 }

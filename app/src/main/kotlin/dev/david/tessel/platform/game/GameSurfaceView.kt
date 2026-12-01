@@ -12,6 +12,8 @@ import android.annotation.SuppressLint
 import dev.david.tessel.BuildConfig
 import dev.david.tessel.core.content.ResearchProgress
 import dev.david.tessel.core.content.PassiveExpansion
+import dev.david.tessel.core.content.TankLoadout
+import dev.david.tessel.core.content.RunLayers
 import dev.david.tessel.core.content.ExpansionProfile
 import dev.david.tessel.core.content.Techniques
 import dev.david.tessel.core.content.TechniqueKind
@@ -199,10 +201,15 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     @Volatile var ledger: LedgerStore? = null
 
     @Volatile var preferredCharacter: CharacterDef = CharacterDef.BALANCED
+    @Volatile private var loadouts:Map<TankEvolution,TankLoadout> = emptyMap()
     @Volatile var preferredLook = TankLook()
 
+    private fun localRunGates() = ledger?.state?.value?.runGates ?: 0
+    private fun includeLocalGates() {
+        world.players.runLayers[0] = world.players.runLayers[0].withAccount(localRunGates())
+    }
     fun researchMask():Long=ledger?.state?.value?.researchSkills?:0L
-    fun expansionProfile():ExpansionProfile=ledger?.state?.value?.expansionProfile?:ExpansionProfile.EMPTY
+    fun expansionProfile():ExpansionProfile=ledger?.state?.value?.equippedProfile(loadouts)?:ExpansionProfile.EMPTY
     fun legacyOfferMask(): Int = UpgradeOffers.LEGACY_MASK
 
     /** Solo runs kept for later. Set before the first run. */
@@ -398,6 +405,17 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     private var combatSeats=0
     private var capableSeats=0
     private val participation=CampaignProgress()
+    private val xpNoticeFlow = MutableStateFlow("")
+    val xpNotice:StateFlow<String> = xpNoticeFlow
+    private fun grantReceipt(r:dev.david.tessel.core.stats.StageReceipt) {
+        localReceipt=r
+        val before=ledger?.state?.value?.campaign?.experience(r.frame) ?: return
+        if(ledger?.grantStage(r,System.currentTimeMillis()/86400000L)!=true || !r.cleared)return
+        val after=ledger?.state?.value?.campaign?.experience(r.frame) ?: return
+        val level=CampaignBook.level(after)
+        xpNoticeFlow.value=if(after>before)"${r.frame.label} +${after-before} XP · Lv $level"
+            else if(level==10)"${r.frame.label} · Lv 10 · Ready for prestige" else "${r.frame.label} · +0 XP"
+    }
     private var localReceipt:dev.david.tessel.core.stats.StageReceipt?=null
     private var lastGuestLog:EncounterReport?=null
     private fun beginTracked(id:UUID?=UUID.randomUUID(),restore:Boolean=false){
@@ -425,7 +443,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         for(p in 0 until world.playerCount){
             if(unreachable and (1 shl p)!=0)continue
             val r=participation.receipt(world,id,p,cleared)?:continue
-            if(p==0){localReceipt=r;ledger?.grantStage(r,System.currentTimeMillis()/86400000L)}
+            if(p==0){grantReceipt(r)}
             else if(capableSeats and (1 shl p)!=0 && (cleared&&r.xp>0 || combatSeats and (1 shl p)!=0))campaignHost?.send(p,CampaignMessage(
                 if(!cleared)CampaignMessage.PARTIAL else if(r.xp==0)CampaignMessage.SHORT_CLEAR else CampaignMessage.RECEIPT,id,seat=p,value=r.xp,stage=r.stage,frame=r.frame.ordinal,kills=r.kills,bosses=r.bosses).bytes(),false)
         }
@@ -454,8 +472,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
                 }
                 CampaignMessage.RECEIPT,CampaignMessage.SHORT_CLEAR,CampaignMessage.PARTIAL->if(msg.id==campaignId){
                     val receipt=msg.receipt()
-                    if(localReceipt==null||receipt.stage>=localReceipt!!.stage)localReceipt=receipt
-                    ledger?.grantStage(receipt,System.currentTimeMillis()/86400000L)
+                    if(localReceipt==null||receipt.stage>=localReceipt!!.stage)grantReceipt(receipt)
                 }
                 else->if(msg.id==campaignId)guestDefeatMessage(msg)
             }
@@ -542,7 +559,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         world.players.chooseCharacter(0, character, difficulty.bonusHp)
         world.players.appearance[0] = preferredLook
         world.players.missionMask[0] = legacyOfferMask()
-        if(!cheat){world.players.seedResearch(0,researchMask());world.players.expansionProfiles[0]=expansionProfile()}
+        if(!cheat){includeLocalGates();world.players.seedResearch(0,researchMask());world.players.expansionProfiles[0]=expansionProfile()}
         beginTracked()
         if (cheat) {
             world.players.techniquePreview[0]=true
@@ -663,6 +680,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         }
         dropCoop()
         world.restore(saved.checkpoint, SystemClock.elapsedRealtimeNanos()) { it == HOST_PLAYER }
+        includeLocalGates()
         world.players.appearance[0] = preferredLook
         soloSlot = slot
         applyDev()
@@ -697,6 +715,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
                 world.players.expansionProfiles[p]=choice.expansion
             }
         }
+        if(duel==null) includeLocalGates()
         for (p in 0 until players) world.players.appearance[p] = choices.getOrNull(p)?.appearance ?: TankLook()
         for (p in 1 until players) world.remote[p] = true
         host = HostSession(world, link::send).also {
@@ -716,6 +735,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         dropCoop()
         becomeRole(Role.HOST)
         world.restore(saved, SystemClock.elapsedRealtimeNanos()) { it == HOST_PLAYER || seated.getOrElse(it) { false } }
+        includeLocalGates()
         for (p in 1 until world.playerCount) world.remote[p] = true
         host = HostSession(world, link::send).also {
             for (p in 1 until world.playerCount) if (world.players.present[p]) it.connect(p)
@@ -753,6 +773,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         me = you
         client = ClientSession(you, players, link::send).also { it.reset() }
         campaignClient=link
+        if(localRunGates()!=0)link.send(Wire.runGates(localRunGates()),false)
         link.send(CampaignMessage(CampaignMessage.CAPABILITY,CampaignMessage.ZERO,seat=you).bytes(),false)
         link.send(CampaignMessage(CampaignMessage.COMBAT_CAP,CampaignMessage.ZERO,seat=you).bytes(),false)
         freshRun()
@@ -846,7 +867,9 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
 
     fun buySkill(id:Int) = onGameThread {
         if(current!=Mode.SHOP || shopFlow.value?.selfReady==true || (host?.ready ?: 0) and (1 shl HOST_PLAYER)!=0) return@onGameThread
-        if(playingAs==Role.CLIENT) { pendingShopSound(Sound.SKILL);client?.action(Wire.BUY_SKILL,id) }
+        if(playingAs==Role.CLIENT) { pendingShopSound(Sound.SKILL)
+            if(id>=SkillGraph.COUNT)client?.action(Wire.BUY_RUN_TRACK+RunLayers.track(id).ordinal,RunLayers.expectedRank(id))
+            else client?.action(Wire.BUY_SKILL,id) }
         else if(world.shop.buySkill(world,HOST_PLAYER,id)) { shopSound(Sound.SKILL);publishShop();keep() }
     }
 
@@ -948,6 +971,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     fun applySettings(s: Settings) {
         preferredCharacter = s.tankClass
         preferredLook = s.tankLook
+        loadouts = s.tankLoadouts
         controller.leftHanded = s.leftHanded
         controller.setFollow(s.followStick)
         controller.stickRadiusDp = s.stickSize.radiusDp
@@ -1065,7 +1089,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         autopilot?.drive(if (playingAs == Role.CLIENT && c != null) c.view else world, me, inputs[0])
         val localView=if(playingAs==Role.CLIENT&&c!=null)c.view else world
         val frame=if(playingAs==Role.CLIENT)c?.latest?.evolution?.get(me)?:localView.players.evolution[me] else localView.players.evolution[me]
-        if(battleFrameFlow.value!=frame){battleFrameFlow.value=frame;specialModeFlow.value=0}
+        if(battleFrameFlow.value!=frame){battleFrameFlow.value=frame;specialModeFlow.value=loadouts[frame]?.droneMode ?: 0}
         val top=if(playingAs==Role.CLIENT)c?.latest else null
         val pl=localView.players
         val rank=top?.techniqueRank?.get(me)?:pl.techniqueRank(me)
@@ -1504,6 +1528,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     }
 
     private fun handleShop(){
+        xpNoticeFlow.value=""
         awardClear()
         host?.clearReady()
         keep()
@@ -1527,6 +1552,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         if (Wire.typeOf(bytes) == Wire.START) {
             // The host began a fresh run (Play Again). Same session, new game.
             c.reset()
+            if(localRunGates()!=0)campaignClient?.send(Wire.runGates(localRunGates()),false)
             freshRun()
             return
         }
@@ -1620,6 +1646,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         val masks = h.rematchMasks.copyOf()
         val research=world.players.startingSkillNodes.copyOf()
         val expansions=world.players.expansionProfiles.copyOf()
+        val gates=world.players.runLayers.map { it.gates }
         // Players who left stay out of the new run too.
         val gone = BooleanArray(world.playerCount) { !world.players.present[it] }
         val setup = duelSetup
@@ -1632,6 +1659,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
                 world.players.missionMask[p] = masks[p]
                 world.players.seedResearch(p,if(p==0)researchMask() else research[p])
                 world.players.expansionProfiles[p]=if(p==0)expansionProfile() else expansions[p]
+                world.players.runLayers[p]=RunLayers(if(p==0)localRunGates() else gates[p])
             }
         }
         for (p in 1 until world.playerCount) world.remote[p] = true
@@ -1644,9 +1672,10 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
 
     private fun freshRun() {
         flushLog()
+        xpNoticeFlow.value=""
         recorded = false
         if(excludedCampaign)hud.notice("Unranked test run · no XP or rewards",SystemClock.uptimeMillis())
-        specialModeFlow.value=0;techniqueFlow.value=TechniqueView();battleFrameFlow.value=world.players.evolution[0]
+        battleFrameFlow.value=world.players.evolution[0];specialModeFlow.value=loadouts[battleFrameFlow.value]?.droneMode ?: 0;techniqueFlow.value=TechniqueView()
         rematchFlow.value = RematchView()
         shards.clear()
         shopFlow.value = null
@@ -1742,6 +1771,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             perkOffers = perkOffers,
             perkMask = pl.perks[me],
             skillNodes = pl.skillMask(me),
+            runLayers = pl.runLayers[me],
             freeRefreshesLeft = s.freeRefreshesLeft(world,me),
             devPreview=canEditDev(),debugLevels=if(canEditDev())pl.levels[me].toList() else emptyList(),frame=pl.evolution[me],
             ability=s.abilityData(world,me),character=pl.character[me],look=pl.appearance[me],
@@ -1762,6 +1792,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         key = key * 31 + (s.ability?.metrics?.contentHashCode()?:0)
         key = key * 31 + s.perks[me]
         key = key * 31 + s.skillNodes[me].hashCode()
+        key = key * 31 + s.runLayers.hashCode()
         key = key * 31 + s.freeRefreshesLeft
         key = key * 31 + s.healPrice
         for (slot in 0 until SHOP_SLOTS) {
@@ -1783,7 +1814,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
                 Sound.HEAL -> s.healsLeft<prior.healsLeft
                 Sound.REROLL -> s.freeRefreshesLeft!=prior.freeRefreshesLeft || s.rerollPrice!=prior.rerollPrice || prior.offers.any{ s.shopItem[it.slot]>=0 && (Upgrades.cardName(s.shopItem[it.slot],s.evolution[me])!=it.name || s.shopRarity[it.slot]!=it.rarity) }
                 Sound.LOCK,Sound.UNLOCK -> prior.offers.any{it.locked!=s.shopLocked[it.slot]}
-                Sound.SKILL,Sound.EVOLVE -> s.skillNodes[me]!=prior.skillNodes || s.perks[me]!=prior.perkMask || prior.perkOffers.any{it.id !in s.perkOffer}
+                Sound.SKILL,Sound.EVOLVE -> s.runLayers!=prior.runLayers || s.skillNodes[me]!=prior.skillNodes || s.perks[me]!=prior.perkMask || prior.perkOffers.any{it.id !in s.perkOffer}
                 else -> false
             }
             if(changed && SystemClock.uptimeMillis()-shopSoundAt<2000L) shopSound(sound)
@@ -1832,6 +1863,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             perkOffers = perkOffers,
             perkMask = s.perks[me],
             skillNodes = s.skillNodes[me],
+            runLayers = s.runLayers,
             freeRefreshesLeft = s.freeRefreshesLeft,
             frame=s.evolution[me],ability=s.ability,character=s.character[me],look=s.appearance[me],
         )

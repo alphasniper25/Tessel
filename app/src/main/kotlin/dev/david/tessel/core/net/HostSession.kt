@@ -88,6 +88,19 @@ class HostSession(private val world: World, private val send: (player: Int, byte
     fun receive(player: Int, bytes: ByteArray, nowNanos: Long) {
         if (player !in 1 until world.playerCount) return
         val type = Wire.typeOf(bytes)
+        if (type == Wire.RUN_GATES) {
+            if (bytes.size != 8 || world.duel.on || linked and (1 shl player) == 0 || !world.players.present[player]) return
+            val gates = dev.david.tessel.core.content.RunLayers(Wire.open(bytes).int)
+            if (!gates.valid()) return
+            val old = world.players.runLayers[player]
+            val next = old.withAccount(gates.gates)
+            if (old != next) {
+                world.players.runLayers[player] = next
+                shopRevision++
+                if(world.phase == Phase.SHOP) onShopChanged?.invoke()
+            }
+            return
+        }
         if (type != Wire.INPUT && type != Wire.ACTION) return
         val buf = Wire.open(bytes)
         when (type) {
@@ -115,7 +128,11 @@ class HostSession(private val world: World, private val send: (player: Int, byte
                     Wire.LOCK_CARD -> world.shop.setLocked(world, player, arg, true)
                     Wire.UNLOCK_CARD -> world.shop.setLocked(world, player, arg, false)
                     Wire.BUY -> world.shop.buy(world, player, arg)
-                    Wire.BUY_SKILL -> world.shop.buySkill(world,player,arg)
+                    Wire.BUY_SKILL -> arg in 0 until dev.david.tessel.core.content.SkillGraph.COUNT && world.shop.buySkill(world,player,arg)
+                    in runTrackActions -> {
+                        val track=dev.david.tessel.core.content.GeneralTrack.entries[kind-Wire.BUY_RUN_TRACK]
+                        arg>=0 && world.shop.buySkill(world,player,dev.david.tessel.core.content.RunLayers.action(track,arg))
+                    }
                     Wire.ACTIVATE_TECHNIQUE -> {if(linked and (1 shl player)!=0&&allowTechnique()&&arg==world.players.evolution[player].ordinal)world.activateTechnique(player);false}
                     Wire.HEAL -> world.shop.heal(world, player)
                     Wire.REROLL -> world.shop.reroll(world, player)
@@ -273,7 +290,10 @@ class HostSession(private val world: World, private val send: (player: Int, byte
 
     fun close() = packetEncoder.close()
 
+    private val runTrackActions = Wire.BUY_RUN_TRACK until Wire.BUY_RUN_TRACK + dev.david.tessel.core.content.GeneralTrack.entries.size
+
     private fun isShopAction(kind: Int) = when (kind) {
+        in runTrackActions -> true
         Wire.BUY, Wire.HEAL, Wire.REROLL, Wire.PERK, Wire.LOCK_CARD, Wire.UNLOCK_CARD, Wire.BUY_SKILL -> true
         else -> false
     }

@@ -31,7 +31,7 @@ internal fun TankResearchPanel(frame:TankEvolution,ledger:Ledger,onBuy:(String)-
         buildList{
             val p=focus?:root
             add(p)
-            if(p in owned)addAll(PassiveExpansion.children(p).map{it.id})
+            if(p in owned)addAll(PassiveExpansion.children(p).filter{it.depth<=dev.david.tessel.core.balance.GameBalance.Organic.legacyPurchaseDepth}.map{it.id})
             if(sector==exact&&focus==null)addAll(Techniques.visibleRanks(frame,owned).map{Techniques.rankId(frame,it)})
             if(sector==Techniques.droneSector&&focus==null)addAll(listOf(Techniques.modeId(1),Techniques.modeId(2)))
         }.distinct()
@@ -64,7 +64,7 @@ internal fun TankResearchPanel(frame:TankEvolution,ledger:Ledger,onBuy:(String)-
                         Text(n?.name?:tech?.title?:"Upgrade",Type.subhead,c.ink)
                         Text(if(bought)"Owned" else "${ledger.tankResearchPrice(id)} gems",Type.caption,if(available)c.accent else c.ink2)
                     }
-                    if(n!=null&&bought&&PassiveExpansion.children(id).isNotEmpty())
+                    if(n!=null && bought && n.depth in 1 until dev.david.tessel.core.balance.GameBalance.Organic.legacyPurchaseDepth)
                         SecondaryButton("Branch",{focus=id;selected=id})
                 }
             }

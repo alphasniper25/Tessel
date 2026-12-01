@@ -40,6 +40,12 @@ object Wire {
     const val LOBBY_SYNC = 14
     const val SNAPSHOT_PACKED = 15
 
+    // Optional account gate announcement. Older partners ignore this message type.
+    const val RUN_GATES = 18
+    fun runGates(gates: Int): ByteArray = buffer(8).let { b ->
+        begin(b,RUN_GATES); b.putInt(gates); finish(b)
+    }
+    const val BUY_RUN_TRACK = 20 // one action per GeneralTrack, argument is the expected rank
     // Actions a client asks the host for.
     const val BUY = 1
     const val HEAL = 2

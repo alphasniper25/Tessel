@@ -2378,11 +2378,25 @@
               "minimum": 0,
               "maximum": 60,
               "description": "Number of owned passives before surcharge."
+            },
+            "runBonusPercent": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2,
+              "description": "Percent added per temporary combat or income rank."
+            },
+            "runDiscountBp": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "description": "Basis points off a paid reroll or new offer per temporary rank."
             }
           },
           "required": [
             "ownershipGrowth",
-            "grace"
+            "grace",
+            "runBonusPercent",
+            "runDiscountBp"
           ],
           "additionalProperties": false
         },

@@ -13,6 +13,8 @@ import dev.david.tessel.core.content.UpgradeStat
 import dev.david.tessel.core.content.SkillGraph
 import dev.david.tessel.core.content.SkillBonus
 import dev.david.tessel.core.content.ExpansionProfile
+import dev.david.tessel.core.content.RunLayers
+import dev.david.tessel.core.content.GeneralTrack
 import dev.david.tessel.core.content.ExpansionEffect
 import dev.david.tessel.core.content.SignatureEffect
 import dev.david.tessel.core.content.Techniques
@@ -92,6 +94,7 @@ class PlayerState {
     val perks = IntArray(MAX_PLAYERS)
     val startingSkillNodes=LongArray(MAX_PLAYERS)
     val expansionProfiles=Array(MAX_PLAYERS){ExpansionProfile.EMPTY}
+    val runLayers = Array(MAX_PLAYERS) { RunLayers.EMPTY }
     val techniqueActive=IntArray(MAX_PLAYERS)
     val techniqueCooldown=IntArray(MAX_PLAYERS)
     val techniquePreview=BooleanArray(MAX_PLAYERS)
@@ -104,7 +107,18 @@ class PlayerState {
     }
     fun droneModes(p:Int)=if(techniquePreview[p])Techniques.ALL_MODES else expansionProfiles[p].droneModes()
     fun droneMode(p:Int,requested:Int)=Techniques.allowedMode(droneModes(p),requested)
-    fun expansionFactor(p:Int,effect:ExpansionEffect)=expansionProfiles[p].factor(evolution[p],effect)
+    fun expansionFactor(p:Int,effect:ExpansionEffect):Float {
+        val base = expansionProfiles[p].factor(evolution[p],effect)
+        if (runLayers[p].ranks == 0L) return base
+        val track = when(effect) {
+            ExpansionEffect.POWER -> GeneralTrack.DAMAGE
+            ExpansionEffect.TEMPO -> GeneralTrack.RATE
+            ExpansionEffect.MOBILITY -> GeneralTrack.MOVEMENT
+            ExpansionEffect.REPAIR -> GeneralTrack.REPAIR
+            ExpansionEffect.SIGNATURE -> return base
+        }
+        return base * runLayers[p].factor(track)
+    }
     fun signatureFactor(p:Int,effect:SignatureEffect)=expansionProfiles[p].signatureFactor(evolution[p],effect)
     private val graphMasks=LongArray(MAX_PLAYERS)
     private val graphBonuses=Array(MAX_PLAYERS){IntArray(SkillBonus.entries.size)}
@@ -217,7 +231,7 @@ class PlayerState {
         }
         return useful
     }
-    fun wealth(p: Int) = Upgrades.delta(levels[p], UpgradeStat.WEALTH)+(if(has(p,Perks.SIPHON))B.Tanks.Perks.siphonShare else 0f)
+    fun wealth(p: Int) = (runLayers[p].factor(GeneralTrack.FORTUNE)-1f) + Upgrades.delta(levels[p], UpgradeStat.WEALTH)+(if(has(p,Perks.SIPHON))B.Tanks.Perks.siphonShare else 0f)
     fun magnet(p: Int) = scaled(p, UpgradeStat.MAGNET, Balance.MAGNET_RADIUS) * skillFactor(p,SkillBonus.PICKUP) * if (has(p, Perks.MAGNET_CORE)) B.Tanks.Perks.magnetFactor else 1f
     fun droneRadius(p:Int)=scaled(p,UpgradeStat.CALIBER,DroneWing.RADIUS)*signatureFactor(p,SignatureEffect.DRONE_RADIUS)
     fun droneTargets(p:Int)=if(evolution[p].drones)(1+Upgrades.delta(levels[p],UpgradeStat.PIERCE).toInt()+if(has(p,Perks.HEAVY_ROUNDS))1 else 0).coerceIn(1,5) else 0
@@ -266,7 +280,7 @@ class PlayerState {
             levels[i].fill(0)
             missionMask[i] = 0
             perks[i] = 0
-            startingSkillNodes[i]=0L;expansionProfiles[i]=ExpansionProfile.EMPTY;techniqueActive[i]=0;techniqueCooldown[i]=0;techniquePreview[i]=false;setSkills(i,0L)
+            runLayers[i]=RunLayers.EMPTY;startingSkillNodes[i]=0L;expansionProfiles[i]=ExpansionProfile.EMPTY;techniqueActive[i]=0;techniqueCooldown[i]=0;techniquePreview[i]=false;setSkills(i,0L)
             windUsed[i] = false
             sinceHit[i] = OVERCLOCK_TICKS
             surge[i] = 0

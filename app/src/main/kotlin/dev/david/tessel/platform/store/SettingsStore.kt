@@ -5,6 +5,8 @@ import android.content.pm.ApplicationInfo
 import dev.david.tessel.core.content.Difficulty
 import dev.david.tessel.core.content.CharacterDef
 import dev.david.tessel.core.content.GarageCatalog
+import dev.david.tessel.core.content.TankLoadout
+import dev.david.tessel.core.content.TankEvolution
 import dev.david.tessel.core.content.TankLook
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -95,6 +97,7 @@ data class Settings(
     val tankClass: CharacterDef = CharacterDef.BALANCED,
     val cosmeticOwned: Int = GarageCatalog.defaultMask,
     val tankLook: TankLook = TankLook(),
+    val tankLoadouts: Map<TankEvolution,TankLoadout> = emptyMap(),
     val cameraZoom: Float = 1.60f,
     val soundVolume: Int = 75,
     val menuSounds: Boolean = true,
@@ -168,6 +171,7 @@ class SettingsStore(context: Context) {
             .putString("tank_class", next.tankClass.name)
             .putInt("cosmetic_owned", next.cosmeticOwned)
             .putString("tank_look", next.tankLook.encode())
+            .putStringSet("tank_loadouts", TankLoadout.encode(next.tankLoadouts))
             .putFloat("camera_zoom", next.cameraZoom)
             .apply()
     }
@@ -199,6 +203,7 @@ class SettingsStore(context: Context) {
         devUnlocked = dev.david.tessel.BuildConfig.DEBUG && prefs.getBoolean(KEY_DEV_UNLOCKED, false),
         tankClass = enumOr(prefs.getString("tank_class", null), CharacterDef.BALANCED),
         cosmeticOwned = prefs.getInt("cosmetic_owned", GarageCatalog.defaultMask),
+        tankLoadouts = TankLoadout.decode(prefs.getStringSet("tank_loadouts",emptySet()).orEmpty()),
         tankLook = TankLook.decode(prefs.getString("tank_look", null), prefs.getInt("cosmetic_owned", GarageCatalog.defaultMask)),
         cameraZoom = when(prefs.getFloat("camera_zoom", 1.60f)){1f->1f;1.25f,1.85f->1.85f;else->1.60f},
         dev = Dev(

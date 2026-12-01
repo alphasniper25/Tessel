@@ -1386,7 +1386,9 @@
   "shop": {
     "passivePrices": {
       "ownershipGrowth": 1.055,
-      "grace": 6
+      "grace": 6,
+      "runBonusPercent": 1,
+      "runDiscountBp": 50
     },
     "upgrades": {
       "DAMAGE": {
