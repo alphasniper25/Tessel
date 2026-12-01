@@ -57,7 +57,7 @@ class OrganicTransactionsTest {
         for(f in listOf(b.a,b.b)) l.reachTen(f)
         val w=l.gold to l.gems;val permanent=l.researchSkills
         check(l.prestige(b.a,0));assertFalse(l.prestige(b.a,0));assertTrue(l.prestigeEligible(b.b))
-        assertEquals(0,l.masteryRank(b.a,ExpansionEffect.POWER));assertEquals(B.Organic.abilityMilestone,Techniques.rank(b.a,l.expansions))
+        assertEquals(B.Organic.tankRequiredRanks,l.masteryRank(b.a,ExpansionEffect.POWER));assertEquals(B.Organic.abilityMilestone,Techniques.rank(b.a,l.expansions))
         check(l.prestige(null,0));assertFalse(l.prestige(null,0));assertEquals(w,l.gold to l.gems)
         assertEquals(permanent,l.researchSkills);assertTrue(l.ownsBridge(b));assertTrue(GeneralTrack.entries.all{l.rank(it)==0&&l.gates(it)==0})
         val restored=Ledger.read(l.write())!!;assertArrayEquals(l.write(),restored.write())
@@ -97,11 +97,42 @@ class OrganicTransactionsTest {
         val loaded=Ledger.read(old.write())!!
         for(e in TankMastery.effects){
             assertEquals(6,loaded.veteranRank(f,e));assertEquals(1,loaded.veteranGate(f,e))
-            assertEquals(0,loaded.masteryRank(f,e))
+            assertEquals(6,loaded.masteryRank(f,e))
             assertTrue(loaded.expansionProfile.count(PassiveExpansion.frameId(f),e)>=6)
         }
         assertEquals(3,loaded.expansionProfile.techniqueRank(f))
         assertFalse(loaded.prestige(f,1))
+    }
+    @Test fun tankRingsRequireLevelTenPrestigeAndKeepPaidStatsAndSpeed(){
+        val l=funds();val f=TankEvolution.BASIC;val effect=ExpansionEffect.POWER
+        check(l.buyTankCore());check(l.unlockTank(f))
+        val sector=PassiveExpansion.frameId(f)
+        val startSpeed=l.expansionProfile.factor(f,ExpansionEffect.MOBILITY)
+        for(ring in 1..TankMastery.RINGS){
+            assertEquals(ring,l.tankRings(f))
+            for(n in TankMastery.firstRank(ring)..TankMastery.lastRank(ring)){
+                if((n-1)%TankMastery.PER_LAYER==0)
+                    assertTrue(l.buyTankResearch(f,TankMastery.id(f,effect,(n-1)/TankMastery.PER_LAYER+1,true)))
+                assertTrue(l.buyTankResearch(f,TankMastery.id(f,effect,n)))
+            }
+            if(ring==TankMastery.RINGS)break
+            val gate=TankMastery.id(f,effect,TankMastery.lastRank(ring)/TankMastery.PER_LAYER+1,true)
+            val gems=l.gems
+            assertFalse(l.buyTankResearch(f,gate));assertFalse(l.prestige(f,ring-1))
+            l.reachTen(f)
+            assertFalse(l.buyTankResearch(f,gate))
+            val speed=l.expansionProfile.factor(f,ExpansionEffect.MOBILITY)
+            assertTrue(speed>startSpeed)
+            check(l.prestige(f,ring-1))
+            assertEquals(speed,l.expansionProfile.factor(f,ExpansionEffect.MOBILITY),0.00001f)
+            assertEquals(gems,l.gems)
+            val loaded=Ledger.read(l.write())!!
+            assertEquals(ring+1,loaded.tankRings(f))
+            assertTrue(loaded.canBuyTankResearch(f,gate))
+            assertEquals(TankMastery.lastRank(ring),loaded.masteryRank(f,effect))
+            assertTrue(loaded.expansionProfile.count(sector,effect)>0)
+            assertEquals(1,loaded.tankRings(TankEvolution.TWIN))
+        }
     }
     @Test fun gatesAloneAndAnUnfinishedSeventhTrackCannotQualify(){
         val l=funds();l.generalReady(B.Organic.generalCycleLayers)

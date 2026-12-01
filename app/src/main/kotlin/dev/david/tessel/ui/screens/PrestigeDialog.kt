@@ -30,11 +30,13 @@ internal fun PrestigeDialog(ledger:Ledger,frame:TankEvolution?,commit:(Int)->Boo
             val locked=if(frame==null)"${ledger.coreRemaining} core nodes · ${ledger.ranksRemaining} ranks · ${ledger.gatesRemaining} gates left" else
                 "${(dev.david.tessel.core.stats.CampaignBook.levels.last()-ledger.campaign.experience(frame)).coerceAtLeast(0)} XP to level 10"
             FitText(if(expected>=limit)"Final mastery" else if(eligible)"Ready to prestige" else locked,18f,c.accent,Modifier.fillMaxWidth(),true)
+            if(frame!=null && expected<TankMastery.RINGS-1)
+                FitText("Opens ring ${expected+2} for Gem stat upgrades.",15f,c.ink,Modifier.fillMaxWidth(),true)
             if(frame==null) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(3.dp)){
                 for(t in GeneralTrack.entries)Box(Modifier.weight(1f).height(5.dp).background(if(ledger.rank(t)>=ledger.cycleRanks)c.accent else c.track))
             }
             FitText("Permanent ${if(frame==null)"combat" else "power"} bonus · $before → $after research counts",14f,c.ink,Modifier.fillMaxWidth())
-            FitText(if(frame==null)"Resets cycle ranks and gates. Keeps core research and wallet." else "Resets this tank’s XP and active mastery. Keeps licenses, bridges and wallet.",13f,c.ink2,Modifier.fillMaxWidth(),maxLines=2)
+            FitText(if(frame==null)"Resets cycle ranks and gates. Keeps core research and wallet." else "Restarts this tank at level 1. Purchased stats and earned track speed carry forward.",13f,c.ink2,Modifier.fillMaxWidth(),maxLines=2)
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
                 SmallButton("Cancel",dismiss,Modifier.weight(1f))
                 if(missing!=null&&!eligible&&expected<limit)SmallButton("Show missing",missing,Modifier.weight(1f))
@@ -42,24 +44,6 @@ internal fun PrestigeDialog(ledger:Ledger,frame:TankEvolution?,commit:(Int)->Boo
                     if(confirm){if(commit(expected))dismiss()}else confirm=true
                 },Modifier.weight(1.4f),enabled=eligible)
             }
-        }
-    }
-}
-
-@Composable
-internal fun LegacyResearchDialog(ledger:Ledger,frame:TankEvolution,onBuy:(TankEvolution,String)->Boolean,dismiss:()->Unit){
-    val c=Theme.colors
-    val items=remember(ledger.expansions,frame){ledger.expansions.filter{TankSpecializationMap.belongs(frame,it)&&TankMastery.purchase(it)==null&&Techniques.purchase(it)==null}.sorted()}
-    Dialog(onDismissRequest=dismiss){
-        Column(Modifier.fillMaxWidth().fillMaxHeight(.9f).depotPanel().padding(10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
-            FitText("${frame.label} · licenses",19f,c.ink,Modifier.fillMaxWidth(),true)
-            androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f)){
-                if(frame.drones)items(2){i->val id=Techniques.modeId(i+1);val t=Techniques.purchase(id)!!
-                    SmallButton(t.title+if(id in ledger.expansions)" · owned" else " · ${t.price} Gems",{onBuy(frame,id)},Modifier.fillMaxWidth(),enabled=ledger.canBuyTankResearch(frame,id))}
-                items(TankMastery.effects.size){i->val e=TankMastery.effects[i];FitText("${e.title} · veteran ranks ${ledger.veteranRank(frame,e)}, gates ${ledger.veteranGate(frame,e)}",12f,c.ink2,Modifier.fillMaxWidth())}
-                items(items.size,key={items[it]}){i->val id=items[i];FitText("${PassiveExpansion.node(id)?.name?:id} · $id",13f,c.ink,Modifier.fillMaxWidth())}
-            }
-            SmallButton("Close",dismiss,Modifier.fillMaxWidth())
         }
     }
 }

@@ -8,3 +8,10 @@ internal fun Ledger.prepareAncestors(frame:TankEvolution) {
     val parent=OrganicResearch.parent(frame) ?: return
     if(!ownsTank(parent)){prepareAncestors(parent);check(unlockTank(parent))}
 }
+
+internal fun Ledger.earnTankPrestige(frame:TankEvolution){
+    val run=java.util.UUID.randomUUID()
+    check(campaign.begin(run))
+    repeat(4){check(campaign.award(dev.david.tessel.core.stats.StageReceipt(run,it+1,frame,40,0,0),0))}
+    check(prestige(frame,level(frame)))
+}

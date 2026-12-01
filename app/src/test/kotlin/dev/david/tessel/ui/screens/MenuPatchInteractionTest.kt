@@ -65,8 +65,8 @@ class MenuPatchInteractionTest{
         ui.onNodeWithText("To Triplet · next Twin").assertExists()
         ui.onNodeWithContentDescription("Inspect Triplet").assertDoesNotExist()
         ui.onNodeWithContentDescription("Inspect Twin").performClick()
-        ui.onNodeWithContentDescription("Inspect Ability").performClick()
-        ui.onNodeWithText("Permanent license",substring=true).assertExists()
+        ui.onNodeWithText("Ability").performClick()
+        ui.onNodeWithText(Techniques.of(TankEvolution.TWIN).name+" · Rank",substring=true).assertExists()
         ui.onNodeWithContentDescription("Inspect Triplet").performClick()
         ui.onNodeWithText("Evolved from Twin").assertExists()
         ui.onNodeWithContentDescription("Inspect Triplet").performTouchInput{
@@ -88,6 +88,29 @@ class MenuPatchInteractionTest{
         ui.onNodeWithText(Upgrades.of(Upgrades.DAMAGE).name).performClick()
         ui.onNodeWithTag("combat-preview").assertIsDisplayed()
         ui.onNodeWithText(Upgrades.cardBlurb(Upgrades.DAMAGE,1,TankEvolution.BASIC)).assertExists()
+    }
+
+    @Test fun buyingAGemExpansionRevealsItsFirstGoldRankOnTheSameMap(){
+        val ledger=Ledger().apply{
+            grantTestCurrency(200000,1000)
+            record(RunEntry(1L,Difficulty.HARD,50,1000,50,50,500,10,1,-1,false,500,40,0,0,0,8,true))
+            repeat(SkillGraph.COUNT){for(node in SkillGraph.nodes)buyResearch(node.id)}
+        }
+        var state by mutableStateOf(ledger.copy())
+        ui.setContent {TesselTheme{
+            GeneralPassiveTreeScreen(state,{}, {track->check(ledger.buyLayer(track));state=ledger.copy()},
+                {track->check(ledger.buyRepeat(track));state=ledger.copy()},{})
+        }}
+        ui.onNodeWithText("Damage").performClick()
+        val gems=ledger.gems;val cost=ledger.layerPrice(0)
+        ui.onNodeWithText("Expand · $cost Gems").performClick()
+        ui.onNodeWithText("Damage · Rank 1").assertExists()
+        assertEquals(gems-cost,ledger.gems)
+        val gold=ledger.gold;val rankPrice=ledger.repeatPrice(0)
+        ui.onNodeWithText("Unlock · $rankPrice Gold").performClick()
+        assertEquals(gold-rankPrice,ledger.gold)
+        val loaded=Ledger.read(ledger.write())!!
+        assertEquals(1,loaded.rank(GeneralTrack.DAMAGE));assertEquals(1,loaded.gates(GeneralTrack.DAMAGE))
     }
 
     @Test fun aimButtonHasACompactTouchTargetAndRespectsCooldown(){

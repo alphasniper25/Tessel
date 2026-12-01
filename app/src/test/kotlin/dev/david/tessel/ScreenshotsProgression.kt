@@ -96,8 +96,8 @@ class ScreenshotsProgression{
             else LogbookScreen(state,onBack={screen=0})
         }}
         capture("30-general-passive-core")
-        compose.onNodeWithText("Levels").performClick();capture("31-general-passive-layer")
-        compose.onNodeWithContentDescription("Inspect Damage").performClick();capture("32-damage-frontier")
+        compose.onNodeWithText("Gem expansion").performClick();capture("31-general-passive-layer")
+        compose.onNodeWithText("Damage").performClick();capture("32-damage-frontier")
         compose.onNodeWithText("Home").performClick();capture("33-discovery-logbook")
         compose.onNodeWithTag("logbook-tank-"+TankEvolution.BASIC.ordinal).performClick()
         compose.onNodeWithText("Tank research · Gems").assertDoesNotExist()
@@ -121,9 +121,9 @@ class ScreenshotsProgression{
             if(tanks)HistoricalTankScreen(state,{frame->l.unlockTank(frame).also{state=l.copy()}},{frame,id->l.buyTankResearch(frame,id).also{state=l.copy()}},{tanks=false},onCore={l.buyTankCore().also{state=l.copy()}})
             else GeneralPassiveTreeScreen(state,{id->if(l.buyResearch(id))state=l.copy()},{track->if(l.buyLayer(track))state=l.copy()},{track->if(l.buyRepeat(track))state=l.copy()},{},onTanks={tanks=true})
         }}
-        compose.onNodeWithText("Levels").performClick();capture("42-all-major-gem-gates")
+        compose.onNodeWithText("Gem expansion").performClick();capture("42-all-major-gem-gates")
         compose.runOnIdle{check(l.buyLayer(GeneralTrack.FORTUNE));repeat(3){check(l.buyRepeat(GeneralTrack.FORTUNE))};state=l.copy()}
-        compose.onNodeWithContentDescription("Inspect Fortune").performClick()
+        compose.onNodeWithText("Fortune").performClick()
         capture("43-fortune-repeat-branch")
         compose.onNodeWithText("Tanks").performClick()
         compose.onNodeWithTag("tank-specialization-map").assertIsDisplayed()

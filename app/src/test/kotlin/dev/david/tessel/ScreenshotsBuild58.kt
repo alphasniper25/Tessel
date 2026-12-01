@@ -26,7 +26,7 @@ open class ScreenshotsBuild58 {
     @get:Rule val compose=createAndroidComposeRule<ComponentActivity>()
     fun capture(name:String){
         compose.waitForIdle()
-        val dir=File(System.getProperty("shots.dir"),"build59").apply{mkdirs()}
+        val dir=File(System.getProperty("shots.dir"),"build60").apply{mkdirs()}
         val w=compose.activity.resources.configuration.screenWidthDp
         File(dir,"$name-$w.png").outputStream().use{compose.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG,100,it)}
     }
@@ -69,7 +69,7 @@ open class ScreenshotsBuild58 {
         compose.setContent{TesselTheme{if(home)HomeScreen(Settings(),l,{},{},{},{})
             else TankSpecializationScreen(l,{false},{_,_->false},{})}}
         compose.onNodeWithContentDescription("Inspect Basic").assertIsDisplayed()
-        val discs=compose.onAllNodes(hasContentDescription("Inspect ",substring=true)).fetchSemanticsNodes().map{it.boundsInRoot}
+        val discs=compose.onAllNodes(hasContentDescription("Inspect ",substring=true) or hasContentDescription("Ring ",substring=true)).fetchSemanticsNodes().map{it.boundsInRoot}
         Assert.assertTrue(discs.size>5)
         for(i in discs.indices){
             val a=discs[i]
@@ -88,6 +88,31 @@ open class ScreenshotsBuild58 {
         }
         compose.runOnIdle{home=true};compose.onNodeWithText("News").performClick();capture("news")
     }
+    @Test fun tankPrestigeOpensTheNextVisibleRing(){
+        val f=TankEvolution.BASIC
+        val l=Ledger().apply{grantTestCurrency(0,1000);check(buyTankCore());check(unlockTank(f))}
+        var state by mutableStateOf(l.copy())
+        compose.setContent{TesselTheme{TankSpecializationScreen(state,{false},{_,_->false},{},
+            onPrestige={frame,expected->l.prestige(frame,expected).also{state=l.copy()}})}}
+        for(target in 2..3){
+            val node=compose.onNodeWithContentDescription("Ring $target · Shot damage")
+            node.performClick()
+            compose.onNodeWithText("Reach level 10 with Basic",substring=true).assertExists()
+            capture("ring-$target-locked")
+            compose.runOnIdle{
+                val run=java.util.UUID.randomUUID();check(l.campaign.begin(run))
+                repeat(4){check(l.campaign.award(dev.david.tessel.core.stats.StageReceipt(run,it+1,f,40,0,0),0))}
+                state=l.copy()
+            }
+            compose.onNodeWithText("Prestige · opens ring $target").performScrollTo().performClick()
+            compose.onNodeWithText("Review reset").performClick()
+            compose.onNodeWithText("Confirm reset").performClick()
+            compose.onNodeWithText("Open · Ranks",substring=true).assertExists()
+            check(l.tankRings(f)==target)
+            capture("ring-$target-open")
+        }
+    }
+
     @Test fun playerTasks(){
         val l=Ledger().apply{grantTestCurrency(5000,500);migrateGarage(0);merge(dev.david.tessel.core.stats.Tally().apply{discover(TankEvolution.TWIN)})}
         var state by mutableStateOf(l.copy())
@@ -100,8 +125,8 @@ open class ScreenshotsBuild58 {
         capture("radial-overview");compose.onNodeWithText("Unlock core",substring=true).performClick()
         compose.onNodeWithContentDescription("Inspect Twin").performClick()
         compose.onNodeWithText("Unlock Twin",substring=true).performClick();capture("twin-layer")
-        compose.onNodeWithText("Research ·",substring=true).performClick();capture("twin-next-rank")
-        compose.onNodeWithContentDescription("Inspect Ability").performClick();capture("twin-ability")
+        compose.onNodeWithText("Open ranks",substring=true).performClick();capture("twin-next-rank")
+        compose.onNodeWithText("Ability").performClick();capture("twin-ability")
         compose.runOnIdle{screen=1};capture("basic-lineage")
         compose.runOnIdle{screen=2};capture("depot-stock")
         compose.onNodeWithText("Free Gold").performClick();capture("depot-sample-ad")

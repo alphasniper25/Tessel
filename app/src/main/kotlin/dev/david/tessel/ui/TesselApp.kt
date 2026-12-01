@@ -528,16 +528,14 @@ fun TesselApp(
             val run=runStats.takeIf { mode==Mode.PAUSED }
             val account=mode==Mode.HOME
             if(account){
-                var tanksOpen by rememberSaveable{mutableStateOf(true)}
-                var fromPassives by rememberSaveable{mutableStateOf(false)}
+                var tanksOpen by rememberSaveable{mutableStateOf(false)}
                 if(tanksOpen)dev.david.tessel.ui.screens.TankSpecializationScreen(ledger,
                     onUnlock={frame->ledgerStore.unlockTank(frame)},onBuy={frame,id->ledgerStore.buyTankResearch(frame,id)},
                     onCore=ledgerStore::buyTankCore,onBridge=ledgerStore::buyBridge,
                     onPrestige=if(!lobbyOpen&&lobbyState==LobbyState.Idle)ledgerStore::prestige else null,
-                    backLabel=if(fromPassives)"Passives" else "Home",onPassives={tanksOpen=false;game.menuSound()},
-                    onBack={if(fromPassives)tanksOpen=false else treeOpen=false;game.menuSound()})
+                    backLabel="Passives",onBack={tanksOpen=false;game.menuSound()})
                 else dev.david.tessel.ui.screens.GeneralPassiveTreeScreen(ledger,{id->ledgerStore.buyResearch(id)},{track->ledgerStore.buyLayer(track)},{track->ledgerStore.buyRepeat(track)},{treeOpen=false;game.menuSound()},
-                    bulk=if(dev.david.tessel.BuildConfig.DEBUG&&settings.devUnlocked)({ledgerStore.completeCycle(null)})else null,onTanks={fromPassives=true;tanksOpen=true;game.menuSound()},onPrestige=if(!lobbyOpen&&lobbyState==LobbyState.Idle)({n->ledgerStore.prestige(null,n)})else null)
+                    bulk=if(dev.david.tessel.BuildConfig.DEBUG&&settings.devUnlocked)({ledgerStore.completeCycle(null)})else null,onTanks={tanksOpen=true;game.menuSound()},onPrestige=if(!lobbyOpen&&lobbyState==LobbyState.Idle)({n->ledgerStore.prestige(null,n)})else null)
             }
             else dev.david.tessel.ui.screens.SkillTreeScreen(
                 clearedStage=if(account)ledger.researchStage else currentShop?.stage ?: ((run?.stage ?: 1)-1).coerceAtLeast(0),

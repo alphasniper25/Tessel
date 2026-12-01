@@ -4298,6 +4298,9 @@
         "generalRequiredLayers",
         "tankRequiredRanks",
         "abilityMilestone",
+        "ringOneLayers",
+        "ringTwoLayers",
+        "levelsPerMobilityCount",
         "prestigeCap",
         "prestigeCountCap",
         "bridgeStackCap",
@@ -4339,6 +4342,18 @@
           "minimum": 1,
           "maximum": 64,
           "description": "Purchased mastery ranks in each exact-type lane for prestige."
+        },
+        "ringOneLayers": {
+          "type": "integer", "minimum": 1, "maximum": 6,
+          "description": "Gem mastery layers available upon tank unlock."
+        },
+        "ringTwoLayers": {
+          "type": "integer", "minimum": 2, "maximum": 7,
+          "description": "Cumulative tank mastery layers after the first level-ten prestige."
+        },
+        "levelsPerMobilityCount": {
+          "type": "integer", "minimum": 1, "maximum": 9,
+          "description": "Earn a frame-specific mobility count after this many additional XP levels."
         },
         "abilityMilestone": {
           "type": "integer",

@@ -29,6 +29,14 @@ internal object TankMastery{
     const val PER_LAYER=B.Permanent.Mastery.ranksPerLayer
     const val MAX_RANK=B.Permanent.Mastery.rankLimit
     const val MAX_LAYER=MAX_RANK/PER_LAYER
+    const val RINGS=3
+    fun lastRank(ring:Int)=when(ring){
+        1 -> B.Organic.ringOneLayers*PER_LAYER
+        2 -> B.Organic.ringTwoLayers*PER_LAYER
+        3 -> MAX_RANK
+        else -> error("Invalid tank research ring $ring")
+    }
+    fun firstRank(ring:Int)=if(ring==1)1 else lastRank(ring-1)+1
     val effects=listOf(ExpansionEffect.POWER,ExpansionEffect.TEMPO,ExpansionEffect.SIGNATURE)
     fun id(frame:TankEvolution,effect:ExpansionEffect,n:Int,gate:Boolean=false)="${PassiveExpansion.frameId(frame)}:m${effect.ordinal}${if(gate)'g' else 'r'}$n"
     fun roots(frame:TankEvolution)=effects.map{id(frame,it,1,true)}

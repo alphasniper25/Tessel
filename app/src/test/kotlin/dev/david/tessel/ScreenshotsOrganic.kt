@@ -46,7 +46,7 @@ class ScreenshotsOrganic {
         compose.setContent{TesselTheme{GeneralPassiveTreeScreen(state,{update(l.buyResearch(it))},{update(l.buyLayer(it))},{update(l.buyRepeat(it))},{},
             onPrestige={update(l.prestige(null,it))},bulk={l.completeCycle(null).also{state=l.copy()}})}}
         shot("01-general-core")
-        click("Levels");shot("02-levels")
+        click("Gem expansion");shot("02-levels")
         compose.runOnIdle{
             for(s in SkillSector.entries)for(n in listOf(0,1,3,6,8))check(l.buyResearch(s.ordinal*9+n))
             for(t in GeneralTrack.entries.take(3)){check(l.buyLayer(t));repeat(4){check(l.buyRepeat(t))}}
@@ -82,6 +82,7 @@ class ScreenshotsOrganic {
             val tally=Tally();TankEvolution.entries.forEach{tally.discover(it)};l.merge(tally)
             for(f in TankEvolution.entries)if(!l.ownsTank(f)){l.prepareAncestors(f);check(l.unlockTank(f))}
             for(f in listOf(TankEvolution.TWIN,TankEvolution.MACHINE,TankEvolution.OVERSEER)){
+                if(f==TankEvolution.TWIN)l.earnTankPrestige(f)
                 val ranks=if(f==TankEvolution.TWIN)24 else 5
                 for(e in TankMastery.effects)for(r in 1..ranks) {
                     if((r-1)%8==0)check(l.buyTankResearch(f,TankMastery.id(f,e,(r-1)/8+1,true)))

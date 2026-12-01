@@ -244,3 +244,21 @@ private fun TankNetworkContent(ledger:Ledger,onUnlock:(TankEvolution)->Boolean,o
     if(prestige&&frame!=null&&onPrestige!=null)PrestigeDialog(ledger,frame,{onPrestige(frame,it)}){prestige=false}
     if(legacy!=null&&frame!=null)LegacyResearchDialog(ledger,frame,onBuy){legacy=null}
 }
+
+@Composable
+private fun LegacyResearchDialog(ledger:Ledger,frame:TankEvolution,onBuy:(TankEvolution,String)->Boolean,dismiss:()->Unit){
+    val c=Theme.colors
+    val items=remember(ledger.expansions,frame){ledger.expansions.filter{TankSpecializationMap.belongs(frame,it)&&TankMastery.purchase(it)==null&&Techniques.purchase(it)==null}.sorted()}
+    androidx.compose.ui.window.Dialog(onDismissRequest=dismiss){
+        Column(Modifier.fillMaxWidth().fillMaxHeight(.9f).depotPanel().padding(10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+            FitText("${frame.label} · licenses",19f,c.ink,Modifier.fillMaxWidth(),true)
+            androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f)){
+                if(frame.drones)items(2){i->val id=Techniques.modeId(i+1);val t=Techniques.purchase(id)!!
+                    SmallButton(t.title+if(id in ledger.expansions)" · owned" else " · ${t.price} Gems",{onBuy(frame,id)},Modifier.fillMaxWidth(),enabled=ledger.canBuyTankResearch(frame,id))}
+                items(TankMastery.effects.size){i->val e=TankMastery.effects[i];FitText("${e.title} · veteran ranks ${ledger.veteranRank(frame,e)}, gates ${ledger.veteranGate(frame,e)}",12f,c.ink2,Modifier.fillMaxWidth())}
+                items(items.size,key={items[it]}){i->val id=items[i];FitText("${PassiveExpansion.node(id)?.name?:id} · $id",13f,c.ink,Modifier.fillMaxWidth())}
+            }
+            SmallButton("Close",dismiss,Modifier.fillMaxWidth())
+        }
+    }
+}

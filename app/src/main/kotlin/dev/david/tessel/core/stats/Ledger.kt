@@ -301,6 +301,11 @@ class Ledger {
     fun carried(t: GeneralTrack) = carryRanks[t.ordinal]
     fun carriedGates(t:GeneralTrack)=carryGates[t.ordinal]
     fun level(frame: TankEvolution?) = frame?.let { framePrestige[it.ordinal] } ?: generalPrestige
+    fun tankRings(frame:TankEvolution)=(1+level(frame)).coerceAtMost(TankMastery.RINGS)
+    fun mobilityFromPlay(frame:TankEvolution):Int {
+        val earnedLevels=level(frame)*(CampaignBook.levels.size-1)+CampaignBook.level(campaign.experience(frame))-1
+        return earnedLevels/B.Organic.levelsPerMobilityCount
+    }
     fun ownsTank(frame: TankEvolution) = OrganicResearch.root(frame) in expansions
     fun revealsTank(frame: TankEvolution) = ownsTank(frame) || tankCore && (!frame.secret || knowsTank(frame)) &&
         OrganicResearch.parent(frame)?.let(::ownsTank) != false
@@ -346,7 +351,6 @@ class Ledger {
             repeatGates.fill(0)
             generalPrestige++
         } else {
-            expansions = expansions.filterTo(linkedSetOf()) { TankMastery.purchase(it)?.frame != f }
             campaign.resetXp(f)
             framePrestige[f.ordinal]++
         }
@@ -369,7 +373,11 @@ class Ledger {
     }) { frame, effect ->
         val bridge = OrganicResearch.bridges.sumOf { if (it.effect == effect && it.applies(frame) && ownsBridge(it)) it.counts else 0 }
         val old = if (effect in TankMastery.effects) (veteranRank(frame,effect) - masteryRank(frame,effect)).coerceAtLeast(0) else 0
-        old + bridge.coerceAtMost(B.Organic.bridgeStackCap) + if (effect == ExpansionEffect.POWER) OrganicResearch.prestigeCounts(level(frame)) else 0
+        old + bridge.coerceAtMost(B.Organic.bridgeStackCap) + when(effect){
+            ExpansionEffect.POWER -> OrganicResearch.prestigeCounts(level(frame))
+            ExpansionEffect.MOBILITY -> mobilityFromPlay(frame)
+            else -> 0
+        }
     }
     private fun recordedTank(f:TankEvolution)=discoveredTanks and (1L shl f.ordinal)!=0L || ownsTank(f)
     fun knowsTank(f:TankEvolution):Boolean = recordedTank(f) || TankEvolution.entries.any { child ->
@@ -420,6 +428,8 @@ class Ledger {
     }
     fun canBuyTankResearch(frame:TankEvolution,id:String):Boolean{
         if(!ownsTank(frame)||id in expansions||expansions.size>=PassiveExpansion.MAX_OWNED)return false
+        val mastery=TankMastery.purchase(id)
+        if(mastery!=null && mastery.layer*TankMastery.PER_LAYER>TankMastery.lastRank(tankRings(frame)))return false
         val node=PassiveExpansion.node(id);val tech=Techniques.purchase(id)
         val sector=node?.sector?:tech?.sector?:return false
         if(sector!=PassiveExpansion.familyId(frame)&&sector!=PassiveExpansion.frameId(frame))return false
