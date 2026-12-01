@@ -117,6 +117,15 @@ class LedgerStore(private val file: File) {
         }
         return if(saved)count else 0
     }
+    fun developerCatalog(buy:Boolean):Int {
+        var count=0
+        val saved=confirmed {
+            if(!accountAtHome || !dev.david.tessel.BuildConfig.DEBUG || !developerUnlocked)return@confirmed false
+            count=if(buy)it.buyEverything() else it.discoverEverything()
+            count>0
+        }
+        return if(saved)count else 0
+    }
     fun reserveShopAd(day:Long,token:Long)=confirmed{
         dev.david.tessel.BuildConfig.DEBUG && !it.infiniteGold && !it.infiniteGems &&
             it.campaign.reserveAd(day,token,dev.david.tessel.core.balance.GameBalance.Playtest.Cosmetics.shopAdDailyLimit)

@@ -52,7 +52,7 @@ internal fun TankResearchPanel(frame:TankEvolution,ledger:Ledger,onBuy:(String)-
         Segmented(listOf("Tank","Shared family"),if(sector==exact)0 else 1,{sector=if(it==0)exact else family;focus=null;selected=null})
         if(sector==exact&&PassiveExpansion.root(family) !in owned)
             Text("Unlock the shared family gateway first.",Type.footnote,c.ink2)
-        if(focus!=null)SecondaryButton("‹ Parent branch",{focus=PassiveExpansion.node(focus!!)?.let(PassiveExpansion::parent)?.takeIf{it.startsWith("$sector:")&&it!=root};selected=null},Modifier.fillMaxWidth())
+        if(focus!=null)SecondaryButton("Parent branch",{focus=PassiveExpansion.node(focus!!)?.let(PassiveExpansion::parent)?.takeIf{it.startsWith("$sector:")&&it!=root};selected=null},Modifier.fillMaxWidth())
         LazyColumn(Modifier.weight(1f).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(5.dp)){
             items(ids,key={it}){id->
                 val n=PassiveExpansion.node(id);val tech=Techniques.purchase(id)
@@ -65,7 +65,7 @@ internal fun TankResearchPanel(frame:TankEvolution,ledger:Ledger,onBuy:(String)-
                         Text(if(bought)"Owned" else "${ledger.tankResearchPrice(id)} gems",Type.caption,if(available)c.accent else c.ink2)
                     }
                     if(n!=null&&bought&&PassiveExpansion.children(id).isNotEmpty())
-                        SecondaryButton("Branch ›",{focus=id;selected=id})
+                        SecondaryButton("Branch",{focus=id;selected=id})
                 }
             }
         }

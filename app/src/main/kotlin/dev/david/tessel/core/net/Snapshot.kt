@@ -17,6 +17,7 @@ class Snapshot {
     var stage = 1
     var phase = Phase.FIGHT
     var stageTicks = 0
+    var clearSeconds=0
     var paused = false
 
     /** The host is holding the game while a phone tries to reconnect. */

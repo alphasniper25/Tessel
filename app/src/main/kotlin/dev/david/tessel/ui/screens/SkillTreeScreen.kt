@@ -110,13 +110,6 @@ fun SkillTreeScreen(clearedStage:Int,mask:Long,coins:Int,canSpend:Boolean,
                 fun point(x:Float,y:Float)=Offset(camera.sx(x,w,h),camera.sy(y,w,h))
                 fun point(id:Int):Offset=SkillGraph.nodes[id].let{point(it.x,it.y)}
                 val hub=point(0f,0f)
-                val step=(80f*scale).coerceAtLeast(12f)
-                var gx=((hub.x%step)+step)%step
-                while(gx<w){drawLine(c.ink.copy(alpha=.035f),Offset(gx,0f),Offset(gx,h));gx+=step}
-                var gy=((hub.y%step)+step)%step
-                while(gy<h){drawLine(c.ink.copy(alpha=.035f),Offset(0f,gy),Offset(w,gy));gy+=step}
-                for(r in listOf(180f,310f,450f,610f,780f))
-                    drawOval(c.ink.copy(alpha=.06f),topLeft=point(-r*1.25f,-r*.67f),size=Size(r*2.5f*scale,r*1.34f*scale),style=Stroke(1.dp.toPx()))
                 for(sector in SkillSector.entries){
                     val root=sector.ordinal*9;val tint=sectorTint(sector,c.dark)
                     val owned=states[root]==SkillVisibility.OWNED

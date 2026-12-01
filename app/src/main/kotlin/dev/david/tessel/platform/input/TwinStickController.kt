@@ -48,6 +48,7 @@ class TwinStickController(private val density: Float) {
     private var lastAimAt = Long.MIN_VALUE / 2
 
     @Volatile var leftHanded = false
+    fun setFollow(enabled:Boolean)=synchronized(lock){move.follow=enabled;aim.follow=enabled}
     var stickRadiusDp = 56f
         set(value) {
             field = value

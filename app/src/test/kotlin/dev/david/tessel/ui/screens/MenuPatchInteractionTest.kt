@@ -1,0 +1,105 @@
+package dev.david.tessel.ui.screens
+
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.unit.dp
+import dev.david.tessel.core.content.*
+import dev.david.tessel.core.stats.*
+import dev.david.tessel.platform.store.Settings
+import dev.david.tessel.ui.theme.TesselTheme
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk=[35],qualifiers="w914dp-h411dp-land-night-240dpi")
+class MenuPatchInteractionTest{
+    @get:Rule val ui=createAndroidComposeRule<ComponentActivity>()
+
+    @Test fun purchasesLeaveBothStoreListsAndCanBeEquippedFromGarage(){
+        val ledger=Ledger().apply{migrateGarage(0);grantTestCurrency(20000,1000)}
+        val millis=60000L
+        val window=Workshop.window(millis)
+        ledger.campaign.acceptWindow(window,Workshop.snapshot(ledger))
+        val stock=Workshop.featured(window,ledger.campaign.featuredOwned,ledger.campaign::featuredRecipeOwned)
+        val id=stock.first()
+        var state by mutableStateOf(ledger.copy())
+        var store by mutableStateOf(true)
+        var settings by mutableStateOf(Settings())
+        ui.setContent {TesselTheme{
+            if(store)WorkshopStore(settings,state,null,{}, {q->
+                assertEquals(id,q.id);check(ledger.checkout(q,window));state=ledger.copy()
+            },{store=false},clock={millis})
+            else GarageScreen(settings,state,{settings=it(settings)},{},equipFinish={item->
+                val finish=Workshop.item(item)!!
+                assertTrue(ledger.campaign.equip(finish.slot.ordinal,item-Workshop.FIRST));state=ledger.copy()
+            })
+        }}
+        ui.onNodeWithTag("buy-$id").assertIsDisplayed().performClick()
+        ui.onNodeWithTag("buy-$id").assertDoesNotExist()
+        ui.onNodeWithText("Catalog").performClick()
+        val catalog=ui.onNodeWithTag("store-list").fetchSemanticsNode().config
+        val lookup=catalog[androidx.compose.ui.semantics.SemanticsProperties.IndexForKey]
+        assertEquals(-1,lookup(id))
+        ui.onNodeWithText("Home").performClick()
+        ui.onNodeWithTag("garage-grid").performScrollToKey(id)
+        ui.onNodeWithTag("equip-$id").performClick()
+        ui.onNodeWithTag("equip-$id").assertIsNotEnabled()
+    }
+
+    @Test fun touchingAnUpgradeAndSlidingToTheParentFollowOneLineage(){
+        val ledger=Ledger().apply{buyEverything()}
+        ui.setContent {TesselTheme{TankSpecializationScreen(ledger,{false},{_,_->false},{})}}
+        ui.onNodeWithText("Find tank").performClick()
+        ui.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Triplet"))
+        ui.onNodeWithText("Triplet").performClick()
+        ui.onNodeWithText("To Triplet · next Twin").assertExists()
+        ui.onNodeWithContentDescription("Inspect Triplet").assertDoesNotExist()
+        ui.onNodeWithContentDescription("Inspect Twin").performClick()
+        ui.onNodeWithContentDescription("Inspect Ability").performClick()
+        ui.onNodeWithText("Permanent license",substring=true).assertExists()
+        ui.onNodeWithContentDescription("Inspect Triplet").performClick()
+        ui.onNodeWithText("Evolved from Twin").assertExists()
+        ui.onNodeWithContentDescription("Inspect Triplet").performTouchInput{
+            swipe(center,center+androidx.compose.ui.geometry.Offset(115f,0f),260)
+        }
+        ui.onNodeWithText("Two parallel forward barrels").assertExists()
+    }
+
+    @Test fun discoveryFillsOnlyNonemptyFiltersAndOpensAnUpgradeDemo(){
+        val ledger=Ledger()
+        var state by mutableStateOf(ledger.copy())
+        ui.setContent{TesselTheme{LogbookScreen(state,{})}}
+        ui.onNodeWithText("Secret").assertDoesNotExist()
+        ui.onNodeWithText("Tier 4").assertDoesNotExist()
+        ui.runOnIdle{ledger.discoverEverything();state=ledger.copy()}
+        ui.onNodeWithText("Secret").assertExists()
+        ui.onNodeWithText("Tier 4").assertExists()
+        ui.onNodeWithText("Upgrades").performClick()
+        ui.onNodeWithText(Upgrades.of(Upgrades.DAMAGE).name).performClick()
+        ui.onNodeWithTag("combat-preview").assertIsDisplayed()
+        ui.onNodeWithText(Upgrades.cardBlurb(Upgrades.DAMAGE,1,TankEvolution.BASIC)).assertExists()
+    }
+
+    @Test fun aimButtonHasACompactTouchTargetAndRespectsCooldown(){
+        var cooldown by mutableIntStateOf(0)
+        var count=0
+        ui.setContent{TesselTheme{Box(Modifier.size(300.dp).testTag("field")){
+            TechniqueControl(TankEvolution.BASIC,0,cooldown){count++;cooldown=4}
+        }}}
+        val node=ui.onNodeWithContentDescription(Techniques.of(TankEvolution.BASIC).name)
+        val bounds=node.getUnclippedBoundsInRoot()
+        assertEquals(48f,(bounds.right-bounds.left).value,.5f);assertEquals(48f,(bounds.bottom-bounds.top).value,.5f)
+        node.performClick();ui.onNodeWithText("4s").assertIsNotEnabled()
+        assertEquals(1,count)
+    }
+}

@@ -77,7 +77,7 @@ fun main(){
     val dense=Wire.finish(wire);check(dense.size<=MAX_MESSAGE)
     Protocol.readSnapshot(Wire.open(dense),Snapshot())
     println("Capacity fixture of eight seats, full enemies, coins, events and projectile deltas: ${dense.size} snapshot bytes.")
-    // Near the historic 16,384 ID limit, use deep, valid prefixes and retained run history.
+    // Fill the current ownership limit with deep, valid prefixes and retained run history.
     val source=linkedSetOf(PassiveExpansion.root(PassiveExpansion.familyId(TankEvolution.BASIC)),OrganicResearch.root(TankEvolution.BASIC))
     var id=OrganicResearch.root(TankEvolution.BASIC)
     repeat(85){id=PassiveExpansion.children(id).first().id;source+=id}

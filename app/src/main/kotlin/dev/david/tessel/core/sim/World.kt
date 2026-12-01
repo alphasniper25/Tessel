@@ -258,6 +258,11 @@ class World(seed: Long = 1L) {
     private val rawStagePickups = LongArray(MAX_PLAYERS)
     private val stageKills = IntArray(MAX_PLAYERS)
     private var clearTicks = 0
+    val clearSecondsLeft get()=if(phase==Phase.CLEAR && clearTicks in 1 until CLEAR_TICKS)
+        (CLEAR_TICKS-clearTicks+TICK_HZ-1)/TICK_HZ else 0
+    internal fun showClearSeconds(seconds:Int){
+        clearTicks=if(seconds in 1..Balance.CLEAR_SECONDS)(CLEAR_TICKS-seconds*TICK_HZ).coerceAtLeast(1) else 0
+    }
     private var coinBase = 1f
     private var nextId = 1
     private var bossDue = -1

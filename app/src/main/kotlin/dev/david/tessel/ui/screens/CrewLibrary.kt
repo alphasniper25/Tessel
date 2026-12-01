@@ -37,8 +37,8 @@ import dev.david.tessel.ui.theme.*
     BackHandler(onBack=back)
     Column(Modifier.fillMaxSize().background(c.ground).windowInsetsPadding(WindowInsets.displayCutout).padding(8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
         Row(Modifier.fillMaxWidth().height(38.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-            DepotAction("‹ Lobby",back,Modifier.width(75.dp).fillMaxHeight())
-            listOf("Saved runs","Friends","Recent").forEachIndexed{i,t-> DepotAction(t,{tab=i;query="";editing="";note=""},Modifier.weight(1f).fillMaxHeight(),primary=tab==i)}
+            DepotAction("Lobby",back,Modifier.width(75.dp).fillMaxHeight())
+            dev.david.tessel.ui.components.Segmented(listOf("Saved runs","Friends","Recent"),tab,{tab=it;query="";editing="";note=""},Modifier.weight(1f))
         }
         if(tab==0)CrewField("Next room name",name){name=it;rename(it)}
         CrewField(if(tab==0)"Find run or player" else "Find player",query){query=it}

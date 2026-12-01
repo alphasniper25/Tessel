@@ -72,7 +72,7 @@ object Protocol {
         buf.put(w.stage.coerceAtMost(255).toByte())
         buf.put(w.phase.ordinal.toByte())
         buf.putInt(w.stageTicks)
-        buf.put(((if (paused) 1 else 0) or (if (waiting) 2 else 0) or (if (breaking) 4 else 0) or (if (w.victory) 8 else 0)).toByte())
+        buf.put(((if (paused) 1 else 0) or (if (waiting) 2 else 0) or (if (breaking) 4 else 0) or (if (w.victory) 8 else 0) or (w.clearSecondsLeft.coerceAtMost(15) shl 4)).toByte())
         buf.put(w.difficulty.ordinal.toByte())
         buf.put(w.playerCount.toByte())
         buf.put(ready.toByte())
@@ -240,6 +240,7 @@ object Protocol {
         s.phase = Phase.entries[buf.get().toInt()]
         s.stageTicks = buf.int
         val flags = buf.get().toInt()
+        s.clearSeconds=(flags ushr 4) and 15
         s.paused = flags and 1 != 0
         s.waiting = flags and 2 != 0
         s.breaking = flags and 4 != 0

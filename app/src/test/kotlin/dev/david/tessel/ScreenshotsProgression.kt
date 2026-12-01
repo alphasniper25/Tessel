@@ -65,7 +65,11 @@ class ScreenshotsProgression{
         compose.onNodeWithTag("unified-passive-map").assertExists()
         capture("11-unified-gold-core")
         compose.onNodeWithText("Fit all").performClick();capture("12-unified-entire-map")
-        compose.onNodeWithText("›").performClick()
+        compose.runOnIdle {
+            val root=PassiveExpansion.node(PassiveExpansion.root(0))!!
+            val actions=compose.onNodeWithTag("unified-passive-map").fetchSemanticsNode().config[SemanticsActions.CustomActions]
+            check(actions.first{it.label=="Inspect ${root.name}"}.action())
+        }
         compose.onNodeWithTag("unified-passive-inspector").assertExists()
         compose.onNodeWithText("Unlock · "+PassiveExpansion.node(PassiveExpansion.root(0))!!.price).performClick()
         check(ledger.expansions.contains(PassiveExpansion.root(0)))
@@ -92,8 +96,8 @@ class ScreenshotsProgression{
             else LogbookScreen(state,onBack={screen=0})
         }}
         capture("30-general-passive-core")
-        compose.onNodeWithText("Fit all").performClick();capture("31-general-passive-layer")
-        compose.onNodeWithText("›").performClick();capture("32-damage-frontier")
+        compose.onNodeWithText("Levels").performClick();capture("31-general-passive-layer")
+        compose.onNodeWithContentDescription("Inspect Damage").performClick();capture("32-damage-frontier")
         compose.onNodeWithText("Home").performClick();capture("33-discovery-logbook")
         compose.onNodeWithTag("logbook-tank-"+TankEvolution.BASIC.ordinal).performClick()
         compose.onNodeWithText("Tank research · Gems").assertDoesNotExist()
@@ -117,9 +121,9 @@ class ScreenshotsProgression{
             if(tanks)HistoricalTankScreen(state,{frame->l.unlockTank(frame).also{state=l.copy()}},{frame,id->l.buyTankResearch(frame,id).also{state=l.copy()}},{tanks=false},onCore={l.buyTankCore().also{state=l.copy()}})
             else GeneralPassiveTreeScreen(state,{id->if(l.buyResearch(id))state=l.copy()},{track->if(l.buyLayer(track))state=l.copy()},{track->if(l.buyRepeat(track))state=l.copy()},{},onTanks={tanks=true})
         }}
-        compose.onNodeWithText("Fit all").performClick();capture("42-all-major-gem-gates")
+        compose.onNodeWithText("Levels").performClick();capture("42-all-major-gem-gates")
         compose.runOnIdle{check(l.buyLayer(GeneralTrack.FORTUNE));repeat(3){check(l.buyRepeat(GeneralTrack.FORTUNE))};state=l.copy()}
-        repeat(6){compose.onNodeWithText("›").performClick()}
+        compose.onNodeWithContentDescription("Inspect Fortune").performClick()
         capture("43-fortune-repeat-branch")
         compose.onNodeWithText("Tanks").performClick()
         compose.onNodeWithTag("tank-specialization-map").assertIsDisplayed()
@@ -200,14 +204,14 @@ class ScreenshotsProgression{
         val settings=dev.david.tessel.platform.store.Settings()
         compose.setContent{TesselTheme{
             when(screen){
-                0->HomeScreen(settings,state,{}, {}, {}, {},onShop={screen=1},onDaily={screen=2},dailyReady=true)
+                0->HomeScreen(settings,state,{}, {}, {}, {},onShop={screen=1},onRewards={screen=2},dailyReady=true)
                 1->WorkshopStore(settings,state,null,{ms->if(ledger.campaign.acceptWindow(Workshop.window(ms),Workshop.snapshot(ledger)))state=ledger.copy()},{q->if(ledger.checkout(q,Workshop.window(System.currentTimeMillis())))state=ledger.copy()},{screen=0})
                 else->RewardsScreen(state,100L,0,{if(ledger.claimDaily(100L))state=ledger.copy()},{_,_,_->},{screen=0})
             }
         }}
         compose.onNodeWithTag("h11-home").assertExists();capture("18-h11-home")
         compose.onNodeWithText("Shop").performClick();compose.onNodeWithText("Featured").assertExists();capture("19-s13-featured")
-        compose.onNodeWithText("Owned").performClick();capture("20-owned-cosmetics")
+        compose.onNodeWithText("Owned").assertDoesNotExist()
         compose.onNodeWithText("Featured").performClick();capture("21-featured-cosmetics")
         compose.onNodeWithText("Catalog").performClick();capture("22-workshop-catalog")
         compose.runOnIdle{screen=2};capture("25-daily-supply")
@@ -288,31 +292,16 @@ class ScreenshotsProgression{
         compose.onNodeWithText("Stats").performClick();capture("05-live-stats")
         compose.onNodeWithText("Passives").performClick();capture("06-passives-original")
         compose.onNodeWithText("Upgrade Tree").performClick();capture("07-upgrade-map-fit")
-        val fixture=sample(TankEvolution.ANNIHILATOR)
-        val graph=UpgradeNetwork.create(fixture.frame,fixture.ability!!.caps,fixture.offers.map{it.upgradeId}.toSet())
-        val target=graph.lanes.first{it.id==Upgrades.DAMAGE}.nodes[fixture.ability.ranks[Upgrades.DAMAGE]]
-        compose.onNodeWithTag("upgrade-map").performTouchInput{
-            val cam=UpgradeMapCamera()
-            click(Offset(cam.sx(target.x,width.toFloat(),height.toFloat(),graph),cam.sy(target.y,width.toFloat(),height.toFloat(),graph)))
-        }
+        compose.onNodeWithContentDescription("Inspect Gun").performClick()
+        compose.onNodeWithContentDescription("Inspect Damage").performClick()
         compose.onNodeWithTag("upgrade-inspector").assertExists()
         capture("08-upgrade-inspector")
         compose.onNodeWithText("×").performClick()
-        compose.onNodeWithTag("upgrade-overview").assertDoesNotExist()
-        compose.onNodeWithText("+").performClick();compose.onNodeWithText("+").performClick()
-        compose.onNodeWithTag("upgrade-map").performTouchInput{
-            swipe(Offset(width*.5f,height*.5f),Offset(width*.58f,height*.38f),400)
-        }
-        compose.onNodeWithTag("upgrade-overview").assertDoesNotExist()
-        capture("09-zoom-and-pan-no-overview")
-        compose.onNodeWithText("Fit").performClick()
-        compose.onNodeWithTag("upgrade-map").performTouchInput{
-            val cam=UpgradeMapCamera()
-            click(Offset(cam.sx(target.x,width.toFloat(),height.toFloat(),graph),cam.sy(target.y,width.toFloat(),height.toFloat(),graph)))
-        }
+        compose.onNodeWithContentDescription("Inspect Gun").performClick()
+        compose.onNodeWithContentDescription("Inspect Health").performClick()
+        capture("09-health-levels")
+        compose.onNodeWithContentDescription("Inspect Regeneration").performClick()
         compose.onNodeWithTag("upgrade-inspector").assertExists()
-        compose.onNodeWithText("Offers").performClick();compose.onNodeWithTag("upgrade-inspector").assertExists()
-        compose.onNodeWithTag("upgrade-overview").assertDoesNotExist()
         capture("29-fit-with-offer")
         compose.onNodeWithText("×").performClick()
         compose.runOnIdle{home=true};capture("10-permanent-skill-tree")

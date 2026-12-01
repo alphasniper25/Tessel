@@ -949,6 +949,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         preferredCharacter = s.tankClass
         preferredLook = s.tankLook
         controller.leftHanded = s.leftHanded
+        controller.setFollow(s.followStick)
         controller.stickRadiusDp = s.stickSize.radiusDp
         haptics.enabled = s.vibration
         haptics.shots = s.shotVibration
@@ -1156,7 +1157,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             for (i in 0 until en.count) tally.see(en.type[i], shown.stage)
             if(!(if(playingAs==Role.CLIENT)client?.latest?.duel==true else shown.duel.on)){
                 val snap=if(playingAs==Role.CLIENT)client?.latest else null
-                tally.discover(snap?.evolution?.get(me)?:shown.players.evolution[me],null,snap?.perks?.get(me)?:shown.players.perks[me])
+                tally.discover(snap?.evolution?.get(me)?:shown.players.evolution[me],if(snap==null)shown.players.levels[me] else null,snap?.perks?.get(me)?:shown.players.perks[me])
             }
         }
         if(current==Mode.PLAYING) combatAudio(shown,now)
@@ -1695,7 +1696,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         val s = world.shop
         val pl = world.players
         val me = HOST_PLAYER
-        if(practice==null&&!cheating&&!world.duel.on){tally.discover(pl.evolution[me],null,pl.perks[me]);flushLog()}
+        if(practice==null&&!cheating&&!world.duel.on){tally.discover(pl.evolution[me],pl.levels[me],pl.perks[me]);flushLog()}
         val offers = ArrayList<ShopOffer>(SHOP_SLOTS)
         for (slot in 0 until SHOP_SLOTS) {
             val u = s.item(me, slot)
@@ -1774,7 +1775,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         for (k in 0 until TankEvolution.REWARD_SLOTS) key = key * 31 + s.perkOffer[k]
         if (key == clientShopKey && shopFlow.value != null) return
         clientShopKey = key
-        if(practice==null&&!cheating&&!s.duel){tally.discover(s.evolution[me],null,s.perks[me]);flushLog()}
+        if(practice==null&&!cheating&&!s.duel){tally.discover(s.evolution[me],s.ability?.ranks,s.perks[me]);flushLog()}
         val prior=shopFlow.value
         shopSoundPending?.let { sound ->
             val changed=prior!=null && prior.stage==s.stage && when(sound) {

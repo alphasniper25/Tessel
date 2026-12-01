@@ -18,7 +18,7 @@ class AbilityShopData(
     val ranks:IntArray,val caps:IntArray,val metrics:FloatArray,val forecasts:Array<FloatArray>
 ){
     companion object{
-        private fun values(p:PlayerState,seat:Int):FloatArray{
+        internal fun values(p:PlayerState,seat:Int):FloatArray{
             val f=p.evolution[seat]
             val a=FloatArray(TankMetric.entries.size){Float.NaN}
             fun put(k:TankMetric,v:Float){a[k.ordinal]=v}

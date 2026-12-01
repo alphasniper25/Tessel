@@ -49,7 +49,7 @@ private tailrec fun Context.activity():Activity?=when(this){is Activity->this;is
             DepotAction("Sign in with Google",{perform{client.signIn(context.activity()?:error("Open from TESSEL"));note=""}},Modifier.fillMaxWidth().height(38.dp),enabled=!busy)
         }else{
             Row(horizontalArrangement=Arrangement.spacedBy(3.dp)){
-                listOf("Friends","Requests","Add","Account").forEachIndexed{i,t->SmallButton(t,{page=i;note="";deleting=false},Modifier.weight(1f))}
+                dev.david.tessel.ui.components.Segmented(listOf("Friends","Requests","Add","Account"),page,{page=it;note="";deleting=false})
             }
             if(page<2){
                 val list=info.optJSONArray("contacts")

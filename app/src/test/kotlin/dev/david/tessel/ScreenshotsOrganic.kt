@@ -45,29 +45,20 @@ class ScreenshotsOrganic {
         fun update(b:Boolean):Boolean{if(b)state=l.copy();return b}
         compose.setContent{TesselTheme{GeneralPassiveTreeScreen(state,{update(l.buyResearch(it))},{update(l.buyLayer(it))},{update(l.buyRepeat(it))},{},
             onPrestige={update(l.prestige(null,it))},bulk={l.completeCycle(null).also{state=l.copy()}})}}
-        click("Fit all");shot("01-general-core")
+        shot("01-general-core")
+        click("Levels");shot("02-levels")
         compose.runOnIdle{
             for(s in SkillSector.entries)for(n in listOf(0,1,3,6,8))check(l.buyResearch(s.ordinal*9+n))
             for(t in GeneralTrack.entries.take(3)){check(l.buyLayer(t));repeat(4){check(l.buyRepeat(t))}}
             state=l.copy()
         }
-        click("Fit all");shot("02-partial");click("Prestige");click("Show missing");shot("21-missing-nodes");click("Clear marks")
-        compose.runOnIdle{
-            for(t in GeneralTrack.entries){if(l.gates(t)==0)check(l.buyLayer(t));repeat(8-l.rank(t)){check(l.buyRepeat(t))}}
-            state=l.copy()
-        }
-        click("Fit all");shot("03-full-band")
-        compose.runOnIdle{
-            repeat(60){for(n in SkillGraph.nodes)l.buyResearch(n.id)}
-            for(t in GeneralTrack.entries){check(l.buyLayer(t));repeat(8){check(l.buyRepeat(t))}}
-            state=l.copy()
-        }
-        click("Fit all");shot("04-advanced-cycle")
+        shot("03-partial-levels")
+        compose.runOnIdle{l.completeCycle(null);state=l.copy()}
+        shot("04-advanced-cycle")
         click("Prestige");shot("13-eligibility");click("Review reset");shot("14-confirmation")
         click("Cancel");check(l.generalPrestige==0)
         click("Prestige");click("Review reset");click("Confirm reset");check(l.generalPrestige==1)
-        click("Fit all");shot("15-post-prestige")
-        click("Buy all");shot("19-dev-buy-all");click("Complete tree");click("Close")
+        shot("15-post-prestige")
         compose.runOnIdle{
             while(l.generalPrestige<B.Organic.prestigeCap){l.completeCycle(null);check(l.prestige(null,l.generalPrestige))}
             state=l.copy()

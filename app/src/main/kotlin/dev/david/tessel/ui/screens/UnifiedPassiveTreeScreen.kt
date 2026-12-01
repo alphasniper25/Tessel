@@ -107,15 +107,13 @@ private fun UnifiedPassiveContent(ledger:Ledger,onGold:(Int)->Unit,onGem:(String
             SmallButton("+",{changeZoom(1.33f)},Modifier.width(39.dp))
             SmallButton("Fit all",{fitAll()},Modifier.width(65.dp))
             SmallButton("Core",{jump(-1)},Modifier.width(60.dp))
-            SmallButton("‹",{jump(if(section==-1)PassiveExpansion.sectorCount-1 else section-1)},Modifier.width(40.dp))
             FitText((if(section<0)"CORE NETWORK" else PassiveExpansion.sectors[section.coerceIn(0,PassiveExpansion.sectorCount-1)].title)+" · "+(zoom*100).roundToInt()+"%",14f,c.accent,Modifier.weight(1f),true)
-            SmallButton("›",{jump(if(section==PassiveExpansion.sectorCount-1)-1 else section+1)},Modifier.width(40.dp))
             SmallButton("Frontier",{frontier()},Modifier.width(80.dp))
         }
         Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
             Canvas(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(10.dp)).background(c.surface).clipToBounds()
                 .onSizeChanged{viewport=it}.testTag("unified-passive-map")
-                .semantics{contentDescription="Continuous Gold and Gem passive map. Drag and pinch, or use section arrows."
+                .semantics{contentDescription="Continuous Gold and Gem passive map. Drag and pinch."
                     customActions=map.points.filter{revealed(it)||it.expansion?.path?.isEmpty()==true}.take(200).map{p->CustomAccessibilityAction("Inspect "+p.title){open(p);true}}}
                 .pointerInput(Unit){detectTransformGestures{centroid,pan,factor,_->
                     val w=size.width.toFloat();val h=size.height.toFloat()
@@ -215,6 +213,6 @@ private fun UnifiedPassiveContent(ledger:Ledger,onGold:(Int)->Unit,onGem:(String
                 }
             }
         }
-        FitText("Gold core · Gem expansion at the outer edge · Drag / pinch · Arrows jump between connected sectors",11f,c.ink2,Modifier.fillMaxWidth(),maxLines=2)
+        FitText("Gold core · Gem expansion at the outer edge · Drag / pinch",11f,c.ink2,Modifier.fillMaxWidth(),maxLines=2)
     }
 }

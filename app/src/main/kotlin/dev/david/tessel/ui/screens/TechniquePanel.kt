@@ -1,13 +1,15 @@
 package dev.david.tessel.ui.screens
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.*
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import dev.david.tessel.core.content.*
 import dev.david.tessel.core.stats.Ledger
@@ -49,5 +51,25 @@ internal fun TechniquePanel(ledger:Ledger,sector:Int,onBuy:(String)->Unit,onBack
             }
         }
         FitText("Gems come from campaign victories. Each frame has independent skill ranks.",12f,c.ink2,Modifier.fillMaxWidth())
+    }
+}
+
+@Composable
+internal fun TechniqueControl(frame:TankEvolution,active:Int,cooldown:Int,activate:()->Unit){
+    val c=Theme.colors
+    val technique=Techniques.of(frame)
+    val seconds=maxOf(active,cooldown)
+    val label=when{
+        seconds>0->"${seconds}s"
+        technique.kind==TechniqueKind.AUTO_AIM->"Aim"
+        else->"Ability"
+    }
+    val shape=androidx.compose.foundation.shape.CircleShape
+    Box(Modifier.size(48.dp).clip(shape).background(c.ground.copy(alpha=.20f))
+        .border(1.dp,c.accent.copy(alpha=.46f),shape)
+        .clickable(enabled=seconds==0,onClick=activate)
+        .semantics{contentDescription=if(seconds==0)technique.name else "${technique.name} · $seconds seconds"},
+        contentAlignment=Alignment.Center){
+        dev.david.tessel.ui.components.Text(label,dev.david.tessel.ui.theme.Type.footnote,c.ink.copy(alpha=.78f))
     }
 }

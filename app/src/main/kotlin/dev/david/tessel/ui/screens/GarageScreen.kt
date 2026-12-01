@@ -1,14 +1,11 @@
 package dev.david.tessel.ui.screens
 
+import androidx.compose.foundation.lazy.grid.*
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -74,54 +71,39 @@ internal fun WorkshopPreview(settings:Settings,ledger:Ledger,id:Int?,modifier:Mo
     }
 }
 @Composable
-internal fun WorkshopPages(page:Int,count:Int,set:(Int)->Unit){
-    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
-        SmallButton("‹",{set(page-1)},Modifier.width(44.dp),enabled=page>0)
-        FitText("${page+1} / ${maxOf(1,count)}",13f,Theme.colors.ink2,Modifier.width(54.dp))
-        SmallButton("›",{set(page+1)},Modifier.width(44.dp),enabled=page+1<count)
+internal fun CosmeticTile(settings:Settings, ledger:Ledger, id:Int, modifier:Modifier, action:@Composable ()->Unit){
+    val label = Workshop.item(id)?.title ?: GarageCatalog.items[id].label
+    Column(modifier.depotPanel().padding(6.dp), horizontalAlignment=Alignment.CenterHorizontally){
+        WorkshopPreview(settings,ledger,id,Modifier.fillMaxWidth().weight(1f).semantics { contentDescription=label })
+        action()
     }
 }
+
 @Composable
-fun GarageScreen(settings: Settings, ledger: Ledger, onChange: ((Settings) -> Settings) -> Unit, onBack: () -> Unit, onShop: () -> Unit = onBack,
-    equipFinish:(Int)->Unit={},resetFinishes:()->Unit={},locate:((Int)->Unit)?=null) {
+fun GarageScreen(settings: Settings, ledger: Ledger, onChange: ((Settings) -> Settings) -> Unit, onBack: () -> Unit,
+    equipFinish:(Int)->Unit={},resetFinishes:()->Unit={}) {
     val c=Theme.colors
-    var tab by androidx.compose.runtime.saveable.rememberSaveable{mutableIntStateOf(0)}
-    var page by androidx.compose.runtime.saveable.rememberSaveable(tab){mutableIntStateOf(0)}
-    var picked by androidx.compose.runtime.saveable.rememberSaveable(tab){mutableIntStateOf(-1)}
-    val groups=listOf("Body","Turret","Paint","Skin","Finishes","Effects")
-    val ids=when(tab){in 0..3->GarageCatalog.items.filter{it.slot.ordinal==tab}.map{it.id}
-        4->Workshop.items.filter{it.slot.ordinal<3}.map{it.id};else->Workshop.items.filter{it.slot.ordinal>=3}.map{it.id}}
+    val ids=remember(ledger){GarageCatalog.items.map{it.id}.filter(ledger::ownsCosmetic)+Workshop.items.map{it.id}.filter{Workshop.owned(ledger,it)}}
     AdaptiveMenu{
-        Column(Modifier.fillMaxSize().background(c.ground).windowInsetsPadding(WindowInsets.displayCutout).padding(8.dp)){
+        Column(Modifier.fillMaxSize().background(c.ground).padding(8.dp)){
             AccountHeader("Tank Garage",ledger,onBack)
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
-                groups.forEachIndexed{i,v->DepotAction(v,{tab=i},Modifier.weight(1f).height(34.dp),primary=i==tab)}
-            }
-            Row(Modifier.fillMaxWidth().weight(1f),horizontalArrangement=Arrangement.spacedBy(12.dp)){
-                Column(Modifier.weight(.42f).fillMaxHeight()){
-                    WorkshopPreview(settings,ledger,picked.takeIf{it>=0},Modifier.fillMaxWidth().weight(1f))
+            Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                Column(Modifier.weight(.35f).fillMaxHeight()){
+                    WorkshopPreview(settings,ledger,null,Modifier.fillMaxWidth().weight(1f))
                     Segmented(CharacterDef.entries.map{it.label},settings.tankClass.ordinal,{i->onChange{it.copy(tankClass=CharacterDef.fromId(i))}})
-                    FitText("HP ${Balance.PLAYER_HP+settings.difficulty.bonusHp+settings.tankClass.extraHp} · Speed ${(settings.tankClass.speedScale*100).toInt()}%",12f,c.ink2,Modifier.fillMaxWidth())
+                    SmallButton("Default look",{onChange{it.copy(tankLook=TankLook())};resetFinishes()},Modifier.fillMaxWidth())
                 }
-                Column(Modifier.weight(.58f).fillMaxHeight(),verticalArrangement=Arrangement.SpaceEvenly){
-                    for(row in ids.drop(page*4).take(4).chunked(2)){
-                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
-                            for(id in row){
-                                val f=Workshop.item(id);val old=GarageCatalog.items.getOrNull(id)
-                                val owned=Workshop.owned(ledger,id)
-                                val equipped=if(f!=null)ledger.campaign.selected(f.slot.ordinal)==id-Workshop.FIRST else settings.tankLook.get(old!!.slot)==id
-                                val state=if(equipped)"Equipped" else if(owned)"Owned" else "Locked"
-                                DepotAction("${f?.title?:old!!.label} · $state",{
-                                    picked=id
-                                    if(owned){if(f!=null)equipFinish(id) else onChange{it.copy(tankLook=it.tankLook.equip(id,ledger.cosmeticOwned))}}
-                                },Modifier.weight(1f).height(43.dp),primary=equipped)
-                            }
+                LazyVerticalGrid(GridCells.Adaptive(112.dp),Modifier.weight(.65f).fillMaxHeight().testTag("garage-grid"),
+                    verticalArrangement=Arrangement.spacedBy(5.dp),horizontalArrangement=Arrangement.spacedBy(5.dp)){
+                    items(ids,key={it}){id->
+                        val finish=Workshop.item(id)
+                        val equipped=if(finish!=null)ledger.campaign.selected(finish.slot.ordinal)==id-Workshop.FIRST
+                            else settings.tankLook.get(GarageCatalog.items[id].slot)==id
+                        CosmeticTile(settings,ledger,id,Modifier.height(112.dp)){
+                            DepotAction(if(equipped)"Equipped" else "Equip",{
+                                if(finish!=null)equipFinish(id) else onChange{it.copy(tankLook=it.tankLook.equip(id,ledger.cosmeticOwned))}
+                            },Modifier.fillMaxWidth().height(35.dp).testTag("equip-"+id),enabled=!equipped)
                         }
-                    }
-                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
-                        WorkshopPages(page,(ids.size+3)/4){page=it}
-                        if(picked>=0&&!Workshop.owned(ledger,picked))SmallButton("View in shop",{locate?.invoke(picked)?:onShop()},Modifier.width(90.dp))
-                        else SmallButton("Default look",{onChange{it.copy(tankLook=TankLook())};resetFinishes();picked=-1},Modifier.width(90.dp))
                     }
                 }
             }
@@ -133,19 +115,9 @@ fun GarageScreen(settings: Settings, ledger: Ledger, onChange: ((Settings) -> Se
 @Composable internal fun HangarPlate(modifier:Modifier){
     val c=Theme.colors
     Canvas(modifier){
-        val r=size.minDimension*.43f
-        val path=androidx.compose.ui.graphics.Path()
-        fun ring(scale:Float){
-            path.reset()
-            for(i in 0..5){
-                val angle=(Math.PI/3*i)
-                val x=center.x+kotlin.math.cos(angle).toFloat()*r*scale
-                val y=center.y+kotlin.math.sin(angle).toFloat()*r*scale*.82f
-                if(i==0)path.moveTo(x,y)else path.lineTo(x,y)
-            }
-            path.close()
-        }
-        ring(1f);drawPath(path,c.accent.copy(alpha=.045f));drawPath(path,c.accent.copy(alpha=.24f),style=androidx.compose.ui.graphics.drawscope.Stroke(1.6f))
-        ring(.88f);drawPath(path,c.ink2.copy(alpha=.13f),style=androidx.compose.ui.graphics.drawscope.Stroke(1f))
+        val width=size.minDimension*.82f
+        val height=width*.60f
+        drawOval(c.line,androidx.compose.ui.geometry.Offset(center.x-width/2,center.y-height/2),
+            androidx.compose.ui.geometry.Size(width,height),style=androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
     }
 }

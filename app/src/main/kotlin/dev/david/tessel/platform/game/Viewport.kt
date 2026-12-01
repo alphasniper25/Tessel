@@ -50,8 +50,8 @@ class Viewport {
     }
 
     /** Close, isolated codex training camera. Never used in live gameplay. */
-    fun preview(width: Int,height: Int,x: Float,y: Float) {
-        scale=min(width/540f,height/270f).coerceAtLeast(.01f)
+    fun preview(width: Int,height: Int,x: Float,y: Float,span:Float=540f) {
+        scale=min(width/span,height/(span*.5f)).coerceAtLeast(.01f)
         left=width/2f-x*scale
         top=height/2f-y*scale
     }

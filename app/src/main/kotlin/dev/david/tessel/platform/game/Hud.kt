@@ -130,11 +130,20 @@ class Hud(private val density: Float, fontScale: Float) {
         canvas.drawText(buf.chars,0,buf.length,x,y,paint);paint.textScaleX=old
     }
 
+    private val clearLabel=Paint(Paint.ANTI_ALIAS_FLAG).apply{textAlign=Paint.Align.CENTER;typeface=android.graphics.Typeface.DEFAULT_BOLD}
     fun draw(canvas: Canvas, w: World, palette: Palette, insetLeft: Int, insetTop: Int, insetRight: Int, me: Int, now: Long) {
         safe=ScreenFit.safe(canvas.width,canvas.height,insetLeft,insetTop,insetRight)
         centerWidth=ScreenFit.hudCenterWidth(safe,density)
         centerX=(safe.left+safe.right)*.5f
         compact=safe.width/density<700f
+        val seconds=w.clearSecondsLeft
+        if(seconds>0){
+            clearLabel.color=palette.ink
+            clearLabel.alpha=90
+            clearLabel.textSize=minOf(canvas.height*.19f,88f*density)
+            buf.clear().put(seconds)
+            canvas.drawText(buf.chars,0,buf.length,centerX,canvas.height*.49f-(clearLabel.ascent()+clearLabel.descent())/2,clearLabel)
+        }
         val pl = w.players
         val left = insetLeft + 20f * density
         val top = insetTop + 18f * density

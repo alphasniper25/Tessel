@@ -1,47 +1,31 @@
 package dev.david.tessel.ui.screens
 
-import android.graphics.Paint
-import android.graphics.Typeface
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.listSaver
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.david.tessel.core.content.*
 import dev.david.tessel.core.sim.*
 import dev.david.tessel.platform.game.ShopView
-import dev.david.tessel.platform.game.ShopOffer
-import dev.david.tessel.platform.game.TankArt
 import dev.david.tessel.ui.components.*
 import dev.david.tessel.ui.theme.*
 import java.util.Locale
@@ -150,146 +134,29 @@ fun TankShopStats(shop:ShopView,modifier:Modifier=Modifier){
         }
     }
 }
-/** One camera per active run, retained across tabs, stages and overlays. */
+/** Restore branch and selection across rotations and stage-shop tabs. */
 class UpgradeMapSession{
     var frame by mutableIntStateOf(-1);private set
-    var camera by mutableStateOf(UpgradeMapCamera())
+    var family by mutableIntStateOf(-1)
     var selected by mutableIntStateOf(-1)
-    fun useFrame(f:TankEvolution){if(frame!=f.ordinal){frame=f.ordinal;camera=UpgradeMapCamera();selected=-1}}
-    fun clear(){frame=-1;camera=UpgradeMapCamera();selected=-1}
+    fun useFrame(f:TankEvolution){if(frame!=f.ordinal){clear();frame=f.ordinal}}
+    fun clear(){frame=-1;family=-1;selected=-1}
     companion object{
-        val StateSaver=listSaver<UpgradeMapSession,Float>(
-            save={listOf(it.frame.toFloat(),it.camera.zoom,it.camera.x,it.camera.y,it.selected.toFloat())},
-            restore={v->UpgradeMapSession().apply{frame=v[0].toInt();camera=UpgradeMapCamera(v[1],v[2],v[3]);selected=v[4].toInt()}})
+        val StateSaver=listSaver<UpgradeMapSession,Number>(
+            save={listOf(it.frame,it.family,it.selected)},
+            restore={v->UpgradeMapSession().apply{
+                frame=v[0].toInt()
+                if(v.size==3){family=v[1].toInt();selected=v[2].toInt()}
+                else if(v.size==5){
+                    selected=v[4].toInt()
+                    if(selected in 0 until Upgrades.count && frame in TankEvolution.entries.indices)
+                        family=Upgrades.family(selected,TankEvolution.fromId(frame)).ordinal
+                }
+            }})
     }
 }
 @Composable
 fun rememberUpgradeMapSession()=rememberSaveable(saver=UpgradeMapSession.StateSaver){UpgradeMapSession()}
-
-@Composable
-private fun UpgradeCanvas(shop:ShopView,map:UpgradeNetwork,camera:UpgradeMapCamera,selected:Int,onCamera:(UpgradeMapCamera)->Unit,onInspect:(Int)->Unit,modifier:Modifier=Modifier){
-    val c=Theme.colors;val data=shop.ability?:return
-    val art=remember{TankArt()}
-    val paint=remember{Paint(Paint.ANTI_ALIAS_FLAG).apply{typeface=Typeface.DEFAULT_BOLD;textAlign=Paint.Align.CENTER}}
-    val liveCam by rememberUpdatedState(camera)
-    val liveMap by rememberUpdatedState(map)
-    val liveInspect by rememberUpdatedState(onInspect)
-    val moveCamera by rememberUpdatedState(onCamera)
-    var viewport by remember{mutableStateOf(IntSize.Zero)}
-    val offers=shop.offers.filter{!it.empty&&!it.maxed}.associateBy{it.upgradeId}
-    val pulse=remember{Animatable(0f)}
-    var previous by remember(shop.frame){mutableStateOf(data.ranks.copyOf())}
-    var acquired by remember(shop.frame){mutableStateOf(emptySet<Pair<Int,Int>>())}
-    LaunchedEffect(data.ranks.toList()){
-        acquired=buildSet{for(id in data.ranks.indices)for(rank in (previous[id]+1)..data.ranks[id])add(id to rank)}
-        previous=data.ranks.copyOf()
-        if(acquired.isNotEmpty()){pulse.snapTo(1f);pulse.animateTo(0f,tween(650))}
-    }
-    Column(modifier.clip(RoundedCornerShape(10.dp)).background(c.surface)){
-        Row(Modifier.fillMaxWidth().padding(4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
-            fun zoom(f:Float){val w=viewport.width.toFloat();val h=viewport.height.toFloat();moveCamera(liveCam.gesture(w,h,liveMap,w/2,h/2,0f,0f,f))}
-            SmallButton("−",{zoom(.75f)},Modifier.width(42.dp))
-            SmallButton("+",{zoom(1.33f)},Modifier.width(42.dp))
-            SmallButton("Fit",{moveCamera(UpgradeMapCamera())},Modifier.width(48.dp))
-            if(offers.isNotEmpty())SmallButton("Offers",{
-                val available=offers.values.sortedBy{it.slot}
-                val next=available[(available.indexOfFirst{it.upgradeId==selected}+1)%available.size]
-                val node=map.lanes.firstOrNull{it.id==next.upgradeId}?.nodes?.getOrNull(data.ranks[next.upgradeId].coerceAtMost(Upgrades.runCap(next.upgradeId)-1))
-                if(node!=null){liveInspect(next.upgradeId)}
-            },Modifier.width(60.dp))
-            FitText("${(camera.zoom*100).roundToInt()}% · ${shop.frame.label}",12f,c.ink2,Modifier.weight(1f))
-            FitText("${offers.values.count{it.affordable}} affordable · ${offers.size}/3 offers",12f,c.accent,Modifier.width(146.dp))
-        }
-        Box(Modifier.weight(1f).fillMaxWidth()){
-        Canvas(Modifier.fillMaxSize().clipToBounds().onSizeChanged{next->
-            if(viewport!=next&&next.width>0&&next.height>0)moveCamera(liveCam.bounded(next.width.toFloat(),next.height.toFloat(),liveMap))
-            viewport=next
-        }.testTag("upgrade-map")
-            .semantics{contentDescription="Upgrade map for ${shop.frame.label}. ${map.nodes.size} ranks. Drag and pinch to zoom."
-                customActions=map.lanes.map{lane->CustomAccessibilityAction("Inspect "+Upgrades.cardName(lane.id,shop.frame)){liveInspect(lane.id);true}}}
-            .pointerInput(Unit){detectTransformGestures{centroid,pan,z,_->moveCamera(liveCam.gesture(size.width.toFloat(),size.height.toFloat(),liveMap,centroid.x,centroid.y,pan.x,pan.y,z))}}
-            .pointerInput(Unit){detectTapGestures{at->liveInspect(liveCam.hit(liveMap,size.width.toFloat(),size.height.toFloat(),at.x,at.y,10.dp.toPx())?:-1)}}){
-            val w=size.width;val h=size.height;val scale=camera.scale(w,h,map)
-            fun pos(x:Float,y:Float)=Offset(camera.sx(x,w,h,map),camera.sy(y,w,h,map))
-            fun text(v:String,at:Offset,sz:Float,tint:Color){
-                paint.color=tint.toArgb();paint.textSize=sz;drawContext.canvas.nativeCanvas.drawText(v,at.x,at.y+sz*.34f,paint)
-            }
-            val r=UpgradeNetwork.NODE_RADIUS*scale
-            val hub=pos(0f,0f)
-            // Render the exact tested geometry. Shared family arcs are drawn
-            // once; separate radial lane entrances never cut across rank chains.
-            fun edge(e:UpgradeMapEdge,tint:Color,width:Float)=
-                drawLine(tint,pos(e.a.x,e.a.y),pos(e.b.x,e.b.y),width)
-            for(b in map.branches){
-                val tint=familyColor(b.family,c.dark)
-                val joint=pos(b.x,b.y)
-                for(segment in b.trunk)edge(segment,tint.copy(alpha=.70f),1.5.dp.toPx())
-                drawCircle(tint,3.8f*scale,joint)
-                for(lane in b.lanes){
-                    val id=lane.id;val owned=data.ranks[id];val cap=data.caps[id];val offer=offers[id]
-                    val ready=offer?.affordable==true&&!shop.selfReady&&shop.perkOffers.isEmpty()
-                    val offeredTint=offer?.let{rarityColor(it.rarity,c.dark)}?:tint
-                    val active=owned>0||offer!=null||id==selected
-                    edge(lane.entrance,(if(offer!=null)offeredTint else tint).copy(alpha=if(active).80f else .30f),if(active)1.5.dp.toPx() else .8.dp.toPx())
-                    for((index,segment) in lane.rankEdges.withIndex()){
-                        val z=lane.nodes[index+1]
-                        val rankActive=z.rank<=owned || (offer!=null&&z.rank in (owned+1)..(owned+offer.levels))
-                        edge(segment,(if(z.rank>owned&&rankActive)offeredTint else tint).copy(alpha=if(rankActive).85f else .34f),if(rankActive)1.6.dp.toPx() else .8.dp.toPx())
-                    }
-                    for(n in lane.nodes){
-                        val at=pos(n.x,n.y)
-                        val own=n.rank<=owned
-                        val offered=offer!=null&&n.rank>owned&&n.rank<=owned+offer.levels
-                        val col=if(offered)offeredTint else tint
-                        if(offered&&ready){drawCircle(col.copy(alpha=.13f),r*1.48f,at);drawCircle(col.copy(alpha=.24f),r*1.22f,at)}
-                        drawCircle(if(own)tint.copy(alpha=.88f) else if(offered)col.copy(alpha=if(ready).28f else .10f) else c.ground,r,at)
-                        drawCircle(col.copy(alpha=when{own||offered&&ready->1f;offered->.75f;n.rank>cap->.26f;else->.58f}),r,at,style=Stroke(if(id==selected||offered)1.6.dp.toPx() else .8.dp.toPx()))
-                        if(r>=2.6.dp.toPx())upgradeGlyph(id,at,r*.62f,if(own)c.ground else col.copy(alpha=if(offered).98f else if(cap<0||n.rank>cap).35f else .84f))
-                        if(own&&(id to n.rank) in acquired&&pulse.value>0f)drawCircle(tint.copy(alpha=pulse.value*.75f),r*(1.15f+(1f-pulse.value)*.85f),at,style=Stroke(2.dp.toPx()))
-                        if(offered&&offer?.locked==true)drawCircle(c.coin,max(1.5.dp.toPx(),r*.19f),at+Offset(r*.75f,-r*.75f))
-                    }
-                }
-            }
-            // Keep the five category labels legible without boxing the map.
-            // Resolve close labels in screen coordinates; their branch nodes
-            // and camera hit-test positions remain untouched.
-            val occupied=mutableListOf<androidx.compose.ui.geometry.Rect>()
-            for(b in map.branches){
-                val base=pos(b.labelX,b.labelY)
-                val title=category(b.family,shop.frame).uppercase()
-                val sz=max(8.dp.toPx(),12f*scale)
-                paint.textSize=sz
-                val half=paint.measureText(title)*.5f+3.dp.toPx()
-                val halfH=sz*.72f
-                val x=base.x
-                val direction=if(base.y>=hub.y)1f else -1f
-                var y=base.y
-                var box=androidx.compose.ui.geometry.Rect(x-half,y-halfH,x+half,y+halfH)
-                repeat(6){
-                    if(occupied.any{it.overlaps(box)}){
-                        y+=direction*(halfH*2f+2.dp.toPx())
-                        box=androidx.compose.ui.geometry.Rect(x-half,y-halfH,x+half,y+halfH)
-                    }
-                }
-                if(occupied.any{it.overlaps(box)})continue
-                occupied+=box
-                paint.color=c.surface.toArgb()
-                paint.style=Paint.Style.STROKE;paint.strokeWidth=2.8.dp.toPx()
-                drawContext.canvas.nativeCanvas.drawText(title,x,y+sz*.34f,paint)
-                paint.style=Paint.Style.FILL
-                text(title,Offset(x,y),sz,familyColor(b.family,c.dark))
-            }
-            val hr=max(11.dp.toPx(),28f*scale)
-            drawCircle(c.ground,hr,hub);drawCircle(c.accent,hr,hub,style=Stroke(1.6.dp.toPx()))
-            art.draw(drawContext.canvas.nativeCanvas,hub.x,hub.y,hr*.42f,.8f,-.6f,shop.character,shop.look,c.ink.toArgb(),c.accentFacet.toArgb(),c.ground.toArgb(),evolution=shop.frame,projectileRadius=data.metrics[TankMetric.SIZE.ordinal].takeIf{it.isFinite()}?.div(2f)?:TankWeaponGeometry.baseRadius(shop.frame))
-        }
-        }
-        Row(Modifier.fillMaxWidth().padding(horizontal=7.dp,vertical=3.dp),horizontalArrangement=Arrangement.SpaceBetween){
-            FitText("${map.ids.sumOf{data.ranks[it]}} owned · ${map.nodes.size} ranks",11f,c.ink2)
-            FitText("Drag · Pinch · Filled: owned · Glow: offer",11f,c.ink3)
-        }
-    }
-}
 
 @Composable
 private fun UpgradeInspector(shop:ShopView,id:Int,onClose:()->Unit,onBuy:(Int)->Unit,onLock:(Int,Boolean)->Unit,modifier:Modifier=Modifier){
@@ -359,23 +226,31 @@ private fun UpgradeInspector(shop:ShopView,id:Int,onClose:()->Unit,onBuy:(Int)->
 @Composable
 fun AbilityRankShop(shop:ShopView,onBuy:(Int)->Unit,onLock:(Int,Boolean)->Unit,session:UpgradeMapSession=rememberUpgradeMapSession()){
     if(shop.ability==null)return
-    val map=remember(shop.frame){UpgradeNetwork.create(shop.frame)}
-    LaunchedEffect(shop.frame){session.useFrame(shop.frame)}
-    val camera=if(session.frame==shop.frame.ordinal)session.camera else UpgradeMapCamera()
-    val selected=if(session.frame==shop.frame.ordinal)session.selected else -1
-    fun choose(id:Int){session.useFrame(shop.frame);session.selected=id}
-    fun move(cam:UpgradeMapCamera){session.useFrame(shop.frame);session.camera=cam}
-    BackHandler(enabled=selected>=0){session.selected=-1}
-    BoxWithConstraints(Modifier.fillMaxSize().testTag("upgrade-network")){
-        val inspect=selected in map.ids
-        if(maxWidth>=maxHeight*1.35f){
-            Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                UpgradeCanvas(shop,map,camera,selected,{move(it)},{choose(it)},Modifier.weight(if(inspect).63f else 1f).fillMaxHeight())
-                if(inspect)UpgradeInspector(shop,selected,{session.selected=-1},onBuy,onLock,Modifier.weight(.37f).fillMaxHeight())
+    val frame=shop.frame
+    val groups=remember(frame){(0 until Upgrades.count).filter{Upgrades.offered(it,frame)}.groupBy{Upgrades.family(it,frame)}}
+    val family=CardFamily.entries.getOrNull(session.family).takeIf{session.frame==frame.ordinal}
+    val ids=groups[family].orEmpty()
+    val selected=session.selected.takeIf{session.frame==frame.ordinal && it in ids}
+    fun close(){if(selected!=null)session.selected=-1 else session.family=-1}
+    BackHandler(enabled=family!=null){close()}
+    val nodes=if(family==null)groups.keys.map{BranchNode(it.name.lowercase().replaceFirstChar(Char::uppercase))}
+        else ids.map{BranchNode(Upgrades.cardName(it,frame),selected=it==selected)}
+    val hub=BranchNode(family?.name?.lowercase()?.replaceFirstChar(Char::uppercase)?:frame.label,tank=if(family==null)frame else null)
+    Column(Modifier.fillMaxSize().testTag("upgrade-network")){
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+            for(offer in shop.offers.filter{!it.empty && Upgrades.offered(it.upgradeId,frame)}){
+                SmallButton(Upgrades.cardName(offer.upgradeId,frame),{
+                    session.useFrame(frame);session.family=Upgrades.family(offer.upgradeId,frame).ordinal;session.selected=offer.upgradeId
+                },Modifier.widthIn(min=82.dp),active=selected==offer.upgradeId)
             }
-        }else Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(6.dp)){
-            UpgradeCanvas(shop,map,camera,selected,{move(it)},{choose(it)},Modifier.weight(if(inspect).54f else 1f).fillMaxWidth())
-            if(inspect)UpgradeInspector(shop,selected,{session.selected=-1},onBuy,onLock,Modifier.weight(.46f).fillMaxWidth())
+        }
+        Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+            BranchStar(hub,nodes,emptyList(),Modifier.weight(if(selected==null)1f else .53f).fillMaxHeight().testTag("upgrade-map")){node->
+                if(node==hub){session.family=-1;session.selected=-1}
+                else if(family==null){session.useFrame(frame);session.family=groups.keys.elementAt(nodes.indexOf(node)).ordinal}
+                else{session.useFrame(frame);session.selected=ids[nodes.indexOf(node)]}
+            }
+            if(selected!=null)UpgradeInspector(shop,selected,::close,onBuy,onLock,Modifier.weight(.47f).fillMaxHeight())
         }
     }
 }

@@ -2701,8 +2701,8 @@
   "organic": {
     "coreGems": 2,
     "rootGems": 3,
-    "generalCycleLayers": 2,
-    "generalRequiredLayers": 2,
+    "generalCycleLayers": 6,
+    "generalRequiredLayers": 6,
     "tankRequiredRanks": 2,
     "abilityMilestone": 1,
     "prestigeCap": 3,

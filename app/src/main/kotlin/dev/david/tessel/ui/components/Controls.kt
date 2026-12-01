@@ -3,6 +3,9 @@ package dev.david.tessel.ui.components
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -40,7 +43,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -182,22 +184,9 @@ fun NavRow(title: String, onClick: (() -> Unit)?, modifier: Modifier = Modifier,
             Text(value, Type.body, c.ink2)
             Spacer(Modifier.width(Space.x2))
         }
-        if (enabled) Chevron(c.ink3)
     }
 }
 
-@Composable
-fun Chevron(color: Color, modifier: Modifier = Modifier) {
-    Canvas(modifier.size(width = 8.dp, height = 14.dp)) {
-        val stroke = 2.dp.toPx()
-        val w = size.width - stroke
-        val h = size.height
-        drawLine(color, Offset(stroke / 2, stroke / 2), Offset(w, h / 2), stroke, StrokeCap.Round)
-        drawLine(color, Offset(w, h / 2), Offset(stroke / 2, h - stroke / 2), stroke, StrokeCap.Round)
-    }
-}
-
-/** A back control on the leading edge: chevron and the name of where it goes. */
 @Composable
 fun BackButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val c = Theme.colors
@@ -211,8 +200,6 @@ fun BackButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier
             .padding(horizontal = Space.x2),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Chevron(c.ink, Modifier.graphicsLayer { rotationZ = 180f })
-        Spacer(Modifier.width(Space.x2))
         Text(label, Type.body, c.ink)
     }
 }
@@ -221,9 +208,18 @@ fun BackButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier
 @Composable
 fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     val c = Theme.colors
+    val choose by rememberUpdatedState(onSelect)
     BoxWithConstraints(
         modifier
             .fillMaxWidth()
+            .pointerInput(options.size){
+                var finger=0f
+                detectHorizontalDragGestures(onDragStart={finger=it.x}){change,dx->
+                    change.consume()
+                    finger+=dx
+                    if(options.isNotEmpty())choose((finger/size.width*options.size).toInt().coerceIn(options.indices))
+                }
+            }
             .height(40.dp)
             .clip(RoundedCornerShape(Corner.chip))
             .background(c.track)

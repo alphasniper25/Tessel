@@ -20,7 +20,7 @@ data class ExpansionNode(val id:String,val sector:Int,val path:String,val effect
     val depth get()=path.length
 }
 object PassiveExpansion{
-    const val MAX_OWNED=16384
+    const val MAX_OWNED=32768
     const val MAX_DEPTH=96
     const val MAX_GEMS=B.Permanent.Research.gemWalletLimit
     const val MAX_COUNT=B.Permanent.Research.effectiveRankLimit

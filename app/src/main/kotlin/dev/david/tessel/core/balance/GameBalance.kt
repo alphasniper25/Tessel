@@ -2,7 +2,7 @@
 package dev.david.tessel.core.balance
 
 object GameBalance {
-    const val CHECKSUM = "cb22cee7b7ce2fca6073b522ff46104dc279525d97d2637cb4bee05c79df7571"
+    const val CHECKSUM = "118e397ac19c244fdb68d20af3462242635c09f5fd23c55fbf2eda7d738a312d"
     class DifficultyTuning(
         val spawn: Float,
         val speed: Float,
@@ -917,8 +917,8 @@ object GameBalance {
     object Organic {
         const val coreGems: Int = 2
         const val rootGems: Int = 3
-        const val generalCycleLayers: Int = 2
-        const val generalRequiredLayers: Int = 2
+        const val generalCycleLayers: Int = 6
+        const val generalRequiredLayers: Int = 6
         const val tankRequiredRanks: Int = 2
         const val abilityMilestone: Int = 1
         const val prestigeCap: Int = 3

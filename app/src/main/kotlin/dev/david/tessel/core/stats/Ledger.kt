@@ -1,4 +1,5 @@
 package dev.david.tessel.core.stats
+import dev.david.tessel.core.content.Perks
 import dev.david.tessel.core.content.Workshop
 import dev.david.tessel.core.content.WorkshopQuote
 import dev.david.tessel.core.content.SkillGraph
@@ -206,6 +207,60 @@ class Ledger {
         }
         return bought
     }
+    /** Developer-only catalogue flags. Encounter and victory counters remain real gameplay history. */
+    internal fun discoverEverything():Int {
+        val added=(TankEvolution.entries.size-java.lang.Long.bitCount(discoveredTanks))+
+            (Upgrades.count-java.lang.Long.bitCount(discoveredCards))+
+            (Perks.count-Integer.bitCount(discoveredPerks))+seen.count{!it}
+        discoveredTanks=(1L shl TankEvolution.entries.size)-1
+        discoveredCards=(1L shl Upgrades.count)-1
+        discoveredPerks=(1 shl Perks.count)-1
+        seen.fill(true)
+        return added
+    }
+
+    /** Finite entitlements for every current shop item, frame, license and general level.
+     * Build the expansion set once. Copying it for each rank takes quadratic time. */
+    internal fun buyEverything():Int {
+        var changed=discoverEverything()
+        val previousGold=infiniteGold
+        val previousGems=infiniteGems
+        setTestWallet(true,true)
+        try {
+            if(!garageMigrated)migrateGarage(cosmeticOwned)
+            for(id in Workshop.ids)if(checkout(Workshop.quote(id)!!,0))changed++
+            changed+=coreRemaining
+            for(node in SkillGraph.nodes)researchSkills=researchSkills or SkillGraph.bit(node.id)
+            for(track in GeneralTrack.entries){
+                changed+=(cycleRanks-rank(track)).coerceAtLeast(0)+(B.Organic.generalCycleLayers-gates(track)).coerceAtLeast(0)
+                repeatRanks[track.ordinal]=maxOf(rank(track),cycleRanks)
+                repeatGates[track.ordinal]=maxOf(gates(track),B.Organic.generalCycleLayers)
+            }
+            if(buyTankCore())changed++
+            val all=expansions.toMutableSet()
+            for(sector in 1 until PassiveExpansion.sectorCount){
+                val root=PassiveExpansion.root(sector)
+                all.add(root)
+                var frontier=listOf(root)
+                repeat(B.Organic.legacyPurchaseDepth){
+                    frontier=frontier.flatMap{PassiveExpansion.children(it)}.map{it.id}
+                    all.addAll(frontier)
+                }
+            }
+            for(frame in TankEvolution.entries){
+                for(effect in TankMastery.effects){
+                    for(gate in 1..TankMastery.MAX_LAYER)all.add(TankMastery.id(frame,effect,gate,true))
+                    for(rank in 1..TankMastery.MAX_RANK)all.add(TankMastery.id(frame,effect,rank))
+                }
+                for(rank in 1..Techniques.MAX_RANK)all.add(Techniques.rankId(frame,rank))
+            }
+            all.add(Techniques.modeId(1));all.add(Techniques.modeId(2))
+            changed+=all.size-expansions.size
+            expansions=all
+            for(link in OrganicResearch.bridges)if(buyBridge(link.id))changed++
+            return changed
+        } finally {setTestWallet(previousGold,previousGems)}
+    }
     /** Newest first, at most [MAX_RUNS]. */
     val runs = ArrayList<RunEntry>()
     val totals = Totals()
@@ -316,7 +371,14 @@ class Ledger {
         val old = if (effect in TankMastery.effects) (veteranRank(frame,effect) - masteryRank(frame,effect)).coerceAtLeast(0) else 0
         old + bridge.coerceAtMost(B.Organic.bridgeStackCap) + if (effect == ExpansionEffect.POWER) OrganicResearch.prestigeCounts(level(frame)) else 0
     }
-    fun knowsTank(f:TankEvolution)=discoveredTanks and (1L shl f.ordinal)!=0L||PassiveExpansion.root(PassiveExpansion.frameId(f)) in expansions
+    private fun recordedTank(f:TankEvolution)=discoveredTanks and (1L shl f.ordinal)!=0L || ownsTank(f)
+    fun knowsTank(f:TankEvolution):Boolean = recordedTank(f) || TankEvolution.entries.any { child ->
+        if(!recordedTank(child))false else {
+            var parent=child.parent
+            while(parent>=0 && parent!=f.ordinal)parent=TankEvolution.entries[parent].parent
+            parent==f.ordinal
+        }
+    }
     fun knowsCard(id:Int)=id in 0 until Upgrades.count&&discoveredCards and (1L shl id)!=0L
     fun knowsPerk(id:Int)=id in 0 until dev.david.tessel.core.content.Perks.count&&discoveredPerks and (1 shl id)!=0
     private fun scaled(price:Int,percent:Int)=((price.toLong()*percent+99)/100).toInt()
@@ -493,7 +555,7 @@ class Ledger {
         discoveredTanks=discoveredTanks or t.tankMask;discoveredCards=discoveredCards or t.cardMask;discoveredPerks=discoveredPerks or t.perkMask
         for (type in 0 until Bestiary.size) {
             if (t.seen[type]) {
-                if (!seen[type] || t.firstStage[type] < firstStage[type]) firstStage[type] = t.firstStage[type]
+                if (!seen[type] || firstStage[type]==0 || t.firstStage[type] < firstStage[type]) firstStage[type] = t.firstStage[type]
                 seen[type] = true
             }
             defeated[type] += t.defeated[type]
@@ -604,7 +666,8 @@ class Ledger {
         val V6_TAIL get()=20+GeneralTrack.entries.size*8
         private fun tail(format:Int)=when{format>=9->V6_TAIL+V7_EXTRA+CampaignBook.BYTES;format==8->V6_TAIL+V7_EXTRA+CampaignBook.V8_BYTES;format>=7->V6_TAIL+V7_EXTRA;format>=6->V6_TAIL;format>=5->V5_TAIL;else->0}
         const val MAX_RUNS = 200
-        const val MAX_FILE_BYTES = 2 * 1024 * 1024
+        // Room for MAX_OWNED deep research IDs plus the bounded run history.
+        const val MAX_FILE_BYTES = 4 * 1024 * 1024
 
         /** Room for one entry in [write]. */
         private const val RUN_BYTES = 56

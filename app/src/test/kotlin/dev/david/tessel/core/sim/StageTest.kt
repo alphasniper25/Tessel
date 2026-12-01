@@ -38,8 +38,11 @@ class StageTest {
         repeat(TICK_HZ*20){world.step(idle)}
         assertEquals(Phase.CLEAR,world.phase)
         assertEquals(1,world.enemies.count)
+        assertEquals(0,world.clearSecondsLeft)
         world.enemies.hp[0]=0f
-        repeat(Balance.CLEAR_SECONDS*TICK_HZ-1){world.step(idle)}
+        val numbers=mutableSetOf<Int>()
+        repeat(Balance.CLEAR_SECONDS*TICK_HZ-1){world.step(idle);numbers+=world.clearSecondsLeft}
+        assertEquals((1..Balance.CLEAR_SECONDS).toSet(),numbers)
         assertEquals(Phase.CLEAR,world.phase)
         world.step(idle)
         assertEquals(Phase.SHOP,world.phase)

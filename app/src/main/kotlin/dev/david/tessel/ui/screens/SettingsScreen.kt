@@ -118,6 +118,9 @@ fun SettingsScreen(
                         )
                     }
                     Divider()
+                    ToggleRow("Follow thumb",settings.followStick,{v->onChange{it.copy(followStick=v)}},
+                        detail="Move the stick base when your thumb travels beyond its edge.")
+                    Divider()
                     ToggleRow(
                         "Left-handed",
                         settings.leftHanded,

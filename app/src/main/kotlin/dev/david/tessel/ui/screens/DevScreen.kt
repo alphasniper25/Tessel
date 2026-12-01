@@ -1,5 +1,10 @@
 package dev.david.tessel.ui.screens
 
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -97,7 +102,7 @@ fun DevScreen(
     onHaptic:(Int)->Unit,
     liveShop:ShopView?=null,
     onWallet:(Int,Int)->Unit={_,_->},
-    onCompleteFrame:((TankEvolution)->Int)?=null,
+    onCatalog:((Boolean)->Int)?=null,
     backLabel:String="Settings",
     sandbox:Boolean=false,
     onBack: () -> Unit,
@@ -142,7 +147,24 @@ fun DevScreen(
             ) {
                 if(!inRun){
                     Group("Test wallet",footer="Debug only. Unlimited spending does not change the stored balances. Unlocks purchased during testing stay on this test account. Turn off to restore normal balances."){
-                        if(onCompleteFrame!=null && !inRun)BulkButton({onCompleteFrame(frame)},dev.infiniteGold&&dev.infiniteGems)
+                        if(onCatalog!=null){
+                            val scope=rememberCoroutineScope()
+                            var busy by remember{mutableStateOf(false)}
+                            var status by remember{mutableStateOf("")}
+                            fun apply(buy:Boolean){
+                                if(busy)return
+                                busy=true
+                                scope.launch {
+                                    try {
+                                        val n=withContext(Dispatchers.IO){onCatalog(buy)}
+                                        status=if(n==0)"No changes saved" else if(buy)"$n unlocks saved" else "$n entries discovered"
+                                    }finally{busy=false}
+                                }
+                            }
+                            ActionLine("Buy all","Own all cosmetics, tank research and permanent levels.",!busy){apply(true)}
+                            ActionLine("Discover all","Reveal every tank, enemy, perk and upgrade in the Logbook.",!busy){apply(false)}
+                            if(status.isNotEmpty())Text(status,Type.footnote,c.ink2)
+                        }
                         ToggleRow("Infinite Gold",dev.infiniteGold,{v->change{it.copy(infiniteGold=v)}})
                         ToggleRow("Infinite Gems",dev.infiniteGems,{v->change{it.copy(infiniteGems=v)}})
                     }

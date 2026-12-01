@@ -1,7 +1,7 @@
-name: TESSEL Alpha.18.10 Build 58 source validation only
+name: TESSEL Alpha.18.11 Build 59 source validation only
 on:
   push:
-    branches: [test/alpha18.10-playtest-recovery]
+    branches: [test/alpha18.11-menu-playtest]
 concurrency:
   group: alpha18-tree-fit-${{ github.ref }}
   cancel-in-progress: true
@@ -55,7 +55,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: TESSEL-alpha18.10-android-regression
+          name: TESSEL-alpha18.11-android-regression
           path: app/build/test-results/testDebugUnitTest/
           if-no-files-found: ignore
           retention-days: 7
@@ -82,13 +82,13 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: TESSEL-alpha18.10-native-previews
+          name: TESSEL-alpha18.11-native-previews
           path: |
             docs/tank-geometry/*.png
             docs/progression/*.png
             docs/organic/*.png
             docs/build57/*.png
-            docs/build58/*.png
+            docs/build59/*.png
           if-no-files-found: warn
           retention-days: 30
 
@@ -109,14 +109,14 @@ jobs:
           cd ..
           test -f server/AGENTS.md
           mkdir -p handoff
-          git archive --format=zip --prefix=TESSEL-server/ --output=handoff/TESSEL-alpha18.10-Ubuntu-Hermes.zip HEAD:server
+          git archive --format=zip --prefix=TESSEL-server/ --output=handoff/TESSEL-alpha18.11-Ubuntu-Hermes.zip HEAD:server
           (cd accounts && python -m pip install -q -r requirements.lock && python -B -m unittest -v test_service)
-          git archive --format=zip --prefix=TESSEL-accounts/ --output=handoff/TESSEL-Build58-Accounts-Ubuntu.zip HEAD:accounts
+          git archive --format=zip --prefix=TESSEL-accounts/ --output=handoff/TESSEL-Build59-Accounts-Ubuntu.zip HEAD:accounts
           git rev-parse HEAD > handoff/SOURCE-COMMIT.txt
           sha256sum handoff/*.zip > handoff/SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: TESSEL-alpha18.10-Ubuntu-Hermes-handoff
+          name: TESSEL-alpha18.11-Ubuntu-Hermes-handoff
           path: handoff/
           if-no-files-found: error
           retention-days: 30

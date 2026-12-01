@@ -16,6 +16,7 @@ class Stick {
     var fullAt = 0.85f
 
     /** Past this many radii the base is dragged along. */
+    var follow = true
     var followAt = 1.6f
 
     var pointer = NO_POINTER
@@ -66,7 +67,7 @@ class Stick {
         }
 
         val leash = followAt * radius
-        if (dist > leash) {
+        if (follow && dist > leash) {
             val pull = (dist - leash) / dist
             originX += dx * pull
             originY += dy * pull

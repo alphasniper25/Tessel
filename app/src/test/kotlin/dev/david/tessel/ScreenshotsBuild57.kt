@@ -55,9 +55,12 @@ open class ScreenshotsBuild57 {
             }
         }}
         capture("home");compose.runOnIdle{screen=1}
-        click("Finishes");click("Amber edging · Owned");capture("garage-equipped")
-        click("Ice piping · Locked");capture("garage-locked")
-        click("‹ Home");click("Rewards");capture("rewards-daily");click("Tasks");capture("rewards-tasks")
+        compose.onNodeWithContentDescription("Ice piping").assertDoesNotExist()
+        compose.onNodeWithTag("garage-grid").performScrollToKey(Workshop.FIRST)
+        compose.onNodeWithTag("equip-"+Workshop.FIRST).performClick()
+        check(ledger.campaign.selected(FinishSlot.TRIM.ordinal)==0)
+        capture("garage-equipped")
+        click("Home");click("Rewards");capture("rewards-daily");click("Tasks");capture("rewards-tasks")
         compose.onAllNodesWithText("Claim")[0].performClick();capture("reward-claimed")
         click("Milestones");capture("rewards-milestones")
         compose.runOnIdle{screen=3};capture("shop-window");compose.runOnIdle{windowTime+=4*3600*1000};compose.mainClock.advanceTimeBy(1200);capture("shop-next-window");click("Catalog");capture("shop-catalog")

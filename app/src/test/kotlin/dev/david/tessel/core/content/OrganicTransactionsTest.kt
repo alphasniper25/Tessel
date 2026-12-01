@@ -107,7 +107,7 @@ class OrganicTransactionsTest {
         val l=funds();l.generalReady(B.Organic.generalCycleLayers)
         val encoded=l.write()
         val offset=encoded.size-(Ledger.V7_EXTRA+dev.david.tessel.core.stats.CampaignBook.BYTES)-8
-        ByteBuffer.wrap(encoded).order(ByteOrder.LITTLE_ENDIAN).putInt(offset,15)
+        ByteBuffer.wrap(encoded).order(ByteOrder.LITTLE_ENDIAN).putInt(offset,l.cycleRanks-1)
         val missed=Ledger.read(encoded)!!
         assertFalse(missed.prestigeEligible(null));assertFalse(missed.prestige(null,0))
         assertTrue(missed.buyRepeat(GeneralTrack.TRADE));assertTrue(missed.prestigeEligible(null))

@@ -80,6 +80,7 @@ data class Settings(
     val difficulty: Difficulty = Difficulty.NORMAL,
     val stickSize: StickSize = StickSize.MEDIUM,
     val leftHanded: Boolean = false,
+    val followStick: Boolean = true,
     val vibration: Boolean = true,
     val shotVibration: Boolean = true,
     val sound: Boolean = true,
@@ -129,6 +130,7 @@ class SettingsStore(context: Context) {
             .putString(KEY_DIFFICULTY, next.difficulty.name)
             .putString(KEY_STICK, next.stickSize.name)
             .putBoolean(KEY_LEFT, next.leftHanded)
+            .putBoolean("stick_follow",next.followStick)
             .putBoolean(KEY_VIBRATION, next.vibration)
             .putBoolean(KEY_SHOT_VIBRATION, next.shotVibration)
             .putBoolean(KEY_SOUND, next.sound)
@@ -174,6 +176,7 @@ class SettingsStore(context: Context) {
         difficulty = enumOr(prefs.getString(KEY_DIFFICULTY, null), Difficulty.NORMAL),
         stickSize = enumOr(prefs.getString(KEY_STICK, null), StickSize.MEDIUM),
         leftHanded = prefs.getBoolean(KEY_LEFT, false),
+        followStick = prefs.getBoolean("stick_follow",true),
         vibration = prefs.getBoolean(KEY_VIBRATION, true),
         shotVibration = prefs.getBoolean(KEY_SHOT_VIBRATION, true),
         sound = prefs.getBoolean(KEY_SOUND, true),

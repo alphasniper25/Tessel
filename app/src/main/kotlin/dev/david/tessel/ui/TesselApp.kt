@@ -1,4 +1,5 @@
 package dev.david.tessel.ui
+import dev.david.tessel.ui.screens.menuBackGesture
 
 import dev.david.tessel.platform.ads.requestRewarded
 import androidx.activity.compose.BackHandler
@@ -123,12 +124,10 @@ fun TesselApp(
     var lobbyOpen by rememberSaveable { mutableStateOf(false) }
     var statsOpen by rememberSaveable { mutableStateOf(false) }
     var cardsOpen by rememberSaveable { mutableStateOf(false) }
-    var shopItem by rememberSaveable{mutableStateOf<Int?>(null)}
     var garageOpen by rememberSaveable { mutableStateOf(false) }
     var depotOpen by rememberSaveable { mutableStateOf(false) }
     var rewardTab by rememberSaveable { mutableStateOf(0) }
     var dailyOpen by rememberSaveable { mutableStateOf(false) }
-    var promptedDay by rememberSaveable { mutableStateOf(-1L) }
     var today by remember { mutableStateOf(System.currentTimeMillis()/86_400_000L) }
     LaunchedEffect(Unit){while(true){today=System.currentTimeMillis()/86_400_000L;delay(30_000)}}
     LaunchedEffect(ledger.cosmeticOwned,ledger.garageMigrated){
@@ -184,11 +183,6 @@ fun TesselApp(
         ledgerStore.savedCampaigns={ (soloSaves.saves.value.mapNotNull{it.checkpoint.campaignId}+lobby.save.runs.value.mapNotNull{it.checkpoint.campaignId}).toSet() }
         onDispose{ledgerStore.savedCampaigns={emptySet()}}
     }
-    val dailyEligible=settings.tutorialSeen&&onStart==null&&mode==Mode.HOME&&!settingsOpen&&!lobbyOpen&&!statsOpen&&!cardsOpen&&!garageOpen&&!treeOpen&&!playOpen&&!profileOpen&&!depotOpen&&!devOpen
-    LaunchedEffect(dailyEligible,today,ledger.lastDailyDay){
-        if(dailyEligible&&ledger.canClaimDaily(today)&&promptedDay!=today){promptedDay=today;rewardTab=0;dailyOpen=true}
-    }
-
     val leaveCoop = {
         lobby.leave()
         game.leaveRun()
@@ -199,7 +193,9 @@ fun TesselApp(
         game.leaveRun()
     }
 
-    Box(Modifier.fillMaxSize()) {
+    val dispatcher=androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+    val menuOpen=mode!=Mode.PLAYING && (mode!=Mode.HOME || profileOpen || settingsOpen || lobbyOpen || statsOpen || cardsOpen || garageOpen || treeOpen || playOpen || depotOpen || dailyOpen)
+    Box(Modifier.fillMaxSize().then(if(menuOpen)Modifier.menuBackGesture { dispatcher?.onBackPressed() } else Modifier)) {
         val tutorialNow = tutorial
         if (mode == Mode.PLAYING && tutorialNow != null) {
             TutorialCard(
@@ -226,15 +222,14 @@ fun TesselApp(
         if(mode==Mode.PLAYING&&tutorialNow==null&&!held&&!duel){
             val mod=Modifier.align(Alignment.TopEnd).windowInsetsPadding(WindowInsets.displayCutout).padding(top=62.dp,end=12.dp)
             if(battleFrame.drones||technique.rank>0){
-                Column(mod.width(230.dp),horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(4.dp)){
+                Column(mod.width(if(battleFrame.drones)166.dp else 80.dp),horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(4.dp)){
                     if(battleFrame.drones){
                         val modes=(0..2).filter{technique.modes and (1 shl it)!=0}
                         if(modes.size>1)dev.david.tessel.ui.components.Segmented(modes.map{listOf("Assault","Focus","Guard")[it]},modes.indexOf(specialMode).coerceAtLeast(0),{i->game.setSpecialMode(modes[i])})
                         else Text("Assault",Type.footnote,c.ink2)
                     }
                     if(technique.rank>0){
-                        val name=dev.david.tessel.core.content.Techniques.of(battleFrame).name
-                        SecondaryButton(if(technique.active>0)"$name · ${technique.active}s" else if(technique.cooldown>0)"$name · ${technique.cooldown}s" else name,game::activateTechnique,Modifier.fillMaxWidth(),enabled=technique.cooldown==0&&technique.active==0,tint=c.accent)
+                        dev.david.tessel.ui.screens.TechniqueControl(battleFrame,technique.active,technique.cooldown,game::activateTechnique)
                     }
                 }
             }
@@ -327,8 +322,7 @@ fun TesselApp(
                 onCards = { game.menuSound();cardsOpen = true },
                 onGarage = { game.menuSound();garageOpen = true },
                 onShop = { game.menuSound();depotOpen=true },
-                onRewards={game.menuSound();rewardTab=1;dailyOpen=true;promptedDay=today},
-                onDaily = { game.menuSound();rewardTab=0;dailyOpen=true;promptedDay=today },
+                onRewards={game.menuSound();rewardTab=1;dailyOpen=true},
                 dailyReady=ledger.canClaimDaily(today),
                 onTree = { game.menuSound();treeOpen=true },
                 onSettings = { game.menuSound();settingsOpen = true },
@@ -414,13 +408,13 @@ fun TesselApp(
         }
 
         AnimatedVisibility(visible = garageOpen && mode == Mode.HOME, enter = fadeIn(Springs.ui()), exit = fadeOut(Springs.ui())) {
-            dev.david.tessel.ui.screens.GarageScreen(settings, ledger, store::update, onBack = { garageOpen = false },onShop={shopItem=null;garageOpen=false;depotOpen=true;game.menuSound()},equipFinish={ledgerStore.equipFinish(it)},resetFinishes={ledgerStore.resetFinishes()},locate={shopItem=it;garageOpen=false;depotOpen=true})
+            dev.david.tessel.ui.screens.GarageScreen(settings, ledger, store::update, onBack = { garageOpen = false },equipFinish={ledgerStore.equipFinish(it)},resetFinishes={ledgerStore.resetFinishes()})
         }
 
         if(depotOpen&&mode==Mode.HOME){
-            dev.david.tessel.ui.screens.WorkshopStore(settings,ledger,shopItem,{ledgerStore.tickShop(it)},{q->
+            dev.david.tessel.ui.screens.WorkshopStore(settings,ledger,null,{ledgerStore.tickShop(it)},{q->
                 if(ledgerStore.checkout(q,System.currentTimeMillis()))game.menuSound()
-            },{depotOpen=false;shopItem=null;game.menuSound()},adState=if(dev.david.tessel.BuildConfig.DEBUG)adState else null,onShopAd={
+            },{depotOpen=false;game.menuSound()},adState=if(dev.david.tessel.BuildConfig.DEBUG)adState else null,onShopAd={
                 if(adState==dev.david.tessel.platform.ads.AdState.READY){
                     val token=java.util.UUID.randomUUID().leastSignificantBits
                     if(ledgerStore.reserveShopAd(System.currentTimeMillis()/86400000L,token)){
@@ -498,7 +492,7 @@ fun TesselApp(
                 onTutorial = startTutorial,
                 sandbox=sandbox,
                 liveShop=shop.takeIf{mode==Mode.SHOP&&it?.devPreview==true},
-                onWallet=game::devWallet,onCompleteFrame=if(dev.david.tessel.BuildConfig.DEBUG&&settings.devUnlocked)ledgerStore::completeCycle else null,
+                onWallet=game::devWallet,onCatalog=if(dev.david.tessel.BuildConfig.DEBUG&&settings.devUnlocked)ledgerStore::developerCatalog else null,
                 backLabel=if(settingsOpen)"Settings" else if(mode==Mode.SHOP)"Shop" else "Profile",
                 onSound=game::devSound,onHaptic=game::devHaptic,
                 onResult={ difficulty,scenario,won->
@@ -540,7 +534,7 @@ fun TesselApp(
                     onUnlock={frame->ledgerStore.unlockTank(frame)},onBuy={frame,id->ledgerStore.buyTankResearch(frame,id)},
                     onCore=ledgerStore::buyTankCore,onBridge=ledgerStore::buyBridge,
                     onPrestige=if(!lobbyOpen&&lobbyState==LobbyState.Idle)ledgerStore::prestige else null,
-                    backLabel=if(fromPassives)"‹ Passives" else "‹ Home",onPassives={tanksOpen=false;game.menuSound()},
+                    backLabel=if(fromPassives)"Passives" else "Home",onPassives={tanksOpen=false;game.menuSound()},
                     onBack={if(fromPassives)tanksOpen=false else treeOpen=false;game.menuSound()})
                 else dev.david.tessel.ui.screens.GeneralPassiveTreeScreen(ledger,{id->ledgerStore.buyResearch(id)},{track->ledgerStore.buyLayer(track)},{track->ledgerStore.buyRepeat(track)},{treeOpen=false;game.menuSound()},
                     bulk=if(dev.david.tessel.BuildConfig.DEBUG&&settings.devUnlocked)({ledgerStore.completeCycle(null)})else null,onTanks={fromPassives=true;tanksOpen=true;game.menuSound()},onPrestige=if(!lobbyOpen&&lobbyState==LobbyState.Idle)({n->ledgerStore.prestige(null,n)})else null)

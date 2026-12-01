@@ -37,6 +37,23 @@ class ProtocolTest {
         return s
     }
 
+    @Test fun clearCountdownRoundTripsWithoutChangingThePauseFlags(){
+        val w=World(seed=5)
+        w.spawning=false
+        w.invincible=true
+        while(w.phase==Phase.FIGHT)w.step(inputs)
+        val client=World(seed=6)
+        while(w.phase==Phase.CLEAR){
+            val snapshot=roundTrip(w,paused=true)
+            client.adopt(snapshot.tick,snapshot.stage,snapshot.phase,snapshot.stageTicks,1,w.difficulty,-1,0f)
+            client.showClearSeconds(snapshot.clearSeconds)
+            assertTrue(snapshot.paused)
+            assertEquals(w.clearSecondsLeft,client.clearSecondsLeft)
+            w.step(inputs)
+        }
+        assertEquals(0,roundTrip(w).clearSeconds)
+    }
+
     @Test
     fun aBreakReminderPauseTravelsWithTheSnapshot() {
         val w = busyWorld()

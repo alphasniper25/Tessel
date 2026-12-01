@@ -1,5 +1,7 @@
 package dev.david.tessel.ui.screens
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -35,8 +37,7 @@ fun HomeScreen(
     onProfile: () -> Unit = onSettings,
     playerName: String = "Player",
     onShop: () -> Unit = {},
-    onDaily: () -> Unit = {},
-    onRewards: () -> Unit = onDaily,
+    onRewards: () -> Unit = {},
     dailyReady:Boolean=false,
 ) {
     AdaptiveMenu {
@@ -44,15 +45,16 @@ fun HomeScreen(
     var news by rememberSaveable{mutableStateOf(false)}
     if(news){
         androidx.activity.compose.BackHandler{news=false}
-        Column(Modifier.fillMaxSize().background(c.ground).windowInsetsPadding(WindowInsets.displayCutout).padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+        Column(Modifier.fillMaxSize().menuBackGesture{news=false}.background(c.ground).windowInsetsPadding(WindowInsets.displayCutout).padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
             AccountHeader("News",ledger){news=false}
-            for(entry in releaseNews){
+            Column(Modifier.verticalScroll(rememberScrollState())){ for(entry in releaseNews){
                 Column(Modifier.fillMaxWidth().depotPanel().padding(10.dp)){
                     FitText(entry.edition,11f,c.accent,Modifier.fillMaxWidth())
                     FitText(entry.title,19f,c.ink,Modifier.fillMaxWidth(),true)
                     FitText(entry.detail,14f,c.ink2,Modifier.fillMaxWidth(),maxLines=2)
                 }
             }
+        }
         }
         return@AdaptiveMenu
     }
@@ -74,9 +76,8 @@ fun HomeScreen(
         }
         Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){
             Column(Modifier.weight(.26f).fillMaxHeight().depotPanel().padding(5.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
-                DepotNav("Daily Rewards",DepotGlyph.GIFT,onDaily,Modifier.weight(1f).fillMaxWidth(),dailyReady)
                 DepotNav("Progression",DepotGlyph.TREE,onTree,Modifier.weight(1f).fillMaxWidth())
-                DepotNav("Rewards",DepotGlyph.MEDAL,onRewards,Modifier.weight(1f).fillMaxWidth())
+                DepotNav("Rewards",DepotGlyph.MEDAL,onRewards,Modifier.weight(1f).fillMaxWidth(),dailyReady)
                 DepotNav("News",DepotGlyph.CONTRACT,{news=true},Modifier.weight(1f).fillMaxWidth())
                 DepotNav("Logbook",DepotGlyph.ARSENAL,onCards,Modifier.weight(1f).fillMaxWidth())
                 DepotNav("Shop",DepotGlyph.SHOP,onShop,Modifier.weight(1f).fillMaxWidth())
@@ -121,6 +122,7 @@ fun clock(seconds: Int) = "%d:%02d".format(seconds / 60, seconds % 60)
 
 private data class ReleaseNote(val edition:String,val title:String,val detail:String)
 private val releaseNews=listOf(
+    ReleaseNote("1 Dec 2026 · Build 59","Tank research and Logbook","Follow a discovered hull to its parent or its next evolution. Open an upgrade in the Logbook to compare its base and level-one effects."),
     ReleaseNote("30 Nov 2026 · Build 58","Campaign objectives","Personal defeats and team bosses count at the shop or on defeat. Open Rewards to see your totals."),
     ReleaseNote("30 Nov 2026 · Build 58","Supply Depot","Browse the four-hour selection or revisit any finish in the catalog. Find your statistics in your player profile.")
 )

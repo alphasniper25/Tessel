@@ -15,6 +15,12 @@ import org.robolectric.annotation.Config
 class SettingsStoreTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
 
+    @Test fun anchoredStickPreferenceSurvivesRestart(){
+        val store=SettingsStore(context)
+        assertTrue(store.settings.value.followStick)
+        store.update{it.copy(followStick=false)}
+        assertFalse(SettingsStore(context).settings.value.followStick)
+    }
     @Test
     fun breakRemindersAndTheTutorialFlagComeBackAfterARestart() {
         val first = SettingsStore(context)

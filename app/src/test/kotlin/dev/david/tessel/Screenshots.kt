@@ -345,7 +345,7 @@ class Screenshots {
         save(compose.onRoot().captureToImage().asAndroidBitmap(), "home.png", checks)
         page = 1
         compose.mainClock.advanceTimeBy(1000)
-        compose.onNodeWithText("Check for Updates").performScrollTo()
+        compose.onNodeWithText("Follow thumb").performScrollTo()
         compose.mainClock.advanceTimeBy(1000)
         compose.waitForIdle()
         save(compose.onRoot().captureToImage().asAndroidBitmap(), "settings.png", checks)
@@ -410,9 +410,9 @@ class Screenshots {
         compose.mainClock.advanceTimeBy(800)
         compose.waitForIdle()
         save(compose.onRoot().captureToImage().asAndroidBitmap(), "stats-runs.png", checks)
-        compose.onNodeWithText("Logbook").performClick()
+        compose.onNodeWithText("Achievements").performClick()
         compose.mainClock.advanceTimeBy(800)
         compose.waitForIdle()
-        save(compose.onRoot().captureToImage().asAndroidBitmap(), "stats-logbook.png", checks)
+        save(compose.onRoot().captureToImage().asAndroidBitmap(), "stats-achievements.png", checks)
     }
 }

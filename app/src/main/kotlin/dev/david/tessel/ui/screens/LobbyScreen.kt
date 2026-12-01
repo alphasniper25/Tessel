@@ -159,7 +159,7 @@ private fun UnifiedMultiplayerHub(lobby:CoopLobby,state:LobbyState,saved:Checkpo
     Column(Modifier.fillMaxSize().background(c.ground).windowInsetsPadding(WindowInsets.displayCutout).padding(8.dp).testTag("unified-multiplayer-hub"),
         verticalArrangement=Arrangement.spacedBy(6.dp)){
         Row(Modifier.fillMaxWidth().height(46.dp).depotPanel().padding(horizontal=5.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
-            DepotAction("‹ Home",onBack,Modifier.width(75.dp).height(38.dp))
+            DepotAction("Home",onBack,Modifier.width(75.dp).height(38.dp))
             FitText(if(inPrep)"MATCH PREPARATION" else "PLAY TOGETHER",23f,c.ink,Modifier.weight(1f),true)
             if (!inPrep) DepotAction("Runs & friends",{library=true},Modifier.width(100.dp).height(36.dp))
             if (state is LobbyState.Hosting && state.code.isNotBlank()) DepotAction("Share code",lobby::shareRoom,Modifier.width(98.dp).height(36.dp))

@@ -54,7 +54,7 @@ class RemindersAndDevTest {
         store.update { it.copy(tutorialSeen = seen) }
         val updater = Updater(compose.activity)
         compose.setContent { TesselTheme { TesselApp(game, lobby, store, ledger, saves, updater, null) } }
-        if(seen){settle();compose.onNodeWithTag("daily-supply").assertExists();compose.onNodeWithText("‹ Home").performClick();settle()}
+        if(seen){settle();compose.onNodeWithTag("h11-home").assertExists()}
     }
 
     @After

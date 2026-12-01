@@ -14,6 +14,8 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.click
 import androidx.compose.ui.geometry.Offset
 import dev.david.tessel.core.content.SkillGraph
@@ -76,10 +78,9 @@ class PlayDialogTest {
         store.update { it.copy(tutorialSeen = true) }
         val updater = Updater(compose.activity)
         compose.setContent { TesselTheme { TesselApp(game, lobby, store, ledger, saves, updater, null) } }
-        // Daily rewards are optional. Dismiss the first-login offer to exercise existing routes.
+        // Daily rewards stay inside Rewards, even on first launch.
         compose.mainClock.advanceTimeBy(1000)
-        compose.onNodeWithTag("daily-supply").assertIsDisplayed()
-        compose.onNodeWithText("‹ Home").performClick()
+        compose.onNodeWithTag("daily-supply").assertDoesNotExist()
         compose.mainClock.advanceTimeBy(1000)
     }
 
@@ -160,42 +161,17 @@ class PlayDialogTest {
         compose.mainClock.advanceTimeBy(1000)
         compose.onNodeWithText("Progression").performClick()
         compose.waitForIdle()
-        compose.onNodeWithContentDescription("Inspect Twin").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Inspect Basic").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Inspect Twin").assertDoesNotExist()
         compose.onNodeWithText("Find tank").assertIsDisplayed()
         compose.onNodeWithText("Passives").performClick()
-        compose.onNodeWithTag("unified-passive-map").assertIsDisplayed()
-        compose.onNodeWithText("0 / 60 core · 0 repeat ranks").assertIsDisplayed()
-        compose.onNodeWithText("Quick Refresh").assertDoesNotExist()
-        compose.onNodeWithText("+").performClick()
-        compose.onNodeWithText("CORE NETWORK · 133%").assertIsDisplayed()
-        compose.onNodeWithText("›").performClick()
-        compose.onNodeWithText("Damage · Layer 1").assertIsDisplayed()
-        compose.onNodeWithText("Reach the matching outer Gold node first.").assertIsDisplayed()
-        compose.onNodeWithText("Core").performClick()
-        compose.onNodeWithText("CORE NETWORK · 100%").assertIsDisplayed()
-        fun tapCore(id:Int){
-            val n=dev.david.tessel.core.content.GeneralMap.create(emptyList(),emptyList()).byId.getValue("core:$id")
-            compose.onNodeWithTag("unified-passive-map").performTouchInput{
-                val w=width.toFloat();val h=height.toFloat()
-                val scale=minOf(w/2300f,h/1380f)
-                click(Offset(w/2+n.x*scale,h/2+n.y*scale))
-            }
-            compose.waitForIdle()
-        }
-        tapCore(1)
-        compose.onNodeWithText("Double Refresh").assertDoesNotExist()
-        tapCore(0)
-        compose.onNodeWithText("Quick Refresh").assertIsDisplayed()
-        compose.onNodeWithText("Connect to this node and clear stage 3.").assertIsDisplayed()
-        compose.onNodeWithText("×").performClick()
-        compose.onNodeWithText("Quick Refresh").assertDoesNotExist()
+        compose.onNodeWithTag("skill-map").assertIsDisplayed()
+        compose.onNodeWithText("Levels").performClick()
+        compose.onNodeWithContentDescription("Inspect Damage").performClick()
+        compose.onNodeWithText("Level 0 / 48").assertExists()
         compose.onNodeWithText("Tanks").performClick()
-        compose.onNodeWithContentDescription("Inspect Twin").assertIsDisplayed().performClick()
-        compose.onNodeWithText("Two parallel forward barrels").assertIsDisplayed()
-        compose.onNodeWithText("Unlock core ·",substring=true).assertIsNotEnabled()
-        compose.onNodeWithText("‹ Overview").performClick()
-        compose.onNodeWithText("‹ Passives").performClick()
-        compose.onNodeWithTag("unified-passive-map").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Inspect Basic").assertIsDisplayed()
+        compose.onNodeWithText("Passives").performClick()
         compose.onNodeWithText("Home").performClick()
         compose.waitForIdle()
         compose.onNodeWithText("Play").assertIsDisplayed()
@@ -203,7 +179,8 @@ class PlayDialogTest {
 
     @Test
     fun homeNavigationOrderAndStudioCredits(){
-        val order=listOf("Daily Rewards","Progression","Rewards","News","Logbook","Shop")
+        compose.onNodeWithText("Daily Rewards").assertDoesNotExist()
+        val order=listOf("Progression","Rewards","News","Logbook","Shop")
         val bounds=order.map{compose.onNodeWithText(it).getUnclippedBoundsInRoot()}
         for(i in 0 until bounds.lastIndex)assertTrue("${order[i]} before ${order[i+1]}",bounds[i].bottom<=bounds[i+1].top)
         compose.onNodeWithText("Settings").performClick()
@@ -266,18 +243,30 @@ class PlayDialogTest {
 
     @Test
     fun h11DailyAndDepotRoutesAreOptionalAndSeparate(){
-        compose.onNodeWithText("Daily Rewards").performClick()
+        compose.onNodeWithText("Rewards").performClick()
+        compose.onNodeWithText("Daily").performClick()
         compose.waitForIdle()
         compose.onNodeWithText("CLAIM FREE REWARD").performClick()
         compose.onNodeWithText("NEXT REWARD TOMORROW").assertIsDisplayed()
-        compose.onNodeWithText("‹ Home").performClick()
+        compose.onNodeWithText("Home").performClick()
         compose.mainClock.advanceTimeBy(1000)
         compose.onNodeWithText("Shop").performClick()
         compose.onNodeWithText("Featured").assertIsDisplayed()
         compose.onNodeWithText("Catalog").performClick()
         compose.onNodeWithText("Catalog").assertIsDisplayed()
-        compose.onNodeWithText("‹ Home").performClick()
+        compose.onNodeWithText("Home").performClick()
         compose.mainClock.advanceTimeBy(1000)
+        compose.onNodeWithText("Play").assertIsDisplayed()
+    }
+
+    @Test
+    fun rewardsSlideBetweenTabsAndEdgeSwipeReturnsHome(){
+        compose.onNodeWithText("Rewards").performClick()
+        compose.onNodeWithTag("rewards-center").performTouchInput { swipeLeft() }
+        compose.onNodeWithText("Lifetime milestones",substring=true).assertIsDisplayed()
+        compose.onRoot().performTouchInput {
+            swipe(Offset(1f,centerY),Offset(width*.35f,centerY),300)
+        }
         compose.onNodeWithText("Play").assertIsDisplayed()
     }
 
