@@ -23,3 +23,9 @@ The same Normal-difficulty, rank-26 Uncommon Reserve Drive quote used by the bui
 The Android regression suite exercises a fresh account tapping the passive core, purchasing the six starters and buying an adjacent passive, accelerating press-and-hold and release, all four lanes on 33 frames, 69-rank save and wire round trips, expired color offers, Garage equipping and fading trail samples. The standalone balance probe checks stage prices, locked offers, account storage and edited balance bindings.
 
 The relay, endpoint and certificate pin retain their existing configuration. The frozen alpha.18.6 server tree is 35a52c62c5f0e286441f59f40205856e9185f7b2. The Android lobby uses Build 67's gameplay rules to keep players on matching balances. Install this build on both phones for co-op. Physical two-phone play and rewarded ads were player-confirmed on Build 66.
+
+The full local Android run registered 542 tests. 537 passed and five opt-in profiling or simulation benchmarks were skipped. The frozen TLS relay hosted the two-client rewarded-continue tests. Thirteen standalone relay tests and the independent balance, storage, golden-quote and configuration-mutation checks passed.
+
+The signed debug package is com.kreatonik.tessel.debug, version code 67, version name 1.1.0-alpha.18.19. Android apksigner verified the permanent test identity (SHA-256 9fd3c6ade8dfb2b7d9912f0c6f028d810aed8b9fa5914eee594ee992b91fdc19). The delivered APK passed 16 KiB zip alignment validation and has SHA-256 e1e790cb458b94dbc99a9fbcd29fb316bd9ef3df589b1bddc76f5a274b7c551e.
+
+All 40 native screenshot checks passed. The shop preview and purchase control were inspected in the 640 dp and 914 dp landscape layouts.

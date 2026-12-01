@@ -63,7 +63,7 @@ open class ScreenshotsBuild57 {
         click("Home");click("Rewards");capture("rewards-daily");click("Tasks");capture("rewards-tasks")
         compose.onAllNodesWithText("Claim")[0].performClick();capture("reward-claimed")
         click("Milestones");capture("rewards-milestones")
-        compose.runOnIdle{screen=3};capture("shop-window");compose.runOnIdle{windowTime+=4*3600*1000};compose.mainClock.advanceTimeBy(1200);capture("shop-next-window");click("Catalog");capture("shop-catalog")
+        compose.runOnIdle{screen=3};capture("shop-window");compose.runOnIdle{windowTime+=4*3600*1000};compose.mainClock.advanceTimeBy(1200);capture("shop-next-window");click("Bodywork");capture("shop-bodywork")
     }
     @Test fun crewAndDefeat(){
         val a=compose.activity;val dir=File(a.cacheDir,"shot-runs-$width")
