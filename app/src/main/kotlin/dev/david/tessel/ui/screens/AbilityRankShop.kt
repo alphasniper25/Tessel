@@ -78,12 +78,12 @@ internal fun FitText(value:String,ideal:Float,color:Color,modifier:Modifier=Modi
     }
 }
 @Composable
-internal fun SmallButton(text:String,action:()->Unit,modifier:Modifier=Modifier,enabled:Boolean=true,active:Boolean=false){
+internal fun SmallButton(text:String,action:()->Unit,modifier:Modifier=Modifier,enabled:Boolean=true,active:Boolean=false,hold:Boolean=false){
     val c=Theme.colors
     Box(modifier.height(40.dp).clip(RoundedCornerShape(8.dp))
         .background(if(active)c.accent.copy(alpha=.20f) else c.track)
         .border(1.dp,if(active)c.accent else c.line,RoundedCornerShape(8.dp))
-        .clickable(enabled=enabled,onClick=action).padding(horizontal=6.dp),contentAlignment=Alignment.Center){
+        .then(if(hold)Modifier.repeatPurchase(enabled,action) else Modifier.clickable(enabled=enabled,onClick=action)).padding(horizontal=6.dp),contentAlignment=Alignment.Center){
         FitText(text,14f,if(!enabled)c.ink3 else if(active)c.accent else c.ink,bold=true,maxLines=2)
     }
 }

@@ -2,6 +2,7 @@ package dev.david.tessel.core.stats
 import dev.david.tessel.core.content.Perks
 import dev.david.tessel.core.content.Workshop
 import dev.david.tessel.core.content.WorkshopQuote
+import dev.david.tessel.core.content.SkillSector
 import dev.david.tessel.core.content.SkillGraph
 
 import dev.david.tessel.core.balance.GameBalance as B
@@ -194,6 +195,7 @@ class Ledger {
         if(!infiniteGold||!infiniteGems)return 0
         var bought=0
         if(frame==null){
+            if(unlockPassiveCore())bought++
             repeat(SkillGraph.COUNT){
                 var changed=false
                 for(n in SkillGraph.nodes)if(buyResearch(n.id)){bought++;changed=true}
@@ -450,7 +452,8 @@ class Ledger {
             parent==f.ordinal
         }
     }
-    fun researchVisible(frame:TankEvolution) = frame == TankEvolution.BASIC || frame.tier == 1 || knowsTank(frame)
+    fun researchVisible(frame:TankEvolution) = frame == TankEvolution.BASIC || frame.tier == 1 || knowsTank(frame) ||
+        (!frame.secret && TankEvolution.entries.getOrNull(frame.parent)?.let(::ownsTank)==true)
     fun knowsCard(id:Int)=id in 0 until Upgrades.count&&discoveredCards and (1L shl id)!=0L
     fun knowsPerk(id:Int)=id in 0 until dev.david.tessel.core.content.Perks.count&&discoveredPerks and (1 shl id)!=0
     private fun scaled(price:Int,percent:Int)=((price.toLong()*percent+99)/100).toInt()
@@ -510,7 +513,7 @@ class Ledger {
         val fitting=TankFitting.number(id,frame)
         if(fitting!=null)return fitting<=TankMastery.lastRank(tankRings(frame)) && TankFitting.parent(frame,fitting) in expansions && budget>=TankFitting.price(frame,fitting)
         val mastery=TankMastery.purchase(id)
-        if(mastery!=null && mastery.layer*TankMastery.PER_LAYER>TankMastery.lastRank(tankRings(frame)))return false
+        if(mastery!=null && (if(mastery.gate)(mastery.layer-1)*TankMastery.PER_LAYER+1 else mastery.number)>TankMastery.lastRank(tankRings(frame)))return false
         val node=PassiveExpansion.node(id);val tech=Techniques.purchase(id)
         val sector=node?.sector?:tech?.sector?:return false
         if(sector!=PassiveExpansion.familyId(frame)&&sector!=PassiveExpansion.frameId(frame))return false
@@ -565,7 +568,7 @@ class Ledger {
     fun ownsCosmetic(id:Int)=GarageCatalog.owned(cosmeticOwned,id)
     fun checkout(q:WorkshopQuote,actualWindow:Long):Boolean{
         if(Workshop.quote(q.id,q.window)!=q||Workshop.owned(this,q.id))return false
-        if(q.window!=null&&(actualWindow<campaign.window||q.window!=maxOf(campaign.window,actualWindow)||q.window!=campaign.window||q.id !in Workshop.featured(q.window,campaign.featuredOwned,campaign::featuredRecipeOwned)))return false
+        if(q.window!=null&&(actualWindow<campaign.window||q.window!=maxOf(campaign.window,actualWindow)||q.window!=campaign.window||q.id !in Workshop.colors(q.window) && q.id !in Workshop.featured(q.window,campaign.featuredOwned,campaign::featuredRecipeOwned)))return false
         val f=Workshop.item(q.id)?:return buyCosmetic(q.id)
         when(q.currency){
             DepotCurrency.GOLD->{if(gold<q.price)return false;if(!infiniteGold)researchCores-=q.price}
@@ -615,9 +618,20 @@ class Ledger {
         if(!infiniteGems)gemBalance-=price;expansions=expansions+id
         return true
     }
+    private val starterMask get()=SkillSector.entries.fold(0L){mask,s->mask or SkillGraph.bit(s.ordinal*9)}
+    val passiveCoreOwned get()=researchSkills and starterMask==starterMask
+    val passiveCorePrice get()=(B.Organic.coreGems*java.lang.Long.bitCount(starterMask and researchSkills.inv())+SkillSector.entries.size-1)/SkillSector.entries.size
+    val passiveStage get()=if(passiveCoreOwned)50 else researchStage
+    fun unlockPassiveCore():Boolean {
+        val price=passiveCorePrice
+        if(passiveCoreOwned || gems<price)return false
+        if(!infiniteGems)gemBalance-=price
+        researchSkills=researchSkills or starterMask
+        return true
+    }
     fun buyResearch(id:Int):Boolean {
         val rp=dev.david.tessel.core.content.ResearchProgress
-        if(!rp.canBuy(researchSkills,id,researchStage,gold))return false
+        if(!rp.canBuy(researchSkills,id,passiveStage,gold))return false
         if(!infiniteGold)researchCores-=rp.price(researchSkills,id)
         researchSkills=researchSkills or dev.david.tessel.core.content.SkillGraph.bit(id)
         return true

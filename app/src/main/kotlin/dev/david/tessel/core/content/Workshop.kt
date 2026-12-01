@@ -17,7 +17,7 @@ object Workshop{
     // Descriptor order, geometry and palette for version one are immutable across releases.
     private val palettes=listOf("Copper","Glacier","Jade","Lilac")
     private val motifs=listOf("Arc","Chevron","Crown")
-    val items=legacy + FinishSlot.entries.flatMap{slot->
+    private val classicItems=legacy + FinishSlot.entries.flatMap{slot->
         List(Cosmetics.recipesPerSlotV1){n->
             val palette=(n/3+slot.ordinal)%4
             val shape=n%3
@@ -25,6 +25,15 @@ object Workshop{
                 "${palettes[palette]} ${motifs[shape]} · ${slot.title}",1+n/3,palette)
         }
     }
+    private val hardware=listOf(
+        Finish(220,FinishSlot.CHARM,0,"Side pods",palette=1),
+        Finish(221,FinishSlot.CHARM,1,"Front plow",palette=2),
+        Finish(222,FinishSlot.CHARM,2,"Twin fins",palette=3),
+        Finish(223,FinishSlot.TRAIL,0,"Ember afterburn",palette=0),
+        Finish(224,FinishSlot.TRAIL,1,"Ion afterburn",palette=1),
+        Finish(225,FinishSlot.TRAIL,2,"Tread marks",palette=2)
+    )
+    val items=classicItems+hardware
     val ids=DepotCatalog.cosmetics.map{it.id}+items.map{it.id}
     fun item(id:Int)=items.getOrNull(id-FIRST)
     fun window(millis:Long)=millis.coerceAtLeast(0)/(Cosmetics.windowHours*3_600_000L)
@@ -34,12 +43,28 @@ object Workshop{
             else WorkshopQuote(id,DepotCurrency.GOLD,Cosmetics.baseGold+f.variant*Cosmetics.variantGold,window)
         return DepotCatalog.cosmetic(id)?.let{WorkshopQuote(id,it.currency,it.price,window)}
     }
-    fun index(id:Int)=if(id>=FIRST)26+id-FIRST else id
+    enum class Shelf(val title:String){COLORS("Colors"),BODY("Bodywork"),ATTACHMENTS("Attachments"),EFFECTS("Effects")}
+    fun shelf(id:Int):Shelf {
+        val finish=item(id)
+        return when {
+            finish?.slot==FinishSlot.TRIM || (finish==null && GarageCatalog.items[id].slot==CosmeticSlot.PAINT)->Shelf.COLORS
+            finish?.slot==FinishSlot.CHARM->Shelf.ATTACHMENTS
+            finish==null || finish.slot==FinishSlot.SKIN->Shelf.BODY
+            else->Shelf.EFFECTS
+        }
+    }
+    private val colors=ids.filter{ shelf(it)==Shelf.COLORS }.sortedBy{Integer.rotateLeft(it*0x45d9f3b,11)}
+    fun colors(window:Long):List<Int>{
+        if(window<0)return emptyList()
+        val start=(Math.floorMod(window,colors.size.toLong()).toInt()*6)%colors.size
+        return List(minOf(6,colors.size)){i->colors[(start+i)%colors.size]}
+    }
+    fun index(id:Int)=when{ id>=220->50+id-220;id>=FIRST->26+id-FIRST;else->id }
     fun owned(l:Ledger,id:Int)=if(id<FIRST)l.ownsCosmetic(id) else item(id)!=null&&l.campaign.ownsEffect(id-FIRST)
-    fun snapshot(l:Ledger)=ids.filter{it<FIRST+24}.fold(0L){mask,id->if(owned(l,id))mask or (1L shl index(id)) else mask}
+    fun snapshot(l:Ledger)=ids.filter{it<FIRST+24 || it>=220}.fold(0L){mask,id->if(owned(l,id))mask or (1L shl index(id)) else mask}
     fun featured(window:Long,owned:Long,recipeOwned:(Int)->Boolean={false}):List<Int>{
         if(window<0)return emptyList()
-        val available=ids.filter{if(it>=FIRST+24)!recipeOwned(it-FIRST) else owned and (1L shl index(it))==0L}
+        val available=ids.filter{if(it in FIRST+24 until 220)!recipeOwned(it-FIRST) else owned and (1L shl index(it))==0L}
         if(available.isEmpty())return emptyList()
         val groups=available.groupBy{item(it)?.slot?.ordinal?.plus(4)?:GarageCatalog.items[it].slot.ordinal}.toSortedMap().values.toList()
         val out=ArrayList<Int>()

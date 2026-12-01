@@ -542,7 +542,7 @@ fun TesselApp(
                     onPrestige=if(!lobbyOpen&&lobbyState==LobbyState.Idle)ledgerStore::prestige else null,
                     backLabel="Passives",onBack={tanksOpen=false;game.menuSound()})
                 else dev.david.tessel.ui.screens.GeneralPassiveTreeScreen(ledger,{id->ledgerStore.buyResearch(id)},{track->ledgerStore.buyLayer(track)},{track->ledgerStore.buyRepeat(track)},{treeOpen=false;game.menuSound()},
-                    bulk=if(dev.david.tessel.BuildConfig.DEBUG&&settings.devUnlocked)({ledgerStore.completeCycle(null)})else null,onTanks={tanksOpen=true;game.menuSound()},onPrestige=if(!lobbyOpen&&lobbyState==LobbyState.Idle)({n->ledgerStore.prestige(null,n)})else null)
+                    onCore=ledgerStore::unlockPassiveCore,bulk=if(dev.david.tessel.BuildConfig.DEBUG&&settings.devUnlocked)({ledgerStore.completeCycle(null)})else null,onTanks={tanksOpen=true;game.menuSound()},onPrestige=if(!lobbyOpen&&lobbyState==LobbyState.Idle)({n->ledgerStore.prestige(null,n)})else null)
             }
             else dev.david.tessel.ui.screens.SkillTreeScreen(
                 clearedStage=if(account)ledger.researchStage else currentShop?.stage ?: ((run?.stage ?: 1)-1).coerceAtLeast(0),

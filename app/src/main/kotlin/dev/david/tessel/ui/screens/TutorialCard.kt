@@ -46,7 +46,7 @@ internal fun tutorialText(view: TutorialView, moveSide: String, aimSide: String)
     } else {
         "Orange rings are enemy shots. Keep moving and slip past them. Stay untouched for ${Tutorial.DODGE_SECONDS} seconds."
     }
-    TutorialStep.DONE -> "Coins from broken enemies buy upgrades in the shop between stages, and every fifth stage ends in a boss. None of this counted."
+    TutorialStep.DONE -> "Between stages, spend Coins on run upgrades. From Home, open Progression and tap the center core to see its Gem price. It opens six permanent branches for Gold upgrades."
 }
 
 /**

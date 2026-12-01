@@ -38,7 +38,7 @@ fun main() {
     }
     finish("abilities")
     for (frame in TankEvolution.entries) for (effect in TankMastery.effects) for (gate in listOf(true, false)) {
-        for (n in 1..(if (gate) 8 else 64)) {
+        for (n in 1..(if (gate) TankMastery.MAX_LAYER else TankMastery.MAX_RANK)) {
             val p = TankMastery.purchase(TankMastery.id(frame, effect, n, gate))!!
             row(p.id, p.parent, p.layer, p.price, PassiveExpansion.percent(n, p.sector, effect))
         }

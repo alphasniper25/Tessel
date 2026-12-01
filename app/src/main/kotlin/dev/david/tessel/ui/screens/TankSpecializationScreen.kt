@@ -22,7 +22,7 @@ import dev.david.tessel.core.sim.ArsenalFrameStats
 import dev.david.tessel.core.stats.*
 import dev.david.tessel.ui.theme.Theme
 
-private fun tankStats(frame:TankEvolution, profile:ExpansionProfile, skills:Long):List<String> {
+internal fun tankStats(frame:TankEvolution, profile:ExpansionProfile, skills:Long):List<String> {
     val sheet=ArsenalFrameStats.forFrame(frame,profile,skills)
     val stats=(sheet.primary+sheet.secondary).associate { it.label to it.value }
     val damage=when { frame.drones->"Drone impact"; frame.melee->"Ram impact"; else->"Shot damage" }
@@ -55,8 +55,7 @@ private fun tankQuotes(f:TankEvolution,ledger:Ledger,loadouts:Map<TankEvolution,
         val displayKit=if(kit.equipped(slot))loadouts else loadouts+(f to kit.toggle(slot))
         val profile=if(kit.equipped(slot))currentProfile else ledger.equippedProfile(displayKit)
         val current=if(kit.equipped(slot))currentStats[stat] else tankStats(f,profile,ledger.researchSkills)[stat]
-        val prestige=if(effect==ExpansionEffect.POWER)OrganicResearch.prestigeCounts(ledger.level(f)) else 0
-        val capped=effect!=null && profile.count(PassiveExpansion.frameId(f),effect)-prestige>=PassiveExpansion.MAX_COUNT
+        val capped=rank>=TankMastery.MAX_RANK
         val id=when{
             capped || rank>=TankMastery.lastRank(opened)->null
             effect==null->TankFitting.id(f,rank+1)
@@ -165,7 +164,7 @@ internal fun TankSpecializationScreen(ledger:Ledger,onUnlock:(TankEvolution)->Bo
                                         val id=Techniques.rankId(f,rank+1)
                                         SmallButton(if(canTrain)"Use free upgrade" else "Upgrade · ${ledger.tankResearchPrice(id)} Gems",
                                             {if(canTrain)onTrain?.invoke(f,id) else onBuy(f,id)},Modifier.weight(1f).testTag("upgrade-tank-ability"),
-                                            enabled=if(canTrain)ledger.canTrainTankAbility(f,id) else ledger.canBuyTankResearch(f,id),active=true)
+                                            enabled=if(canTrain)ledger.canTrainTankAbility(f,id) else ledger.canBuyTankResearch(f,id),active=true,hold=true)
                                     }
                                     if(onLoadout!=null)SmallButton(if(kit.equipped(TankLoadout.ABILITY))"Unequip ability" else "Equip ability",
                                         {onLoadout(f,kit.toggle(TankLoadout.ABILITY))},Modifier.weight(1f))
@@ -206,7 +205,7 @@ internal fun TankSpecializationScreen(ledger:Ledger,onUnlock:(TankEvolution)->Bo
                                     if(id!=null && price!=null)SmallButton(if(canTrain)"Use free upgrade" else "$price Gems",
                                         {if(canTrain)onTrain?.invoke(f,id) else if(stat==3)onBuy(f,id) else onMastery?.invoke(f,id)},
                                         Modifier.width(if(canTrain)89.dp else 75.dp).testTag("buy-tank-stat-$stat"),
-                                        enabled=quote.next!=null && (canTrain || (stat==3 || onMastery!=null) && ledger.gems>=price),active=true)
+                                        enabled=quote.next!=null && (canTrain || (stat==3 || onMastery!=null) && ledger.gems>=price),active=true,hold=true)
                                     else FitText(if(previousTier)"Finish tier ${ring-1}" else if(complete)"Tier complete" else if(quote.capped)"At stat cap" else if(opened<TankMastery.RINGS)"Prestige for more" else "Max rank",12f,c.ink2,Modifier.width(75.dp),maxLines=2)
                                 }
                                 if(onLoadout!=null && rank>0 && (stat==lane&&ring>0||!kit.equipped(slot)))
@@ -263,7 +262,7 @@ private fun TankLevelHeader(frame:TankEvolution,ledger:Ledger,opened:Int,onLevel
             if(quote!=null && onLevelUp!=null){
                 val unit=if(quote.gems==1)"Gem" else "Gems"
                 SmallButton("Level up · ${quote.gems} $unit",{onLevelUp(quote)},
-                    Modifier.width(134.dp).testTag("tank-level-up"),enabled=ledger.gems>=quote.gems,active=ledger.gems>=quote.gems)
+                    Modifier.width(134.dp).testTag("tank-level-up"),enabled=ledger.gems>=quote.gems,active=ledger.gems>=quote.gems,hold=true)
             }else if(onPrestige!=null && ledger.prestigeEligible(frame))
                 SmallButton(if(opened<TankMastery.RINGS)"Prestige · opens tier ${opened+1}" else "Prestige",onPrestige,Modifier.width(116.dp))
         }

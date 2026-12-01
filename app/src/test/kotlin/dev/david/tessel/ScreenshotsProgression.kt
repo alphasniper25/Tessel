@@ -221,10 +221,10 @@ class ScreenshotsProgression{
             }
         }}
         compose.onNodeWithTag("h11-home").assertExists();capture("18-h11-home")
-        compose.onNodeWithText("Shop").performClick();compose.onNodeWithText("Featured").assertExists();capture("19-s13-featured")
+        compose.onNodeWithText("Shop").performClick();compose.onNodeWithText("Colors").assertExists();capture("19-s13-featured")
         compose.onNodeWithText("Owned").assertDoesNotExist()
-        compose.onNodeWithText("Featured").performClick();capture("21-featured-cosmetics")
-        compose.onNodeWithText("Catalog").performClick();capture("22-workshop-catalog")
+        compose.onNodeWithText("Colors").performClick();capture("21-featured-cosmetics")
+        compose.onNodeWithText("Effects").performClick();capture("22-workshop-catalog")
         compose.runOnIdle{screen=2};capture("25-daily-supply")
         compose.onNodeWithText("CLAIM FREE REWARD").performClick();compose.onNodeWithText("NEXT REWARD TOMORROW").assertExists()
     }

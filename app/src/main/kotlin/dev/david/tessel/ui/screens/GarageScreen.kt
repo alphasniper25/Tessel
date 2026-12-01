@@ -47,25 +47,51 @@ fun CharacterPreview(character: CharacterDef, look: TankLook, difficulty: Diffic
 }
 
 @Composable
-internal fun WorkshopPreview(settings:Settings,ledger:Ledger,id:Int?,modifier:Modifier){
+internal fun WorkshopPreview(settings:Settings,ledger:Ledger,id:Int?,modifier:Modifier,animated:Boolean=true){
     val legacy=id?.let{GarageCatalog.items.getOrNull(it)}
     val look=if(legacy!=null)settings.tankLook.equip(legacy.id,ledger.cosmeticOwned or (1 shl legacy.id)) else settings.tankLook
     val art=remember{dev.david.tessel.platform.game.FinishArt()}
-    val phase=remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(id,settings.effectsQuality){
-        if(settings.effectsQuality!=dev.david.tessel.platform.store.EffectsQuality.LOW && (id?.let(Workshop::item)!=null || FinishSlot.entries.any{ledger.campaign.selected(it.ordinal)>=0}))
-            while(true){kotlinx.coroutines.delay(65);phase.floatValue=(phase.floatValue+.07f)%1f}
+    val finishes=remember(id,ledger){
+        IntArray(FinishSlot.entries.size){slot->
+            if(id==null)ledger.campaign.selected(slot) else Workshop.item(id)?.takeIf{it.slot.ordinal==slot}?.let{it.id-Workshop.FIRST}?:-1
+        }
+    }
+    val bodyScale=remember{minOf(.30f,.42f/(TankWeaponGeometry.mounts(TankEvolution.BASIC).maxOfOrNull{kotlin.math.hypot(it.tipX,it.tipY)+it.tipWidth*.5f}?:1f).coerceAtLeast(1f))}
+    val phase=remember(id){mutableFloatStateOf(.45f)}
+    LaunchedEffect(finishes,animated,settings.effectsQuality){
+        if(animated && settings.effectsQuality!=dev.david.tessel.platform.store.EffectsQuality.LOW && (3 until finishes.size).any{finishes[it]>=0})
+            while(true){kotlinx.coroutines.delay(60);phase.floatValue=(phase.floatValue+.055f)%1f}
     }
     Box(modifier,contentAlignment=Alignment.Center){
+        Canvas(Modifier.fillMaxSize()){
+            val trail=finishes[FinishSlot.TRAIL.ordinal]
+            if(trail>=0){
+                val r=size.minDimension*.20f
+                for(i in 5 downTo 0){val d=(i+phase.floatValue)*r*.58f
+                    art.mark(drawContext.canvas.nativeCanvas,trail,size.width*.46f-d*.8f,center.y+d*.6f,r,-36.87f,165-i*24)}
+            }
+        }
         TankPreview(settings.tankClass,look,Modifier.fillMaxSize())
-        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()){
-            val r=size.minDimension*.29f
+        Canvas(Modifier.fillMaxSize()){
+            val scale=bodyScale
+            val r=size.minDimension*scale
+            val x=size.width*.46f;val y=center.y
+            val canvas=drawContext.canvas.nativeCanvas
             for(slot in FinishSlot.entries){
-                val chosen=id?.let(Workshop::item)?.takeIf{it.slot==slot}
-                val index=chosen?.id?.minus(Workshop.FIRST)?:ledger.campaign.selected(slot.ordinal)
+                val index=finishes[slot.ordinal]
                 if(index<0)continue
-                val x=when(slot){FinishSlot.CHARM->center.x+r*.65f;FinishSlot.TRAIL->center.x-r;FinishSlot.MUZZLE,FinishSlot.HIT,FinishSlot.BREAK,FinishSlot.DRONE->center.x+r*1.35f;else->center.x}
-                art.draw(drawContext.canvas.nativeCanvas,index,x,center.y,if(slot.ordinal<2)r else r*(.39f+phase.floatValue*.17f),phase.floatValue)
+                when(slot){
+                    FinishSlot.TRAIL->Unit
+                    FinishSlot.CHARM->art.mount(canvas,index,x,y,r,-36.87f)
+                    FinishSlot.TRIM,FinishSlot.SKIN->art.draw(canvas,index,x,y,r)
+                    else->{
+                        val t=phase.floatValue
+                        val d=if(slot==FinishSlot.MUZZLE)1.9f else 2.05f
+                        val px=x+r*d*.8f;val py=y-r*d*.6f
+                        canvas.save();canvas.rotate(-36.87f,px,py)
+                        art.draw(canvas,index,px,py,r*(.31f+.46f*t),t,235-(95*t).toInt());canvas.restore()
+                    }
+                }
             }
         }
     }

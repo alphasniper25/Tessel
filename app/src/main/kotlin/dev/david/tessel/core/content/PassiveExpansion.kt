@@ -132,10 +132,11 @@ object PassiveExpansion{
         return owned.asSequence().filter{it.startsWith("$sector:")}.flatMap{children(it).asSequence()}
             .filter{it.id !in owned}.sortedWith(compareBy<ExpansionNode>{it.depth}.thenBy{it.id}).toList()
     }
-    fun statCountLimit(sector:Int,effect:ExpansionEffect)=when{
-        sector==UNIVERSAL -> GeneralProgress.MAX_EFFECTIVE
-        sector>=FRAME_BASE && effect==ExpansionEffect.POWER -> MAX_COUNT+B.Organic.prestigeCountCap
-        else -> MAX_COUNT
+    fun statCountLimit(sector:Int,effect:ExpansionEffect):Int {
+        if(sector==UNIVERSAL)return GeneralProgress.MAX_EFFECTIVE
+        val mastery=if(sector>=FRAME_BASE && effect in TankMastery.effects)TankMastery.MAX_RANK else 0
+        val prestige=if(sector>=FRAME_BASE && effect==ExpansionEffect.POWER)B.Organic.prestigeCountCap else 0
+        return MAX_COUNT+mastery+prestige
     }
     fun percent(count:Int,sector:Int,effect:ExpansionEffect=ExpansionEffect.POWER):Float{
         val ceiling=if(effect==ExpansionEffect.SIGNATURE)when{sector==UNIVERSAL->0f;sector<FRAME_BASE->B.Permanent.Research.familySignature;else->B.Permanent.Research.frameSignature} else when{sector==UNIVERSAL->B.Permanent.Research.universalEffect;sector<FRAME_BASE->B.Permanent.Research.familyEffect;else->B.Permanent.Research.frameEffect}
@@ -187,8 +188,19 @@ class ExpansionProfile private constructor(private val counts:List<Int>){
         val EMPTY by lazy{ExpansionProfile(List(BYTES){0})}
         fun fromOwned(owned:Set<String>,ranks:List<Int> = emptyList(), abilityEnabled:(TankEvolution)->Boolean={true}, prestigePower:(TankEvolution)->Int={0}, frameBonus: ((TankEvolution,ExpansionEffect)->Int)? = null):ExpansionProfile{
             val counts=IntArray(BYTES)
-            for(id in owned){if(TankMastery.purchase(id)?.gate==true)continue;val n=PassiveExpansion.node(id)?:continue;val i=n.sector*ExpansionEffect.entries.size+n.effect.ordinal
-                counts[i]=(counts[i]+1).coerceAtMost(PassiveExpansion.MAX_COUNT)}
+            // The account can own both historical frame bonuses and 69 personal ranks.
+            // Keep the buckets separate so a gateway or bridge cannot consume a paid rank.
+            val mastery=IntArray(BASE_BYTES)
+            for(id in owned){
+                val rank=TankMastery.purchase(id)
+                if(rank!=null){
+                    if(!rank.gate)mastery[rank.sector*ExpansionEffect.entries.size+rank.effect.ordinal]++
+                    continue
+                }
+                val node=PassiveExpansion.node(id)?:continue
+                val i=node.sector*ExpansionEffect.entries.size+node.effect.ordinal
+                counts[i]=(counts[i]+1).coerceAtMost(PassiveExpansion.MAX_COUNT)
+            }
             for(track in GeneralTrack.entries){val effect=track.effect?:continue;val i=effect.ordinal;counts[i]=(counts[i]+(ranks.getOrNull(track.ordinal)?:0).coerceIn(0,GeneralProgress.MAX_EFFECTIVE)).coerceAtMost(GeneralProgress.MAX_EFFECTIVE)}
             for(f in TankEvolution.entries){
                 counts[PRE_FITTING_BYTES+f.ordinal]=TankFitting.rank(f,owned)
@@ -201,6 +213,7 @@ class ExpansionProfile private constructor(private val counts:List<Int>){
                     }
                 }
             }
+            for(i in mastery.indices)counts[i]+=mastery[i].coerceAtMost(TankMastery.MAX_RANK)
             counts[BASE_BYTES+TankEvolution.entries.size]=Techniques.modes(owned) and Techniques.ASSAULT.inv()
             return if(counts.all{it==0})EMPTY else ExpansionProfile(counts.toList())
         }

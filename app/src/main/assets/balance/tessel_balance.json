@@ -1368,7 +1368,7 @@
       "familyEffect": 0.04,
       "frameEffect": 0.4,
       "gatewayMultiplier": 2,
-      "effectiveRankLimit": 64,
+      "effectiveRankLimit": 69,
       "gemWalletLimit": 1000000
     },
     "mastery": {
@@ -1378,7 +1378,7 @@
       "rankBase": 3,
       "rankPriceInterval": 8,
       "ranksPerLayer": 8,
-      "rankLimit": 64
+      "rankLimit": 69
     },
     "general": {
       "ranksPerLayer": 8,
@@ -1675,6 +1675,8 @@
       }
     },
     "levelGrowth": 1.23,
+    "cardStageStep": 0.045,
+    "difficultyPriceStep": 0.12,
     "healAmount": 3,
     "healsPerShop": 2,
     "rerollBase": 3,

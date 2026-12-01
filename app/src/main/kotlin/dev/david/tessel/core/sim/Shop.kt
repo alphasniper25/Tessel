@@ -259,7 +259,7 @@ class Shop {
         val u = item(p, slot)
         if (u < 0) return 0
         var total = 0.0
-        for (k in 0 until levelsBought(w, p, slot)) total += Upgrades.price(u, w.players.levels[p][u] + k, w.stage)
+        for (k in 0 until levelsBought(w, p, slot)) total += Upgrades.price(u, w.players.levels[p][u] + k, w.stage,w.difficulty)
         total *= rarity(p, slot).premium * UpgradeOffers.powerScale(u,rarity(p,slot))
         if (w.players.has(p, Perks.HAGGLER)) total *= B.Shop.hagglerMultiplier
         if(w.players.character[p] == dev.david.tessel.core.content.CharacterDef.BALANCED) total *= B.Shop.balancedMultiplier

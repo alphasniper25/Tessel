@@ -2,7 +2,7 @@
 package dev.david.tessel.core.balance
 
 object GameBalance {
-    const val CHECKSUM = "5d58d15bcbfa56c0f9ff72c900c407e42f8950d010024f9eff0b195f4ed2d297"
+    const val CHECKSUM = "685977bf6a86495d98f06f79a35a0f197c0b901c4cdce07d5c8d5092001292be"
     class DifficultyTuning(
         val spawn: Float,
         val speed: Float,
@@ -553,7 +553,7 @@ object GameBalance {
             const val familyEffect: Float = 0.04f
             const val frameEffect: Float = 0.4f
             const val gatewayMultiplier: Int = 2
-            const val effectiveRankLimit: Int = 64
+            const val effectiveRankLimit: Int = 69
             const val gemWalletLimit: Int = 1000000
         }
         object Mastery {
@@ -563,7 +563,7 @@ object GameBalance {
             const val rankBase: Int = 3
             const val rankPriceInterval: Int = 8
             const val ranksPerLayer: Int = 8
-            const val rankLimit: Int = 64
+            const val rankLimit: Int = 69
         }
         object General {
             const val ranksPerLayer: Int = 8
@@ -652,6 +652,8 @@ object GameBalance {
             const val GUARDIAN_KIT: Int = 5
             const val DRONE_RELAY: Int = 25
         }
+        const val cardStageStep: Float = 0.045f
+        const val difficultyPriceStep: Float = 0.12f
     }
     object Enemies {
         object Types {

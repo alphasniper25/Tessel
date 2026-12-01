@@ -1471,7 +1471,12 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
                 Events.DRONE_LAUNCH->if(ev.who[i]==me)FinishSlot.DRONE else null
                 else->null
             }
-            if(visual!=null)renderer.cosmeticEvent(visual,ev.x[i],ev.y[i],if(playingAs==Role.CLIENT)client?.view?.tick?:0 else world.tick)
+            if(visual!=null){
+                val shown=if(playingAs==Role.CLIENT)client?.view?:world else world
+                val reach=if(visual==FinishSlot.MUZZLE)shown.players.evolution[me].muzzle() else 0f
+                val heading=if(reach>0f)Math.toDegrees(kotlin.math.atan2(ev.dy[i],ev.dx[i]).toDouble()).toFloat() else 0f
+                renderer.cosmeticEvent(visual,ev.x[i]+ev.dx[i]*reach,ev.y[i]+ev.dy[i]*reach,shown.tick,heading)
+            }
             when (ev.kind[i]) {
                 Events.SHOT -> if (ev.who[i] == me) {
                     haptics.shot(now)

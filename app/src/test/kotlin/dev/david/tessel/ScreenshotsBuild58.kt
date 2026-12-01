@@ -183,6 +183,8 @@ open class ScreenshotsBuild58 {
         compose.onNodeWithContentDescription("Inspect Twin").performClick();capture("twin-ability")
         compose.runOnIdle{screen=1};capture("basic-lineage")
         compose.runOnIdle{screen=2};capture("depot-stock")
+        compose.onNodeWithText("Attachments").performClick();capture("equipped-pods-preview")
+        compose.onNodeWithText("Effects").performClick();capture("ember-trail-preview")
         compose.onNodeWithText("Free Gold").performClick();capture("depot-sample-ad")
     }
 }

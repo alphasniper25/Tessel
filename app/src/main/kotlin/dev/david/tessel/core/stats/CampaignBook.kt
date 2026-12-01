@@ -78,13 +78,15 @@ class CampaignBook {
     private val windowExtra=LongArray(3)
     fun featuredRecipeOwned(index:Int):Boolean = index in 24..119 && windowExtra[(index-24)/32] and (1L shl ((index-24)%32))!=0L
     fun ownsEffect(index:Int):Boolean = when(index){
+        in 120..125 -> cosmetics and (1L shl (index-96))!=0L
         in 0..23 -> cosmetics and (1L shl index)!=0L
         in 24..119 -> extra[(index-24)/32] and (1L shl ((index-24)%32))!=0L
         else -> false
     }
     fun ownEffect(index:Int){
-        require(index in 0..119)
-        if(index<24) cosmetics=cosmetics or (1L shl index)
+        require(index in 0..125)
+        if(index>=120)cosmetics=cosmetics or (1L shl (index-96))
+        else if(index<24) cosmetics=cosmetics or (1L shl index)
         else { val word=(index-24)/32; extra[word]=extra[word] or (1L shl ((index-24)%32)) }
     }
     var adDay=-1L; private set
@@ -238,7 +240,7 @@ class CampaignBook {
         featuredOwned=b.long.also{require(it>=0)}
         dailyClaims=b.int.also{require(it in 0..7)};window=b.long.also{require(it>=-1)}
         cosmetics=b.long.also{require(it>=0)}
-        for(i in equipped.indices)equipped[i]=b.get().toInt().also{require(it in -1..119)}
+        for(i in equipped.indices)equipped[i]=b.get().toInt().also{require(it in -1..125)}
         entries.clear()
         repeat(SLOTS){
             val id=UUID(b.long,b.long);val e=Entry(id,b.int,b.int,b.int,b.int)

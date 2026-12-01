@@ -117,7 +117,7 @@ object SkillGraph {
         val n=nodes.getOrNull(id)?:return false
         return !owns(mask,id) && stage>=n.minStage && connected(mask,id)
     }
-    private val ownershipMultipliers=DoubleArray(COUNT+1){B.Shop.PassivePrices.ownershipGrowth.pow((it-B.Shop.PassivePrices.grace).coerceAtLeast(0))}
+    private val ownershipMultipliers=DoubleArray(COUNT+1){1.0+(B.Shop.PassivePrices.ownershipGrowth-1.0)*(it-B.Shop.PassivePrices.grace).coerceAtLeast(0)}
     fun price(mask:Long,id:Int):Int=(nodes[id].price*ownershipMultipliers[count(mask)]).roundToInt()
     fun canBuy(mask:Long,id:Int,stage:Int,coins:Int)=eligible(mask,id,stage) && coins>=price(mask,id)
     fun neighbors(id:Int):List<SkillNode> = if(id in 0 until COUNT)nodes.filter{adjacency[id] and bit(it.id)!=0L}else emptyList()

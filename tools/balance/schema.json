@@ -2244,10 +2244,10 @@
             },
             "effectiveRankLimit": {
               "type": "integer",
-              "minimum": 64,
-              "maximum": 64,
-              "const": 64,
-              "description": "Compatibility limit used by purchase IDs, saved counters or wallet readers. Fixed in schema version 1."
+              "minimum": 69,
+              "maximum": 69,
+              "const": 69,
+              "description": "Build 67 tank stat ceiling; historical rank IDs remain valid."
             },
             "gemWalletLimit": {
               "type": "integer",
@@ -2319,10 +2319,10 @@
             },
             "rankLimit": {
               "type": "integer",
-              "minimum": 64,
-              "maximum": 64,
-              "const": 64,
-              "description": "Compatibility limit used by purchase IDs, saved counters or wallet readers. Fixed in schema version 1."
+              "minimum": 69,
+              "maximum": 69,
+              "const": 69,
+              "description": "Build 67 tank stat ceiling; historical rank IDs remain valid."
             }
           },
           "required": [
@@ -2790,6 +2790,16 @@
             "DRONE_RELAY"
           ],
           "additionalProperties": false
+        },
+        "cardStageStep": {
+          "type": "number",
+          "minimum": 0.001,
+          "maximum": 0.25
+        },
+        "difficultyPriceStep": {
+          "type": "number",
+          "minimum": 0.001,
+          "maximum": 0.25
         }
       },
       "required": [
@@ -2807,7 +2817,9 @@
         "hagglerMultiplier",
         "balancedMultiplier",
         "refundShare",
-        "missions"
+        "missions",
+        "cardStageStep",
+        "difficultyPriceStep"
       ],
       "additionalProperties": false
     },
@@ -4379,15 +4391,21 @@
           "description": "Purchased mastery ranks in each exact-type lane for prestige."
         },
         "ringOneLayers": {
-          "type": "integer", "minimum": 1, "maximum": 6,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 6,
           "description": "Gem mastery layers available upon tank unlock."
         },
         "ringTwoLayers": {
-          "type": "integer", "minimum": 2, "maximum": 7,
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 7,
           "description": "Cumulative tank mastery layers after the first level-ten prestige."
         },
         "levelsPerMobilityCount": {
-          "type": "integer", "minimum": 1, "maximum": 9,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9,
           "description": "Earn a frame-specific mobility count after this many additional XP levels."
         },
         "abilityMilestone": {

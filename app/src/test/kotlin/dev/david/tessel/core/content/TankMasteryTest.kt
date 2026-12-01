@@ -27,18 +27,22 @@ class TankMasteryTest{
                     assertEquals("Gate is not a stat boost",before,l.expansionProfile.count(sector,effect))
                     assertFalse(l.buyTankResearch(frame,gate))
                     assertEquals(purchase.parent,PassiveExpansion.parent(PassiveExpansion.node(gate)!!))
-                    for(rank in (layer-1)*TankMastery.PER_LAYER+1..layer*TankMastery.PER_LAYER){
+                    for(rank in (layer-1)*TankMastery.PER_LAYER+1..minOf(TankMastery.MAX_RANK,layer*TankMastery.PER_LAYER)){
                         val id=TankMastery.id(frame,effect,rank)
                         assertTrue(id,l.buyTankResearch(frame,id))
-                        val extra=if(effect==ExpansionEffect.POWER)OrganicResearch.prestigeCounts(l.level(frame)) else 0
-                        before=(before+1).coerceAtMost(PassiveExpansion.MAX_COUNT+extra)
+                        before++
                         assertEquals(before,l.expansionProfile.count(sector,effect))
                         assertFalse(l.buyTankResearch(frame,id))
                     }
                 }
-                assertTrue(TankMastery.children(TankMastery.id(frame,effect,64)).isEmpty())
-                assertNull(TankMastery.purchase(TankMastery.id(frame,effect,65)))
+                assertTrue(TankMastery.children(TankMastery.id(frame,effect,69)).isEmpty())
+                assertNull(TankMastery.purchase(TankMastery.id(frame,effect,70)))
             }
+            for(n in 1..69)assertTrue("${frame.label} fitting $n",l.buyTankResearch(frame,TankFitting.id(frame,n)))
+            assertFalse(l.buyTankResearch(frame,TankFitting.id(frame,70)))
+            val values=dev.david.tessel.ui.screens.tankStats(frame,l.expansionProfile,0L)
+            assertEquals(4,values.size)
+            assertTrue(values.all{it.isNotBlank()})
             val saved=Ledger.read(l.write())!!
             assertEquals(l.expansions,saved.expansions)
             assertEquals(l.expansionProfile,saved.expansionProfile)

@@ -65,8 +65,8 @@ class Build58RecoveryTest {
     @Test fun finiteV1RecipesAndWindowOwnershipRoundTrip(){
         val l=Ledger();l.migrateGarage(0);l.grantTestCurrency(100000,10000)
         val all=Workshop.items
-        assertEquals(120,all.size);assertEquals(120,all.map{it.id}.distinct().size)
-        assertEquals(96,all.drop(24).map{Triple(it.slot,it.variant,it.palette)}.distinct().size)
+        assertEquals(126,all.size);assertEquals(126,all.map{it.id}.distinct().size)
+        assertEquals(96,all.subList(24,120).map{Triple(it.slot,it.variant,it.palette)}.distinct().size)
         val rotating=mutableSetOf<Int>()
         for(window in 0L until 240){
             check(l.campaign.acceptWindow(window,Workshop.snapshot(l)))

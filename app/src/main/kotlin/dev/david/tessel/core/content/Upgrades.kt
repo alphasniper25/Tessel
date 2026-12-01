@@ -239,8 +239,12 @@ object Upgrades {
      * more each stage, because coins are worth more each stage too. Buying the
      * same upgrade later costs more; a locked card retains its quoted price.
      */
-    fun price(id: Int, level: Int, stage: Int) =
-        (defs[id].basePrice * (if (id in RESERVE_POWER..RESERVE_DRIVE) B.Shop.reserveGrowth else LEVEL_GROWTH).pow(level) * inflation(stage)).roundToInt()
+    fun price(id:Int,level:Int,stage:Int,difficulty:Difficulty=Difficulty.NORMAL):Int {
+        val step=(if(id in RESERVE_POWER..RESERVE_DRIVE)B.Shop.reserveGrowth else LEVEL_GROWTH)-1.0
+        val wave=1.0+(stage.coerceIn(1,50)-1)*B.Shop.cardStageStep
+        val mode=1.0+(difficulty.ordinal-Difficulty.NORMAL.ordinal)*B.Shop.difficultyPriceStep
+        return (defs[id].basePrice*(1.0+step*level.coerceAtLeast(0))*wave*mode).roundToInt().coerceAtLeast(1)
+    }
 
     fun inflation(stage: Int) = CampaignEconomy.priceScale(stage)
 

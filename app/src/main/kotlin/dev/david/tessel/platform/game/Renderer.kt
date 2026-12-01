@@ -35,9 +35,10 @@ class Renderer(private val density: Float, palette: Palette) {
     var finishBook:dev.david.tessel.core.stats.CampaignBook?=null
     var reducedFinishes=false
     private val finishArt=FinishArt()
+    private val wake=AfterburnTrail()
     private val finishBursts=CosmeticBursts()
-    fun cosmeticEvent(slot:dev.david.tessel.core.content.FinishSlot,x:Float,y:Float,tick:Int){
-        if(!reducedFinishes)finishBursts.add(finishBook?.selected(slot.ordinal)?:-1,x,y,tick)
+    fun cosmeticEvent(slot:dev.david.tessel.core.content.FinishSlot,x:Float,y:Float,tick:Int,heading:Float=0f){
+        if(!reducedFinishes)finishBursts.add(finishBook?.selected(slot.ordinal)?:-1,x,y,tick,heading)
     }
     var showStats = false
     var gridStep=72f
@@ -105,6 +106,13 @@ class Renderer(private val density: Float, palette: Palette) {
         fill.color = palette.ground
         canvas.drawRect(view.left, view.top, view.right, view.bottom, fill)
         drawFloor(canvas, view)
+        if(me in 0 until w.playerCount){
+            val item=if(!preview && !reducedFinishes && w.players.present[me] && w.players.hp[me]>0)finishBook?.selected(3)?:-1 else -1
+            wake.sample(item,w.stage,w.tick,w.players.x[me],w.players.y[me])
+            if(item>=0)wake.visible(w.tick){wx,wy,heading,opacity->
+                finishArt.mark(canvas,item,view.screenX(wx),view.screenY(wy),Balance.PLAYER_RADIUS*view.scale,heading,opacity)
+            }
+        }
 
         drawStrike(canvas, w, view)
         drawCoreTrail(canvas,w,view)
@@ -480,14 +488,11 @@ class Renderer(private val density: Float, palette: Palette) {
         val book=finishBook
         if(local && book!=null){
             val r=Balance.PLAYER_RADIUS*view.scale
-            for(slot in 0..2){val id=book.selected(slot)
-                if(id>=0)finishArt.draw(canvas,id,if(slot==2)x+r*.63f else x,if(slot==2)y-r*.45f else y,if(slot==2)r*.38f else r,if(reducedFinishes)0f else (w.tick%120)/120f)
+            for(slot in 0..1){val id=book.selected(slot)
+                if(id>=0)finishArt.draw(canvas,id,x,y,r)
             }
-            if(!reducedFinishes&&(kotlin.math.abs(pl.x[p]-pl.prevX[p])+kotlin.math.abs(pl.y[p]-pl.prevY[p])>.01f)){
-                val index=book.selected(3)
-                if(index>=0){canvas.save();canvas.rotate(Math.toDegrees(kotlin.math.atan2((pl.y[p]-pl.prevY[p]).toDouble(),(pl.x[p]-pl.prevX[p]).toDouble())).toFloat(),x,y)
-                    finishArt.draw(canvas,index,x-r,y,r);canvas.restore()}
-            }
+            val mount=book.selected(2)
+            if(mount>=0)finishArt.mount(canvas,mount,x,y,r,Math.toDegrees(kotlin.math.atan2(pl.aimY[p],pl.aimX[p]).toDouble()).toFloat())
         }
     }
 

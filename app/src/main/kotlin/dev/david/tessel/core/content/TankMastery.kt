@@ -33,7 +33,7 @@ internal data class MasteryPurchase(val frame:TankEvolution,val effect:Expansion
 internal object TankMastery{
     const val PER_LAYER=B.Permanent.Mastery.ranksPerLayer
     const val MAX_RANK=B.Permanent.Mastery.rankLimit
-    const val MAX_LAYER=MAX_RANK/PER_LAYER
+    const val MAX_LAYER=(MAX_RANK+PER_LAYER-1)/PER_LAYER
     const val RINGS=3
     fun lastRank(ring:Int)=when(ring){
         1 -> B.Organic.ringOneLayers*PER_LAYER

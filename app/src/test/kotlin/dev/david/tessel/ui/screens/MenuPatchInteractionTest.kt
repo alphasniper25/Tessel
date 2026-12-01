@@ -25,6 +25,43 @@ import org.robolectric.annotation.Config
 class MenuPatchInteractionTest{
     @get:Rule val ui=createAndroidComposeRule<ComponentActivity>()
 
+    @Test fun freshAccountCanTapTheCoreAndUnlockWithoutPlayingTheTutorial(){
+        val ledger=Ledger().apply{grantTestCurrency(500,2)}
+        var current by mutableStateOf(ledger.copy())
+        ui.setContent{TesselTheme{GeneralPassiveTreeScreen(current,{},{},{},{},onCore={
+            ledger.unlockPassiveCore().also{current=ledger.copy()}
+        })}}
+        ui.onNodeWithTag("unified-passive-map").performTouchInput{click(center)}
+        ui.onNodeWithText("Unlock core · 2 Gems").assertIsEnabled().performClick()
+        ui.onNodeWithText("Six branches open").assertExists()
+        assertEquals(0,ledger.gems)
+        assertTrue(ledger.buyResearch(1))
+        assertTrue(Ledger.read(ledger.write())!!.passiveCoreOwned)
+        assertFalse(ledger.unlockPassiveCore())
+    }
+
+    @Test fun holdingAcceleratesAndStopsOnRelease(){
+        var n=0
+        ui.setContent{TesselTheme{SmallButton("Buy",{n++},Modifier.size(100.dp).testTag("hold"),hold=true)}}
+        val button=ui.onNodeWithTag("hold")
+        button.performTouchInput{click(center)}
+        assertEquals(1,n)
+        ui.mainClock.autoAdvance=false
+        button.performTouchInput{down(center)}
+        ui.mainClock.advanceTimeBy(1100)
+        val early=n
+        ui.mainClock.advanceTimeBy(1100)
+        val middle=n
+        ui.mainClock.advanceTimeBy(1100)
+        val late=n
+        button.performTouchInput{up()}
+        ui.mainClock.advanceTimeBy(1000)
+        assertTrue("No hold purchases: $early",early>1)
+        assertTrue("Counts $early, $middle, $late",late-middle>middle-early)
+        assertEquals(late,n)
+        ui.mainClock.autoAdvance=true
+    }
+
     @Test fun upgradeMapRestoresBothPreviousShopLayouts(){
         val frame=TankEvolution.BASIC
         val id=Upgrades.DAMAGE
@@ -45,7 +82,7 @@ class MenuPatchInteractionTest{
         val millis=60000L
         val window=Workshop.window(millis)
         ledger.campaign.acceptWindow(window,Workshop.snapshot(ledger))
-        val stock=Workshop.featured(window,ledger.campaign.featuredOwned,ledger.campaign::featuredRecipeOwned)
+        val stock=Workshop.colors(window).filterNot{Workshop.owned(ledger,it)}
         val id=stock.first()
         var state by mutableStateOf(ledger.copy())
         var store by mutableStateOf(true)
@@ -61,7 +98,8 @@ class MenuPatchInteractionTest{
         }}
         ui.onNodeWithTag("buy-$id").assertIsDisplayed().performClick()
         ui.onNodeWithTag("buy-$id").assertDoesNotExist()
-        ui.onNodeWithText("Catalog").performClick()
+        ui.onNodeWithText("Attachments").performClick()
+        ui.onNodeWithText("Colors").performClick()
         val catalog=ui.onNodeWithTag("store-list").fetchSemanticsNode().config
         val lookup=catalog[androidx.compose.ui.semantics.SemanticsProperties.IndexForKey]
         assertEquals(-1,lookup(id))

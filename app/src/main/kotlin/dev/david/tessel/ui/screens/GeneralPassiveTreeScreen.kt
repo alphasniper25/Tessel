@@ -36,11 +36,11 @@ import dev.david.tessel.ui.theme.Theme
 import kotlin.math.*
 
 @Composable
-fun GeneralPassiveTreeScreen(ledger:Ledger,onGold:(Int)->Unit,onLayer:(GeneralTrack)->Unit,onRank:(GeneralTrack)->Unit,onBack:()->Unit,onTanks:()->Unit={},onPrestige:((Int)->Boolean)?=null,bulk:(()->Int)?=null){
-    AdaptiveMenu{GeneralPassiveContent(ledger,onGold,onLayer,onRank,onBack,onTanks,onPrestige,bulk)}
+fun GeneralPassiveTreeScreen(ledger:Ledger,onGold:(Int)->Unit,onLayer:(GeneralTrack)->Unit,onRank:(GeneralTrack)->Unit,onBack:()->Unit,onTanks:()->Unit={},onPrestige:((Int)->Boolean)?=null,bulk:(()->Int)?=null,onCore:(()->Boolean)?=null){
+    AdaptiveMenu{GeneralPassiveContent(ledger,onGold,onLayer,onRank,onBack,onTanks,onPrestige,bulk,onCore)}
 }
 @Composable
-private fun GeneralPassiveContent(ledger:Ledger,onGold:(Int)->Unit,onLayer:(GeneralTrack)->Unit,onRank:(GeneralTrack)->Unit,onBack:()->Unit,onTanks:()->Unit,onPrestige:((Int)->Boolean)?,bulk:(()->Int)?){
+private fun GeneralPassiveContent(ledger:Ledger,onGold:(Int)->Unit,onLayer:(GeneralTrack)->Unit,onRank:(GeneralTrack)->Unit,onBack:()->Unit,onTanks:()->Unit,onPrestige:((Int)->Boolean)?,bulk:(()->Int)?,onCore:(()->Boolean)?){
     val c=Theme.colors;val goldTint=depotTint(DepotCurrency.GOLD);val gemTint=depotTint(DepotCurrency.GEMS)
     var prestige by rememberSaveable{mutableStateOf(false)}
     var showMissing by rememberSaveable{mutableStateOf(false)}
@@ -87,7 +87,7 @@ private fun GeneralPassiveContent(ledger:Ledger,onGold:(Int)->Unit,onLayer:(Gene
     }
     fun own(p:GeneralPoint)=p.core?.let{SkillGraph.owns(mask,it.id)}?:p.track!!.let{if(p.gate)p.layer<ledger.gates(it)else p.rankIndex<ledger.rank(it)}
     fun reveal(p:GeneralPoint)=p.core?.let{SkillGraph.visibility(mask,it.id)!=SkillVisibility.HIDDEN}?:true
-    fun buy(p:GeneralPoint)=p.core?.let{ResearchProgress.canBuy(mask,it.id,ledger.researchStage,ledger.gold)}?:p.track!!.let{
+    fun buy(p:GeneralPoint)=p.core?.let{ResearchProgress.canBuy(mask,it.id,ledger.passiveStage,ledger.gold)}?:p.track!!.let{
         if(p.gate)p.layer==ledger.gates(it)&&ledger.canBuyLayer(it) else p.rankIndex==ledger.rank(it)&&ledger.canBuyRepeat(it)
     }
     fun color(p:GeneralPoint):Color=p.core?.let{colors[it.sector.ordinal]}?:if(p.gate)gemTint else colors[p.track!!.sector.ordinal]
@@ -96,6 +96,8 @@ private fun GeneralPassiveContent(ledger:Ledger,onGold:(Int)->Unit,onLayer:(Gene
     val liveMap by rememberUpdatedState(map)
     val liveInspect by rememberUpdatedState<(GeneralPoint)->Unit>({inspect(it)})
     val liveClamp by rememberUpdatedState<(Float,Float)->Unit>({w,h->clamp(w,h)})
+    val coreSelected=selected=="hub"
+    fun inspectCore(){jump(-1);selected="hub"}
     val node=selected?.let{map.byId[it]}
     var opening by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(opening,gates){
@@ -119,7 +121,7 @@ private fun GeneralPassiveContent(ledger:Ledger,onGold:(Int)->Unit,onLayer:(Gene
             SmallButton("−",{zoom=(zoom*.75f).coerceAtLeast(.00005f);clamp(viewport.width.toFloat(),viewport.height.toFloat())},Modifier.width(39.dp))
             SmallButton("+",{zoom=(zoom*1.33f).coerceAtMost(8f)},Modifier.width(39.dp))
             SmallButton("Fit all",{fitAll()},Modifier.width(63.dp))
-            SmallButton("Core",{jump(-1)},Modifier.width(53.dp))
+            SmallButton("Core",{inspectCore()},Modifier.width(53.dp))
             FitText((focusTrack?.title?.uppercase()?:"CORE NETWORK")+" · "+(zoom*100).roundToInt()+"%",13f,c.accent,Modifier.weight(1f),true,maxLines=2)
             SmallButton("Gem expansion",{
                 val track=focusTrack ?: GeneralTrack.entries.firstOrNull(ledger::canBuyLayer)
@@ -135,7 +137,7 @@ private fun GeneralPassiveContent(ledger:Ledger,onGold:(Int)->Unit,onLayer:(Gene
             Canvas(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(10.dp)).background(c.surface).clipToBounds()
                 .onSizeChanged{viewport=it}.testTag("unified-passive-map")
                 .semantics{contentDescription="General passive map. Gold ranks and Gem expansion layers. Drag and pinch."
-                    customActions=map.points.filter{reveal(it)}.take(180).map{p->CustomAccessibilityAction("Inspect "+title(p)){inspect(p);true}}}
+                    customActions=listOf(CustomAccessibilityAction("Inspect passive core"){inspectCore();true})+map.points.filter{reveal(it)}.take(180).map{p->CustomAccessibilityAction("Inspect "+title(p)){inspect(p);true}}}
                 .pointerInput(Unit){detectTransformGestures{centroid,pan,factor,_->
                     val w=size.width.toFloat();val h=size.height.toFloat();val old=scale(w,h)
                     val x=cx+(centroid.x-w/2)/old;val y=cy+(centroid.y-h/2)/old
@@ -145,6 +147,7 @@ private fun GeneralPassiveContent(ledger:Ledger,onGold:(Int)->Unit,onLayer:(Gene
                 .pointerInput(Unit){detectTapGestures{at->
                     val w=size.width.toFloat();val h=size.height.toFloat();val sc=scale(w,h)
                     val x=cx+(at.x-w/2)/sc;val y=cy+(at.y-h/2)/sc
+                    if(hypot(x,y)*sc<=max(14.dp.toPx(),28f*sc)){inspectCore();return@detectTapGestures}
                     val p=liveMap.index.nearest(x,y,min(72f,max(12.dp.toPx()/sc,32f)))
                     if(p!=null&&hypot(p.x-x,p.y-y)*sc<=max(12.dp.toPx(),32f*sc))liveInspect(p)else selected=null
                 }}){
@@ -166,7 +169,9 @@ private fun GeneralPassiveContent(ledger:Ledger,onGold:(Int)->Unit,onLayer:(Gene
                     if(len>ra+rb)edge(u+delta*(ra/len),v-delta*(rb/len),color(b).copy(alpha=if(link.adjacency).65f else if(own(a)&&own(b)).9f else if(own(a)||buy(b)).66f else .38f),(if(link.adjacency).85f else 1.45f).dp.toPx())
                 }
                 val hub=pos(0f,0f)
-                drawCircle(c.ground,max(7.dp.toPx(),28f*sc),hub);drawCircle(c.accent,max(7.dp.toPx(),28f*sc),hub,style=Stroke(1.4.dp.toPx()))
+                val radius=max(9.dp.toPx(),28f*sc)
+                drawCircle(c.ground,radius,hub);drawCircle(c.accent,radius,hub,style=Stroke(1.8.dp.toPx()))
+                skillGlyph(SkillBonus.LUCK,hub,radius*.62f,c.accent)
                 for(p in map.points){
                     val at=pos(p);val r=((if(p.gate)32f else 25f)*sc).coerceIn(2.5.dp.toPx(),36.dp.toPx())
                     if(at.x+r*1.5f<0||at.x-r*1.5f>w||at.y+r*1.5f<0||at.y-r*1.5f>h)continue
@@ -199,7 +204,19 @@ private fun GeneralPassiveContent(ledger:Ledger,onGold:(Int)->Unit,onLayer:(Gene
                     }
                 }
             }
-            if(node!=null){
+            if(coreSelected){
+                Column(Modifier.weight(.36f).fillMaxHeight().depotPanel().padding(8.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+                    FitText("Passive core",20f,c.ink,Modifier.fillMaxWidth(),true)
+                    FitText(if(ledger.passiveCoreOwned)"Six branches open" else "Open all six starting branches.",16f,c.accent,Modifier.fillMaxWidth(),true)
+                    FitText("Spend Gold on connected passives. Gems expand a branch once you reach its outer node.",13f,c.ink2,Modifier.weight(1f).fillMaxWidth(),maxLines=5)
+                    if(!ledger.passiveCoreOwned){
+                        val price=ledger.passiveCorePrice
+                        DepotAction("Unlock core · $price Gems",{onCore?.invoke()},Modifier.fillMaxWidth().height(40.dp).testTag("unlock-passive-core"),
+                            enabled=onCore!=null&&ledger.gems>=price,primary=true,currency=DepotCurrency.GEMS)
+                        if(ledger.gems<price)FitText("Earn Gems by playing or claiming Rewards.",12f,c.ink2,Modifier.fillMaxWidth(),maxLines=2)
+                    }else SmallButton("Choose a branch",{selected=null},Modifier.fillMaxWidth())
+                }
+            }else if(node!=null){
                 Column(Modifier.weight(.36f).fillMaxHeight().depotPanel().padding(8.dp).testTag("unified-passive-inspector"),verticalArrangement=Arrangement.spacedBy(5.dp)){
                     Row(verticalAlignment=Alignment.CenterVertically){FitText(title(node),18f,c.ink,Modifier.weight(1f),true,maxLines=2);SmallButton("×",{selected=null},Modifier.width(36.dp))}
                     val have=own(node);val can=buy(node);val track=node.track
@@ -235,7 +252,7 @@ private fun GeneralPassiveContent(ledger:Ledger,onGold:(Int)->Unit,onLayer:(Gene
                     FitText(description,13f,c.ink,Modifier.weight(1f).fillMaxWidth(),maxLines=5)
                     val reason=when{
                         have->"Owned permanently."
-                        node.core!=null&&!SkillGraph.eligible(mask,node.core.id,ledger.researchStage)->"Connect to this node and clear stage ${node.core.minStage}."
+                        node.core!=null&&!SkillGraph.eligible(mask,node.core.id,ledger.passiveStage)->"Connect to this node and clear stage ${node.core.minStage}."
                         node.gate&&track!=null&&node.layer==0&&!SkillGraph.owns(mask,track.coreId)->"Reach the matching outer Gold node first."
                         node.gate&&track!=null&&ledger.rank(track)<node.layer*GeneralProgress.PER_LAYER->"Complete the current layer before opening the next."
                         track!=null&&node.rankIndex!=ledger.rank(track)->"Unlock the preceding rank first."

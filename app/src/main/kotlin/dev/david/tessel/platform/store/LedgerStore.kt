@@ -52,6 +52,7 @@ class LedgerStore(private val file: File) {
 
     fun claimDaily(day:Long)=confirmed{it.claimDaily(day)}
 
+    fun unlockPassiveCore()=confirmed{it.unlockPassiveCore()}
     fun buyResearch(id:Int):Boolean=synchronized(lock){
         if(!ledger.buyResearch(id))return@synchronized false
         publish();true
@@ -143,7 +144,13 @@ class LedgerStore(private val file: File) {
         }
     }
     fun tickShop(millis:Long)=confirmed{it.campaign.acceptWindow(dev.david.tessel.core.content.Workshop.window(millis),dev.david.tessel.core.content.Workshop.snapshot(it))}
-    fun checkout(q:dev.david.tessel.core.content.WorkshopQuote,millis:Long)=confirmed{it.checkout(q,dev.david.tessel.core.content.Workshop.window(millis))}
+    fun checkout(q:dev.david.tessel.core.content.WorkshopQuote,millis:Long)=confirmed{account->
+        val workshop=dev.david.tessel.core.content.Workshop
+        val window=workshop.window(millis)
+        val valid=workshop.quote(q.id,q.window)==q && (workshop.shelf(q.id)!=dev.david.tessel.core.content.Workshop.Shelf.COLORS ||
+            (q.window==window && q.id in workshop.colors(window)))
+        valid && account.checkout(q,window)
+    }
     fun equipFinish(id:Int)=confirmed{l->
         val f=dev.david.tessel.core.content.Workshop.item(id)?:return@confirmed false
         l.campaign.equip(f.slot.ordinal,id-dev.david.tessel.core.content.Workshop.FIRST)
