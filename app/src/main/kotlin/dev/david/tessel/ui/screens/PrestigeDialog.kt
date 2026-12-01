@@ -31,7 +31,7 @@ internal fun PrestigeDialog(ledger:Ledger,frame:TankEvolution?,commit:(Int)->Boo
                 "${(dev.david.tessel.core.stats.CampaignBook.levels.last()-ledger.campaign.experience(frame)).coerceAtLeast(0)} XP to level 10"
             FitText(if(expected>=limit)"Final mastery" else if(eligible)"Ready to prestige" else locked,18f,c.accent,Modifier.fillMaxWidth(),true)
             if(frame!=null && expected<TankMastery.RINGS-1)
-                FitText("Opens ring ${expected+2} for Gem stat upgrades.",15f,c.ink,Modifier.fillMaxWidth(),true)
+                FitText("Opens tier ${expected+2} for Gem stat upgrades.",15f,c.ink,Modifier.fillMaxWidth(),true)
             if(frame==null) Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(3.dp)){
                 for(t in GeneralTrack.entries)Box(Modifier.weight(1f).height(5.dp).background(if(ledger.rank(t)>=ledger.cycleRanks)c.accent else c.track))
             }

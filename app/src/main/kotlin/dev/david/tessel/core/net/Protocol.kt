@@ -232,7 +232,18 @@ object Protocol {
     }
 
     /** Reads a snapshot written by [writeSnapshot]; [buf] must sit just past the header. */
+    private const val CAMPAIGN_DATA = 0x43414D50
+
+    fun appendCampaign(buf:ByteBuffer, campaign:CampaignMessage?, encounters:EncounterReport?) {
+        require((campaign==null)!=(encounters==null))
+        buf.putInt(CAMPAIGN_DATA)
+        if(campaign!=null){buf.put(1);campaign.writeFields(buf)}
+        else {buf.put(2);encounters!!.writeFields(buf)}
+    }
+
     fun readSnapshot(buf: ByteBuffer, s: Snapshot) {
+        s.campaign=null
+        s.encounters=null
         s.echo.seq = buf.int
         s.echo.stamp = buf.int
         s.echo.echo = buf.int
@@ -394,8 +405,14 @@ object Protocol {
                 s.perkOffer[k] = if (TankEvolution.validReward(id)) id else -1
             }
             s.ability=dev.david.tessel.core.sim.AbilityShopData.read(buf)
-            if(buf.remaining()==12)s.runLayers=dev.david.tessel.core.content.RunLayers.read(buf)
+            if(buf.remaining()>=12 && buf.getInt(buf.position())!=CAMPAIGN_DATA)s.runLayers=dev.david.tessel.core.content.RunLayers.read(buf)
         }else s.ability=null
+        if(buf.remaining()>=5 && buf.int==CAMPAIGN_DATA){
+            when(buf.get().toInt()){
+                1 -> s.campaign=CampaignMessage.readFields(buf)
+                2 -> s.encounters=EncounterReport.readFields(buf)
+            }
+        }
     }
 
     /**

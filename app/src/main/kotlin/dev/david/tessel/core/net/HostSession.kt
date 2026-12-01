@@ -88,9 +88,9 @@ class HostSession(private val world: World, private val send: (player: Int, byte
     fun receive(player: Int, bytes: ByteArray, nowNanos: Long) {
         if (player !in 1 until world.playerCount) return
         val type = Wire.typeOf(bytes)
-        if (type == Wire.RUN_GATES) {
-            if (bytes.size != 8 || world.duel.on || linked and (1 shl player) == 0 || !world.players.present[player]) return
-            val gates = dev.david.tessel.core.content.RunLayers(Wire.open(bytes).int)
+        if (type == Wire.ACTION && bytes.getOrNull(4)?.toInt()==Wire.SET_RUN_GATES) {
+            if (bytes.size != 9 || world.duel.on || linked and (1 shl player) == 0 || !world.players.present[player]) return
+            val gates = dev.david.tessel.core.content.RunLayers(Wire.open(bytes).getInt(5))
             if (!gates.valid()) return
             val old = world.players.runLayers[player]
             val next = old.withAccount(gates.gates)
@@ -253,6 +253,21 @@ class HostSession(private val world: World, private val send: (player: Int, byte
                 nextSendNanos[p] = if (due < nowNanos) nowNanos + step else due
             }
         }
+    }
+
+    private val noEvents=Events(1)
+
+    /** Reliable full snapshot at a campaign transition, independent of the droppable motion stream. */
+    fun publishCampaign(player:Int, now:Long, paused:Boolean, waiting:Boolean, campaign:CampaignMessage?=null, encounters:EncounterReport?=null):Boolean{
+        if(player !in 1 until world.playerCount || linked and (1 shl player)==0)return false
+        val stamp=millis(now)
+        echoOut.seq=lastSeq[player]
+        echoOut.stamp=stamp
+        echoOut.echo=lastStamp[player]
+        echoOut.held=if(lastStamp[player]==0)0 else stamp-stampAt[player]
+        Protocol.writeSnapshot(buf,world,paused,waiting,ready,noEvents,noEvents,noEvents,player,echoOut)
+        Protocol.appendCampaign(buf,campaign,encounters)
+        return send(player,packetEncoder.encode(buf),false)
     }
 
     /** Round trip to [player]'s phone in milliseconds, smoothed, or -1 before it is known. */

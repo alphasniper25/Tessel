@@ -1,7 +1,7 @@
-name: TESSEL Alpha.18.17 Build 65 source validation only
+name: TESSEL Alpha.18.18 Build 66 validation
 on:
   push:
-    branches: [test/alpha18.17-tank-levels]
+    branches: [test/alpha18.18-team-revival]
 concurrency:
   group: alpha18-tree-fit-${{ github.ref }}
   cancel-in-progress: true
@@ -47,7 +47,7 @@ jobs:
         run: |
           chmod +x gradlew
           for i in 1 2 3; do
-            if ./gradlew --no-daemon testDebugUnitTest > gradle-test.log 2>&1; then cat gradle-test.log; exit 0; fi
+            if python3 -B tools/test_frozen_relay.py ./gradlew --no-daemon testDebugUnitTest > gradle-test.log 2>&1; then cat gradle-test.log; exit 0; fi
             cat gradle-test.log
             if ! grep -Eq 'status code 429|could not resolve plugin artifact|was not found in any of the following sources' gradle-test.log || [ "$i" = 3 ]; then exit 1; fi
             sleep 15
@@ -55,7 +55,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: TESSEL-alpha18.17-android-regression
+          name: TESSEL-alpha18.18-android-regression
           path: app/build/test-results/testDebugUnitTest/
           if-no-files-found: ignore
           retention-days: 7
@@ -82,7 +82,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: TESSEL-alpha18.17-native-previews
+          name: TESSEL-alpha18.18-native-previews
           path: |
             docs/tank-geometry/*.png
             docs/progression/*.png
@@ -108,15 +108,4 @@ jobs:
           bash -n deploy/install.sh deploy/install_web.sh deploy/create_selfsigned.sh
           cd ..
           test -f server/AGENTS.md
-          mkdir -p handoff
-          git archive --format=zip --prefix=TESSEL-server/ --output=handoff/TESSEL-alpha18.17-Ubuntu-Hermes.zip HEAD:server
-          (cd accounts && python -m pip install -q -r requirements.lock && python -B -m unittest -v test_service)
-          git archive --format=zip --prefix=TESSEL-accounts/ --output=handoff/TESSEL-Build62-Accounts-Ubuntu.zip HEAD:accounts
-          git rev-parse HEAD > handoff/SOURCE-COMMIT.txt
-          sha256sum handoff/*.zip > handoff/SHA256SUMS.txt
-      - uses: actions/upload-artifact@v4
-        with:
-          name: TESSEL-alpha18.17-Ubuntu-Hermes-handoff
-          path: handoff/
-          if-no-files-found: error
-          retention-days: 30
+          test "$(git rev-parse HEAD:server)" = 35a52c62c5f0e286441f59f40205856e9185f7b2

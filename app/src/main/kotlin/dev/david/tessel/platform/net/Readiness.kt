@@ -48,7 +48,10 @@ object Readiness {
             list += Manifest.permission.BLUETOOTH_CONNECT
         }
         if (Build.VERSION.SDK_INT >= 33) list += Manifest.permission.NEARBY_WIFI_DEVICES
-        if (Build.VERSION.SDK_INT <= 32) list += Manifest.permission.ACCESS_FINE_LOCATION
+        if (Build.VERSION.SDK_INT <= 32) {
+            list += Manifest.permission.ACCESS_COARSE_LOCATION
+            list += Manifest.permission.ACCESS_FINE_LOCATION
+        }
         // Only enforced for the Wi-Fi LAN medium on Android 17 and later.
         if (Build.VERSION.SDK_INT >= 37) list += "android.permission.ACCESS_LOCAL_NETWORK"
         return list.toTypedArray()

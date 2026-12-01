@@ -150,8 +150,11 @@ private fun UnifiedMultiplayerHub(lobby:CoopLobby,state:LobbyState,saved:Checkpo
             delay(if(verified)30_000L else 6_000L)
         }
     }
+    LaunchedEffect(online,localReady){
+        if(!online && localReady && state is LobbyState.Idle)lobby.join()
+    }
     if(library){
-        CrewLibrary(lobby.save,lobby.localPlayers,lobby.roomName,{lobby.roomName=it},online,if(online)verified&&network.canAttempt else localReady,
+        CrewLibrary(lobby.save,lobby.localPlayers,lobby.roomName,{lobby.roomName=it},online,if(online)network.canAttempt else localReady,
             { cp-> library=false; if(online)lobby.hostOnline(address,false,pin,cp) else lobby.host(cp) },{library=false},shareRoom=if(state is LobbyState.Hosting&&state.code.isNotBlank())lobby::shareRoom else null)
         return
     }
@@ -239,7 +242,7 @@ private fun UnifiedMultiplayerHub(lobby:CoopLobby,state:LobbyState,saved:Checkpo
                             Box(Modifier.fillMaxWidth().height(64.dp),contentAlignment=Alignment.Center){Glyph(DepotGlyph.TANK,c.ink2,Modifier.size(44.dp))}
                             FitText("No saved co-op game",17f,c.ink,Modifier.fillMaxWidth(),true)
                             FitText("Host a match and save it from the in-game menu.",12f,c.ink2,Modifier.fillMaxWidth(),maxLines=3)
-                        }else SavedGame(saved,onContinue={lobby.hostOnline(address,false,pin,saved)},onDiscard=lobby::discardSave,canContinue=verified&&network.canAttempt)
+                        }else SavedGame(saved,onContinue={lobby.hostOnline(address,false,pin,saved)},onDiscard=lobby::discardSave,canContinue=network.canAttempt)
                     }
                     if(!network.canAttempt)DepotAction("Network settings",{open(AndroidSettings.ACTION_WIRELESS_SETTINGS)},Modifier.fillMaxWidth().height(34.dp))
                 }
@@ -248,7 +251,7 @@ private fun UnifiedMultiplayerHub(lobby:CoopLobby,state:LobbyState,saved:Checkpo
                         FitText("01 / HOST",11f,c.accent,Modifier.fillMaxWidth(),true)
                         FitText("Create a room",22f,c.ink,Modifier.fillMaxWidth(),true)
                         FitText("Private code · Up to 8 players",12f,c.ink2,Modifier.fillMaxWidth(),maxLines=2)
-                        DepotAction("CREATE ROOM",{lobby.hostOnline(address,false,pin)},Modifier.fillMaxWidth().height(37.dp),enabled=verified&&network.canAttempt,primary=true)
+                        DepotAction("CREATE ROOM",{lobby.hostOnline(address,false,pin)},Modifier.fillMaxWidth().height(37.dp),enabled=network.canAttempt,primary=true)
                     }
                     Column(Modifier.fillMaxWidth().depotPanel().padding(8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
                         FitText("02 / JOIN",11f,c.accent,Modifier.fillMaxWidth(),true)
@@ -260,7 +263,7 @@ private fun UnifiedMultiplayerHub(lobby:CoopLobby,state:LobbyState,saved:Checkpo
                             modifier=Modifier.fillMaxWidth().heightIn(min=52.dp).depotPanel(c.raised).padding(horizontal=14.dp,vertical=10.dp).testTag("room-code-field"),
                             decorationBox={inner->Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center){if(room.isEmpty())Text("ENTER 6-CHARACTER CODE",Type.footnote,c.ink3);inner()}})
 
-                        DepotAction("JOIN ROOM",{keyboard?.hide();focusManager.clearFocus();lobby.joinOnline(address,room,false,pin)},Modifier.fillMaxWidth().height(37.dp),enabled=verified&&network.canAttempt&&room.length==6)
+                        DepotAction("JOIN ROOM",{keyboard?.hide();focusManager.clearFocus();lobby.joinOnline(address,room,false,pin)},Modifier.fillMaxWidth().height(37.dp),enabled=network.canAttempt&&room.length==6)
                     }
                 }
             }

@@ -129,13 +129,13 @@ internal fun ContinuePanel(choice:dev.david.tessel.platform.game.GameSurfaceView
     Box(Modifier.fillMaxSize().background(c.ground.copy(alpha=.88f)),contentAlignment=Alignment.Center){
         Column(Modifier.widthIn(max=360.dp).depotPanel().padding(16.dp).testTag("defeat-choice"),verticalArrangement=Arrangement.spacedBy(8.dp)){
             FitText(if(choice.waiting)"Waiting for the team" else "Campaign defeat",24f,c.ink,Modifier.fillMaxWidth(),true)
-            FitText(if(choice.waiting)"Your decision is recorded." else if(choice.canWatch)"One personal continue · ${dev.david.tessel.core.balance.GameBalance.Playtest.Continues.hpPercent}% health" else "Personal continue already used",14f,c.ink2,Modifier.fillMaxWidth())
+            FitText(if(choice.waiting)"Reward earned. Waiting for the other players." else if(choice.teammates>1)"All ${choice.teammates} players must earn an ad reward to resume this stage." else if(choice.canWatch)"One continue · ${dev.david.tessel.core.balance.GameBalance.Playtest.Continues.hpPercent}% health" else "Personal continue already used",14f,c.ink2,Modifier.fillMaxWidth())
             FitText("This run · ${choice.kills} personal defeats · ${choice.bosses} team bosses",12f,c.ink2,Modifier.fillMaxWidth())
             if(choice.waiting&&leave!=null)DepotAction("Leave match",leave,Modifier.fillMaxWidth().height(38.dp))
             if(!choice.waiting){
                 if(choice.canWatch){
                     FitText(if(reason.startsWith("Unranked"))reason else adHelp(state),12f,c.ink2,Modifier.fillMaxWidth())
-                    DepotAction("Watch test ad · Continue",watch,Modifier.fillMaxWidth().height(40.dp),enabled=adActionable(state),primary=true)
+                    DepotAction(if(choice.teammates>1)"Watch ad to revive team" else "Watch test ad · Continue",watch,Modifier.fillMaxWidth().height(40.dp),enabled=adActionable(state),primary=true)
                 }
                 if(choice.canWatch&&state==dev.david.tessel.platform.ads.AdState.UNAVAILABLE)SmallButton("Retry loading",retry,Modifier.fillMaxWidth())
                 DepotAction("End run",end,Modifier.fillMaxWidth().height(40.dp))

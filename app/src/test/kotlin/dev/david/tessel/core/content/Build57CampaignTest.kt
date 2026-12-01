@@ -78,11 +78,11 @@ class Build57CampaignTest{
         repeat(80){check(b.begin(UUID(77,it.toLong()),setOf(id)))}
         assertTrue(b.open(id))
     }
-    @Test fun teamResumesOnlyEarnedSeatWithoutChangingEncounter(){
+    @Test fun teamResumesOnlyUnanimousTeamWithoutChangingEncounter(){
         val w=World(seed=133);w.reset(3,133);val coins=w.players.coins.copyOf()
         w.players.hp.fill(0);assertFalse(w.resumeAfterWipe(2))
-        w.step(Array(MAX_PLAYERS){PlayerInput()});val ticks=w.tick;assertEquals(Phase.OVER,w.phase);assertTrue(w.resumeAfterWipe(2));assertEquals(Phase.FIGHT,w.phase)
-        assertEquals(0,w.players.hp[0]);assertEquals(0,w.players.hp[2]);assertEquals(maxOf(1,w.players.maxHp[1]/2),w.players.hp[1])
+        w.step(Array(MAX_PLAYERS){PlayerInput()});val ticks=w.tick;assertEquals(Phase.OVER,w.phase);assertFalse(w.resumeAfterWipe(2));assertEquals(Phase.OVER,w.phase);assertTrue(w.resumeAfterWipe(7));assertEquals(Phase.FIGHT,w.phase)
+        assertTrue(w.players.hp[0]>0);assertTrue(w.players.hp[2]>0);assertEquals(maxOf(1,w.players.maxHp[1]/2),w.players.hp[1])
         assertEquals(120,w.players.invuln[1]);assertEquals(ticks,w.tick);assertArrayEquals(coins,w.players.coins);assertFalse(w.resumeAfterWipe(4))
     }
     @Test fun rewardedFakeHandlesReorderingFailureAndDuplicate(){

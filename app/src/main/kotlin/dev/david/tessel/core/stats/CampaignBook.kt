@@ -146,9 +146,14 @@ class CampaignBook {
     }
     fun consumed(run:UUID,seat:Int)=seat in 0..7 && (entries[run]?.flags?:0) and (2 shl seat)!=0
     fun consume(run:UUID,seat:Int):Boolean{
-        val e=entries[run]?:return false
-        if(seat !in 0..7||!open(run)||consumed(run,seat))return false
-        e.flags=e.flags or (2 shl seat);return true
+        return seat in 0..7 && consumeTeam(run,1 shl seat)
+    }
+    fun consumeTeam(run:UUID,seats:Int,unranked:Boolean=false):Boolean {
+        val e=entries[run] ?: return false
+        if(seats !in 1..255 || !open(run) || (e.flags and (seats shl 1))!=0)return false
+        e.flags=e.flags or (seats shl 1)
+        if(unranked)markUnranked(run)
+        return true
     }
     private fun advanceDay(period:Long){
         if(period>day){day=period;daily.fill(0);dailyClaims=0}

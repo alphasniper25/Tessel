@@ -10,6 +10,8 @@ import dev.david.tessel.core.sim.SHOP_SLOTS
 
 /** One decoded host snapshot, as the client keeps it. Reused, never reallocated. */
 class Snapshot {
+    var campaign:CampaignMessage?=null
+    var encounters:EncounterReport?=null
     val droneHp=IntArray(dev.david.tessel.core.sim.DroneWing.CAPACITY)
     val dronePulse=IntArray(droneHp.size)
     val droneX=FloatArray(droneHp.size);val droneY=FloatArray(droneHp.size);val droneAngle=FloatArray(droneHp.size)

@@ -245,7 +245,8 @@ class ScreenshotsProgression{
         compose.onNodeWithText("No saved co-op game").assertExists()
         compose.onNodeWithTag("room-code-field").performScrollTo().performTextInput("ABC234")
         compose.onNodeWithTag("room-code-field").assertTextContains("ABC234")
-        compose.onNodeWithText("CREATE ROOM").assertIsNotEnabled()
+        val create=compose.onNodeWithText("CREATE ROOM")
+        if(dev.david.tessel.platform.net.Readiness.internet(compose.activity).canAttempt)create.assertIsEnabled() else create.assertIsNotEnabled()
         capture("28-unified-server-hub")
     }
     @Test fun uprightEvolutionChoices(){

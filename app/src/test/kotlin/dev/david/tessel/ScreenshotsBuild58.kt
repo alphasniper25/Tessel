@@ -30,6 +30,21 @@ open class ScreenshotsBuild58 {
         val w=compose.activity.resources.configuration.screenWidthDp
         File(dir,"$name-$w.png").outputStream().use{compose.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG,100,it)}
     }
+    @Test fun firstVisitShowsEveryStarterAndItsUpgradePaths(){
+        val l=Ledger().apply {grantTestCurrency(0,200)}
+        var current by mutableStateOf(l.copy())
+        compose.setContent{TesselTheme{TankSpecializationScreen(current,
+            {f->l.checkoutTank(f).also{current=l.copy()}},{_,_->false},{})}}
+        for(frame in TankEvolution.entries.filter{it.tier==1}){
+            compose.onNodeWithContentDescription("Inspect ${frame.label}").assertIsDisplayed()
+        }
+        compose.onNodeWithContentDescription("Inspect Prism Railgun").assertDoesNotExist()
+        capture("four-starters")
+        compose.onNodeWithContentDescription("Inspect Rammer").performClick()
+        compose.onNodeWithText("Unlock Rammer",substring=true).performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Ring 1 · Ram damage").assertExists()
+        capture("rammer-training")
+    }
     @Test fun enemyAndBossAttackPixels(){
         val renderer=dev.david.tessel.platform.game.Renderer(1f,dev.david.tessel.design.Palette.Dark)
         val viewport=dev.david.tessel.platform.game.Viewport()
@@ -104,7 +119,7 @@ open class ScreenshotsBuild58 {
                 repeat(4){check(l.campaign.award(dev.david.tessel.core.stats.StageReceipt(run,it+1,f,40,0,0),0))}
                 state=l.copy()
             }
-            compose.onNodeWithText("Prestige · opens ring $target").performClick()
+            compose.onNodeWithText("Prestige · opens tier $target").performClick()
             compose.onNodeWithText("Prestige tank").performClick()
             compose.onNodeWithText("Shot damage").assertExists()
             check(l.tankRings(f)==target)

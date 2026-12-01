@@ -463,8 +463,17 @@ class World(seed: Long = 1L) {
 
     /** Leaves the shop and starts the next, harder stage. */
     private var phaseAtWipe=Phase.FIGHT
+    fun canResumeAfterWipe(seats:Int):Boolean {
+        if(phase!=Phase.OVER || victory || practice || duel.on || seats==0)return false
+        var team=0
+        for(p in 0 until playerCount)if(players.present[p]){
+            if(players.hp[p]>0)return false
+            team=team or (1 shl p)
+        }
+        return seats==team
+    }
     fun resumeAfterWipe(earnedSeats:Int):Boolean{
-        if(phase!=Phase.OVER||victory||practice||duel.on)return false
+        if(!canResumeAfterWipe(earnedSeats))return false
         var resumed=false
         for(seat in 0 until playerCount)if(earnedSeats and (1 shl seat)!=0)resumed=reviveSeat(seat)||resumed
         return resumed

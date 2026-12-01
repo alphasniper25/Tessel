@@ -25,6 +25,7 @@ class RunFlowTest {
     private lateinit var dir: File
     private lateinit var game: GameSurfaceView
     private lateinit var saves: SoloSaves
+    private var relayRoom:RelayTestRoom?=null
 
     @Before
     fun setUp() {
@@ -38,6 +39,7 @@ class RunFlowTest {
 
     @After
     fun tearDown() {
+        relayRoom?.close()
         dir.deleteRecursively()
     }
 
@@ -66,6 +68,81 @@ class RunFlowTest {
         }
         waitFor("real defeat decision"){game.decision.value!=null}
         return game.decision.value!!
+    }
+
+    private fun teamWipe():Pair<GameSurfaceView,GameSurfaceView.DefeatChoice> {
+        val guest=GameSurfaceView(ApplicationProvider.getApplicationContext<Context>())
+        guest.ledger=LedgerStore(File(dir,"guest-ledger.dat"))
+        val room=RelayTestRoom.open(game,guest)
+        relayRoom=room
+        val announced=java.util.concurrent.CountDownLatch(1)
+        val decoder=dev.david.tessel.core.net.SnapshotPacket.Decoder()
+        game.startCoopHost(object:dev.david.tessel.platform.net.HostLink{
+            override fun send(player:Int,bytes:ByteArray,latest:Boolean):Boolean {
+                check(dev.david.tessel.core.net.Wire.typeOf(bytes) in setOf(2,3,6,7,11,12,15))
+                decoder.decode(bytes)?.let{buf->
+                    val snapshot=dev.david.tessel.core.net.Snapshot()
+                    dev.david.tessel.core.net.Protocol.readSnapshot(buf,snapshot)
+                    if(snapshot.campaign?.kind==dev.david.tessel.core.net.CampaignMessage.BEGIN)announced.countDown()
+                }
+                if(room!=null)return room.host.send(player,bytes,latest)
+                guest.deliver(0,bytes)
+                return true
+            }
+        },Difficulty.NORMAL,2)
+        waitFor("host"){game.mode.value==Mode.PLAYING}
+        guest.startCoopClient(object:dev.david.tessel.platform.net.Link{
+            override fun send(bytes:ByteArray,latest:Boolean):Boolean {
+                check(dev.david.tessel.core.net.Wire.typeOf(bytes) in setOf(4,5,6,13,14))
+                if(room!=null)return room.guest.send(0,bytes,latest)
+                game.deliver(1,bytes);return true
+            }
+        },1,2)
+        assertTrue(announced.await(5,java.util.concurrent.TimeUnit.SECONDS))
+        waitFor("guest received campaign"){guest.eligibility.value=="Host-confirmed campaign"}
+        combatEvent{world->
+            world.players.hp.fill(0)
+            world.step(Array(dev.david.tessel.core.sim.MAX_PLAYERS){dev.david.tessel.core.sim.PlayerInput()})
+        }
+        waitFor("both ad prompts"){game.decision.value!=null && guest.decision.value!=null}
+        val choice=game.decision.value!!
+        assertEquals(2,choice.teammates)
+        assertEquals(choice.run,guest.decision.value!!.run)
+        return guest to choice
+    }
+
+    @Test fun bothRewardsResumeTheSameRunAndOneRewardCannotSpendEitherContinue(){
+        val (guest,choice)=teamWipe()
+        guest.decideContinue(guest.decision.value!!,true)
+        waitFor("guest waiting"){guest.decision.value?.waiting==true}
+        assertEquals(Mode.OVER,game.mode.value)
+        assertTrue(!game.ledger!!.state.value.campaign.consumed(choice.run,1))
+        game.decideContinue(choice,true)
+        waitFor("both revived"){game.mode.value==Mode.PLAYING && guest.mode.value==Mode.PLAYING}
+        val book=game.ledger!!.state.value.campaign
+        assertTrue(book.consumed(choice.run,0) && book.consumed(choice.run,1))
+        assertTrue(guest.ledger!!.state.value.campaign.consumed(choice.run,1))
+    }
+
+    @Test fun declinedTeamVoteEndsRunWithoutSpendingTheHostsReward(){
+        val (guest,choice)=teamWipe()
+        game.decideContinue(choice,true)
+        waitFor("host waiting"){game.decision.value?.waiting==true}
+        guest.decideContinue(guest.decision.value!!,false)
+        waitFor("decision closed"){game.decision.value==null && guest.decision.value==null}
+        assertEquals(Mode.OVER,game.mode.value)
+        assertTrue(!game.ledger!!.state.value.campaign.consumed(choice.run,0))
+    }
+
+    @Test fun disconnectAfterGuestEarnsEndsVoteWithoutAHostOnlyRevive(){
+        val (guest,choice)=teamWipe()
+        guest.decideContinue(guest.decision.value!!,true)
+        waitFor("reward acknowledged locally"){guest.decision.value?.waiting==true}
+        game.linkLost(1)
+        waitFor("disconnected vote closed"){game.decision.value==null}
+        game.decideContinue(choice,true)
+        assertEquals(Mode.OVER,game.mode.value)
+        assertTrue(!game.ledger!!.state.value.campaign.consumed(choice.run,1))
     }
 
     @Test fun beatingTheCoreShowsTheSavedXpForTheFinalEvolution(){

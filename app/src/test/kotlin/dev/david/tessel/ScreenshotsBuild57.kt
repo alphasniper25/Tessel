@@ -100,7 +100,7 @@ open class ScreenshotsBuild57 {
         for(i in 0..6)w.spawnEnemy(Bestiary.DOT,x+100+i*35,y-60+i*23)
         w.players.hp.fill(0)
         w.step(Array(dev.david.tessel.core.sim.MAX_PLAYERS){dev.david.tessel.core.sim.PlayerInput()})
-        check(w.resumeAfterWipe(2));check(w.players.hp[0]==0)
+        check(!w.resumeAfterWipe(2));check(w.resumeAfterWipe(3));check(w.players.hp[0]>0)
         val bitmap=Bitmap.createBitmap(960,480,Bitmap.Config.ARGB_8888)
         view.follow(960,480,1.4f,x,y)
         renderer.cosmeticEvent(FinishSlot.MUZZLE,x+40,y,w.tick)

@@ -89,8 +89,8 @@ class MenuPatchInteractionTest{
         ui.onNodeWithText("Equip ability").performClick()
         ui.onNodeWithContentDescription("Ring 1 · Shot damage").performClick()
         ui.onNodeWithText("Shot damage").assertExists()
-        ui.onNodeWithText("Reload speed").assertExists()
-        ui.onNodeWithText("Projectile size").assertExists()
+        ui.onNodeWithContentDescription("Ring 1 · Reload speed").assertExists()
+        ui.onNodeWithContentDescription("Ring 1 · Projectile size").assertExists()
         val price=ledger.masteryPrice(f,TankMastery.id(f,ExpansionEffect.POWER,1))!!
         ui.onNodeWithTag("buy-tank-stat-0").performClick()
         ui.runOnIdle{assertEquals(wallet-price,ledger.gems);assertEquals(1,ledger.masteryRank(f,ExpansionEffect.POWER))}

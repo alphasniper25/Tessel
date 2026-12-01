@@ -101,7 +101,7 @@ internal fun TankSpecializationScreen(ledger:Ledger,onUnlock:(TankEvolution)->Bo
     val f=TankEvolution.fromId(focus)
     val target=TankEvolution.entries.getOrNull(destination)
     val next=nextHull(f,target)
-    val known=remember(ledger){TankEvolution.entries.filter(ledger::knowsTank).toSet()}
+    val known=remember(ledger){TankEvolution.entries.filter(ledger::researchVisible).toSet()}
     val parent=TankEvolution.entries.getOrNull(f.parent)
     val relatives=listOfNotNull(parent)+TankEvolution.entries.filter{it.parent==focus && it in known}
     fun back(){if(ring>=0)ring=-1 else if(parent!=null)focus=parent.ordinal else onBack()}
@@ -118,7 +118,7 @@ internal fun TankSpecializationScreen(ledger:Ledger,onUnlock:(TankEvolution)->Bo
         }
         Row(Modifier.fillMaxSize().padding(top=5.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
             Column(Modifier.weight(.53f).fillMaxHeight()){
-                TankRings(f,relatives,next,opened,ring,lane,Modifier.fillMaxWidth().weight(1f),
+                TankTechTree(f,relatives,next,opened,ring,lane,Modifier.fillMaxWidth().weight(1f),
                     go={hull->focus=hull.ordinal;if(focus==destination)destination=-1},
                     onCore={ring=0},inspect={tier,stat->ring=tier;lane=stat})
                 if(ledger.infiniteGems || ledger.infiniteGold)
@@ -130,7 +130,7 @@ internal fun TankSpecializationScreen(ledger:Ledger,onUnlock:(TankEvolution)->Bo
             val canTrain=free>0 && onTrain!=null
             val order=when{
                 ring==0 || ring>opened -> emptyList()
-                ring>0 -> listOf(lane)+((0..3)-lane)
+                ring>0 -> listOf(lane)
                 else -> (0..3).toList()
             }
             Column(Modifier.weight(.47f).fillMaxHeight().depotPanel().padding(9.dp)){
@@ -147,7 +147,12 @@ internal fun TankSpecializationScreen(ledger:Ledger,onUnlock:(TankEvolution)->Bo
                             FitText(ability.description(1),14f,c.ink,Modifier.fillMaxWidth(),maxLines=4)
                             val required=OrganicResearch.parent(f)
                             if(required!=null && !ledger.ownsTank(required))FitText("Unlock ${required.label} first",14f,c.ink2,Modifier.fillMaxWidth())
-                            GemAction("Unlock ${f.label}",ledger.tankCheckoutPrice(f),ledger.canCheckoutTank(f)){onUnlock(f)}
+                            val cost=ledger.tankCheckoutPrice(f)
+                            if(cost==0)DepotAction("Unlock ${f.label} · earned", {onUnlock(f)}, Modifier.fillMaxWidth().height(42.dp),enabled=ledger.canCheckoutTank(f),primary=true)
+                            else {
+                                GemAction("Unlock ${f.label}",cost,ledger.canCheckoutTank(f)){onUnlock(f)}
+                                FitText("Or play ${f.label} to level 2 for a free unlock.",12f,c.ink2,Modifier.fillMaxWidth())
+                            }
                             FitText("Includes ${ability.name}",12f,c.ink2,Modifier.fillMaxWidth())
                         }else{
                             if(ring==0){
@@ -177,13 +182,15 @@ internal fun TankSpecializationScreen(ledger:Ledger,onUnlock:(TankEvolution)->Bo
                             }
                             if(ring>opened){
                                 val unlockPrestige=ring-1
-                                val hint=if(ledger.prestigeEligible(f))"Ring $ring opens at prestige $unlockPrestige."
-                                    else "Reach level 10 with ${f.label} to prestige. Ring $ring opens at prestige $unlockPrestige."
+                                val hint=if(ledger.prestigeEligible(f))"Tier $ring opens at prestige $unlockPrestige."
+                                    else "Reach level 10 with ${f.label} to prestige. Tier $ring opens at prestige $unlockPrestige."
                                 FitText(hint,14f,c.accent,Modifier.fillMaxWidth(),maxLines=2)
                             }
                             for(stat in order){
                                 val quote=quotes[stat]
-                                val id=quote.id
+                                val complete=ring>0 && quote.rank>=TankMastery.lastRank(ring)
+                                val previousTier=ring>1 && quote.rank<TankMastery.firstRank(ring)-1
+                                val id=if(complete || previousTier)null else quote.id
                                 val price=quote.price
                                 val slot=quote.slot
                                 val rank=quote.rank
@@ -193,14 +200,14 @@ internal fun TankSpecializationScreen(ledger:Ledger,onUnlock:(TankEvolution)->Bo
                                     Column(Modifier.weight(1f)){
                                         FitText(label,16f,c.ink,Modifier.fillMaxWidth(),true)
                                         val after=quote.next
-                                        val live=if(after!=null && after!=quote.current)"${quote.current} → $after" else quote.current
+                                        val live=if(id!=null && after!=null && after!=quote.current)"${quote.current} → $after" else quote.current
                                         FitText("Rank $rank · $live",12f,c.ink2,Modifier.fillMaxWidth(),maxLines=2)
                                     }
                                     if(id!=null && price!=null)SmallButton(if(canTrain)"Use free upgrade" else "$price Gems",
                                         {if(canTrain)onTrain?.invoke(f,id) else if(stat==3)onBuy(f,id) else onMastery?.invoke(f,id)},
                                         Modifier.width(if(canTrain)89.dp else 75.dp).testTag("buy-tank-stat-$stat"),
                                         enabled=quote.next!=null && (canTrain || (stat==3 || onMastery!=null) && ledger.gems>=price),active=true)
-                                    else FitText(if(quote.capped)"At stat cap" else if(opened<TankMastery.RINGS)"Prestige for more" else "Max rank",12f,c.ink2,Modifier.width(75.dp),maxLines=2)
+                                    else FitText(if(previousTier)"Finish tier ${ring-1}" else if(complete)"Tier complete" else if(quote.capped)"At stat cap" else if(opened<TankMastery.RINGS)"Prestige for more" else "Max rank",12f,c.ink2,Modifier.width(75.dp),maxLines=2)
                                 }
                                 if(onLoadout!=null && rank>0 && (stat==lane&&ring>0||!kit.equipped(slot)))
                                     SmallButton(if(kit.equipped(slot))"Unequip stat" else "Equip stat",{onLoadout(f,kit.toggle(slot))},Modifier.fillMaxWidth())
@@ -258,7 +265,7 @@ private fun TankLevelHeader(frame:TankEvolution,ledger:Ledger,opened:Int,onLevel
                 SmallButton("Level up · ${quote.gems} $unit",{onLevelUp(quote)},
                     Modifier.width(134.dp).testTag("tank-level-up"),enabled=ledger.gems>=quote.gems,active=ledger.gems>=quote.gems)
             }else if(onPrestige!=null && ledger.prestigeEligible(frame))
-                SmallButton(if(opened<TankMastery.RINGS)"Prestige · opens ring ${opened+1}" else "Prestige",onPrestige,Modifier.width(116.dp))
+                SmallButton(if(opened<TankMastery.RINGS)"Prestige · opens tier ${opened+1}" else "Prestige",onPrestige,Modifier.width(116.dp))
         }
         Spacer(Modifier.fillMaxWidth().height(1.dp).background(c.line))
     }

@@ -9,6 +9,28 @@ class TankLevelProgressionTest {
     private val frame=TankEvolution.BASIC
     private fun account(gems:Int=500)=Ledger().apply{grantTestCurrency(0,gems);check(checkoutTank(frame))}
 
+    @Test fun allFourBranchesCanStartFromEarnedXpOrGemsOnAFreshAccount(){
+        val starters=TankEvolution.entries.filter { it.tier==1 }
+        assertEquals(4,starters.size)
+        for(frame in starters){
+            val played=Ledger()
+            assertTrue(played.researchVisible(frame))
+            assertFalse(played.researchVisible(TankEvolution.PRISM))
+            val run=java.util.UUID.randomUUID()
+            assertTrue(played.campaign.begin(run))
+            assertTrue(played.campaign.award(StageReceipt(run,1,frame,10,0,0),0))
+            assertEquals(0,played.tankCheckoutPrice(frame))
+            assertTrue(played.checkoutTank(frame))
+            assertTrue(played.freeTankUpgrades(frame)>0)
+            val paid=Ledger()
+            val cost=paid.tankCheckoutPrice(frame)
+            assertTrue(cost>0)
+            paid.grantTestCurrency(0,cost)
+            assertTrue(paid.checkoutTank(frame))
+            assertEquals(0,paid.gems)
+        }
+    }
+
     @Test fun quotesPriceOnlyMissingXpAndCannotChargeAgainOrAfterPrestige(){
         val l=account()
         val first=l.tankLevelQuote(frame)!!

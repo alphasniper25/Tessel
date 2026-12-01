@@ -40,10 +40,34 @@ object Wire {
     const val LOBBY_SYNC = 14
     const val SNAPSHOT_PACKED = 15
 
-    // Optional account gate announcement. Older partners ignore this message type.
-    const val RUN_GATES = 18
-    fun runGates(gates: Int): ByteArray = buffer(8).let { b ->
-        begin(b,RUN_GATES); b.putInt(gates); finish(b)
+    const val JOIN_CAMPAIGN=21
+    const val SHARE_ENCOUNTERS=22
+    const val REVIVE_VOTE=23
+    const val SET_RUN_GATES=24
+
+    fun runGates(gates:Int):ByteArray = buffer(9).let { b ->
+        begin(b,ACTION);b.put(SET_RUN_GATES.toByte()).putInt(gates);finish(b)
+    }
+    fun reviveVote(run:java.util.UUID,attempt:Int,earned:Boolean):ByteArray = buffer(26).let { b ->
+        begin(b,ACTION);b.put(REVIVE_VOTE.toByte()).putLong(run.mostSignificantBits).putLong(run.leastSignificantBits)
+        b.putInt(attempt).put(if(earned)1 else 0);finish(b)
+    }
+    fun campaignAction(bytes:ByteArray,seat:Int):CampaignMessage?{
+        if(typeOf(bytes)!=ACTION || bytes.size<6 || seat !in 1..7)return null
+        val b=open(bytes)
+        return when(b.get().toInt()){
+            JOIN_CAMPAIGN,SHARE_ENCOUNTERS -> {
+                if(b.remaining()!=1 || b.get().toInt()!=0)return null
+                val kind=if(bytes[4].toInt()==JOIN_CAMPAIGN)CampaignMessage.CAPABILITY else CampaignMessage.COMBAT_CAP
+                CampaignMessage(kind,CampaignMessage.ZERO,seat=seat)
+            }
+            REVIVE_VOTE -> {
+                if(b.remaining()!=21)return null
+                val id=java.util.UUID(b.long,b.long);val attempt=b.int;val value=b.get().toInt()
+                if(id==CampaignMessage.ZERO || attempt<=0 || value !in 0..1)null else CampaignMessage(CampaignMessage.ANSWER,id,attempt,seat,value)
+            }
+            else -> null
+        }
     }
     const val BUY_RUN_TRACK = 20 // one action per GeneralTrack, argument is the expected rank
     // Actions a client asks the host for.
@@ -185,7 +209,7 @@ object Wire {
         return LobbyChoice(c,mask,ready==1,look,research,expansion)
     }
     fun lobbySync(): ByteArray { val b = buffer(8); begin(b, LOBBY_SYNC); b.putInt(LOBBY_RULES); return finish(b) }
-    private const val LOBBY_RULES=0x54533634
+    private const val LOBBY_RULES=0x54533636
     fun currentLobbyRules(bytes:ByteArray)=bytes.size>=8 && open(bytes).getInt(bytes.size-4)==LOBBY_RULES
     fun lobbyChoice(epoch: Int, choice: LobbyChoice): ByteArray {
         val buf = buffer(28+dev.david.tessel.core.content.ExpansionProfile.BYTES); begin(buf, LOBBY_CHOICE); buf.putInt(epoch); putChoice(buf, choice);buf.putInt(LOBBY_RULES); return finish(buf)

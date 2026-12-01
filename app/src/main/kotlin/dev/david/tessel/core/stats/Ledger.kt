@@ -450,6 +450,7 @@ class Ledger {
             parent==f.ordinal
         }
     }
+    fun researchVisible(frame:TankEvolution) = frame == TankEvolution.BASIC || frame.tier == 1 || knowsTank(frame)
     fun knowsCard(id:Int)=id in 0 until Upgrades.count&&discoveredCards and (1L shl id)!=0L
     fun knowsPerk(id:Int)=id in 0 until dev.david.tessel.core.content.Perks.count&&discoveredPerks and (1 shl id)!=0
     private fun scaled(price:Int,percent:Int)=((price.toLong()*percent+99)/100).toInt()
@@ -471,20 +472,21 @@ class Ledger {
      * Research unlocks do not change the campaign's evolution rules. */
     fun tankRootPrice(frame:TankEvolution):Int{
         val root=PassiveExpansion.root(PassiveExpansion.frameId(frame))
-        if(root in expansions)return 0
+        if(root in expansions || trainedUnlock(frame))return 0
         return B.Organic.rootGems
     }
-    fun tankCheckoutPrice(frame:TankEvolution)=tankRootPrice(frame)+if(tankCore)0 else B.Organic.coreGems
+    private fun trainedUnlock(frame:TankEvolution)=CampaignBook.level(campaign.experience(frame))>=2
+    fun tankCheckoutPrice(frame:TankEvolution)=tankRootPrice(frame)+if(tankCore || trainedUnlock(frame))0 else B.Organic.coreGems
     fun canCheckoutTank(frame:TankEvolution):Boolean{
         val family=PassiveExpansion.root(PassiveExpansion.familyId(frame))
         val parent=OrganicResearch.parent(frame)
         val missing=if(family in expansions)1 else 2
-        return knowsTank(frame) && !ownsTank(frame) && (parent==null || ownsTank(parent)) &&
+        return researchVisible(frame) && !ownsTank(frame) && (parent==null || ownsTank(parent)) &&
             expansions.size<=PassiveExpansion.MAX_OWNED-missing && gems>=tankCheckoutPrice(frame)
     }
     fun checkoutTank(frame:TankEvolution):Boolean{
         if(!canCheckoutTank(frame))return false
-        if(!tankCore)check(buyTankCore())
+        if(!tankCore){if(trainedUnlock(frame))tankCore=true else check(buyTankCore())}
         return unlockTank(frame)
     }
     fun canUnlockTank(frame:TankEvolution):Boolean{

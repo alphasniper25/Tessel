@@ -109,7 +109,9 @@ data class Resume(val stage: Int, val difficulty: Difficulty, val names: List<St
  * Nearby and the host offers again a little later.
  */
 class CoopLobby(private val activity: ComponentActivity, private val game: GameSurfaceView) {
-    private val nearby = Nearby.getConnectionsClient(activity.applicationContext)
+    private val nearby by lazy { Nearby.getConnectionsClient(activity.applicationContext) }
+    private var advertisingRequested = false
+    private var discoveryRequested = false
     private val main = Handler(Looper.getMainLooper())
 
     private val stateFlow = MutableStateFlow<LobbyState>(LobbyState.Idle)
@@ -553,13 +555,20 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
     }
 
     private fun stopLooking() {
-        nearby.stopAdvertising()
-        nearby.stopDiscovery()
+        if (advertisingRequested) {
+            advertisingRequested = false
+            nearby.stopAdvertising()
+        }
+        if (discoveryRequested) {
+            discoveryRequested = false
+            nearby.stopDiscovery()
+        }
     }
 
     private fun advertise() {
         if(isRelay||!localBluetooth||!localWifi)return
         val options = AdvertisingOptions.Builder().setStrategy(STRATEGY).build()
+        advertisingRequested = true
         nearby.startAdvertising("$myName|$code", SERVICE_ID, lifecycle, options)
             .addOnFailureListener { e ->
                 if (statusOf(e) == ConnectionsStatusCodes.STATUS_ALREADY_ADVERTISING) return@addOnFailureListener
@@ -570,6 +579,7 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
     private fun discover() {
         if(isRelay||!localBluetooth||!localWifi)return
         val options = DiscoveryOptions.Builder().setStrategy(STRATEGY).build()
+        discoveryRequested = true
         nearby.startDiscovery(SERVICE_ID, discovery, options)
             .addOnFailureListener { e ->
                 if (statusOf(e) == ConnectionsStatusCodes.STATUS_ALREADY_DISCOVERING) return@addOnFailureListener

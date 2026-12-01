@@ -86,8 +86,8 @@ class LedgerStore(private val file: File) {
     fun grantEncounters(r:dev.david.tessel.core.net.EncounterReport,attempt:Int=0):Boolean=confirmed({retryAfter(attempt){grantEncounters(r,attempt+1)}}){!it.infiniteGold&&!it.infiniteGems&&it.campaign.encounters(r,it)}
     fun grantStage(receipt:dev.david.tessel.core.stats.StageReceipt,day:Long,attempt:Int=0):Boolean=confirmed({retryAfter(attempt){grantStage(receipt,day,attempt+1)}}){!it.infiniteGold&&!it.infiniteGems&&it.campaign.award(receipt,day)}
     fun freezeCampaign(id:java.util.UUID,stage:Int)=confirmed{it.campaign.freeze(id,stage)}
-    fun consumeContinue(id:java.util.UUID,seat:Int,unranked:Boolean=false)=confirmed{
-        if(!it.campaign.consume(id,seat))false else {if(unranked)it.campaign.markUnranked(id);true}
+    fun consumeTeamContinue(id:java.util.UUID,seats:Int,unranked:Boolean)=confirmed{
+        it.campaign.consumeTeam(id,seats,unranked)
     }
     fun markUnranked(id:java.util.UUID)=confirmed{it.campaign.markUnranked(id)}
     fun finishCampaign(id:java.util.UUID,entry:RunEntry,tally:Tally?=null,cause:Int=-1,receipt:dev.david.tessel.core.stats.StageReceipt?=null,log:dev.david.tessel.core.net.EncounterReport?=null,
