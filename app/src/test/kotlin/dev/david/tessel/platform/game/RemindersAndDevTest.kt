@@ -1,7 +1,8 @@
 package dev.david.tessel.platform.game
 
 import androidx.activity.ComponentActivity
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -227,7 +228,10 @@ class RemindersAndDevTest {
             settle()
             compose.onAllNodesWithText("New Run").onLast().performClick()
             waitForMode(Mode.PLAYING)
-            game.pause()
+            compose.waitUntil(5_000) {
+                compose.onAllNodesWithContentDescription("Pause").fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithContentDescription("Pause").performClick()
             waitForMode(Mode.PAUSED)
             settle()
             compose.onNodeWithText("Save and Quit").performClick()

@@ -99,6 +99,9 @@ val shots = providers.gradleProperty("shots").isPresent ||
 tasks.withType<Test>().configureEach {
     if (!shots) exclude("**/Screenshots*")
     systemProperty("shots.dir", rootProject.file("docs").absolutePath)
+    if (providers.environmentVariable("GITHUB_ACTIONS").orNull == "true") {
+        systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")
+    }
 }
 tasks.register("shots") {
     dependsOn("testDebugUnitTest")
