@@ -12,7 +12,7 @@ class FrameWeaponGeometryTest {
         assertEquals(33,TankEvolution.entries.size)
         for(f in TankEvolution.entries){
             val mounts=TankWeaponGeometry.mounts(f)
-            assertEquals(f.label,if(f.drones)f.droneSpec!!.cap else f.barrels,mounts.size)
+            assertEquals(f.label,if(f==TankEvolution.MOTHERSHIP)24 else if(f.drones)f.droneSpec!!.cap else f.barrels,mounts.size)
             assertEquals(if(f.drones||f.melee)0 else f.barrels,TankWeaponGeometry.projectileMounts(f).size)
             for(m in mounts){
                 if(TankWeaponGeometry.usesYoke(f))assertTrue(f.label,abs(m.rootX)<.65f) else assertTrue(f.label,hypot(m.rootX,m.rootY)<.65f)

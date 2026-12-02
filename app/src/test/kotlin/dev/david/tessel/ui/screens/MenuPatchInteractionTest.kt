@@ -31,13 +31,22 @@ class MenuPatchInteractionTest{
         var saved=false
         ui.setContent { TesselTheme { BattleLayoutEditor(emptyMap(),{layout->store.update { it.copy(battleLayout=layout) };saved=true},{}) } }
         ui.onNodeWithText("Ability",useUnmergedTree=true).performTouchInput { swipe(center,center+androidx.compose.ui.geometry.Offset(-80f,55f),400) }
-        ui.onNodeWithText("Larger").performClick()
+        repeat(3){
+            ui.onNodeWithText("Ability",useUnmergedTree=true).performTouchInput { doubleClick() }
+            ui.mainClock.advanceTimeBy(400)
+        }
+        ui.onNodeWithText("Bent pill").assertExists()
+        ui.onNodeWithText("0° ↻").performClick()
+        ui.onNodeWithText("+").performClick()
+        ui.onNodeWithText("110%").assertExists()
         ui.onNodeWithText("Save").performClick()
         assertTrue(saved)
         val id=dev.david.tessel.platform.store.BattleButton.ABILITY
         val position=requireNotNull(dev.david.tessel.platform.store.SettingsStore(ui.activity).settings.value.battleLayout[id])
         assertTrue(position.x<id.default.x && position.y>id.default.y)
         assertTrue(position.scale>1f)
+        assertEquals(dev.david.tessel.platform.store.ButtonForm.BENT,position.form)
+        assertEquals(1,position.angle)
     }
 
     @Test fun freshAccountCanTapTheCoreAndUnlockWithoutPlayingTheTutorial(){
@@ -174,7 +183,7 @@ class MenuPatchInteractionTest{
         ui.onNodeWithText(Techniques.of(f).name).assertExists()
         ui.onNodeWithText("Level 4").assertIsDisplayed()
         ui.onNodeWithText("Level 7").assertIsDisplayed().performClick()
-        ui.onNodeWithText("Unlocks at tank level 7").assertExists()
+        ui.onNodeWithText("Free at level 7.",substring=true).assertExists()
         ui.runOnIdle{assertEquals(0,kits[f]?.ability ?: 0)}
         ui.onNodeWithText(Techniques.of(f).name).performClick()
         ui.onNodeWithText("Bullet damage").assertDoesNotExist()

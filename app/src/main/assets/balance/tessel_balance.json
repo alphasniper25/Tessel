@@ -658,7 +658,7 @@
     "drones": {
       "OVERSEER": {
         "cap": 4,
-        "hp": 3,
+        "hp": 7,
         "respawn": 0.78,
         "speed": 285.0,
         "reach": 340.0,
@@ -668,7 +668,7 @@
       },
       "OVERLORD": {
         "cap": 6,
-        "hp": 4,
+        "hp": 10,
         "respawn": 0.83,
         "speed": 305.0,
         "reach": 355.0,
@@ -678,7 +678,7 @@
       },
       "SWARM": {
         "cap": 8,
-        "hp": 2,
+        "hp": 5,
         "respawn": 0.62,
         "speed": 365.0,
         "reach": 335.0,
@@ -687,18 +687,18 @@
         "impact": 7.15
       },
       "MOTHERSHIP": {
-        "cap": 8,
-        "hp": 6,
-        "respawn": 0.57,
+        "cap": 96,
+        "hp": 8,
+        "respawn": 0.21,
         "speed": 335.0,
         "reach": 410.0,
         "orbit": 98.0,
-        "contact": 0.36,
-        "impact": 7.15
+        "contact": 0.52,
+        "impact": 1.5
       },
       "DREADNOUGHT": {
         "cap": 8,
-        "hp": 7,
+        "hp": 14,
         "respawn": 0.44,
         "speed": 375.0,
         "reach": 465.0,

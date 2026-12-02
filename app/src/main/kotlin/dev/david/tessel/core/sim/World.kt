@@ -179,6 +179,7 @@ class World(seed: Long = 1L) {
         val pl=players
         devHull(frame.hullBonus-pl.evolution[0].hullBonus)
         pl.evolution[0]=frame
+        pl.techniqueCooldown[0]=0
         pl.techniqueActive[0]=0
         pl.shieldCooldown[0]=0
         droneWing.clearOwner(0)
@@ -313,19 +314,20 @@ class World(seed: Long = 1L) {
         director.startStage()
     }
 
-    fun setBattleMode(seat:Int, frameId:Int, alternate:Boolean):Boolean {
+    fun setBattleMode(seat:Int,frameId:Int,alternate:Boolean)=setBattleMode(seat,frameId,if(alternate)1 else 0)
+    fun setBattleMode(seat:Int, frameId:Int, mode:Int):Boolean {
         if (seat !in 0 until playerCount || !players.alive(seat) || phase!=Phase.FIGHT || duel.on || practice) return false
         val frame=players.evolution[seat]
         val profile=players.expansionProfiles[seat]
-        if (frame.ordinal!=frameId || !profile.hasTank(frame)) return false
-        players.expansionProfiles[seat]=profile.withMode(frame,alternate)
+        if (mode !in 0..2 || frame.ordinal!=frameId || !profile.hasTank(frame)) return false
+        players.expansionProfiles[seat]=profile.withMode(frame,mode)
         return true
     }
 
     /** The host alone validates licenses, activation and cooldown. No free PvP or practice boost. */
     fun activateTechnique(p:Int):Boolean{
         val pl=players
-        if(p !in 0 until playerCount||!pl.alive(p)||duel.on||practice||phase!=Phase.FIGHT||pl.stun[p]>0||pl.techniqueCooldown[p]>0||pl.techniqueActive[p]>0)return false
+        if(p !in 0 until playerCount||!pl.alive(p)||duel.on||practice||(phase!=Phase.FIGHT && phase!=Phase.CLEAR)||pl.stun[p]>0||pl.techniqueCooldown[p]>0||pl.techniqueActive[p]>0)return false
         val rank=pl.techniqueRank(p);if(rank<=0)return false
         val def=pl.technique(p)
         if(def.kind==dev.david.tessel.core.content.TechniqueKind.FIELD_REPAIR){
@@ -335,9 +337,9 @@ class World(seed: Long = 1L) {
         pl.techniqueCooldown[p]=def.recovery(rank)*TICK_HZ
         pl.techniqueActive[p]=def.duration(rank)*TICK_HZ
         events.add(Events.TECHNIQUE,p,pl.x[p],pl.y[p])
-        if(def.kind==dev.david.tessel.core.content.TechniqueKind.PULSE){
+        if(def.kind==dev.david.tessel.core.content.TechniqueKind.PULSE || def.kind==dev.david.tessel.core.content.TechniqueKind.SHOCKWAVE){
             val e=enemies;val reach=pl.pulseReach(p)
-            val hit=pl.ramDamage(p)*def.pulseStrength(rank)
+            val hit=maxOf(pl.ramDamage(p),pl.damage(p))*def.pulseStrength(rank)
             if(def.deflects)reflectIncoming(p,reach,hit)
             val limit=e.count
             for(j in 0 until limit){
@@ -418,12 +420,13 @@ class World(seed: Long = 1L) {
         coins.remember()
 
         for (p in 0 until playerCount) if (players.present[p]) {
-            // Recharge begins after the active interval; prolonged licenses
-            // never turn into permanent automation. Shop time remains paused.
+            // The active interval finishes before recharge begins. Only battle ticks advance either timer.
             if(players.defenseCooldown[p]>0)players.defenseCooldown[p]--
             if(players.techniqueActive[p]>0)players.techniqueActive[p]--
             else if(players.techniqueCooldown[p]>0)players.techniqueCooldown[p]--
             if(!players.alive(p))players.techniqueActive[p]=0
+            else if((players.campaignAbilities || inputs[p].ability) && players.techniqueCooldown[p]==0 && players.techniqueActive[p]==0)
+                activateTechnique(p)
             updatePlayer(p, inputs[p])
             if(players.shieldCooldown[p] > 0) players.shieldCooldown[p]--
             if(players.poisonTicks[p] > 0 && players.alive(p)) {
@@ -826,11 +829,11 @@ class World(seed: Long = 1L) {
         return max(n, 1)
     }
 
-    fun nearestPlayer(x: Float, y: Float, within: Float = Float.MAX_VALUE): Int {
+    fun nearestPlayer(x: Float, y: Float, within: Float = Float.MAX_VALUE, visibleOnly:Boolean=false): Int {
         var best = -1
         var bestD2 = within * within
         for (p in 0 until playerCount) {
-            if (!players.alive(p)) continue
+            if (!players.alive(p) || visibleOnly && players.activeKind(p,dev.david.tessel.core.content.TechniqueKind.STEALTH)) continue
             val dx = players.x[p] - x
             val dy = players.y[p] - y
             val d2 = dx * dx + dy * dy
@@ -1449,6 +1452,11 @@ class World(seed: Long = 1L) {
         val px = pl.x[p]
         val py = pl.y[p]
         pl.sinceHit[p] = 0
+        if(!duel.on && pl.selectedMode(p)==dev.david.tessel.core.content.TankMode.BULWARK && pl.defenseCooldown[p]==0){
+            pl.defenseCooldown[p]=8*TICK_HZ
+            pl.invuln[p]=INVULN_TICKS
+            return
+        }
         val protected = allowRam && !Cause.isShot(cause) && Cause.type(cause)>=0 && !duel.on && pl.evolution[p].melee && pl.shieldCooldown[p] == 0
         if(protected) pl.shieldCooldown[p]=pl.shieldTicks(p)
         if (!practice && !invincible && !protected) {

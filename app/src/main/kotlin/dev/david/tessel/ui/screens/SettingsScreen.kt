@@ -67,7 +67,7 @@ fun SettingsScreen(
     val c = Theme.colors
     val editing = androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     if (editing.value) {
-        BattleLayoutEditor(settings.battleLayout,{ layout -> onChange { it.copy(battleLayout=layout) }; editing.value=false },{editing.value=false})
+        BattleLayoutEditor(settings.battleLayout,{ layout -> onChange { it.copy(battleLayout=layout) }; editing.value=false },{editing.value=false},settings.stickSize.radiusDp)
         return
     }
     Column(

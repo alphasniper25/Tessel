@@ -41,7 +41,7 @@ enum class TankEvolution(
     BLITZ("Blitz", "Quick shield recharge", 11, 3, B.Tanks.Frames.BLITZ),
     LANDMINE("Landmine", "Heavy impact, strong recovery", 12, 3, B.Tanks.Frames.LANDMINE),
     GUARDIAN("Guardian", "Rapid recovery, reliable shield", 12, 3, B.Tanks.Frames.GUARDIAN),
-    MOTHERSHIP("Mothership", "8 durable autonomous drones", 23, 4, B.Tanks.Frames.MOTHERSHIP, drones=true, lateral=2.2f),
+    MOTHERSHIP("Mothership", "24 launch bays, four miniature drones each. Assault and Guard operate together", 23, 4, B.Tanks.Frames.MOTHERSHIP, drones=true, lateral=2.2f),
     PRISM("Prism Railgun", "Secret: rapid piercing rail pulses and enhanced repair", 0, 4, B.Tanks.Frames.PRISM, length=2.6f, secret=true, laser=true),
     DREADNOUGHT("Dreadnought", "Secret: eight enhanced elite drones and rapid replacement", 0, 4, B.Tanks.Frames.DREADNOUGHT, drones=true, lateral=2.6f, secret=true),
     TEMPEST("Tempest", "Secret: eight high-output fan barrels and rapid repair", 0, 4, B.Tanks.Frames.TEMPEST, lateral=.36f, secret=true);
@@ -78,7 +78,7 @@ enum class TankEvolution(
         private val children = Array(entries.size) { id -> entries.filter { it.parent == id }.toTypedArray() }
         fun fromId(id: Int) = entries.getOrElse(id) { BASIC }
         fun options(frame: TankEvolution, stage: Int = 0): Array<TankEvolution> = when {
-            frame==BASIC && stage>=SECRET_STAGE -> children[0].filter { it.secret }.toTypedArray()
+            frame==BASIC && stage>=SECRET_STAGE -> (children[0].filter { it.secret } + MOTHERSHIP).toTypedArray()
             else -> children[frame.ordinal].filter { !it.secret }.toTypedArray()
         }
         fun targetTier(stage: Int) = when { stage >= B.Global.Evolution.tierFour -> 4; stage >= B.Global.Evolution.tierThree -> 3; stage >= B.Global.Evolution.tierTwo -> 2; stage >= B.Global.Evolution.tierOne -> 1; else -> 0 }

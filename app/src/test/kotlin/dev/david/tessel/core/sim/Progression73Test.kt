@@ -52,11 +52,11 @@ class Progression73Test {
         val pl=w.players
         val host=HostSession(w){_,_,_->true}
         host.connect(1)
-        val select=Wire.action(Wire.BATTLE_MODE,f.ordinal*2+1)
+        val select=Wire.action(Wire.BATTLE_MODE,f.ordinal*3+1)
         host.receive(1,select,0L)
         assertFalse(pl.expansionProfiles[1].alternate(f))
         pl.expansionProfiles[1]=ExpansionProfile.fromOwned(setOf(PassiveExpansion.root(PassiveExpansion.frameId(f))))
-        host.receive(1,Wire.action(Wire.BATTLE_MODE,TankEvolution.TWIN.ordinal*2+1),0L)
+        host.receive(1,Wire.action(Wire.BATTLE_MODE,TankEvolution.TWIN.ordinal*3+1),0L)
         assertFalse(pl.expansionProfiles[1].alternate(f))
         host.receive(1,select,0L)
         assertTrue(pl.expansionProfiles[1].alternate(f));assertFalse(pl.expansionProfiles[0].alternate(f))

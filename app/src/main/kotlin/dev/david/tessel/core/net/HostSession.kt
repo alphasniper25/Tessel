@@ -146,7 +146,7 @@ class HostSession(private val world: World, private val send: (player: Int, byte
                         arg in 0..68 && world.shop.buySkill(world,player,action)
                     }
                     Wire.BATTLE_MODE -> {
-                        if (linked and (1 shl player)!=0 && allowTechnique() && world.setBattleMode(player,arg ushr 1,arg and 1 != 0)) nextSendNanos[player]=0L
+                        if (linked and (1 shl player)!=0 && allowTechnique() && world.setBattleMode(player,arg / 3,arg % 3)) nextSendNanos[player]=0L
                         false
                     }
                     Wire.ACTIVATE_TECHNIQUE -> {if(linked and (1 shl player)!=0&&allowTechnique()&&arg==world.players.evolution[player].ordinal && world.activateTechnique(player))nextSendNanos[player]=0L;false}

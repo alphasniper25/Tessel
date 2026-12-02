@@ -367,7 +367,7 @@ class ClientSession(val me: Int, private var players: Int, private val send: (By
             pl.hp[p] = top.hp[p]
             pl.maxHp[p] = top.maxHp[p]
             pl.character[p] = top.character[p]
-            pl.evolution[p]=top.evolution[p]; pl.shieldCooldown[p]=top.shieldCooldown[p];pl.techniqueActive[p]=top.techniqueActive[p];pl.techniqueCooldown[p]=top.techniqueCooldown[p];pl.poisonTicks[p]=top.poisonTicks[p];pl.stun[p]=top.stun[p]
+            pl.evolution[p]=top.evolution[p];pl.replicatedChoice[p]=top.abilityChoice[p];pl.replicatedRank[p]=top.techniqueRank[p]; pl.shieldCooldown[p]=top.shieldCooldown[p];pl.techniqueActive[p]=top.techniqueActive[p];pl.techniqueCooldown[p]=top.techniqueCooldown[p];pl.poisonTicks[p]=top.poisonTicks[p];pl.stun[p]=top.stun[p]
             pl.appearance[p] = top.appearance[p]
             top.finishes[p].copyInto(pl.finishes[p])
             pl.remoteVisualRadius[p]=top.bulletRadius[p]

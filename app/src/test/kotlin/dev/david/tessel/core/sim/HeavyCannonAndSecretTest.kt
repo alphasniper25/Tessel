@@ -22,7 +22,7 @@ class HeavyCannonAndSecretTest {
         assertTrue(w.enemies.kx[j]>0f)
     }
     @Test fun stage35SecretsFollowFinalEvolutionAndReceiveEliteHull(){
-        assertEquals(setOf(TankEvolution.PRISM,TankEvolution.DREADNOUGHT,TankEvolution.TEMPEST),TankEvolution.options(TankEvolution.BASIC,35).toSet())
+        assertEquals(setOf(TankEvolution.PRISM,TankEvolution.DREADNOUGHT,TankEvolution.TEMPEST,TankEvolution.MOTHERSHIP),TankEvolution.options(TankEvolution.BASIC,35).toSet())
         assertFalse(TankEvolution.options(TankEvolution.BASIC,34).any{it.secret})
         for(f in TankEvolution.entries.filter{it.secret}){
             val w=World(seed=1);val hp=w.players.maxHp[0];w.devSetFrame(f)

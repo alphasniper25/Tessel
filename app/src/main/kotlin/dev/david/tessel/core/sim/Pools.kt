@@ -103,10 +103,21 @@ class PlayerState {
     val techniqueActive=IntArray(MAX_PLAYERS)
     val techniqueCooldown=IntArray(MAX_PLAYERS)
     val techniquePreview=BooleanArray(MAX_PLAYERS)
-    fun techniqueRank(p:Int)=if(techniquePreview[p])Techniques.MAX_RANK else expansionProfiles[p].techniqueRank(evolution[p])
+    var campaignAbilities=false
+    val replicatedChoice=IntArray(MAX_PLAYERS){-1}
+    val replicatedRank=IntArray(MAX_PLAYERS){-1}
+    fun techniqueRank(p: Int): Int {
+        if (replicatedRank[p] >= 0) return replicatedRank[p]
+        if (techniquePreview[p]) return Techniques.MAX_RANK
+        val frame = evolution[p]
+        val profile = expansionProfiles[p]
+        // A newly evolved hull carries its starter. An owned hull respects Unequip.
+        return if (campaignAbilities && !profile.hasTank(frame)) 1 else profile.techniqueRank(frame)
+    }
+    fun activeKind(p:Int,kind:TechniqueKind)=techniqueActive[p]>0 && technique(p).kind==kind
     val defenseCooldown=IntArray(MAX_PLAYERS)
     fun counterShots(p:Int)=expansionProfiles[p].hasTank(evolution[p]) || has(p,Perks.POINT_DEFENSE)
-    fun technique(p:Int)=Techniques.of(evolution[p],expansionProfiles[p].choice(evolution[p]))
+    fun technique(p:Int)=Techniques.of(evolution[p],if(replicatedChoice[p]>=0)replicatedChoice[p] else expansionProfiles[p].choice(evolution[p]))
     private fun techniqueMultiplier(p:Int,boost:TechniqueBoost):Float{
         if(techniqueActive[p]<=0)return 1f
         val rank=techniqueRank(p);if(rank<=0)return 1f
@@ -158,7 +169,7 @@ class PlayerState {
 
     fun has(p: Int, perk: Int) = perks[p] shr perk and 1 != 0
 
-    fun selectedMode(p:Int) = if (expansionProfiles[p].alternate(evolution[p])) Techniques.of(evolution[p]).mode else null
+    fun selectedMode(p:Int) = if(expansionProfiles[p].hasTank(evolution[p])) Techniques.mode(evolution[p],expansionProfiles[p].modeIndex(evolution[p])) else null
 
     fun damage(p: Int): Float {
         var d = scaled(p, UpgradeStat.DAMAGE, Balance.BULLET_DAMAGE) * character[p].damageScale * (1f + upgradeDelta(p,UpgradeStat.DAMAGE_BONUS))
@@ -179,7 +190,7 @@ class PlayerState {
     fun bulletSpeed(p: Int) = scaled(p, UpgradeStat.VELOCITY, Balance.BULLET_SPEED) * evolution[p].velocity * (1f + B.Shop.PassivePrices.bulletSpeedPerRank * runLayers[p].sideRank(RunLayers.VELOCITY))
     fun pierce(p: Int) = evolution[p].extraPierce + upgradeDelta(p,UpgradeStat.PIERCE).toInt() + if (has(p, Perks.HEAVY_ROUNDS)) 1 else 0
     private fun fitting(p:Int)=expansionProfiles[p].fittingFactor(evolution[p])
-    fun pulseReach(p:Int)=Techniques.of(evolution[p]).pulseReach(techniqueRank(p).coerceAtLeast(1))*fitting(p)
+    fun pulseReach(p:Int)=technique(p).pulseReach(techniqueRank(p).coerceAtLeast(1))*fitting(p)
     fun range(p: Int) = (selectedMode(p)?.range ?: 1f) * scaled(p, UpgradeStat.RANGE, Balance.BULLET_RANGE) * evolution[p].reach * skillFactor(p,SkillBonus.RANGE) * signatureFactor(p,SignatureEffect.RANGE) * techniqueMultiplier(p,TechniqueBoost.RANGE) * signatureFactor(p,SignatureEffect.FIRING) * (if(PassiveExpansion.signature(evolution[p])==SignatureEffect.CALIBER)fitting(p) else 1f)
     fun moveSpeed(p: Int) = techniqueMultiplier(p,TechniqueBoost.MOVEMENT) * (selectedMode(p)?.movement ?: 1f) * scaled(p, UpgradeStat.SPEED, Balance.PLAYER_SPEED) * character[p].speedScale * evolution[p].move * (1f + upgradeDelta(p,UpgradeStat.SPEED_BONUS)) * skillFactor(p,SkillBonus.SPEED) * expansionFactor(p,ExpansionEffect.MOBILITY) * signatureFactor(p,SignatureEffect.RAM_POWER) * if (has(p, Perks.QUICK_FEET)) B.Tanks.Perks.quickFeetMove else 1f
     private fun lastStandFactor(p:Int)=if(has(p,Perks.LAST_STAND) && hp[p] in 1..2) B.Tanks.Perks.lastStandDamage else 1f
@@ -204,6 +215,11 @@ class PlayerState {
         return ramMoving(p)&&dot>0f&&dot*dot>=.04f*(x*x+y*y)*(dx*dx+dy*dy)
     }
     fun droneImpact(p:Int)=evolution[p].droneSpec?.let{(selectedMode(p)?.impact ?: 1f)*damage(p)*it.impact*signatureFactor(p,SignatureEffect.DRONE_POWER)*techniqueMultiplier(p,TechniqueBoost.DRONE_IMPACT)}?:0f
+    fun droneCapacity(p:Int):Int {
+        val frame=evolution[p]
+        val base=frame.droneSpec?.cap ?: return 0
+        return if(frame==TankEvolution.SWARM && activeKind(p,TechniqueKind.SWARM_BROOD))base*2 else base
+    }
     fun droneCommandRange(p:Int,extra:Float=0f):Float {
         val spec=evolution[p].droneSpec?:return 0f
         return (spec.reach*fitting(p)*(1f+(upgradeDelta(p,UpgradeStat.RANGE)+extra)*.5f+skill(p,SkillBonus.RANGE)*.005f)).coerceAtMost(B.Tanks.Combat.maxDroneRange)
@@ -214,7 +230,8 @@ class PlayerState {
         if(has(p,Perks.HEAVY_ROUNDS))rate*=B.Tanks.Perks.heavyRoundsFire
         if(temporary&&has(p,Perks.OVERCLOCK)&&sinceHit[p]>=OVERCLOCK_TICKS)rate*=B.Tanks.Perks.overclockRate
         if(temporary&&surge[p]>0)rate*=Elite.SURGE_FIRE
-        return (spec.respawn*TICK_HZ/rate.coerceIn(.5f,3f)).toInt().coerceAtLeast(B.Tanks.Combat.minRefillTicks)
+        val floor=if(evolution[p]==TankEvolution.MOTHERSHIP)4 else B.Tanks.Combat.minRefillTicks
+        return (spec.respawn*TICK_HZ/rate.coerceIn(.5f,3f)).toInt().coerceAtLeast(floor)
     }
     fun usefulCardLevels(p:Int,id:Int,requested:Int):Int {
         if(requested<=0||!Upgrades.offered(id,evolution[p]))return 0
@@ -246,10 +263,10 @@ class PlayerState {
     }
     fun wealth(p: Int) = (runLayers[p].factor(GeneralTrack.FORTUNE)-1f) + upgradeDelta(p,UpgradeStat.WEALTH)+(if(has(p,Perks.SIPHON))B.Tanks.Perks.siphonShare else 0f)
     fun magnet(p: Int) = scaled(p, UpgradeStat.MAGNET, Balance.MAGNET_RADIUS) * skillFactor(p,SkillBonus.PICKUP) * (1f + .015f * runLayers[p].sideRank(0)) * if (has(p, Perks.MAGNET_CORE)) B.Tanks.Perks.magnetFactor else 1f
-    fun droneRadius(p:Int)=scaled(p,UpgradeStat.CALIBER,DroneWing.RADIUS)*signatureFactor(p,SignatureEffect.DRONE_RADIUS)*signatureFactor(p,SignatureEffect.DRONE_POWER)
+    fun droneRadius(p:Int)=(if(evolution[p]==TankEvolution.MOTHERSHIP).53f else 1f)*scaled(p,UpgradeStat.CALIBER,DroneWing.RADIUS)*signatureFactor(p,SignatureEffect.DRONE_RADIUS)*signatureFactor(p,SignatureEffect.DRONE_POWER)
     fun droneTargets(p:Int)=if(evolution[p].drones)(1+upgradeDelta(p,UpgradeStat.PIERCE).toInt()+if(has(p,Perks.HEAVY_ROUNDS))1 else 0).coerceIn(1,5) else 0
     // Snapshot radius is the current weapon's physical contact radius.
-    fun bulletRadius(p: Int) = if(evolution[p].drones)droneRadius(p) else scaled(p, UpgradeStat.CALIBER, dev.david.tessel.core.content.TankWeaponGeometry.baseRadius(evolution[p]))*signatureFactor(p,SignatureEffect.CALIBER)*(if(PassiveExpansion.signature(evolution[p])!=SignatureEffect.CALIBER)fitting(p) else 1f)
+    fun bulletRadius(p: Int) = if(evolution[p].drones)droneRadius(p) else (if(activeKind(p,TechniqueKind.RAIL_BURST))5f else 1f)*scaled(p, UpgradeStat.CALIBER, dev.david.tessel.core.content.TankWeaponGeometry.baseRadius(evolution[p]))*signatureFactor(p,SignatureEffect.CALIBER)*(if(PassiveExpansion.signature(evolution[p])!=SignatureEffect.CALIBER)fitting(p) else 1f)
     // A joining phone uses the actual host radius, not its partial replica ranks.
     val remoteVisualRadius=FloatArray(MAX_PLAYERS)
     fun visualBulletRadius(p:Int)=remoteVisualRadius[p].takeIf{it>0f}?:bulletRadius(p)
@@ -295,7 +312,7 @@ class PlayerState {
             levels[i].fill(0)
             missionMask[i] = 0
             perks[i] = 0
-            rankPowerBonus[i].fill(0);cardQuality[i]=0;runLayers[i]=RunLayers.EMPTY;startingSkillNodes[i]=0L;expansionProfiles[i]=ExpansionProfile.EMPTY;techniqueActive[i]=0;techniqueCooldown[i]=0;techniquePreview[i]=false;setSkills(i,0L)
+            rankPowerBonus[i].fill(0);cardQuality[i]=0;runLayers[i]=RunLayers.EMPTY;startingSkillNodes[i]=0L;expansionProfiles[i]=ExpansionProfile.EMPTY;techniqueActive[i]=0;techniqueCooldown[i]=0;techniquePreview[i]=false;replicatedChoice[i]=-1;replicatedRank[i]=-1;setSkills(i,0L)
             windUsed[i] = false
             sinceHit[i] = OVERCLOCK_TICKS
             surge[i] = 0

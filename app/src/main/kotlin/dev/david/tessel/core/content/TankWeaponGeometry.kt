@@ -57,7 +57,7 @@ object TankWeaponGeometry {
             TankEvolution.MARKSMAN->single(2.0f,.46f)
             TankEvolution.PRISM->single(2.6f,.40f,.27f)
             TankEvolution.OVERSEER,TankEvolution.OVERLORD,TankEvolution.SWARM,TankEvolution.MOTHERSHIP,TankEvolution.DREADNOUGHT->
-                radial(f.droneSpec!!.cap,1.55f,if(f.droneSpec!!.cap>6).20f else .30f,PI.toFloat()/f.droneSpec!!.cap)
+                radial(if(f==TankEvolution.MOTHERSHIP)24 else f.droneSpec!!.cap,1.55f,if(f==TankEvolution.MOTHERSHIP).14f else if(f.droneSpec!!.cap>6).20f else .30f,PI.toFloat()/f.droneSpec!!.cap)
             TankEvolution.RAMMER,TankEvolution.SMASHER,TankEvolution.FORTRESS,TankEvolution.SPIKE,TankEvolution.BLITZ,TankEvolution.LANDMINE,TankEvolution.GUARDIAN->none
         }
     }

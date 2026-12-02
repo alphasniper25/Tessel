@@ -127,6 +127,9 @@ def check_relationships(data, schema):
     def require(condition, path, message):
         if not condition:
             raise ValueError(f"{path}: {message}")
+    for frame, wing in data["tanks"]["drones"].items():
+        cap = wing["cap"]
+        require(cap == 96 if frame == "MOTHERSHIP" else cap <= 8, "tanks.drones." + frame + ".cap", "exceeds launch geometry")
     curve = data["playtest"]["xp"]
     require(all(curve[f"level{n}"] < curve[f"level{n+1}"] for n in range(1,10)), "playtest.xp", "levels must increase")
     organic = data["organic"]

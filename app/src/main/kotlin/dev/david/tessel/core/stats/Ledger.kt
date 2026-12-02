@@ -468,20 +468,34 @@ class Ledger {
     }
     fun rank(track:GeneralTrack)=repeatRanks[track.ordinal]
     fun gates(track:GeneralTrack)=repeatGates[track.ordinal]
+    private fun abilityLevel(f:TankEvolution)=if(level(f)>0)10 else CampaignBook.level(campaign.experience(f))
     fun abilityUnlocked(f:TankEvolution,choice:Int):Boolean {
-        val required=Techniques.unlockLevels.getOrNull(choice) ?: return false
-        return ownsTank(f) && (level(f)>0 || CampaignBook.levelProgress(campaign.experience(f)).level>=required)
+        if(choice !in Techniques.unlockLevels.indices || !ownsTank(f))return false
+        if(choice==0 || campaign.boughtAbility(f,choice))return true
+        val tankLevel=abilityLevel(f)
+        val played=campaign.stagesWith(f)
+        if(choice==3)return tankLevel>=9 && played>=8
+        return tankLevel>=Techniques.unlockLevels[choice] || tankLevel>=Techniques.earlyLevels[choice] && played>=Techniques.taskStages[choice]
+    }
+    fun canBuyAbility(f:TankEvolution,choice:Int):Boolean =
+        choice in 1..3 && ownsTank(f) && !abilityUnlocked(f,choice) && abilityLevel(f)>=Techniques.earlyLevels[choice] &&
+            (choice!=3 || campaign.stagesWith(f)>=3) && gems>=Techniques.unlockGems[choice]
+    fun buyAbility(f:TankEvolution,choice:Int):Boolean {
+        if(!canBuyAbility(f,choice))return false
+        if(!infiniteGems)gemBalance-=Techniques.unlockGems[choice]
+        campaign.unlockAbility(f,choice)
+        return true
     }
     val expansionProfile get() = equippedProfile(emptyMap())
     fun equippedProfile(loadouts: Map<TankEvolution,TankLoadout>):ExpansionProfile {
         return ExpansionProfile.fromOwned(expansions,GeneralTrack.entries.map {
         effectiveRank(it) + OrganicResearch.prestigeCounts(generalPrestige)
     },critTraining=(generalPrestige*B.Organic.critPointsPerPrestige + GeneralTrack.entries.sumOf { if(it.effect==null) 0 else effectiveRank(it).coerceAtMost(cycleRanks) } * B.Organic.critPointsPerCycle / (cycleRanks*GeneralProgress.LEGACY_TRACKS)).coerceAtMost(95),abilityEnabled={f->loadouts[f]?.equipped(TankLoadout.ABILITY)!=false},
-        prestigePower={f->OrganicResearch.prestigeCounts(level(f))}, alternate={f->loadouts[f]?.alternate==true},
+        prestigePower={f->OrganicResearch.prestigeCounts(level(f))}, alternate={f->loadouts[f]?.modeIndex(f)==1},
         loadFlags={f->
             val kit=loadouts[f] ?: TankLoadout.DEFAULT
             (if(kit.ability!=0 && abilityUnlocked(f,kit.ability))kit.ability else 0) or
-                (if(kit.staggered && f.barrels>1 && !f.drones && !f.melee)4 else 0)
+                (if(kit.modeIndex(f)==2)8 else 0)
         }) { frame, effect ->
         val bridge = OrganicResearch.bridges.sumOf { if (it.effect == effect && it.applies(frame) && ownsBridge(it)) it.counts else 0 }
         val old = if (effect in TankMastery.effects) (veteranRank(frame,effect) - masteryRank(frame,effect)).coerceAtLeast(0) else 0
@@ -801,12 +815,13 @@ class Ledger {
     }
 
     fun write(): ByteArray {
-        val hasCollection=campaign.hasCollection
+        val hasAbility=campaign.hasAbilityProgress
+        val hasCollection=campaign.hasCollection || hasAbility
         val hasTraining=hasCollection || purchaseWallet!=null || usedTankUpgrades.any{it>0}
-        val buf = ByteBuffer.allocate(65 + STORED_FRAMES + CampaignBook.BYTES + V7_EXTRA + 352 + (GeneralTrack.entries.size-GeneralProgress.LEGACY_TRACKS)*8 + Bestiary.size * 16 + runs.size * RUN_BYTES + expansions.sumOf{1+it.length}).order(ByteOrder.LITTLE_ENDIAN)
+        val buf = ByteBuffer.allocate(CampaignBook.FRAMES*2 + 65 + STORED_FRAMES + CampaignBook.BYTES + V7_EXTRA + 352 + (GeneralTrack.entries.size-GeneralProgress.LEGACY_TRACKS)*8 + Bestiary.size * 16 + runs.size * RUN_BYTES + expansions.sumOf{1+it.length}).order(ByteOrder.LITTLE_ENDIAN)
         buf.put('T'.code.toByte())
         buf.put('L'.code.toByte())
-        buf.put((if(hasCollection)FORMAT else if(purchaseWallet!=null)11 else if(hasTraining)10 else 9).toByte())
+        buf.put((if(hasAbility)FORMAT else if(hasCollection)12 else if(purchaseWallet!=null)11 else if(hasTraining)10 else 9).toByte())
         val t = totals
         for (v in intArrayOf(t.runs, t.seconds, t.kills, t.damage, t.shots, t.coins, t.hitsTaken, t.downed, t.revives, t.upgrades, t.bosses, t.deepest)) {
             buf.putInt(v)
@@ -866,6 +881,7 @@ class Ledger {
         if(hasTraining)usedTankUpgrades.forEach{buf.put(it.toByte())}
         (purchaseWallet ?: if(hasCollection)java.util.UUID(0,0) else null)?.let{buf.putLong(it.mostSignificantBits).putLong(it.leastSignificantBits).putLong(creditedCoins).putLong(creditedGems)}
         if(hasCollection)campaign.writeCollection(buf)
+        if(hasAbility)campaign.writeAbilityProgress(buf)
         val out = ByteArray(buf.position())
         buf.flip()
         buf.get(out)
@@ -873,12 +889,12 @@ class Ledger {
     }
 
     companion object {
-        const val FORMAT = 12
+        const val FORMAT = 13
         private const val STORED_FRAMES=64
         val V7_EXTRA get() = 10 + GeneralTrack.entries.size * 8 + STORED_FRAMES * (1 + 2 * TankMastery.effects.size)
         const val V5_TAIL = 20 + 4*8
         val V6_TAIL get()=20+GeneralTrack.entries.size*8
-        private fun tail(format:Int)=when{format>=10->V6_TAIL+V7_EXTRA+CampaignBook.BYTES+STORED_FRAMES+(if(format>=11)32 else 0)+(if(format>=12)33 else 0);format==9->V6_TAIL+V7_EXTRA+CampaignBook.BYTES;format==8->V6_TAIL+V7_EXTRA+CampaignBook.V8_BYTES;format>=7->V6_TAIL+V7_EXTRA;format>=6->V6_TAIL;format>=5->V5_TAIL;else->0}
+        private fun tail(format:Int)=when{format>=10->V6_TAIL+V7_EXTRA+CampaignBook.BYTES+STORED_FRAMES+(if(format>=11)32 else 0)+(if(format>=12)33 else 0)+(if(format>=13)CampaignBook.FRAMES*2 else 0);format==9->V6_TAIL+V7_EXTRA+CampaignBook.BYTES;format==8->V6_TAIL+V7_EXTRA+CampaignBook.V8_BYTES;format>=7->V6_TAIL+V7_EXTRA;format>=6->V6_TAIL;format>=5->V5_TAIL;else->0}
         const val MAX_RUNS = 200
         // Room for MAX_OWNED deep research IDs plus the bounded run history.
         const val MAX_FILE_BYTES = 4 * 1024 * 1024
@@ -1031,6 +1047,7 @@ class Ledger {
                         l.creditedGems=buf.long.also{require(it>=0)}
                     }
                     if(format>=12)l.campaign.readCollection(buf)
+                    if(format>=13)l.campaign.readAbilityProgress(buf)
                     require(buf.remaining()==0)
                 }
                 if (format < 7) l.importVeteran()

@@ -213,7 +213,7 @@ internal fun TesselApp(
         if (mode == Mode.PLAYING) {
             dev.david.tessel.ui.screens.BattleControls(
                 settings.battleLayout,battleFrame,technique,tutorialNow==null && !held && !duel,
-                game::pause,game::activateTechnique,{game.selectBattleMode(battleFrame,!technique.alternate)},
+                game::pause,game::activateTechnique,{game.selectBattleMode(battleFrame,(technique.tankMode+1)%3)},
                 { next -> store.update { current ->
                     val kit=current.tankLoadouts[battleFrame] ?: dev.david.tessel.core.content.TankLoadout.DEFAULT
                     current.copy(tankLoadouts=current.tankLoadouts + (battleFrame to kit.copy(droneMode=next)))
@@ -531,7 +531,7 @@ internal fun TesselApp(
                     onMaxTree=if(dev.david.tessel.BuildConfig.DEBUG && settings.devUnlocked && !lobbyOpen)ledgerStore::maxTankTree else null,
                     tankClass=settings.tankClass,tankLook=settings.tankLook,
                     onMastery=ledgerStore::buyMasteryWithGate,
-                    onLevelUp=ledgerStore::buyTankLevel,onTrain=ledgerStore::trainTankRank,
+                    onBuyAbility=ledgerStore::buyAbility,onLevelUp=ledgerStore::buyTankLevel,onTrain=ledgerStore::trainTankRank,
                     onPrestige=if(!lobbyOpen&&lobbyState==LobbyState.Idle)ledgerStore::prestige else null,
                     backLabel="Passives",onBack={tanksOpen=false;game.menuSound()})
                 else dev.david.tessel.ui.screens.GeneralPassiveTreeScreen(ledger,{id->ledgerStore.buyResearch(id)},{track->ledgerStore.buyLayer(track)},{track->ledgerStore.buyRepeat(track)},{treeOpen=false;game.menuSound()},

@@ -21,7 +21,7 @@ class FrameCardBalanceTest {
                 assertTrue(Upgrades.offered(Upgrades.PIERCE,frame));assertTrue(Upgrades.offered(Upgrades.CALIBER,frame))
                 assertEquals("Penetration",Upgrades.cardName(Upgrades.PIERCE,frame))
                 p.levels[0][Upgrades.PIERCE]=2;p.levels[0][Upgrades.CALIBER]=2
-                assertEquals(3,p.droneTargets(0));assertEquals(DroneWing.RADIUS*1.3f,p.droneRadius(0),.001f)
+                assertEquals(3,p.droneTargets(0));assertEquals(DroneWing.RADIUS*1.3f*(if(frame==TankEvolution.MOTHERSHIP).53f else 1f),p.droneRadius(0),.001f)
                 p.levels[0][Upgrades.DRONE_POWER]=2
                 assertEquals(boosted*1.2f,p.droneImpact(0),.001f)
                 val range=p.droneCommandRange(0);p.levels[0][Upgrades.RANGE]=1

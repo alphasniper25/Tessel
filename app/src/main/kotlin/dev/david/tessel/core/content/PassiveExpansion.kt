@@ -149,8 +149,12 @@ object PassiveExpansion{
  * over the multiplayer wire and cannot create an unbounded combat multiplier. */
 class ExpansionProfile private constructor(private val counts:List<Int>, private val loadFlags:List<Int> = List(TankEvolution.entries.size){0}){
     fun choice(frame:TankEvolution) = loadFlags[frame.ordinal] and 3
-    fun cycling(frame:TankEvolution) = if(Techniques.of(frame).mode==TankMode.ALTERNATE) alternate(frame)
-        else frame.barrels>1 && loadFlags[frame.ordinal] and 4 != 0
+    fun modeIndex(frame:TankEvolution)=when{
+        loadFlags[frame.ordinal] and 8 != 0 -> 2
+        alternate(frame) || (frame.barrels>1 && !frame.drones && loadFlags[frame.ordinal] and 4 != 0) -> 1
+        else -> 0
+    }
+    fun cycling(frame:TankEvolution)=frame.barrels>1 && !frame.drones && modeIndex(frame)==1
     private val factors=Array(TankEvolution.entries.size){i->
         val frame=TankEvolution.entries[i]
         FloatArray(ExpansionEffect.entries.size){k->
@@ -184,11 +188,14 @@ class ExpansionProfile private constructor(private val counts:List<Int>, private
         ExpansionEffect.entries.any { count(sector,it)>0 }
     }
     fun hasTank(frame:TankEvolution)=unlockedFrames[frame.ordinal]
-    fun withMode(frame:TankEvolution, enabled:Boolean):ExpansionProfile {
-        if (!hasTank(frame) || alternate(frame)==enabled) return this
+    fun withMode(frame:TankEvolution,enabled:Boolean)=withMode(frame,if(enabled)1 else 0)
+    fun withMode(frame:TankEvolution,index:Int):ExpansionProfile {
+        if (!hasTank(frame) || index !in 0..2 || modeIndex(frame)==index) return this
         val updated=counts.toMutableList()
-        updated[BASE_BYTES+frame.ordinal]=techniqueRank(frame) or (if(enabled) 128 else 0)
-        return ExpansionProfile(updated,loadFlags)
+        updated[BASE_BYTES+frame.ordinal]=techniqueRank(frame) or (if(index==1)128 else 0)
+        val flags=loadFlags.toMutableList()
+        flags[frame.ordinal]=(flags[frame.ordinal] and 3) or (if(index==2)8 else 0)
+        return ExpansionProfile(updated,flags)
     }
     val critTraining get() = counts[ExpansionEffect.SIGNATURE.ordinal]
     fun droneModes(frame:TankEvolution) = if (frame.drones && hasTank(frame)) Techniques.ALL_MODES else droneModes()
@@ -202,7 +209,7 @@ class ExpansionProfile private constructor(private val counts:List<Int>, private
         for(i in 0 until if(includeFittings)BYTES else PRE_FITTING_BYTES)buf.put(counts[i].toByte())
         if(includeFittings) for(frame in TankEvolution.entries){
             val flags=loadFlags[frame.ordinal]
-            for(bit in 0..2) if(flags and (1 shl bit)!=0){
+            for(bit in 0..3) if(flags and (1 shl bit)!=0){
                 val i=flagIndex(frame,bit)
                 buf.put(start+i,(counts[i] or 128).toByte())
             }
@@ -213,7 +220,8 @@ class ExpansionProfile private constructor(private val counts:List<Int>, private
         private fun flagIndex(frame:TankEvolution,bit:Int)=when(bit){
             0 -> PRE_FITTING_BYTES+frame.ordinal
             1 -> PassiveExpansion.frameId(frame)*ExpansionEffect.entries.size+ExpansionEffect.REPAIR.ordinal
-            else -> PassiveExpansion.frameId(frame)*ExpansionEffect.entries.size+ExpansionEffect.MOBILITY.ordinal
+            2 -> PassiveExpansion.frameId(frame)*ExpansionEffect.entries.size+ExpansionEffect.MOBILITY.ordinal
+            else -> ExpansionEffect.entries.size+frame.ordinal // 33 high bits in the 35 family counters (max 69).
         }
         val BASE_BYTES get()=PassiveExpansion.sectorCount*ExpansionEffect.entries.size
         val PRE_FITTING_BYTES get()=BASE_BYTES+TankEvolution.entries.size+1
@@ -256,7 +264,7 @@ class ExpansionProfile private constructor(private val counts:List<Int>, private
             val counts=MutableList(BYTES){i->if(legacy&&i>=BASE_BYTES || !includeFittings&&i>=PRE_FITTING_BYTES)0 else (buf.get().toInt() and 255)}
             val flags=TankEvolution.entries.map { frame ->
                 var value=0
-                if(includeFittings && !legacy) for(bit in 0..2){
+                if(includeFittings && !legacy) for(bit in 0..3){
                     val i=flagIndex(frame,bit)
                     value=value or ((counts[i] ushr 7) shl bit)
                     counts[i]=counts[i] and 127

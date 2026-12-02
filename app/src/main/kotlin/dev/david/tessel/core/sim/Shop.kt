@@ -94,7 +94,7 @@ class Shop {
                 pl.lastEvolutionStage[p]=w.stage; evolutions[p].fill(-1); offers[p].fill(-1); return true
             }
             val next=TankEvolution.fromReward(chosen) ?: return false
-            if(next.parent!=pl.evolution[p].ordinal) return false
+            if(next !in TankEvolution.options(pl.evolution[p],w.stage)) return false
             // Refund legacy multishot; pre-evolution gun cards have a use in melee except these incompatible effects.
             for(u in 0 until Upgrades.count) if(!Upgrades.offered(u,next) && pl.levels[p][u]>0){
                 // Refund actual spend; legacy saves estimate from uninflated base prices.
@@ -105,7 +105,7 @@ class Shop {
             }
             val hpGain=(next.hullBonus-pl.evolution[p].hullBonus).coerceAtLeast(0)
             pl.maxHp[p]+=hpGain; if(pl.hp[p]>0) pl.hp[p]=min(pl.maxHp[p],pl.hp[p]+hpGain)
-            pl.evolution[p]=next; pl.techniqueActive[p]=0; pl.shieldCooldown[p]=0; pl.lastEvolutionStage[p]=w.stage
+            pl.evolution[p]=next; pl.techniqueActive[p]=0; pl.techniqueCooldown[p]=0; pl.shieldCooldown[p]=0; pl.lastEvolutionStage[p]=w.stage
             evolutions[p].fill(-1); offers[p].fill(-1)
             restock(w,p)
             return true

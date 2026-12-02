@@ -52,6 +52,21 @@ class CampaignBook {
         }
     }
     private val xp=IntArray(FRAMES)
+    private val flightStages=IntArray(FRAMES)
+    private val purchasedAbilities=IntArray(FRAMES)
+    fun stagesWith(f:TankEvolution)=flightStages[f.ordinal]
+    fun boughtAbility(f:TankEvolution,choice:Int)=purchasedAbilities[f.ordinal] and (1 shl choice)!=0
+    internal fun unlockAbility(f:TankEvolution,choice:Int){purchasedAbilities[f.ordinal]=purchasedAbilities[f.ordinal] or (1 shl choice)}
+    val hasAbilityProgress get()=flightStages.any{it>0} || purchasedAbilities.any{it!=0}
+    fun writeAbilityProgress(b:ByteBuffer){
+        for(i in flightStages.indices)b.put(flightStages[i].toByte()).put(purchasedAbilities[i].toByte())
+    }
+    fun readAbilityProgress(b:ByteBuffer){
+        for(i in flightStages.indices){
+            flightStages[i]=(b.get().toInt() and 255).also{require(it<=8)}
+            purchasedAbilities[i]=(b.get().toInt() and 255).also{require(it and 14==it)}
+        }
+    }
     private val total=LongArray(3)
     private val daily=LongArray(3)
     private val claimedMilestones=LongArray(3)
@@ -193,7 +208,11 @@ class CampaignBook {
         val bossDelta=(receipt.bosses-e.bosses).coerceAtLeast(0)
         if(!receipt.cleared && killDelta==0 && bossDelta==0)return false
         e.kills=maxOf(e.kills,receipt.kills);e.bosses=maxOf(e.bosses,receipt.bosses)
-        if(receipt.cleared)e.stage=receipt.stage
+        if(receipt.cleared){
+            e.stage=receipt.stage
+            val i=receipt.frame.ordinal
+            if(receipt.xp>0)flightStages[i]=(flightStages[i]+1).coerceAtMost(8)
+        }
         addTankXp(receipt.frame,receipt.xp)
         advanceDay(period)
         val amounts=intArrayOf(if(receipt.cleared)1 else 0,killDelta,bossDelta)
@@ -276,5 +295,5 @@ class CampaignBook {
         equipped[EFFECT_SLOTS]=(b.get().toInt() and 255).let{if(it==255)-1 else it}
         require(equipped.withIndex().all{(slot,id)->id == -1 || ownsEffect(id) && dev.david.tessel.core.content.Workshop.items[id].slot.ordinal==slot})
     }
-    fun copy()=CampaignBook().also{val b=ByteBuffer.allocate(BYTES+33);write(b);writeCollection(b);b.flip();it.read(b,12);it.readCollection(b)}
+    fun copy()=CampaignBook().also{val b=ByteBuffer.allocate(BYTES+33);write(b);writeCollection(b);b.flip();it.read(b,12);it.readCollection(b);flightStages.copyInto(it.flightStages);purchasedAbilities.copyInto(it.purchasedAbilities)}
 }

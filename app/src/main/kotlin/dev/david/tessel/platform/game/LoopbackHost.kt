@@ -24,6 +24,7 @@ class LoopbackHost(
 ) {
     private val world = World(seed = 4242).apply {
         reset(players = PLAYERS, seed = 4242)
+        players.campaignAbilities=true
         remote[YOU] = true
     }
     private val bot = Bot()

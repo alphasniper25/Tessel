@@ -2,7 +2,7 @@
 package dev.david.tessel.core.balance
 
 object GameBalance {
-    const val CHECKSUM = "b092de3d000861c3135bf920577456cf39ddc233a420e41cbf66aaf9660b1da7"
+    const val CHECKSUM = "5425b5e5dbf99198986b404ad1eadf76e65f0ef8659d2092773b750a06df385a"
     class DifficultyTuning(
         val spawn: Float,
         val speed: Float,
@@ -310,11 +310,11 @@ object GameBalance {
             operator fun get(id: Int) = rows[id]
         }
         object Drones {
-            val OVERSEER = DroneTuning(4, 3, 0.78f, 285.0f, 340.0f, 65.0f, 0.52f, 4.745f)
-            val OVERLORD = DroneTuning(6, 4, 0.83f, 305.0f, 355.0f, 78.0f, 0.46f, 5.85f)
-            val SWARM = DroneTuning(8, 2, 0.62f, 365.0f, 335.0f, 90.0f, 0.42f, 7.15f)
-            val MOTHERSHIP = DroneTuning(8, 6, 0.57f, 335.0f, 410.0f, 98.0f, 0.36f, 7.15f)
-            val DREADNOUGHT = DroneTuning(8, 7, 0.44f, 375.0f, 465.0f, 106.0f, 0.35f, 8.58f)
+            val OVERSEER = DroneTuning(4, 7, 0.78f, 285.0f, 340.0f, 65.0f, 0.52f, 4.745f)
+            val OVERLORD = DroneTuning(6, 10, 0.83f, 305.0f, 355.0f, 78.0f, 0.46f, 5.85f)
+            val SWARM = DroneTuning(8, 5, 0.62f, 365.0f, 335.0f, 90.0f, 0.42f, 7.15f)
+            val MOTHERSHIP = DroneTuning(96, 8, 0.21f, 335.0f, 410.0f, 98.0f, 0.52f, 1.5f)
+            val DREADNOUGHT = DroneTuning(8, 14, 0.44f, 375.0f, 465.0f, 106.0f, 0.35f, 8.58f)
             private val rows = arrayOf(
                 OVERSEER, OVERLORD, SWARM, MOTHERSHIP, DREADNOUGHT,
             )

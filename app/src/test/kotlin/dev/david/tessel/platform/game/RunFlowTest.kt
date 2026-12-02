@@ -115,6 +115,26 @@ class RunFlowTest {
         return guest to choice
     }
 
+    @Test fun freshOfflineRunUsesTheStarterAbilityAndReactivatesAtRecovery(){
+        game.startRun(Difficulty.NORMAL)
+        waitFor("offline battle"){game.mode.value==Mode.PLAYING}
+        val result=java.util.concurrent.CompletableFuture<List<Int>>()
+        combatEvent{w->
+            val commands=Array(dev.david.tessel.core.sim.MAX_PLAYERS){dev.david.tessel.core.sim.PlayerInput()}
+            w.spawning=false
+            w.step(commands)
+            val first=w.players.techniqueActive[0]
+            w.players.techniqueActive[0]=0
+            w.players.techniqueCooldown[0]=2
+            w.step(commands)
+            val remaining=w.players.techniqueCooldown[0]
+            w.step(commands)
+            result.complete(listOf(first,remaining,w.players.techniqueActive[0]))
+        }
+        val (first,remaining,again)=result.get(5,java.util.concurrent.TimeUnit.SECONDS)
+        assertTrue(first>0);assertEquals(1,remaining);assertEquals(first,again)
+    }
+
     @Test fun stage41GuestCanActivateFieldRepairThroughTheRoom(){
         val guest=startTeam()
         val repaired=java.util.concurrent.atomic.AtomicInteger()

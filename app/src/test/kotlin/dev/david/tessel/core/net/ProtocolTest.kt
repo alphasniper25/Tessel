@@ -1,5 +1,6 @@
 package dev.david.tessel.core.net
 
+import dev.david.tessel.core.content.TankEvolution
 import dev.david.tessel.core.content.Bestiary
 import dev.david.tessel.core.content.Difficulty
 import dev.david.tessel.core.sim.Events
@@ -7,6 +8,7 @@ import dev.david.tessel.core.sim.MAX_PLAYERS
 import dev.david.tessel.core.sim.Phase
 import dev.david.tessel.core.sim.PlayerInput
 import dev.david.tessel.core.sim.World
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -154,6 +156,8 @@ class ProtocolTest {
     fun aFullArenaForEightStillFitsInOneMessage() {
         val w = World(seed = 4)
         w.reset(players = MAX_PLAYERS, seed = 4)
+        for(p in 0 until MAX_PLAYERS)w.players.evolution[p]=TankEvolution.MOTHERSHIP
+        w.droneWing.hp.fill(8)
         // Every pool filled to the brim, every player in the snapshot.
         while (w.enemies.add(w.enemies.count + 1, Bestiary.SLAB, 400f, 300f, 5f) >= 0) Unit
         while (w.bullets.add(1, 10f, 10f, 700f, 0f, 30, 1f, 4f, 0, 0) >= 0) Unit
@@ -168,6 +172,9 @@ class ProtocolTest {
         val buf = Wire.buffer(MAX_MESSAGE * 2)
         Protocol.writeSnapshot(buf, w, false, false, 0, outbox, born, gone, CLIENT, Echo())
         assertTrue("worst case is ${buf.position()} bytes", buf.position() <= MAX_MESSAGE)
+        val snapshot = Snapshot()
+        Protocol.readSnapshot(Wire.open(Wire.finish(buf)), snapshot)
+        assertArrayEquals(w.droneWing.hp, snapshot.droneHp)
     }
 
     @Test

@@ -95,7 +95,7 @@ internal class Brains(private val w: World) {
             val scale = baseScale * w.devSpeed[e.type[i]] * (if (e.elite[i] == Elite.FAST) Elite.SPEED else 1f)
             shooter = e.type[i]
             if (e.flash[i] > 0) e.flash[i]--
-            val target = w.nearestPlayer(e.x[i], e.y[i])
+            val target = w.nearestPlayer(e.x[i], e.y[i],visibleOnly=true)
             dvx = 0f
             dvy = 0f
             // A boss borrowed by the Core may be in its bubble, or flying back to it.

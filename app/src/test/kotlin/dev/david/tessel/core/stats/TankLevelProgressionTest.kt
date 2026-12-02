@@ -81,7 +81,9 @@ class TankLevelProgressionTest {
         assertTrue(l.campaign.begin(run))
         assertTrue(l.campaign.award(StageReceipt(run,1,frame,24,2,0),0))
         assertFalse(l.campaign.award(StageReceipt(run,1,frame,24,2,0),0))
-        val pre=l.write()
+        // Recreate the v9 layout from a current ledger with no optional purchases or training.
+        val current=l.write()
+        val pre=current.copyOf(current.size-2*CampaignBook.FRAMES-33-32-64).also{it[2]=9}
         assertEquals(9,pre[2].toInt())
         val oldAccount=Ledger.read(pre)!!
         assertEquals(3,oldAccount.freeTankUpgrades(frame))

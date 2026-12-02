@@ -11,10 +11,10 @@ internal object LobbyAccess {
     fun validPin(pin:String)=pin.length==6 && pin.all{it in '0'..'9'}
     fun title(value:String,limit:Int)=value.replace('|',' ').filterNot{it.isISOControl()}.trim().take(limit)
     fun advertisement(host:String,name:String,id:String,privateRoom:Boolean)=
-        "${title(host,18)}|73|${if(privateRoom)"P" else "O"}|$id|${title(name,32)}"
+        "${title(host,18)}|74|${if(privateRoom)"P" else "O"}|$id|${title(name,32)}"
     fun found(endpoint:String,advertisement:String):FoundGame?{
         val fields=advertisement.split('|')
-        if(fields.size!=5 || fields[1]!="73" || fields[2] !in listOf("P","O") || fields[3].isBlank())return null
+        if(fields.size!=5 || fields[1]!="74" || fields[2] !in listOf("P","O") || fields[3].isBlank())return null
         return FoundGame(endpoint,fields[0],fields[3],fields[4],fields[2]=="P")
     }
     // Both message types are valid pre-match payloads on the frozen relay.

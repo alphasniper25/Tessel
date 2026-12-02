@@ -6,6 +6,8 @@ import android.graphics.Path
 import dev.david.tessel.core.content.TankEvolution
 import dev.david.tessel.design.mix
 import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlin.math.max
 
 /** Miniature tank-like triangular drones, shared by live and preview rendering.
@@ -21,6 +23,18 @@ internal class DroneArt{
     private val trim=Path()
     fun draw(c:Canvas,x:Float,y:Float,r:Float,a:Float,frame:TankEvolution,body:Int,accent:Int,ground:Int,health:Float,pulse:Float=0f){
         if(!r.isFinite()||r<=0f)return
+        if(frame==TankEvolution.MOTHERSHIP){
+            // The fleet may have 768 visible scouts. Two reusable triangles per unit.
+            val dx=cos(a)*r;val dy=sin(a)*r
+            val rearX=x-dx*.55f;val rearY=y-dy*.55f
+            hull.rewind();hull.moveTo(x+dx,y+dy)
+            hull.lineTo(rearX-dy*.82f,rearY+dx*.82f);hull.lineTo(rearX+dy*.82f,rearY-dx*.82f);hull.close()
+            fill.color=body;c.drawPath(hull,fill)
+            facet.rewind();facet.moveTo(x+dx,y+dy);facet.lineTo(rearX,rearY)
+            facet.lineTo(rearX+dy*.82f,rearY-dx*.82f);facet.close()
+            fill.color=if(pulse>.5f)0xFFF9E494.toInt() else accent;c.drawPath(facet,fill)
+            return
+        }
         val save=c.save()
         val flash=pulse.coerceIn(0f,1f)
         c.translate(x,y);c.rotate(a*180f/PI.toFloat());c.scale(r,r)

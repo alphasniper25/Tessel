@@ -19,11 +19,17 @@ data class ArsenalFrameStats(val primary:List<ArsenalStat>,val secondary:List<Ar
                 seedResearch(0,core)
             }
             val main=mutableListOf(ArsenalStat("Base HP",p.maxHp[0].toString()),ArsenalStat("Movement","${f(p.moveSpeed(0))} u/s"))
-            val extra=mutableListOf(
-                ArsenalStat("Unlock",if(frame.tier==0)"Starting frame" else if(frame.secret)"Clear stage ${TankEvolution.SECRET_STAGE} as Basic" else "Clear stage ${CodexCatalog.unlockStage(frame)}"),
-                ArsenalStat("Hull bonus","+${frame.hullBonus} HP")
-            )
-            if(frame.parent>=0)extra.add(1,ArsenalStat("Evolves from",TankEvolution.fromId(frame.parent).label))
+            val unlock = when {
+                frame.tier == 0 -> "Starting frame"
+                frame == TankEvolution.MOTHERSHIP -> "Clear stage ${TankEvolution.SECRET_STAGE} as Basic or stage ${CodexCatalog.unlockStage(frame)} as Overlord"
+                frame.secret -> "Clear stage ${TankEvolution.SECRET_STAGE} as Basic"
+                else -> "Clear stage ${CodexCatalog.unlockStage(frame)}"
+            }
+            val extra=mutableListOf(ArsenalStat("Unlock",unlock), ArsenalStat("Hull bonus","+${frame.hullBonus} HP"))
+            if(frame.parent>=0) {
+                val parent = if(frame==TankEvolution.MOTHERSHIP) "Overlord or Basic" else TankEvolution.fromId(frame.parent).label
+                extra.add(1,ArsenalStat("Evolves from",parent))
+            }
             val drone=frame.droneSpec
             val limitation=when{
                 drone!=null->{
@@ -37,10 +43,10 @@ data class ArsenalFrameStats(val primary:List<ArsenalStat>,val secondary:List<Ar
                         ArsenalStat("Drone speed","${f(drone.speed)} u/s"),
                         ArsenalStat("Drone diameter","${f(p.droneRadius(0)*2f)} u"),
                         ArsenalStat("Targets per attack",p.droneTargets(0).toString()),
-                        ArsenalStat("Defense","Absorb shots; each block costs 1 drone HP"),
-                        ArsenalStat("Control","Assault, Focus and Guard modes")
+                        ArsenalStat("Defense",if(p.selectedMode(0)==TankMode.SCREEN)"Two interceptions per drone HP" else "One interception per drone HP"),
+                        ArsenalStat("Control",if(frame==TankEvolution.MOTHERSHIP)"24 bays × 4 units. Guard and Assault work together." else "Assault, Focus and Guard modes")
                     )
-                    "Destroyable units; serial replacement"
+                    if(frame==TankEvolution.MOTHERSHIP)"Launches and replaces up to four drones together" else "Replaces lost drones one at a time"
                 }
                 frame.melee->{
                     main+=ArsenalStat("Ram impact",f(p.ramDamage(0)))

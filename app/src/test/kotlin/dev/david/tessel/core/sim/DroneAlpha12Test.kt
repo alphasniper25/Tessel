@@ -17,7 +17,7 @@ class DroneAlpha12Test {
             repeat(180){w.step(inputs)}
             assertTrue(frame.label,w.players.dealt[0]>0f)
             assertEquals(0,w.bullets.count)
-            assertTrue(w.droneWing.count(0)<=8)
+            assertTrue(w.droneWing.count(0)<=frame.droneSpec!!.cap)
         }
     }
 }

@@ -55,11 +55,12 @@ internal fun TechniquePanel(ledger:Ledger,sector:Int,onBuy:(String)->Unit,onBack
 }
 
 @Composable
-internal fun TechniqueControl(frame:TankEvolution,active:Int,cooldown:Int,choice:Int=0,modifier:Modifier=Modifier,activate:()->Unit){
+internal fun TechniqueControl(frame:TankEvolution,active:Int,cooldown:Int,choice:Int=0,modifier:Modifier=Modifier,shape:androidx.compose.ui.graphics.Shape=androidx.compose.foundation.shape.CircleShape,activate:()->Unit){
     val c=Theme.colors
     val technique=Techniques.of(frame,choice)
-    val seconds=maxOf(active,cooldown)
+    val seconds=if(active>0)active else cooldown
     val label=when{
+        active>0->"ON ${seconds}s"
         seconds>0->"${seconds}s"
         choice==1->"Repair"
         choice==2->"Drive"
@@ -68,12 +69,15 @@ internal fun TechniqueControl(frame:TankEvolution,active:Int,cooldown:Int,choice
         technique.kind==TechniqueKind.AUTO_AIM->"Aim"
         else->"Ability"
     }
-    val shape=androidx.compose.foundation.shape.CircleShape
     Box(modifier.size(48.dp).clip(shape).background(c.ground.copy(alpha=.20f))
-        .border(1.dp,c.accent.copy(alpha=.46f),shape)
+        .border(if(active>0)2.dp else 1.dp,if(active>0)c.coin else c.accent.copy(alpha=.65f),shape)
         .clickable(enabled=seconds==0,onClick=activate)
-        .semantics{contentDescription=if(seconds==0)technique.name else "${technique.name} · $seconds seconds"},
+        .semantics{contentDescription=when {
+            active>0 -> "${technique.name} active for $active seconds"
+            cooldown>0 -> "${technique.name} ready in $cooldown seconds"
+            else -> technique.name
+        }},
         contentAlignment=Alignment.Center){
-        dev.david.tessel.ui.components.Text(label,dev.david.tessel.ui.theme.Type.footnote,c.ink.copy(alpha=.78f))
+        BattleActionLabel(label, if(seconds>0)"${seconds}s" else "ϟ", shape, if(active>0)c.coin else c.ink)
     }
 }

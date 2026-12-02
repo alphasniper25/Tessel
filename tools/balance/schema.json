@@ -5131,7 +5131,7 @@
         "cap": {
           "type": "integer",
           "minimum": 1,
-          "maximum": 8,
+          "maximum": 96,
           "description": "Maximum living drones per owner."
         },
         "hp": {

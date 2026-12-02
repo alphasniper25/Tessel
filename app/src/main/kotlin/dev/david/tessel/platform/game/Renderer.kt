@@ -9,6 +9,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
+import dev.david.tessel.core.content.TechniqueKind
 import dev.david.tessel.core.content.Balance
 import dev.david.tessel.core.content.droneSpec
 import dev.david.tessel.core.content.CoreRules
@@ -456,18 +457,25 @@ class Renderer(private val density: Float, palette: Palette) {
     private val droneArt=DroneArt()
     private fun drawDroneWing(canvas:Canvas,w:World,blend:Float,view:Viewport){
         val d=w.droneWing;val pl=w.players
-        for(i in d.hp.indices){
-            if(d.hp[i]<=0)continue
-            val p=i/dev.david.tessel.core.sim.DroneWing.LIMIT
+        for(p in 0 until w.playerCount){
+            val spec=pl.evolution[p].droneSpec ?: continue
             val r=pl.visualBulletRadius(p)*view.scale
-            val x=view.screenX(lerp(d.prevX[i],d.x[i],blend));val y=view.screenY(lerp(d.prevY[i],d.y[i],blend))
-            if(!visible(canvas,x,y,r*3f))continue
             val paint=dev.david.tessel.core.content.GarageCatalog.items[pl.appearance[p].paint].color
             val body=if(paint==0)playerBody else paint
             val accent=if(w.playerCount>1)teamColors[p%teamColors.size] else playerFacet
-            val spec=pl.evolution[p].droneSpec?:continue
-            droneArt.draw(canvas,x,y,r,d.angle[i],pl.evolution[p],body,accent,palette.ground,
-                (d.hp[i].toFloat()/spec.hp).coerceIn(0f,1f),d.visualPulse[i]/12f)
+            val phase=pl.activeKind(p,TechniqueKind.PHASE_WING)
+            val base=p*dev.david.tessel.core.sim.DroneWing.LIMIT
+            for(i in base until base+pl.droneCapacity(p)){
+                if(d.hp[i]<=0)continue
+                val x=view.screenX(lerp(d.prevX[i],d.x[i],blend));val y=view.screenY(lerp(d.prevY[i],d.y[i],blend))
+                if(!visible(canvas,x,y,r*3f))continue
+                if(phase){
+                    line.color=0xFF81EBC8.toInt();line.strokeWidth=density;line.alpha=155
+                    canvas.drawCircle(x,y,r*1.25f,line);line.alpha=255
+                }
+                droneArt.draw(canvas,x,y,r,d.angle[i],pl.evolution[p],body,accent,palette.ground,
+                    (d.hp[i].toFloat()/spec.hp).coerceIn(0f,1f),d.visualPulse[i]/12f)
+            }
         }
     }
     private fun drawTeammateMarkers(canvas:Canvas,w:World,view:Viewport,me:Int){
@@ -482,17 +490,59 @@ class Renderer(private val density: Float, palette: Palette) {
         val x = view.screenX(lerp(pl.prevX[p], pl.x[p], blend))
         val y = view.screenY(lerp(pl.prevY[p], pl.y[p], blend))
         val hurt = pl.hurt[p] > 0
-        if(pl.techniqueActive[p]>0){
+        val kind=pl.technique(p).kind
+        val active=pl.techniqueActive[p]
+        val healFlash=kind==TechniqueKind.FIELD_REPAIR && pl.techniqueCooldown[p]>0 &&
+            pl.techniqueCooldown[p]>=pl.technique(p).recovery(pl.techniqueRank(p))*60-36
+        if(active>0 || healFlash){
             val r=Balance.PLAYER_RADIUS*view.scale
-            val pulse=pl.evolution[p].melee
-            line.color=if(pulse)palette.coin else palette.ink;line.alpha=if(pulse)(pl.techniqueActive[p]*140/60).coerceIn(0,140) else 125
-            line.strokeWidth=1.5f*density
-            val radius=if(pulse)r+(1f-pl.techniqueActive[p].coerceIn(0,60)/60f)*100f*view.scale else r+5f*density
-            canvas.drawCircle(x,y,radius,line);line.alpha=255
+            val rim=r*1.35f
+            val turn=(w.tick%120)*3f
+            line.color=when(kind){
+                TechniqueKind.FIELD_REPAIR,TechniqueKind.PHASE_WING -> 0xFF81EBC8.toInt()
+                TechniqueKind.STEALTH,TechniqueKind.RAIL_BURST -> 0xFFBAA6FF.toInt()
+                TechniqueKind.RAPID_FIRE,TechniqueKind.SHOCKWAVE,TechniqueKind.PULSE -> palette.coin
+                else -> palette.ink
+            }
+            line.alpha=190;line.strokeWidth=1.6f*density
+            oval.set(x-rim,y-rim,x+rim,y+rim)
+            when(kind){
+                TechniqueKind.FIELD_REPAIR -> {
+                    canvas.drawLine(x-r*.48f,y-rim,x+r*.48f,y-rim,line)
+                    canvas.drawLine(x,y-rim-r*.48f,x,y-rim+r*.48f,line)
+                }
+                TechniqueKind.PULSE,TechniqueKind.SHOCKWAVE -> {
+                    val fraction=1f-active.coerceIn(0,60)/60f
+                    line.alpha=(200*(1f-fraction)).toInt()
+                    canvas.drawCircle(x,y,r+fraction*pl.pulseReach(p)*view.scale,line)
+                    if(kind==TechniqueKind.SHOCKWAVE)canvas.drawCircle(x,y,r+fraction*pl.pulseReach(p)*view.scale*.78f,line)
+                }
+                TechniqueKind.STEALTH -> repeat(4){canvas.drawArc(oval,turn+it*90f,30f,false,line)}
+                TechniqueKind.PHASE_WING,TechniqueKind.WING_SURGE,TechniqueKind.SWARM_BROOD -> {
+                    val marks=if(kind==TechniqueKind.SWARM_BROOD)8 else if(kind==TechniqueKind.PHASE_WING)3 else 4
+                    repeat(marks){canvas.drawArc(oval,turn+it*(360f/marks),22f,false,line)}
+                }
+                TechniqueKind.RAIL_BURST,TechniqueKind.AUTO_AIM -> {
+                    val ax=pl.aimX[p];val ay=pl.aimY[p]
+                    val length=if(kind==TechniqueKind.RAIL_BURST)r*2.7f else r*.75f
+                    for(side in -1..1 step 2){
+                        val ox=x+ax*rim-ay*side*r*.35f;val oy=y+ay*rim+ax*side*r*.35f
+                        canvas.drawLine(ox,oy,ox+ax*length,oy+ay*length,line)
+                    }
+                }
+                TechniqueKind.DRIVE_SURGE -> repeat(3){canvas.drawArc(oval,turn+120f*it,68f,false,line)}
+                TechniqueKind.RAPID_FIRE,TechniqueKind.STREAMLINE,TechniqueKind.BARREL_CYCLE -> {
+                    val marks=if(kind==TechniqueKind.RAPID_FIRE)8 else if(kind==TechniqueKind.BARREL_CYCLE)4 else 6
+                    repeat(marks){canvas.drawArc(oval,turn+it*(360f/marks),12f,false,line)}
+                }
+                TechniqueKind.OVERCHARGE -> {canvas.drawCircle(x,y,rim,line);canvas.drawCircle(x,y,rim+3*density,line)}
+                TechniqueKind.SPECIALIST -> repeat(2){canvas.drawArc(oval,turn+180f*it,105f,false,line)}
+            }
+            line.alpha=255
         }
         tankArt.draw(canvas, x, y, Balance.PLAYER_RADIUS * view.scale, pl.aimX[p], pl.aimY[p], pl.character[p], pl.appearance[p],
             if (hurt) palette.danger else playerBody, if (hurt) palette.danger else playerFacet, palette.ground, hurt,
-            if (pl.invuln[p] > 0 && !hurt) GRACE_ALPHA else 255, pl.evolution[p], pl.shieldCooldown[p],barrelCount=pl.volley(p),projectileRadius=pl.visualBulletRadius(p),hullHeading=wakes[p].heading,paintOverride=dev.david.tessel.core.content.Workshop.paint(pl.finishes[p][8]),overlaySkin=pl.finishes[p][1]>=0 && !reducedFinishes)
+            if(active>0 && kind==TechniqueKind.STEALTH)75 else if (pl.invuln[p] > 0 && !hurt) GRACE_ALPHA else 255, pl.evolution[p], pl.shieldCooldown[p],barrelCount=pl.volley(p),projectileRadius=pl.visualBulletRadius(p),hullHeading=wakes[p].heading,paintOverride=dev.david.tessel.core.content.Workshop.paint(pl.finishes[p][8]),overlaySkin=pl.finishes[p][1]>=0 && !reducedFinishes)
         val finishes=pl.finishes[p]
         if(!reducedFinishes){
             val r=Balance.PLAYER_RADIUS*view.scale
@@ -517,8 +567,10 @@ class Renderer(private val density: Float, palette: Palette) {
         }
         if(pl.poisonTicks[p]>0 || pl.stun[p]>0){line.color=if(pl.stun[p]>0) 0xFF8EB5FF.toInt() else 0xFF76CF8A.toInt();line.strokeWidth=2f*density;canvas.drawCircle(rawX,centerY,r+7f*density,line)}
         // Flip below the hull when there is no space above, not a detached screen-fixed bar.
-        val above=centerY-r-10*density
-        val y=if(above<24*density) centerY+r+14*density else above
+        val droneHull = pl.evolution[p].drones
+        val clearance = if (droneHull) r * 1.65f + 15f * density else r
+        val above=centerY-clearance-10*density
+        val y=if(above<24*density) centerY+clearance+14*density else above
         val preferred = max(r*1.25f,19f*density).coerceAtMost(minOf(58f*density,canvas.width*.45f))
         val half = ScreenFit.attachedHalfWidth(rawX,preferred,0f,canvas.width.toFloat())
         val h = if(self) 4f*density else 3f*density
@@ -537,7 +589,11 @@ class Renderer(private val density: Float, palette: Palette) {
         hpText.color=if(self) palette.ink else palette.ink2
         if(w.playerCount>1&&half>=25f*density)hpBuf.clear().put(names.getOrNull(p)?.take(12)?:"P${p+1}").put("  ") else hpBuf.clear()
         hpBuf.put(pl.hp[p].coerceAtLeast(0)).put("/").put(pl.maxHp[p]);label(y-2*density)
-        pl.evolution[p].droneSpec?.let { spec -> hpBuf.clear().put(if(half<25f*density)"D " else "Drones ").put(w.droneWing.count(p)).put("/").put(spec.cap);label(y+h+11*density) }
+        if (droneHull) {
+            hpBuf.clear().put(if (half < 25f*density) "D " else "Drones ")
+                .put(w.droneWing.count(p)).put("/").put(pl.droneCapacity(p))
+            label(y+h+11*density)
+        }
     }
 
     /**

@@ -88,7 +88,7 @@ internal fun TankSpecializationScreen(ledger:Ledger,onUnlock:(TankEvolution)->Bo
     onMastery:((TankEvolution,String)->Boolean)?=null,
     onUpgradeAll:((TankBulkResult)->Boolean)?=null,onMaxTree:(()->Int)?=null,
     tankClass:CharacterDef=CharacterDef.BALANCED,tankLook:TankLook=TankLook(),
-    onLevelUp:((TankLevelQuote)->Boolean)?=null,onTrain:((TankEvolution,String)->Boolean)?=null) {
+    onBuyAbility:((TankEvolution,Int)->Boolean)?=null,onLevelUp:((TankLevelQuote)->Boolean)?=null,onTrain:((TankEvolution,String)->Boolean)?=null) {
     var focus by rememberSaveable{mutableIntStateOf(TankEvolution.BASIC.ordinal)}
     var lane by rememberSaveable(focus){mutableIntStateOf(0)}
     // -1 shows the overview, 0 the core, and 1–3 the selected research ring.
@@ -160,7 +160,7 @@ internal fun TankSpecializationScreen(ledger:Ledger,onUnlock:(TankEvolution)->Bo
                             if(ring<=0){
                                 val rank=Techniques.rank(f,ledger.expansions)
                                 FitText("Active ability · Rank $rank",17f,c.accent,Modifier.fillMaxWidth(),true)
-                                FitText("Point Defense · always active",12f,c.ink2,Modifier.fillMaxWidth())
+                                FitText("Ability activates automatically when ready · Point Defense is passive",12f,c.ink2,Modifier.fillMaxWidth())
                                 var inspected by rememberSaveable(focus){mutableIntStateOf(selected)}
                                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
                                     for((index,level) in Techniques.unlockLevels.withIndex()){
@@ -170,8 +170,7 @@ internal fun TankSpecializationScreen(ledger:Ledger,onUnlock:(TankEvolution)->Bo
                                             .clickable{
                                                 inspected=index
                                                 if(unlocked && !equipped){
-                                                    val enabledKit=if(kit.equipped(TankLoadout.ABILITY))kit else kit.toggle(TankLoadout.ABILITY)
-                                                    onLoadout?.invoke(f,enabledKit.copy(ability=index))
+                                                    onLoadout?.invoke(f,kit.equipAbility(index))
                                                 }
                                             }.padding(5.dp)){
                                             FitText(Techniques.of(f,index).name,13f,c.ink,Modifier.fillMaxWidth(),true,maxLines=2)
@@ -182,7 +181,15 @@ internal fun TankSpecializationScreen(ledger:Ledger,onUnlock:(TankEvolution)->Bo
                                 val option=Techniques.of(f,inspected)
                                 val reach=option.pulseReach(rank)*remember(ledger,f,loadouts){ledger.equippedProfile(loadouts).fittingFactor(f)}
                                 FitText(option.description(rank,reach),13f,c.ink,Modifier.fillMaxWidth(),maxLines=4)
-                                if(!ledger.abilityUnlocked(f,inspected))FitText("Unlocks at tank level ${Techniques.unlockLevels[inspected]}",12f,c.accent,Modifier.fillMaxWidth())
+                                if(!ledger.abilityUnlocked(f,inspected)){
+                                    val played=ledger.campaign.stagesWith(f)
+                                    val hint=if(inspected==3)"Level 9 · Clear 8 stages with this tank, or spend 12 gems after 3 clears."
+                                        else "Free at level ${Techniques.unlockLevels[inspected]}. At level ${Techniques.earlyLevels[inspected]}, clear ${Techniques.taskStages[inspected]} stages or use gems."
+                                    FitText("$hint  Stages: $played/${Techniques.taskStages[inspected]}",12f,c.ink2,Modifier.fillMaxWidth(),maxLines=3)
+                                    if(onBuyAbility!=null)GemAction("Unlock ${option.name}",Techniques.unlockGems[inspected],ledger.canBuyAbility(f,inspected)){
+                                        if(onBuyAbility(f,inspected))onLoadout?.invoke(f,kit.equipAbility(inspected))
+                                    }
+                                }
                                 Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
                                     if(rank<Techniques.MAX_RANK){
                                         val id=Techniques.rankId(f,rank+1)
@@ -190,21 +197,18 @@ internal fun TankSpecializationScreen(ledger:Ledger,onUnlock:(TankEvolution)->Bo
                                             {if(canTrain)onTrain?.invoke(f,id) else onBuy(f,id)},Modifier.weight(1f).testTag("upgrade-tank-ability"),
                                             enabled=if(canTrain)ledger.canTrainTankAbility(f,id) else ledger.canBuyTankResearch(f,id),active=true,hold=true)
                                     }
-                                    if(onLoadout!=null && inspected==selected)SmallButton(if(kit.equipped(TankLoadout.ABILITY))"Unequip ability" else "Equip ability",
-                                        {onLoadout(f,kit.toggle(TankLoadout.ABILITY))},Modifier.weight(1f))
                                 }
                                 if(onLoadout!=null){
+                                    if(inspected==selected)SmallButton(if(kit.equipped(TankLoadout.ABILITY))"Unequip ability" else "Equip ability",
+                                        {onLoadout(f,kit.toggle(TankLoadout.ABILITY))},Modifier.fillMaxWidth())
                                     FitText("Tank mode",13f,c.ink2,Modifier.fillMaxWidth())
-                                    Segmented(listOf(if(ability.mode==TankMode.ALTERNATE)"Simultaneous" else "Standard",ability.mode.title),if(kit.alternate)1 else 0,
-                                        {onLoadout(f,kit.copy(alternate=it==1))})
-                                    FitText(ability.mode.description,12f,c.ink2,Modifier.fillMaxWidth(),maxLines=2)
-                                    if(f.barrels>1 && !f.melee && !f.drones && ability.mode!=TankMode.ALTERNATE){
-                                        Segmented(listOf("Simultaneous","Alternating fire"),if(kit.staggered)1 else 0,
-                                            {onLoadout(f,kit.copy(staggered=it==1))})
-                                    }
+                                    val modes=(0..2).map{Techniques.mode(f,it)}
+                                    val index=kit.modeIndex(f)
+                                    Segmented(modes.map{it.title},index,{onLoadout(f,kit.withMode(it))})
+                                    FitText(modes[index].description,12f,c.ink2,Modifier.fillMaxWidth(),maxLines=2)
                                 }
                                 if(f.drones && onLoadout!=null)Row(horizontalArrangement=Arrangement.spacedBy(3.dp)){
-                                    for((mode,name) in listOf("Assault","Focus","Guard").withIndex()){
+                                    for((mode,name) in (if(f==TankEvolution.MOTHERSHIP)listOf("Guard + Assault","Guard + Focus","Heavy guard") else listOf("Assault","Focus","Guard")).withIndex()){
                                         val unlocked=ledger.ownsTank(f) || Techniques.allowedMode(Techniques.modes(ledger.expansions),mode)==mode
                                         val id=if(unlocked)"" else Techniques.modeId(mode)
                                         SmallButton(if(unlocked)name else "$name · ${ledger.tankResearchPrice(id)} Gems",{

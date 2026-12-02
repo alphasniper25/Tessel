@@ -12,28 +12,39 @@ enum class TankMode(val title:String, val description:String, val damage:Float=1
     LONG_SHOT("Long shot","+20% projectile range, −10% firing rate.",range=1.20f,rate=.90f),
     HEAVY_SHELL("Heavy shell","+20% shell damage, −15% firing rate.",damage=1.20f,rate=.85f),
     RAM_STANCE("Ram stance","+20% ram impact, −10% movement speed.",ram=1.20f,movement=.9f),
-    STRIKE_WING("Strike wing","+15% drone impact, −10% movement speed.",impact=1.15f,movement=.9f)
+    STRIKE_WING("Strike wing","+15% drone impact, −10% movement speed.",impact=1.15f,movement=.9f),
+    STANDARD("Standard","Balanced handling and output."),
+    VOLLEY("Simultaneous","All barrels fire together."),
+    BULWARK("Bulwark","Absorbs one enemy hit every 8 seconds. Movement and fire rate are 15% slower.",rate=.85f,movement=.85f),
+    RECON("Recon","+25% movement speed, −15% shot damage.",movement=1.25f,damage=.85f),
+    SCREEN("Escort screen","Intercept two shots per drone HP. Drone impact is 20% lower.",impact=.8f),
+    INTERCEPT("Interceptor","+25% movement speed, −15% ram damage.",movement=1.25f,ram=.85f)
 }
 
 /** Paid permanent licenses, separate from ordinary run evolutions.
  * Frame IDs, original rank IDs and mode IDs remain append-only. */
-enum class TechniqueKind { AUTO_AIM, PULSE, WING_SURGE, BARREL_CYCLE, STREAMLINE, OVERCHARGE, FIELD_REPAIR, DRIVE_SURGE, SPECIALIST }
+enum class TechniqueKind { AUTO_AIM, PULSE, WING_SURGE, BARREL_CYCLE, STREAMLINE, OVERCHARGE, FIELD_REPAIR, DRIVE_SURGE, SPECIALIST, STEALTH, RAIL_BURST, SHOCKWAVE, PHASE_WING, SWARM_BROOD, RAPID_FIRE }
 enum class TechniqueBoost { POWER, TEMPO, RANGE, DRONE_IMPACT, PULSE, MOVEMENT, RAM }
 data class TechniqueDef(val name:String,val kind:TechniqueKind,val seconds:Int,val cooldown:Int,
     val boost:TechniqueBoost, val strengthCeilingBp:Int,val deflects:Boolean=false){
+    private companion object {
+        val limitedWindows=setOf(TechniqueKind.STEALTH,TechniqueKind.RAIL_BURST,TechniqueKind.RAPID_FIRE,
+            TechniqueKind.PHASE_WING,TechniqueKind.SWARM_BROOD)
+    }
     val mode:TankMode get() = when(kind) {
         TechniqueKind.BARREL_CYCLE -> TankMode.ALTERNATE
         TechniqueKind.STREAMLINE -> TankMode.STREAMLINE
         TechniqueKind.OVERCHARGE -> TankMode.HEAVY_SHELL
         TechniqueKind.PULSE -> TankMode.RAM_STANCE
         TechniqueKind.WING_SURGE -> TankMode.STRIKE_WING
-        TechniqueKind.SPECIALIST, TechniqueKind.FIELD_REPAIR, TechniqueKind.DRIVE_SURGE, TechniqueKind.AUTO_AIM -> TankMode.LONG_SHOT
+        TechniqueKind.STEALTH, TechniqueKind.RAIL_BURST, TechniqueKind.SHOCKWAVE, TechniqueKind.PHASE_WING, TechniqueKind.SWARM_BROOD, TechniqueKind.RAPID_FIRE, TechniqueKind.SPECIALIST, TechniqueKind.FIELD_REPAIR, TechniqueKind.DRIVE_SURGE, TechniqueKind.AUTO_AIM -> TankMode.LONG_SHOT
     }
 
     fun duration(rank:Int):Int{
         if(rank<=0)return 0
         if(kind==TechniqueKind.FIELD_REPAIR)return 0
-        if(kind==TechniqueKind.PULSE)return 1
+        if(kind==TechniqueKind.PULSE || kind==TechniqueKind.SHOCKWAVE)return 1
+        if(kind in limitedWindows)return seconds + (rank.coerceIn(1,Techniques.MAX_RANK)-1)/40
         val n=rank.coerceIn(1,Techniques.MAX_RANK)-1
         return (seconds+(B.Abilities.Curves.durationLinear*n+B.Abilities.Curves.durationQuadratic*n*n/100+50)/100).coerceAtMost(B.Abilities.Curves.maxSeconds)
     }
@@ -44,7 +55,7 @@ data class TechniqueDef(val name:String,val kind:TechniqueKind,val seconds:Int,v
     fun boostBp(rank:Int):Int{
         val ceiling=if(boost==TechniqueBoost.PULSE)0 else strengthCeilingBp
         val r=rank.coerceIn(0,Techniques.MAX_RANK)
-        val startingBonus = if(kind==TechniqueKind.SPECIALIST && r>0) 2500 else if (kind == TechniqueKind.DRIVE_SURGE && r > 0) 3000 else if (r > 0 && (kind == TechniqueKind.STREAMLINE || kind == TechniqueKind.OVERCHARGE)) 1500 else 0
+        val startingBonus = if(kind==TechniqueKind.RAPID_FIRE && r>0) 10000 else if(kind==TechniqueKind.SPECIALIST && r>0) 2500 else if (kind == TechniqueKind.DRIVE_SURGE && r > 0) 3000 else if (r > 0 && (kind == TechniqueKind.STREAMLINE || kind == TechniqueKind.OVERCHARGE)) 1500 else 0
         return startingBonus + (ceiling - startingBonus) * r / (r + B.Abilities.Curves.strengthHalfRank)
     }
     fun heal(maxHp:Int, rank:Int) = ceil(maxHp * (.22 + .0013 * rank.coerceIn(1,Techniques.MAX_RANK))).toInt()
@@ -58,8 +69,8 @@ data class TechniqueDef(val name:String,val kind:TechniqueKind,val seconds:Int,v
             TechniqueKind.AUTO_AIM->"${duration(rank)}s aim assist; manual aim takes priority. +$bonus% "+when(boost){
                 TechniqueBoost.TEMPO->"firing rate";TechniqueBoost.RANGE->"projectile range";else->"shot damage"
             }+" while active."
-            TechniqueKind.BARREL_CYCLE -> "+$bonus% shot damage for ${duration(rank)}s in either firing mode."
-            TechniqueKind.STREAMLINE -> "+$bonus% firing rate for ${duration(rank)}s in either firing mode."
+            TechniqueKind.BARREL_CYCLE -> "+$bonus% shot damage for ${duration(rank)}s in the selected mode."
+            TechniqueKind.STREAMLINE -> "+$bonus% firing rate for ${duration(rank)}s in the selected mode."
             TechniqueKind.OVERCHARGE -> "+$bonus% shot damage for ${duration(rank)}s."
             TechniqueKind.PULSE->"Pulse: ${(pulseStrength(rank)*100).toInt()}% ram impact within ${reach.toInt()} units. Pushes regular enemies."+if(deflects)" Returns up to ${B.Abilities.Curves.deflectLimit} incoming shots." else ""
             TechniqueKind.SPECIALIST -> "+$bonus% ${when(boost){
@@ -69,9 +80,15 @@ data class TechniqueDef(val name:String,val kind:TechniqueKind,val seconds:Int,v
                 TechniqueBoost.DRONE_IMPACT->"drone impact"
                 else->"projectile damage"
             }} for ${duration(rank)}s."
+            TechniqueKind.STEALTH->"Enemies lose their target for ${duration(rank)}s. Incoming shots can still hit."
+            TechniqueKind.RAIL_BURST->"Rail pulses cut a lane five times their normal width for ${duration(rank)}s."
+            TechniqueKind.SHOCKWAVE->"Blast enemies outward within ${reach.toInt()} units and deflect incoming shots. Bosses resist the push."
+            TechniqueKind.PHASE_WING->"Drones phase through hostile shots and take no contact wear for ${duration(rank)}s. Shots can continue toward the hull."
+            TechniqueKind.SWARM_BROOD->"Launch a reserve wing of eight drones for ${duration(rank)}s. Survivors return when the window ends."
+            TechniqueKind.RAPID_FIRE->"+$bonus% firing rate for ${duration(rank)}s."
             TechniqueKind.FIELD_REPAIR->"Instantly restores ${(22 + .13 * rank.coerceIn(1,Techniques.MAX_RANK)).toInt()}% of maximum hull, rounded up."
             TechniqueKind.DRIVE_SURGE->"+$bonus% movement speed for ${duration(rank)}s."
-            TechniqueKind.WING_SURGE->"+$bonus% drone impact for ${duration(rank)}s. Physical drone limits remain."
+            TechniqueKind.WING_SURGE->"+$bonus% drone impact for ${duration(rank)}s. Drones fly 25% faster while active."
         }
         return "$text ${recovery(rank)}s recovery after use."
     }
@@ -104,7 +121,14 @@ object Techniques{
     private val fieldRepair = TechniqueDef("Field repair",TechniqueKind.FIELD_REPAIR,0,45,TechniqueBoost.PULSE,0)
     private val driveSurge = TechniqueDef("Drive surge",TechniqueKind.DRIVE_SURGE,5,32,TechniqueBoost.MOVEMENT,4800)
     private val specialist = TankEvolution.entries.map { frame ->
-        when(PassiveExpansion.family(frame)){
+        when {
+            frame.laser -> TechniqueDef("Broadside rail",TechniqueKind.RAIL_BURST,4,36,TechniqueBoost.POWER,5000)
+            frame.precisionCrit -> TechniqueDef("Silent running",TechniqueKind.STEALTH,4,35,TechniqueBoost.MOVEMENT,2800)
+            frame.heavyCannon -> TechniqueDef("Rapid fire",TechniqueKind.RAPID_FIRE,4,34,TechniqueBoost.TEMPO,16000)
+            frame==TankEvolution.SWARM -> TechniqueDef("Swarm hatch",TechniqueKind.SWARM_BROOD,6,40,TechniqueBoost.DRONE_IMPACT,1800)
+            frame.drones -> TechniqueDef("Phase wing",TechniqueKind.PHASE_WING,3,38,TechniqueBoost.DRONE_IMPACT,1800)
+            frame.melee || frame==TankEvolution.BASIC -> TechniqueDef("Repulsor wave",TechniqueKind.SHOCKWAVE,1,32,TechniqueBoost.PULSE,0,true)
+            else -> when(PassiveExpansion.family(frame)){
             SpecializationFamily.BASIC -> TechniqueDef("Rangefinder",TechniqueKind.SPECIALIST,8,35,TechniqueBoost.RANGE,6000)
             SpecializationFamily.MULTIBARREL -> TechniqueDef("Rolling barrage",TechniqueKind.SPECIALIST,5,39,TechniqueBoost.TEMPO,6000)
             SpecializationFamily.RAPID -> TechniqueDef("Pressure feed",TechniqueKind.SPECIALIST,6,40,TechniqueBoost.POWER,5500)
@@ -112,8 +136,26 @@ object Techniques{
             SpecializationFamily.CANNON -> TechniqueDef("Breech loader",TechniqueKind.SPECIALIST,4,44,TechniqueBoost.TEMPO,8000)
             SpecializationFamily.DRONE -> TechniqueDef("Wing command",TechniqueKind.SPECIALIST,7,40,TechniqueBoost.DRONE_IMPACT,7000)
             SpecializationFamily.MELEE -> TechniqueDef("Ramming charge",TechniqueKind.SPECIALIST,5,36,TechniqueBoost.RAM,8000)
+            }
         }
     }
+    fun mode(frame:TankEvolution,index:Int):TankMode {
+        val multi=frame.barrels>1 && !frame.drones
+        return when(index){
+            0 -> if(multi) TankMode.VOLLEY else TankMode.STANDARD
+            1 -> if(multi) TankMode.ALTERNATE else of(frame).mode
+            2 -> when {
+                frame.drones -> TankMode.SCREEN
+                frame.melee -> TankMode.INTERCEPT
+                frame.precisionCrit || frame.laser -> TankMode.RECON
+                else -> TankMode.BULWARK
+            }
+            else -> error("Invalid tank mode")
+        }
+    }
+    val earlyLevels=listOf(1,2,4,9)
+    val taskStages=listOf(0,2,5,8)
+    val unlockGems=listOf(0,4,8,12)
     val unlockLevels = listOf(1,4,7,9)
     fun of(frame:TankEvolution, choice:Int=0) = when(choice) {
         1 -> fieldRepair

@@ -121,6 +121,7 @@ object Protocol {
             var flags = 0
             if (pl.hurt[p] > 0) flags = flags or 1
             if (pl.invuln[p] > 0) flags = flags or 2
+            flags = flags or (pl.expansionProfiles[p].modeIndex(pl.evolution[p]) shl 2)
             buf.put(flags.toByte())
             buf.put((pl.revive[p] * 255 / REVIVE_TICKS).coerceIn(0, 255).toByte())
             buf.putInt(pl.coins[p])
@@ -153,8 +154,8 @@ object Protocol {
 
         val wing=w.droneWing
         var droneCount=0;for(i in wing.hp.indices)if(wing.hp[i]>0)droneCount++
-        buf.put(droneCount.toByte())
-        for(i in wing.hp.indices)if(wing.hp[i]>0){buf.put(i.toByte());buf.put(wing.hp[i].toByte());Wire.putPos(buf,wing.x[i]);Wire.putPos(buf,wing.y[i]);buf.put((wing.angle[i]*ANGLE_SCALE).toInt().coerceIn(-127,127).toByte());buf.put(wing.visualPulse[i].coerceIn(0,12).toByte())}
+        if(droneCount==0)buf.put(0) else buf.put(255.toByte()).putShort(droneCount.toShort())
+        for(i in wing.hp.indices)if(wing.hp[i]>0){buf.putShort(i.toShort());buf.put(wing.hp[i].toByte());Wire.putPos(buf,wing.x[i]);Wire.putPos(buf,wing.y[i]);buf.put((wing.angle[i]*ANGLE_SCALE).toInt().coerceIn(-127,127).toByte());buf.put(wing.visualPulse[i].coerceIn(0,12).toByte())}
         val e = w.enemies
         buf.putShort(e.count.toShort())
         for (i in 0 until e.count) {
@@ -317,6 +318,7 @@ object Protocol {
             val f = buf.get().toInt()
             s.hurt[p] = f and 1 != 0
             s.invuln[p] = f and 2 != 0
+            s.tankMode[p]=(f ushr 2 and 3).also{require(it<=2)}
             s.revive[p] = (buf.get().toInt() and 0xFF) / 255f
             s.coins[p] = buf.int
             s.earned[p] = buf.int
@@ -346,8 +348,18 @@ object Protocol {
         }
 
         s.droneHp.fill(0);s.dronePulse.fill(0)
-        val dc=buf.get().toInt() and 255;require(dc<=s.droneHp.size)
-        repeat(dc){val i=buf.get().toInt() and 255;require(i in s.droneHp.indices && s.droneHp[i]==0);s.droneHp[i]=buf.get().toInt() and 255;require(s.droneHp[i] in 1..7);s.droneX[i]=Wire.getPos(buf);s.droneY[i]=Wire.getPos(buf);s.droneAngle[i]=buf.get()/ANGLE_SCALE;s.dronePulse[i]=(buf.get().toInt() and 255).coerceIn(0,12)}
+        val header=buf.get().toInt() and 255
+        val extended=header==255
+        val dc=if(extended)buf.short.toInt() and 65535 else header
+        require(dc<=s.droneHp.size)
+        repeat(dc){
+            val raw=if(extended)buf.short.toInt() and 65535 else buf.get().toInt() and 255
+            val i=if(extended)raw else raw/8*dev.david.tessel.core.sim.DroneWing.LIMIT+raw%8
+            require(i in s.droneHp.indices && s.droneHp[i]==0)
+            s.droneHp[i]=(buf.get().toInt() and 255).also{require(it in 1..150)}
+            s.droneX[i]=Wire.getPos(buf);s.droneY[i]=Wire.getPos(buf)
+            s.droneAngle[i]=buf.get()/ANGLE_SCALE;s.dronePulse[i]=(buf.get().toInt() and 255).coerceIn(0,12)
+        }
         s.enemyCount = buf.short.toInt().coerceIn(0, MAX_ENEMIES)
         s.enemyIndex.clear()
         for (i in 0 until s.enemyCount) {

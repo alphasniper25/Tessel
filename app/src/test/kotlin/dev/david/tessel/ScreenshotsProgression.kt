@@ -42,6 +42,14 @@ class ScreenshotsProgression{
         compose.mainClock.advanceTimeBy(1500);compose.waitForIdle()
         File(out,"$name.png").outputStream().use{compose.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG,100,it)}
     }
+    @Test fun build74BattleLayout(){
+        compose.setContent{TesselTheme{BattleLayoutEditor(mapOf(
+            dev.david.tessel.platform.store.BattleButton.ABILITY to dev.david.tessel.platform.store.ButtonPlacement(.75f,.76f,1.35f,dev.david.tessel.platform.store.ButtonForm.BENT,5),
+            dev.david.tessel.platform.store.BattleButton.TANK to dev.david.tessel.platform.store.ButtonPlacement(.18f,.61f,1.2f,dev.david.tessel.platform.store.ButtonForm.PILL),
+            dev.david.tessel.platform.store.BattleButton.DRONES to dev.david.tessel.platform.store.ButtonPlacement(.80f,.44f,1.1f,dev.david.tessel.platform.store.ButtonForm.RECTANGLE)
+        ),{},{})}}
+        capture("build74-battle-layout")
+    }
     @Test fun build73BattleLayout(){
         compose.setContent{TesselTheme{BattleLayoutEditor(emptyMap(),{},{})}}
         capture("build73-battle-layout")

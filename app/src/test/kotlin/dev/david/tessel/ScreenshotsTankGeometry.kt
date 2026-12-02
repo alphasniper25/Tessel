@@ -17,6 +17,28 @@ import java.io.File
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk=[35])
 class ScreenshotsTankGeometry {
+    @Test fun build74MothershipFleet(){
+        val w=dev.david.tessel.core.sim.World(74)
+        w.spawning=false;w.devSetFrame(TankEvolution.MOTHERSHIP)
+        val inputs=Array(dev.david.tessel.core.sim.MAX_PLAYERS){dev.david.tessel.core.sim.PlayerInput()}
+        repeat(400){w.step(inputs)}
+        val x=w.players.x[0];val y=w.players.y[0]
+        for(i in 0..4){
+            val theta=-1f+i*.50f
+            val enemy=w.spawnEnemy(Bestiary.SLAB,x+kotlin.math.cos(theta)*290f,y+kotlin.math.sin(theta)*290f)
+            w.enemies.hp[enemy]=10000f
+        }
+        repeat(31){w.step(inputs)}
+        check(w.droneWing.count(0)==96)
+        val image=Bitmap.createBitmap(1100,550,Bitmap.Config.ARGB_8888)
+        val camera=dev.david.tessel.platform.game.Viewport().apply{preview(image.width,image.height,x+85f,y,1150f)}
+        val stick=dev.david.tessel.platform.input.StickView()
+        dev.david.tessel.platform.game.Renderer(1f,dev.david.tessel.design.Palette.Dark).draw(Canvas(image),w,1f,camera,
+            dev.david.tessel.platform.game.Shards(),stick,stick,0,true)
+        val out=File(System.getProperty("shots.dir")?:"docs","progression").apply{mkdirs()}
+        File(out,"build74-mothership.png").outputStream().use{image.compress(Bitmap.CompressFormat.PNG,100,it)}
+        image.recycle()
+    }
     @Test fun nativeRendererGallery(){
         val out=File(System.getProperty("shots.dir")?:"docs","tank-geometry").apply{mkdirs()}
         val art=TankArt()
