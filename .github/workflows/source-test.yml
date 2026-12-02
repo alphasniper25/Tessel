@@ -1,9 +1,9 @@
-name: TESSEL Alpha.18.23 Build 71 validation
+name: TESSEL Alpha.18.24 Build 72 validation
 on:
   push:
-    branches: [test/alpha18.23-adventures]
+    branches: [test/alpha18.24-lobby-search]
 concurrency:
-  group: alpha18-tree-fit-${{ github.ref }}
+  group: alpha18-lobby-search-${{ github.ref }}
   cancel-in-progress: true
 permissions:
   contents: read
@@ -19,6 +19,7 @@ jobs:
           java-version: '21'
       - name: Validate schema, checked-in bindings and invalid edits
         run: |
+          python3 -B -m unittest discover -s lobbies -v
           python3 -B tools/balance/generate.py --check
           python3 -B -m unittest discover -s tools/balance
       - name: Compile baseline probes and edited configuration
@@ -55,7 +56,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: TESSEL-alpha18.23-android-regression
+          name: TESSEL-alpha18.24-android-regression
           path: app/build/test-results/testDebugUnitTest/
           if-no-files-found: ignore
           retention-days: 7
@@ -82,7 +83,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: TESSEL-alpha18.23-native-previews
+          name: TESSEL-alpha18.24-native-previews
           path: |
             docs/tank-geometry/*.png
             docs/progression/*.png

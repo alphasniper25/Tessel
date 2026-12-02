@@ -42,6 +42,8 @@ import dev.david.tessel.core.sim.MAX_PLAYERS
 import dev.david.tessel.platform.game.GameSurfaceView
 import dev.david.tessel.platform.game.Mode
 import dev.david.tessel.platform.store.CoopSave
+import kotlinx.coroutines.*
+import org.json.JSONObject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.io.IOException
@@ -50,7 +52,7 @@ import java.net.Socket
 import java.security.SecureRandom
 import java.util.concurrent.Executors
 
-data class FoundGame(val endpointId: String, val name: String, val code: String)
+data class FoundGame(val endpointId: String, val name: String, val code: String, val title:String=name, val privateRoom:Boolean=false)
 
 sealed interface LobbyState {
     data object Idle : LobbyState
@@ -66,14 +68,16 @@ sealed interface LobbyState {
         val tapped: String? = null,
         val resume: Resume? = null,
         val readiness: LobbyStatus? = null,
+        val accessPin:String="",
     ) : LobbyState
 
     /** Looking for games. With [invite] set, a tap told us which one, and it joins on its own. */
     data class Searching(val games: List<FoundGame>, val problem: String? = null, val invite: String? = null) : LobbyState
     data class Connecting(val host: String) : LobbyState
+    data class PinRequired(val host:String,val wrong:Boolean) : LobbyState
 
     /** In someone's game, waiting for them to start. [players] lists everyone, host first. */
-    data class Joined(val host: String, val code: String, val players: List<String>, val readiness: LobbyStatus? = null) : LobbyState
+    data class Joined(val host: String, val code: String, val players: List<String>, val readiness: LobbyStatus? = null, val privateRoom:Boolean=false) : LobbyState
     data class Playing(val host: Boolean) : LobbyState
 
     /** A link dropped mid-game; these are the players being waited for. */
@@ -81,9 +85,17 @@ sealed interface LobbyState {
     data class Ended(val message: String, val title: String = "Game over") : LobbyState
 }
 
-internal fun hostInvitation(state:LobbyState,playing:Boolean,transport:String):String? {
+internal fun hostInvitation(state:LobbyState,playing:Boolean,transport:String,roomName:String=""):String? {
     val host=state as? LobbyState.Hosting?:return null
     if(playing||host.code.isBlank())return null
+    if(transport=="Local" && roomName.isNotBlank()){
+        val entry=if(host.accessPin.isEmpty())"Tap Join." else "Enter the six-digit code ${host.accessPin}."
+        return "Open Play nearby in TESSEL and search for «$roomName». $entry"
+    }
+    if(host.accessPin.isNotEmpty()){
+        val direct=if(transport=="Online")" Direct invite: ${host.code}." else ""
+        return "Join my private TESSEL ${transport.lowercase()} room. Six-digit code: ${host.accessPin}.$direct"
+    }
     return "Join my TESSEL "+transport.lowercase()+" room with code "+host.code
 }
 
@@ -96,8 +108,8 @@ data class Resume(val stage: Int, val difficulty: Difficulty, val names: List<St
  * Wi-Fi link) to play. No router, no internet, no account.
  *
  * One phone hosts and up to seven join it, in a star. The host advertises
- * "name|CODE"; joining phones list what they find and the player taps the
- * code shown on the host, or the two phones are simply held together (see
+ * the room title and access policy. Guests choose a listed room, or the
+ * two phones can hand off the same room using NFC (see
  * Tap.kt). Callbacks arrive on the main thread.
  *
  * Once a game is on and the phones share a local network, game messages
@@ -156,6 +168,41 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
 
     private var hosting = false
     private var code = ""
+    var createPrivate=true
+    private var accessPin=""
+    private var enteredPin=""
+    private var directory:RoomDirectory?=null
+    private val listing=HostedListing()
+    val roomListed:StateFlow<Boolean> = listing.listed
+    private val lobbyScope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
+    private data class Admission(val seat:Int,var tries:Int,val timeout:Runnable,val accept:()->Unit)
+    private val admissions=mutableMapOf<String,Admission>()
+    private var expectedEndpoint:String?=null
+    private fun beginAdmission(endpoint:String,seat:Int,accept:()->Unit){
+        if(accessPin.isEmpty()){accept();return}
+        val timeout=Runnable{rejectPending(endpoint)}
+        admissions[endpoint]=Admission(seat,0,timeout,accept)
+        main.postDelayed(timeout,45_000)
+        sendBytes(endpoint,LobbyAccess.challenge(false))
+    }
+    private fun forgetPending(endpoint:String):Admission?{
+        val candidate=admissions.remove(endpoint)?:return null
+        main.removeCallbacks(candidate.timeout)
+        return candidate
+    }
+    private fun rejectPending(endpoint:String){
+        val pending=forgetPending(endpoint)?:return
+        if(!playing && seats[pending.seat]?.connected==false)seats[pending.seat]=null
+        if(endpoint.startsWith("relay:"))sendBytes(endpoint,Wire.bye()) else disconnectEndpoint(endpoint)
+    }
+    fun submitPin(pin:String){
+        if(state.value !is LobbyState.PinRequired || !LobbyAccess.validPin(pin))return
+        enteredPin=pin
+        hostEndpoint?.let{stateFlow.value=LobbyState.Connecting(hostName);sendBytes(it,LobbyAccess.proof(pin))}
+    }
+    private fun announceGuest(endpoint:String){
+        sendBytes(endpoint,if(LobbyAccess.validPin(enteredPin))LobbyAccess.proof(enteredPin) else Wire.lobbySync())
+    }
     private var playing = false
     private var reconnecting = false
     private var resumed = false
@@ -175,7 +222,7 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
             localPlayers.met(localPlayers.key(seatIds[i],encounter,i),seatNames[i])
     }
     fun shareRoom() {
-        val text=hostInvitation(state.value,playing,transportName())?:return
+        val text=hostInvitation(state.value,playing,transportName(),roomName)?:return
         val share=android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT,text)
         activity.startActivity(android.content.Intent.createChooser(share,"Share room code"))
     }
@@ -219,11 +266,12 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
     }
     private fun disconnectEndpoint(to:String){if(!to.startsWith("relay:"))nearby.disconnectFromEndpoint(to)}
     fun hostOnline(address:String,allowHttp:Boolean=false,certificatePin:String="",saved:Checkpoint?=null){openRelay(address,true,"",allowHttp,certificatePin,saved)}
-    fun joinOnline(address:String,room:String,allowHttp:Boolean=false,certificatePin:String=""){openRelay(address,false,room,allowHttp,certificatePin)}
-    private fun openRelay(address:String,asHost:Boolean,room:String,allowHttp:Boolean,certificatePin:String,saved:Checkpoint?=null){
+    fun joinOnline(address:String,room:String,allowHttp:Boolean=false,certificatePin:String="",pin:String=""){openRelay(address,false,room,allowHttp,certificatePin,guestPin=pin)}
+    private fun openRelay(address:String,asHost:Boolean,room:String,allowHttp:Boolean,certificatePin:String,saved:Checkpoint?=null,guestPin:String=""){
         if(!Readiness.internet(activity).canAttempt){stateFlow.value=LobbyState.Ended(Readiness.internet(activity).detail,"No network");return}
         if(RelayTransport.endpoint(address,allowHttp)==null){stateFlow.value=LobbyState.Ended("Enter https://hostname/tessel or tls://hostname:8765. HTTP requires debug opt-in.","Invalid server address");return}
-        reset();onlineSelected=true;hosting=asHost;resuming=if(asHost)saved else null
+        reset();enteredPin=guestPin;accessPin=if(asHost && createPrivate)LobbyAccess.newPin() else "";onlineSelected=true;hosting=asHost;resuming=if(asHost)saved else null
+        directory=if(asHost && address.startsWith("https://"))RoomDirectory(address,certificatePin) else null
         if(asHost && saved!=null) readyLobby.chooseDifficulty(saved.difficulty)
         if(asHost)readyLobby.set(0,readyLobby.revision,LobbyChoice(game.preferredCharacter,game.legacyOfferMask(),false,game.preferredLook,game.researchMask(),game.expansionProfile()))
         stateFlow.value=LobbyState.Connecting("Ubuntu server")
@@ -235,8 +283,16 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
     }
     private fun relayEvent(event:RelayEvent){
         when(event){
-            is RelayEvent.Created->{code=event.code;publishHosting()}
-            is RelayEvent.Joined->{code=event.code;hostName=event.host;hostEndpoint=endpoint(0);stateFlow.value=LobbyState.Joined(hostName,code,listOf(hostName,myName));sendBytes(endpoint(0),Wire.lobbySync())}
+            is RelayEvent.Created->{
+                code=event.code;publishHosting()
+                val roomDirectory=directory ?: return
+                listing.start(roomDirectory,lobbyScope,LobbyAccess.id()){
+                    JSONObject().put("name",LobbyAccess.title(roomName,48).ifBlank{myName}).put("host",myName)
+                        .put("private",accessPin.isNotEmpty()).put("pin",accessPin).put("invite",code)
+                        .put("seats",activeLobbySeats().size).put("limit",resuming?.players?:MAX_PLAYERS)
+                }
+            }
+            is RelayEvent.Joined->{code=event.code;hostName=event.host;hostEndpoint=endpoint(0);stateFlow.value=LobbyState.Connecting(hostName);announceGuest(endpoint(0))}
             is RelayEvent.Peer->{
                 if(!hosting||playing||event.id !in 1 until MAX_PLAYERS)return
                 val saved=resuming
@@ -244,14 +300,17 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
                     else (1 until saved.players).firstOrNull{seats[it]==null&&event.installId!=0L&&saved.ids[it]==event.installId}
                         ?:(1 until saved.players).firstOrNull{seats[it]==null&&!comingBack(saved,it)}
                 if(seat==null){sendBytes(endpoint(event.id),Wire.bye());return}
-                seats[seat]=Seat(endpoint(event.id),event.name,event.installId);readyLobby.clear(seat);membershipChanged()
+                val endpoint=endpoint(event.id)
+                val player=Seat(endpoint,event.name,event.installId).apply{connected=false}
+                seats[seat]=player
+                beginAdmission(endpoint,seat){player.connected=true;readyLobby.clear(seat);membershipChanged()}
             }
             is RelayEvent.Data->{
                 val from=endpoint(event.id)
-                if((hosting&&seatOf(from)>0)||(!hosting&&event.id==0))receiveBytes(from,event.bytes)
+                if((hosting&&(from in admissions || seatOf(from)>0))||(!hosting&&event.id==0))receiveBytes(from,event.bytes)
             }
             is RelayEvent.Gone->{
-                val seat=seatOf(endpoint(event.id));if(seat>0){seats[seat]=null;readyLobby.clear(seat);membershipChanged()}
+                val seat=forgetPending(endpoint(event.id))?.seat ?: seatOf(endpoint(event.id));if(seat>0){seats[seat]=null;readyLobby.clear(seat);membershipChanged()}
             }
             is RelayEvent.Error->end(event.message,"Server connection ended")
             RelayEvent.Locked->{relayLocked=true;val start=pendingStart;pendingStart=null;if(start!=null&&readyLobby.allReady(activeLobbySeats()))start() else end("Room membership or readiness changed. Create a new room and ready everyone again.","Room changed")}
@@ -300,6 +359,7 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
         game.onSaved = { cp -> main.post { savedForLater(cp.nextStage) } }
         TapInbox.name = myName
         activity.lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onDestroy(owner: LifecycleOwner){listing.stop();lobbyScope.cancel()}
             override fun onResume(owner: LifecycleOwner) {
                 resumed = true
                 updateTap()
@@ -360,7 +420,8 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
         if (saved != null) readyLobby.chooseDifficulty(saved.difficulty)
         hosting = true
         readyLobby.set(0, readyLobby.revision, LobbyChoice(game.preferredCharacter, game.legacyOfferMask(), false, game.preferredLook,game.researchMask(),game.expansionProfile()))
-        code = newCode()
+        accessPin=if(createPrivate)LobbyAccess.newPin() else ""
+        code = if(accessPin.isEmpty())newCode() else LobbyAccess.id().take(12)
         publishHosting()
         advertise()
         updateTap()
@@ -380,7 +441,9 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
         discover()
     }
 
-    fun connect(target: FoundGame) {
+    fun connect(target: FoundGame,pin:String="") {
+        enteredPin=pin
+        expectedEndpoint=target.endpointId
         code = target.code
         hostName = target.name
         wantCode = null
@@ -436,7 +499,7 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
     }
 
     fun start() {
-        if (!hosting || playing || !readyLobby.allReady(activeLobbySeats()) || arriving.isNotEmpty()) return
+        if (!hosting || playing || !readyLobby.allReady(activeLobbySeats()) || arriving.isNotEmpty() || admissions.isNotEmpty()) return
         if(isRelay&&!relayLocked){
             if(pendingStart==null){pendingStart={start()};if(relay?.lock()!=true){pendingStart=null;end("Unable to lock server room.")}}
             return
@@ -458,6 +521,7 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
         val players = taken.size + 1
         stopLooking()
         playing = true
+        listing.stop()
         updateTap()
         val names = listOf(myName) + taken.map { it.name }
         seatNames = Array(MAX_PLAYERS) { names.getOrElse(it) { "" } }
@@ -480,6 +544,7 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
         }
         stopLooking()
         playing = true
+        listing.stop()
         resuming = null
         updateTap()
         val names = List(cp.players) { k -> if (k == 0) myName else seats[k]?.takeIf { seated[k] }?.name ?: cp.names[k] }
@@ -537,6 +602,9 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
     }
 
     private fun reset() {
+        listing.stop();directory=null;accessPin="";enteredPin="";expectedEndpoint=null;lastRoster=emptyList()
+        for((endpoint,pending) in admissions){main.removeCallbacks(pending.timeout);disconnectEndpoint(endpoint)}
+        admissions.clear()
         relay?.close();relay=null;relayLocked=false;pendingStart=null
         closePipes()
         resuming = null
@@ -576,7 +644,7 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
         if(isRelay||!localBluetooth||!localWifi)return
         val options = AdvertisingOptions.Builder().setStrategy(STRATEGY).build()
         advertisingRequested = true
-        nearby.startAdvertising("$myName|$code", SERVICE_ID, lifecycle, options)
+        nearby.startAdvertising(LobbyAccess.advertisement(myName,roomName,code,accessPin.isNotEmpty()), SERVICE_ID, lifecycle, options)
             .addOnFailureListener { e ->
                 if (statusOf(e) == ConnectionsStatusCodes.STATUS_ALREADY_ADVERTISING) return@addOnFailureListener
                 if (!playing) publishHosting(problem = describe(e))
@@ -604,7 +672,7 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
                 filled = (1 until cp.players).map { k -> seats[k]?.connected == true },
             )
         }
-        stateFlow.value = LobbyState.Hosting(code, names, problem, tapped, resume, readyLobby.status(activeLobbySeats(), 0))
+        stateFlow.value = LobbyState.Hosting(code, names, problem, tapped, resume, readyLobby.status(activeLobbySeats(), 0),accessPin)
     }
 
     /** [names] by player number, host first; by default everyone in the lobby. */
@@ -620,13 +688,12 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
 
     private val discovery = object : EndpointDiscoveryCallback() {
         override fun onEndpointFound(endpointId: String, info: DiscoveredEndpointInfo) {
-            val name = info.endpointName.substringBefore('|')
-            val theirCode = info.endpointName.substringAfter('|', "")
+            val game=LobbyAccess.found(endpointId,info.endpointName) ?: return
+            val theirCode=game.code
             if (reconnecting) {
-                if (theirCode == code) nearby.requestConnection("$myName|back|$mySeat", endpointId, lifecycle)
+                if (theirCode == code){expectedEndpoint=endpointId;nearby.requestConnection("$myName|back|$mySeat", endpointId, lifecycle)}
                 return
             }
-            val game = FoundGame(endpointId, name, theirCode)
             found[endpointId] = game
             if (wantCode != null && theirCode == wantCode) {
                 connect(game)
@@ -649,8 +716,8 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
     private val lifecycle = object : ConnectionLifecycleCallback() {
         override fun onConnectionInitiated(endpointId: String, info: ConnectionInfo) {
             if (!hosting) {
-                // A joining phone only ever accepts the host it asked for.
-                nearby.acceptConnection(endpointId, payloads)
+                // Only the selected host may receive the private-room proof.
+                if(endpointId==expectedEndpoint)nearby.acceptConnection(endpointId, payloads) else nearby.rejectConnection(endpointId)
                 return
             }
             val parts = info.endpointName.split('|')
@@ -661,7 +728,7 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
             val seat = if (parts.getOrNull(1) == "back") {
                 // A phone that dropped out mid-game, coming back to its own seat.
                 val s = parts.getOrNull(2)?.toIntOrNull() ?: -1
-                if (playing && s in waiting.keys) s else -1
+                if (playing && s in waiting.keys && s !in arriving.values && admissions.values.none{it.seat==s}) s else -1
             } else if (playing) {
                 -1
             } else if (saved != null) {
@@ -691,23 +758,25 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
                     return
                 }
                 s.endpoint = endpointId
-                s.connected = true
-                s.inFlight = 0L
-                updateTap()
-                if (playing) {
-                    waiting.remove(seat)?.let { main.removeCallbacks(it) }
-                    game.linkRestored(seat)
-                    s.tries = 0
-                    offerDirect(seat)
-                    if (waiting.isEmpty()) {
-                        stopLooking()
-                        stateFlow.value = LobbyState.Playing(host = true)
+                beginAdmission(endpointId,seat){
+                    s.connected = true
+                    s.inFlight = 0L
+                    updateTap()
+                    if (playing) {
+                        waiting.remove(seat)?.let { main.removeCallbacks(it) }
+                        game.linkRestored(seat)
+                        s.tries = 0
+                        offerDirect(seat)
+                        if (waiting.isEmpty()) {
+                            stopLooking()
+                            stateFlow.value = LobbyState.Playing(host = true)
+                        } else {
+                            publishWaiting()
+                        }
                     } else {
-                        publishWaiting()
+                        readyLobby.clear(seat)
+                        membershipChanged()
                     }
-                } else {
-                    readyLobby.clear(seat)
-                    membershipChanged()
                 }
                 return
             }
@@ -717,23 +786,26 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
                 stateFlow.value = LobbyState.Searching(found.values.toList(), "That did not connect. Try again.")
                 return
             }
+            if(endpointId!=expectedEndpoint){disconnectEndpoint(endpointId);return}
             hostEndpoint = endpointId
             hostInFlight = 0L
             stopLooking()
             updateTap()
             if (reconnecting) {
+                if(enteredPin.isNotEmpty())announceGuest(endpointId)
                 reconnecting = false
                 main.removeCallbacks(hostGone)
                 game.linkRestored(0)
                 stateFlow.value = LobbyState.Playing(host = false)
             } else {
-                stateFlow.value = LobbyState.Joined(hostName, code, listOf(hostName, myName))
-                nearby.sendPayload(endpointId, Payload.fromBytes(Wire.lobbySync()))
+                stateFlow.value = LobbyState.Connecting(hostName)
+                announceGuest(endpointId)
             }
         }
 
         override fun onDisconnected(endpointId: String) {
             if (hosting) {
+                forgetPending(endpointId)?.let{if(!playing)seats[it.seat]=null;return}
                 val seat = seatOf(endpointId)
                 if (seat < 0) return
                 val s = seats[seat] ?: return
@@ -798,6 +870,26 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
     }
 
     private fun receiveBytes(endpointId:String,bytes:ByteArray){
+        if(hosting){
+            val pending=admissions[endpointId]
+            if(pending!=null){
+                if(Wire.typeOf(bytes)!=Wire.LOBBY_SYNC)return
+                val pin=LobbyAccess.readProof(bytes)
+                if(pin!=null && pin==accessPin){
+                    forgetPending(endpointId);pending.accept()
+                }else if(pin!=null && ++pending.tries>=5)rejectPending(endpointId)
+                else sendBytes(endpointId,LobbyAccess.challenge(pin!=null))
+                return
+            }
+            if(seats.getOrNull(seatOf(endpointId))?.connected!=true)return
+            // A challenge and the guest's first proof can cross on either transport.
+            if(LobbyAccess.readProof(bytes)!=null)return
+        }else if(endpointId==hostEndpoint && LobbyAccess.isChallenge(bytes)){
+            val wrong=bytes.last().toInt()!=0
+            if(!wrong && LobbyAccess.validPin(enteredPin))announceGuest(endpointId)
+            else if(!playing)stateFlow.value=LobbyState.PinRequired(hostName,wrong)
+            return
+        }
             when (Wire.typeOf(bytes)) {
                 Wire.LOBBY_SYNC -> {
                     if (!hosting || playing || seats.getOrNull(seatOf(endpointId))?.connected != true) return
@@ -826,6 +918,8 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
                     }
                     val now = stateFlow.value
                     if (now is LobbyState.Joined) stateFlow.value = now.copy(readiness = status)
+                    else if(now is LobbyState.Connecting || now is LobbyState.PinRequired)
+                        stateFlow.value=LobbyState.Joined(hostName,code,lastRoster.ifEmpty{listOf(hostName,myName)},status,privateRoom=enteredPin.isNotEmpty())
                 }
                 Wire.ROSTER -> {
                     if (hosting || endpointId != hostEndpoint) return

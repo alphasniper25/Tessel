@@ -5,9 +5,15 @@ import android.net.Uri
 import android.provider.Settings as AndroidSettings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import dev.david.tessel.platform.net.PublicRooms
-import androidx.compose.runtime.rememberUpdatedState
-import org.json.JSONObject
+import dev.david.tessel.platform.net.RoomBrowser
+import dev.david.tessel.platform.net.RoomDirectory
+import dev.david.tessel.platform.net.ListedRoom
+import dev.david.tessel.platform.net.DirectoryFailure
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.text.input.KeyboardType
+import kotlinx.coroutines.launch
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -99,14 +105,14 @@ import kotlinx.coroutines.delay
 
 /** Combined P01/P02: the same connection hub for local and TLS relay sessions. */
 @Composable
-fun LobbyScreen(lobby:CoopLobby,state:LobbyState,saved:Checkpoint?,settings:Settings,onBack:()->Unit,
-    onChange:((Settings)->Settings)->Unit={},serverProbe:((Boolean,String)->Unit)->Unit={result->RelayTransport.probe(DefaultRelay.URL,false,DefaultRelay.PIN,result)}){
+internal fun LobbyScreen(lobby:CoopLobby,state:LobbyState,saved:Checkpoint?,settings:Settings,onBack:()->Unit,
+    onChange:((Settings)->Settings)->Unit={},directory:RoomBrowser=remember{RoomDirectory()},serverProbe:((Boolean,String)->Unit)->Unit={result->RelayTransport.probe(DefaultRelay.URL,false,DefaultRelay.PIN,result)}){
     AdaptiveMenu{
-        UnifiedMultiplayerHub(lobby,state,saved,settings,onBack,onChange,serverProbe)
+        UnifiedMultiplayerHub(lobby,state,saved,settings,onBack,onChange,directory,serverProbe)
     }
 }
 @Composable
-private fun UnifiedMultiplayerHub(lobby:CoopLobby,state:LobbyState,saved:Checkpoint?,settings:Settings,onBack:()->Unit,onChange:((Settings)->Settings)->Unit,serverProbe:((Boolean,String)->Unit)->Unit){
+private fun UnifiedMultiplayerHub(lobby:CoopLobby,state:LobbyState,saved:Checkpoint?,settings:Settings,onBack:()->Unit,onChange:((Settings)->Settings)->Unit,directory:RoomBrowser,serverProbe:((Boolean,String)->Unit)->Unit){
     val c=Theme.colors;val context=LocalContext.current
     var online by rememberSaveable{mutableStateOf(lobby.isRelay||state is LobbyState.Idle)}
     var library by rememberSaveable{mutableStateOf(false)}
@@ -121,51 +127,73 @@ private fun UnifiedMultiplayerHub(lobby:CoopLobby,state:LobbyState,saved:Checkpo
     var network by remember{mutableStateOf(Readiness.internet(context))}
     val services=remember{Readiness.playServices(context)}
     var room by rememberSaveable{mutableStateOf("")}
-    var publicMode by rememberSaveable{mutableStateOf(false)}
-    var publish by rememberSaveable{mutableStateOf(false)}
-    val directoryPrefs=remember{context.getSharedPreferences("room-directory",0)}
-    var origin by rememberSaveable{mutableStateOf(directoryPrefs.getString("origin",PublicRooms.defaultOrigin).orEmpty())}
-    var editOrigin by rememberSaveable{mutableStateOf(false)}
-    var available by remember{mutableStateOf(false)}
-    var directoryStatus by remember{mutableStateOf("")}
-    var publicRooms by remember{mutableStateOf(emptyList<Pair<String,Int>>())}
-    var submitted by remember{mutableStateOf(false)}
-    fun join(code:String){
+    var privateRoom by rememberSaveable { mutableStateOf(lobby.createPrivate) }
+    var query by rememberSaveable(online) { mutableStateOf("") }
+    var name by remember(lobby.roomName) { mutableStateOf(lobby.roomName) }
+    var onlineRooms by remember { mutableStateOf(emptyList<ListedRoom>()) }
+    var remote by remember(online) { mutableStateOf<ListedRoom?>(null) }
+    var local by remember(online) { mutableStateOf<FoundGame?>(null) }
+    var issue by remember(online) { mutableStateOf("") }
+    var browsingStatus by remember { mutableStateOf("Looking for rooms…") }
+    var refresh by remember { mutableIntStateOf(0) }
+    var submitted by remember { mutableStateOf(false) }
+    var pending by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    val scope = rememberCoroutineScope()
+    val listed by lobby.roomListed.collectAsState()
+    val browsing = state is LobbyState.Idle || state is LobbyState.Searching
+    fun join(code:String, secret:String=""){
         if(submitted || code.length!=6 || !network.canAttempt)return
-        submitted=true;keyboard?.hide();focusManager.clearFocus();lobby.joinOnline(address,code,false,pin)
+        submitted=true
+        keyboard?.hide()
+        focusManager.clearFocus()
+        lobby.joinOnline(address,code,false,pin,secret)
     }
-    LaunchedEffect(state){if(state !is LobbyState.Connecting && state !is LobbyState.Joined)submitted=false}
-    val hosting=state as? LobbyState.Hosting
-    val hostedCode=hosting?.code.orEmpty()
-    val seats=rememberUpdatedState(1+(hosting?.players?.size ?: 0))
-    LaunchedEffect(online,publicMode,origin,hosting!=null){
-        available=false;publicRooms=emptyList()
-        if(!online || !publicMode || hosting!=null)return@LaunchedEffect
-        if(!PublicRooms.valid(origin)){directoryStatus="Add an HTTPS directory to browse public games";return@LaunchedEffect}
-        while(true){
+    fun enter(entry:ListedRoom, secret:String){
+        if(pending?.isActive==true)return
+        issue=""
+        pending=scope.launch {
             try {
-                val list=PublicRooms.request(origin,"rooms").getJSONArray("rooms")
-                publicRooms=List(list.length()){i->list.getJSONObject(i).let{it.getString("code") to it.getInt("seats")}}
-                available=true;directoryStatus=if(publicRooms.isEmpty())"No open public games" else "Open public games"
-            }catch(e:java.io.IOException){available=false;publicRooms=emptyList();directoryStatus="Directory unavailable"}
-             catch(e:IllegalStateException){available=false;publicRooms=emptyList();directoryStatus="Directory unavailable"}
-             catch(e:org.json.JSONException){available=false;publicRooms=emptyList();directoryStatus="Invalid directory response"}
-            delay(10_000)
+                val invite=directory.enter(entry.id,secret)
+                remote=null
+                join(invite,secret)
+            } catch(e:DirectoryFailure){
+                issue=when(e.status){
+                    403 -> "Incorrect code. Try again."
+                    429 -> "Too many attempts. Try again in a minute."
+                    404 -> "That room has closed or filled up."
+                    else -> "Could not join. Try again."
+                }
+                if(e.status==404){remote=null;refresh++}
+            } catch(e:java.io.IOException){issue="Directory unavailable. Try again or use a direct invite."}
+              catch(e:org.json.JSONException){issue="Could not read the room invitation."}
         }
     }
-    var listed by remember{mutableStateOf(false)}
-    LaunchedEffect(online,publish,hostedCode,origin){
-        listed=false
-        if(!online || !publish || hostedCode.isEmpty() || !PublicRooms.valid(origin))return@LaunchedEffect
-        val body=JSONObject().put("code",hostedCode).put("lease",java.util.UUID.randomUUID().toString().replace("-",""))
-        try{
-            while(true){
-                body.put("seats",seats.value.coerceIn(1,8))
-                listed=runCatching{PublicRooms.request(origin,"publish",body)}.isSuccess
-                delay(15_000)
+    LaunchedEffect(state){if(state !is LobbyState.Connecting && state !is LobbyState.Joined)submitted=false}
+    LaunchedEffect(online,browsing,network.canAttempt,refresh){
+        if(!online || !browsing || !network.canAttempt){onlineRooms=emptyList();return@LaunchedEffect}
+        while(true){
+            try{
+                onlineRooms=directory.browse()
+                browsingStatus="No open rooms"
+            }catch(e:java.io.IOException){onlineRooms=emptyList();browsingStatus="Directory unavailable · direct invites still work"}
+             catch(e:org.json.JSONException){onlineRooms=emptyList();browsingStatus="Could not read the room list"}
+            delay(8_000)
+        }
+    }
+    LaunchedEffect(online,library,browsing){if(!browsing || library){pending?.cancel();remote=null;local=null}}
+    val challenge=state as? LobbyState.PinRequired
+    if(challenge!=null || remote!=null || local!=null){
+        val title=remote?.name ?: local?.title ?: challenge?.host.orEmpty()
+        PinEntry(title,if(challenge?.wrong==true)"Incorrect code. Try again." else issue,{
+            pending?.cancel()
+            if(challenge!=null)lobby.dismiss()
+            remote=null;local=null;issue=""
+        }){digits->
+            when{
+                challenge!=null -> lobby.submitPin(digits)
+                remote!=null -> enter(remote!!,digits)
+                local!=null -> {val game=local!!;local=null;lobby.connect(game,digits)}
             }
-        }finally{
-            kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable){runCatching{PublicRooms.request(origin,"withdraw",body)}}
         }
     }
     var probe by remember{mutableStateOf("Checking server…")}
@@ -186,7 +214,7 @@ private fun UnifiedMultiplayerHub(lobby:CoopLobby,state:LobbyState,saved:Checkpo
         runCatching{context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))}
     }
     val localReady=services&&missing.isEmpty()&&bluetooth&&wifi&&location&&settings.nearbyBluetooth&&settings.nearbyWifi
-    val inPrep=state is LobbyState.Hosting||state is LobbyState.Joined||state is LobbyState.Connecting||state is LobbyState.Ended||state is LobbyState.Reconnecting
+    val inPrep=state is LobbyState.Hosting||state is LobbyState.Joined||state is LobbyState.Connecting||state is LobbyState.Ended||state is LobbyState.Reconnecting||state is LobbyState.PinRequired
     LaunchedEffect(online,network,inPrep){
         if(!online||inPrep){checking=false;return@LaunchedEffect}
         if(!network.canAttempt){verified=false;checking=false;probe=network.detail;return@LaunchedEffect}
@@ -199,12 +227,12 @@ private fun UnifiedMultiplayerHub(lobby:CoopLobby,state:LobbyState,saved:Checkpo
             delay(if(verified)30_000L else 6_000L)
         }
     }
-    LaunchedEffect(online,localReady){
+    LaunchedEffect(online,localReady,state is LobbyState.Idle){
         if(!online && localReady && state is LobbyState.Idle)lobby.join()
     }
     if(library){
         CrewLibrary(lobby.save,lobby.localPlayers,lobby.roomName,{lobby.roomName=it},online,if(online)network.canAttempt else localReady,
-            { cp-> library=false; if(online){publish=false;lobby.hostOnline(address,false,pin,cp)} else lobby.host(cp) },{library=false},shareRoom=if(state is LobbyState.Hosting&&state.code.isNotBlank())lobby::shareRoom else null)
+            { cp-> library=false;lobby.createPrivate=privateRoom; if(online){lobby.hostOnline(address,false,pin,cp)} else lobby.host(cp) },{library=false},shareRoom=if(state is LobbyState.Hosting&&state.code.isNotBlank())lobby::shareRoom else null)
         return
     }
     if(state is LobbyState.Searching&&state.invite!=null&&localReady)LaunchedEffect(state.invite){lobby.ensureLooking()}
@@ -218,7 +246,7 @@ private fun UnifiedMultiplayerHub(lobby:CoopLobby,state:LobbyState,saved:Checkpo
             FitText(if(online)"ONLINE / TLS" else "LOCAL MULTIPLAYER",12f,if(online)c.ink2 else c.accent,Modifier.widthIn(max=140.dp),true)
         }
         if(inPrep){
-            if(state is LobbyState.Hosting && publish)FitText(if(listed)"Public listing active" else "Public listing pending · friends can use the code",12f,c.ink2,Modifier.fillMaxWidth())
+            if(online && state is LobbyState.Hosting)FitText(if(listed)"Room listed in search" else "Waiting for directory · direct invites work",12f,c.ink2,Modifier.fillMaxWidth())
             if(state is LobbyState.Hosting || state is LobbyState.Joined) RoomPreparation(lobby,state)
             else Column(Modifier.weight(1f).fillMaxWidth().depotPanel().padding(8.dp)){
                 Stage(lobby,state,saved,settings)
@@ -226,48 +254,22 @@ private fun UnifiedMultiplayerHub(lobby:CoopLobby,state:LobbyState,saved:Checkpo
             return@Column
         }
         Row(Modifier.fillMaxWidth().height(54.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-            HubMode("01 / LOCAL","Play nearby",DepotGlyph.TANK,!online,{if(online){lobby.dismiss();online=false}},Modifier.weight(1f).fillMaxHeight())
-            HubMode("02 / ONLINE","Server play",DepotGlyph.SERVER,online,{if(!online){lobby.dismiss();online=true}},Modifier.weight(1f).fillMaxHeight())
+            HubMode("01 / LOCAL","Play nearby",DepotGlyph.TANK,!online,{if(online){pending?.cancel();lobby.dismiss();online=false}},Modifier.weight(1f).fillMaxHeight())
+            HubMode("02 / ONLINE","Server play",DepotGlyph.SERVER,online,{if(!online){pending?.cancel();lobby.dismiss();online=true}},Modifier.weight(1f).fillMaxHeight())
             Column(Modifier.weight(1f).fillMaxHeight().depotPanel().padding(6.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
                 FitText("CONNECTION STATUS",10f,c.accent,Modifier.fillMaxWidth(),true)
                 FitText(if(online)if(!network.canAttempt)network.detail else if(checking&&!verified)"Connecting…" else probe else "Bluetooth · "+if(bluetooth&&settings.nearbyBluetooth)"On" else "Off",13f,if(online&&verified||!online&&bluetooth&&settings.nearbyBluetooth)c.accent else c.ink2,Modifier.weight(1f).fillMaxWidth(),true,maxLines=2)
                 FitText(if(online)network.detail else "Wi-Fi · "+if(wifi&&settings.nearbyWifi)"On" else "Off",12f,c.ink2,Modifier.weight(1f).fillMaxWidth(),maxLines=2)
             }
         }
-        Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-            if(!online){
-                Column(Modifier.weight(.35f).fillMaxHeight().depotPanel().padding(6.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
-                    FitText("CONNECTION SETTINGS",12f,c.accent,Modifier.fillMaxWidth(),true)
-                    HubToggle("Bluetooth","Nearby radio",settings.nearbyBluetooth,{v->onChange{it.copy(nearbyBluetooth=v)}},Modifier.weight(1f).fillMaxWidth())
-                    HubToggle("Wi-Fi / LAN","Nearby & direct link",settings.nearbyWifi,{v->onChange{it.copy(nearbyWifi=v)}},Modifier.weight(1f).fillMaxWidth())
-                    HubToggle("NFC pairing","Automatic quick tap",settings.nfcPairing,{v->onChange{it.copy(nfcPairing=v)}},Modifier.weight(1f).fillMaxWidth())
+        var showRadios by remember { mutableStateOf(false) }
+        if(!online && showRadios)Dialog(onDismissRequest={showRadios=false}){
+            Column(Modifier.widthIn(max=390.dp).depotPanel().padding(10.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                    HubToggle("Bluetooth","Nearby radio",settings.nearbyBluetooth,{v->onChange{it.copy(nearbyBluetooth=v)}},Modifier.height(42.dp).fillMaxWidth())
+                    HubToggle("Wi-Fi / LAN","Nearby & direct link",settings.nearbyWifi,{v->onChange{it.copy(nearbyWifi=v)}},Modifier.height(42.dp).fillMaxWidth())
+                    HubToggle("NFC pairing","Automatic quick tap",settings.nfcPairing,{v->onChange{it.copy(nfcPairing=v)}},Modifier.height(42.dp).fillMaxWidth())
                     DepotAction(if(missing.isNotEmpty())"Allow nearby access" else if(!bluetooth)"Bluetooth settings" else if(!wifi)"Wi-Fi settings" else if(!location)"Location settings" else "Manage permissions",
                         {when{missing.isNotEmpty()->ask.launch(Readiness.permissions());!bluetooth->open(AndroidSettings.ACTION_BLUETOOTH_SETTINGS);!wifi->open(AndroidSettings.ACTION_WIFI_SETTINGS);!location->open(AndroidSettings.ACTION_LOCATION_SOURCE_SETTINGS);else->open(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS)}},Modifier.fillMaxWidth().height(35.dp))
-                    FitText("Nearby needs both radios. Toggles control app access; system radios are managed in Android.",10f,c.ink2,Modifier.fillMaxWidth(),maxLines=3)
-                }
-                Column(Modifier.weight(.65f).fillMaxHeight().depotPanel().padding(6.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
-                    Row(Modifier.fillMaxWidth().height(32.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
-                        FitText("Nearby rooms",19f,c.ink,Modifier.weight(1f),true)
-                        DepotAction("Refresh",{lobby.join()},Modifier.width(86.dp).fillMaxHeight(),enabled=localReady)
-                    }
-                    val searching=state as? LobbyState.Searching
-                    var selected by rememberSaveable{mutableStateOf("")}
-                    val games=searching?.games.orEmpty()
-                    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(4.dp)){
-                        if(games.isEmpty())FitText(when{
-                            !services->"Google Play services unavailable for nearby discovery."
-                            !settings.nearbyBluetooth||!settings.nearbyWifi->"Enable both Bluetooth and Wi-Fi in the connection settings. Local play does not require internet."
-                            missing.isNotEmpty()->"Nearby access is missing. Tap Allow nearby access. If denied permanently, allow it in Android app settings."
-                            !bluetooth->"Turn on Bluetooth in Android settings."
-                            !wifi->"Turn on Wi-Fi in Android settings. A connected router is not required."
-                            !location->"Enable Location for nearby discovery on this Android version."
-                            searching?.problem!=null->searching.problem
-                            searching!=null->if(searching.invite!=null)"Joining ${searching.invite}…" else "Scanning for nearby hosts…"
-                            else->"Tap Refresh to find a friend's room."
-                        },14f,c.ink2,Modifier.fillMaxWidth(),maxLines=3)
-                        games.forEach{g->DepotNav(g.name+" · "+g.code,DepotGlyph.TANK,{selected=g.endpointId},Modifier.fillMaxWidth().height(42.dp),selected==g.endpointId)}
-                        if(saved!=null&&searching==null)DepotAction("Continue saved co-op",{lobby.host(saved)},Modifier.fillMaxWidth().height(38.dp),enabled=localReady)
-                    }
                     Row(Modifier.fillMaxWidth().height(55.dp).depotPanel(c.raised).padding(5.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
                         Glyph(DepotGlyph.NFC,c.accent,Modifier.size(30.dp))
                         Column(Modifier.weight(1f)){
@@ -276,47 +278,67 @@ private fun UnifiedMultiplayerHub(lobby:CoopLobby,state:LobbyState,saved:Checkpo
                         }
                         if(settings.nfcPairing&&nfc==NfcState.OFF)DepotAction("Enable",{open(AndroidSettings.ACTION_NFC_SETTINGS)},Modifier.width(74.dp).height(36.dp))
                     }
-                    Row(Modifier.fillMaxWidth().height(42.dp),horizontalArrangement=Arrangement.spacedBy(5.dp)){
-                        DepotAction("HOST LOCAL ROOM",{lobby.host()},Modifier.weight(1f).fillMaxHeight(),enabled=localReady,primary=true)
-                        DepotAction("JOIN SELECTED",{games.firstOrNull{it.endpointId==selected}?.let(lobby::connect)},Modifier.weight(1f).fillMaxHeight(),enabled=localReady&&games.any{it.endpointId==selected})
+                DepotAction("Done",{showRadios=false},Modifier.fillMaxWidth().height(38.dp))
+            }
+        }
+        Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+            Column(Modifier.weight(.38f).fillMaxHeight().depotPanel().padding(6.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                CrewField("Room name",name){name=it.take(32);lobby.roomName=name}
+                Segmented(listOf("Public","Private"),if(privateRoom)1 else 0,{privateRoom=it==1;lobby.createPrivate=privateRoom})
+                DepotAction(if(online)"CREATE ROOM" else "HOST LOCAL ROOM",{
+                    lobby.createPrivate=privateRoom
+                    if(online)lobby.hostOnline(address,false,pin) else lobby.host()
+                },Modifier.fillMaxWidth().height(38.dp),enabled=if(online)network.canAttempt else localReady,primary=true)
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(3.dp)){
+                    if(!online)SmallButton("Connection settings",{showRadios=true})
+                    if(online && !network.canAttempt)SmallButton("Network settings",{open(AndroidSettings.ACTION_WIRELESS_SETTINGS)})
+                    if(saved!=null)SmallButton("Continue saved co-op",{
+                        lobby.createPrivate=privateRoom
+                        if(online)lobby.hostOnline(address,false,pin,saved) else lobby.host(saved)
+                    })
+                }
+            }
+            Column(Modifier.weight(.62f).fillMaxHeight().depotPanel().padding(6.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                    Box(Modifier.weight(1f).testTag("lobby-search")){CrewField("Search lobbies",query){query=it}}
+                    SmallButton("Refresh",{if(online)refresh++ else if(localReady)lobby.join()})
+                }
+                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(3.dp)){
+                    if(issue.isNotBlank() && remote==null)FitText(issue,13f,c.danger,Modifier.fillMaxWidth(),maxLines=2)
+                    if(online){
+                        val rows=onlineRooms.filter{it.matches(query)}
+                        if(rows.isEmpty())FitText(if(!network.canAttempt)network.detail else if(onlineRooms.isEmpty())browsingStatus else "No matching rooms",14f,c.ink2,Modifier.fillMaxWidth(),maxLines=2)
+                        rows.forEach{item->
+                            SmallButton("${item.name} · ${item.host} · ${item.seats}/${item.limit} · "+if(item.privateRoom)"Private · Enter code" else "Public · Join",{
+                                issue=""
+                                if(item.privateRoom)remote=item else enter(item,"")
+                            },Modifier.fillMaxWidth())
+                        }
+                    }else{
+                        val searching=state as? LobbyState.Searching
+                        val games=searching?.games.orEmpty()
+                        val matches=games.filter{it.title.contains(query.trim(),true)||it.name.contains(query.trim(),true)}
+                        if(matches.isEmpty())FitText(when{
+                            !services->"Google Play services unavailable"
+                            !localReady->"Open connection settings to enable nearby access."
+                            searching?.problem!=null->searching.problem
+                            games.isNotEmpty()->"No matching rooms"
+                            else->"Scanning for nearby rooms…"
+                        },14f,c.ink2,Modifier.fillMaxWidth(),maxLines=2)
+                        matches.forEach{g->SmallButton("${g.title} · ${g.name} · "+if(g.privateRoom)"Private · Enter code" else "Public · Join",{
+                            issue=""
+                            if(g.privateRoom)local=g else lobby.connect(g)
+                        },Modifier.fillMaxWidth())}
                     }
                 }
-            }else{
-                Column(Modifier.weight(.35f).fillMaxHeight().depotPanel().padding(7.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
-                    FitText("SAVED GAMES",13f,c.accent,Modifier.fillMaxWidth(),true)
-                    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(6.dp)){
-                        if(saved==null){
-                            Box(Modifier.fillMaxWidth().height(64.dp),contentAlignment=Alignment.Center){Glyph(DepotGlyph.TANK,c.ink2,Modifier.size(44.dp))}
-                            FitText("No saved co-op game",17f,c.ink,Modifier.fillMaxWidth(),true)
-                            FitText("Host a match and save it from the in-game menu.",12f,c.ink2,Modifier.fillMaxWidth(),maxLines=3)
-                        }else SavedGame(saved,onContinue={publish=false;lobby.hostOnline(address,false,pin,saved)},onDiscard=lobby::discardSave,canContinue=network.canAttempt)
-                    }
-                    if(!network.canAttempt)DepotAction("Network settings",{open(AndroidSettings.ACTION_WIRELESS_SETTINGS)},Modifier.fillMaxWidth().height(34.dp))
-                }
-                Column(Modifier.weight(.65f).fillMaxHeight().depotPanel().padding(7.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
-                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
-                        SmallButton("Private",{publicMode=false;publish=false},Modifier.weight(1f),active=!publicMode)
-                        SmallButton("Public",{publicMode=true},Modifier.weight(1f),active=publicMode)
-                        DepotAction("CREATE ROOM",{publish=publicMode;lobby.hostOnline(address,false,pin)},Modifier.weight(1f).height(38.dp),enabled=network.canAttempt && (!publicMode || available),primary=true)
-                    }
-                    if(publicMode){
-                        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                            FitText(directoryStatus,13f,c.ink2,Modifier.weight(1f))
-                            SmallButton("Directory",{editOrigin=!editOrigin})
-                        }
-                        if(editOrigin)CrewField("HTTPS directory",origin){origin=it.trim();directoryPrefs.edit().putString("origin",origin).apply()}
-                        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())){
-                            publicRooms.forEach{(code,n)->SmallButton("$code · $n / 8 · Join",{join(code)},Modifier.fillMaxWidth())}
-                        }
-                    }
-                    FitText("Join with a room code",15f,c.ink,Modifier.fillMaxWidth(),true)
+                if(online){
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
                         BasicTextField(room,{v->room=v.uppercase(java.util.Locale.ROOT).filter{it in "ABCDEFGHJKMNPQRSTUVWXYZ23456789"}.take(6);if(room.length==6)join(room)},singleLine=true,
                             keyboardOptions=KeyboardOptions(capitalization=KeyboardCapitalization.Characters,autoCorrectEnabled=false,imeAction=ImeAction.Done),
                             keyboardActions=androidx.compose.foundation.text.KeyboardActions(onDone={join(room)}),
                             textStyle=Type.headline.copy(color=c.ink,fontSize=25.sp,letterSpacing=.18.em,textAlign=TextAlign.Center),cursorBrush=SolidColor(c.accent),
                             modifier=Modifier.weight(1.3f).heightIn(min=40.dp).depotPanel(c.raised).padding(horizontal=14.dp,vertical=10.dp).testTag("room-code-field"),
-                            decorationBox={inner->Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center){if(room.isEmpty())Text("6-character code",Type.footnote,c.ink3);inner()}})
+                            decorationBox={inner->Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center){if(room.isEmpty())Text("Direct invite",Type.footnote,c.ink3);inner()}})
 
                         DepotAction("JOIN ROOM",{join(room)},Modifier.weight(1f).height(38.dp),enabled=network.canAttempt&&room.length==6)
                     }
@@ -325,6 +347,31 @@ private fun UnifiedMultiplayerHub(lobby:CoopLobby,state:LobbyState,saved:Checkpo
         }
     }
 }
+@Composable
+internal fun PinEntry(title:String, message:String, cancel:()->Unit, submit:(String)->Unit){
+    val c=Theme.colors
+    var digits by remember(title){mutableStateOf("")}
+    var sent by remember(title){mutableStateOf(false)}
+    // Keep retries available even when two successive failures have the same message.
+    fun done(){if(!sent && digits.length==6){sent=true;val code=digits;digits="";submit(code)}}
+    Dialog(onDismissRequest=cancel){
+        Column(Modifier.widthIn(max=360.dp).depotPanel().padding(12.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(6.dp)){
+            FitText(title,20f,c.ink,Modifier.fillMaxWidth(),true)
+            FitText("Enter the host’s six-digit code",14f,c.ink2)
+            BasicTextField(digits,{digits=it.filter{ch->ch in '0'..'9'}.take(6);sent=false;if(digits.length==6)done()},
+                singleLine=true,textStyle=Type.headline.copy(color=c.ink),cursorBrush=SolidColor(c.accent),
+                keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword,imeAction=ImeAction.Done),
+                keyboardActions=androidx.compose.foundation.text.KeyboardActions(onDone={done()}),
+                modifier=Modifier.fillMaxWidth().depotPanel(c.raised).padding(10.dp).testTag("lobby-pin"))
+            if(message.isNotEmpty())FitText(message,13f,c.danger,Modifier.fillMaxWidth(),maxLines=2)
+            Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                SmallButton("Cancel",cancel,Modifier.weight(1f))
+                DepotAction("Join",{done()},Modifier.weight(1f).height(38.dp),enabled=digits.length==6)
+            }
+        }
+    }
+}
+
 @Composable
 private fun HubMode(label:String,title:String,glyph:DepotGlyph,selected:Boolean,onClick:()->Unit,modifier:Modifier){
     val c=Theme.colors
@@ -415,6 +462,7 @@ private fun Stage(lobby: CoopLobby, state: LobbyState, saved: Checkpoint?, setti
             }
         }
 
+        is LobbyState.PinRequired -> WaitingLine("Waiting for the room code")
         is LobbyState.Connecting -> WaitingLine("Connecting to ${state.host}")
 
         is LobbyState.Ended -> {
@@ -438,7 +486,7 @@ private fun RoomPreparation(lobby:CoopLobby,state:LobbyState){
     val status=host?.readiness ?: guest?.readiness
     val choice=status?.choices?.getOrNull(status.self)
     val names=if(host!=null)listOf(lobby.myName)+host.players else guest?.players.orEmpty()
-    val code=host?.code ?: guest?.code.orEmpty()
+    val code=host?.accessPin?.takeIf{it.isNotEmpty()} ?: host?.code ?: guest?.takeUnless{it.privateRoom}?.code.orEmpty()
     val difficulty=resume?.difficulty ?: status?.difficulty ?: Difficulty.NORMAL
     val ready=status?.choices?.count{it.ready} ?: 0
     val c=Theme.colors
@@ -446,15 +494,12 @@ private fun RoomPreparation(lobby:CoopLobby,state:LobbyState){
     Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
         Column(Modifier.weight(.43f).fillMaxHeight().depotPanel().padding(8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
             Row(verticalAlignment=Alignment.CenterVertically){
-                FitText(code.ifBlank{"Opening room…"},22f,c.accent,Modifier.weight(1f),true)
+                FitText(code.ifBlank{if(guest?.privateRoom==true)"Private room" else "Opening room…"},22f,c.accent,Modifier.weight(1f),true)
                 if(code.isNotBlank())SmallButton("Copy code",{
                     context.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(android.content.ClipData.newPlainText("TESSEL room",code))
                 })
             }
-            if(host!=null && resume==null){
-                var label by remember{mutableStateOf(lobby.roomName)}
-                CrewField("Run name",label){label=it;lobby.roomName=it}
-            }
+            if(host!=null)FitText(if(host.accessPin.isNotEmpty())"Private · six-digit entry code" else "Public · anyone can join",12f,c.ink2)
             FitText("Players · $ready / ${names.size} ready",14f,c.ink,Modifier.fillMaxWidth(),true)
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(3.dp)){
                 names.forEachIndexed{i,name->
@@ -607,7 +652,7 @@ private fun FoundRow(game: FoundGame, onClick: () -> Unit) {
             .padding(horizontal = Space.x4),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(game.name, Type.body, c.ink, Modifier.weight(1f), maxLines = 1)
-        Text(game.code, Type.headline.merge(Type.numbers).copy(letterSpacing = 0.08.em), c.ink)
+        Text(game.title, Type.body, c.ink, Modifier.weight(1f), maxLines = 1)
+        Text(if(game.privateRoom)"Private" else "Public", Type.headline.merge(Type.numbers).copy(letterSpacing = 0.08.em), c.ink)
     }
 }

@@ -13,6 +13,7 @@ import dev.david.tessel.core.content.*
 import dev.david.tessel.core.stats.*
 import dev.david.tessel.platform.store.Settings
 import dev.david.tessel.ui.theme.TesselTheme
+import dev.david.tessel.platform.net.*
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -233,6 +234,33 @@ class MenuPatchInteractionTest{
         ui.runOnIdle{state=dev.david.tessel.platform.net.LobbyState.Joined("Host","ABC234",listOf("Host")+names,ready.copy(self=1))}
         ui.onNodeWithText("Not ready").assertIsDisplayed().assertIsEnabled()
         ui.onNodeWithText("Start").assertDoesNotExist()
+    }
+
+    @Test fun browseFindsBothPrivacyTypesAndOnlyPrivateSelectionOpensThePinDialog(){
+        val roomPublic=ListedRoom("a".repeat(32),"Open room","Mira",false,1,8)
+        val roomPrivate=ListedRoom("b".repeat(32),"Stage 41","Grega",true,1,8)
+        val attempts=mutableListOf<Pair<String,String>>()
+        val fake=object:RoomBrowser{
+            override suspend fun browse()=listOf(roomPublic,roomPrivate)
+            override suspend fun enter(id:String,code:String):String{
+                attempts.add(id to code)
+                throw DirectoryFailure(if(id==roomPrivate.id)403 else 404)
+            }
+        }
+        val cm=ui.activity.getSystemService(android.net.ConnectivityManager::class.java)!!
+        org.robolectric.Shadows.shadowOf(cm).setActiveNetworkInfo(org.robolectric.shadows.ShadowNetworkInfo.newInstance(
+            android.net.NetworkInfo.DetailedState.CONNECTED,android.net.ConnectivityManager.TYPE_WIFI,0,true,true))
+        val lobby=CoopLobby(ui.activity,dev.david.tessel.platform.game.GameSurfaceView(ui.activity))
+        ui.setContent{TesselTheme{LobbyScreen(lobby,LobbyState.Idle,null,Settings(),{},directory=fake,serverProbe={it(true,"Fixture")})}}
+        ui.onNodeWithText("Open room · Mira · 1/8 · Public · Join").assertIsDisplayed().performClick()
+        ui.runOnIdle{assertEquals(listOf(roomPublic.id to ""),attempts)}
+        ui.onNodeWithTag("lobby-pin").assertDoesNotExist()
+        ui.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag("lobby-search")),useUnmergedTree=true).performTextInput("gReGa")
+        ui.onNodeWithText("Open room · Mira · 1/8 · Public · Join").assertDoesNotExist()
+        ui.onNodeWithText("Stage 41 · Grega · 1/8 · Private · Enter code").performClick()
+        ui.onNodeWithTag("lobby-pin").performTextInput("001234")
+        ui.onNodeWithText("Incorrect code. Try again.").assertIsDisplayed()
+        ui.runOnIdle{assertEquals(roomPrivate.id to "001234",attempts.last())}
     }
 
     @Test fun aimButtonHasACompactTouchTargetAndRespectsCooldown(){

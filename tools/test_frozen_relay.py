@@ -19,6 +19,7 @@ async def run(command):
     subprocess.run(["git", "diff", "--quiet", "HEAD", "--", "server"], cwd=ROOT, check=True)
     sys.path.insert(0, str(ROOT / "server"))
     from web_gateway import Gateway
+    from test_lobby_proxy import https_lobbies
 
     with tempfile.TemporaryDirectory() as temp:
         cert, key = Path(temp) / "cert.pem", Path(temp) / "key.pem"
@@ -31,7 +32,7 @@ async def run(command):
         gateway = Gateway()
         await gateway.start_backend()
         try:
-            async with await asyncio.start_server(gateway.handle, "127.0.0.1", 0, ssl=ctx, limit=8192) as server:
+            async with https_lobbies(gateway, ctx) as server:
                 port = server.sockets[0].getsockname()[1]
                 env = dict(os.environ, TESSEL_TEST_RELAY=f"https://127.0.0.1:{port}/tessel", TESSEL_TEST_PIN=pin)
                 process = await asyncio.create_subprocess_exec(*command, cwd=ROOT, env=env)

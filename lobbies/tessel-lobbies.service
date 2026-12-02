@@ -1,0 +1,14 @@
+[Unit]
+Description=TESSEL beta lobby directory
+After=network.target
+
+[Service]
+ExecStart=/usr/bin/python3 -B /opt/tessel-lobbies/service.py
+DynamicUser=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
