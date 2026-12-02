@@ -314,16 +314,6 @@ class World(seed: Long = 1L) {
         director.startStage()
     }
 
-    fun setBattleMode(seat:Int,frameId:Int,alternate:Boolean)=setBattleMode(seat,frameId,if(alternate)1 else 0)
-    fun setBattleMode(seat:Int, frameId:Int, mode:Int):Boolean {
-        if (seat !in 0 until playerCount || !players.alive(seat) || phase!=Phase.FIGHT || duel.on || practice) return false
-        val frame=players.evolution[seat]
-        val profile=players.expansionProfiles[seat]
-        if (mode !in 0..2 || frame.ordinal!=frameId || !profile.hasTank(frame)) return false
-        players.expansionProfiles[seat]=profile.withMode(frame,mode)
-        return true
-    }
-
     /** The host alone validates licenses, activation and cooldown. No free PvP or practice boost. */
     fun activateTechnique(p:Int):Boolean{
         val pl=players
@@ -425,8 +415,6 @@ class World(seed: Long = 1L) {
             if(players.techniqueActive[p]>0)players.techniqueActive[p]--
             else if(players.techniqueCooldown[p]>0)players.techniqueCooldown[p]--
             if(!players.alive(p))players.techniqueActive[p]=0
-            else if((players.campaignAbilities || inputs[p].ability) && players.techniqueCooldown[p]==0 && players.techniqueActive[p]==0)
-                activateTechnique(p)
             updatePlayer(p, inputs[p])
             if(players.shieldCooldown[p] > 0) players.shieldCooldown[p]--
             if(players.poisonTicks[p] > 0 && players.alive(p)) {

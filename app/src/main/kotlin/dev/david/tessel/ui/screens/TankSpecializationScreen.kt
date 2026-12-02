@@ -160,7 +160,7 @@ internal fun TankSpecializationScreen(ledger:Ledger,onUnlock:(TankEvolution)->Bo
                             if(ring<=0){
                                 val rank=Techniques.rank(f,ledger.expansions)
                                 FitText("Active ability · Rank $rank",17f,c.accent,Modifier.fillMaxWidth(),true)
-                                FitText("Ability activates automatically when ready · Point Defense is passive",12f,c.ink2,Modifier.fillMaxWidth())
+                                FitText("Tap your ability in battle when ready · Point Defense is passive",12f,c.ink2,Modifier.fillMaxWidth())
                                 var inspected by rememberSaveable(focus){mutableIntStateOf(selected)}
                                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
                                     for((index,level) in Techniques.unlockLevels.withIndex()){
@@ -201,7 +201,7 @@ internal fun TankSpecializationScreen(ledger:Ledger,onUnlock:(TankEvolution)->Bo
                                 if(onLoadout!=null){
                                     if(inspected==selected)SmallButton(if(kit.equipped(TankLoadout.ABILITY))"Unequip ability" else "Equip ability",
                                         {onLoadout(f,kit.toggle(TankLoadout.ABILITY))},Modifier.fillMaxWidth())
-                                    FitText("Tank mode",13f,c.ink2,Modifier.fillMaxWidth())
+                                    FitText("Tank mode · Choose one for your next run",13f,c.ink2,Modifier.fillMaxWidth())
                                     val modes=(0..2).map{Techniques.mode(f,it)}
                                     val index=kit.modeIndex(f)
                                     Segmented(modes.map{it.title},index,{onLoadout(f,kit.withMode(it))})

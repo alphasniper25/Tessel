@@ -13,7 +13,7 @@ class TechniqueTest{
         assertTrue(PassiveExpansion.validOwnership(ids,true))
         return ids
     }
-    private fun profile(frame:TankEvolution,rank:Int=1)=ExpansionProfile.fromOwned(ownership(frame,rank))
+    private fun profile(frame:TankEvolution,rank:Int=1,alternate:Boolean=false)=ExpansionProfile.fromOwned(ownership(frame,rank),alternate={alternate})
     @Test fun all33FramesHaveIndependentlyPricedLicensedTechniques(){
         assertEquals(33,TankEvolution.entries.size)
         assertEquals(33,TankEvolution.entries.map{Techniques.of(it).name}.toSet().size)
@@ -127,7 +127,7 @@ class TechniqueTest{
         w.players.expansionProfiles[0]=profile(TankEvolution.MACHINE)
         val base=w.players.damage(0)
         val normalRate=w.players.fireRate(0)
-        w.players.expansionProfiles[0]=w.players.expansionProfiles[0].withMode(TankEvolution.MACHINE,true)
+        w.players.expansionProfiles[0]=profile(TankEvolution.MACHINE,alternate=true)
         assertTrue(w.players.damage(0)>=base*1.15f)
         val modeRate=w.players.fireRate(0)
         assertTrue(modeRate<normalRate)
@@ -359,7 +359,7 @@ class TechniqueTest{
         p.expansionProfiles[1]=profile(f)
         host.allowTechnique={false};host.receive(1,request,0L);assertEquals(0,p.techniqueActive[1])
         host.allowTechnique={true};host.receive(1,Wire.action(Wire.ACTIVATE_TECHNIQUE,TankEvolution.TWIN.ordinal),0L);assertEquals(0,p.techniqueActive[1])
-        p.expansionProfiles[1]=profile(f).withMode(f,true)
+        p.expansionProfiles[1]=profile(f,alternate=true)
         val modeOn=Wire.action(Wire.SET_TANK_MODE,f.ordinal shl 1)
         host.receive(1,modeOn,0L)
         host.receive(1,modeOn,0L)

@@ -103,6 +103,7 @@ object Wire {
     const val ACTIVATE_TECHNIQUE = 14
     // Reserved for the retired Build 68 in-combat mode-switch message.
     const val SET_TANK_MODE = 15
+    // Reserved for the retired Build 74 in-combat mode-switch message.
     const val BATTLE_MODE = 26
 
     /** Positions travel as 16-bit integers in eighths of an arena unit. */
@@ -222,7 +223,7 @@ object Wire {
         return LobbyChoice(c,mask,ready==1,look,research,expansion)
     }
     fun lobbySync(): ByteArray { val b = buffer(8); begin(b, LOBBY_SYNC); b.putInt(LOBBY_RULES); return finish(b) }
-    private const val LOBBY_RULES=0x54533734
+    private const val LOBBY_RULES=0x54533735
     fun currentLobbyRules(bytes:ByteArray)=bytes.size>=8 && open(bytes).getInt(bytes.size-4)==LOBBY_RULES
     fun lobbyChoice(epoch: Int, choice: LobbyChoice): ByteArray {
         val buf = buffer(28+dev.david.tessel.core.content.ExpansionProfile.BYTES); begin(buf, LOBBY_CHOICE); buf.putInt(epoch); putChoice(buf, choice);buf.putInt(LOBBY_RULES); return finish(buf)

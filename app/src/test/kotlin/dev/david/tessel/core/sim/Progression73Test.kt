@@ -46,21 +46,41 @@ class Progression73Test {
         assertArrayEquals(cp.rankPowerBonus[0],again.rankPowerBonus[0])
     }
 
-    @Test fun guestTankModeOnlyChangesTheirUnlockedActiveFrame(){
-        val w=World(seed=73);w.reset(2,73)
-        val f=TankEvolution.BASIC
-        val pl=w.players
+    @Test fun oldModeRequestsCannotChangeEitherPlayersTreeSelection(){
+        val w=World(seed=75);w.reset(2,75)
+        val frame=TankEvolution.BASIC
+        val owned=setOf(PassiveExpansion.root(PassiveExpansion.frameId(frame)))
+        w.players.expansionProfiles[0]=ExpansionProfile.fromOwned(owned,alternate={true})
+        w.players.expansionProfiles[1]=ExpansionProfile.fromOwned(owned,loadFlags={8})
         val host=HostSession(w){_,_,_->true}
         host.connect(1)
-        val select=Wire.action(Wire.BATTLE_MODE,f.ordinal*3+1)
-        host.receive(1,select,0L)
-        assertFalse(pl.expansionProfiles[1].alternate(f))
-        pl.expansionProfiles[1]=ExpansionProfile.fromOwned(setOf(PassiveExpansion.root(PassiveExpansion.frameId(f))))
-        host.receive(1,Wire.action(Wire.BATTLE_MODE,TankEvolution.TWIN.ordinal*3+1),0L)
-        assertFalse(pl.expansionProfiles[1].alternate(f))
-        host.receive(1,select,0L)
-        assertTrue(pl.expansionProfiles[1].alternate(f));assertFalse(pl.expansionProfiles[0].alternate(f))
+        for(action in listOf(Wire.SET_TANK_MODE,Wire.BATTLE_MODE)) for(mode in 0..2){
+            host.receive(1,Wire.action(action,mode),0L)
+        }
+        assertEquals(1,w.players.expansionProfiles[0].modeIndex(frame))
+        assertEquals(2,w.players.expansionProfiles[1].modeIndex(frame))
         host.close()
+    }
+
+    @Test fun fleetCommandAndTankModeSurviveLobbyAndSaveTogether(){
+        val frame=TankEvolution.OVERSEER
+        val ledger=Ledger()
+        ledger.grantTestCurrency(0,100000)
+        for(f in listOf(TankEvolution.BASIC,TankEvolution.SNIPER,frame))check(ledger.checkoutTank(f))
+        for(command in 0..2){
+            val kit=TankLoadout.DEFAULT.withMode(2).copy(droneMode=command)
+            val chosen=ledger.equippedProfile(mapOf(frame to kit))
+            val joined=Wire.readLobbyChoice(Wire.lobbyChoice(0,LobbyChoice(expansion=chosen)))!!.second.expansion
+            val world=World(75)
+            world.players.expansionProfiles[0]=joined
+            val checkpoint=world.capture().write()
+            val resumed=World(76)
+            resumed.restore(Checkpoint.read(checkpoint)!!,76){true}
+            val restored=resumed.players.expansionProfiles[0]
+            assertEquals(chosen,restored)
+            assertEquals(command,restored.droneCommand(frame))
+            assertEquals(2,restored.modeIndex(frame))
+        }
     }
 
     @Test fun fiveSideBranchesSurviveSavesAndShopSnapshots(){

@@ -91,7 +91,6 @@ internal fun BattleActionLabel(text: String, compact: String, shape: Shape, colo
     }
 }
 
-private val commands=listOf("Assault","Focus","Guard")
 
 /** Positions occupy a fraction of the available travel, keeping the whole button on screen at every size. */
 @Composable
@@ -135,24 +134,11 @@ private fun RoundAction(label:String, action:()->Unit,selected:Boolean=false,sha
 
 @Composable
 internal fun BattleControls(layout:Map<BattleButton,ButtonPlacement>,frame:TankEvolution,tech:GameSurfaceView.TechniqueView,
-    showActions:Boolean,pause:()->Unit,ability:()->Unit,tank:()->Unit,drone:(Int)->Unit){
+    showActions:Boolean,pause:()->Unit,ability:()->Unit){
     BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout).padding(4.dp)){
         PlacedButton(BattleButton.PAUSE,layout){shape->RoundAction("Ⅱ",pause,shape=shape,description="Pause",compact="Ⅱ")}
         if(showActions && tech.rank>0)PlacedButton(BattleButton.ABILITY,layout){shape->
             TechniqueControl(frame,tech.active,tech.cooldown,tech.choice,Modifier.fillMaxSize(),shape,ability)
-        }
-        if(showActions && tech.hasMode)PlacedButton(BattleButton.TANK,layout){shape->
-            RoundAction(Techniques.mode(frame,tech.tankMode).title,tank,tech.tankMode!=0,shape)
-        }
-        if(showActions && frame.drones && tech.droneModes!=Techniques.ASSAULT)PlacedButton(BattleButton.DRONES,layout){shape->
-            RoundAction(if(frame==TankEvolution.MOTHERSHIP)listOf("Guard + Assault","Guard + Focus","Heavy guard")[tech.droneMode] else commands[tech.droneMode],{
-                val next=(1..3).map{(tech.droneMode+it)%3}.first{Techniques.allowedMode(tech.droneModes,it)==it}
-                drone(next)
-            },shape=shape,compact=when(tech.droneMode) {
-                1 -> "F"
-                2 -> "G"
-                else -> "A"
-            })
         }
     }
 }
@@ -197,8 +183,6 @@ internal fun BattleLayoutEditor(initial:Map<BattleButton,ButtonPlacement>,save:(
                 }, compact=when(button){
                     BattleButton.PAUSE -> "Ⅱ"
                     BattleButton.ABILITY -> "ϟ"
-                    BattleButton.TANK -> "T"
-                    BattleButton.DRONES -> "D"
                 })}
             }
         }

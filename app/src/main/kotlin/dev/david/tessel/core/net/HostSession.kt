@@ -145,10 +145,7 @@ class HostSession(private val world: World, private val send: (player: Int, byte
                             else dev.david.tessel.core.content.RunLayers.action(track,arg)
                         arg in 0..68 && world.shop.buySkill(world,player,action)
                     }
-                    Wire.BATTLE_MODE -> {
-                        if (linked and (1 shl player)!=0 && allowTechnique() && world.setBattleMode(player,arg / 3,arg % 3)) nextSendNanos[player]=0L
-                        false
-                    }
+                    Wire.SET_TANK_MODE, Wire.BATTLE_MODE -> false // Retired combat controls.
                     Wire.ACTIVATE_TECHNIQUE -> {if(linked and (1 shl player)!=0&&allowTechnique()&&arg==world.players.evolution[player].ordinal && world.activateTechnique(player))nextSendNanos[player]=0L;false}
                     Wire.HEAL -> world.shop.heal(world, player)
                     Wire.REROLL -> world.shop.reroll(world, player)

@@ -115,24 +115,31 @@ class RunFlowTest {
         return guest to choice
     }
 
-    @Test fun freshOfflineRunUsesTheStarterAbilityAndReactivatesAtRecovery(){
+    @Test fun freshOfflineAbilityWaitsForANewTapAfterEachCooldown(){
         game.startRun(Difficulty.NORMAL)
         waitFor("offline battle"){game.mode.value==Mode.PLAYING}
-        val result=java.util.concurrent.CompletableFuture<List<Int>>()
-        combatEvent{w->
-            val commands=Array(dev.david.tessel.core.sim.MAX_PLAYERS){dev.david.tessel.core.sim.PlayerInput()}
-            w.spawning=false
-            w.step(commands)
-            val first=w.players.techniqueActive[0]
-            w.players.techniqueActive[0]=0
-            w.players.techniqueCooldown[0]=2
-            w.step(commands)
-            val remaining=w.players.techniqueCooldown[0]
-            w.step(commands)
-            result.complete(listOf(first,remaining,w.players.techniqueActive[0]))
+        val commands=Array(dev.david.tessel.core.sim.MAX_PLAYERS){dev.david.tessel.core.sim.PlayerInput()}
+        fun advance(ticks:Int):Pair<Int,Int>{
+            val result=java.util.concurrent.CompletableFuture<Pair<Int,Int>>()
+            combatEvent{w->
+                w.spawning=false
+                // Keep this empty encounter open past the normal 25-second shop transition.
+                w.devAllBosses=true
+                repeat(ticks){w.step(commands)}
+                result.complete(w.players.techniqueActive[0] to w.players.techniqueCooldown[0])
+            }
+            return result.get(5,java.util.concurrent.TimeUnit.SECONDS)
         }
-        val (first,remaining,again)=result.get(5,java.util.concurrent.TimeUnit.SECONDS)
-        assertTrue(first>0);assertEquals(1,remaining);assertEquals(first,again)
+        assertEquals(0 to 0,advance(30))
+        game.activateTechnique()
+        val (active,recharge)=advance(0)
+        assertTrue(active>0 && recharge>0)
+        game.activateTechnique()
+        assertEquals(0 to 2,advance(active+recharge-2))
+        game.activateTechnique()
+        assertEquals(0 to 0,advance(30))
+        game.activateTechnique()
+        assertEquals(active to recharge,advance(0))
     }
 
     @Test fun stage41GuestCanActivateFieldRepairThroughTheRoom(){
@@ -150,11 +157,15 @@ class RunFlowTest {
             val ids=setOf(e.root(0),e.root(e.frameId(frame)),dev.david.tessel.core.content.Techniques.rankId(frame,1))
             w.players.expansionProfiles[1]=dev.david.tessel.core.content.ExpansionProfile.fromOwned(ids,loadFlags={1})
             w.players.maxHp[1]=270;w.players.hp[1]=151
+            w.spawning=false
+            val idle=Array(dev.david.tessel.core.sim.MAX_PLAYERS){dev.david.tessel.core.sim.PlayerInput()}
+            repeat(20){w.step(idle)}
             repeat(90){w.spawnEnemy(dev.david.tessel.core.content.Bestiary.DOT,140f+it*8,150f)}
             host.pump(System.nanoTime(),false,false)
         }
         try {
             waitFor("stage 41 hull"){client.latest?.hp?.get(1)==151}
+            assertEquals(0,client.latest!!.techniqueCooldown[1])
             guest.activateTechnique()
             waitFor("host applied repair"){
                 val w=worldField.get(game) as dev.david.tessel.core.sim.World

@@ -192,6 +192,11 @@ class MenuPatchInteractionTest{
         ui.onNodeWithText("Unequip ability").performScrollTo().performClick()
         ui.runOnIdle{assertTrue(kits[f]?.alternate==true)}
         ui.onNodeWithText("Equip ability").performClick()
+        ui.onNodeWithText(Techniques.mode(f,2).title).performScrollTo().performClick()
+        ui.runOnIdle{
+            assertEquals(2,ledger.equippedProfile(kits).modeIndex(f))
+            assertFalse(kits.getValue(f).alternate)
+        }
         ui.onNodeWithContentDescription("Ring 1 · Bullet damage").performClick()
         ui.onNodeWithText("Bullet damage").assertExists()
         ui.onNodeWithContentDescription("Ring 1 · Reload speed").assertExists()
@@ -313,6 +318,19 @@ class MenuPatchInteractionTest{
         ui.runOnIdle{assertEquals(roomPrivate.id to "001234",attempts.last())}
     }
 
+    @Test fun fleetCombatOffersOnlyPauseAndItsEquippedAbility(){
+        var taps=0
+        ui.setContent { TesselTheme {
+            BattleControls(emptyMap(),TankEvolution.MOTHERSHIP,
+                dev.david.tessel.platform.game.GameSurfaceView.TechniqueView(rank=1),
+                true,{},{taps++})
+        } }
+        ui.onAllNodes(hasClickAction()).assertCountEquals(2)
+        ui.onNodeWithContentDescription("Pause").assertIsDisplayed()
+        ui.onNodeWithContentDescription(Techniques.of(TankEvolution.MOTHERSHIP).name).performTouchInput{click()}
+        assertEquals(1,taps)
+    }
+
     @Test fun aimButtonHasACompactTouchTargetAndRespectsCooldown(){
         var cooldown by mutableIntStateOf(0)
         var count=0
@@ -324,5 +342,10 @@ class MenuPatchInteractionTest{
         assertEquals(48f,(bounds.right-bounds.left).value,.5f);assertEquals(48f,(bounds.bottom-bounds.top).value,.5f)
         node.performClick();ui.onNodeWithText("4s").assertIsNotEnabled()
         assertEquals(1,count)
+        ui.runOnIdle{cooldown=0}
+        node.assertIsEnabled()
+        assertEquals(1,count)
+        node.performTouchInput{click()}
+        assertEquals(2,count)
     }
 }

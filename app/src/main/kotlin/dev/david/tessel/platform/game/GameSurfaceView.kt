@@ -149,14 +149,9 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     private val shopFlow = MutableStateFlow<ShopView?>(null)
     private val battleFrameFlow=MutableStateFlow(TankEvolution.BASIC)
     val battleFrame:StateFlow<TankEvolution> = battleFrameFlow
-    data class TechniqueView(val rank:Int=0,val active:Int=0,val cooldown:Int=0,val choice:Int=0,val hasMode:Boolean=false,val alternate:Boolean=false,val droneModes:Int=1,val droneMode:Int=0,val tankMode:Int=0)
+    data class TechniqueView(val rank:Int=0,val active:Int=0,val cooldown:Int=0,val choice:Int=0)
     private val techniqueFlow=MutableStateFlow(TechniqueView())
     val technique:StateFlow<TechniqueView> = techniqueFlow
-    fun selectBattleMode(frame:TankEvolution,mode:Int)=onGameThread {
-        if(current!=Mode.PLAYING || heldFlow.value || duelFlow.value)return@onGameThread
-        if(playingAs==Role.CLIENT)client?.action(Wire.BATTLE_MODE,frame.ordinal*3 + mode)
-        else world.setBattleMode(HOST_PLAYER,frame.ordinal,mode)
-    }
     fun activateTechnique()=onGameThread{
         if(current!=Mode.PLAYING||duelFlow.value||heldFlow.value)return@onGameThread
         if(playingAs==Role.CLIENT)client?.action(Wire.ACTIVATE_TECHNIQUE,battleFrameFlow.value.ordinal)
@@ -1106,15 +1101,10 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         val top=if(playingAs==Role.CLIENT)c?.latest else null
         val pl=localView.players
         val rank=top?.techniqueRank?.get(me)?:pl.techniqueRank(me)
-        val modes=top?.droneModes?.get(me)?:pl.droneModes(me)
         val active=top?.techniqueActive?.get(me)?:pl.techniqueActive[me]
         val cooldown=top?.techniqueCooldown?.get(me)?:pl.techniqueCooldown[me]
         val choice=top?.abilityChoice?.get(me) ?: pl.expansionProfiles[me].choice(frame)
-        val mode=Techniques.allowedMode(modes,loadouts[frame]?.droneMode ?: 0)
-        techniqueFlow.value=TechniqueView(rank,(active+TICK_HZ-1)/TICK_HZ,(cooldown+TICK_HZ-1)/TICK_HZ,choice,
-            top?.tankModeUnlocked?.get(me) ?: pl.expansionProfiles[me].hasTank(frame),
-            top?.alternate?.get(me) ?: pl.expansionProfiles[me].alternate(frame),modes,mode,top?.tankMode?.get(me) ?: pl.expansionProfiles[me].modeIndex(frame))
-        inputs[0].specialMode=if(frame.drones)mode else 0
+        techniqueFlow.value=TechniqueView(rank,(active+TICK_HZ-1)/TICK_HZ,(cooldown+TICK_HZ-1)/TICK_HZ,choice)
         if(current==Mode.PLAYING&&playingAs==Role.CLIENT&&rank>0&&active>0&&!inputs[0].fire&&
             Techniques.of(frame,choice).kind==TechniqueKind.AUTO_AIM)
             localView.assistAim(me,inputs[0],top?.range?.get(me)?:pl.range(me),replica=true)

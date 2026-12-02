@@ -52,7 +52,7 @@ class DroneWing {
             if(f==TankEvolution.SWARM && cap==s.cap)for(k in cap until cap*2)hp[base+k]=0
             for(k in 0 until cap)radius[base+k]=bodyRadius
             val spacing=(bodyRadius*2f+4f)*(bodyRadius*2f+4f)
-            val mode=pl.droneMode(p,inputs[p].specialMode)
+            val mode=pl.droneMode(p,pl.expansionProfiles[p].droneCommand(f))
             val reach=if(mode==2 && !fleet)min(pl.droneCommandRange(p),180f) else pl.droneCommandRange(p)
             if(count(p)<cap && nextSpawn[p]>0 && pl.stun[p]==0)nextSpawn[p]--
             if(nextSpawn[p]==0&&pl.stun[p]==0){

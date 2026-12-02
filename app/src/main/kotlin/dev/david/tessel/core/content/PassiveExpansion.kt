@@ -154,6 +154,8 @@ class ExpansionProfile private constructor(private val counts:List<Int>, private
         alternate(frame) || (frame.barrels>1 && !frame.drones && loadFlags[frame.ordinal] and 4 != 0) -> 1
         else -> 0
     }
+    fun droneCommand(frame:TankEvolution) = loadFlags[frame.ordinal] ushr 4
+    fun hasDroneCommands() = droneFrames.any { droneCommand(it) != 0 }
     fun cycling(frame:TankEvolution)=frame.barrels>1 && !frame.drones && modeIndex(frame)==1
     private val factors=Array(TankEvolution.entries.size){i->
         val frame=TankEvolution.entries[i]
@@ -177,7 +179,7 @@ class ExpansionProfile private constructor(private val counts:List<Int>, private
         1f+PassiveExpansion.percent(counts[PRE_FITTING_BYTES+index],PassiveExpansion.FRAME_BASE+index,ExpansionEffect.SIGNATURE)
     }
     fun fittingFactor(frame:TankEvolution)=fittingFactors[frame.ordinal]
-    fun hasFittings()=loadFlags.any{it!=0} || counts.subList(PRE_FITTING_BYTES,BYTES).any{it>0}
+    fun hasFittings()=loadFlags.any{it!=0} || counts.subList(PRE_FITTING_BYTES,FITTING_BYTES).any{it>0}
     fun factor(frame:TankEvolution,effect:ExpansionEffect)=factors[frame.ordinal][effect.ordinal]
     fun signatureFactor(frame:TankEvolution,effect:SignatureEffect)=signatures[frame.ordinal][effect.ordinal]
     fun count(sector:Int,effect:ExpansionEffect)=counts[sector*ExpansionEffect.entries.size+effect.ordinal]
@@ -188,15 +190,6 @@ class ExpansionProfile private constructor(private val counts:List<Int>, private
         ExpansionEffect.entries.any { count(sector,it)>0 }
     }
     fun hasTank(frame:TankEvolution)=unlockedFrames[frame.ordinal]
-    fun withMode(frame:TankEvolution,enabled:Boolean)=withMode(frame,if(enabled)1 else 0)
-    fun withMode(frame:TankEvolution,index:Int):ExpansionProfile {
-        if (!hasTank(frame) || index !in 0..2 || modeIndex(frame)==index) return this
-        val updated=counts.toMutableList()
-        updated[BASE_BYTES+frame.ordinal]=techniqueRank(frame) or (if(index==1)128 else 0)
-        val flags=loadFlags.toMutableList()
-        flags[frame.ordinal]=(flags[frame.ordinal] and 3) or (if(index==2)8 else 0)
-        return ExpansionProfile(updated,flags)
-    }
     val critTraining get() = counts[ExpansionEffect.SIGNATURE.ordinal]
     fun droneModes(frame:TankEvolution) = if (frame.drones && hasTank(frame)) Techniques.ALL_MODES else droneModes()
     fun droneModes()=Techniques.ASSAULT or counts[BASE_BYTES+TankEvolution.entries.size]
@@ -204,9 +197,9 @@ class ExpansionProfile private constructor(private val counts:List<Int>, private
     fun requiresCore()=counts.take(ExpansionEffect.entries.size).any{it>0}
     override fun equals(other:Any?)=other is ExpansionProfile&&counts==other.counts && loadFlags==other.loadFlags
     override fun hashCode()=31*counts.hashCode()+loadFlags.hashCode()
-    fun write(buf:ByteBuffer,includeFittings:Boolean=true){
+    fun write(buf:ByteBuffer,includeFittings:Boolean=true,includeCommands:Boolean=includeFittings){
         val start=buf.position()
-        for(i in 0 until if(includeFittings)BYTES else PRE_FITTING_BYTES)buf.put(counts[i].toByte())
+        for(i in 0 until if(includeFittings)FITTING_BYTES else PRE_FITTING_BYTES)buf.put(counts[i].toByte())
         if(includeFittings) for(frame in TankEvolution.entries){
             val flags=loadFlags[frame.ordinal]
             for(bit in 0..3) if(flags and (1 shl bit)!=0){
@@ -214,8 +207,10 @@ class ExpansionProfile private constructor(private val counts:List<Int>, private
                 buf.put(start+i,(counts[i] or 128).toByte())
             }
         }
+        if(includeCommands) for(frame in droneFrames) buf.put(droneCommand(frame).toByte())
     }
     companion object{
+        private val droneFrames=TankEvolution.entries.filter { it.drones } // Stable frame order.
         // These three counters have limits below 128. Older profiles have zero in their high bits.
         private fun flagIndex(frame:TankEvolution,bit:Int)=when(bit){
             0 -> PRE_FITTING_BYTES+frame.ordinal
@@ -225,10 +220,11 @@ class ExpansionProfile private constructor(private val counts:List<Int>, private
         }
         val BASE_BYTES get()=PassiveExpansion.sectorCount*ExpansionEffect.entries.size
         val PRE_FITTING_BYTES get()=BASE_BYTES+TankEvolution.entries.size+1
-        val BYTES get()=PRE_FITTING_BYTES+TankEvolution.entries.size
-        val EMPTY by lazy{ExpansionProfile(List(BYTES){0})}
+        val FITTING_BYTES get()=PRE_FITTING_BYTES+TankEvolution.entries.size
+        val BYTES get()=FITTING_BYTES+droneFrames.size
+        val EMPTY by lazy{ExpansionProfile(List(FITTING_BYTES){0})}
         fun fromOwned(owned:Set<String>,ranks:List<Int> = emptyList(), abilityEnabled:(TankEvolution)->Boolean={true}, prestigePower:(TankEvolution)->Int={0}, alternate:(TankEvolution)->Boolean={false}, loadFlags:(TankEvolution)->Int={0}, critTraining:Int=0, frameBonus: ((TankEvolution,ExpansionEffect)->Int)? = null):ExpansionProfile{
-            val counts=IntArray(BYTES)
+            val counts=IntArray(FITTING_BYTES)
             counts[ExpansionEffect.SIGNATURE.ordinal]=critTraining.coerceIn(0,95)
             // The account can own both historical frame bonuses and 69 personal ranks.
             // Keep the buckets separate so a gateway or bridge cannot consume a paid rank.
@@ -260,8 +256,8 @@ class ExpansionProfile private constructor(private val counts:List<Int>, private
             counts[BASE_BYTES+TankEvolution.entries.size]=Techniques.modes(owned) and Techniques.ASSAULT.inv()
             return if(counts.all{it==0})EMPTY else ExpansionProfile(counts.toList(),TankEvolution.entries.map { if(PassiveExpansion.root(PassiveExpansion.frameId(it)) in owned) loadFlags(it) else 0 })
         }
-        fun read(buf:ByteBuffer,legacy:Boolean=false,includeFittings:Boolean=true):ExpansionProfile{
-            val counts=MutableList(BYTES){i->if(legacy&&i>=BASE_BYTES || !includeFittings&&i>=PRE_FITTING_BYTES)0 else (buf.get().toInt() and 255)}
+        fun read(buf:ByteBuffer,legacy:Boolean=false,includeFittings:Boolean=true,includeCommands:Boolean=includeFittings && !legacy):ExpansionProfile{
+            val counts=MutableList(FITTING_BYTES){i->if(legacy&&i>=BASE_BYTES || !includeFittings&&i>=PRE_FITTING_BYTES)0 else (buf.get().toInt() and 255)}
             val flags=TankEvolution.entries.map { frame ->
                 var value=0
                 if(includeFittings && !legacy) for(bit in 0..3){
@@ -270,6 +266,11 @@ class ExpansionProfile private constructor(private val counts:List<Int>, private
                     counts[i]=counts[i] and 127
                 }
                 value
+            }.toMutableList()
+            if(includeCommands) for(frame in droneFrames){
+                val command=buf.get().toInt()
+                require(command in 0..2)
+                flags[frame.ordinal]=flags[frame.ordinal] or (command shl 4)
             }
             require(counts.take(BASE_BYTES).withIndex().all{(i,n)->n<=PassiveExpansion.statCountLimit(i/ExpansionEffect.entries.size,ExpansionEffect.entries[i%ExpansionEffect.entries.size])})
             require(counts.take(BASE_BYTES).sum()-counts[ExpansionEffect.SIGNATURE.ordinal]<=PassiveExpansion.MAX_OWNED&&counts[ExpansionEffect.SIGNATURE.ordinal] in 0..95)

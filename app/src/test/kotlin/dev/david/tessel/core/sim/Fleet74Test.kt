@@ -10,10 +10,10 @@ import org.junit.Test
 
 class Fleet74Test {
     private val controls=Array(MAX_PLAYERS){PlayerInput()}
-    private fun world(f:TankEvolution):World=World(74).apply{
+    private fun world(f:TankEvolution,mode:Int=0):World=World(74).apply{
         spawning=false
         devSetFrame(f)
-        players.expansionProfiles[0]=ExpansionProfile.fromOwned(setOf(PassiveExpansion.root(PassiveExpansion.familyId(f)),PassiveExpansion.root(PassiveExpansion.frameId(f))),loadFlags={3})
+        players.expansionProfiles[0]=ExpansionProfile.fromOwned(setOf(PassiveExpansion.root(PassiveExpansion.familyId(f)),PassiveExpansion.root(PassiveExpansion.frameId(f))),alternate={mode==1},loadFlags={3 or (if(mode==2)8 else 0)})
     }
     @Test fun signatureCombatEffectsAreRealAndTimeLimited(){
         val sniper=world(TankEvolution.RANGER)
@@ -34,18 +34,22 @@ class Fleet74Test {
         assertTrue(basic.activateTechnique(0));assertTrue(basic.enemies.kx[target]>0)
     }
     @Test fun escortScreenTradesImpactForInterceptionOnlyWhileSelected(){
-        val w=world(TankEvolution.OVERSEER);val wing=w.droneWing
-        val base=w.players.droneImpact(0);w.setBattleMode(0,TankEvolution.OVERSEER.ordinal,2);w.step(controls)
-        assertEquals(.8f*base,w.players.droneImpact(0),.001f)
-        repeat(2){assertTrue(wing.intercept(wing.x[0],wing.y[0],1f))}
-        assertEquals(6,wing.hp[0])
-        w.setBattleMode(0,TankEvolution.OVERSEER.ordinal,1);w.step(controls)
-        assertTrue(w.players.droneImpact(0)>base)
-        repeat(2){assertTrue(wing.intercept(wing.x[0],wing.y[0],1f))}
-        assertEquals(4,wing.hp[0])
-        w.setBattleMode(0,TankEvolution.OVERSEER.ordinal,2)
-        w.step(controls)
-        repeat(7) { assertTrue(wing.intercept(wing.x[0],wing.y[0],1f)) }
+        val frame=TankEvolution.OVERSEER
+        val base=world(frame).players.droneImpact(0)
+        val screen=world(frame,2)
+        val attack=world(frame,1)
+        screen.step(controls)
+        attack.step(controls)
+        assertEquals(.8f*base,screen.players.droneImpact(0),.001f)
+        assertTrue(attack.players.droneImpact(0)>base)
+        for(w in listOf(screen,attack)){
+            val wing=w.droneWing
+            repeat(2){assertTrue(wing.intercept(wing.x[0],wing.y[0],1f))}
+        }
+        assertEquals(6,screen.droneWing.hp[0])
+        assertEquals(5,attack.droneWing.hp[0])
+        val wing=screen.droneWing
+        repeat(11){assertTrue(wing.intercept(wing.x[0],wing.y[0],1f))}
         assertEquals(1,wing.hp[0])
         assertTrue(wing.intercept(wing.x[0],wing.y[0],1f))
         assertEquals(0,wing.hp[0])
@@ -80,17 +84,17 @@ class Fleet74Test {
     @Test fun allModesAreExclusiveAndSurviveTheStartProfileAndBattleSnapshot(){
         for(f in TankEvolution.entries){
             assertEquals(f.label,3,(0..2).map{Techniques.mode(f,it)}.toSet().size)
-            val w=world(f)
-            assertTrue(w.setBattleMode(0,f.ordinal,2))
-            val profile=w.players.expansionProfiles[0]
-            val wire=Wire.readLobbyChoice(Wire.lobbyChoice(4,LobbyChoice(expansion=profile)))!!.second.expansion
-            assertEquals(2,wire.modeIndex(f));assertFalse(wire.cycling(f))
-            assertEquals(profile,Checkpoint.read(w.capture().write())!!.expansionProfiles[0])
-            val buffer=Wire.buffer(MAX_MESSAGE)
-            Protocol.writeSnapshot(buffer,w,false,false,0,Events(),Events(),Events(),0,Echo())
-            val s=Snapshot();Protocol.readSnapshot(Wire.open(Wire.finish(buffer)),s)
-            assertEquals(2,s.tankMode[0]);assertTrue(w.setBattleMode(0,f.ordinal,1))
-            assertEquals(1,w.players.expansionProfiles[0].modeIndex(f))
+            for(mode in 0..2){
+                val w=world(f,mode)
+                val profile=w.players.expansionProfiles[0]
+                val wire=Wire.readLobbyChoice(Wire.lobbyChoice(4,LobbyChoice(expansion=profile)))!!.second.expansion
+                assertEquals(mode,wire.modeIndex(f));assertEquals(mode==1 && f.barrels>1 && !f.drones,wire.cycling(f))
+                assertEquals(profile,Checkpoint.read(w.capture().write())!!.expansionProfiles[0])
+                val buffer=Wire.buffer(MAX_MESSAGE)
+                Protocol.writeSnapshot(buffer,w,false,false,0,Events(),Events(),Events(),0,Echo())
+                val s=Snapshot();Protocol.readSnapshot(Wire.open(Wire.finish(buffer)),s)
+                assertEquals(mode,s.tankMode[0])
+            }
         }
     }
     @Test fun paidLevelsCannotBuySpecialistUntilThisTankHasClearedThreeStages(){
@@ -127,15 +131,20 @@ class Fleet74Test {
         w.spawning = false
         w.step(controls)
         assertEquals(0, p.techniqueCooldown[0])
+        assertFalse(w.activateTechnique(0))
         val full = p.maxHp[0]
         p.hp[0] = full - 1
         w.step(controls)
+        assertEquals(full - 1, p.hp[0])
+        assertTrue(w.activateTechnique(0))
         assertEquals(full, p.hp[0])
         assertTrue(p.techniqueCooldown[0] > 0)
     }
     @Test fun legacyHudAndEightDifferentBentPosesRoundTrip(){
         val b=BattleButton.ABILITY
-        val legacy=ButtonPlacement.decode(setOf("ABILITY,0.2,0.7,1.2")).getValue(b)
+        val saved=ButtonPlacement.decode(setOf("ABILITY,0.2,0.7,1.2","TANK,0.4,0.5,1.0","DRONES,0.5,0.6,1.0"))
+        assertEquals(setOf(b),saved.keys)
+        val legacy=saved.getValue(b)
         assertEquals(ButtonForm.CIRCLE,legacy.form)
         var p=legacy.doubleTap().doubleTap().doubleTap()
         val poses=mutableSetOf<Int>()

@@ -495,7 +495,8 @@ class Ledger {
         loadFlags={f->
             val kit=loadouts[f] ?: TankLoadout.DEFAULT
             (if(kit.ability!=0 && abilityUnlocked(f,kit.ability))kit.ability else 0) or
-                (if(kit.modeIndex(f)==2)8 else 0)
+                (if(kit.modeIndex(f)==2)8 else 0) or
+                (if(f.drones) kit.droneMode.coerceIn(0,2) shl 4 else 0)
         }) { frame, effect ->
         val bridge = OrganicResearch.bridges.sumOf { if (it.effect == effect && it.applies(frame) && ownsBridge(it)) it.counts else 0 }
         val old = if (effect in TankMastery.effects) (veteranRank(frame,effect) - masteryRank(frame,effect)).coerceAtLeast(0) else 0
