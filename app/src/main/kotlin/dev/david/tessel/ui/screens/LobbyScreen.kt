@@ -168,16 +168,13 @@ private fun UnifiedMultiplayerHub(lobby:CoopLobby,state:LobbyState,saved:Checkpo
             FitText(if(online)"ONLINE / TLS" else "LOCAL MULTIPLAYER",12f,if(online)c.ink2 else c.accent,Modifier.widthIn(max=140.dp),true)
         }
         if(inPrep){
-            Column(Modifier.weight(1f).fillMaxWidth().depotPanel().verticalScroll(rememberScrollState()).padding(12.dp)){
-                if(state is LobbyState.Hosting && state.resume==null){
-                    var label by remember{mutableStateOf(lobby.roomName)}
-                    CrewField("Run name on this phone",label){ label=it; lobby.roomName=it }
-                }
+            if(state is LobbyState.Hosting || state is LobbyState.Joined) RoomPreparation(lobby,state)
+            else Column(Modifier.weight(1f).fillMaxWidth().depotPanel().padding(8.dp)){
                 Stage(lobby,state,saved,settings)
             }
             return@Column
         }
-        Row(Modifier.fillMaxWidth().height(70.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+        Row(Modifier.fillMaxWidth().height(54.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)){
             HubMode("01 / LOCAL","Play nearby",DepotGlyph.TANK,!online,{if(online){lobby.dismiss();online=false}},Modifier.weight(1f).fillMaxHeight())
             HubMode("02 / ONLINE","Server play",DepotGlyph.SERVER,online,{if(!online){lobby.dismiss();online=true}},Modifier.weight(1f).fillMaxHeight())
             Column(Modifier.weight(1f).fillMaxHeight().depotPanel().padding(6.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
@@ -245,24 +242,21 @@ private fun UnifiedMultiplayerHub(lobby:CoopLobby,state:LobbyState,saved:Checkpo
                     }
                     if(!network.canAttempt)DepotAction("Network settings",{open(AndroidSettings.ACTION_WIRELESS_SETTINGS)},Modifier.fillMaxWidth().height(34.dp))
                 }
-                Column(Modifier.weight(.65f).fillMaxHeight().imePadding().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(6.dp)){
-                    Column(Modifier.fillMaxWidth().depotPanel().padding(8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
-                        FitText("01 / HOST",11f,c.accent,Modifier.fillMaxWidth(),true)
-                        FitText("Create a room",22f,c.ink,Modifier.fillMaxWidth(),true)
-                        FitText("Private code · Up to 8 players",12f,c.ink2,Modifier.fillMaxWidth(),maxLines=2)
-                        DepotAction("CREATE ROOM",{lobby.hostOnline(address,false,pin)},Modifier.fillMaxWidth().height(37.dp),enabled=network.canAttempt,primary=true)
+                Column(Modifier.weight(.65f).fillMaxHeight().depotPanel().padding(7.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
+                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
+                        FitText("Private room · Up to 8 players",14f,c.ink,Modifier.weight(1f),maxLines=2)
+                        DepotAction("CREATE ROOM",{lobby.hostOnline(address,false,pin)},Modifier.weight(1f).height(38.dp),enabled=network.canAttempt,primary=true)
                     }
-                    Column(Modifier.fillMaxWidth().depotPanel().padding(8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
-                        FitText("02 / JOIN",11f,c.accent,Modifier.fillMaxWidth(),true)
-                        FitText("Join a friend",21f,c.ink,Modifier.fillMaxWidth(),true)
+                    FitText("Join with a room code",15f,c.ink,Modifier.fillMaxWidth(),true)
+                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
                         BasicTextField(room,{v->room=v.uppercase(java.util.Locale.ROOT).filter{it in "ABCDEFGHJKMNPQRSTUVWXYZ23456789"}.take(6)},singleLine=true,
                             keyboardOptions=KeyboardOptions(capitalization=KeyboardCapitalization.Characters,autoCorrectEnabled=false,imeAction=ImeAction.Done),
                             keyboardActions=androidx.compose.foundation.text.KeyboardActions(onDone={keyboard?.hide();focusManager.clearFocus()}),
                             textStyle=Type.headline.copy(color=c.ink,fontSize=25.sp,letterSpacing=.18.em,textAlign=TextAlign.Center),cursorBrush=SolidColor(c.accent),
-                            modifier=Modifier.fillMaxWidth().heightIn(min=52.dp).depotPanel(c.raised).padding(horizontal=14.dp,vertical=10.dp).testTag("room-code-field"),
-                            decorationBox={inner->Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center){if(room.isEmpty())Text("ENTER 6-CHARACTER CODE",Type.footnote,c.ink3);inner()}})
+                            modifier=Modifier.weight(1.3f).heightIn(min=40.dp).depotPanel(c.raised).padding(horizontal=14.dp,vertical=10.dp).testTag("room-code-field"),
+                            decorationBox={inner->Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center){if(room.isEmpty())Text("6-character code",Type.footnote,c.ink3);inner()}})
 
-                        DepotAction("JOIN ROOM",{keyboard?.hide();focusManager.clearFocus();lobby.joinOnline(address,room,false,pin)},Modifier.fillMaxWidth().height(37.dp),enabled=network.canAttempt&&room.length==6)
+                        DepotAction("JOIN ROOM",{keyboard?.hide();focusManager.clearFocus();lobby.joinOnline(address,room,false,pin)},Modifier.weight(1f).height(38.dp),enabled=network.canAttempt&&room.length==6)
                     }
                 }
             }
@@ -277,7 +271,6 @@ private fun HubMode(label:String,title:String,glyph:DepotGlyph,selected:Boolean,
         Column(Modifier.weight(1f)){
             FitText(label,10f,c.accent,Modifier.fillMaxWidth(),true)
             FitText(title,20f,c.ink,Modifier.fillMaxWidth(),true)
-            FitText(if(selected)"Selected" else "Select",10f,c.ink2,Modifier.fillMaxWidth())
         }
         Glyph(glyph,c.accent,Modifier.size(34.dp))
     }
@@ -334,77 +327,7 @@ private fun Stage(lobby: CoopLobby, state: LobbyState, saved: Checkpoint?, setti
             TapHint(nfc, "With NFC on, there is a quicker way: the host taps Host, then you hold your phones back to back.")
         }
 
-        is LobbyState.Hosting -> {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(if(lobby.isRelay)"Server room code" else "Your code", Type.subhead, c.ink2)
-                    Text(state.code, Type.display.merge(Type.numbers).copy(fontSize = 56.sp, letterSpacing = 0.12.em), c.ink)
-                }
-                val joined = state.players.size
-                Text(if (joined == 0) "Nobody yet" else "$joined joined", Type.headline.merge(Type.numbers), c.ink2)
-            }
-            Spacer(Modifier.height(Space.x2))
-            if(lobby.isRelay)SecondaryButton("Copy room code",{
-                val clipboard=context.getSystemService(android.content.ClipboardManager::class.java)
-                clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("TESSEL room",state.code))
-            },Modifier.fillMaxWidth())
-            if (nfc == NfcState.ON) {
-                Text("Hold a friend's phone back to back with this one to send them the code. Or they tap Join and pick it.", Type.subhead, c.ink2)
-            } else {
-                Text(if(lobby.isRelay)"Friends enter this private server room code." else "Friends tap Join and pick this code.", Type.subhead, c.ink2)
-                TapHint(nfc, "Turn on NFC to let friends join by holding their phone to yours.")
-            }
-            state.tapped?.let {
-                Spacer(Modifier.height(Space.x2))
-                Text("Sent the code to $it.", Type.footnote, c.ink2)
-            }
-            state.problem?.let {
-                Spacer(Modifier.height(Space.x2))
-                Text(it, Type.footnote, c.danger)
-            }
-            Spacer(Modifier.height(Space.x4))
-            val resume = state.resume
-            val allReady = state.readiness?.let { it.choices.size >= 2 && it.choices.all { c -> c.ready } } == true
-            if (resume == null) {
-                val difficulty = state.readiness?.difficulty ?: Difficulty.NORMAL
-                Text("Campaign difficulty", Type.subhead, c.ink)
-                Segmented(Difficulty.entries.map { it.label }, difficulty.ordinal, { lobby.setRoomDifficulty(Difficulty.entries[it]) })
-                Text(difficulty.blurb, Type.footnote, c.ink2)
-                Spacer(Modifier.height(Space.x3))
-            }
-            if (resume != null) {
-                Group(title = "Saved Game") {
-                    PlayerRow(lobby.myName, "Host")
-                    resume.names.forEachIndexed { i, name ->
-                        Divider()
-                        PlayerRow(name, if (resume.filled[i]) "Back" else "Not here yet")
-                    }
-                }
-                Spacer(Modifier.height(Space.x2))
-                Text(
-                    "Carries on at stage ${resume.stage} on ${resume.difficulty.label}. Each phone gets its own seat back; anyone who does not come sits this one out.",
-                    Type.footnote,
-                    c.ink3,
-                    Modifier.padding(start = Space.x1),
-                )
-                Spacer(Modifier.height(Space.x5))
-                LobbyReadyControls(lobby, state.readiness, settings, canChoose = false)
-                PrimaryButton("Continue", { lobby.start() }, Modifier.fillMaxWidth(), enabled = allReady && resume.filled.any { it })
-            } else if (state.players.isEmpty()) {
-                WaitingLine("Waiting for players. Up to seven can join.")
-            } else {
-                Group(title = "Players") {
-                    PlayerRow(lobby.myName, readyLabel(state.readiness, 0, "Host"))
-                    state.players.forEachIndexed { i, name ->
-                        Divider()
-                        PlayerRow(name, readyLabel(state.readiness, i + 1, null))
-                    }
-                }
-                Spacer(Modifier.height(Space.x4))
-                LobbyReadyControls(lobby, state.readiness, settings, canChoose = true)
-                PrimaryButton("Start", { lobby.start() }, Modifier.fillMaxWidth(), enabled = allReady)
-            }
-        }
+        is LobbyState.Hosting, is LobbyState.Joined -> RoomPreparation(lobby,state)
 
         is LobbyState.Searching -> {
             // A tap can ask to join before this screen had permission to search.
@@ -432,20 +355,6 @@ private fun Stage(lobby: CoopLobby, state: LobbyState, saved: Checkpoint?, setti
 
         is LobbyState.Connecting -> WaitingLine("Connecting to ${state.host}")
 
-        is LobbyState.Joined -> {
-            Explain("In ${state.host}'s game", state.readiness?.let { "${it.difficulty.label} campaign" } ?: "")
-            Spacer(Modifier.height(Space.x3))
-            Group(title = "Players") {
-                state.players.forEachIndexed { i, name ->
-                    if (i > 0) Divider()
-                    PlayerRow(name, readyLabel(state.readiness, i, if (i == 0) "Host" else if (i == state.readiness?.self) "You" else null))
-                }
-            }
-            Spacer(Modifier.height(Space.x3))
-            LobbyReadyControls(lobby, state.readiness, settings, canChoose = true)
-            WaitingLine("Everyone must be ready before ${state.host} can start.")
-        }
-
         is LobbyState.Ended -> {
             Explain(state.title, state.message)
             Spacer(Modifier.height(Space.x5))
@@ -460,19 +369,57 @@ private fun readyLabel(status: LobbyStatus?, index: Int, role: String?): String 
 }
 
 @Composable
-private fun LobbyReadyControls(lobby: CoopLobby, status: LobbyStatus?, settings: Settings, canChoose: Boolean) {
-    val c = Theme.colors
-    val choice = status?.choices?.getOrNull(status.self)
-    if (choice == null) { WaitingLine("Synchronizing lobby…"); return }
-    if (canChoose) {
-        Segmented(CharacterDef.entries.map { it.label }, choice.character.ordinal, { lobby.chooseCharacter(CharacterDef.fromId(it)) })
-        CharacterPreview(choice.character, settings.tankLook, settings.difficulty, compact = true)
-        Text("Character applies to new co-op runs; saved games and duels keep their original stats.", Type.footnote, c.ink3)
+private fun RoomPreparation(lobby:CoopLobby,state:LobbyState){
+    val host=state as? LobbyState.Hosting
+    val guest=state as? LobbyState.Joined
+    val resume=host?.resume
+    val status=host?.readiness ?: guest?.readiness
+    val choice=status?.choices?.getOrNull(status.self)
+    val names=if(host!=null)listOf(lobby.myName)+host.players else guest?.players.orEmpty()
+    val code=host?.code ?: guest?.code.orEmpty()
+    val difficulty=resume?.difficulty ?: status?.difficulty ?: Difficulty.NORMAL
+    val ready=status?.choices?.count{it.ready} ?: 0
+    val c=Theme.colors
+    val context=LocalContext.current
+    Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+        Column(Modifier.weight(.43f).fillMaxHeight().depotPanel().padding(8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+            Row(verticalAlignment=Alignment.CenterVertically){
+                FitText(code.ifBlank{"Opening room…"},22f,c.accent,Modifier.weight(1f),true)
+                if(code.isNotBlank())SmallButton("Copy code",{
+                    context.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(android.content.ClipData.newPlainText("TESSEL room",code))
+                })
+            }
+            if(host!=null && resume==null){
+                var label by remember{mutableStateOf(lobby.roomName)}
+                CrewField("Run name",label){label=it;lobby.roomName=it}
+            }
+            FitText("Players · $ready / ${names.size} ready",14f,c.ink,Modifier.fillMaxWidth(),true)
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(3.dp)){
+                names.forEachIndexed{i,name->
+                    FitText("$name · "+readyLabel(status,i,if(i==0)"Host" else null),13f,c.ink2,Modifier.fillMaxWidth(),maxLines=2)
+                }
+                resume?.names?.forEachIndexed{i,name->if(!resume.filled[i]) FitText("$name · Away",12f,c.ink2)}
+                host?.problem?.let{FitText(it,12f,c.danger,Modifier.fillMaxWidth(),maxLines=3)}
+                host?.tapped?.let{FitText("Code sent to $it",12f,c.ink2)}
+            }
+        }
+        Column(Modifier.weight(.57f).fillMaxHeight().depotPanel().padding(8.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
+            FitText(if(resume!=null)"Saved run · Stage ${resume.stage}" else "Campaign difficulty",16f,c.ink,Modifier.fillMaxWidth(),true)
+            if(host!=null && resume==null)Segmented(Difficulty.entries.map{it.label},difficulty.ordinal,{lobby.setRoomDifficulty(Difficulty.entries[it])})
+            else FitText(difficulty.label,15f,c.accent)
+            if(choice!=null && resume==null){
+                FitText("Your tank class",14f,c.ink,Modifier.fillMaxWidth(),true)
+                Segmented(CharacterDef.entries.map{it.label},choice.character.ordinal,{lobby.chooseCharacter(CharacterDef.fromId(it))})
+            }
+            Spacer(Modifier.weight(1f))
+            FitText(when{choice==null->"Synchronizing lobby…";names.size<2->"Waiting for a second player";guest!=null->"The host starts when everyone is ready";else->"Everyone must be ready to start"},12f,c.ink2,Modifier.fillMaxWidth(),maxLines=2)
+            Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){
+                DepotAction(if(choice?.ready==true)"Not ready" else "Ready",{choice?.let{lobby.setReady(!it.ready)}},Modifier.weight(1f).height(38.dp),enabled=choice!=null)
+                if(host!=null)DepotAction(if(resume==null)"Start" else "Continue",lobby::start,Modifier.weight(1f).height(38.dp),
+                    enabled=status!=null && status.choices.size>=2 && status.choices.all{it.ready} && (resume==null || resume.filled.any{it}),primary=true)
+            }
+        }
     }
-    Spacer(Modifier.height(Space.x3))
-    Text("${status.choices.count { it.ready }} / ${status.choices.size} ready", Type.subhead, c.ink2)
-    SecondaryButton(if (choice.ready) "Not ready" else "Ready", { lobby.setReady(!choice.ready) }, Modifier.fillMaxWidth())
-    Spacer(Modifier.height(Space.x3))
 }
 
 /** The co-op run this phone saved: where it stands and who was in it. Discarding asks once more. */

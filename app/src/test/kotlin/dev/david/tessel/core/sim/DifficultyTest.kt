@@ -27,12 +27,12 @@ class DifficultyTest {
             assertTrue(harder.shotSpeed > easier.shotSpeed)
             assertTrue(harder.attackRate > easier.attackRate)
             assertTrue(harder.bonusHp < easier.bonusHp)
-            assertTrue(harder.coinValue < easier.coinValue)
+            assertTrue(harder.coinValue > easier.coinValue)
         }
     }
 
     @Test
-    fun easyGivesMoreHealthAndCoinsAndSofterEnemies() {
+    fun easyGivesMoreStartingHealthAndSofterEnemies() {
         val easy = at(Difficulty.EASY)
         val normal = at(Difficulty.NORMAL)
         assertEquals(Balance.PLAYER_HP + 4, easy.players.maxHp[0])

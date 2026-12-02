@@ -129,7 +129,13 @@ class MenuPatchInteractionTest{
         ui.onNodeWithText("Buy rank",substring=true).assertDoesNotExist()
         val wallet=ledger.gems
         ui.onNodeWithContentDescription("Inspect Basic").performClick()
-        ui.onNodeWithText(Techniques.of(f).name+" · Rank 1").assertExists()
+        ui.onNodeWithText(Techniques.of(f).name).assertExists()
+        ui.onNodeWithText("Level 4").assertIsDisplayed()
+        ui.onNodeWithText("Level 7").assertIsDisplayed().performClick()
+        ui.onNodeWithText("Unlocks at tank level 7").assertExists()
+        ui.runOnIdle{assertEquals(0,kits[f]?.ability ?: 0)}
+        ui.onNodeWithText(Techniques.of(f).name).performClick()
+        ui.onNodeWithText("Shot damage").assertDoesNotExist()
         ui.onNodeWithText("Long shot").performScrollTo().performClick()
         ui.runOnIdle{assertTrue(kits[f]?.alternate==true)}
         ui.onNodeWithText("Unequip ability").performScrollTo().performClick()
@@ -161,7 +167,7 @@ class MenuPatchInteractionTest{
         ui.onNodeWithContentDescription("Inspect Triplet").assertDoesNotExist()
         ui.onNodeWithContentDescription("Inspect Twin").performClick()
         ui.onNodeWithContentDescription("Inspect Twin").performClick()
-        ui.onNodeWithText(Techniques.of(TankEvolution.TWIN).name+" · Rank",substring=true).assertExists()
+        ui.onNodeWithText(Techniques.of(TankEvolution.TWIN).name).assertExists()
         ui.onNodeWithContentDescription("Inspect Triplet").performClick()
         ui.onNodeWithText("Evolved from Twin").assertExists()
         ui.onNodeWithContentDescription("Inspect Triplet").performTouchInput{
@@ -206,6 +212,27 @@ class MenuPatchInteractionTest{
         assertEquals(gold-rankPrice,ledger.gold)
         val loaded=Ledger.read(ledger.write())!!
         assertEquals(1,loaded.rank(GeneralTrack.DAMAGE));assertEquals(1,loaded.gates(GeneralTrack.DAMAGE))
+    }
+
+    @Test
+    @Config(qualifiers="w740dp-h320dp-land-night-240dpi")
+    fun setupAndFullRoomKeepPrimaryControlsInView(){
+        val game=dev.david.tessel.platform.game.GameSurfaceView(ui.activity)
+        val lobby=dev.david.tessel.platform.net.CoopLobby(ui.activity,game)
+        val names=(1..7).map{"Player $it"}
+        val ready=dev.david.tessel.core.net.LobbyStatus(1,0,List(8){dev.david.tessel.core.net.LobbyChoice(ready=true)})
+        var state by mutableStateOf<dev.david.tessel.platform.net.LobbyState>(dev.david.tessel.platform.net.LobbyState.Idle)
+        ui.setContent{TesselTheme{LobbyScreen(lobby,state,null,dev.david.tessel.platform.store.Settings(),{},serverProbe={it(false,"Offline fixture")})}}
+        ui.onNodeWithText("CREATE ROOM").assertIsDisplayed()
+        ui.onNodeWithText("JOIN ROOM").assertIsDisplayed()
+        ui.onNodeWithTag("room-code-field").assertIsDisplayed()
+        ui.runOnIdle{state=dev.david.tessel.platform.net.LobbyState.Hosting("ABC234",names,readiness=ready)}
+        ui.onNodeWithText("Start").assertIsDisplayed().assertIsEnabled()
+        ui.onNodeWithText("Not ready").assertIsDisplayed()
+        ui.onNodeWithText("Impossible").assertIsDisplayed()
+        ui.runOnIdle{state=dev.david.tessel.platform.net.LobbyState.Joined("Host","ABC234",listOf("Host")+names,ready.copy(self=1))}
+        ui.onNodeWithText("Not ready").assertIsDisplayed().assertIsEnabled()
+        ui.onNodeWithText("Start").assertDoesNotExist()
     }
 
     @Test fun aimButtonHasACompactTouchTargetAndRespectsCooldown(){

@@ -55,12 +55,14 @@ internal fun TechniquePanel(ledger:Ledger,sector:Int,onBuy:(String)->Unit,onBack
 }
 
 @Composable
-internal fun TechniqueControl(frame:TankEvolution,active:Int,cooldown:Int,activate:()->Unit){
+internal fun TechniqueControl(frame:TankEvolution,active:Int,cooldown:Int,choice:Int=0,activate:()->Unit){
     val c=Theme.colors
-    val technique=Techniques.of(frame)
+    val technique=Techniques.of(frame,choice)
     val seconds=maxOf(active,cooldown)
     val label=when{
         seconds>0->"${seconds}s"
+        choice==1->"Repair"
+        choice==2->"Drive"
         technique.kind==TechniqueKind.BARREL_CYCLE->"Boost"
         technique.kind==TechniqueKind.STREAMLINE || technique.kind==TechniqueKind.OVERCHARGE->"Boost"
         technique.kind==TechniqueKind.AUTO_AIM->"Aim"

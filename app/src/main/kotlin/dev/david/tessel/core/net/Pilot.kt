@@ -87,7 +87,7 @@ class Pilot {
         }
         shots.sweep()
 
-        if (!s.alternate[me]) nextBarrel = 0
+        if (!s.cycling[me]) nextBarrel = 0
         reload -= TICK_SECONDS
         var fired = false
         if (standing && firing && aiming && !held && !s.evolution[me].melee && !s.evolution[me].drones) {
@@ -110,8 +110,7 @@ class Pilot {
         val frame=s.evolution[me]
         val mounts=dev.david.tessel.core.content.TankWeaponGeometry.projectileMounts(frame,s.volley[me],s.bulletRadius[me])
         val r=Balance.PLAYER_RADIUS
-        val technique = dev.david.tessel.core.content.Techniques.of(frame)
-        lastFiredBarrel = technique.barrelFor(s.alternate[me], nextBarrel, mounts.size)
+        lastFiredBarrel = if(s.cycling[me] && mounts.size>1) nextBarrel%mounts.size else -1
         val cycle = lastFiredBarrel >= 0
         for(k in mounts.indices){
             if (cycle && k != lastFiredBarrel) continue

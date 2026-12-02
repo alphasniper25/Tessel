@@ -2,7 +2,7 @@
 package dev.david.tessel.core.balance
 
 object GameBalance {
-    const val CHECKSUM = "d1110d23d594201b8530b6e81b0337b3014ad187dfe6f2eb40b73cc4b0e8eaaf"
+    const val CHECKSUM = "d48a1671a8c85f5ce506b97080a8c6fd32a0a3252c561e43cb3d081721e8ee35"
     class DifficultyTuning(
         val spawn: Float,
         val speed: Float,
@@ -215,16 +215,16 @@ object GameBalance {
             const val bossDamageStage: Int = 25
             const val bossRampStart: Int = 15
             const val bossRampEnd: Int = 50
-            const val lateBossEasy: Float = 0.18f
-            const val lateBossNormal: Float = 0.4f
-            const val lateBossHard: Float = 0.65f
-            const val lateBossImpossible: Float = 0.9f
+            const val lateBossEasy: Float = 0.24f
+            const val lateBossNormal: Float = 0.55f
+            const val lateBossHard: Float = 1.05f
+            const val lateBossImpossible: Float = 1.75f
         }
         object Difficulties {
             val EASY = DifficultyTuning(0.6f, 0.75f, 0.55f, 0.45f, 0.75f, 0.6f, 4, 1.1f, 0.6f)
-            val NORMAL = DifficultyTuning(0.78f, 0.87f, 0.8f, 0.59f, 0.9f, 0.85f, 2, 1.02f, 1.0f)
-            val HARD = DifficultyTuning(1.2f, 1.06f, 1.15f, 1.15f, 1.05f, 1.1f, 0, 1.0f, 1.5f)
-            val IMPOSSIBLE = DifficultyTuning(1.6f, 1.2f, 1.5f, 1.6f, 1.2f, 1.35f, -2, 0.97f, 2.2f)
+            val NORMAL = DifficultyTuning(0.78f, 0.87f, 0.8f, 0.59f, 0.9f, 0.85f, 2, 1.18f, 1.0f)
+            val HARD = DifficultyTuning(1.2f, 1.06f, 1.15f, 1.38f, 1.05f, 1.19f, 0, 1.38f, 1.5f)
+            val IMPOSSIBLE = DifficultyTuning(1.6f, 1.2f, 1.68f, 2.24f, 1.34f, 1.62f, -2, 1.72f, 2.2f)
             private val rows = arrayOf(
                 EASY, NORMAL, HARD, IMPOSSIBLE,
             )
@@ -867,9 +867,9 @@ object GameBalance {
         const val excessReductionPercent: Int = 75
         object DifficultyRewards {
             val EASY = DifficultyReward(0.93, 1)
-            val NORMAL = DifficultyReward(1.0, 2)
-            val HARD = DifficultyReward(1.05, 3)
-            val IMPOSSIBLE = DifficultyReward(1.1, 4)
+            val NORMAL = DifficultyReward(1.08, 2)
+            val HARD = DifficultyReward(1.32, 3)
+            val IMPOSSIBLE = DifficultyReward(1.68, 4)
             private val rows = arrayOf(
                 EASY, NORMAL, HARD, IMPOSSIBLE,
             )

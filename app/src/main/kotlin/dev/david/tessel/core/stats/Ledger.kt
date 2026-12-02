@@ -462,12 +462,21 @@ class Ledger {
     }
     fun rank(track:GeneralTrack)=repeatRanks[track.ordinal]
     fun gates(track:GeneralTrack)=repeatGates[track.ordinal]
+    fun abilityUnlocked(f:TankEvolution,choice:Int):Boolean {
+        val required=Techniques.unlockLevels.getOrNull(choice) ?: return false
+        return ownsTank(f) && (level(f)>0 || CampaignBook.levelProgress(campaign.experience(f)).level>=required)
+    }
     val expansionProfile get() = equippedProfile(emptyMap())
     fun equippedProfile(loadouts: Map<TankEvolution,TankLoadout>):ExpansionProfile {
         return ExpansionProfile.fromOwned(expansions,GeneralTrack.entries.map {
         effectiveRank(it) + OrganicResearch.prestigeCounts(generalPrestige)
     },abilityEnabled={f->loadouts[f]?.equipped(TankLoadout.ABILITY)!=false},
-        prestigePower={f->OrganicResearch.prestigeCounts(level(f))}, alternate={f->loadouts[f]?.alternate==true}) { frame, effect ->
+        prestigePower={f->OrganicResearch.prestigeCounts(level(f))}, alternate={f->loadouts[f]?.alternate==true},
+        loadFlags={f->
+            val kit=loadouts[f] ?: TankLoadout.DEFAULT
+            (if(kit.ability!=0 && abilityUnlocked(f,kit.ability))kit.ability else 0) or
+                (if(kit.staggered && f.barrels>1 && !f.drones && !f.melee)4 else 0)
+        }) { frame, effect ->
         val bridge = OrganicResearch.bridges.sumOf { if (it.effect == effect && it.applies(frame) && ownsBridge(it)) it.counts else 0 }
         val old = if (effect in TankMastery.effects) (veteranRank(frame,effect) - masteryRank(frame,effect)).coerceAtLeast(0) else 0
         old + bridge.coerceAtMost(B.Organic.bridgeStackCap) + when(effect){
@@ -691,10 +700,18 @@ class Ledger {
         researchSkills=researchSkills or dev.david.tessel.core.content.SkillGraph.bit(id)
         return true
     }
+    fun campaignGold(e:RunEntry):Int {
+        val base=dev.david.tessel.core.content.ResearchProgress.reward(e.stage,e.bosses,e.won,e.left)
+        val factor=B.Economy.DifficultyRewards[e.difficulty.ordinal].clearMultiplier /
+            B.Economy.DifficultyRewards[Difficulty.NORMAL.ordinal].clearMultiplier
+        val amount=kotlin.math.round(base*factor).toInt()
+        return GeneralProgress.reward(amount,effectiveRank(GeneralTrack.FORTUNE))
+    }
+
     private fun awardResearch(e:RunEntry){
         if(e.left)return
         val rp=dev.david.tessel.core.content.ResearchProgress
-        researchCores=(researchCores.toLong()+GeneralProgress.reward(rp.reward(e.stage,e.bosses,e.won),effectiveRank(GeneralTrack.FORTUNE))).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+        researchCores=(researchCores.toLong()+campaignGold(e)).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
         researchStage=maxOf(researchStage,rp.cleared(e.stage,e.won))
     }
     val best = arrayOfNulls<Best>(Difficulty.entries.size)

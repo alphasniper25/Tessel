@@ -92,7 +92,7 @@ internal fun TesselApp(
     val ledger by ledgerStore.state.collectAsState()
     val savedRuns by soloSaves.saves.collectAsState()
     val ads=remember(game){(game.context as? android.app.Activity)?.let{dev.david.tessel.platform.ads.continueAds(it)} ?: dev.david.tessel.platform.ads.DisabledContinueAds()}
-    val mode by game.mode.collectAsState()
+    val mode by game.mode.collectAsState(context=kotlinx.coroutines.Dispatchers.Main.immediate)
     val battleFrame by game.battleFrame.collectAsState()
     val technique by game.technique.collectAsState()
     val adState by ads.state.collectAsState()
@@ -222,7 +222,7 @@ internal fun TesselApp(
 
         if(mode==Mode.PLAYING && tutorialNow==null && !held && !duel && technique.rank>0){
             Box(Modifier.align(Alignment.TopEnd).windowInsetsPadding(WindowInsets.displayCutout).padding(top=62.dp,end=12.dp)){
-                dev.david.tessel.ui.screens.TechniqueControl(battleFrame,technique.active,technique.cooldown,game::activateTechnique)
+                dev.david.tessel.ui.screens.TechniqueControl(battleFrame,technique.active,technique.cooldown,technique.choice,game::activateTechnique)
             }
         }
         val waitingOnSomeone = lobbyState is LobbyState.Reconnecting || held
@@ -546,7 +546,7 @@ internal fun TesselApp(
                 clearedStage=if(account)ledger.researchStage else currentShop?.stage ?: ((run?.stage ?: 1)-1).coerceAtLeast(0),
                 mask=if(account)ledger.researchSkills else currentShop?.skillNodes ?: run?.skillNodes ?: 0L,
                 coins=if(account)ledger.gold else currentShop?.coins ?: run?.coinsInHand ?: 0,
-                canSpend=account || (currentShop!=null && !currentShop.selfReady && currentShop.perkOffers.isEmpty()),
+                canSpend=account || (currentShop!=null && !currentShop.selfReady),
                 runLayers=currentShop?.runLayers ?: dev.david.tessel.core.content.RunLayers.EMPTY,
                 onSpend={id->if(account)ledgerStore.buyResearch(id) else game.buySkill(id)},
                 permanent=account,

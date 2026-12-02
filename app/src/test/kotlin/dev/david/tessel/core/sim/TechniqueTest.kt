@@ -81,13 +81,12 @@ class TechniqueTest{
         assertEquals(-1f,p.aimX[0],.001f)
     }
     @Test fun alternatingFireUsesEachBarrelOnHostAndGuest() {
-        for (frame in listOf(TankEvolution.TWIN, TankEvolution.TRIPLET)) {
+        for (frame in TankEvolution.entries.filter{it.barrels>1 && !it.melee && !it.drones}) {
             val w = World(seed=72)
             w.spawning = false
             w.devSetFrame(frame)
             val player = w.players
-            player.expansionProfiles[0] = profile(frame)
-            player.expansionProfiles[0]=player.expansionProfiles[0].withMode(frame,true)
+            player.expansionProfiles[0]=ExpansionProfile.fromOwned(ownership(frame),alternate={true},loadFlags={4})
             assertEquals(0,player.techniqueActive[0])
             val buf = Wire.buffer(MAX_MESSAGE * 2)
             Protocol.writeSnapshot(buf,w,false,false,0,Events(),Events(),Events(),0,Echo())
@@ -153,7 +152,7 @@ class TechniqueTest{
         }
         for ((i,difficulty) in Difficulty.entries.withIndex()) {
             assertEquals(1f,CampaignScaling.lateBossHealth(15,difficulty),0f)
-            assertEquals(listOf(1.18f,1.40f,1.65f,1.90f)[i],CampaignScaling.lateBossHealth(50,difficulty),.001f)
+            assertEquals(listOf(1.24f,1.55f,2.05f,2.75f)[i],CampaignScaling.lateBossHealth(50,difficulty),.001f)
         }
     }
 
@@ -187,6 +186,38 @@ class TechniqueTest{
         val resumed=Checkpoint.read(world.capture().write())!!
         assertEquals(equipped,resumed.expansionProfiles[0])
         assertEquals(equipped,Wire.readLobbyChoice(Wire.lobbyChoice(1,LobbyChoice(expansion=equipped)))!!.second.expansion)
+    }
+
+    @Test fun leveledAbilityLoadoutPersistsAndUsesAuthoritativeStats(){
+        val l=Ledger().apply{grantTestCurrency(0,10000)}
+        val f=TankEvolution.BASIC
+        assertTrue(l.checkoutTank(f))
+        val kit=mapOf(f to TankLoadout(ability=1))
+        assertEquals(0,l.equippedProfile(kit).choice(f))
+        repeat(3){assertTrue(l.buyTankLevel(l.tankLevelQuote(f)!!))}
+        assertTrue(l.abilityUnlocked(f,1));assertFalse(l.abilityUnlocked(f,2))
+        val w=World(seed=70)
+        w.spawning=false
+        val pl=w.players
+        pl.expansionProfiles[0]=l.equippedProfile(kit)
+        assertFalse(w.activateTechnique(0))
+        pl.hp[0]=1
+        assertTrue(w.activateTechnique(0))
+        assertEquals(1+Techniques.of(f,1).heal(pl.maxHp[0],1),pl.hp[0])
+        assertFalse(w.activateTechnique(0))
+        repeat(3){assertTrue(l.buyTankLevel(l.tankLevelQuote(f)!!))}
+        val surge=kit.mapValues{it.value.copy(ability=2)}
+        assertEquals(surge,TankLoadout.decode(TankLoadout.encode(surge)))
+        val drive=l.equippedProfile(surge)
+        assertEquals(drive,Wire.readLobbyChoice(Wire.lobbyChoice(1,LobbyChoice(expansion=drive)))!!.second.expansion)
+        pl.expansionProfiles[0]=drive;pl.techniqueCooldown[0]=0
+        val speed=pl.moveSpeed(0)
+        assertTrue(w.activateTechnique(0));assertTrue(pl.moveSpeed(0)>speed)
+        val data=Wire.buffer(MAX_MESSAGE*2)
+        Protocol.writeSnapshot(data,w,false,false,0,Events(),Events(),Events(),0,Echo())
+        val snap=Snapshot();Protocol.readSnapshot(Wire.open(Wire.finish(data)),snap)
+        assertEquals(2,snap.abilityChoice[0]);assertEquals(pl.moveSpeed(0),snap.moveSpeed[0],.001f)
+        assertEquals(drive,Checkpoint.read(w.capture().write())!!.expansionProfiles[0])
     }
 
     @Test fun roomDifficultySurvivesWireAndInvalidatesEarlierReadyVotes() {

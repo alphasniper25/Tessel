@@ -447,10 +447,10 @@ fun UpgradeWorkspace(shop:ShopView,vibrate:Boolean,onBuy:(Int)->Unit,onHeal:()->
             }
             if(wide)Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
                 Row(Modifier.weight(1f),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp),content=summary)
-                Segmented(listOf("Upgrade Tree","Passives","Stats"),tab,{tab=it;feedback()},Modifier.weight(1.2f))
+                Segmented(listOf(if(pending)"Boss reward" else "Upgrade Tree","Passives","Stats"),tab,{tab=it;feedback()},Modifier.weight(1.2f))
             }else Column(verticalArrangement=Arrangement.spacedBy(4.dp)){
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp),content=summary)
-                Segmented(listOf("Upgrade Tree","Passives","Stats"),tab,{tab=it;feedback()})
+                Segmented(listOf(if(pending)"Boss reward" else "Upgrade Tree","Passives","Stats"),tab,{tab=it;feedback()})
             }
         }
         Box(Modifier.weight(1f).fillMaxWidth()){
@@ -463,7 +463,7 @@ fun UpgradeWorkspace(shop:ShopView,vibrate:Boolean,onBuy:(Int)->Unit,onHeal:()->
                         PrimaryButton(if(shop.devPreview)"Exit trial" else "Save & Exit",onSave)
                     }
                 }
-                pending->RewardChoices(shop){feedback();onPerk(it)}
+                pending && tab==0->RewardChoices(shop){feedback();onPerk(it)}
                 tab==1->SkillTreeScreen(shop.stage,shop.skillNodes,shop.coins,!shop.selfReady,{feedback();onSkill(it)},{tab=0},"Shop",embedded=true,runLayers=shop.runLayers)
                 tab==2->TankShopStats(shop)
                 else->AbilityRankShop(shop,{feedback();onBuy(it)},{slot,v->feedback();onLock(slot,v)},session)

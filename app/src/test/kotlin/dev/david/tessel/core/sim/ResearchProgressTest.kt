@@ -6,7 +6,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ResearchProgressTest{
-    private fun run(left:Boolean=false)=RunEntry(1L,Difficulty.NORMAL,11,300,100,50,1000,2,1,-1,left,100,100,0,0,0,1,false)
+    private fun run(left:Boolean=false,difficulty:Difficulty=Difficulty.NORMAL)=RunEntry(1L,difficulty,11,300,100,50,1000,2,1,-1,left,100,100,0,0,0,1,false)
     @Test fun accountCurrencyIsEarnedSpentAndSaved(){
         val l=Ledger()
         l.record(run(true));assertEquals(0,l.researchCores)
@@ -19,6 +19,23 @@ class ResearchProgressTest{
         val saved=Ledger.read(l.write())!!
         assertEquals(l.researchSkills,saved.researchSkills);assertEquals(l.researchCores,saved.researchCores)
     }
+    @Test fun difficultyRaisesRunCoinsAndTheGoldActuallyCredited(){
+        var previousGold=0
+        var previousClear=0
+        for(difficulty in Difficulty.entries){
+            val account=Ledger()
+            val entry=run(difficulty=difficulty)
+            val quote=account.campaignGold(entry)
+            account.record(entry)
+            assertEquals(quote,account.gold)
+            assertTrue(account.gold>previousGold)
+            previousGold=quote
+            val clear=CampaignEconomy.clearReward(10,30,20,difficulty)
+            assertTrue(clear>previousClear)
+            previousClear=clear
+        }
+    }
+
     @Test fun permanentSkillsSeedOnceAndSurviveSave(){
         val w=World(seed=1);val p=w.players
         val mask=SkillGraph.bit(27) or SkillGraph.bit(28)

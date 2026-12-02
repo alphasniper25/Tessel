@@ -1,5 +1,6 @@
 package dev.david.tessel.core.sim
 
+import dev.david.tessel.core.content.Difficulty
 import dev.david.tessel.core.balance.GameBalance as B
 
 import dev.david.tessel.core.content.Attack
@@ -250,11 +251,12 @@ internal class Brains(private val w: World) {
                 val dy = w.players.y[target] - e.y[i]
                 if (dx * dx + dy * dy > def.range * def.range) return
                 e.angle[i] = atan2(dy, dx)
-                enter(i, WINDUP)
+                enter(i, if(w.difficulty==Difficulty.IMPOSSIBLE) CHARGE else WINDUP)
             }
             WINDUP -> {
-                e.cue[i] = e.modeTicks[i] / WINDUP_TICKS.toFloat()
-                if (e.modeTicks[i] >= WINDUP_TICKS) enter(i, CHARGE)
+                val windup = if(w.difficulty==Difficulty.HARD) WINDUP_TICKS*3/4 else WINDUP_TICKS
+                e.cue[i] = e.modeTicks[i] / windup.toFloat()
+                if (e.modeTicks[i] >= windup) enter(i, CHARGE)
             }
             CHARGE -> {
                 e.cue[i] = 0f
@@ -438,11 +440,11 @@ internal class Brains(private val w: World) {
                 }
                 if (e.modeTicks[i] >= seconds(B.Enemies.BossPatterns.Lancer.hoverSeconds) && target >= 0) {
                     e.angle[i] = angleTo(i, target)
-                    enter(i, LANCE_WINDUP)
+                    enter(i, if(w.difficulty==Difficulty.IMPOSSIBLE) LANCE_CHARGE else LANCE_WINDUP)
                 }
             }
             LANCE_WINDUP -> {
-                val windup = seconds(if (phase == 3) B.Enemies.BossPatterns.Lancer.lateWindup else B.Enemies.BossPatterns.Lancer.windup)
+                val windup = seconds((if (phase == 3) B.Enemies.BossPatterns.Lancer.lateWindup else B.Enemies.BossPatterns.Lancer.windup) * if(w.difficulty==Difficulty.HARD) .75f else 1f)
                 e.cue[i] = e.modeTicks[i] / windup.toFloat()
                 if (e.modeTicks[i] >= windup) enter(i, LANCE_CHARGE)
             }
@@ -460,7 +462,7 @@ internal class Brains(private val w: World) {
                     e.aux[i] += 1f
                     if (phase == 3 && e.aux[i] < 3f && target >= 0) {
                         e.angle[i] = angleTo(i, target)
-                        enter(i, LANCE_WINDUP)
+                        enter(i, if(w.difficulty==Difficulty.IMPOSSIBLE) LANCE_CHARGE else LANCE_WINDUP)
                     } else {
                         e.aux[i] = 0f
                         e.timer[i] = seconds(B.Enemies.BossPatterns.Lancer.recoverySeconds)

@@ -10,10 +10,10 @@ class Workshop67Test {
         val account=Ledger().apply{migrateGarage(0);grantTestCurrency(1000,100)}
         account.campaign.acceptWindow(0,Workshop.snapshot(account))
         val first=Workshop.stock(account,0)
-        assertEquals(16,first.distinct().size)
+        assertEquals(20,first.distinct().size)
         assertTrue(first.groupBy(Workshop::shelf).values.all{it.size==4})
         assertTrue(first.filter{Workshop.shelf(it)==Workshop.Shelf.COLORS}.all{GarageCatalog.items[it].slot==CosmeticSlot.PAINT})
-        assertEquals(4,first.map(Workshop::shelf).distinct().size)
+        assertEquals(5,first.map(Workshop::shelf).distinct().size)
         assertEquals(0L,Workshop.window(14_399_999L))
         assertEquals(1L,Workshop.window(14_400_000L))
         assertTrue(first.intersect(Workshop.stock(account,1).toSet()).isEmpty())

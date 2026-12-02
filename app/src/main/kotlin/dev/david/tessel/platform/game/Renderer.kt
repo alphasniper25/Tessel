@@ -125,7 +125,7 @@ class Renderer(private val density: Float, palette: Palette) {
         drawStrike(canvas, w, view)
         drawCoreTrail(canvas,w,view)
         drawCoins(canvas, w, blend, view)
-        drawLines(canvas, w, blend, view)
+        if(w.difficulty!=dev.david.tessel.core.content.Difficulty.IMPOSSIBLE)drawLines(canvas, w, blend, view)
         drawBubbles(canvas, w, blend, view)
         drawEnemies(canvas, w, blend, view)
         shards.draw(canvas, view, fill)

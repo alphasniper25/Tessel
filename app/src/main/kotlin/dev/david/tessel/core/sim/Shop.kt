@@ -126,8 +126,7 @@ class Shop {
 
     /** Separate, optional coin purchase; never consumes an upgrade card or creates a forced reward. */
     private fun canSpendSkill(w:World,p:Int) =
-        w.phase==Phase.SHOP && !w.duel.on && p in 0 until w.playerCount && w.players.present[p] &&
-        !perkPending(p)
+        w.phase==Phase.SHOP && !w.duel.on && p in 0 until w.playerCount && w.players.present[p]
     fun canBuySkill(w:World,p:Int,id:Int):Boolean {
         if (!canSpendSkill(w,p)) return false
         if (id < SkillGraph.COUNT) return SkillGraph.canBuy(w.players.skillMask(p),id,w.stage,w.players.coins[p])

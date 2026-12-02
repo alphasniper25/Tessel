@@ -109,7 +109,7 @@ fun RunOverCard(visible: Boolean, summary: RunSummary?, onAgain: () -> Unit, onH
                 Spacer(Modifier.height(Space.x4))
                 KilledBy(summary.killedBy)
                 ScoreBlock(summary)
-                if(summary.researchEarned>0)Text("+${summary.researchEarned} Research Cores · permanent skill tree",Type.subhead,c.accent,Modifier.padding(top=6.dp))
+                if(summary.researchEarned>0)Text("+${summary.researchEarned} Gold · shop and passive tree",Type.subhead,c.accent,Modifier.padding(top=6.dp))
                 if(summary.gemsEarned>0)Text("+${summary.gemsEarned} Gems · specialization expansion",Type.subhead,c.coin,Modifier.padding(top=4.dp))
                 }
                 Spacer(Modifier.height(Space.x2))

@@ -41,7 +41,7 @@ enum class Difficulty(
         shotSpeed = B.Global.Difficulties.HARD.shotSpeed, attackRate = B.Global.Difficulties.HARD.attackRate, bonusHp = B.Global.Difficulties.HARD.bonusHp, coinValue = B.Global.Difficulties.HARD.coinValue, score = B.Global.Difficulties.HARD.score,
     ),
     IMPOSSIBLE(
-        "Impossible", "Everything at once. Eight health. Good luck.",
+        "Impossible", "Enemies charge without warning. Bosses gain the most health. Highest coin payout.",
         spawn = B.Global.Difficulties.IMPOSSIBLE.spawn, speed = B.Global.Difficulties.IMPOSSIBLE.speed, toughness = B.Global.Difficulties.IMPOSSIBLE.toughness, bossToughness = B.Global.Difficulties.IMPOSSIBLE.bossToughness,
         shotSpeed = B.Global.Difficulties.IMPOSSIBLE.shotSpeed, attackRate = B.Global.Difficulties.IMPOSSIBLE.attackRate, bonusHp = B.Global.Difficulties.IMPOSSIBLE.bonusHp, coinValue = B.Global.Difficulties.IMPOSSIBLE.coinValue, score = B.Global.Difficulties.IMPOSSIBLE.score,
     ),

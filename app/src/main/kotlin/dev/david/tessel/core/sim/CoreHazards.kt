@@ -35,8 +35,13 @@ class CoreHazards(private val w: World) {
         }
         if(nextBeam>0)nextBeam--
         if(hidden==0 && !beamActive && w.core.strike==CoreFight.STRIKE_NONE && nextBeam==0){
-            nextBeam=B.Enemies.CoreHazards.beamInterval*TICK_HZ
-            target=w.nearestPlayer(e.x[i],e.y[i]); if(target>=0){warning=TICK_HZ;val dx=p.x[target]-e.x[i];val dy=p.y[target]-e.y[i];val d=sqrt(dx*dx+dy*dy).coerceAtLeast(.1f);val at=(d-B.Enemies.CoreHazards.beamLead).coerceAtLeast(0f);headX=e.x[i]+dx/d*at;headY=e.y[i]+dy/d*at}
+            val pressure=when(w.difficulty){
+                dev.david.tessel.core.content.Difficulty.HARD -> .85f
+                dev.david.tessel.core.content.Difficulty.IMPOSSIBLE -> .65f
+                else -> 1f
+            }
+            nextBeam=(B.Enemies.CoreHazards.beamInterval*TICK_HZ*pressure).toInt()
+            target=w.nearestPlayer(e.x[i],e.y[i]); if(target>=0){warning=if(w.difficulty==dev.david.tessel.core.content.Difficulty.IMPOSSIBLE)1 else (TICK_HZ*pressure).toInt();val dx=p.x[target]-e.x[i];val dy=p.y[target]-e.y[i];val d=sqrt(dx*dx+dy*dy).coerceAtLeast(.1f);val at=(d-B.Enemies.CoreHazards.beamLead).coerceAtLeast(0f);headX=e.x[i]+dx/d*at;headY=e.y[i]+dy/d*at}
         }
         if(warning>0 && --warning==0) firing=B.Enemies.CoreHazards.beamSeconds*TICK_HZ
         if(firing>0 && hidden==0){

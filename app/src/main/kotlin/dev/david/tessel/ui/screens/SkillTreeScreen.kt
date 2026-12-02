@@ -226,7 +226,7 @@ fun SkillTreeScreen(clearedStage:Int,mask:Long,coins:Int,canSpend:Boolean,
                     Row(verticalAlignment=Alignment.CenterVertically){FitText(track.title,18f,c.ink,Modifier.weight(1f),true);MapButton("×",{selected=-1})}
                     Text("Run rank $rank / $cap · ${runLayers.layers(track)} Gem layers",Type.footnote,c.accent)
                     Text("$detail per rank this run",Type.footnote,c.ink)
-                    val action=when{rank>=cap->"Layer complete";clearedStage<SkillGraph.FIRST_STAGE->"Opens after stage 3";else->"Buy rank ${rank+1} · $price coins"}
+                    val action=when{rank>=cap->"Layer complete";!canSpend->"Purchases paused";coins<price && clearedStage>=SkillGraph.FIRST_STAGE->"Need ${price-coins} more coins";clearedStage<SkillGraph.FIRST_STAGE->"Opens after stage 3";else->"Buy rank ${rank+1} · $price coins"}
                     PrimaryButton(action,{onSpend(RunLayers.action(track,rank))},Modifier.fillMaxWidth(),enabled=canBuy)
                 }
             }

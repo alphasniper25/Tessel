@@ -104,10 +104,11 @@ class PlayerState {
     fun techniqueRank(p:Int)=if(techniquePreview[p])Techniques.MAX_RANK else expansionProfiles[p].techniqueRank(evolution[p])
     val defenseCooldown=IntArray(MAX_PLAYERS)
     fun counterShots(p:Int)=has(p,Perks.POINT_DEFENSE)
+    fun technique(p:Int)=Techniques.of(evolution[p],expansionProfiles[p].choice(evolution[p]))
     private fun techniqueMultiplier(p:Int,boost:TechniqueBoost):Float{
         if(techniqueActive[p]<=0)return 1f
         val rank=techniqueRank(p);if(rank<=0)return 1f
-        val def=Techniques.of(evolution[p]);return if(def.boost==boost)def.multiplier(rank) else 1f
+        val def=technique(p);return if(def.boost==boost)def.multiplier(rank) else 1f
     }
     fun droneModes(p:Int)=if(techniquePreview[p])Techniques.ALL_MODES else expansionProfiles[p].droneModes()
     fun droneMode(p:Int,requested:Int)=Techniques.allowedMode(droneModes(p),requested)
@@ -178,7 +179,7 @@ class PlayerState {
     private fun fitting(p:Int)=expansionProfiles[p].fittingFactor(evolution[p])
     fun pulseReach(p:Int)=Techniques.of(evolution[p]).pulseReach(techniqueRank(p).coerceAtLeast(1))*fitting(p)
     fun range(p: Int) = (selectedMode(p)?.range ?: 1f) * scaled(p, UpgradeStat.RANGE, Balance.BULLET_RANGE) * evolution[p].reach * skillFactor(p,SkillBonus.RANGE) * signatureFactor(p,SignatureEffect.RANGE) * techniqueMultiplier(p,TechniqueBoost.RANGE) * signatureFactor(p,SignatureEffect.FIRING) * (if(PassiveExpansion.signature(evolution[p])==SignatureEffect.CALIBER)fitting(p) else 1f)
-    fun moveSpeed(p: Int) = (selectedMode(p)?.movement ?: 1f) * scaled(p, UpgradeStat.SPEED, Balance.PLAYER_SPEED) * character[p].speedScale * evolution[p].move * (1f + upgradeDelta(p,UpgradeStat.SPEED_BONUS)) * skillFactor(p,SkillBonus.SPEED) * expansionFactor(p,ExpansionEffect.MOBILITY) * signatureFactor(p,SignatureEffect.RAM_POWER) * if (has(p, Perks.QUICK_FEET)) B.Tanks.Perks.quickFeetMove else 1f
+    fun moveSpeed(p: Int) = techniqueMultiplier(p,TechniqueBoost.MOVEMENT) * (selectedMode(p)?.movement ?: 1f) * scaled(p, UpgradeStat.SPEED, Balance.PLAYER_SPEED) * character[p].speedScale * evolution[p].move * (1f + upgradeDelta(p,UpgradeStat.SPEED_BONUS)) * skillFactor(p,SkillBonus.SPEED) * expansionFactor(p,ExpansionEffect.MOBILITY) * signatureFactor(p,SignatureEffect.RAM_POWER) * if (has(p, Perks.QUICK_FEET)) B.Tanks.Perks.quickFeetMove else 1f
     private fun lastStandFactor(p:Int)=if(has(p,Perks.LAST_STAND) && hp[p] in 1..2) B.Tanks.Perks.lastStandDamage else 1f
     fun ramDamage(p: Int) = if(!evolution[p].melee)0f else (selectedMode(p)?.ram ?: 1f) * (character[p].ramBase + upgradeDelta(p,UpgradeStat.RAM) + evolution[p].ram * (1f + upgradeDelta(p,UpgradeStat.DAMAGE) + B.Tanks.Combat.ramStatShare * upgradeDelta(p,UpgradeStat.RAM))) * skillFactor(p,SkillBonus.DAMAGE) * expansionFactor(p,ExpansionEffect.POWER) * signatureFactor(p,SignatureEffect.RAM_POWER) * lastStandFactor(p)
     val regenProgress=IntArray(MAX_PLAYERS)

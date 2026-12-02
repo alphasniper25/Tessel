@@ -228,6 +228,24 @@ class ScreenshotsProgression{
         compose.runOnIdle{screen=2};capture("25-daily-supply")
         compose.onNodeWithText("CLAIM FREE REWARD").performClick();compose.onNodeWithText("NEXT REWARD TOMORROW").assertExists()
     }
+    @Test fun equippedAbilitiesAndMuzzleShelf(){
+        val ledger=dev.david.tessel.core.stats.Ledger().apply{grantTestCurrency(2000,10000);checkoutTank(TankEvolution.BASIC)}
+        val now=1000L
+        ledger.campaign.acceptWindow(Workshop.window(now),Workshop.snapshot(ledger))
+        var tab by mutableIntStateOf(0)
+        compose.setContent{TesselTheme{
+            if(tab==0)TankSpecializationScreen(ledger,{false},{_,_->false},{},onLoadout={_,_->})
+            else WorkshopStore(dev.david.tessel.platform.store.Settings(),ledger,null,{}, {false},{},clock={now})
+        }}
+        compose.onNodeWithContentDescription("Inspect Basic").performClick()
+        compose.onNodeWithText("Level 4").assertIsDisplayed()
+        capture("build70-core-abilities")
+        compose.runOnIdle{tab=1}
+        compose.onNodeWithText("Muzzles").performClick()
+        compose.onNodeWithTag("shop-preview").assertIsDisplayed()
+        capture("build70-muzzle-shelf")
+    }
+
     @Test fun unifiedMultiplayerHubPreviews(){
         val game=GameSurfaceView(compose.activity)
         val lobby=dev.david.tessel.platform.net.CoopLobby(compose.activity,game)
@@ -243,7 +261,7 @@ class ScreenshotsProgression{
         capture("27-local-disabled")
         compose.onNodeWithText("Server play").performClick()
         compose.onNodeWithText("No saved co-op game").assertExists()
-        compose.onNodeWithTag("room-code-field").performScrollTo().performTextInput("ABC234")
+        compose.onNodeWithTag("room-code-field").assertIsDisplayed().performTextInput("ABC234")
         compose.onNodeWithTag("room-code-field").assertTextContains("ABC234")
         val create=compose.onNodeWithText("CREATE ROOM")
         if(dev.david.tessel.platform.net.Readiness.internet(compose.activity).canAttempt)create.assertIsEnabled() else create.assertIsNotEnabled()

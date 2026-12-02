@@ -9,6 +9,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.foundation.progressSemantics
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -45,28 +46,26 @@ internal fun tankStats(frame:TankEvolution, profile:ExpansionProfile, skills:Lon
 private data class TankQuote(val label:String,val rank:Int,val id:String?,val price:Int?,
                              val current:String,val next:String?,val capped:Boolean)
 
-private fun tankQuotes(f:TankEvolution,ledger:Ledger,loadouts:Map<TankEvolution,TankLoadout>,opened:Int):List<TankQuote>{
+private fun tankQuote(f:TankEvolution,ledger:Ledger,loadouts:Map<TankEvolution,TankLoadout>,opened:Int,stat:Int):TankQuote{
     val currentProfile=ledger.equippedProfile(loadouts)
     val currentStats=tankStats(f,currentProfile,ledger.researchSkills)
-    return (0..3).map{stat->
-        val effect=TankMastery.effects.getOrNull(stat)
-        val rank=if(effect==null)TankFitting.rank(f,ledger.expansions) else ledger.masteryRank(f,effect)
-        val label=if(effect==null)TankFitting.label(f) else MasteryPurchase(f,effect,1,false).label
-        val current=currentStats[stat]
-        val capped=rank>=TankMastery.MAX_RANK
-        val id=when{
-            capped || rank>=TankMastery.lastRank(opened)->null
-            effect==null->TankFitting.id(f,rank+1)
-            else->TankMastery.id(f,effect,rank+1)
-        }
-        val price=id?.let{if(effect==null)ledger.tankResearchPrice(it) else ledger.masteryPrice(f,it)}
-        val next=id?.let{
-            val preview=ledger.copy(false).apply{setTestWallet(false,true)}
-            val bought=if(effect==null)preview.buyTankResearch(f,it) else preview.buyMasteryWithGate(f,it)
-            if(bought)tankStats(f,preview.equippedProfile(loadouts),ledger.researchSkills)[stat] else null
-        }
-        TankQuote(label,rank,id,price,current,next,capped)
+    val effect=TankMastery.effects.getOrNull(stat)
+    val rank=if(effect==null)TankFitting.rank(f,ledger.expansions) else ledger.masteryRank(f,effect)
+    val label=if(effect==null)TankFitting.label(f) else MasteryPurchase(f,effect,1,false).label
+    val current=currentStats[stat]
+    val capped=rank>=TankMastery.MAX_RANK
+    val id=when{
+        capped || rank>=TankMastery.lastRank(opened)->null
+        effect==null->TankFitting.id(f,rank+1)
+        else->TankMastery.id(f,effect,rank+1)
     }
+    val price=id?.let{if(effect==null)ledger.tankResearchPrice(it) else ledger.masteryPrice(f,it)}
+    val next=id?.let{
+        val preview=ledger.copy(false).apply{setTestWallet(false,true)}
+        val bought=if(effect==null)preview.buyTankResearch(f,it) else preview.buyMasteryWithGate(f,it)
+        if(bought)tankStats(f,preview.equippedProfile(loadouts),ledger.researchSkills)[stat] else null
+    }
+    return TankQuote(label,rank,id,price,current,next,capped)
 }
 
 /** Pick one connected step. A target on another branch is reached through the current parent. */
@@ -132,14 +131,9 @@ internal fun TankSpecializationScreen(ledger:Ledger,onUnlock:(TankEvolution)->Bo
                     FitText("Turn off the unlimited wallet to earn XP in runs.",12f,c.ink2,Modifier.fillMaxWidth().padding(top=3.dp))
             }
             val kit=loadouts[f] ?: TankLoadout.DEFAULT
-            val quotes=remember(ledger,f,loadouts){if(opened==0)emptyList() else tankQuotes(f,ledger,loadouts,opened)}
+            val quote=remember(ledger,f,loadouts,ring,lane){if(ring in 1..opened)tankQuote(f,ledger,loadouts,opened,lane) else null}
             val free=ledger.freeTankUpgrades(f)
             val canTrain=free>0 && onTrain!=null
-            val order=when{
-                ring==0 || ring>opened -> emptyList()
-                ring>0 -> listOf(lane)
-                else -> (0..3).toList()
-            }
             Column(Modifier.weight(.47f).fillMaxHeight().depotPanel().padding(9.dp)){
                 TankLevelHeader(f,ledger,opened,tankClass,tankLook,if(onUpgradeAll!=null)({bulk=true})else null,onLevelUp,
                     if(onPrestige!=null)({prestige=true}) else null)
@@ -149,6 +143,7 @@ internal fun TankSpecializationScreen(ledger:Ledger,onUnlock:(TankEvolution)->Bo
                         if(next!=null)FitText("To ${target?.label} · next ${next.label}",13f,c.accent,Modifier.fillMaxWidth())
                         if(parent!=null)FitText("Evolved from ${parent.label}",12f,c.ink2,Modifier.fillMaxWidth())
                         val ability=Techniques.of(f)
+                        val selected=kit.ability.takeIf{ledger.abilityUnlocked(f,it)} ?: 0
                         if(opened==0){
                             FitText(ability.name,17f,c.accent,Modifier.fillMaxWidth(),true)
                             FitText(ability.description(1),14f,c.ink,Modifier.fillMaxWidth(),maxLines=4)
@@ -162,17 +157,31 @@ internal fun TankSpecializationScreen(ledger:Ledger,onUnlock:(TankEvolution)->Bo
                             }
                             FitText("Includes ${ability.name} and ${ability.mode.title}",12f,c.ink2,Modifier.fillMaxWidth())
                         }else{
-                                if(onLoadout!=null && ring<=0){
-                                    FitText("Tank mode",13f,c.ink2,Modifier.fillMaxWidth())
-                                    Segmented(listOf("Standard",ability.mode.title),if(kit.alternate)1 else 0,
-                                        {onLoadout(f,kit.copy(alternate=it==1))})
-                                    FitText(ability.mode.description,12f,c.ink2,Modifier.fillMaxWidth(),maxLines=2)
-                                }
-                            if(ring==0){
+                            if(ring<=0){
                                 val rank=Techniques.rank(f,ledger.expansions)
-                                FitText("${ability.name} · Rank $rank",17f,c.accent,Modifier.fillMaxWidth(),true)
-                                val reach=remember(f,ledger,loadouts){ability.pulseReach(rank)*ledger.equippedProfile(loadouts).fittingFactor(f)}
-                                FitText(ability.description(rank,reach),14f,c.ink,Modifier.fillMaxWidth(),maxLines=4)
+                                FitText("Active ability · Rank $rank",17f,c.accent,Modifier.fillMaxWidth(),true)
+                                var inspected by rememberSaveable(focus){mutableIntStateOf(selected)}
+                                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                                    for((index,level) in Techniques.unlockLevels.withIndex()){
+                                        val unlocked=ledger.abilityUnlocked(f,index)
+                                        val equipped=unlocked && selected==index && kit.equipped(TankLoadout.ABILITY)
+                                        Column(Modifier.weight(1f).depotPanel(if(inspected==index)c.accent.copy(alpha=.15f) else c.raised)
+                                            .clickable{
+                                                inspected=index
+                                                if(unlocked && !equipped){
+                                                    val enabledKit=if(kit.equipped(TankLoadout.ABILITY))kit else kit.toggle(TankLoadout.ABILITY)
+                                                    onLoadout?.invoke(f,enabledKit.copy(ability=index))
+                                                }
+                                            }.padding(5.dp)){
+                                            FitText(Techniques.of(f,index).name,13f,c.ink,Modifier.fillMaxWidth(),true,maxLines=2)
+                                            FitText(if(!unlocked)"Level $level" else if(equipped)"Equipped" else "Available",12f,if(equipped)c.accent else c.ink2,Modifier.fillMaxWidth())
+                                        }
+                                    }
+                                }
+                                val option=Techniques.of(f,inspected)
+                                val reach=option.pulseReach(rank)*remember(ledger,f,loadouts){ledger.equippedProfile(loadouts).fittingFactor(f)}
+                                FitText(option.description(rank,reach),13f,c.ink,Modifier.fillMaxWidth(),maxLines=4)
+                                if(!ledger.abilityUnlocked(f,inspected))FitText("Unlocks at tank level ${Techniques.unlockLevels[inspected]}",12f,c.accent,Modifier.fillMaxWidth())
                                 Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
                                     if(rank<Techniques.MAX_RANK){
                                         val id=Techniques.rankId(f,rank+1)
@@ -180,8 +189,18 @@ internal fun TankSpecializationScreen(ledger:Ledger,onUnlock:(TankEvolution)->Bo
                                             {if(canTrain)onTrain?.invoke(f,id) else onBuy(f,id)},Modifier.weight(1f).testTag("upgrade-tank-ability"),
                                             enabled=if(canTrain)ledger.canTrainTankAbility(f,id) else ledger.canBuyTankResearch(f,id),active=true,hold=true)
                                     }
-                                    if(onLoadout!=null)SmallButton(if(kit.equipped(TankLoadout.ABILITY))"Unequip ability" else "Equip ability",
+                                    if(onLoadout!=null && inspected==selected)SmallButton(if(kit.equipped(TankLoadout.ABILITY))"Unequip ability" else "Equip ability",
                                         {onLoadout(f,kit.toggle(TankLoadout.ABILITY))},Modifier.weight(1f))
+                                }
+                                if(onLoadout!=null){
+                                    FitText("Tank mode",13f,c.ink2,Modifier.fillMaxWidth())
+                                    Segmented(listOf(if(ability.mode==TankMode.ALTERNATE)"Simultaneous" else "Standard",ability.mode.title),if(kit.alternate)1 else 0,
+                                        {onLoadout(f,kit.copy(alternate=it==1))})
+                                    FitText(ability.mode.description,12f,c.ink2,Modifier.fillMaxWidth(),maxLines=2)
+                                    if(f.barrels>1 && !f.melee && !f.drones && ability.mode!=TankMode.ALTERNATE){
+                                        Segmented(listOf("Simultaneous","Alternating fire"),if(kit.staggered)1 else 0,
+                                            {onLoadout(f,kit.copy(staggered=it==1))})
+                                    }
                                 }
                                 if(f.drones && onLoadout!=null)Row(horizontalArrangement=Arrangement.spacedBy(3.dp)){
                                     for((mode,name) in listOf("Assault","Focus","Guard").withIndex()){
@@ -199,8 +218,8 @@ internal fun TankSpecializationScreen(ledger:Ledger,onUnlock:(TankEvolution)->Bo
                                     else "Reach level 10 with ${f.label} to prestige. Tier $ring opens at prestige $unlockPrestige."
                                 FitText(hint,14f,c.accent,Modifier.fillMaxWidth(),maxLines=2)
                             }
-                            for(stat in order){
-                                val quote=quotes[stat]
+                            if(quote!=null){
+                                val stat=lane
                                 val complete=ring>0 && quote.rank>=TankMastery.lastRank(ring)
                                 val previousTier=ring>1 && quote.rank<TankMastery.firstRank(ring)-1
                                 val id=if(complete || previousTier)null else quote.id

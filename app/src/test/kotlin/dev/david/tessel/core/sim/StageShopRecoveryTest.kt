@@ -88,6 +88,37 @@ class StageShopRecoveryTest {
         host.close()
     }
 
+    @Test fun everyCoopTrackReaches69WithoutCollidingWithCampaignActions(){
+        val w=World(seed=70);w.restore(savedShop(13,2),70){true}
+        val host=HostSession(w){_,_,_->true};host.connect(1)
+        val pl=w.players
+        pl.coins[1]=10000000
+        val gates=RunLayers.pack{dev.david.tessel.core.balance.GameBalance.Organic.generalCycleLayers}
+        host.receive(1,Wire.runGates(gates),1L)
+        val buf=Wire.buffer(MAX_MESSAGE*2)
+        for(rank in 0 until 69){
+            for(t in GeneralTrack.entries){
+                val packet=Wire.action(Wire.BUY_RUN_TRACK+t.ordinal,rank)
+                assertFalse(packet[4].toInt() in listOf(Wire.JOIN_CAMPAIGN,Wire.SHARE_ENCOUNTERS,Wire.REVIVE_VOTE,Wire.SET_RUN_GATES))
+                assertNull(Wire.campaignAction(packet,1))
+                val before=pl.coins[1]
+                host.receive(1,packet,2L);host.receive(1,packet,3L)
+                assertEquals(rank+1,pl.runLayers[1].rank(t))
+                assertEquals(before-GeneralProgress.goldPrice(rank),pl.coins[1])
+            }
+            if(rank in listOf(47,62,63,68)){
+                val round=Checkpoint.read(w.capture().write())!!
+                assertEquals(pl.runLayers[1],round.runLayers[1])
+                Protocol.writeSnapshot(buf,w,false,false,0,Events(),Events(),Events(),1,Echo())
+                val s=Snapshot();Protocol.readSnapshot(Wire.open(Wire.finish(buf)),s)
+                assertEquals(pl.runLayers[1],s.runLayers)
+            }
+        }
+        assertEquals(RunLayers.EMPTY,pl.runLayers[0])
+        for(t in GeneralTrack.entries)assertFalse(w.shop.buySkill(w,1,RunLayers.action(t,69)))
+        host.close()
+    }
+
     @Test fun earnedQuickClearXpCreditsTheActualTankOnce(){
         val w=World(seed=62);w.players.evolution[0]=TankEvolution.MACHINE
         val meter=CampaignProgress();meter.step(w,Array(MAX_PLAYERS){PlayerInput()},false,0)

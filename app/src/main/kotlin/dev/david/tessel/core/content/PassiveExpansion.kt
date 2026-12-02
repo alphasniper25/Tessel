@@ -147,7 +147,10 @@ object PassiveExpansion{
 
 /** Compact immutable, bounded run-start snapshot. The full graph never goes
  * over the multiplayer wire and cannot create an unbounded combat multiplier. */
-class ExpansionProfile private constructor(private val counts:List<Int>){
+class ExpansionProfile private constructor(private val counts:List<Int>, private val loadFlags:List<Int> = List(TankEvolution.entries.size){0}){
+    fun choice(frame:TankEvolution) = loadFlags[frame.ordinal] and 3
+    fun cycling(frame:TankEvolution) = if(Techniques.of(frame).mode==TankMode.ALTERNATE) alternate(frame)
+        else frame.barrels>1 && loadFlags[frame.ordinal] and 4 != 0
     private val factors=Array(TankEvolution.entries.size){i->
         val frame=TankEvolution.entries[i]
         FloatArray(ExpansionEffect.entries.size){k->
@@ -170,7 +173,7 @@ class ExpansionProfile private constructor(private val counts:List<Int>){
         1f+PassiveExpansion.percent(counts[PRE_FITTING_BYTES+index],PassiveExpansion.FRAME_BASE+index,ExpansionEffect.SIGNATURE)
     }
     fun fittingFactor(frame:TankEvolution)=fittingFactors[frame.ordinal]
-    fun hasFittings()=counts.subList(PRE_FITTING_BYTES,BYTES).any{it>0}
+    fun hasFittings()=loadFlags.any{it!=0} || counts.subList(PRE_FITTING_BYTES,BYTES).any{it>0}
     fun factor(frame:TankEvolution,effect:ExpansionEffect)=factors[frame.ordinal][effect.ordinal]
     fun signatureFactor(frame:TankEvolution,effect:SignatureEffect)=signatures[frame.ordinal][effect.ordinal]
     fun count(sector:Int,effect:ExpansionEffect)=counts[sector*ExpansionEffect.entries.size+effect.ordinal]
@@ -185,20 +188,36 @@ class ExpansionProfile private constructor(private val counts:List<Int>){
         if (!hasTank(frame) || alternate(frame)==enabled) return this
         val updated=counts.toMutableList()
         updated[BASE_BYTES+frame.ordinal]=techniqueRank(frame) or (if(enabled) 128 else 0)
-        return ExpansionProfile(updated)
+        return ExpansionProfile(updated,loadFlags)
     }
     fun droneModes()=Techniques.ASSAULT or counts[BASE_BYTES+TankEvolution.entries.size]
     fun isEmpty()=counts.all{it==0}
     fun requiresCore()=counts.take(ExpansionEffect.entries.size).any{it>0}
-    override fun equals(other:Any?)=other is ExpansionProfile&&counts==other.counts
-    override fun hashCode()=counts.hashCode()
-    fun write(buf:ByteBuffer,includeFittings:Boolean=true){for(i in 0 until if(includeFittings)BYTES else PRE_FITTING_BYTES)buf.put(counts[i].toByte())}
+    override fun equals(other:Any?)=other is ExpansionProfile&&counts==other.counts && loadFlags==other.loadFlags
+    override fun hashCode()=31*counts.hashCode()+loadFlags.hashCode()
+    fun write(buf:ByteBuffer,includeFittings:Boolean=true){
+        val start=buf.position()
+        for(i in 0 until if(includeFittings)BYTES else PRE_FITTING_BYTES)buf.put(counts[i].toByte())
+        if(includeFittings) for(frame in TankEvolution.entries){
+            val flags=loadFlags[frame.ordinal]
+            for(bit in 0..2) if(flags and (1 shl bit)!=0){
+                val i=flagIndex(frame,bit)
+                buf.put(start+i,(counts[i] or 128).toByte())
+            }
+        }
+    }
     companion object{
+        // These three counters have limits below 128. Older profiles have zero in their high bits.
+        private fun flagIndex(frame:TankEvolution,bit:Int)=when(bit){
+            0 -> PRE_FITTING_BYTES+frame.ordinal
+            1 -> PassiveExpansion.frameId(frame)*ExpansionEffect.entries.size+ExpansionEffect.REPAIR.ordinal
+            else -> PassiveExpansion.frameId(frame)*ExpansionEffect.entries.size+ExpansionEffect.MOBILITY.ordinal
+        }
         val BASE_BYTES get()=PassiveExpansion.sectorCount*ExpansionEffect.entries.size
         val PRE_FITTING_BYTES get()=BASE_BYTES+TankEvolution.entries.size+1
         val BYTES get()=PRE_FITTING_BYTES+TankEvolution.entries.size
         val EMPTY by lazy{ExpansionProfile(List(BYTES){0})}
-        fun fromOwned(owned:Set<String>,ranks:List<Int> = emptyList(), abilityEnabled:(TankEvolution)->Boolean={true}, prestigePower:(TankEvolution)->Int={0}, alternate:(TankEvolution)->Boolean={false}, frameBonus: ((TankEvolution,ExpansionEffect)->Int)? = null):ExpansionProfile{
+        fun fromOwned(owned:Set<String>,ranks:List<Int> = emptyList(), abilityEnabled:(TankEvolution)->Boolean={true}, prestigePower:(TankEvolution)->Int={0}, alternate:(TankEvolution)->Boolean={false}, loadFlags:(TankEvolution)->Int={0}, frameBonus: ((TankEvolution,ExpansionEffect)->Int)? = null):ExpansionProfile{
             val counts=IntArray(BYTES)
             // The account can own both historical frame bonuses and 69 personal ranks.
             // Keep the buckets separate so a gateway or bridge cannot consume a paid rank.
@@ -228,22 +247,32 @@ class ExpansionProfile private constructor(private val counts:List<Int>){
             }
             for(i in mastery.indices)counts[i]+=mastery[i].coerceAtMost(TankMastery.MAX_RANK)
             counts[BASE_BYTES+TankEvolution.entries.size]=Techniques.modes(owned) and Techniques.ASSAULT.inv()
-            return if(counts.all{it==0})EMPTY else ExpansionProfile(counts.toList())
+            return if(counts.all{it==0})EMPTY else ExpansionProfile(counts.toList(),TankEvolution.entries.map { if(PassiveExpansion.root(PassiveExpansion.frameId(it)) in owned) loadFlags(it) else 0 })
         }
         fun read(buf:ByteBuffer,legacy:Boolean=false,includeFittings:Boolean=true):ExpansionProfile{
-            val counts=List(BYTES){i->if(legacy&&i>=BASE_BYTES || !includeFittings&&i>=PRE_FITTING_BYTES)0 else (buf.get().toInt() and 255)}
+            val counts=MutableList(BYTES){i->if(legacy&&i>=BASE_BYTES || !includeFittings&&i>=PRE_FITTING_BYTES)0 else (buf.get().toInt() and 255)}
+            val flags=TankEvolution.entries.map { frame ->
+                var value=0
+                if(includeFittings && !legacy) for(bit in 0..2){
+                    val i=flagIndex(frame,bit)
+                    value=value or ((counts[i] ushr 7) shl bit)
+                    counts[i]=counts[i] and 127
+                }
+                require(value and 3 != 3)
+                value
+            }
             require(counts.take(BASE_BYTES).withIndex().all{(i,n)->n<=PassiveExpansion.statCountLimit(i/ExpansionEffect.entries.size,ExpansionEffect.entries[i%ExpansionEffect.entries.size])})
             require(counts.take(BASE_BYTES).sum()<=PassiveExpansion.MAX_OWNED&&counts[ExpansionEffect.SIGNATURE.ordinal]==0)
             fun unlocked(s:Int)=(0 until ExpansionEffect.entries.size).any{counts[s*ExpansionEffect.entries.size+it]>0}
             for(sector in PassiveExpansion.sectors)if(unlocked(sector.id))require(sector.parent?.let{it==PassiveExpansion.UNIVERSAL||unlocked(it)}?:true)
-            for(f in TankEvolution.entries){val raw=counts[BASE_BYTES+f.ordinal];require((raw and 127) in 0..Techniques.MAX_RANK);if(raw>0)require(unlocked(PassiveExpansion.frameId(f)))}
+            for(f in TankEvolution.entries){val raw=counts[BASE_BYTES+f.ordinal];require((raw and 127) in 0..Techniques.MAX_RANK);if(raw>0 || flags[f.ordinal]!=0)require(unlocked(PassiveExpansion.frameId(f)))}
             for(f in TankEvolution.entries){
                 val fitting=counts[PRE_FITTING_BYTES+f.ordinal]
                 require(fitting in 0..TankMastery.MAX_RANK && (fitting==0 || unlocked(PassiveExpansion.frameId(f))))
             }
             val modes=counts[PRE_FITTING_BYTES-1];require(modes and (Techniques.FOCUS or Techniques.GUARD).inv()==0)
             if(modes!=0)require(unlocked(Techniques.droneSector))
-            return if(counts.all{it==0})EMPTY else ExpansionProfile(counts)
+            return if(counts.all{it==0})EMPTY else ExpansionProfile(counts,flags)
         }
     }
 }

@@ -318,7 +318,11 @@ class World(seed: Long = 1L) {
         val pl=players
         if(p !in 0 until playerCount||!pl.alive(p)||duel.on||practice||phase!=Phase.FIGHT||pl.stun[p]>0||pl.techniqueCooldown[p]>0||pl.techniqueActive[p]>0)return false
         val rank=pl.techniqueRank(p);if(rank<=0)return false
-        val def=dev.david.tessel.core.content.Techniques.of(pl.evolution[p])
+        val def=pl.technique(p)
+        if(def.kind==dev.david.tessel.core.content.TechniqueKind.FIELD_REPAIR){
+            if(pl.hp[p]>=pl.maxHp[p])return false
+            pl.hp[p]=minOf(pl.maxHp[p],pl.hp[p]+def.heal(pl.maxHp[p],rank))
+        }
         pl.techniqueCooldown[p]=def.recovery(rank)*TICK_HZ
         pl.techniqueActive[p]=def.duration(rank)*TICK_HZ
         events.add(Events.TECHNIQUE,p,pl.x[p],pl.y[p])
@@ -940,7 +944,7 @@ class World(seed: Long = 1L) {
             if(dx*dx+dy*dy>=travel*travel*.0225f){pl.ramMoveX[p]=dx;pl.ramMoveY[p]=dy}
         }
 
-        val shotInput=if(!remote[p]&&!stunned&&pl.techniqueActive[p]>0&&dev.david.tessel.core.content.Techniques.of(pl.evolution[p]).kind==dev.david.tessel.core.content.TechniqueKind.AUTO_AIM){
+        val shotInput=if(!remote[p]&&!stunned&&pl.techniqueActive[p]>0&&pl.technique(p).kind==dev.david.tessel.core.content.TechniqueKind.AUTO_AIM){
             assistedInputs[p].also{it.copyFrom(input);assistAim(p,it,pl.range(p))}
         }else input
         val ax=shotInput.aimX; val ay=shotInput.aimY; val firing=shotInput.fire
@@ -1119,8 +1123,7 @@ class World(seed: Long = 1L) {
         val mounts=dev.david.tessel.core.content.TankWeaponGeometry.projectileMounts(frame,pl.volley(p),radius)
         val ax=pl.aimX[p];val ay=pl.aimY[p]
         val r=Balance.PLAYER_RADIUS
-        val technique = dev.david.tessel.core.content.Techniques.of(frame)
-        val barrel = technique.barrelFor(pl.expansionProfiles[p].alternate(frame), nextBarrel[p], mounts.size)
+        val barrel = if(pl.expansionProfiles[p].cycling(frame) && mounts.size>1) nextBarrel[p]%mounts.size else -1
         val cycle = barrel >= 0
         for(k in mounts.indices){
             if (cycle && k != barrel) continue

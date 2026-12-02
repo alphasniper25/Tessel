@@ -47,11 +47,12 @@ object Workshop{
             else WorkshopQuote(id,DepotCurrency.GOLD,Cosmetics.baseGold+f.variant*Cosmetics.variantGold,window)
         return DepotCatalog.cosmetic(id)?.let{WorkshopQuote(id,it.currency,it.price,window)}
     }
-    enum class Shelf(val title:String){COLORS("Colors"),BODY("Bodywork"),ATTACHMENTS("Attachments"),EFFECTS("Effects")}
+    enum class Shelf(val title:String){COLORS("Colors"),BODY("Bodywork"),ATTACHMENTS("Attachments"),EFFECTS("Effects"),MUZZLES("Muzzles")}
     fun shelf(id:Int):Shelf {
         val finish=item(id)
         return when {
             finish==null && GarageCatalog.items[id].slot==CosmeticSlot.PAINT->Shelf.COLORS
+            finish?.slot==FinishSlot.MUZZLE->Shelf.MUZZLES
             finish?.slot==FinishSlot.TRIM->Shelf.BODY
             finish?.slot==FinishSlot.CHARM->Shelf.ATTACHMENTS
             finish==null || finish.slot==FinishSlot.SKIN->Shelf.BODY

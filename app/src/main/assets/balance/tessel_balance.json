@@ -94,10 +94,10 @@
       "bossDamageStage": 25,
       "bossRampStart": 15,
       "bossRampEnd": 50,
-      "lateBossEasy": 0.18,
-      "lateBossNormal": 0.4,
-      "lateBossHard": 0.65,
-      "lateBossImpossible": 0.9
+      "lateBossEasy": 0.24,
+      "lateBossNormal": 0.55,
+      "lateBossHard": 1.05,
+      "lateBossImpossible": 1.75
     },
     "difficulties": {
       "EASY": {
@@ -119,29 +119,29 @@
         "shotSpeed": 0.9,
         "attackRate": 0.85,
         "bonusHp": 2,
-        "coinValue": 1.02,
+        "coinValue": 1.18,
         "score": 1.0
       },
       "HARD": {
         "spawn": 1.2,
         "speed": 1.06,
         "toughness": 1.15,
-        "bossToughness": 1.15,
+        "bossToughness": 1.38,
         "shotSpeed": 1.05,
-        "attackRate": 1.1,
+        "attackRate": 1.19,
         "bonusHp": 0,
-        "coinValue": 1.0,
+        "coinValue": 1.38,
         "score": 1.5
       },
       "IMPOSSIBLE": {
         "spawn": 1.6,
         "speed": 1.2,
-        "toughness": 1.5,
-        "bossToughness": 1.6,
-        "shotSpeed": 1.2,
-        "attackRate": 1.35,
+        "toughness": 1.68,
+        "bossToughness": 2.24,
+        "shotSpeed": 1.34,
+        "attackRate": 1.62,
         "bonusHp": -2,
-        "coinValue": 0.97,
+        "coinValue": 1.72,
         "score": 2.2
       }
     },
@@ -2635,15 +2635,15 @@
         "victoryGems": 1
       },
       "NORMAL": {
-        "clearMultiplier": 1.0,
+        "clearMultiplier": 1.08,
         "victoryGems": 2
       },
       "HARD": {
-        "clearMultiplier": 1.05,
+        "clearMultiplier": 1.32,
         "victoryGems": 3
       },
       "IMPOSSIBLE": {
-        "clearMultiplier": 1.1,
+        "clearMultiplier": 1.68,
         "victoryGems": 4
       }
     },
