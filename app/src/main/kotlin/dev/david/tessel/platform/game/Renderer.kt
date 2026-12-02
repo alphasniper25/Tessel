@@ -38,7 +38,10 @@ class Renderer(private val density: Float, palette: Palette) {
     private val wake=AfterburnTrail()
     private val finishBursts=CosmeticBursts()
     fun cosmeticEvent(slot:dev.david.tessel.core.content.FinishSlot,x:Float,y:Float,tick:Int,heading:Float=0f){
-        if(!reducedFinishes)finishBursts.add(finishBook?.selected(slot.ordinal)?:-1,x,y,tick,heading)
+        if(reducedFinishes)return
+        val equipped=finishBook?.selected(slot.ordinal)?:-1
+        val index=if(equipped<0 && slot==dev.david.tessel.core.content.FinishSlot.MUZZLE)FinishArt.STANDARD_FLASH else equipped
+        finishBursts.add(index,x,y,tick,heading)
     }
     var showStats = false
     var gridStep=72f

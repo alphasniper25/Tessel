@@ -1,5 +1,6 @@
 package dev.david.tessel.ui.screens
 
+import dev.david.tessel.ui.components.Segmented
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -40,21 +41,17 @@ internal fun tankStats(frame:TankEvolution, profile:ExpansionProfile, skills:Lon
     return listOf(damage,reload,signature,fitting).map(stats::getValue)
 }
 
-private data class TankQuote(val label:String,val slot:Int,val rank:Int,val id:String?,val price:Int?,
+private data class TankQuote(val label:String,val rank:Int,val id:String?,val price:Int?,
                              val current:String,val next:String?,val capped:Boolean)
 
 private fun tankQuotes(f:TankEvolution,ledger:Ledger,loadouts:Map<TankEvolution,TankLoadout>,opened:Int):List<TankQuote>{
-    val kit=loadouts[f] ?: TankLoadout.DEFAULT
     val currentProfile=ledger.equippedProfile(loadouts)
     val currentStats=tankStats(f,currentProfile,ledger.researchSkills)
     return (0..3).map{stat->
         val effect=TankMastery.effects.getOrNull(stat)
-        val slot=if(effect==null)TankFitting.SLOT else stat
         val rank=if(effect==null)TankFitting.rank(f,ledger.expansions) else ledger.masteryRank(f,effect)
         val label=if(effect==null)TankFitting.label(f) else MasteryPurchase(f,effect,1,false).label
-        val displayKit=if(kit.equipped(slot))loadouts else loadouts+(f to kit.toggle(slot))
-        val profile=if(kit.equipped(slot))currentProfile else ledger.equippedProfile(displayKit)
-        val current=if(kit.equipped(slot))currentStats[stat] else tankStats(f,profile,ledger.researchSkills)[stat]
+        val current=currentStats[stat]
         val capped=rank>=TankMastery.MAX_RANK
         val id=when{
             capped || rank>=TankMastery.lastRank(opened)->null
@@ -65,9 +62,9 @@ private fun tankQuotes(f:TankEvolution,ledger:Ledger,loadouts:Map<TankEvolution,
         val next=id?.let{
             val preview=ledger.copy(false).apply{setTestWallet(false,true)}
             val bought=if(effect==null)preview.buyTankResearch(f,it) else preview.buyMasteryWithGate(f,it)
-            if(bought)tankStats(f,preview.equippedProfile(displayKit),ledger.researchSkills)[stat] else null
+            if(bought)tankStats(f,preview.equippedProfile(loadouts),ledger.researchSkills)[stat] else null
         }
-        TankQuote(label,slot,rank,id,price,current,next,capped)
+        TankQuote(label,rank,id,price,current,next,capped)
     }
 }
 
@@ -152,7 +149,7 @@ internal fun TankSpecializationScreen(ledger:Ledger,onUnlock:(TankEvolution)->Bo
                                 GemAction("Unlock ${f.label}",cost,ledger.canCheckoutTank(f)){onUnlock(f)}
                                 FitText("Or play ${f.label} to level 2 for a free unlock.",12f,c.ink2,Modifier.fillMaxWidth())
                             }
-                            FitText("Includes ${ability.name}",12f,c.ink2,Modifier.fillMaxWidth())
+                            FitText("Includes ${ability.name} and ${ability.mode.title}",12f,c.ink2,Modifier.fillMaxWidth())
                         }else{
                             if(ring==0){
                                 val rank=Techniques.rank(f,ledger.expansions)
@@ -168,6 +165,12 @@ internal fun TankSpecializationScreen(ledger:Ledger,onUnlock:(TankEvolution)->Bo
                                     }
                                     if(onLoadout!=null)SmallButton(if(kit.equipped(TankLoadout.ABILITY))"Unequip ability" else "Equip ability",
                                         {onLoadout(f,kit.toggle(TankLoadout.ABILITY))},Modifier.weight(1f))
+                                }
+                                if(onLoadout!=null){
+                                    FitText("Tank mode",13f,c.ink2,Modifier.fillMaxWidth())
+                                    Segmented(listOf("Standard",ability.mode.title),if(kit.alternate)1 else 0,
+                                        {onLoadout(f,kit.copy(alternate=it==1))})
+                                    FitText(ability.mode.description,12f,c.ink2,Modifier.fillMaxWidth(),maxLines=2)
                                 }
                                 if(f.drones && onLoadout!=null)Row(horizontalArrangement=Arrangement.spacedBy(3.dp)){
                                     for((mode,name) in listOf("Assault","Focus","Guard").withIndex()){
@@ -191,7 +194,6 @@ internal fun TankSpecializationScreen(ledger:Ledger,onUnlock:(TankEvolution)->Bo
                                 val previousTier=ring>1 && quote.rank<TankMastery.firstRank(ring)-1
                                 val id=if(complete || previousTier)null else quote.id
                                 val price=quote.price
-                                val slot=quote.slot
                                 val rank=quote.rank
                                 val label=quote.label
                                 Row(Modifier.fillMaxWidth().depotPanel(if(ring in 1..opened && lane==stat)c.raised else c.surface).padding(6.dp),
@@ -208,8 +210,6 @@ internal fun TankSpecializationScreen(ledger:Ledger,onUnlock:(TankEvolution)->Bo
                                         enabled=quote.next!=null && (canTrain || (stat==3 || onMastery!=null) && ledger.gems>=price),active=true,hold=true)
                                     else FitText(if(previousTier)"Finish tier ${ring-1}" else if(complete)"Tier complete" else if(quote.capped)"At stat cap" else if(opened<TankMastery.RINGS)"Prestige for more" else "Max rank",12f,c.ink2,Modifier.width(75.dp),maxLines=2)
                                 }
-                                if(onLoadout!=null && rank>0 && (stat==lane&&ring>0||!kit.equipped(slot)))
-                                    SmallButton(if(kit.equipped(slot))"Unequip stat" else "Equip stat",{onLoadout(f,kit.toggle(slot))},Modifier.fillMaxWidth())
                             }
                         }
                     }

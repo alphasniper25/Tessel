@@ -25,7 +25,12 @@ class TechniqueTest{
             assertTrue(f.label,w.activateTechnique(0))
             assertFalse(w.activateTechnique(0))
             assertTrue(w.players.techniqueCooldown[0]>w.players.techniqueActive[0])
-            assertEquals(if(f.melee)TechniqueKind.PULSE else if(f.drones)TechniqueKind.WING_SURGE else TechniqueKind.AUTO_AIM,Techniques.of(f).kind)
+            val kind = Techniques.of(f).kind
+            when {
+                f.melee -> assertEquals(TechniqueKind.PULSE,kind)
+                f.drones -> assertEquals(TechniqueKind.WING_SURGE,kind)
+                else -> assertTrue(kind in setOf(TechniqueKind.AUTO_AIM,TechniqueKind.BARREL_CYCLE,TechniqueKind.STREAMLINE,TechniqueKind.OVERCHARGE))
+            }
             for(other in TankEvolution.entries.filter{it!=f})assertEquals(0,w.players.expansionProfiles[0].techniqueRank(other))
         }
     }
@@ -61,8 +66,8 @@ class TechniqueTest{
         val hp=w.enemies.hp[near];assertFalse(w.activateTechnique(0));assertEquals(hp,w.enemies.hp[near],0f)
     }
     @Test fun aimAssistUsesRealTargetsAndNeverLatchesTheManualTrigger(){
-        val w=World(seed=12);w.spawning=false;w.devSetFrame(TankEvolution.TWIN)
-        val p=w.players;p.expansionProfiles[0]=profile(TankEvolution.TWIN)
+        val w=World(seed=12);w.spawning=false;w.devSetFrame(TankEvolution.BASIC)
+        val p=w.players;p.expansionProfiles[0]=profile(TankEvolution.BASIC)
         val j=w.spawnEnemy(Bestiary.SLAB,p.x[0]+200f,p.y[0])
         w.enemies.hp[j]=10000f;w.enemies.maxHp[j]=10000f
         val inputs=Array(MAX_PLAYERS){PlayerInput()}
@@ -75,6 +80,129 @@ class TechniqueTest{
         p.techniqueActive[0]=10;w.step(inputs)
         assertEquals(-1f,p.aimX[0],.001f)
     }
+    @Test fun alternatingFireUsesEachBarrelOnHostAndGuest() {
+        for (frame in listOf(TankEvolution.TWIN, TankEvolution.TRIPLET)) {
+            val w = World(seed=72)
+            w.spawning = false
+            w.devSetFrame(frame)
+            val player = w.players
+            player.expansionProfiles[0] = profile(frame)
+            assertTrue(w.setTankMode(0,frame,true))
+            assertEquals(0,player.techniqueActive[0])
+            val buf = Wire.buffer(MAX_MESSAGE * 2)
+            Protocol.writeSnapshot(buf,w,false,false,0,Events(),Events(),Events(),0,Echo())
+            val snap = Snapshot()
+            Protocol.readSnapshot(Wire.open(Wire.finish(buf)),snap)
+            val pilot = Pilot()
+            pilot.place(player.x[0],player.y[0])
+            val inputs = Array(MAX_PLAYERS){PlayerInput()}
+            inputs[0].apply { fire=true; aimX=1f }
+            val host = mutableListOf<Int>()
+            val guest = mutableListOf<Int>()
+            val mounts = TankWeaponGeometry.projectileMounts(frame,frame.barrels,player.bulletRadius(0))
+            repeat(260) {
+                w.events.clear()
+                val fired = player.fired[0]
+                w.step(inputs)
+                for (i in 0 until w.events.count) if (w.events.kind[i] == Events.SHOT) {
+                    assertEquals(1,player.fired[0]-fired)
+                    host += w.events.ref[i]
+                }
+                if (pilot.step(inputs[0],snap,0)) {
+                    guest += pilot.lastFiredBarrel+1
+                    val last = pilot.shots.count-1
+                    val mount = mounts[pilot.lastFiredBarrel]
+                    assertEquals(pilot.y+mount.tipY*Balance.PLAYER_RADIUS,pilot.shots.y[last],.01f)
+                }
+            }
+            assertTrue(host.size >= 2*frame.barrels)
+            assertEquals(host.indices.map { it%frame.barrels+1 },host)
+            assertEquals(guest.indices.map { it%frame.barrels+1 },guest)
+            assertTrue(kotlin.math.abs(host.size-guest.size)<=1)
+        }
+    }
+
+    @Test fun machineBoostRaisesRealShotDamageOnFirstRank() {
+        val w=World(seed=1)
+        w.devSetFrame(TankEvolution.MACHINE)
+        w.players.expansionProfiles[0]=profile(TankEvolution.MACHINE)
+        val base=w.players.damage(0)
+        val normalRate=w.players.fireRate(0)
+        assertTrue(w.setTankMode(0,TankEvolution.MACHINE,true))
+        assertTrue(w.players.damage(0)>=base*1.15f)
+        val modeRate=w.players.fireRate(0)
+        assertTrue(modeRate<normalRate)
+        assertTrue(w.activateTechnique(0))
+        assertTrue(w.players.fireRate(0)>modeRate)
+        assertTrue(w.setTankMode(0,TankEvolution.MACHINE,false))
+        assertEquals(base,w.players.damage(0),.001f)
+        assertTrue(w.players.techniqueActive[0]>0)
+        assertEquals(TechniqueKind.STREAMLINE,Techniques.of(TankEvolution.MACHINE).kind)
+    }
+
+    @Test fun bossWavesAreQuietAndLateHealthScalesWithRoomDifficulty() {
+        val inputs=Array(MAX_PLAYERS){PlayerInput()}
+        for (stage in listOf(5,10,15,20)) {
+            val w=World(seed=8)
+            w.skipTo(stage)
+            w.players.hp[0]=10000
+            repeat(720){ w.step(inputs) }
+            val types=(0 until w.enemies.count).map{w.enemies.type[it]}
+            assertTrue(types.any { Bestiary.of(it).boss })
+            assertTrue(types.all { Bestiary.of(it).boss || stage==15 && it==Bestiary.DRONE })
+        }
+        for ((i,difficulty) in Difficulty.entries.withIndex()) {
+            assertEquals(1f,CampaignScaling.lateBossHealth(15,difficulty),0f)
+            assertEquals(listOf(1.18f,1.40f,1.65f,1.90f)[i],CampaignScaling.lateBossHealth(50,difficulty),.001f)
+        }
+    }
+
+    @Test fun scopedAdminUnlocksOnlyTankProgressAndModeSurvivesSave(){
+        val l=Ledger()
+        val wallet=l.gems
+        val coins=l.gold
+        assertTrue(l.maxTankTree()>0)
+        assertEquals(0,l.maxTankTree())
+        assertEquals(wallet,l.gems)
+        assertEquals(coins,l.gold)
+        assertEquals(0L,l.researchSkills)
+        assertEquals(0,l.discoveredPerks)
+        val saved=Ledger.read(l.write())!!
+        for(frame in TankEvolution.entries){
+            assertTrue(saved.ownsTank(frame))
+            assertEquals(TankMastery.RINGS,saved.tankRings(frame))
+            assertEquals(10,CampaignBook.level(saved.campaign.experience(frame)))
+            for(effect in TankMastery.effects)assertEquals(69,saved.masteryRank(frame,effect))
+            assertEquals(69,TankFitting.rank(frame,saved.expansions))
+            assertEquals(Techniques.MAX_RANK,Techniques.rank(frame,saved.expansions))
+        }
+        val f=TankEvolution.TRIPLET
+        val loadout=TankLoadout(alternate=true).toggle(TankLoadout.ABILITY)
+        val prefs=TankLoadout.decode(TankLoadout.encode(mapOf(f to loadout)))
+        val equipped=saved.equippedProfile(prefs)
+        assertTrue(equipped.alternate(f))
+        assertEquals(0,equipped.techniqueRank(f))
+        val world=World(seed=9)
+        world.players.expansionProfiles[0]=equipped
+        val resumed=Checkpoint.read(world.capture().write())!!
+        assertEquals(equipped,resumed.expansionProfiles[0])
+        assertEquals(equipped,Wire.readLobbyChoice(Wire.lobbyChoice(1,LobbyChoice(expansion=equipped)))!!.second.expansion)
+    }
+
+    @Test fun roomDifficultySurvivesWireAndInvalidatesEarlierReadyVotes() {
+        val lobby=LobbyReady()
+        for (difficulty in Difficulty.entries) {
+            val epoch=lobby.revision
+            for (p in 0..1) assertTrue(lobby.set(p,epoch,LobbyChoice(ready=true)))
+            assertTrue(lobby.chooseDifficulty(difficulty))
+            assertFalse(lobby.allReady(listOf(0,1)))
+            assertFalse(lobby.set(1,epoch,LobbyChoice(ready=true)))
+            val guest=Wire.readLobbyStatus(Wire.lobbyStatus(lobby.status(listOf(0,1),1)))!!
+            assertEquals(difficulty,guest.difficulty)
+            assertEquals(1,guest.self)
+        }
+    }
+
     @Test fun droneModesAndSurgeAreRealAndScoped(){
         val f=TankEvolution.OVERLORD
         val w=World(seed=1);w.spawning=false;w.devSetFrame(f)
@@ -116,7 +244,7 @@ class TechniqueTest{
                 assertEquals(rank,Techniques.rankOf(f,id))
                 duration=active;strength=boost;price=cost
             }
-            if(!f.melee){assertEquals(60,def.duration(96));assertTrue(def.multiplier(1)<1.02f);assertTrue(def.multiplier(96)>1.10f)}
+            if(!f.melee){assertEquals(60,def.duration(96));assertTrue(def.multiplier(1) in 1.0f..1.17f);assertTrue(def.multiplier(96)>1.10f)}
             assertNull(Techniques.purchase(Techniques.rankId(f,97)))
         }
     }
@@ -200,10 +328,18 @@ class TechniqueTest{
         p.expansionProfiles[1]=profile(f)
         host.allowTechnique={false};host.receive(1,request,0L);assertEquals(0,p.techniqueActive[1])
         host.allowTechnique={true};host.receive(1,Wire.action(Wire.ACTIVATE_TECHNIQUE,TankEvolution.TWIN.ordinal),0L);assertEquals(0,p.techniqueActive[1])
+        val modeOn=Wire.action(Wire.SET_TANK_MODE,(f.ordinal shl 1) or 1)
+        host.receive(1,modeOn,0L)
+        host.receive(1,modeOn,0L)
+        assertTrue(p.expansionProfiles[1].alternate(f))
+        assertEquals(0,p.techniqueActive[1])
+        host.receive(1,Wire.action(Wire.SET_TANK_MODE,TankEvolution.TRIPLET.ordinal shl 1),0L)
+        assertTrue(p.expansionProfiles[1].alternate(f))
         host.receive(1,request,0L);assertTrue(p.techniqueActive[1]>0)
         val before=p.techniqueCooldown[1];host.receive(1,request,0L);assertEquals(before,p.techniqueCooldown[1])
         val buf=Wire.buffer(MAX_MESSAGE*2);Protocol.writeSnapshot(buf,w,false,false,0,Events(),Events(),Events(),1,Echo())
         val snap=Snapshot();Protocol.readSnapshot(Wire.open(Wire.finish(buf)),snap)
+        assertTrue(snap.alternate[1]);assertTrue(snap.tankModeUnlocked[1]);assertFalse(snap.alternate[0])
         assertEquals(1,snap.techniqueRank[1]);assertEquals(before,snap.techniqueCooldown[1]);assertEquals(p.techniqueActive[1],snap.techniqueActive[1])
     }
 }

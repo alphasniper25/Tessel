@@ -60,9 +60,9 @@ class TankTechPerksTest {
             p.expansionProfiles[0]=profile
             assertTrue(f.label,fittingValue(p,f)>base)
             assertEquals(1f,profile.fittingFactor(other),0f)
-            val disabled=mapOf(f to TankLoadout.DEFAULT.toggle(TankFitting.SLOT))
+            val disabled=TankLoadout.decode(setOf("${f.name},16,0"))
             p.expansionProfiles[0]=l.equippedProfile(TankLoadout.decode(TankLoadout.encode(disabled)))
-            assertEquals(base,fittingValue(p,f),0f)
+            assertTrue(fittingValue(p,f)>base)
             p.expansionProfiles[0]=profile
             val cp=w.capture()
             assertEquals(Checkpoint.FITTING_FORMAT,cp.write()[2].toInt())

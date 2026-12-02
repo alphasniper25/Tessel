@@ -103,6 +103,7 @@ fun DevScreen(
     liveShop:ShopView?=null,
     onWallet:(Int,Int)->Unit={_,_->},
     onCatalog:((Boolean)->Int)?=null,
+    onMaxTanks:(()->Int)?=null,
     backLabel:String="Settings",
     sandbox:Boolean=false,
     onBack: () -> Unit,
@@ -151,17 +152,18 @@ fun DevScreen(
                             val scope=rememberCoroutineScope()
                             var busy by remember{mutableStateOf(false)}
                             var status by remember{mutableStateOf("")}
-                            fun apply(buy:Boolean){
+                            fun apply(buy:Boolean,tanks:Boolean=false){
                                 if(busy)return
                                 busy=true
                                 scope.launch {
                                     try {
-                                        val n=withContext(Dispatchers.IO){onCatalog(buy)}
+                                        val n=withContext(Dispatchers.IO){if(tanks)onMaxTanks?.invoke() ?: 0 else onCatalog(buy)}
                                         status=if(n==0)"No changes saved" else if(buy)"$n unlocks saved" else "$n entries discovered"
                                     }finally{busy=false}
                                 }
                             }
                             ActionLine("Buy all","Own all cosmetics and upgrades. Bring every tank to level 10.",!busy){apply(true)}
+                            if(onMaxTanks!=null)ActionLine("Max tank tree","Unlock all 33 tanks, prestige tiers, stat ranks, abilities and drone commands.",!busy){apply(true,true)}
                             ActionLine("Discover all","Reveal every tank, enemy, perk and upgrade in the Logbook.",!busy){apply(false)}
                             if(status.isNotEmpty())Text(status,Type.footnote,c.ink2)
                         }

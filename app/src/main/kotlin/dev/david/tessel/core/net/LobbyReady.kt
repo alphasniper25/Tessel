@@ -1,17 +1,26 @@
 package dev.david.tessel.core.net
 
+import dev.david.tessel.core.content.Difficulty
 import dev.david.tessel.core.content.CharacterDef
 import dev.david.tessel.core.content.UpgradeOffers
 import dev.david.tessel.core.sim.MAX_PLAYERS
 
 data class LobbyChoice(val character: CharacterDef = CharacterDef.BALANCED, val missionMask: Int = 0, val ready: Boolean = false, val appearance: dev.david.tessel.core.content.TankLook = dev.david.tessel.core.content.TankLook(), val researchSkills:Long=0L,val expansion:dev.david.tessel.core.content.ExpansionProfile=dev.david.tessel.core.content.ExpansionProfile.EMPTY)
-data class LobbyStatus(val revision: Int, val self: Int, val choices: List<LobbyChoice>)
+data class LobbyStatus(val revision: Int, val self: Int, val choices: List<LobbyChoice>, val difficulty: Difficulty = Difficulty.NORMAL)
 
 /** Host owns the roster epoch; old ready packets cannot authorize a changed roster. */
 class LobbyReady {
     var revision = 0; private set
     private val choices = Array(MAX_PLAYERS) { LobbyChoice() }
-    fun reset() { revision++; choices.fill(LobbyChoice()) }
+    var difficulty = Difficulty.NORMAL
+        private set
+    fun chooseDifficulty(value: Difficulty): Boolean {
+        if (difficulty == value) return false
+        difficulty = value
+        rosterChanged()
+        return true
+    }
+    fun reset() { revision++; choices.fill(LobbyChoice()); difficulty = Difficulty.NORMAL }
     fun rosterChanged() { revision++; for (p in choices.indices) choices[p] = choices[p].copy(ready = false) }
     fun clear(seat: Int) { choices[seat] = LobbyChoice() }
     fun get(seat: Int) = choices[seat]
@@ -21,5 +30,5 @@ class LobbyReady {
         return true
     }
     fun allReady(seats: List<Int>) = seats.size >= 2 && seats.all { it in choices.indices && choices[it].ready }
-    fun status(seats: List<Int>, self: Int) = LobbyStatus(revision, seats.indexOf(self), seats.map { choices[it] })
+    fun status(seats: List<Int>, self: Int) = LobbyStatus(revision, seats.indexOf(self), seats.map { choices[it] }, difficulty)
 }

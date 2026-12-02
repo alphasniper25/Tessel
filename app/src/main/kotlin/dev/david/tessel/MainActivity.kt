@@ -26,6 +26,7 @@ import dev.david.tessel.ui.theme.TesselTheme
 class MainActivity : ComponentActivity() {
     private lateinit var game: GameSurfaceView
     private lateinit var lobby: CoopLobby
+    private lateinit var payShop:dev.david.tessel.platform.billing.PlayShop
     private lateinit var updater: Updater
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -34,6 +35,7 @@ class MainActivity : ComponentActivity() {
         LogExport.installCrashNote(this)
         val store = SettingsStore(this)
         val ledger = LedgerStore(java.io.File(filesDir, "ledger.dat"))
+        payShop=dev.david.tessel.platform.billing.PlayShop(this,ledger)
         ledger.migrateGarage(store.settings.value.cosmeticOwned)
         val owned=ledger.state.value.cosmeticOwned
         store.update{old->old.copy(cosmeticOwned=owned,tankLook=dev.david.tessel.core.content.TankLook.decode(old.tankLook.encode(),owned))}
@@ -62,7 +64,7 @@ class MainActivity : ComponentActivity() {
         // nothing that can be touched, touches fall through to the game view
         // untouched, with no translation between toolkits.
         val menus = ComposeView(this).apply {
-            setContent { TesselTheme { TesselApp(game, lobby, store, ledger, saves, updater, onStart) } }
+            setContent { TesselTheme { TesselApp(game, lobby, store, ledger, saves, updater, onStart, payShop) } }
         }
         setContentView(
             FrameLayout(this).apply {
@@ -75,6 +77,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        payShop.resume()
         game.setResumed(true)
         // Back from the page where installing updates is allowed.
         updater.recheckPermission()
@@ -88,6 +91,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        payShop.close()
         if (isFinishing) lobby.leave()
         super.onDestroy()
     }

@@ -91,6 +91,7 @@ object Wire {
     const val UNLOCK_CARD = 12
     const val BUY_SKILL = 13
     const val ACTIVATE_TECHNIQUE = 14
+    const val SET_TANK_MODE = 15
 
     /** Positions travel as 16-bit integers in eighths of an arena unit. */
     const val POS_SCALE = 8f
@@ -209,7 +210,7 @@ object Wire {
         return LobbyChoice(c,mask,ready==1,look,research,expansion)
     }
     fun lobbySync(): ByteArray { val b = buffer(8); begin(b, LOBBY_SYNC); b.putInt(LOBBY_RULES); return finish(b) }
-    private const val LOBBY_RULES=0x54533637
+    private const val LOBBY_RULES=0x54533638
     fun currentLobbyRules(bytes:ByteArray)=bytes.size>=8 && open(bytes).getInt(bytes.size-4)==LOBBY_RULES
     fun lobbyChoice(epoch: Int, choice: LobbyChoice): ByteArray {
         val buf = buffer(28+dev.david.tessel.core.content.ExpansionProfile.BYTES); begin(buf, LOBBY_CHOICE); buf.putInt(epoch); putChoice(buf, choice);buf.putInt(LOBBY_RULES); return finish(buf)
@@ -220,16 +221,17 @@ object Wire {
     }.getOrNull()
     fun lobbyStatus(status: LobbyStatus): ByteArray {
         val buf = buffer(14 + status.choices.size * (16+dev.david.tessel.core.content.ExpansionProfile.BYTES)); begin(buf, LOBBY_STATUS)
-        buf.putInt(status.revision); buf.put(status.self.toByte()); buf.put(status.choices.size.toByte())
+        buf.putInt(status.revision); buf.put((status.self or (status.difficulty.ordinal shl 4)).toByte()); buf.put(status.choices.size.toByte())
         for (c in status.choices) putChoice(buf, c)
         buf.putInt(LOBBY_RULES)
         return finish(buf)
     }
     fun readLobbyStatus(bytes: ByteArray): LobbyStatus? = runCatching {
         require(typeOf(bytes) == LOBBY_STATUS && currentLobbyRules(bytes) && bytes.size >= 14)
-        val b = open(bytes); val epoch = b.int; val self = b.get().toInt(); val n = b.get().toInt()
+        val b = open(bytes); val epoch = b.int; val room = b.get().toInt() and 255; val self = room and 15
+        val difficulty = dev.david.tessel.core.content.Difficulty.entries[room ushr 4]; val n = b.get().toInt()
         require(n in 1..dev.david.tessel.core.sim.MAX_PLAYERS && self in 0 until n && b.remaining() == 4+n * (16+dev.david.tessel.core.content.ExpansionProfile.BYTES))
-        LobbyStatus(epoch, self, List(n) { getChoice(b) })
+        LobbyStatus(epoch, self, List(n) { getChoice(b) }, difficulty)
     }.getOrNull()
 
     fun action(kind: Int, arg: Int = 0): ByteArray {

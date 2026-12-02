@@ -61,7 +61,6 @@ import dev.david.tessel.core.content.Difficulty
 import dev.david.tessel.core.content.CharacterDef
 import dev.david.tessel.core.net.LobbyStatus
 import dev.david.tessel.core.sim.Checkpoint
-import dev.david.tessel.core.sim.DuelSetup
 import dev.david.tessel.platform.net.CoopLobby
 import dev.david.tessel.platform.net.DefaultRelay
 import dev.david.tessel.platform.net.RelayTransport
@@ -366,6 +365,13 @@ private fun Stage(lobby: CoopLobby, state: LobbyState, saved: Checkpoint?, setti
             Spacer(Modifier.height(Space.x4))
             val resume = state.resume
             val allReady = state.readiness?.let { it.choices.size >= 2 && it.choices.all { c -> c.ready } } == true
+            if (resume == null) {
+                val difficulty = state.readiness?.difficulty ?: Difficulty.NORMAL
+                Text("Campaign difficulty", Type.subhead, c.ink)
+                Segmented(Difficulty.entries.map { it.label }, difficulty.ordinal, { lobby.setRoomDifficulty(Difficulty.entries[it]) })
+                Text(difficulty.blurb, Type.footnote, c.ink2)
+                Spacer(Modifier.height(Space.x3))
+            }
             if (resume != null) {
                 Group(title = "Saved Game") {
                     PlayerRow(lobby.myName, "Host")
@@ -383,7 +389,7 @@ private fun Stage(lobby: CoopLobby, state: LobbyState, saved: Checkpoint?, setti
                 )
                 Spacer(Modifier.height(Space.x5))
                 LobbyReadyControls(lobby, state.readiness, settings, canChoose = false)
-                PrimaryButton("Continue", { lobby.start(settings.difficulty) }, Modifier.fillMaxWidth(), enabled = allReady && resume.filled.any { it })
+                PrimaryButton("Continue", { lobby.start() }, Modifier.fillMaxWidth(), enabled = allReady && resume.filled.any { it })
             } else if (state.players.isEmpty()) {
                 WaitingLine("Waiting for players. Up to seven can join.")
             } else {
@@ -395,38 +401,8 @@ private fun Stage(lobby: CoopLobby, state: LobbyState, saved: Checkpoint?, setti
                     }
                 }
                 Spacer(Modifier.height(Space.x4))
-                var duel by rememberSaveable { mutableStateOf(false) }
-                var rounds by rememberSaveable { mutableIntStateOf(1) }
-                var health by rememberSaveable { mutableIntStateOf(2) }
-                var power by rememberSaveable { mutableIntStateOf(0) }
-                Group(title = null) {
-                    ToggleRow("Duel", duel, { duel = it; lobby.setReady(false) }, detail = "No enemies. Players shoot each other, last one standing takes the round.")
-                }
-                Spacer(Modifier.height(Space.x3))
-                if (duel) {
-                    Text("Rounds to win", Type.footnote.copy(fontWeight = FontWeight.SemiBold), c.ink2, Modifier.padding(start = Space.x1))
-                    Spacer(Modifier.height(Space.x1))
-                    Segmented(DuelSetup.TARGETS.map { "$it" }, rounds, { rounds = it; lobby.setReady(false) })
-                    Spacer(Modifier.height(Space.x3))
-                    Text("Health each round", Type.footnote.copy(fontWeight = FontWeight.SemiBold), c.ink2, Modifier.padding(start = Space.x1))
-                    Spacer(Modifier.height(Space.x1))
-                    Segmented(DuelSetup.HEALTH.map { "$it" }, health, { health = it; lobby.setReady(false) })
-                    Spacer(Modifier.height(Space.x3))
-                    Text("Starting upgrades for everyone", Type.footnote.copy(fontWeight = FontWeight.SemiBold), c.ink2, Modifier.padding(start = Space.x1))
-                    Spacer(Modifier.height(Space.x1))
-                    Segmented(DuelSetup.POWER_NAMES.toList(), power, { power = it; lobby.setReady(false) })
-                } else {
-                    Text(
-                        "${settings.difficulty.blurb} More players bring more enemies. Difficulty is chosen in Play.",
-                        Type.footnote,
-                        c.ink3,
-                        Modifier.padding(start = Space.x1),
-                    )
-                }
-                Spacer(Modifier.height(Space.x5))
-                val setup = if (duel) DuelSetup(DuelSetup.TARGETS[rounds], DuelSetup.HEALTH[health], power) else null
-                LobbyReadyControls(lobby, state.readiness, settings, canChoose = !duel)
-                PrimaryButton("Start", { lobby.start(settings.difficulty, setup) }, Modifier.fillMaxWidth(), enabled = allReady)
+                LobbyReadyControls(lobby, state.readiness, settings, canChoose = true)
+                PrimaryButton("Start", { lobby.start() }, Modifier.fillMaxWidth(), enabled = allReady)
             }
         }
 
@@ -457,7 +433,7 @@ private fun Stage(lobby: CoopLobby, state: LobbyState, saved: Checkpoint?, setti
         is LobbyState.Connecting -> WaitingLine("Connecting to ${state.host}")
 
         is LobbyState.Joined -> {
-            Explain("In ${state.host}'s game", "")
+            Explain("In ${state.host}'s game", state.readiness?.let { "${it.difficulty.label} campaign" } ?: "")
             Spacer(Modifier.height(Space.x3))
             Group(title = "Players") {
                 state.players.forEachIndexed { i, name ->

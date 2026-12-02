@@ -126,9 +126,14 @@ fun GarageScreen(settings: Settings, ledger: Ledger, onChange: ((Settings) -> Se
                         val equipped=if(finish!=null)ledger.campaign.selected(finish.slot.ordinal)==id-Workshop.FIRST
                             else settings.tankLook.get(GarageCatalog.items[id].slot)==id
                         CosmeticTile(settings,ledger,id,Modifier.height(112.dp)){
-                            DepotAction(if(equipped)"Equipped" else "Equip",{
-                                if(finish!=null)equipFinish(id) else onChange{it.copy(tankLook=it.tankLook.equip(id,ledger.cosmeticOwned))}
-                            },Modifier.fillMaxWidth().height(35.dp).testTag("equip-"+id),enabled=!equipped)
+                            val base=finish==null && GarageCatalog.items[id].cost==0
+                            DepotAction(if(equipped && base)"Default" else if(equipped)"Unequip" else "Equip",{
+                                if(finish!=null)equipFinish(id) else onChange{
+                                    val slot=GarageCatalog.items[id].slot
+                                    val next=if(it.tankLook.get(slot)==id)TankLook().get(slot) else id
+                                    it.copy(cosmeticOwned=ledger.cosmeticOwned,tankLook=it.tankLook.equip(next,ledger.cosmeticOwned))
+                                }
+                            },Modifier.fillMaxWidth().height(35.dp).testTag("equip-"+id),enabled=!equipped || !base)
                         }
                     }
                 }

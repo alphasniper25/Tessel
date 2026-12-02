@@ -10,6 +10,17 @@ object CampaignScaling {
     /** Modest late-game relief offsets reduced purchasing power; no dynamic skill adjustment. */
     fun enemyHullFactor(stage:Int)=1f-B.Global.Campaign.enemyRelief*((stage-B.Global.Campaign.reliefStart).coerceIn(0,B.Global.Campaign.reliefSpan)/B.Global.Campaign.reliefSpan.toFloat())
     fun bossHullFactor(stage:Int)=1f-B.Global.Campaign.bossRelief*((stage-B.Global.Campaign.reliefStart).coerceIn(0,B.Global.Campaign.reliefSpan)/B.Global.Campaign.reliefSpan.toFloat())
+    fun lateBossHealth(stage: Int, difficulty: Difficulty): Float {
+        val c = B.Global.Campaign
+        val progress = ((stage - c.bossRampStart).toFloat() / (c.bossRampEnd - c.bossRampStart)).coerceIn(0f,1f)
+        val bonus = when (difficulty) {
+            Difficulty.EASY -> c.lateBossEasy
+            Difficulty.NORMAL -> c.lateBossNormal
+            Difficulty.HARD -> c.lateBossHard
+            Difficulty.IMPOSSIBLE -> c.lateBossImpossible
+        }
+        return 1f + progress * bonus
+    }
     fun repair(stage:Int)=if(stage>=1) B.Global.Campaign.betweenStageRepair else 0
     fun hullGrowth(stage:Int)=if(stage in B.Global.Campaign.hullStart..B.Global.Campaign.hullEnd && stage%Bestiary.BOSS_EVERY==0) B.Global.Campaign.bossHullGain else 0
     fun damage(stage:Int,difficulty:Difficulty,boss:Boolean):Int {

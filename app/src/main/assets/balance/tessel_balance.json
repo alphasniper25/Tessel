@@ -91,7 +91,13 @@
       "easyDamageStage": 26,
       "damageStageOne": 16,
       "damageStageTwo": 36,
-      "bossDamageStage": 25
+      "bossDamageStage": 25,
+      "bossRampStart": 15,
+      "bossRampEnd": 50,
+      "lateBossEasy": 0.18,
+      "lateBossNormal": 0.4,
+      "lateBossHard": 0.65,
+      "lateBossImpossible": 0.9
     },
     "difficulties": {
       "EASY": {
@@ -747,14 +753,14 @@
         "cooldownSeconds": 36
       },
       "MULTIBARREL": {
-        "kind": "AUTO_AIM",
+        "kind": "BARREL_CYCLE",
         "boost": "POWER",
         "strengthCeilingBp": 1800,
         "baseSeconds": 3,
         "cooldownSeconds": 36
       },
       "RAPID": {
-        "kind": "AUTO_AIM",
+        "kind": "STREAMLINE",
         "boost": "TEMPO",
         "strengthCeilingBp": 3000,
         "baseSeconds": 3,
@@ -775,7 +781,7 @@
         "cooldownSeconds": 30
       },
       "CANNON": {
-        "kind": "AUTO_AIM",
+        "kind": "OVERCHARGE",
         "boost": "POWER",
         "strengthCeilingBp": 3200,
         "baseSeconds": 3,
@@ -797,13 +803,13 @@
         "strengthOverrideBp": -1
       },
       "TWIN": {
-        "name": "Twin Lock",
+        "name": "Twin Overcharge",
         "profile": "MULTIBARREL",
         "cooldownOverride": 0,
         "strengthOverrideBp": -1
       },
       "MACHINE": {
-        "name": "Rapid Lock",
+        "name": "Overdrive",
         "profile": "RAPID",
         "cooldownOverride": 0,
         "strengthOverrideBp": -1
@@ -821,25 +827,25 @@
         "strengthOverrideBp": -1
       },
       "TRIPLET": {
-        "name": "Triple Lock",
+        "name": "Trident Surge",
         "profile": "MULTIBARREL",
-        "cooldownOverride": 0,
-        "strengthOverrideBp": -1
+        "cooldownOverride": 39,
+        "strengthOverrideBp": 2100
       },
       "QUAD": {
-        "name": "Wide Lock",
+        "name": "Quad Surge",
         "profile": "MULTIBARREL",
-        "cooldownOverride": 0,
-        "strengthOverrideBp": -1
+        "cooldownOverride": 42,
+        "strengthOverrideBp": 2300
       },
       "MINIGUN": {
-        "name": "Rapid Track",
+        "name": "Spool Up",
         "profile": "RAPID",
-        "cooldownOverride": 0,
-        "strengthOverrideBp": -1
+        "cooldownOverride": 33,
+        "strengthOverrideBp": 2600
       },
       "DESTROYER": {
-        "name": "Shell Lock",
+        "name": "Shell Overcharge",
         "profile": "CANNON",
         "cooldownOverride": 0,
         "strengthOverrideBp": -1
@@ -847,8 +853,8 @@
       "ASSASSIN": {
         "name": "Precision Lock",
         "profile": "PRECISION",
-        "cooldownOverride": 0,
-        "strengthOverrideBp": -1
+        "cooldownOverride": 40,
+        "strengthOverrideBp": 3000
       },
       "OVERSEER": {
         "name": "Wing Surge",
@@ -859,134 +865,134 @@
       "SMASHER": {
         "name": "Shock Pulse",
         "profile": "MELEE",
-        "cooldownOverride": 0,
-        "strengthOverrideBp": -1
+        "cooldownOverride": 34,
+        "strengthOverrideBp": 0
       },
       "FORTRESS": {
         "name": "Repulse",
         "profile": "MELEE",
-        "cooldownOverride": 0,
-        "strengthOverrideBp": -1
+        "cooldownOverride": 28,
+        "strengthOverrideBp": 0
       },
       "FOCUS": {
-        "name": "Convergence",
+        "name": "Focused Burst",
         "profile": "MULTIBARREL",
-        "cooldownOverride": 0,
-        "strengthOverrideBp": -1
+        "cooldownOverride": 33,
+        "strengthOverrideBp": 1550
       },
       "FAN": {
-        "name": "Fan Lock",
+        "name": "Fan Overcharge",
         "profile": "MULTIBARREL",
-        "cooldownOverride": 0,
-        "strengthOverrideBp": -1
+        "cooldownOverride": 35,
+        "strengthOverrideBp": 1700
       },
       "CROSSFIRE": {
-        "name": "Cross Lock",
+        "name": "Crossfire Surge",
         "profile": "MULTIBARREL",
-        "cooldownOverride": 0,
-        "strengthOverrideBp": -1
+        "cooldownOverride": 38,
+        "strengthOverrideBp": 2050
       },
       "QUAD_GUARD": {
-        "name": "Guard Lock",
+        "name": "Guard Surge",
         "profile": "MULTIBARREL",
-        "cooldownOverride": 0,
-        "strengthOverrideBp": -1
+        "cooldownOverride": 32,
+        "strengthOverrideBp": 1450
       },
       "GATLING": {
-        "name": "Gatling Track",
+        "name": "Gatling Overdrive",
         "profile": "RAPID",
-        "cooldownOverride": 0,
-        "strengthOverrideBp": -1
+        "cooldownOverride": 39,
+        "strengthOverrideBp": 3300
       },
       "SUPPRESSOR": {
-        "name": "Suppress",
+        "name": "Suppressing Burst",
         "profile": "RAPID",
-        "cooldownOverride": 0,
-        "strengthOverrideBp": -1
+        "cooldownOverride": 32,
+        "strengthOverrideBp": 2400
       },
       "ANNIHILATOR": {
-        "name": "Siege Lock",
+        "name": "Siege Charge",
         "profile": "CANNON",
-        "cooldownOverride": 0,
-        "strengthOverrideBp": -1
+        "cooldownOverride": 42,
+        "strengthOverrideBp": 3500
       },
       "ARTILLERY": {
-        "name": "Battery Lock",
+        "name": "Battery Charge",
         "profile": "CANNON",
-        "cooldownOverride": 0,
-        "strengthOverrideBp": -1
+        "cooldownOverride": 33,
+        "strengthOverrideBp": 2700
       },
       "RANGER": {
         "name": "Long Lock",
         "profile": "PRECISION",
-        "cooldownOverride": 0,
-        "strengthOverrideBp": -1
+        "cooldownOverride": 32,
+        "strengthOverrideBp": 2250
       },
       "MARKSMAN": {
         "name": "Marksman Lock",
         "profile": "PRECISION",
-        "cooldownOverride": 0,
-        "strengthOverrideBp": -1
+        "cooldownOverride": 38,
+        "strengthOverrideBp": 2800
       },
       "OVERLORD": {
         "name": "Overlord Surge",
         "profile": "DRONE",
-        "cooldownOverride": 0,
-        "strengthOverrideBp": -1
+        "cooldownOverride": 40,
+        "strengthOverrideBp": 3500
       },
       "SWARM": {
         "name": "Swarm Surge",
         "profile": "DRONE",
-        "cooldownOverride": 0,
-        "strengthOverrideBp": -1
+        "cooldownOverride": 30,
+        "strengthOverrideBp": 2500
       },
       "SPIKE": {
         "name": "Spike Pulse",
         "profile": "MELEE",
-        "cooldownOverride": 0,
-        "strengthOverrideBp": -1
+        "cooldownOverride": 32,
+        "strengthOverrideBp": 0
       },
       "BLITZ": {
         "name": "Blitz Pulse",
         "profile": "MELEE",
-        "cooldownOverride": 0,
-        "strengthOverrideBp": -1
+        "cooldownOverride": 24,
+        "strengthOverrideBp": 0
       },
       "LANDMINE": {
         "name": "Seismic Pulse",
         "profile": "MELEE",
-        "cooldownOverride": 0,
-        "strengthOverrideBp": -1
+        "cooldownOverride": 38,
+        "strengthOverrideBp": 0
       },
       "GUARDIAN": {
         "name": "Guardian Pulse",
         "profile": "MELEE",
-        "cooldownOverride": 0,
-        "strengthOverrideBp": -1
+        "cooldownOverride": 26,
+        "strengthOverrideBp": 0
       },
       "MOTHERSHIP": {
         "name": "Fleet Surge",
         "profile": "DRONE",
-        "cooldownOverride": 0,
-        "strengthOverrideBp": -1
+        "cooldownOverride": 38,
+        "strengthOverrideBp": 3300
       },
       "PRISM": {
         "name": "Prism Lock",
         "profile": "PRECISION",
-        "cooldownOverride": 40,
-        "strengthOverrideBp": -1
+        "cooldownOverride": 41,
+        "strengthOverrideBp": 3100
       },
       "DREADNOUGHT": {
         "name": "Dread Surge",
         "profile": "DRONE",
-        "cooldownOverride": 40,
-        "strengthOverrideBp": -1
+        "cooldownOverride": 42,
+        "strengthOverrideBp": 3400
       },
       "TEMPEST": {
-        "name": "Tempest Lock",
+        "name": "Tempest Surge",
         "profile": "MULTIBARREL",
-        "cooldownOverride": 40,
-        "strengthOverrideBp": -1
+        "cooldownOverride": 43,
+        "strengthOverrideBp": 2350
       }
     },
     "curves": {

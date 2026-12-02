@@ -111,7 +111,9 @@ object Protocol {
             buf.put(pl.character[p].ordinal.toByte())
             buf.put(pl.evolution[p].ordinal.toByte())
             buf.put(pl.shieldCooldown[p].coerceIn(0,255).toByte())
-            buf.put(pl.techniqueRank(p).toByte());buf.put(pl.droneModes(p).toByte())
+            buf.put(pl.techniqueRank(p).toByte());buf.put((pl.droneModes(p) or
+                (if(pl.expansionProfiles[p].hasTank(pl.evolution[p])) 8 else 0) or
+                (if(pl.expansionProfiles[p].alternate(pl.evolution[p])) 16 else 0)).toByte())
             buf.putShort(pl.techniqueActive[p].coerceIn(0,6000).toShort());buf.putShort(pl.techniqueCooldown[p].coerceIn(0,6000).toShort())
             buf.putShort(pl.appearance[p].code().toShort())
             var flags = 0
@@ -288,7 +290,9 @@ object Protocol {
             s.character[p] = dev.david.tessel.core.content.CharacterDef.fromId(buf.get().toInt())
             s.evolution[p]=TankEvolution.fromId(buf.get().toInt())
             s.shieldCooldown[p]=buf.get().toInt() and 255
-            s.techniqueRank[p]=(buf.get().toInt() and 255).coerceIn(0,dev.david.tessel.core.content.Techniques.MAX_RANK);s.droneModes[p]=(buf.get().toInt() and 7) or 1
+            s.techniqueRank[p]=(buf.get().toInt() and 255).coerceIn(0,dev.david.tessel.core.content.Techniques.MAX_RANK)
+            val flags=buf.get().toInt(); s.droneModes[p]=(flags and 7) or 1
+            s.tankModeUnlocked[p]=flags and 8 != 0; s.alternate[p]=s.tankModeUnlocked[p] && flags and 16 != 0
             s.techniqueActive[p]=(buf.short.toInt() and 65535).coerceAtMost(6000);s.techniqueCooldown[p]=(buf.short.toInt() and 65535).coerceAtMost(6000)
             val lookCode = buf.short.toInt() and 0xFFFF
             if (s.appearance[p].code() != lookCode) s.appearance[p] = dev.david.tessel.core.content.TankLook.fromCode(lookCode)

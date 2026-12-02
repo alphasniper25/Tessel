@@ -8,14 +8,14 @@ import org.junit.Test
 class Workshop67Test {
     @Test fun colorsChangeAtFourHoursAndExpiredQuotesCannotCharge(){
         val account=Ledger().apply{migrateGarage(0);grantTestCurrency(1000,100)}
-        val first=Workshop.colors(0)
-        assertEquals(6,first.distinct().size)
+        account.campaign.acceptWindow(0,Workshop.snapshot(account))
+        val first=Workshop.stock(account,0)
+        assertEquals(4,first.distinct().size)
+        assertEquals(4,first.map(Workshop::shelf).distinct().size)
         assertEquals(0L,Workshop.window(14_399_999L))
         assertEquals(1L,Workshop.window(14_400_000L))
-        assertTrue(first.intersect(Workshop.colors(1).toSet()).isEmpty())
-        val all=(0L until 100).flatMap(Workshop::colors).toSet()
-        assertEquals(Workshop.ids.filter{Workshop.shelf(it)==Workshop.Shelf.COLORS}.toSet(),all)
-        account.campaign.acceptWindow(0,Workshop.snapshot(account))
+        assertTrue(first.intersect(Workshop.stock(account,1).toSet()).isEmpty())
+        assertEquals(Workshop.ids.toSet(),(0L until 200).flatMap{Workshop.stock(account,it)}.toSet())
         val id=first.first{!Workshop.owned(account,it)}
         val quote=Workshop.quote(id,0)!!
         assertFalse(account.checkout(quote,1))

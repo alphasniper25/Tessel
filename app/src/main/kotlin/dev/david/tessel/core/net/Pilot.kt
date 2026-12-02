@@ -33,12 +33,17 @@ class Pilot {
         private set
 
     val shots = BulletPool(256)
+    private var nextBarrel = 0
+    var lastFiredBarrel = -1
+        private set
     private var reload = 0f
     private var nextId = -1
 
     fun reset() {
         placed = false
         reload = 0f
+        nextBarrel = 0
+        lastFiredBarrel = -1
         shots.clear()
     }
 
@@ -82,12 +87,12 @@ class Pilot {
         }
         shots.sweep()
 
+        if (!s.alternate[me]) nextBarrel = 0
         reload -= TICK_SECONDS
         var fired = false
         if (standing && firing && aiming && !held && !s.evolution[me].melee && !s.evolution[me].drones) {
             if (reload <= 0f) {
-                volley(s, me)
-                reload += 1f / s.fireRate[me]
+                reload += volley(s, me)
                 fired = true
             }
         } else if (reload < 0f) {
@@ -99,17 +104,23 @@ class Pilot {
     /** Shots that reached a drawn enemy are used up, and each hit goes into [reports] for the host. */
     fun cull(view: World, reports: Reports, candidates: ShotCandidates? = null) = cullShots(shots, view, reports, candidates)
 
-    private fun volley(s: Snapshot, me: Int) {
+    private fun volley(s: Snapshot, me: Int): Float {
         val speed = s.bulletSpeed[me]
         val life = (s.range[me] / speed * TICK_HZ).toInt()
         val frame=s.evolution[me]
         val mounts=dev.david.tessel.core.content.TankWeaponGeometry.projectileMounts(frame,s.volley[me],s.bulletRadius[me])
         val r=Balance.PLAYER_RADIUS
+        val technique = dev.david.tessel.core.content.Techniques.of(frame)
+        lastFiredBarrel = technique.barrelFor(s.alternate[me], nextBarrel, mounts.size)
+        val cycle = lastFiredBarrel >= 0
         for(k in mounts.indices){
+            if (cycle && k != lastFiredBarrel) continue
             val m=mounts[k]
             val ox=x+m.muzzleX(aimX,aimY)*r;val oy=y+m.muzzleY(aimX,aimY)*r
             shots.add(nextId--,ox,oy,m.directionX(aimX,aimY)*speed,m.directionY(aimX,aimY)*speed,life,0f,s.bulletRadius[me],s.pierce[me],me)
         }
+        if (cycle) nextBarrel = (lastFiredBarrel + 1) % mounts.size
+        return 1f / (s.fireRate[me] * if (cycle) mounts.size else 1)
     }
 
     companion object {

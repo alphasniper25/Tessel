@@ -133,6 +133,11 @@ class HostSession(private val world: World, private val send: (player: Int, byte
                         val track=dev.david.tessel.core.content.GeneralTrack.entries[kind-Wire.BUY_RUN_TRACK]
                         arg>=0 && world.shop.buySkill(world,player,dev.david.tessel.core.content.RunLayers.action(track,arg))
                     }
+                    Wire.SET_TANK_MODE -> {
+                        val frame=dev.david.tessel.core.content.TankEvolution.entries.getOrNull(arg ushr 1)
+                        if(frame!=null && linked and (1 shl player)!=0 && allowTechnique()) world.setTankMode(player,frame,arg and 1 != 0)
+                        false
+                    }
                     Wire.ACTIVATE_TECHNIQUE -> {if(linked and (1 shl player)!=0&&allowTechnique()&&arg==world.players.evolution[player].ordinal)world.activateTechnique(player);false}
                     Wire.HEAL -> world.shop.heal(world, player)
                     Wire.REROLL -> world.shop.reroll(world, player)

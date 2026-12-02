@@ -78,13 +78,13 @@ class CampaignBook {
     private val windowExtra=LongArray(3)
     fun featuredRecipeOwned(index:Int):Boolean = index in 24..119 && windowExtra[(index-24)/32] and (1L shl ((index-24)%32))!=0L
     fun ownsEffect(index:Int):Boolean = when(index){
-        in 120..125 -> cosmetics and (1L shl (index-96))!=0L
+        in 120..129 -> cosmetics and (1L shl (index-96))!=0L
         in 0..23 -> cosmetics and (1L shl index)!=0L
         in 24..119 -> extra[(index-24)/32] and (1L shl ((index-24)%32))!=0L
         else -> false
     }
     fun ownEffect(index:Int){
-        require(index in 0..125)
+        require(index in 0..129)
         if(index>=120)cosmetics=cosmetics or (1L shl (index-96))
         else if(index<24) cosmetics=cosmetics or (1L shl index)
         else { val word=(index-24)/32; extra[word]=extra[word] or (1L shl ((index-24)%32)) }
@@ -92,16 +92,17 @@ class CampaignBook {
     var adDay=-1L; private set
     var adCount=0; private set
     private var pendingAd=0L
+    private var gemAd=false
     fun remainingAds(period:Long,limit:Int)=when { period<adDay -> 0; period>adDay -> limit; else -> (limit-adCount).coerceAtLeast(0) }
-    fun reserveAd(period:Long,token:Long,limit:Int):Boolean{
+    fun reserveAd(period:Long,token:Long,limit:Int,gems:Boolean=false):Boolean{
         if(period<0||token==0L||remainingAds(period,limit)==0)return false
         if(period>adDay){adDay=period;adCount=0}
-        pendingAd=token
+        pendingAd=token;gemAd=gems
         return true
     }
-    fun redeemAd(period:Long,token:Long,limit:Int):Boolean{
-        if(token==0L||period!=adDay||token!=pendingAd||adCount>=limit)return false
-        pendingAd=0; adCount++;return true
+    fun redeemAd(period:Long,token:Long,limit:Int,gems:Boolean=false):Boolean{
+        if(token==0L||period!=adDay||token!=pendingAd||gemAd!=gems||adCount>=limit)return false
+        pendingAd=0;gemAd=false; adCount++;return true
     }
     fun selected(slot:Int)=equipped[slot]
     fun equip(slot:Int,index:Int):Boolean{
@@ -229,7 +230,7 @@ class CampaignBook {
             b.putInt(e?.pending?:0).putInt(e?.kills?:0).putInt(e?.bosses?:0).putInt(e?.logStage?:0)
             repeat(LOG_TYPES){i->b.putShort((e?.logCounts?.get(i)?:0).toShort())}
         }
-        b.putLong(adDay).putInt(adCount).putInt(0).putLong(pendingAd)
+        b.putLong(adDay).putInt(adCount).putInt(if(gemAd)1 else 0).putLong(pendingAd)
         extra.forEach(b::putLong);windowExtra.forEach(b::putLong)
     }
     fun read(b:ByteBuffer,version:Int=9){
@@ -240,7 +241,7 @@ class CampaignBook {
         featuredOwned=b.long.also{require(it>=0)}
         dailyClaims=b.int.also{require(it in 0..7)};window=b.long.also{require(it>=-1)}
         cosmetics=b.long.also{require(it>=0)}
-        for(i in equipped.indices)equipped[i]=b.get().toInt().also{require(it in -1..125)}
+        for(i in equipped.indices)equipped[i]=(b.get().toInt() and 255).let{if(it==255)-1 else it}.also{require(it in -1..129)}
         entries.clear()
         repeat(SLOTS){
             val id=UUID(b.long,b.long);val e=Entry(id,b.int,b.int,b.int,b.int)
@@ -257,7 +258,7 @@ class CampaignBook {
                 row?.also{it.pending=stage;it.kills=kills;it.bosses=bosses;it.logStage=logStage}
                 repeat(LOG_TYPES){i->val count=b.short.toInt();require(count in 0..10000);row?.logCounts?.set(i,count)}
             }
-            adDay=b.long.also{require(it>=-1)};adCount=b.int.also{require(it in 0..100)};require(b.int==0);pendingAd=b.long
+            adDay=b.long.also{require(it>=-1)};adCount=b.int.also{require(it in 0..100)};gemAd=b.int.also{require(it in 0..1)}==1;pendingAd=b.long
             for(a in listOf(extra,windowExtra))for(i in a.indices)a[i]=b.long.also{require(it in 0..0xffffffffL)}
         }
         require(equipped.all{it == -1 || ownsEffect(it)})

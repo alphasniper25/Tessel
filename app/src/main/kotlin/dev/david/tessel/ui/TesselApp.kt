@@ -77,7 +77,7 @@ import dev.david.tessel.ui.theme.Type
  * end card. The game view sits underneath and gets every touch these leave alone.
  */
 @Composable
-fun TesselApp(
+internal fun TesselApp(
     game: GameSurfaceView,
     lobby: CoopLobby,
     store: SettingsStore,
@@ -85,6 +85,7 @@ fun TesselApp(
     soloSaves: SoloSaves,
     updater: Updater,
     onStart: (() -> Unit)?,
+    payShop:dev.david.tessel.platform.billing.PlayShop?=null,
 ) {
     val c = Theme.colors
     val settings by store.settings.collectAsState()
@@ -222,12 +223,16 @@ fun TesselApp(
 
         if(mode==Mode.PLAYING&&tutorialNow==null&&!held&&!duel){
             val mod=Modifier.align(Alignment.TopEnd).windowInsetsPadding(WindowInsets.displayCutout).padding(top=62.dp,end=12.dp)
-            if(battleFrame.drones||technique.rank>0){
+            if(battleFrame.drones||technique.rank>0||technique.canSwitch){
                 Column(mod.width(if(battleFrame.drones)166.dp else 80.dp),horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(4.dp)){
                     if(battleFrame.drones){
                         val modes=(0..2).filter{technique.modes and (1 shl it)!=0}
                         if(modes.size>1)dev.david.tessel.ui.components.Segmented(modes.map{listOf("Assault","Focus","Guard")[it]},modes.indexOf(specialMode).coerceAtLeast(0),{i->game.setSpecialMode(modes[i])})
                         else Text("Assault",Type.footnote,c.ink2)
+                    }
+                    if(technique.canSwitch){
+                        val title=dev.david.tessel.core.content.Techniques.of(battleFrame).mode.title
+                        dev.david.tessel.ui.screens.TankModeControl(title,technique.alternate){game.setTankMode(!technique.alternate)}
                     }
                     if(technique.rank>0){
                         dev.david.tessel.ui.screens.TechniqueControl(battleFrame,technique.active,technique.cooldown,game::activateTechnique)
@@ -417,13 +422,17 @@ fun TesselApp(
         }
 
         if(depotOpen&&mode==Mode.HOME){
+            LaunchedEffect(payShop){payShop?.resume()}
+            val payment=payShop?.state?.collectAsState()?.value?:dev.david.tessel.platform.billing.PayShelf()
             dev.david.tessel.ui.screens.WorkshopStore(settings,ledger,null,{ledgerStore.tickShop(it)},{q->
                 if(ledgerStore.checkout(q,System.currentTimeMillis()))game.menuSound()
-            },{depotOpen=false;game.menuSound()},adState=if(dev.david.tessel.BuildConfig.DEBUG)adState else null,onShopAd={
+            },{depotOpen=false;game.menuSound()},payment=payment,onPay={payShop?.buy(it)},adState=if(dev.david.tessel.BuildConfig.DEBUG)adState else null,onShopAd={currency->
                 if(adState==dev.david.tessel.platform.ads.AdState.READY){
                     val token=java.util.UUID.randomUUID().leastSignificantBits
-                    if(ledgerStore.reserveShopAd(System.currentTimeMillis()/86400000L,token)){
-                        requestAd(dev.david.tessel.platform.ads.AdPlacement.SHOP){ledgerStore.redeemShopAd(System.currentTimeMillis()/86400000L,token)}
+                    val day=System.currentTimeMillis()/86400000L
+                    val gems=currency==dev.david.tessel.core.content.DepotCurrency.GEMS
+                    if(ledgerStore.reserveShopAd(day,token,gems)){
+                        requestAd(dev.david.tessel.platform.ads.AdPlacement.SHOP){ledgerStore.redeemShopAd(day,token,gems)}
                     }
                 }else requestAd(dev.david.tessel.platform.ads.AdPlacement.SHOP){}
             })
@@ -497,6 +506,7 @@ fun TesselApp(
                 onTutorial = startTutorial,
                 sandbox=sandbox,
                 liveShop=shop.takeIf{mode==Mode.SHOP&&it?.devPreview==true},
+                onMaxTanks=if(dev.david.tessel.BuildConfig.DEBUG && settings.devUnlocked)ledgerStore::maxTankTree else null,
                 onWallet=game::devWallet,onCatalog=if(dev.david.tessel.BuildConfig.DEBUG&&settings.devUnlocked)ledgerStore::developerCatalog else null,
                 backLabel=if(settingsOpen)"Settings" else if(mode==Mode.SHOP)"Shop" else "Profile",
                 onSound=game::devSound,onHaptic=game::devHaptic,

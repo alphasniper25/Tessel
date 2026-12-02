@@ -2,7 +2,7 @@
 package dev.david.tessel.core.balance
 
 object GameBalance {
-    const val CHECKSUM = "685977bf6a86495d98f06f79a35a0f197c0b901c4cdce07d5c8d5092001292be"
+    const val CHECKSUM = "d1110d23d594201b8530b6e81b0337b3014ad187dfe6f2eb40b73cc4b0e8eaaf"
     class DifficultyTuning(
         val spawn: Float,
         val speed: Float,
@@ -213,6 +213,12 @@ object GameBalance {
             const val damageStageOne: Int = 16
             const val damageStageTwo: Int = 36
             const val bossDamageStage: Int = 25
+            const val bossRampStart: Int = 15
+            const val bossRampEnd: Int = 50
+            const val lateBossEasy: Float = 0.18f
+            const val lateBossNormal: Float = 0.4f
+            const val lateBossHard: Float = 0.65f
+            const val lateBossImpossible: Float = 0.9f
         }
         object Difficulties {
             val EASY = DifficultyTuning(0.6f, 0.75f, 0.55f, 0.45f, 0.75f, 0.6f, 4, 1.1f, 0.6f)
@@ -353,11 +359,11 @@ object GameBalance {
     object Abilities {
         object Profiles {
             val BASIC = TechniqueProfile("AUTO_AIM", "POWER", 2200, 3, 36)
-            val MULTIBARREL = TechniqueProfile("AUTO_AIM", "POWER", 1800, 3, 36)
-            val RAPID = TechniqueProfile("AUTO_AIM", "TEMPO", 3000, 3, 36)
+            val MULTIBARREL = TechniqueProfile("BARREL_CYCLE", "POWER", 1800, 3, 36)
+            val RAPID = TechniqueProfile("STREAMLINE", "TEMPO", 3000, 3, 36)
             val PRECISION = TechniqueProfile("AUTO_AIM", "RANGE", 2500, 3, 36)
             val MELEE = TechniqueProfile("PULSE", "PULSE", 0, 1, 30)
-            val CANNON = TechniqueProfile("AUTO_AIM", "POWER", 3200, 3, 36)
+            val CANNON = TechniqueProfile("OVERCHARGE", "POWER", 3200, 3, 36)
             val DRONE = TechniqueProfile("WING_SURGE", "DRONE_IMPACT", 3500, 3, 36)
             private val rows = arrayOf(
                 BASIC, MULTIBARREL, RAPID, PRECISION, MELEE, CANNON,
@@ -367,38 +373,38 @@ object GameBalance {
         }
         object Frames {
             val BASIC = AbilityTuning("Target Assist", "BASIC", 0, -1)
-            val TWIN = AbilityTuning("Twin Lock", "MULTIBARREL", 0, -1)
-            val MACHINE = AbilityTuning("Rapid Lock", "RAPID", 0, -1)
+            val TWIN = AbilityTuning("Twin Overcharge", "MULTIBARREL", 0, -1)
+            val MACHINE = AbilityTuning("Overdrive", "RAPID", 0, -1)
             val SNIPER = AbilityTuning("Deadeye", "PRECISION", 0, -1)
             val RAMMER = AbilityTuning("Deflection Pulse", "MELEE", 0, -1)
-            val TRIPLET = AbilityTuning("Triple Lock", "MULTIBARREL", 0, -1)
-            val QUAD = AbilityTuning("Wide Lock", "MULTIBARREL", 0, -1)
-            val MINIGUN = AbilityTuning("Rapid Track", "RAPID", 0, -1)
-            val DESTROYER = AbilityTuning("Shell Lock", "CANNON", 0, -1)
-            val ASSASSIN = AbilityTuning("Precision Lock", "PRECISION", 0, -1)
+            val TRIPLET = AbilityTuning("Trident Surge", "MULTIBARREL", 39, 2100)
+            val QUAD = AbilityTuning("Quad Surge", "MULTIBARREL", 42, 2300)
+            val MINIGUN = AbilityTuning("Spool Up", "RAPID", 33, 2600)
+            val DESTROYER = AbilityTuning("Shell Overcharge", "CANNON", 0, -1)
+            val ASSASSIN = AbilityTuning("Precision Lock", "PRECISION", 40, 3000)
             val OVERSEER = AbilityTuning("Wing Surge", "DRONE", 0, -1)
-            val SMASHER = AbilityTuning("Shock Pulse", "MELEE", 0, -1)
-            val FORTRESS = AbilityTuning("Repulse", "MELEE", 0, -1)
-            val FOCUS = AbilityTuning("Convergence", "MULTIBARREL", 0, -1)
-            val FAN = AbilityTuning("Fan Lock", "MULTIBARREL", 0, -1)
-            val CROSSFIRE = AbilityTuning("Cross Lock", "MULTIBARREL", 0, -1)
-            val QUAD_GUARD = AbilityTuning("Guard Lock", "MULTIBARREL", 0, -1)
-            val GATLING = AbilityTuning("Gatling Track", "RAPID", 0, -1)
-            val SUPPRESSOR = AbilityTuning("Suppress", "RAPID", 0, -1)
-            val ANNIHILATOR = AbilityTuning("Siege Lock", "CANNON", 0, -1)
-            val ARTILLERY = AbilityTuning("Battery Lock", "CANNON", 0, -1)
-            val RANGER = AbilityTuning("Long Lock", "PRECISION", 0, -1)
-            val MARKSMAN = AbilityTuning("Marksman Lock", "PRECISION", 0, -1)
-            val OVERLORD = AbilityTuning("Overlord Surge", "DRONE", 0, -1)
-            val SWARM = AbilityTuning("Swarm Surge", "DRONE", 0, -1)
-            val SPIKE = AbilityTuning("Spike Pulse", "MELEE", 0, -1)
-            val BLITZ = AbilityTuning("Blitz Pulse", "MELEE", 0, -1)
-            val LANDMINE = AbilityTuning("Seismic Pulse", "MELEE", 0, -1)
-            val GUARDIAN = AbilityTuning("Guardian Pulse", "MELEE", 0, -1)
-            val MOTHERSHIP = AbilityTuning("Fleet Surge", "DRONE", 0, -1)
-            val PRISM = AbilityTuning("Prism Lock", "PRECISION", 40, -1)
-            val DREADNOUGHT = AbilityTuning("Dread Surge", "DRONE", 40, -1)
-            val TEMPEST = AbilityTuning("Tempest Lock", "MULTIBARREL", 40, -1)
+            val SMASHER = AbilityTuning("Shock Pulse", "MELEE", 34, 0)
+            val FORTRESS = AbilityTuning("Repulse", "MELEE", 28, 0)
+            val FOCUS = AbilityTuning("Focused Burst", "MULTIBARREL", 33, 1550)
+            val FAN = AbilityTuning("Fan Overcharge", "MULTIBARREL", 35, 1700)
+            val CROSSFIRE = AbilityTuning("Crossfire Surge", "MULTIBARREL", 38, 2050)
+            val QUAD_GUARD = AbilityTuning("Guard Surge", "MULTIBARREL", 32, 1450)
+            val GATLING = AbilityTuning("Gatling Overdrive", "RAPID", 39, 3300)
+            val SUPPRESSOR = AbilityTuning("Suppressing Burst", "RAPID", 32, 2400)
+            val ANNIHILATOR = AbilityTuning("Siege Charge", "CANNON", 42, 3500)
+            val ARTILLERY = AbilityTuning("Battery Charge", "CANNON", 33, 2700)
+            val RANGER = AbilityTuning("Long Lock", "PRECISION", 32, 2250)
+            val MARKSMAN = AbilityTuning("Marksman Lock", "PRECISION", 38, 2800)
+            val OVERLORD = AbilityTuning("Overlord Surge", "DRONE", 40, 3500)
+            val SWARM = AbilityTuning("Swarm Surge", "DRONE", 30, 2500)
+            val SPIKE = AbilityTuning("Spike Pulse", "MELEE", 32, 0)
+            val BLITZ = AbilityTuning("Blitz Pulse", "MELEE", 24, 0)
+            val LANDMINE = AbilityTuning("Seismic Pulse", "MELEE", 38, 0)
+            val GUARDIAN = AbilityTuning("Guardian Pulse", "MELEE", 26, 0)
+            val MOTHERSHIP = AbilityTuning("Fleet Surge", "DRONE", 38, 3300)
+            val PRISM = AbilityTuning("Prism Lock", "PRECISION", 41, 3100)
+            val DREADNOUGHT = AbilityTuning("Dread Surge", "DRONE", 42, 3400)
+            val TEMPEST = AbilityTuning("Tempest Surge", "MULTIBARREL", 43, 2350)
             private val rows = arrayOf(
                 BASIC, TWIN, MACHINE, SNIPER, RAMMER, TRIPLET,
                 QUAD, MINIGUN, DESTROYER, ASSASSIN, OVERSEER, SMASHER,

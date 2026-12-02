@@ -122,6 +122,8 @@ fun clock(seconds: Int) = "%d:%02d".format(seconds / 60, seconds % 60)
 
 private data class ReleaseNote(val edition:String,val title:String,val detail:String)
 private val releaseNews=listOf(
+    ReleaseNote("2 Dec 2026 · Build 68","Tanks and co-op","Tank stats apply as soon as you buy them. Switch Twin or Triplet to alternating fire, or Machine Gun to Streamline. Each tank also has a timed ability. Hosts choose the campaign difficulty. Late bosses gain health and regular waves pause during boss fights."),
+    ReleaseNote("2 Dec 2026 · Build 68","Four-hour shop","Four cosmetic offers rotate together. Fit new chassis, muzzle flashes and hardware, then tap Unequip to clear one slot. Coins & Gems includes six pack sizes and a choice of rewarded ads."),
     ReleaseNote("1 Dec 2026 · Build 67","Tank workshop","Tap the passive core to open six branches. Hold a tank upgrade to train faster, up to rank 69. Browse rotating colors, mounted hardware and afterburn trails in the Shop."),
     ReleaseNote("1 Dec 2026 · Build 66","Four tank paths and team revival","Choose a tank branch, earn ranks by playing, or spend Gems. At a co-op wipe, every pilot can earn an ad reward to resume the same stage together."),
     ReleaseNote("1 Dec 2026 · Build 65","Tank levels","See your tank’s XP on every node. Each level earns a free upgrade. Gems can finish the current level or buy ranks directly."),

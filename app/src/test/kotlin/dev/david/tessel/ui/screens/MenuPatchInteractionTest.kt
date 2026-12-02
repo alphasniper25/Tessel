@@ -82,7 +82,7 @@ class MenuPatchInteractionTest{
         val millis=60000L
         val window=Workshop.window(millis)
         ledger.campaign.acceptWindow(window,Workshop.snapshot(ledger))
-        val stock=Workshop.colors(window).filterNot{Workshop.owned(ledger,it)}
+        val stock=Workshop.stock(ledger,window).filterNot{Workshop.owned(ledger,it)}
         val id=stock.first()
         var state by mutableStateOf(ledger.copy())
         var store by mutableStateOf(true)
@@ -93,23 +93,27 @@ class MenuPatchInteractionTest{
             },{store=false},clock={millis})
             else GarageScreen(settings,state,{settings=it(settings)},{},equipFinish={item->
                 val finish=Workshop.item(item)!!
-                assertTrue(ledger.campaign.equip(finish.slot.ordinal,item-Workshop.FIRST));state=ledger.copy()
+                val ix=item-Workshop.FIRST
+                assertTrue(ledger.campaign.equip(finish.slot.ordinal,if(ledger.campaign.selected(finish.slot.ordinal)==ix)-1 else ix));state=ledger.copy()
             })
         }}
+        ui.onNodeWithTag("offer-$id").performClick()
         ui.onNodeWithTag("buy-$id").assertIsDisplayed().performClick()
         ui.onNodeWithTag("buy-$id").assertDoesNotExist()
-        ui.onNodeWithText("Attachments").performClick()
-        ui.onNodeWithText("Colors").performClick()
+        ui.onNodeWithText("Coins & Gems").performClick()
+        ui.onNodeWithText("Offers").performClick()
         val catalog=ui.onNodeWithTag("store-list").fetchSemanticsNode().config
         val lookup=catalog[androidx.compose.ui.semantics.SemanticsProperties.IndexForKey]
         assertEquals(-1,lookup(id))
         ui.onNodeWithText("Home").performClick()
         ui.onNodeWithTag("garage-grid").performScrollToKey(id)
         ui.onNodeWithTag("equip-$id").performClick()
-        ui.onNodeWithTag("equip-$id").assertIsNotEnabled()
+        ui.onNodeWithTag("equip-$id").assertIsEnabled().performClick()
+        assertEquals(TankLook(),settings.tankLook)
+        Workshop.item(id)?.let{assertEquals(-1,ledger.campaign.selected(it.slot.ordinal))}
     }
 
-    @Test fun tankResearchBuysARankAndEquipsItFromTheLoadout(){
+    @Test fun tankResearchAppliesRanksAndLetsThePlayerToggleOnlyTheAbility(){
         val f=TankEvolution.BASIC
         val ledger=Ledger().apply{grantTestCurrency(0,1000);check(buyTankCore());check(unlockTank(f))}
         var state by mutableStateOf(ledger.copy())
@@ -123,7 +127,10 @@ class MenuPatchInteractionTest{
         val wallet=ledger.gems
         ui.onNodeWithContentDescription("Inspect Basic").performClick()
         ui.onNodeWithText(Techniques.of(f).name+" · Rank 1").assertExists()
-        ui.onNodeWithText("Unequip ability").performClick()
+        ui.onNodeWithText("Long shot").performScrollTo().performClick()
+        ui.runOnIdle{assertTrue(kits[f]?.alternate==true)}
+        ui.onNodeWithText("Unequip ability").performScrollTo().performClick()
+        ui.runOnIdle{assertTrue(kits[f]?.alternate==true)}
         ui.onNodeWithText("Equip ability").performClick()
         ui.onNodeWithContentDescription("Ring 1 · Shot damage").performClick()
         ui.onNodeWithText("Shot damage").assertExists()
@@ -132,8 +139,8 @@ class MenuPatchInteractionTest{
         val price=ledger.masteryPrice(f,TankMastery.id(f,ExpansionEffect.POWER,1))!!
         ui.onNodeWithTag("buy-tank-stat-0").performClick()
         ui.runOnIdle{assertEquals(wallet-price,ledger.gems);assertEquals(1,ledger.masteryRank(f,ExpansionEffect.POWER))}
-        ui.onNodeWithText("Unequip stat").performScrollTo().performClick()
-        ui.onNodeWithText("Equip stat").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("Unequip stat").assertDoesNotExist()
+        ui.onNodeWithText("Equip stat").assertDoesNotExist()
         ui.onNodeWithContentDescription("Ring 1 · Projectile size").performClick()
         ui.onNodeWithTag("buy-tank-stat-3").performClick()
         ui.runOnIdle{assertEquals(1,TankFitting.rank(f,ledger.expansions))}

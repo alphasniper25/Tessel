@@ -71,6 +71,31 @@ open class ScreenshotsBuild58 {
             bitmap.recycle()
         }
     }
+    @Test fun muzzleEffectsStartAtTheSelectedBarrelAndFadeAway(){
+        val view = dev.david.tessel.platform.game.Viewport().apply { preview(160,80,0f,0f,80f) }
+        val art = dev.david.tessel.platform.game.FinishArt()
+        val patterns = listOf(dev.david.tessel.platform.game.FinishArt.STANDARD_FLASH) +
+                Workshop.items.indices.filter { Workshop.items[it].slot == FinishSlot.MUZZLE }
+        for (index in patterns) {
+            val effect = dev.david.tessel.platform.game.CosmeticBursts()
+            val image = Bitmap.createBitmap(160,80,Bitmap.Config.ARGB_8888)
+            val canvas = android.graphics.Canvas(image)
+            fun occupied(tick: Int): List<Int> {
+                image.eraseColor(android.graphics.Color.TRANSPARENT)
+                effect.draw(canvas,art,view,tick)
+                val pixels=IntArray(160*80)
+                image.getPixels(pixels,0,160,0,0,160,80)
+                return pixels.indices.filter { pixels[it] ushr 24 != 0 }
+            }
+            effect.add(index,8f,0f,10,90f)
+            val first=occupied(10)
+            Assert.assertTrue("Visible muzzle effect $index",first.size>8)
+            Assert.assertTrue("Effect near muzzle $index",first.all { it%160 in 60..132 && it/160 in 0..79 })
+            Assert.assertTrue("Expired muzzle effect $index",occupied(17).isEmpty())
+            image.recycle()
+        }
+    }
+
     @Test fun researchFamiliesAndNews(){
         val l=Ledger().apply{
             setTestWallet(false,true);check(buyTankCore())
@@ -169,9 +194,10 @@ open class ScreenshotsBuild58 {
         val l=Ledger().apply{grantTestCurrency(5000,500);migrateGarage(0);merge(dev.david.tessel.core.stats.Tally().apply{discover(TankEvolution.TWIN)})}
         var state by mutableStateOf(l.copy())
         fun update(ok:Boolean):Boolean{check(ok);state=l.copy();return ok}
+        var kits by mutableStateOf(emptyMap<TankEvolution,TankLoadout>())
         var screen by mutableIntStateOf(0)
         compose.setContent{TesselTheme{when(screen){
-            0,1->key(screen){TankSpecializationScreen(state,{update(l.checkoutTank(it))},{f,id->update(l.buyTankResearch(f,id))},{},onPassives={},onMastery={f,id->update(l.buyMasteryWithGate(f,id))})}
+            0,1->key(screen){TankSpecializationScreen(state,{update(l.checkoutTank(it))},{f,id->update(l.buyTankResearch(f,id))},{},loadouts=kits,onLoadout={f,k->kits=kits+(f to k)},onPassives={},onMastery={f,id->update(l.buyMasteryWithGate(f,id))})}
             else->WorkshopStore(Settings(),state,null,{ms->if(l.campaign.acceptWindow(Workshop.window(ms),Workshop.snapshot(l)))state=l.copy()},{},{},clock={1000000000L},adState=AdState.OFF)
         }}}
         capture("radial-overview");compose.onNodeWithContentDescription("Inspect Basic").performClick();compose.onNodeWithText("Unlock Basic",substring=true).performClick()
@@ -180,12 +206,11 @@ open class ScreenshotsBuild58 {
         compose.onNodeWithText("Unlock Twin",substring=true).performClick();capture("twin-layer")
         compose.onNodeWithContentDescription("Ring 1 · Shot damage").performClick()
         compose.onNodeWithTag("buy-tank-stat-0").performClick();capture("twin-next-rank")
-        compose.onNodeWithContentDescription("Inspect Twin").performClick();capture("twin-ability")
+        compose.onNodeWithContentDescription("Inspect Twin").performClick();compose.onNodeWithText("Alternating fire").performScrollTo().performClick();capture("twin-ability")
         compose.runOnIdle{screen=1};capture("basic-lineage")
         compose.runOnIdle{screen=2};capture("depot-stock")
-        compose.onNodeWithText("Attachments").performClick();capture("equipped-pods-preview")
-        compose.onNodeWithText("Effects").performClick();capture("ember-trail-preview")
-        compose.onNodeWithText("Free Gold").performClick();capture("depot-sample-ad")
+        compose.onNodeWithText("Coins & Gems").performClick();capture("currency-packs")
+        compose.onNodeWithText("Gems").performClick();capture("gem-packs-and-reward")
     }
 }
 

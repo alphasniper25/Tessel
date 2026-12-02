@@ -61,6 +61,8 @@ internal fun TechniqueControl(frame:TankEvolution,active:Int,cooldown:Int,activa
     val seconds=maxOf(active,cooldown)
     val label=when{
         seconds>0->"${seconds}s"
+        technique.kind==TechniqueKind.BARREL_CYCLE->"Boost"
+        technique.kind==TechniqueKind.STREAMLINE || technique.kind==TechniqueKind.OVERCHARGE->"Boost"
         technique.kind==TechniqueKind.AUTO_AIM->"Aim"
         else->"Ability"
     }
@@ -71,5 +73,17 @@ internal fun TechniqueControl(frame:TankEvolution,active:Int,cooldown:Int,activa
         .semantics{contentDescription=if(seconds==0)technique.name else "${technique.name} · $seconds seconds"},
         contentAlignment=Alignment.Center){
         dev.david.tessel.ui.components.Text(label,dev.david.tessel.ui.theme.Type.footnote,c.ink.copy(alpha=.78f))
+    }
+}
+
+@Composable
+internal fun TankModeControl(title:String,alternate:Boolean,switch:()->Unit){
+    val c=Theme.colors
+    val shape=androidx.compose.foundation.shape.CircleShape
+    Box(Modifier.size(44.dp).clip(shape).background(c.ground.copy(alpha=.20f))
+        .border(1.dp,if(alternate)c.accent else c.line,shape).clickable(onClick=switch)
+        .semantics{contentDescription="$title ${if(alternate)"on" else "off"}. Switch tank mode"},
+        contentAlignment=Alignment.Center){
+        dev.david.tessel.ui.components.Text(if(alternate)"Alt" else "Mode",dev.david.tessel.ui.theme.Type.footnote,c.ink)
     }
 }

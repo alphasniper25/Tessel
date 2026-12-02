@@ -19,13 +19,13 @@ android {
         applicationId = "com.kreatonik.tessel"
         minSdk = 26
         targetSdk = 37
-        for ((key,field) in mapOf("tesselAccountOrigin" to "ACCOUNT_ORIGIN","tesselGoogleAudience" to "GOOGLE_AUDIENCE")) {
+        for ((key,field) in mapOf("tesselBillingOrigin" to "BILLING_ORIGIN","tesselAccountOrigin" to "ACCOUNT_ORIGIN","tesselGoogleAudience" to "GOOGLE_AUDIENCE")) {
             val value=providers.gradleProperty(key).orNull.orEmpty()
             require(value.all { it.isLetterOrDigit() || it in ":/-._" })
             buildConfigField("String",field,"\"" + value + "\"")
         }
-        versionCode = 67
-        versionName = "1.1.0-alpha.18.19"
+        versionCode = 68
+        versionName = "1.1.0-alpha.18.20"
         resValue("string", "app_name", "Tessel")
     }
 
@@ -72,6 +72,7 @@ android {
 }
 
 dependencies {
+    implementation("com.android.billingclient:billing:8.3.0")
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(platform(libs.androidx.compose.bom))

@@ -5,12 +5,33 @@ import dev.david.tessel.core.balance.GameBalance as B
 import kotlin.math.ceil
 import java.util.Locale
 
+enum class TankMode(val title:String, val description:String, val damage:Float=1f, val rate:Float=1f,
+                    val range:Float=1f, val movement:Float=1f, val ram:Float=1f, val impact:Float=1f) {
+    ALTERNATE("Alternating fire","Fire each barrel in order at the same total shot rate."),
+    STREAMLINE("Streamline","+15% shot damage, −10% firing rate.",damage=1.15f,rate=.9f),
+    LONG_SHOT("Long shot","+20% projectile range, −10% firing rate.",range=1.20f,rate=.90f),
+    HEAVY_SHELL("Heavy shell","+20% shell damage, −15% firing rate.",damage=1.20f,rate=.85f),
+    RAM_STANCE("Ram stance","+20% ram impact, −10% movement speed.",ram=1.20f,movement=.9f),
+    STRIKE_WING("Strike wing","+15% drone impact, −10% movement speed.",impact=1.15f,movement=.9f)
+}
+
 /** Paid permanent licenses, separate from ordinary run evolutions.
  * Frame IDs, original rank IDs and mode IDs remain append-only. */
-enum class TechniqueKind { AUTO_AIM, PULSE, WING_SURGE }
+enum class TechniqueKind { AUTO_AIM, PULSE, WING_SURGE, BARREL_CYCLE, STREAMLINE, OVERCHARGE }
 enum class TechniqueBoost { POWER, TEMPO, RANGE, DRONE_IMPACT, PULSE }
 data class TechniqueDef(val name:String,val kind:TechniqueKind,val seconds:Int,val cooldown:Int,
     val boost:TechniqueBoost, val strengthCeilingBp:Int,val deflects:Boolean=false){
+    val mode:TankMode get() = when(kind) {
+        TechniqueKind.BARREL_CYCLE -> TankMode.ALTERNATE
+        TechniqueKind.STREAMLINE -> TankMode.STREAMLINE
+        TechniqueKind.OVERCHARGE -> TankMode.HEAVY_SHELL
+        TechniqueKind.PULSE -> TankMode.RAM_STANCE
+        TechniqueKind.WING_SURGE -> TankMode.STRIKE_WING
+        TechniqueKind.AUTO_AIM -> TankMode.LONG_SHOT
+    }
+    fun barrelFor(alternate: Boolean, next: Int, count: Int): Int =
+        if (mode == TankMode.ALTERNATE && alternate && count > 0) next % count else -1
+
     fun duration(rank:Int):Int{
         if(rank<=0)return 0
         if(kind==TechniqueKind.PULSE)return 1
@@ -24,7 +45,8 @@ data class TechniqueDef(val name:String,val kind:TechniqueKind,val seconds:Int,v
     fun boostBp(rank:Int):Int{
         val ceiling=if(boost==TechniqueBoost.PULSE)0 else strengthCeilingBp
         val r=rank.coerceIn(0,Techniques.MAX_RANK)
-        return ceiling*r/(r+B.Abilities.Curves.strengthHalfRank)
+        val startingBonus = if (r > 0 && (kind == TechniqueKind.STREAMLINE || kind == TechniqueKind.OVERCHARGE)) 1500 else 0
+        return startingBonus + (ceiling - startingBonus) * r / (r + B.Abilities.Curves.strengthHalfRank)
     }
     fun multiplier(rank:Int)=1f+boostBp(rank)/10000f
     fun pulseReach(rank:Int)=B.Abilities.Curves.pulseBaseReach+B.Abilities.Curves.pulseBonusReach*rank.coerceIn(0,Techniques.MAX_RANK)/(rank.coerceIn(0,Techniques.MAX_RANK)+B.Abilities.Curves.pulseHalfRank)
@@ -36,6 +58,9 @@ data class TechniqueDef(val name:String,val kind:TechniqueKind,val seconds:Int,v
             TechniqueKind.AUTO_AIM->"${duration(rank)}s aim assist; manual aim takes priority. +$bonus% "+when(boost){
                 TechniqueBoost.TEMPO->"firing rate";TechniqueBoost.RANGE->"projectile range";else->"shot damage"
             }+" while active."
+            TechniqueKind.BARREL_CYCLE -> "+$bonus% shot damage for ${duration(rank)}s in either firing mode."
+            TechniqueKind.STREAMLINE -> "+$bonus% firing rate for ${duration(rank)}s in either firing mode."
+            TechniqueKind.OVERCHARGE -> "+$bonus% shot damage for ${duration(rank)}s."
             TechniqueKind.PULSE->"Pulse: ${(pulseStrength(rank)*100).toInt()}% ram impact within ${reach.toInt()} units. Pushes regular enemies."+if(deflects)" Returns up to ${B.Abilities.Curves.deflectLimit} incoming shots." else ""
             TechniqueKind.WING_SURGE->"+$bonus% drone impact for ${duration(rank)}s. Physical drone limits remain."
         }

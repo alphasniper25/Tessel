@@ -580,6 +580,42 @@
               "minimum": 1,
               "maximum": 50,
               "description": "First boss damage increase on non-easy difficulties."
+            },
+            "bossRampStart": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "description": "Late boss health ramp stage."
+            },
+            "bossRampEnd": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "description": "Late boss health ramp stage."
+            },
+            "lateBossEasy": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 2,
+              "description": "Additional boss health at the end of the campaign."
+            },
+            "lateBossNormal": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 2,
+              "description": "Additional boss health at the end of the campaign."
+            },
+            "lateBossHard": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 2,
+              "description": "Additional boss health at the end of the campaign."
+            },
+            "lateBossImpossible": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 2,
+              "description": "Additional boss health at the end of the campaign."
             }
           },
           "required": [
@@ -597,7 +633,13 @@
             "easyDamageStage",
             "damageStageOne",
             "damageStageTwo",
-            "bossDamageStage"
+            "bossDamageStage",
+            "bossRampStart",
+            "bossRampEnd",
+            "lateBossEasy",
+            "lateBossNormal",
+            "lateBossHard",
+            "lateBossImpossible"
           ],
           "additionalProperties": false
         },
@@ -5115,7 +5157,10 @@
           "enum": [
             "AUTO_AIM",
             "PULSE",
-            "WING_SURGE"
+            "WING_SURGE",
+            "BARREL_CYCLE",
+            "STREAMLINE",
+            "OVERCHARGE"
           ]
         },
         "boost": {

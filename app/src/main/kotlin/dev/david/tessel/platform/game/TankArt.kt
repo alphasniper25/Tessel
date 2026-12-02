@@ -18,6 +18,7 @@ class TankArt {
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val oval = RectF()
+    private val SIDES=floatArrayOf(-1f,1f)
     private val hull = Path()
     private val facetPath = Path()
     private val barrelPath = Path()
@@ -83,7 +84,33 @@ class TankArt {
         }
         val shape = GarageCatalog.hull(look,character)
         fill.color = body; fill.alpha = alpha
-        if (shape == HullVisual.CIRCLE) {
+        if (shape==HullVisual.CRAWLER || shape==HullVisual.HOVER || shape==HullVisual.WEDGE) {
+            c.save();c.translate(x,y);c.rotate(Math.toDegrees(atan2(uy,ux).toDouble()).toFloat());c.scale(r,r)
+            for(side in SIDES){
+                c.save();c.scale(1f,side)
+                fill.color=body;fill.alpha=alpha
+                when(shape){
+                    HullVisual.CRAWLER->{
+                        c.drawRoundRect(-.91f,.44f,.83f,.95f,.19f,.19f,fill)
+                        fill.color=ground;fill.alpha=alpha
+                        for(i in 0..4)c.drawRoundRect(-.76f+i*.32f,.56f,-.64f+i*.32f,.83f,.035f,.035f,fill)
+                    }
+                    HullVisual.HOVER->{
+                        c.drawOval(-.86f,.40f,.7f,1.02f,fill)
+                        fill.color=facet;fill.alpha=alpha;c.drawOval(-.61f,.56f,.40f,.85f,fill)
+                    }
+                    else->{
+                        hull.rewind();hull.moveTo(.99f,0f);hull.lineTo(-.71f,.96f);hull.lineTo(-.91f,.57f);hull.lineTo(-.61f,0f);hull.close();c.drawPath(hull,fill)
+                    }
+                }
+                c.restore()
+            }
+            fill.color=facet;fill.alpha=alpha
+            c.drawRoundRect(-.72f,-.48f,.64f,.48f,.22f,.22f,fill)
+            fill.color=ground;fill.alpha=alpha;c.drawCircle(.04f,0f,.39f,fill)
+            fill.color=body;fill.alpha=alpha;c.drawCircle(.04f,0f,.29f,fill)
+            c.restore()
+        } else if (shape == HullVisual.CIRCLE) {
             c.drawCircle(x,y,r,fill); fill.color=facet; fill.alpha=alpha
             oval.set(x-r,y-r,x+r,y+r); c.drawArc(oval, ROUND_SPLITS[0], ROUND_SPLITS[1]-ROUND_SPLITS[0], true, fill)
             line.color=ground; line.alpha=alpha; line.strokeCap=Paint.Cap.BUTT; line.strokeWidth=r*.08f

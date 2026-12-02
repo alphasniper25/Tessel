@@ -224,6 +224,7 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
         if(!Readiness.internet(activity).canAttempt){stateFlow.value=LobbyState.Ended(Readiness.internet(activity).detail,"No network");return}
         if(RelayTransport.endpoint(address,allowHttp)==null){stateFlow.value=LobbyState.Ended("Enter https://hostname/tessel or tls://hostname:8765. HTTP requires debug opt-in.","Invalid server address");return}
         reset();onlineSelected=true;hosting=asHost;resuming=if(asHost)saved else null
+        if(asHost && saved!=null) readyLobby.chooseDifficulty(saved.difficulty)
         if(asHost)readyLobby.set(0,readyLobby.revision,LobbyChoice(game.preferredCharacter,game.legacyOfferMask(),false,game.preferredLook,game.researchMask(),game.expansionProfile()))
         stateFlow.value=LobbyState.Connecting("Ubuntu server")
         lateinit var connection:RelayTransport
@@ -356,6 +357,7 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
         if(!localBluetooth||!localWifi)return
         reset();onlineSelected=false
         resuming = saved
+        if (saved != null) readyLobby.chooseDifficulty(saved.difficulty)
         hosting = true
         readyLobby.set(0, readyLobby.revision, LobbyChoice(game.preferredCharacter, game.legacyOfferMask(), false, game.preferredLook,game.researchMask(),game.expansionProfile()))
         code = newCode()
@@ -428,10 +430,15 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
     }
 
     /** Host only: starts the run on every phone. */
-    fun start(difficulty: Difficulty, duel: DuelSetup? = null) {
+    fun setRoomDifficulty(value: Difficulty) {
+        if (!hosting || playing || resuming != null || pendingStart != null || relayLocked) return
+        if (readyLobby.chooseDifficulty(value)) { publishHosting(); broadcastReady() }
+    }
+
+    fun start() {
         if (!hosting || playing || !readyLobby.allReady(activeLobbySeats()) || arriving.isNotEmpty()) return
         if(isRelay&&!relayLocked){
-            if(pendingStart==null){pendingStart={start(difficulty,duel)};if(relay?.lock()!=true){pendingStart=null;end("Unable to lock server room.")}}
+            if(pendingStart==null){pendingStart={start()};if(relay?.lock()!=true){pendingStart=null;end("Unable to lock server room.")}}
             return
         }
         val choices = activeLobbySeats().map(readyLobby::get)
@@ -442,7 +449,7 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
         // Seats are packed so players are numbered 1, 2, 3... with no gaps.
         val taken = seats.filterNotNull().filter { it.connected }
         if (taken.isEmpty()) return
-        if (duel == null && !save.begin(roomName,transportName())) {
+        if (!save.begin(roomName,transportName())) {
             end("All hosted save slots are full. Delete a saved run to start a new campaign.", "Saved runs full")
             return
         }
@@ -459,7 +466,7 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
         game.names = names
         stateFlow.value = LobbyState.Playing(host = true)
         recordGuests(BooleanArray(players){true})
-        game.startCoopHost(toPlayers, difficulty, players, duel, choices)
+        game.startCoopHost(toPlayers, readyLobby.difficulty, players, null, choices)
         for (k in 1 until players) offerDirect(k)
     }
 

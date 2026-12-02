@@ -43,6 +43,11 @@ class LedgerStore(private val file: File) {
         best
     }
 
+    fun purchaseWallet():java.util.UUID?=synchronized(lock){
+        ledger.purchaseWallet ?: if(confirmed{it.openPurchaseWallet()})ledger.purchaseWallet else null
+    }
+    fun applyPurchaseTotals(wallet:java.util.UUID,coins:Long,gems:Long)=confirmed{it.applyPurchaseTotals(wallet,coins,gems)}
+
     fun migrateGarage(mask:Int)=synchronized(lock){if(ledger.migrateGarage(mask))publish()}
 
     fun buyCosmetic(id:Int):Boolean=synchronized(lock){
@@ -125,35 +130,36 @@ class LedgerStore(private val file: File) {
         }
         return if(saved)count else 0
     }
-    fun developerCatalog(buy:Boolean):Int {
+    fun developerCatalog(buy:Boolean):Int = modifyDeveloperCatalog { if(buy)it.buyEverything() else it.discoverEverything() }
+    fun maxTankTree():Int = modifyDeveloperCatalog { it.maxTankTree() }
+    private fun modifyDeveloperCatalog(change:(Ledger)->Int):Int {
         var count=0
         val saved=confirmed {
             if(!accountAtHome || !dev.david.tessel.BuildConfig.DEBUG || !developerUnlocked)return@confirmed false
-            count=if(buy)it.buyEverything() else it.discoverEverything()
+            count=change(it)
             count>0
         }
         return if(saved)count else 0
     }
-    fun reserveShopAd(day:Long,token:Long)=confirmed{
+    fun reserveShopAd(day:Long,token:Long,gems:Boolean=false)=confirmed{
         dev.david.tessel.BuildConfig.DEBUG && !it.infiniteGold && !it.infiniteGems &&
-            it.campaign.reserveAd(day,token,dev.david.tessel.core.balance.GameBalance.Playtest.Cosmetics.shopAdDailyLimit)
+            it.campaign.reserveAd(day,token,dev.david.tessel.core.balance.GameBalance.Playtest.Cosmetics.shopAdDailyLimit,gems)
     }
-    fun redeemShopAd(day:Long,token:Long)=confirmed{
+    fun redeemShopAd(day:Long,token:Long,gems:Boolean=false)=confirmed{
         with(dev.david.tessel.core.balance.GameBalance.Playtest.Cosmetics){
-            dev.david.tessel.BuildConfig.DEBUG && it.redeemShopAd(day,token,shopAdGold,shopAdDailyLimit)
+            dev.david.tessel.BuildConfig.DEBUG && it.redeemShopAd(day,token,if(gems)dev.david.tessel.core.content.DepotCatalog.GEM_AD_REWARD else shopAdGold,shopAdDailyLimit,gems)
         }
     }
     fun tickShop(millis:Long)=confirmed{it.campaign.acceptWindow(dev.david.tessel.core.content.Workshop.window(millis),dev.david.tessel.core.content.Workshop.snapshot(it))}
     fun checkout(q:dev.david.tessel.core.content.WorkshopQuote,millis:Long)=confirmed{account->
         val workshop=dev.david.tessel.core.content.Workshop
         val window=workshop.window(millis)
-        val valid=workshop.quote(q.id,q.window)==q && (workshop.shelf(q.id)!=dev.david.tessel.core.content.Workshop.Shelf.COLORS ||
-            (q.window==window && q.id in workshop.colors(window)))
-        valid && account.checkout(q,window)
+        q.window==window && account.checkout(q,window)
     }
     fun equipFinish(id:Int)=confirmed{l->
         val f=dev.david.tessel.core.content.Workshop.item(id)?:return@confirmed false
-        l.campaign.equip(f.slot.ordinal,id-dev.david.tessel.core.content.Workshop.FIRST)
+        val index=id-dev.david.tessel.core.content.Workshop.FIRST
+        l.campaign.equip(f.slot.ordinal,if(l.campaign.selected(f.slot.ordinal)==index)-1 else index)
     }
     fun resetFinishes()=confirmed{l->
         var changed=false

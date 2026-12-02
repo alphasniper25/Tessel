@@ -5,6 +5,8 @@ import dev.david.tessel.core.stats.CampaignBook
 import dev.david.tessel.core.stats.freeUpgradeText
 import dev.david.tessel.core.net.CampaignMessage
 import dev.david.tessel.core.sim.CampaignProgress
+import dev.david.tessel.core.content.Balance
+import dev.david.tessel.core.content.TankWeaponGeometry
 import dev.david.tessel.core.balance.GameBalance.Playtest.Continues
 import dev.david.tessel.core.content.FinishSlot
 import java.util.UUID
@@ -150,11 +152,17 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     val battleFrame:StateFlow<TankEvolution> = battleFrameFlow
     private val specialModeFlow=MutableStateFlow(0)
     val specialMode:StateFlow<Int> = specialModeFlow
-    data class TechniqueView(val rank:Int=0,val modes:Int=1,val active:Int=0,val cooldown:Int=0)
+    data class TechniqueView(val rank:Int=0,val modes:Int=1,val active:Int=0,val cooldown:Int=0,val canSwitch:Boolean=false,val alternate:Boolean=false)
     private val techniqueFlow=MutableStateFlow(TechniqueView())
     val technique:StateFlow<TechniqueView> = techniqueFlow
     fun setSpecialMode(value:Int)=onGameThread{
         specialModeFlow.value=Techniques.allowedMode(techniqueFlow.value.modes,value)
+    }
+    fun setTankMode(enabled:Boolean)=onGameThread{
+        if(current!=Mode.PLAYING||duelFlow.value||heldFlow.value)return@onGameThread
+        val frame=battleFrameFlow.value
+        if(playingAs==Role.CLIENT)client?.action(Wire.SET_TANK_MODE,(frame.ordinal shl 1) or if(enabled)1 else 0)
+        else world.setTankMode(HOST_PLAYER,frame,enabled)
     }
     fun activateTechnique()=onGameThread{
         if(current!=Mode.PLAYING||duelFlow.value||heldFlow.value)return@onGameThread
@@ -1107,7 +1115,8 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         val modes=top?.droneModes?.get(me)?:pl.droneModes(me)
         val active=top?.techniqueActive?.get(me)?:pl.techniqueActive[me]
         val cooldown=top?.techniqueCooldown?.get(me)?:pl.techniqueCooldown[me]
-        techniqueFlow.value=TechniqueView(rank,modes,(active+TICK_HZ-1)/TICK_HZ,(cooldown+TICK_HZ-1)/TICK_HZ)
+        techniqueFlow.value=TechniqueView(rank,modes,(active+TICK_HZ-1)/TICK_HZ,(cooldown+TICK_HZ-1)/TICK_HZ,
+            top?.tankModeUnlocked?.get(me) ?: pl.expansionProfiles[me].hasTank(frame),top?.alternate?.get(me) ?: pl.expansionProfiles[me].alternate(frame))
         val mode=Techniques.allowedMode(modes,specialModeFlow.value)
         if(mode!=specialModeFlow.value)specialModeFlow.value=mode
         inputs[0].specialMode=if(frame.drones)mode else 0
@@ -1473,9 +1482,22 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             }
             if(visual!=null){
                 val shown=if(playingAs==Role.CLIENT)client?.view?:world else world
-                val reach=if(visual==FinishSlot.MUZZLE)shown.players.evolution[me].muzzle() else 0f
-                val heading=if(reach>0f)Math.toDegrees(kotlin.math.atan2(ev.dy[i],ev.dx[i]).toDouble()).toFloat() else 0f
-                renderer.cosmeticEvent(visual,ev.x[i]+ev.dx[i]*reach,ev.y[i]+ev.dy[i]*reach,shown.tick,heading)
+                if(visual==FinishSlot.MUZZLE){
+                    val remote=if(playingAs==Role.CLIENT)client?.latest else null
+                    val frame=remote?.evolution?.get(me)?:shown.players.evolution[me]
+                    val barrels=remote?.volley?.get(me)?:shown.players.volley(me)
+                    val radius=remote?.bulletRadius?.get(me)?:shown.players.bulletRadius(me)
+                    val ax=ev.dx[i];val ay=ev.dy[i]
+                    val mounts=TankWeaponGeometry.projectileMounts(frame,barrels,radius)
+                    for(k in mounts.indices){
+                        if (ev.ref[i] != 0 && ev.ref[i] != k + 1) continue
+                        val m = mounts[k]
+                        val x=ev.x[i]+m.muzzleX(ax,ay)*Balance.PLAYER_RADIUS
+                        val y=ev.y[i]+m.muzzleY(ax,ay)*Balance.PLAYER_RADIUS
+                        val angle=Math.toDegrees(kotlin.math.atan2(m.directionY(ax,ay),m.directionX(ax,ay)).toDouble()).toFloat()
+                        renderer.cosmeticEvent(visual,x,y,shown.tick,angle)
+                    }
+                }else renderer.cosmeticEvent(visual,ev.x[i],ev.y[i],shown.tick)
             }
             when (ev.kind[i]) {
                 Events.SHOT -> if (ev.who[i] == me) {

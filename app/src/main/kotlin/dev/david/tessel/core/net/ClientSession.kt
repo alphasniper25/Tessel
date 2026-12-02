@@ -263,7 +263,7 @@ class ClientSession(val me: Int, private var players: Int, private val send: (By
             pilot.place(DuelSpawn.x(rank, n), DuelSpawn.y(rank, n))
         }
         steps++
-        if (pilot.step(input, s, me)) view.events.add(Events.SHOT, me)
+        if (pilot.step(input, s, me)) view.events.add(Events.SHOT, me, pilot.x, pilot.y, pilot.aimX, pilot.aimY, ref = pilot.lastFiredBarrel + 1)
         bumpIntoOthers(s)
         val before = reports.hits
         collisions.rebuild(view.enemies)
@@ -467,7 +467,7 @@ class ClientSession(val me: Int, private var players: Int, private val send: (By
             for (n in 0 until ev.count) {
                 when {
                     // Another player fired: fly a copy of their volley here.
-                    ev.kind[n] == Events.SHOT -> ghostVolley(top, ev.who[n], ev.x[n], ev.y[n], ev.dx[n], ev.dy[n])
+                    ev.kind[n] == Events.SHOT -> ghostVolley(top, ev.who[n], ev.x[n], ev.y[n], ev.dx[n], ev.dy[n], ev.ref[n] - 1)
                     ev.kind[n] == Events.DEFLECTION -> ghosts.add(ghostId--,ev.x[n],ev.y[n],ev.dx[n]*ev.ref[n],ev.dy[n]*ev.ref[n],TICK_HZ,0f,Balance.HOSTILE_RADIUS,0,ev.who[n])
                     // This phone already knew it was hit, and buzzed then.
                     ev.kind[n] == Events.PLAYER_HIT && ev.who[n] == me && !(hostDecidesShots(top) && ev.ref[n]==1) -> Unit
@@ -649,7 +649,7 @@ class ClientSession(val me: Int, private var players: Int, private val send: (By
         view.events.add(Events.PLAYER_HIT, me, pilot.x, pilot.y)
     }
 
-    private fun ghostVolley(s: Snapshot, who: Int, x: Float, y: Float, aimX: Float, aimY: Float) {
+    private fun ghostVolley(s: Snapshot, who: Int, x: Float, y: Float, aimX: Float, aimY: Float, barrel: Int) {
         if (who == me || who !in 0 until s.playerCount || s.evolution[who].drones) return
         val speed = s.bulletSpeed[who]
         if (speed <= 0f) return
@@ -660,6 +660,7 @@ class ClientSession(val me: Int, private var players: Int, private val send: (By
         val ax=if(len>.0001f)aimX/len else 1f;val ay=if(len>.0001f)aimY/len else 0f
         val r=Balance.PLAYER_RADIUS
         for(k in mounts.indices){
+            if (barrel >= 0 && k != barrel) continue
             val m=mounts[k]
             val ox=x+m.muzzleX(ax,ay)*r;val oy=y+m.muzzleY(ax,ay)*r
             ghosts.add(ghostId--,ox,oy,m.directionX(ax,ay)*speed,m.directionY(ax,ay)*speed,life,0f,s.bulletRadius[who],s.pierce[who],who)

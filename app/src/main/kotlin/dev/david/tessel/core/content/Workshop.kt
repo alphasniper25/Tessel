@@ -31,7 +31,11 @@ object Workshop{
         Finish(222,FinishSlot.CHARM,2,"Twin fins",palette=3),
         Finish(223,FinishSlot.TRAIL,0,"Ember afterburn",palette=0),
         Finish(224,FinishSlot.TRAIL,1,"Ion afterburn",palette=1),
-        Finish(225,FinishSlot.TRAIL,2,"Tread marks",palette=2)
+        Finish(225,FinishSlot.TRAIL,2,"Tread marks",palette=2),
+        Finish(226,FinishSlot.MUZZLE,0,"Solar lance",palette=0),
+        Finish(227,FinishSlot.MUZZLE,1,"Ion rings",palette=1),
+        Finish(228,FinishSlot.CHARM,1,"Sensor dishes",palette=2),
+        Finish(229,FinishSlot.CHARM,2,"Armored skirts",palette=3)
     )
     val items=classicItems+hardware
     val ids=DepotCatalog.cosmetics.map{it.id}+items.map{it.id}
@@ -59,9 +63,29 @@ object Workshop{
         val start=(Math.floorMod(window,colors.size.toLong()).toInt()*6)%colors.size
         return List(minOf(6,colors.size)){i->colors[(start+i)%colors.size]}
     }
-    fun index(id:Int)=when{ id>=220->50+id-220;id>=FIRST->26+id-FIRST;else->id }
+    fun index(id:Int)=when{ id>=226->59+id-226;id>=220->50+id-220;id in 26..28->56+id-26;id>=FIRST->26+id-FIRST;else->id }
     fun owned(l:Ledger,id:Int)=if(id<FIRST)l.ownsCosmetic(id) else item(id)!=null&&l.campaign.ownsEffect(id-FIRST)
     fun snapshot(l:Ledger)=ids.filter{it<FIRST+24 || it>=220}.fold(0L){mask,id->if(owned(l,id))mask or (1L shl index(id)) else mask}
+    /** Window-opening ownership is frozen so buying a card leaves an empty place until the next rotation. */
+    fun stock(window:Long,owned:Long,recipeOwned:(Int)->Boolean):List<Int>{
+        if(window<0)return emptyList()
+        val available=ids.filter{if(it in 124..219)!recipeOwned(it-FIRST) else owned and (1L shl index(it))==0L}
+        val groups=Shelf.entries.map{category->available.filter{shelf(it)==category}.sortedBy{if(it in 26..28 || it>=226)it-1000 else it}}
+        val rotated=groups.map{group->
+            if(group.isEmpty())emptyList() else {
+                // First cycle of the Dec 2 workshop update starts with the newly added styles.
+                val start=Math.floorMod(window-124736L,group.size.toLong()).toInt()
+                group.drop(start)+group.take(start)
+            }
+        }
+        val picks=mutableListOf<Int>()
+        for(i in 0 until 4)for(group in rotated){
+            group.getOrNull(i)?.let(picks::add)
+            if(picks.size==4)return picks
+        }
+        return picks
+    }
+    fun stock(ledger:Ledger,window:Long)=stock(window,ledger.campaign.featuredOwned,ledger.campaign::featuredRecipeOwned)
     fun featured(window:Long,owned:Long,recipeOwned:(Int)->Boolean={false}):List<Int>{
         if(window<0)return emptyList()
         val available=ids.filter{if(it in FIRST+24 until 220)!recipeOwned(it-FIRST) else owned and (1L shl index(it))==0L}

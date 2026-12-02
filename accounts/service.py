@@ -1,4 +1,5 @@
 """TESSEL staging account service. Run behind TLS with the loopback-only launcher."""
+import purchases
 import hashlib
 import hmac
 import json
@@ -43,14 +44,15 @@ def google_claims(token,audience):
         raise Problem(503,"Google verification unavailable") from exc
 
 class Accounts:
-    def __init__(self,path,audience,verify=google_claims,clock=time.time):
+    def __init__(self,path,audience,verify=google_claims,clock=time.time,play_package="",play_lookup=purchases.lookup):
         if not audience: raise ValueError("Server OAuth audience is required")
+        self.play_package,self.play_lookup=play_package,play_lookup
         self.path,self.audience,self.verify,self.clock=path,audience,verify,clock
         with closing(self.connect()) as db:
             db.execute("PRAGMA journal_mode=WAL")
             version=db.execute("PRAGMA user_version").fetchone()[0]
             if version not in (0,1): raise ValueError("Unknown accounts schema")
-            db.executescript("BEGIN IMMEDIATE;"+SCHEMA+"PRAGMA user_version=1;COMMIT;")
+            db.executescript("BEGIN IMMEDIATE;"+SCHEMA+purchases.SCHEMA+"PRAGMA user_version=1;COMMIT;")
 
     def connect(self):
         db=sqlite3.connect(self.path,timeout=5,isolation_level=None)
@@ -71,6 +73,9 @@ class Accounts:
 
     def process(self,action,body,bearer="",address="local"):
         now=int(self.clock())
+        if action=="purchase":
+            self.throttle("purchase:"+address,90)
+            return purchases.process(self.connect,body,self.play_package,self.play_lookup,Problem)
         if action in ("challenge","exchange"):
             self.throttle("auth:"+address,25)
         claims=None
@@ -187,5 +192,5 @@ class Accounts:
         return [data]
 
 def create_app():
-    return Accounts(os.environ["TESSEL_ACCOUNT_DB"],os.environ["TESSEL_GOOGLE_AUDIENCE"])
+    return Accounts(os.environ["TESSEL_ACCOUNT_DB"],os.environ["TESSEL_GOOGLE_AUDIENCE"],play_package=os.getenv("TESSEL_PLAY_PACKAGE",""))
 

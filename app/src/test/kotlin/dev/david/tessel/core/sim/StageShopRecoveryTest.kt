@@ -110,7 +110,7 @@ class StageShopRecoveryTest {
         val own=l.expansionProfile
         val kit=mapOf(f to TankLoadout.DEFAULT.toggle(0).toggle(TankLoadout.ABILITY))
         val active=l.equippedProfile(kit)
-        assertTrue(own.factor(f,effect)>active.factor(f,effect));assertEquals(0,active.techniqueRank(f))
+        assertEquals(own.factor(f,effect),active.factor(f,effect),0f);assertEquals(0,active.techniqueRank(f))
         assertEquals(1,own.techniqueRank(f));assertEquals(1,l.masteryRank(f,effect))
         assertEquals(kit,TankLoadout.decode(TankLoadout.encode(kit)))
         assertEquals(active, Wire.readLobbyChoice(Wire.lobbyChoice(1,LobbyChoice(expansion=active)))!!.second.expansion)

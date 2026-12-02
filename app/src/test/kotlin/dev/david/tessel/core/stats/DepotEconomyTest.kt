@@ -24,7 +24,7 @@ class DepotEconomyTest{
         assertTrue(l.buyCosmetic(24));assertEquals(gold-40,l.gold);assertEquals(gems-8,l.gems)
         val back=Ledger.read(l.write())!!;assertTrue(back.ownsCosmetic(1));assertTrue(back.ownsCosmetic(24));assertEquals(l.gems,back.gems)
         val broke=Ledger();broke.migrateGarage(GarageCatalog.defaultMask);assertFalse(broke.buyCosmetic(1));assertFalse(broke.buyCosmetic(24))
-        assertEquals(3,DepotCatalog.packs(DepotCurrency.GOLD).size);assertEquals(3,DepotCatalog.packs(DepotCurrency.GEMS).size)
+        assertEquals(6,DepotCatalog.packs(DepotCurrency.GOLD).size);assertEquals(6,DepotCatalog.packs(DepotCurrency.GEMS).size)
         assertEquals(3,DepotCatalog.GOLD_AD_LIMIT);assertEquals(1,DepotCatalog.GEM_AD_LIMIT)
     }
     @Test fun unlimitedTestWalletDoesNotSerializeFakeBalances(){

@@ -83,6 +83,8 @@ class Snapshot {
     val maxHp = IntArray(MAX_PLAYERS)
     val evolution = Array(MAX_PLAYERS) { dev.david.tessel.core.content.TankEvolution.BASIC }
     val shieldCooldown = IntArray(MAX_PLAYERS)
+    val tankModeUnlocked=BooleanArray(MAX_PLAYERS)
+    val alternate=BooleanArray(MAX_PLAYERS)
     val techniqueRank=IntArray(MAX_PLAYERS)
     val techniqueActive=IntArray(MAX_PLAYERS)
     val techniqueCooldown=IntArray(MAX_PLAYERS)

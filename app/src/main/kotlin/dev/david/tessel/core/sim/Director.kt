@@ -4,7 +4,6 @@ import dev.david.tessel.core.balance.GameBalance as B
 
 import dev.david.tessel.core.content.Balance
 import dev.david.tessel.core.content.CoreRules
-import dev.david.tessel.core.content.Difficulty
 import dev.david.tessel.core.content.Bestiary
 import dev.david.tessel.core.rng.Rng
 
@@ -57,11 +56,9 @@ class Director {
     fun update(w: World) {
         val t = w.stageTicks * TICK_SECONDS
         if (w.stage == 1 && t < FIRST_AT) return
-        val bossScale = when {
-            w.stage==CoreRules.STAGE -> if(w.core.hazards.hidden>0)CoreRules.REINFORCEMENT_SPAWNS else if(w.difficulty==Difficulty.HARD || w.difficulty==Difficulty.IMPOSSIBLE)CoreRules.HARD_STEADY_SPAWNS else CoreRules.STEADY_SPAWNS
-            w.isBossStage() -> Balance.BOSS_STAGE_SPAWNS
-            else -> 1f
-        }
+        // Scripted boss summons and the Core's hidden reinforcement phase run independently.
+        if (w.isBossStage() && (w.stage != CoreRules.STAGE || w.core.hazards.hidden <= 0)) return
+        val bossScale = if (w.stage == CoreRules.STAGE) CoreRules.REINFORCEMENT_SPAWNS else 1f
         budget += ratePerSecond(w.stage, w.stageProgress()) * w.difficulty.spawn * w.crowd() * bossScale * TICK_SECONDS
         if (type < 0) choose(w.rng, w.stage, t)
         if (type < 0) return

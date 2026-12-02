@@ -107,6 +107,7 @@ class World(seed: Long = 1L) {
     val enemies = EnemyPool(MAX_ENEMIES)
     val coins = CoinPool(MAX_COINS)
     val shop = Shop()
+    private val nextBarrel = IntArray(MAX_PLAYERS)
     private val director = Director()
     private val brains = Brains(this)
 
@@ -308,6 +309,7 @@ class World(seed: Long = 1L) {
         duel.clear()
         core.reset()
         victory = false
+        nextBarrel.fill(0)
         director.startStage()
     }
 
@@ -506,6 +508,7 @@ class World(seed: Long = 1L) {
         }
         for (p in 0 until playerCount) { players.windUsed[p] = false; players.shieldCooldown[p] = 0; players.ramMoveX[p]=0f;players.ramMoveY[p]=0f; players.poisonTicks[p] = 0; players.poisonSource[p]=-1; players.stun[p]=0 }
         players.remember()
+        nextBarrel.fill(0)
         director.startStage()
         bossDue = if (isBossStage()) BOSS_DELAY_TICKS else -1
         events.add(Events.STAGE_START, stage)
@@ -793,7 +796,7 @@ class World(seed: Long = 1L) {
         val round = (stage / Bestiary.BOSS_EVERY - 1).coerceAtLeast(0) / Bestiary.bossOrder.size
         return difficulty.bossToughness * (if(stage==5 && (difficulty==Difficulty.EASY || difficulty==Difficulty.NORMAL)) .70f else if(stage==5) .8f else 1f) *
             (1f + Balance.BOSS_HP_PER_PLAYER * (presentCount() - 1)) *
-            (if(stage==CoreRules.STAGE) CoreRules.FINAL_ROUND_SCALE else 1f + Balance.BOSS_HP_PER_ROUND * round) * (1f + .018f * max(0,stage-10)) * CampaignScaling.bossHullFactor(stage)
+            (if(stage==CoreRules.STAGE) CoreRules.FINAL_ROUND_SCALE else 1f + Balance.BOSS_HP_PER_ROUND * round) * (1f + .018f * max(0,stage-10)) * CampaignScaling.bossHullFactor(stage) * CampaignScaling.lateBossHealth(stage, difficulty)
     }
 
     /** Enemies attack more often as stages go by. */
@@ -952,8 +955,7 @@ class World(seed: Long = 1L) {
         pl.reload[p] -= TICK_SECONDS
         if (firing && aiming && !stunned && !pl.evolution[p].melee && !pl.evolution[p].drones) {
             if (pl.reload[p] <= 0f) {
-                shoot(p)
-                pl.reload[p] += 1f / pl.fireRate(p)
+                pl.reload[p] += shoot(p)
             }
         } else if (pl.reload[p] < 0f) {
             pl.reload[p] = 0f
@@ -1105,7 +1107,18 @@ class World(seed: Long = 1L) {
         }
     }
 
-    private fun shoot(p: Int) {
+    fun setTankMode(p:Int, frame:dev.david.tessel.core.content.TankEvolution, enabled:Boolean):Boolean {
+        if(p !in 0 until playerCount || duel.on || practice || phase!=Phase.FIGHT || players.evolution[p]!=frame || !players.alive(p))return false
+        val profile=players.expansionProfiles[p]
+        if(!profile.hasTank(frame))return false
+        if(profile.alternate(frame)!=enabled){
+            players.expansionProfiles[p]=profile.withMode(frame,enabled)
+            nextBarrel[p]=0
+        }
+        return true
+    }
+
+    private fun shoot(p: Int): Float {
         val pl = players
         val speed = pl.bulletSpeed(p)
         val life = (pl.range(p) / speed * TICK_HZ).toInt()
@@ -1117,14 +1130,20 @@ class World(seed: Long = 1L) {
         val mounts=dev.david.tessel.core.content.TankWeaponGeometry.projectileMounts(frame,pl.volley(p),radius)
         val ax=pl.aimX[p];val ay=pl.aimY[p]
         val r=Balance.PLAYER_RADIUS
+        val technique = dev.david.tessel.core.content.Techniques.of(frame)
+        val barrel = technique.barrelFor(pl.expansionProfiles[p].alternate(frame), nextBarrel[p], mounts.size)
+        val cycle = barrel >= 0
         for(k in mounts.indices){
+            if (cycle && k != barrel) continue
             val m=mounts[k]
             val ox=pl.x[p]+m.muzzleX(ax,ay)*r;val oy=pl.y[p]+m.muzzleY(ax,ay)*r
             val i=bullets.add(nextId++,ox,oy,m.directionX(ax,ay)*speed,m.directionY(ax,ay)*speed,life,damage,radius,pierce,p)
             if(i>=0&&!duel.on&&pl.counterShots(p))bullets.counterPower[i]=pl.damage(p)
         }
-        pl.fired[p] += mounts.size
-        events.add(Events.SHOT, p, pl.x[p], pl.y[p], pl.aimX[p], pl.aimY[p])
+        pl.fired[p] += if (cycle) 1 else mounts.size
+        if (cycle) nextBarrel[p] = (barrel + 1) % mounts.size
+        events.add(Events.SHOT, p, pl.x[p], pl.y[p], pl.aimX[p], pl.aimY[p], ref = barrel + 1)
+        return 1f / (pl.fireRate(p) * if (cycle) mounts.size else 1)
     }
 
     /** Pushes overlapping enemies apart, the lighter one moving more. The boss shoulders everyone aside. */

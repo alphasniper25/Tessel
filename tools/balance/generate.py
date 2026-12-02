@@ -205,9 +205,9 @@ def check_relationships(data, schema):
         require(frame["barrels"] == counts[key], f"tanks.frames.{key}.barrels", "must match authored mounts")
         entry = abilities["frames"][key]
         profile = abilities["profiles"][entry["profile"]]
-        expected = "PULSE" if frame["barrels"] == 0 else "WING_SURGE" if key in tanks["drones"] else "AUTO_AIM"
+        expected = "PULSE" if frame["barrels"] == 0 else "WING_SURGE" if key in tanks["drones"] else {"MULTIBARREL": "BARREL_CYCLE", "RAPID": "STREAMLINE", "CANNON": "OVERCHARGE"}.get(entry["profile"], "AUTO_AIM")
         require(profile["kind"] == expected, f"abilities.frames.{key}.profile", "action is incompatible with frame mechanics")
-        boosts = {"PULSE": ("PULSE",), "WING_SURGE": ("DRONE_IMPACT",), "AUTO_AIM": ("TEMPO", "POWER", "RANGE")}
+        boosts = {"BARREL_CYCLE": ("POWER",), "STREAMLINE": ("TEMPO",), "OVERCHARGE": ("POWER",), "PULSE": ("PULSE",), "WING_SURGE": ("DRONE_IMPACT",), "AUTO_AIM": ("TEMPO", "POWER", "RANGE")}
         require(profile["boost"] in boosts[expected], f"abilities.profiles.{entry['profile']}.boost", "incompatible with action")
         curve = abilities["curves"]
         for n in range(abilities["rankLimit"]):

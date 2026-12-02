@@ -169,10 +169,11 @@ class Ledger {
     val coreRemaining get()=SkillGraph.COUNT-SkillGraph.count(researchSkills)
     val ranksRemaining get()=GeneralTrack.entries.sumOf{(cycleRanks-rank(it)).coerceAtLeast(0)}
     val gatesRemaining get()=GeneralTrack.entries.sumOf{(B.Organic.generalCycleLayers-gates(it)).coerceAtLeast(0)}
-    fun redeemShopAd(day:Long,token:Long,reward:Int,limit:Int):Boolean{
-        if(infiniteGold||infiniteGems||reward<=0||researchCores>Int.MAX_VALUE-reward)return false
-        if(!campaign.redeemAd(day,token,limit))return false
-        researchCores+=reward
+    fun redeemShopAd(day:Long,token:Long,reward:Int,limit:Int,gems:Boolean=false):Boolean{
+        if(infiniteGold||infiniteGems||reward<=0)return false
+        if(if(gems)gemBalance>PassiveExpansion.MAX_GEMS-reward else researchCores>Int.MAX_VALUE-reward)return false
+        if(!campaign.redeemAd(day,token,limit,gems))return false
+        if(gems)gemBalance+=reward else researchCores+=reward
         return true
     }
     fun claimTask(m:TaskMetric,milestone:Boolean,day:Long,expected:Long):Boolean{
@@ -251,32 +252,55 @@ class Ledger {
                 repeatRanks[track.ordinal]=maxOf(rank(track),cycleRanks)
                 repeatGates[track.ordinal]=maxOf(gates(track),B.Organic.generalCycleLayers)
             }
-            if(buyTankCore())changed++
-            val all=expansions.toMutableSet()
-            for(sector in 1 until PassiveExpansion.sectorCount){
-                val root=PassiveExpansion.root(sector)
-                all.add(root)
-                var frontier=listOf(root)
-                repeat(B.Organic.legacyPurchaseDepth){
-                    frontier=frontier.flatMap{PassiveExpansion.children(it)}.map{it.id}
-                    all.addAll(frontier)
-                }
-            }
-            for(frame in TankEvolution.entries){
-                for(effect in TankMastery.effects){
-                    for(gate in 1..TankMastery.MAX_LAYER)all.add(TankMastery.id(frame,effect,gate,true))
-                    for(rank in 1..TankMastery.MAX_RANK)all.add(TankMastery.id(frame,effect,rank))
-                }
-                for(rank in 1..TankMastery.MAX_RANK)all.add(TankFitting.id(frame,rank))
-                for(rank in 1..Techniques.MAX_RANK)all.add(Techniques.rankId(frame,rank))
-            }
-            all.add(Techniques.modeId(1));all.add(Techniques.modeId(2))
-            changed+=all.size-expansions.size
-            expansions=all
-            for(frame in TankEvolution.entries)changed+=completeTankLevels(frame)
-            for(link in OrganicResearch.bridges)if(buyBridge(link.id))changed++
+            changed+=fillTankTree(false)
             return changed
         } finally {setTestWallet(previousGold,previousGems)}
+    }
+    /** Tester shortcut for the tank tree. Keep unrelated account progress and the real wallet intact. */
+    internal fun maxTankTree():Int {
+        val gold=infiniteGold
+        val gems=infiniteGems
+        setTestWallet(true,true)
+        return try { fillTankTree(true) } finally { setTestWallet(gold,gems) }
+    }
+    private fun fillTankTree(maxPrestige:Boolean):Int {
+        var changed=0
+        if(maxPrestige){
+            val mask=(1L shl TankEvolution.entries.size)-1
+            changed+=java.lang.Long.bitCount(mask and discoveredTanks.inv())
+            discoveredTanks=discoveredTanks or mask
+        }
+        if(buyTankCore())changed++
+        val all=expansions.toMutableSet()
+        for(sector in 1 until PassiveExpansion.sectorCount){
+            val root=PassiveExpansion.root(sector)
+            all.add(root)
+            var frontier=listOf(root)
+            repeat(B.Organic.legacyPurchaseDepth){
+                frontier=frontier.flatMap{PassiveExpansion.children(it)}.map{it.id}
+                all.addAll(frontier)
+            }
+        }
+        for(frame in TankEvolution.entries){
+            for(effect in TankMastery.effects){
+                for(gate in 1..TankMastery.MAX_LAYER)all.add(TankMastery.id(frame,effect,gate,true))
+                for(rank in 1..TankMastery.MAX_RANK)all.add(TankMastery.id(frame,effect,rank))
+            }
+            for(rank in 1..TankMastery.MAX_RANK)all.add(TankFitting.id(frame,rank))
+            for(rank in 1..Techniques.MAX_RANK)all.add(Techniques.rankId(frame,rank))
+        }
+        all.add(Techniques.modeId(1));all.add(Techniques.modeId(2))
+        changed+=all.size-expansions.size
+        expansions=all
+        for(frame in TankEvolution.entries){
+            if(maxPrestige){
+                changed+=B.Organic.prestigeCap-level(frame)
+                framePrestige[frame.ordinal]=B.Organic.prestigeCap
+            }
+            changed+=completeTankLevels(frame)
+        }
+        for(link in OrganicResearch.bridges)if(buyBridge(link.id))changed++
+        return changed
     }
     /** Newest first, at most [MAX_RUNS]. */
     val runs = ArrayList<RunEntry>()
@@ -286,6 +310,25 @@ class Ledger {
     internal var infiniteGold=false;private set
     internal var infiniteGems=false;private set
     fun setTestWallet(gold:Boolean,gems:Boolean){infiniteGold=gold;infiniteGems=gems}
+    var purchaseWallet:java.util.UUID?=null
+        private set
+    private var creditedCoins=0L
+    private var creditedGems=0L
+    fun openPurchaseWallet():Boolean {
+        if(purchaseWallet!=null)return false
+        purchaseWallet=java.util.UUID.randomUUID()
+        return true
+    }
+    /** The verifier returns lifetime totals. Duplicate and out-of-order receipts cannot add currency twice. */
+    fun applyPurchaseTotals(wallet:java.util.UUID,coins:Long,gems:Long):Boolean{
+        if(wallet!=purchaseWallet || coins<0 || gems<0)return false
+        val addCoins=(coins-creditedCoins).coerceAtLeast(0)
+        val addGems=(gems-creditedGems).coerceAtLeast(0)
+        if(addCoins>Int.MAX_VALUE-researchCores || addGems>PassiveExpansion.MAX_GEMS-gemBalance)return false
+        researchCores+=addCoins.toInt();gemBalance+=addGems.toInt()
+        creditedCoins=maxOf(creditedCoins,coins);creditedGems=maxOf(creditedGems,gems)
+        return true
+    }
     val gold get()=if(infiniteGold)Int.MAX_VALUE else researchCores
     var cosmeticOwned=GarageCatalog.defaultMask; private set
     var garageMigrated=false; private set
@@ -421,21 +464,10 @@ class Ledger {
     fun gates(track:GeneralTrack)=repeatGates[track.ordinal]
     val expansionProfile get() = equippedProfile(emptyMap())
     fun equippedProfile(loadouts: Map<TankEvolution,TankLoadout>):ExpansionProfile {
-        val equipped = if(loadouts.values.none { it.disabled!=0 }) expansions else expansions.filterTo(mutableSetOf()) { id ->
-            val fit=TankFitting.frame(id)
-            if(fit!=null)return@filterTo loadouts[fit]?.equipped(TankFitting.SLOT)!=false
-            val mastery=TankMastery.purchase(id)
-            if(mastery!=null) loadouts[mastery.frame]?.equipped(TankMastery.effects.indexOf(mastery.effect))!=false
-            else {
-                val tech=Techniques.purchase(id)
-                val frame=tech?.let { TankEvolution.entries.getOrNull(it.sector-PassiveExpansion.FRAME_BASE) }
-                frame==null || loadouts[frame]?.equipped(TankLoadout.ABILITY)!=false
-            }
-        }
-        return ExpansionProfile.fromOwned(equipped,GeneralTrack.entries.map {
+        return ExpansionProfile.fromOwned(expansions,GeneralTrack.entries.map {
         effectiveRank(it) + OrganicResearch.prestigeCounts(generalPrestige)
     },abilityEnabled={f->loadouts[f]?.equipped(TankLoadout.ABILITY)!=false},
-        prestigePower={f->OrganicResearch.prestigeCounts(level(f))}) { frame, effect ->
+        prestigePower={f->OrganicResearch.prestigeCounts(level(f))}, alternate={f->loadouts[f]?.alternate==true}) { frame, effect ->
         val bridge = OrganicResearch.bridges.sumOf { if (it.effect == effect && it.applies(frame) && ownsBridge(it)) it.counts else 0 }
         val old = if (effect in TankMastery.effects) (veteranRank(frame,effect) - masteryRank(frame,effect)).coerceAtLeast(0) else 0
         old + bridge.coerceAtMost(B.Organic.bridgeStackCap) + when(effect){
@@ -568,7 +600,7 @@ class Ledger {
     fun ownsCosmetic(id:Int)=GarageCatalog.owned(cosmeticOwned,id)
     fun checkout(q:WorkshopQuote,actualWindow:Long):Boolean{
         if(Workshop.quote(q.id,q.window)!=q||Workshop.owned(this,q.id))return false
-        if(q.window!=null&&(actualWindow<campaign.window||q.window!=maxOf(campaign.window,actualWindow)||q.window!=campaign.window||q.id !in Workshop.colors(q.window) && q.id !in Workshop.featured(q.window,campaign.featuredOwned,campaign::featuredRecipeOwned)))return false
+        if(q.window!=null && (actualWindow!=campaign.window || q.window!=actualWindow || q.id !in Workshop.stock(this,actualWindow)))return false
         val f=Workshop.item(q.id)?:return buyCosmetic(q.id)
         when(q.currency){
             DepotCurrency.GOLD->{if(gold<q.price)return false;if(!infiniteGold)researchCores-=q.price}
@@ -695,6 +727,7 @@ class Ledger {
     fun copy(includeHistory:Boolean=true): Ledger {
         val c = Ledger()
         c.campaign=campaign.copy()
+        c.purchaseWallet=purchaseWallet;c.creditedCoins=creditedCoins;c.creditedGems=creditedGems
         usedTankUpgrades.copyInto(c.usedTankUpgrades)
         if(includeHistory)c.runs.addAll(runs)
         c.researchCores=researchCores;c.researchSkills=researchSkills;c.researchStage=researchStage
@@ -722,11 +755,11 @@ class Ledger {
     }
 
     fun write(): ByteArray {
-        val hasTraining=usedTankUpgrades.any{it>0}
-        val buf = ByteBuffer.allocate(STORED_FRAMES + CampaignBook.BYTES + V7_EXTRA + 352 + (GeneralTrack.entries.size-GeneralProgress.LEGACY_TRACKS)*8 + Bestiary.size * 16 + runs.size * RUN_BYTES + expansions.sumOf{1+it.length}).order(ByteOrder.LITTLE_ENDIAN)
+        val hasTraining=purchaseWallet!=null || usedTankUpgrades.any{it>0}
+        val buf = ByteBuffer.allocate(32 + STORED_FRAMES + CampaignBook.BYTES + V7_EXTRA + 352 + (GeneralTrack.entries.size-GeneralProgress.LEGACY_TRACKS)*8 + Bestiary.size * 16 + runs.size * RUN_BYTES + expansions.sumOf{1+it.length}).order(ByteOrder.LITTLE_ENDIAN)
         buf.put('T'.code.toByte())
         buf.put('L'.code.toByte())
-        buf.put((if(hasTraining)FORMAT else 9).toByte())
+        buf.put((if(purchaseWallet!=null)FORMAT else if(hasTraining)10 else 9).toByte())
         val t = totals
         for (v in intArrayOf(t.runs, t.seconds, t.kills, t.damage, t.shots, t.coins, t.hitsTaken, t.downed, t.revives, t.upgrades, t.bosses, t.deepest)) {
             buf.putInt(v)
@@ -784,6 +817,7 @@ class Ledger {
         veteranGates.forEach { buf.put(it.toByte()) }
         campaign.write(buf)
         if(hasTraining)usedTankUpgrades.forEach{buf.put(it.toByte())}
+        purchaseWallet?.let{buf.putLong(it.mostSignificantBits).putLong(it.leastSignificantBits).putLong(creditedCoins).putLong(creditedGems)}
         val out = ByteArray(buf.position())
         buf.flip()
         buf.get(out)
@@ -791,12 +825,12 @@ class Ledger {
     }
 
     companion object {
-        const val FORMAT = 10
+        const val FORMAT = 11
         private const val STORED_FRAMES=64
         val V7_EXTRA get() = 10 + GeneralTrack.entries.size * 8 + STORED_FRAMES * (1 + 2 * TankMastery.effects.size)
         const val V5_TAIL = 20 + 4*8
         val V6_TAIL get()=20+GeneralTrack.entries.size*8
-        private fun tail(format:Int)=when{format>=10->V6_TAIL+V7_EXTRA+CampaignBook.BYTES+STORED_FRAMES;format==9->V6_TAIL+V7_EXTRA+CampaignBook.BYTES;format==8->V6_TAIL+V7_EXTRA+CampaignBook.V8_BYTES;format>=7->V6_TAIL+V7_EXTRA;format>=6->V6_TAIL;format>=5->V5_TAIL;else->0}
+        private fun tail(format:Int)=when{format>=10->V6_TAIL+V7_EXTRA+CampaignBook.BYTES+STORED_FRAMES+(if(format>=11)32 else 0);format==9->V6_TAIL+V7_EXTRA+CampaignBook.BYTES;format==8->V6_TAIL+V7_EXTRA+CampaignBook.V8_BYTES;format>=7->V6_TAIL+V7_EXTRA;format>=6->V6_TAIL;format>=5->V5_TAIL;else->0}
         const val MAX_RUNS = 200
         // Room for MAX_OWNED deep research IDs plus the bounded run history.
         const val MAX_FILE_BYTES = 4 * 1024 * 1024
@@ -942,6 +976,11 @@ class Ledger {
                         val f=TankEvolution.entries.getOrNull(i)
                         require(used==0 || f!=null && l.ownsTank(f) && used<=l.lifetimeTankLevels(f))
                         l.usedTankUpgrades[i]=used
+                    }
+                    if(format>=11){
+                        l.purchaseWallet=java.util.UUID(buf.long,buf.long)
+                        l.creditedCoins=buf.long.also{require(it>=0)}
+                        l.creditedGems=buf.long.also{require(it>=0)}
                     }
                     require(buf.remaining()==0)
                 }

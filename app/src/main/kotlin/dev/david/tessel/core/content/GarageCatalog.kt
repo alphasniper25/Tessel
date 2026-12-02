@@ -5,7 +5,7 @@ import dev.david.tessel.core.balance.GameBalance as B
 import dev.david.tessel.core.stats.Totals
 
 enum class CosmeticSlot { BODY, TURRET, PAINT, SKIN }
-enum class HullVisual { CLASS, CIRCLE, SQUARE, DIAMOND, HEXAGON }
+enum class HullVisual { CLASS, CIRCLE, SQUARE, DIAMOND, HEXAGON, CRAWLER, HOVER, WEDGE }
 enum class SkinVisual { PLAIN, STRIPE, RING }
 data class Cosmetic(val id: Int, val slot: CosmeticSlot, val label: String, val cost: Int,
     val color: Int = 0, val hull: HullVisual = HullVisual.CLASS, val barrelLength: Float = 1.15f,
@@ -28,7 +28,10 @@ object GarageCatalog {
         Cosmetic(22,CosmeticSlot.PAINT,"Lime",B.Economy.CosmeticCosts.ITEM_22,0xFFC5D779.toInt()),
         Cosmetic(23,CosmeticSlot.PAINT,"Ivory",B.Economy.CosmeticCosts.ITEM_23,0xFFE3DCC9.toInt()),
         Cosmetic(24,CosmeticSlot.PAINT,"Indigo",B.Economy.CosmeticCosts.ITEM_24,0xFF888DD9.toInt()),
-        Cosmetic(25,CosmeticSlot.PAINT,"Rose",B.Economy.CosmeticCosts.ITEM_25,0xFFD59AB4.toInt())
+        Cosmetic(25,CosmeticSlot.PAINT,"Rose",B.Economy.CosmeticCosts.ITEM_25,0xFFD59AB4.toInt()),
+        Cosmetic(26,CosmeticSlot.BODY,"Tracked crawler",180,hull=HullVisual.CRAWLER),
+        Cosmetic(27,CosmeticSlot.BODY,"Hover chassis",220,hull=HullVisual.HOVER),
+        Cosmetic(28,CosmeticSlot.BODY,"Wedge chassis",240,hull=HullVisual.WEDGE)
     )
     init { require(items.size <= 32 && items.indices.all { items[it].id == it }) }
     // Local slot indexes are stable as long as new items are appended to the catalog.
