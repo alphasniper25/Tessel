@@ -60,7 +60,9 @@ class CampaignBook {
     private var clock=0L
     var window=-1L;private set
     var cosmetics=0L;private set
-    private val equipped=IntArray(EFFECT_SLOTS){-1}
+    private val extended=LongArray(2)
+    private val extendedWindow=LongArray(2)
+    private val equipped=IntArray(EFFECT_SLOTS+1){-1}
     private data class Entry(val run:UUID,var stage:Int,var flags:Int,val order:Int,var defeatedStage:Int=0, var pending:Int=0, var kills:Int=0, var bosses:Int=0,var logStage:Int=0,val logCounts:IntArray=IntArray(LOG_TYPES))
     private val entries=linkedMapOf<UUID,Entry>()
     fun experience(f:TankEvolution)=xp[f.ordinal]
@@ -72,20 +74,22 @@ class CampaignBook {
     }
     fun resetXp(f:TankEvolution){xp[f.ordinal]=0}
     var featuredOwned=0L; private set
-    fun acceptWindow(now:Long,owned:Long):Boolean { if(now<=window)return false;window=now;featuredOwned=owned;extra.copyInto(windowExtra);return true }
+    fun acceptWindow(now:Long,owned:Long):Boolean { if(now<=window)return false;window=now;featuredOwned=owned;extra.copyInto(windowExtra);extended.copyInto(extendedWindow);return true }
     // V1 recipe IDs 124..219 use their own bits; the legacy mask stays byte compatible.
     private val extra=LongArray(3)
     private val windowExtra=LongArray(3)
-    fun featuredRecipeOwned(index:Int):Boolean = index in 24..119 && windowExtra[(index-24)/32] and (1L shl ((index-24)%32))!=0L
+    fun featuredRecipeOwned(index:Int):Boolean = if(index in 130..229)extendedWindow[(index-130)/64] and (1L shl ((index-130)%64))!=0L else index in 24..119 && windowExtra[(index-24)/32] and (1L shl ((index-24)%32))!=0L
     fun ownsEffect(index:Int):Boolean = when(index){
+        in 130..229 -> extended[(index-130)/64] and (1L shl ((index-130)%64))!=0L
         in 120..129 -> cosmetics and (1L shl (index-96))!=0L
         in 0..23 -> cosmetics and (1L shl index)!=0L
         in 24..119 -> extra[(index-24)/32] and (1L shl ((index-24)%32))!=0L
         else -> false
     }
     fun ownEffect(index:Int){
-        require(index in 0..129)
-        if(index>=120)cosmetics=cosmetics or (1L shl (index-96))
+        require(index in 0..229)
+        if(index>=130){val word=(index-130)/64;extended[word]=extended[word] or (1L shl ((index-130)%64))}
+        else if(index>=120)cosmetics=cosmetics or (1L shl (index-96))
         else if(index<24) cosmetics=cosmetics or (1L shl index)
         else { val word=(index-24)/32; extra[word]=extra[word] or (1L shl ((index-24)%32)) }
     }
@@ -106,7 +110,7 @@ class CampaignBook {
     }
     fun selected(slot:Int)=equipped[slot]
     fun equip(slot:Int,index:Int):Boolean{
-        if(slot !in equipped.indices || (index != -1 && !ownsEffect(index)) || equipped[slot]==index)return false
+        if(slot !in equipped.indices || (index != -1 && (!ownsEffect(index) || dev.david.tessel.core.content.Workshop.items.getOrNull(index)?.slot?.ordinal!=slot)) || equipped[slot]==index)return false
         equipped[slot]=index;return true
     }
     fun begin(run:UUID,protected:Set<UUID> = emptySet()):Boolean{
@@ -217,7 +221,7 @@ class CampaignBook {
     fun write(b:ByteBuffer){
         xp.forEach(b::putInt);b.putLong(day).putLong(clock)
         for(a in listOf(total,daily,claimedMilestones))a.forEach(b::putLong)
-        b.putLong(featuredOwned).putInt(dailyClaims).putLong(window).putLong(cosmetics);equipped.forEach{b.put(it.toByte())}
+        b.putLong(featuredOwned).putInt(dailyClaims).putLong(window).putLong(cosmetics);for(i in 0 until EFFECT_SLOTS)b.put(equipped[i].toByte())
         val rows=entries.values.iterator()
         repeat(SLOTS){
             val e=if(rows.hasNext())rows.next() else null
@@ -241,7 +245,7 @@ class CampaignBook {
         featuredOwned=b.long.also{require(it>=0)}
         dailyClaims=b.int.also{require(it in 0..7)};window=b.long.also{require(it>=-1)}
         cosmetics=b.long.also{require(it>=0)}
-        for(i in equipped.indices)equipped[i]=(b.get().toInt() and 255).let{if(it==255)-1 else it}.also{require(it in -1..129)}
+        for(i in 0 until EFFECT_SLOTS)equipped[i]=(b.get().toInt() and 255).let{if(it==255)-1 else it}.also{require(it in -1..(if(version>=12)229 else 129))}
         entries.clear()
         repeat(SLOTS){
             val id=UUID(b.long,b.long);val e=Entry(id,b.int,b.int,b.int,b.int)
@@ -261,7 +265,16 @@ class CampaignBook {
             adDay=b.long.also{require(it>=-1)};adCount=b.int.also{require(it in 0..100)};gemAd=b.int.also{require(it in 0..1)}==1;pendingAd=b.long
             for(a in listOf(extra,windowExtra))for(i in a.indices)a[i]=b.long.also{require(it in 0..0xffffffffL)}
         }
-        require(equipped.all{it == -1 || ownsEffect(it)})
+        if(version<12)require(equipped.all{it == -1 || ownsEffect(it)})
     }
-    fun copy()=CampaignBook().also{val b=ByteBuffer.allocate(BYTES);write(b);b.flip();it.read(b)}
+    val hasCollection get()=extended.any{it!=0L} || extendedWindow.any{it!=0L}
+    fun writeCollection(b:ByteBuffer){
+        extended.forEach(b::putLong);extendedWindow.forEach(b::putLong);b.put(equipped.last().toByte())
+    }
+    fun readCollection(b:ByteBuffer){
+        for(a in listOf(extended,extendedWindow))for(i in a.indices)a[i]=b.long
+        equipped[EFFECT_SLOTS]=(b.get().toInt() and 255).let{if(it==255)-1 else it}
+        require(equipped.withIndex().all{(slot,id)->id == -1 || ownsEffect(id) && dev.david.tessel.core.content.Workshop.items[id].slot.ordinal==slot})
+    }
+    fun copy()=CampaignBook().also{val b=ByteBuffer.allocate(BYTES+33);write(b);writeCollection(b);b.flip();it.read(b,12);it.readCollection(b)}
 }

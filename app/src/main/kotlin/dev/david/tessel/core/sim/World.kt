@@ -543,7 +543,7 @@ class World(seed: Long = 1L) {
             cp.skillNodes[p]=pl.skillMask(p)
             cp.startingSkillNodes[p]=pl.startingSkillNodes[p]
             cp.expansionProfiles[p]=pl.expansionProfiles[p]
-            cp.cardQuality[p]=pl.cardQuality[p]
+            pl.finishQuality[p].copyInto(cp.finishQuality[p]);cp.cardQuality[p]=pl.cardQuality[p]
             cp.runLayers[p]=pl.runLayers[p]
             cp.techniqueCooldown[p]=pl.techniqueCooldown[p]
             cp.character[p] = pl.character[p]
@@ -582,7 +582,7 @@ class World(seed: Long = 1L) {
             pl.startingSkillNodes[p]=cp.startingSkillNodes[p]
             pl.setSkills(p,cp.skillNodes[p] or SkillGraph.fromLegacy(cp.perks[p]))
             pl.expansionProfiles[p]=cp.expansionProfiles[p]
-            pl.cardQuality[p]=cp.cardQuality[p]
+            cp.finishQuality[p].copyInto(pl.finishQuality[p]);pl.cardQuality[p]=cp.cardQuality[p]
             pl.runLayers[p]=cp.runLayers[p]
             pl.techniqueCooldown[p]=cp.techniqueCooldown[p];pl.techniqueActive[p]=0
             pl.character[p] = cp.character[p]
@@ -598,7 +598,7 @@ class World(seed: Long = 1L) {
                 val refund=if(u==Upgrades.RAM_DAMAGE)pl.upgradeSpent[p][u] else (pl.upgradeSpent[p][u]*.7).toInt()
                 pl.coins[p]=(pl.coins[p].toLong()+refund.coerceAtLeast(0)).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
                 pl.upgradeSpent[p][u]=0;pl.levels[p][u]=0
-                pl.cardQuality[p]=UpgradeOffers.withQuality(pl.cardQuality[p],u,null)
+                pl.finishQuality[p][u]=0;pl.cardQuality[p]=UpgradeOffers.withQuality(pl.cardQuality[p],u,null)
             }
             pl.appearance[p] = cp.appearance[p]
             pl.missionMask[p] = cp.missionMask[p]
@@ -1254,8 +1254,8 @@ class World(seed: Long = 1L) {
             e.kx[j] += ux * Balance.KNOCKBACK / def.mass
             e.ky[j] += uy * Balance.KNOCKBACK / def.mass
         }
+        if(e.hp[j]>0f || owner in 0 until playerCount && players.finishes[owner][5]>=0)events.add(Events.ENEMY_HIT, e.type[j], e.x[j], e.y[j], ux, uy,ref=owner+1)
         if (e.hp[j] > 0f) {
-            events.add(Events.ENEMY_HIT, e.type[j], e.x[j], e.y[j], ux, uy)
             return
         }
         if (e.type[j] == Bestiary.CORE && core.intercept(j)) return
@@ -1265,7 +1265,7 @@ class World(seed: Long = 1L) {
     private fun kill(j: Int, owner: Int, ux: Float, uy: Float) {
         val e = enemies
         val def = Bestiary.of(e.type[j])
-        events.add(Events.ENEMY_KILLED, e.type[j], e.x[j], e.y[j], ux, uy, e.angle[j], e.id[j])
+        events.add(Events.ENEMY_KILLED, e.type[j], e.x[j], e.y[j], ux, uy, e.angle[j], e.id[j],owner)
         players.kills[owner]++
         onDefeat?.invoke(e.type[j],stage)
         val elite = e.elite[j] in 1 until Elite.COUNT

@@ -228,6 +228,16 @@ fun SkillTreeScreen(clearedStage:Int,mask:Long,coins:Int,canSpend:Boolean,
                     Text("$detail per rank this run",Type.footnote,c.ink)
                     val action=when{rank>=cap->"Layer complete";!canSpend->"Purchases paused";coins<price && clearedStage>=SkillGraph.FIRST_STAGE->"Need ${price-coins} more coins";clearedStage<SkillGraph.FIRST_STAGE->"Opens after stage 3";else->"Buy rank ${rank+1} · $price coins"}
                     PrimaryButton(action,{onSpend(RunLayers.action(track,rank))},Modifier.fillMaxWidth(),enabled=canBuy)
+                    val side=RunLayers.sideParents.indexOf(track)
+                    if(side>=0){
+                        val n=runLayers.sideRank(side)
+                        val cost=RunLayers.rankPrice(n)
+                        val bonus=if(side==0)"+1.5% reach" else "+1 max HP"
+                        Text("${RunLayers.sideNames[side]} · $n / $cap · $bonus",Type.footnote,c.ink)
+                        PrimaryButton(if(n>=cap)"Layer complete" else "Buy · $cost coins",
+                            {onSpend(RunLayers.sideAction(side,n))},Modifier.fillMaxWidth(),
+                            enabled=canSpend && clearedStage>=SkillGraph.FIRST_STAGE && n<cap && coins>=cost)
+                    }
                 }
             }
             val n=SkillGraph.nodes.getOrNull(selected)?.takeIf{states[it.id]!=SkillVisibility.HIDDEN}

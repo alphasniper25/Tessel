@@ -92,6 +92,7 @@ class Snapshot {
     val techniqueCooldown=IntArray(MAX_PLAYERS)
     val droneModes=IntArray(MAX_PLAYERS){1}
     val character = Array(MAX_PLAYERS) { dev.david.tessel.core.content.CharacterDef.BALANCED }
+    val finishes = Array(MAX_PLAYERS) { IntArray(dev.david.tessel.core.content.FinishSlot.entries.size){-1} }
     val appearance = Array(MAX_PLAYERS) { dev.david.tessel.core.content.TankLook() }
     val hurt = BooleanArray(MAX_PLAYERS)
     val invuln = BooleanArray(MAX_PLAYERS)

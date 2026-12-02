@@ -32,20 +32,17 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 class Renderer(private val density: Float, palette: Palette) {
-    var finishBook:dev.david.tessel.core.stats.CampaignBook?=null
     var reducedFinishes=false
     private val finishArt=FinishArt()
-    private val wake=AfterburnTrail()
-    private val finishBursts=CosmeticBursts()
-    fun muzzle(m:dev.david.tessel.core.content.BarrelMount,tick:Int){
-        val equipped=if(reducedFinishes)-1 else finishBook?.selected(dev.david.tessel.core.content.FinishSlot.MUZZLE.ordinal)?:-1
-        finishBursts.barrel(if(equipped<0)FinishArt.STANDARD_FLASH else equipped,m,tick)
+    private val wakes=Array(dev.david.tessel.core.sim.MAX_PLAYERS){AfterburnTrail()}
+    private val finishBursts=Array(dev.david.tessel.core.sim.MAX_PLAYERS){CosmeticBursts()}
+    fun muzzle(m:dev.david.tessel.core.content.BarrelMount,tick:Int,owner:Int,equipped:Int){
+        finishBursts[owner].barrel(if(equipped<0 || reducedFinishes)FinishArt.STANDARD_FLASH else equipped,m,tick)
     }
-    fun cosmeticEvent(slot:dev.david.tessel.core.content.FinishSlot,x:Float,y:Float,tick:Int,heading:Float=0f){
+    fun cosmeticEvent(slot:dev.david.tessel.core.content.FinishSlot,x:Float,y:Float,tick:Int,owner:Int,equipped:Int,heading:Float=0f){
         if(reducedFinishes)return
-        val equipped=finishBook?.selected(slot.ordinal)?:-1
         val index=if(equipped<0 && slot==dev.david.tessel.core.content.FinishSlot.MUZZLE)FinishArt.STANDARD_FLASH else equipped
-        finishBursts.add(index,x,y,tick,heading)
+        finishBursts[owner].add(index,x,y,tick,heading)
     }
     var showStats = false
     var gridStep=72f
@@ -113,11 +110,11 @@ class Renderer(private val density: Float, palette: Palette) {
         fill.color = palette.ground
         canvas.drawRect(view.left, view.top, view.right, view.bottom, fill)
         drawFloor(canvas, view)
-        if(me in 0 until w.playerCount){
-            val item=if(!preview && !reducedFinishes && w.players.present[me] && w.players.hp[me]>0)finishBook?.selected(3)?.takeIf{it>=0} ?:
-                (if(dev.david.tessel.core.content.GarageCatalog.hull(w.players.appearance[me],w.players.character[me])==dev.david.tessel.core.content.HullVisual.HOVER)-1 else FinishArt.STANDARD_TREAD) else -1
-            wake.sample(item,w.stage,w.tick,w.players.x[me],w.players.y[me])
-            if(item!=-1)wake.visible(w.tick){wx,wy,heading,opacity->
+        for(seat in 0 until w.playerCount){
+            val item=if(!preview && !reducedFinishes && w.players.present[seat] && w.players.hp[seat]>0)w.players.finishes[seat][3].takeIf{it>=0} ?:
+                (if(dev.david.tessel.core.content.GarageCatalog.hull(w.players.appearance[seat],w.players.character[seat])==dev.david.tessel.core.content.HullVisual.HOVER)-1 else FinishArt.STANDARD_TREAD) else -1
+            wakes[seat].sample(item,w.stage,w.tick,w.players.x[seat],w.players.y[seat])
+            if(item!=-1)wakes[seat].visible(w.tick){wx,wy,heading,opacity->
                 finishArt.mark(canvas,item,view.screenX(wx),view.screenY(wy),Balance.PLAYER_RADIUS*view.scale,heading,opacity)
             }
         }
@@ -140,9 +137,9 @@ class Renderer(private val density: Float, palette: Palette) {
                 else -> drawPartner(canvas, w, p, blend, view)
             }
         }
-        if(!preview && me in 0 until w.playerCount){
+        if(!preview)for(seat in 0 until w.playerCount){
             val p=w.players
-            finishBursts.draw(canvas,finishArt,view,w.tick,lerp(p.prevX[me],p.x[me],blend),lerp(p.prevY[me],p.y[me],blend),p.aimX[me],p.aimY[me])
+            finishBursts[seat].draw(canvas,finishArt,view,w.tick,lerp(p.prevX[seat],p.x[seat],blend),lerp(p.prevY[seat],p.y[seat],blend),p.aimX[seat],p.aimY[seat])
         }
         for (p in 0 until w.playerCount) if (w.players.present[p]) drawHealth(canvas, w, p, blend, view, p == me)
         drawTeammateMarkers(canvas,w,view,me)
@@ -434,10 +431,10 @@ class Renderer(private val density: Float, palette: Palette) {
                 val sx=view.screenX(b.prevX[i]);val sy=view.screenY(b.prevY[i])
                 val ex=view.screenX(b.x[i]);val ey=view.screenY(b.y[i])
                 if(!visible(canvas,x,y,220f*view.scale))continue
-                line.color=palette.zone(4);line.alpha=80;line.strokeWidth=10f*view.scale
+                line.color=palette.zone(4);line.alpha=80;line.strokeWidth=2.3f*b.radius[i]*view.scale
                 canvas.drawLine(sx,sy,ex,ey,line)
-                line.alpha=230;line.strokeWidth=4f*view.scale;canvas.drawLine(sx,sy,ex,ey,line)
-                line.color=palette.ink;line.alpha=255;line.strokeWidth=1.4f*view.scale;canvas.drawLine(sx,sy,ex,ey,line)
+                line.alpha=230;line.strokeWidth=1.6f*b.radius[i]*view.scale;canvas.drawLine(sx,sy,ex,ey,line)
+                line.color=palette.ink;line.alpha=255;line.strokeWidth=.65f*b.radius[i]*view.scale;canvas.drawLine(sx,sy,ex,ey,line)
             }else if(b.owner[i] in 0 until w.playerCount && w.players.evolution[b.owner[i]].heavyCannon){
                 // Heavy rounds are physical shells, not fast-shot streaks.
                 val r=b.radius[i]*view.scale
@@ -495,15 +492,15 @@ class Renderer(private val density: Float, palette: Palette) {
         }
         tankArt.draw(canvas, x, y, Balance.PLAYER_RADIUS * view.scale, pl.aimX[p], pl.aimY[p], pl.character[p], pl.appearance[p],
             if (hurt) palette.danger else playerBody, if (hurt) palette.danger else playerFacet, palette.ground, hurt,
-            if (pl.invuln[p] > 0 && !hurt) GRACE_ALPHA else 255, pl.evolution[p], pl.shieldCooldown[p],barrelCount=pl.volley(p),projectileRadius=pl.visualBulletRadius(p),hullHeading=if(local)wake.heading else null)
-        val book=finishBook
-        if(local && book!=null){
+            if (pl.invuln[p] > 0 && !hurt) GRACE_ALPHA else 255, pl.evolution[p], pl.shieldCooldown[p],barrelCount=pl.volley(p),projectileRadius=pl.visualBulletRadius(p),hullHeading=wakes[p].heading,paintOverride=dev.david.tessel.core.content.Workshop.paint(pl.finishes[p][8]),overlaySkin=pl.finishes[p][1]>=0 && !reducedFinishes)
+        val finishes=pl.finishes[p]
+        if(!reducedFinishes){
             val r=Balance.PLAYER_RADIUS*view.scale
-            for(slot in 0..1){val id=book.selected(slot)
+            for(slot in 0..1){val id=finishes[slot]
                 if(id>=0)finishArt.draw(canvas,id,x,y,r)
             }
-            val mount=book.selected(2)
-            if(mount>=0)finishArt.mount(canvas,mount,x,y,r,wake.heading ?: Math.toDegrees(kotlin.math.atan2(pl.aimY[p],pl.aimX[p]).toDouble()).toFloat())
+            val mount=finishes[2]
+            if(mount>=0)finishArt.mount(canvas,mount,x,y,r,wakes[p].heading ?: Math.toDegrees(kotlin.math.atan2(pl.aimY[p],pl.aimX[p]).toDouble()).toFloat())
         }
     }
 

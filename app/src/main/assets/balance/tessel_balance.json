@@ -220,7 +220,7 @@
       "tierTwo": 15,
       "tierThree": 25,
       "tierFour": 35,
-      "secretStage": 40
+      "secretStage": 35
     }
   },
   "tanks": {
@@ -732,7 +732,7 @@
     },
     "perks": {
       "overclockRate": 1.3,
-      "heavyRoundsFire": 0.85,
+      "heavyRoundsFire": 1.0,
       "heavyRoundsDamage": 1.3,
       "lastStandDamage": 1.5,
       "quickFeetMove": 1.15,

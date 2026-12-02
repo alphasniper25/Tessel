@@ -61,14 +61,12 @@ private const val FAR_DISTANCE = 300f
 private const val FAR_STEPS = 45
 private const val TWO_PI = (2 * PI).toFloat()
 private const val HURT_TICKS = 8
-private const val FLASHES = 32
 private const val FLASH_STEPS = 3
 private const val MY_HITS = 256
 private const val UNSENT = Int.MAX_VALUE
 
 /** How long a body this phone saw break stays hidden while waiting for the host to agree. */
 private const val GUESS_STEPS = 90
-private const val GUESSES = 64
 private const val MARGIN = 24f
 
 /**
@@ -119,12 +117,8 @@ class ClientSession(val me: Int, private var players: Int, private val send: (By
     private var myHits = 0
 
     // Enemies this phone saw its shots finish, and coins it walked into: hidden at once, until the host agrees.
-    private val deadId = IntArray(GUESSES)
-    private val deadUntil = IntArray(GUESSES)
-    private var deadNext = 0
-    private val takenId = IntArray(GUESSES)
-    private val takenUntil = IntArray(GUESSES)
-    private var takenNext = 0
+    private val deadUntil = IntArray(1 shl 16)
+    private val takenUntil = IntArray(1 shl 16)
     private val drift = Drift(MAX_HOSTILE)
     private val ghosts = BulletPool(MAX_BULLETS)
     private var ghostId = -1_000_000
@@ -133,9 +127,7 @@ class ClientSession(val me: Int, private var players: Int, private val send: (By
     private var localHurt = 0
 
     // Enemies this phone's shots just hit flash at once, before the host has heard.
-    private val flashId = IntArray(FLASHES)
-    private val flashUntil = IntArray(FLASHES)
-    private var flashNext = 0
+    private val flashUntil = IntArray(1 shl 16)
     private var steps = 0
 
     /** Most recent snapshot, for menus: phase, pause, shop, scores. */
@@ -377,6 +369,7 @@ class ClientSession(val me: Int, private var players: Int, private val send: (By
             pl.character[p] = top.character[p]
             pl.evolution[p]=top.evolution[p]; pl.shieldCooldown[p]=top.shieldCooldown[p];pl.techniqueActive[p]=top.techniqueActive[p];pl.techniqueCooldown[p]=top.techniqueCooldown[p];pl.poisonTicks[p]=top.poisonTicks[p];pl.stun[p]=top.stun[p]
             pl.appearance[p] = top.appearance[p]
+            top.finishes[p].copyInto(pl.finishes[p])
             pl.remoteVisualRadius[p]=top.bulletRadius[p]
             // Legacy basic multishot uses the actual host volley in the renderer.
             pl.levels[p][dev.david.tessel.core.content.Upgrades.MULTISHOT]=if(pl.evolution[p]==dev.david.tessel.core.content.TankEvolution.BASIC)(top.volley[p]-1).coerceIn(0,8) else 0
@@ -395,7 +388,7 @@ class ClientSession(val me: Int, private var players: Int, private val send: (By
         val e = v.enemies
         e.clear()
         for (i in 0 until to.enemyCount) {
-            if (guessed(deadId, deadUntil, to.enemyId[i])) continue
+            if (deadUntil[to.enemyId[i]] > steps) continue
             var x = to.enemyX[i]
             var y = to.enemyY[i]
             var angle = to.enemyAngle[i]
@@ -446,7 +439,7 @@ class ClientSession(val me: Int, private var players: Int, private val send: (By
         val c = v.coins
         c.clear()
         for (k in 0 until to.coinCount) {
-            if (guessed(takenId, takenUntil, to.coinId[k])) continue
+            if (takenUntil[to.coinId[k]] > steps) continue
             var x = to.coinX[k]
             var y = to.coinY[k]
             val j = from.coinIndex[to.coinId[k]]
@@ -473,7 +466,7 @@ class ClientSession(val me: Int, private var players: Int, private val send: (By
                     ev.kind[n] == Events.PLAYER_HIT && ev.who[n] == me && !(hostDecidesShots(top) && ev.ref[n]==1) -> Unit
                     // Already shown breaking here, the moment this phone's shot finished it.
                     (ev.kind[n] == Events.ENEMY_KILLED || ev.kind[n] == Events.ENEMY_GONE) && settle(ev.ref[n]) -> Unit
-                    else -> v.events.add(ev.kind[n], ev.who[n], ev.x[n], ev.y[n], ev.dx[n], ev.dy[n], ev.angle[n], ev.ref[n])
+                    else -> v.events.add(ev.kind[n], ev.who[n], ev.x[n], ev.y[n], ev.dx[n], ev.dy[n], ev.angle[n], ev.ref[n],ev.owner[n])
                 }
             }
             eventsThrough = s.seq
@@ -481,7 +474,7 @@ class ClientSession(val me: Int, private var players: Int, private val send: (By
     }
 
     private fun hostDecidesShots(s:Snapshot)=s.evolution[me].drones || !s.duel && (0 until MAX_PLAYERS).any{p->
-        s.present and (1 shl p)!=0 && (s.perks[p] and (1 shl Perks.POINT_DEFENSE)!=0 ||
+        s.present and (1 shl p)!=0 && (s.tankModeUnlocked[p] || s.perks[p] and (1 shl Perks.POINT_DEFENSE)!=0 ||
             s.evolution[p]==TankEvolution.RAMMER && s.techniqueRank[p]>0)
     }
 
@@ -523,9 +516,7 @@ class ClientSession(val me: Int, private var players: Int, private val send: (By
      * now rather than a round trip from now.
      */
     private fun landed(s: Snapshot, id16: Int, ux: Float, uy: Float) {
-        flashId[flashNext] = id16
-        flashUntil[flashNext] = steps + FLASH_STEPS
-        flashNext = (flashNext + 1) % FLASHES
+        flashUntil[id16 and 65535] = steps + FLASH_STEPS
         if (myHits < MY_HITS) {
             myHitId[myHits] = id16
             myHitDamage[myHits] = s.damage[me]
@@ -540,7 +531,7 @@ class ClientSession(val me: Int, private var players: Int, private val send: (By
         if (hp > 0.001f) {
             val e=view.enemies
             for(j in 0 until e.count) if(e.id[j]==id16) {
-                view.events.add(Events.ENEMY_HIT,e.type[j],e.x[j],e.y[j],ux,uy)
+                view.events.add(Events.ENEMY_HIT,e.type[j],e.x[j],e.y[j],ux,uy,ref=me+1)
                 break
             }
             return
@@ -550,12 +541,11 @@ class ClientSession(val me: Int, private var players: Int, private val send: (By
             if (e.id[j] != id16) continue
             // Out of the way for the rest of this step's shots too.
             e.hp[j] = 0f
-            view.events.add(Events.ENEMY_KILLED, e.type[j], e.x[j], e.y[j], ux, uy, e.angle[j], id16)
+            view.events.add(Events.ENEMY_HIT,e.type[j],e.x[j],e.y[j],ux,uy,ref=me+1)
+            view.events.add(Events.ENEMY_KILLED, e.type[j], e.x[j], e.y[j], ux, uy, e.angle[j], id16,me)
             break
         }
-        deadId[deadNext] = id16
-        deadUntil[deadNext] = steps + GUESS_STEPS
-        deadNext = (deadNext + 1) % GUESSES
+        deadUntil[id16 and 65535] = steps + GUESS_STEPS
     }
 
     /** Coins the player walks into vanish here at once and go to the host as pickups. */
@@ -570,9 +560,7 @@ class ClientSession(val me: Int, private var players: Int, private val send: (By
             c.value[i] = 0
             reports.pickup(c.id[i])
             view.events.add(Events.COIN,me,c.x[i],c.y[i])
-            takenId[takenNext] = c.id[i]
-            takenUntil[takenNext] = steps + GUESS_STEPS
-            takenNext = (takenNext + 1) % GUESSES
+            takenUntil[c.id[i] and 65535] = steps + GUESS_STEPS
         }
     }
 
@@ -616,31 +604,20 @@ class ClientSession(val me: Int, private var players: Int, private val send: (By
         return false
     }
 
-    private fun guessed(ids: IntArray, until: IntArray, id16: Int): Boolean {
-        for (k in 0 until GUESSES) if (ids[k] == id16 && until[k] > steps) return true
-        return false
-    }
-
     /** The host's own word on a kill this phone already showed; true if it was ours to show. */
     private fun settle(id16: Int): Boolean {
-        for (k in 0 until GUESSES) {
-            if (deadId[k] == id16 && deadUntil[k] > steps) {
-                deadUntil[k] = 0
-                return true
-            }
-        }
+        if(deadUntil[id16 and 65535]>steps){deadUntil[id16 and 65535]=0;return true}
         return false
     }
 
     private fun forgetGuesses() {
         myHits = 0
         deadUntil.fill(0)
-        takenUntil.fill(0)
+        takenUntil.fill(0);flashUntil.fill(0)
     }
 
     private fun justHit(id16: Int): Boolean {
-        for (k in 0 until FLASHES) if (flashId[k] == id16 && flashUntil[k] > steps) return true
-        return false
+        return flashUntil[id16 and 65535]>steps
     }
 
     private fun hurt() {
@@ -651,6 +628,7 @@ class ClientSession(val me: Int, private var players: Int, private val send: (By
 
     private fun ghostVolley(s: Snapshot, who: Int, x: Float, y: Float, aimX: Float, aimY: Float, barrel: Int) {
         if (who == me || who !in 0 until s.playerCount || s.evolution[who].drones) return
+        view.events.add(Events.SHOT,who,x,y,aimX,aimY,ref=barrel+1)
         val speed = s.bulletSpeed[who]
         if (speed <= 0f) return
         val life = (s.range[who] / speed * TICK_HZ).toInt()

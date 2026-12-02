@@ -17,7 +17,7 @@ data class TankLoadout(val disabled: Int = 0, val droneMode: Int = 0, val altern
                 val frame=TankEvolution.entries.firstOrNull{it.name==parts[0]} ?: continue
                 val disabled=parts[1].toIntOrNull()?.takeIf{it in 0..31} ?: continue
                 val mode=parts[2].toIntOrNull()?.takeIf{it in 0..2} ?: continue
-                put(frame,TankLoadout(disabled and (1 shl ABILITY),if(frame.drones)mode else 0,parts.getOrNull(3)=="1",parts.getOrNull(4)?.toIntOrNull()?.takeIf{it in 0..2} ?: 0,parts.getOrNull(5)=="1"))
+                put(frame,TankLoadout(disabled and (1 shl ABILITY),if(frame.drones)mode else 0,parts.getOrNull(3)=="1",parts.getOrNull(4)?.toIntOrNull()?.takeIf{it in 0..3} ?: 0,parts.getOrNull(5)=="1"))
             }
         }
     }

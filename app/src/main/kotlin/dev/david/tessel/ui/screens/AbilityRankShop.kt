@@ -138,7 +138,9 @@ private fun TankHero(shop:ShopView,modifier:Modifier=Modifier){
 fun TankShopStats(shop:ShopView,modifier:Modifier=Modifier){
     val c=Theme.colors
     if(shop.ability==null){Text("Live stats unavailable",Type.subhead,c.ink2);return}
-    BoxWithConstraints(modifier.fillMaxSize().testTag("tank-stats-dashboard")){
+    Column(modifier.fillMaxSize()){
+    Text("Build stats · temporary combat buffs excluded",Type.caption,c.ink2)
+    BoxWithConstraints(Modifier.fillMaxSize().testTag("tank-stats-dashboard")){
         if(maxWidth>=maxHeight*1.35f){
             Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(7.dp)){
                 TankHero(shop,Modifier.weight(.26f).fillMaxHeight())
@@ -149,6 +151,7 @@ fun TankShopStats(shop:ShopView,modifier:Modifier=Modifier){
             StatGrid(shop,Modifier.weight(.70f).fillMaxWidth())
         }
     }
+}
 }
 /** One camera per active run, retained across tabs, stages and overlays. */
 class UpgradeMapSession{

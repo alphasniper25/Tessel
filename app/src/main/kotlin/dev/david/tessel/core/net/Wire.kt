@@ -44,6 +44,16 @@ object Wire {
     const val SHARE_ENCOUNTERS=22
     const val REVIVE_VOTE=23
     const val SET_RUN_GATES=24
+    const val SET_FINISHES=25
+    fun finishSelection(slots:IntArray):ByteArray = buffer(5+slots.size).let{ b ->
+        begin(b,ACTION);b.put(SET_FINISHES.toByte());for(id in slots)b.put(id.toByte());finish(b)
+    }
+    fun getFinishes(b:ByteBuffer,slots:IntArray){
+        for(i in slots.indices){
+            val id=b.get().toInt() and 255
+            slots[i]=if(id==255)-1 else id.also{require(dev.david.tessel.core.content.Workshop.items.getOrNull(it)?.slot?.ordinal==i)}
+        }
+    }
 
     fun runGates(gates:Int):ByteArray = buffer(9).let { b ->
         begin(b,ACTION);b.put(SET_RUN_GATES.toByte()).putInt(gates);finish(b)
@@ -211,7 +221,7 @@ object Wire {
         return LobbyChoice(c,mask,ready==1,look,research,expansion)
     }
     fun lobbySync(): ByteArray { val b = buffer(8); begin(b, LOBBY_SYNC); b.putInt(LOBBY_RULES); return finish(b) }
-    private const val LOBBY_RULES=0x54533730
+    private const val LOBBY_RULES=0x54533731
     fun currentLobbyRules(bytes:ByteArray)=bytes.size>=8 && open(bytes).getInt(bytes.size-4)==LOBBY_RULES
     fun lobbyChoice(epoch: Int, choice: LobbyChoice): ByteArray {
         val buf = buffer(28+dev.david.tessel.core.content.ExpansionProfile.BYTES); begin(buf, LOBBY_CHOICE); buf.putInt(epoch); putChoice(buf, choice);buf.putInt(LOBBY_RULES); return finish(buf)

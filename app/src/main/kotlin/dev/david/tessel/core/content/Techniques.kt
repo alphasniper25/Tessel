@@ -17,8 +17,8 @@ enum class TankMode(val title:String, val description:String, val damage:Float=1
 
 /** Paid permanent licenses, separate from ordinary run evolutions.
  * Frame IDs, original rank IDs and mode IDs remain append-only. */
-enum class TechniqueKind { AUTO_AIM, PULSE, WING_SURGE, BARREL_CYCLE, STREAMLINE, OVERCHARGE, FIELD_REPAIR, DRIVE_SURGE }
-enum class TechniqueBoost { POWER, TEMPO, RANGE, DRONE_IMPACT, PULSE, MOVEMENT }
+enum class TechniqueKind { AUTO_AIM, PULSE, WING_SURGE, BARREL_CYCLE, STREAMLINE, OVERCHARGE, FIELD_REPAIR, DRIVE_SURGE, SPECIALIST }
+enum class TechniqueBoost { POWER, TEMPO, RANGE, DRONE_IMPACT, PULSE, MOVEMENT, RAM }
 data class TechniqueDef(val name:String,val kind:TechniqueKind,val seconds:Int,val cooldown:Int,
     val boost:TechniqueBoost, val strengthCeilingBp:Int,val deflects:Boolean=false){
     val mode:TankMode get() = when(kind) {
@@ -27,7 +27,7 @@ data class TechniqueDef(val name:String,val kind:TechniqueKind,val seconds:Int,v
         TechniqueKind.OVERCHARGE -> TankMode.HEAVY_SHELL
         TechniqueKind.PULSE -> TankMode.RAM_STANCE
         TechniqueKind.WING_SURGE -> TankMode.STRIKE_WING
-        TechniqueKind.FIELD_REPAIR, TechniqueKind.DRIVE_SURGE, TechniqueKind.AUTO_AIM -> TankMode.LONG_SHOT
+        TechniqueKind.SPECIALIST, TechniqueKind.FIELD_REPAIR, TechniqueKind.DRIVE_SURGE, TechniqueKind.AUTO_AIM -> TankMode.LONG_SHOT
     }
 
     fun duration(rank:Int):Int{
@@ -44,7 +44,7 @@ data class TechniqueDef(val name:String,val kind:TechniqueKind,val seconds:Int,v
     fun boostBp(rank:Int):Int{
         val ceiling=if(boost==TechniqueBoost.PULSE)0 else strengthCeilingBp
         val r=rank.coerceIn(0,Techniques.MAX_RANK)
-        val startingBonus = if (kind == TechniqueKind.DRIVE_SURGE && r > 0) 3000 else if (r > 0 && (kind == TechniqueKind.STREAMLINE || kind == TechniqueKind.OVERCHARGE)) 1500 else 0
+        val startingBonus = if(kind==TechniqueKind.SPECIALIST && r>0) 2500 else if (kind == TechniqueKind.DRIVE_SURGE && r > 0) 3000 else if (r > 0 && (kind == TechniqueKind.STREAMLINE || kind == TechniqueKind.OVERCHARGE)) 1500 else 0
         return startingBonus + (ceiling - startingBonus) * r / (r + B.Abilities.Curves.strengthHalfRank)
     }
     fun heal(maxHp:Int, rank:Int) = ceil(maxHp * (.22 + .0013 * rank.coerceIn(1,Techniques.MAX_RANK))).toInt()
@@ -62,6 +62,13 @@ data class TechniqueDef(val name:String,val kind:TechniqueKind,val seconds:Int,v
             TechniqueKind.STREAMLINE -> "+$bonus% firing rate for ${duration(rank)}s in either firing mode."
             TechniqueKind.OVERCHARGE -> "+$bonus% shot damage for ${duration(rank)}s."
             TechniqueKind.PULSE->"Pulse: ${(pulseStrength(rank)*100).toInt()}% ram impact within ${reach.toInt()} units. Pushes regular enemies."+if(deflects)" Returns up to ${B.Abilities.Curves.deflectLimit} incoming shots." else ""
+            TechniqueKind.SPECIALIST -> "+$bonus% ${when(boost){
+                TechniqueBoost.TEMPO->"firing rate"
+                TechniqueBoost.RANGE->"projectile range"
+                TechniqueBoost.RAM->"ram damage"
+                TechniqueBoost.DRONE_IMPACT->"drone impact"
+                else->"projectile damage"
+            }} for ${duration(rank)}s."
             TechniqueKind.FIELD_REPAIR->"Instantly restores ${(22 + .13 * rank.coerceIn(1,Techniques.MAX_RANK)).toInt()}% of maximum hull, rounded up."
             TechniqueKind.DRIVE_SURGE->"+$bonus% movement speed for ${duration(rank)}s."
             TechniqueKind.WING_SURGE->"+$bonus% drone impact for ${duration(rank)}s. Physical drone limits remain."
@@ -96,10 +103,22 @@ object Techniques{
     }
     private val fieldRepair = TechniqueDef("Field repair",TechniqueKind.FIELD_REPAIR,0,45,TechniqueBoost.PULSE,0)
     private val driveSurge = TechniqueDef("Drive surge",TechniqueKind.DRIVE_SURGE,5,32,TechniqueBoost.MOVEMENT,4800)
-    val unlockLevels = listOf(1,4,7)
+    private val specialist = TankEvolution.entries.map { frame ->
+        when(PassiveExpansion.family(frame)){
+            SpecializationFamily.BASIC -> TechniqueDef("Rangefinder",TechniqueKind.SPECIALIST,8,35,TechniqueBoost.RANGE,6000)
+            SpecializationFamily.MULTIBARREL -> TechniqueDef("Rolling barrage",TechniqueKind.SPECIALIST,5,39,TechniqueBoost.TEMPO,6000)
+            SpecializationFamily.RAPID -> TechniqueDef("Pressure feed",TechniqueKind.SPECIALIST,6,40,TechniqueBoost.POWER,5500)
+            SpecializationFamily.PRECISION -> TechniqueDef("Long focus",TechniqueKind.SPECIALIST,9,38,TechniqueBoost.RANGE,8500)
+            SpecializationFamily.CANNON -> TechniqueDef("Breech loader",TechniqueKind.SPECIALIST,4,44,TechniqueBoost.TEMPO,8000)
+            SpecializationFamily.DRONE -> TechniqueDef("Wing command",TechniqueKind.SPECIALIST,7,40,TechniqueBoost.DRONE_IMPACT,7000)
+            SpecializationFamily.MELEE -> TechniqueDef("Ramming charge",TechniqueKind.SPECIALIST,5,36,TechniqueBoost.RAM,8000)
+        }
+    }
+    val unlockLevels = listOf(1,4,7,9)
     fun of(frame:TankEvolution, choice:Int=0) = when(choice) {
         1 -> fieldRepair
         2 -> driveSurge
+        3 -> specialist[frame.ordinal]
         else -> defs[frame.ordinal]
     }
     fun rankId(frame:TankEvolution,rank:Int)="${PassiveExpansion.frameId(frame)}:tech$rank"

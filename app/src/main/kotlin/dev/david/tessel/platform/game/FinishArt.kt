@@ -22,12 +22,29 @@ class FinishArt{
     fun mount(c:Canvas,index:Int,x:Float,y:Float,r:Float,heading:Float){
         val item=Workshop.items.getOrNull(index)?:return
         c.save();c.translate(x,y);c.rotate(heading);c.scale(r,r)
-        if(item.id<220){
+        if(item.id in 270..289){
+            val n=item.pattern
+            for(side in intArrayOfSides){
+                c.save();c.scale(1f,side)
+                pen.color=Workshop.paintColors[item.palette];pen.style=Paint.Style.FILL
+                for(i in 0 until n){
+                    val offset=(i-(n-1)*.5f)*.38f
+                    c.save();c.translate(offset,.75f)
+                    when(item.variant){
+                        0->c.drawRoundRect(-.14f,-.09f,.14f,.22f,.04f,.04f,pen)
+                        1->{path.rewind();path.moveTo(-.20f,.30f);path.lineTo(.18f,0f);path.lineTo(-.10f,-.09f);path.close();c.drawPath(path,pen)}
+                        2->{pen.strokeWidth=.045f;c.drawLine(0f,0f,-.13f,.32f,pen);c.drawCircle(-.13f,.32f,.09f,pen)}
+                        3->{c.drawRect(-.08f,0f,.08f,.30f,pen);c.drawOval(-.16f,.24f,.16f,.37f,pen)}
+                        else->{c.drawOval(-.18f,-.10f,.18f,.24f,pen);pen.color=0xff203344.toInt();c.drawCircle(0f,.10f,.065f,pen);pen.color=Workshop.paintColors[item.palette]}
+                    };c.restore()
+                };c.restore()
+            }
+        }else if(item.id<220){
             draw(c,index,-.43f,-.5f,.39f)
         }else{
             for(side in intArrayOfSides){
                 c.save();c.scale(1f,side)
-                pen.color=colors[item.palette];pen.style=Paint.Style.FILL
+                pen.color=if(item.id>=230)Workshop.paintColors[item.palette] else colors[item.palette];pen.style=Paint.Style.FILL
                 when(item.id){
                     228->{c.drawRoundRect(-.34f,.65f,-.21f,1.11f,.05f,.05f,pen);c.drawOval(-.58f,.91f,.04f,1.20f,pen)}
                     229->{path.rewind();path.moveTo(-.92f,.62f);path.lineTo(.65f,.62f);path.lineTo(.91f,.83f);path.lineTo(.38f,1.07f);path.lineTo(-.84f,1.02f);path.close();c.drawPath(path,pen)
@@ -63,8 +80,46 @@ class FinishArt{
         val item=Workshop.items.getOrNull(index)?:return
         if(r<=0)return
         val v=item.variant
-        pen.color=colors[item.palette];pen.alpha=alpha.coerceIn(0,255);pen.style=Paint.Style.STROKE;pen.strokeWidth=max(1f,r*.10f);pen.strokeCap=Paint.Cap.ROUND
+        pen.color=if(item.id>=230)Workshop.paintColors[item.palette] else colors[item.palette];pen.alpha=alpha.coerceIn(0,255);pen.style=Paint.Style.STROKE;pen.strokeWidth=max(1f,r*.10f);pen.strokeCap=Paint.Cap.ROUND
         c.save();c.translate(x,y);c.scale(r,r);pen.strokeWidth=.095f;pen.strokeJoin=Paint.Join.ROUND
+        if(item.id>=230){
+            val count=item.pattern
+            when(item.slot){
+                FinishSlot.MUZZLE->{
+                    c.scale(1f-.45f*phase,1f-.30f*phase)
+                    pen.strokeWidth=.09f
+                    for(i in 0 until count){
+                        val t=(i+1f)/count
+                        val y=(i-(count-1)*.5f)*.19f
+                        when(item.variant){
+                            0->{pen.style=Paint.Style.FILL;c.drawOval(0f,y-.075f,1.30f-.35f*kotlin.math.abs(y),y+.075f,pen)}
+                            1->{c.drawLine(0f,0f,.82f+t*.3f,.14f+t*.24f,pen);c.drawLine(0f,0f,.82f+t*.3f,-.14f-t*.24f,pen)}
+                            2->{val x=.1f+t*.90f;val h=.42f-.18f*t;c.drawOval(x-.10f,-h,x+.10f,h,pen)}
+                            3->{pen.style=Paint.Style.FILL;path.rewind();path.moveTo(0f,y-.1f);path.lineTo(1.5f-.25f*kotlin.math.abs(y),y*1.6f);path.lineTo(0f,y+.1f);path.close();c.drawPath(path,pen)}
+                            else->{val h=.17f+t*.14f;c.drawArc(.04f,-h,1.35f,h,-78f,156f,false,pen)}
+                        }
+                    }
+                }
+                FinishSlot.HIT,FinishSlot.SKIN->{
+                    val impact=item.slot==FinishSlot.HIT
+                    val radius=if(impact).50f+phase*.47f else .68f
+                    val arms=2+count
+                    pen.strokeWidth=if(impact).11f else .085f
+                    repeat(arms){
+                        c.rotate(360f/arms)
+                        when(item.variant){
+                            0->c.drawArc(-radius,-radius,radius,radius,-60f/arms,120f/arms,false,pen)
+                            1->{c.drawLine(radius*.42f,-.12f,radius,.14f,pen);c.drawLine(radius,.14f,radius*.73f,.24f,pen)}
+                            2->c.drawCircle(radius,0f,.12f,pen)
+                            3->c.drawRoundRect(radius*.4f,-.12f,radius,.12f,.06f,.06f,pen)
+                            else->{c.drawLine(radius*.31f,0f,radius,0f,pen);c.drawLine(radius*.73f,-.12f,radius*.73f,.12f,pen)}
+                        }
+                    }
+                }
+                else->Unit
+            }
+            c.restore();return
+        }
         if(item.pattern>0 && item.slot.ordinal<=2){
             c.rotate((item.pattern-1)*11f)
             pen.strokeWidth=.065f
@@ -78,6 +133,7 @@ class FinishArt{
         }
         fun line(a:Float,b:Float,d:Float,e:Float)=c.drawLine(a,b,d,e,pen)
         when(item.slot){
+            FinishSlot.PAINT->Unit
             FinishSlot.TRIM->for(i in 0..3){c.drawArc(-.89f,-.89f,.89f,.89f,i*90f+v*9f,30f+v*10f,false,pen)}
             FinishSlot.SKIN->for(i in 0..v+1){val y0=-.45f+i*.28f;line(-.57f,y0,.02f,y0+.22f);line(.02f,y0+.22f,.54f,y0-.06f)}
             FinishSlot.CHARM->{c.rotate(phase*35);val n=3+v;path.rewind();for(i in 0 until 2*n){val a=i*Math.PI/n;val d=if(i%2==0).82f else .33f;val xx=cos(a).toFloat()*d;val yy=sin(a).toFloat()*d;if(i==0)path.moveTo(xx,yy)else path.lineTo(xx,yy)};path.close();c.drawPath(path,pen)}
@@ -114,12 +170,13 @@ class CosmeticBursts{
     private val xs=FloatArray(n);private val ys=FloatArray(n);private val kinds=IntArray(n){-1};private val ticks=IntArray(n)
     private val angles=FloatArray(n)
     private val mounted=BooleanArray(n)
+    private val widths=FloatArray(n){1f}
     private var next=0
-    fun add(index:Int,x:Float,y:Float,tick:Int,heading:Float=0f){if(index<0 && index!=FinishArt.STANDARD_FLASH)return;val i=next;next=(i+1)%n;xs[i]=x;ys[i]=y;kinds[i]=index;ticks[i]=tick;angles[i]=heading}
+    fun add(index:Int,x:Float,y:Float,tick:Int,heading:Float=0f){if(index<0 && index!=FinishArt.STANDARD_FLASH)return;val i=next;next=(i+1)%n;xs[i]=x;ys[i]=y;mounted[i]=false;widths[i]=1f;kinds[i]=index;ticks[i]=tick;angles[i]=heading}
     fun barrel(index:Int,m:dev.david.tessel.core.content.BarrelMount,tick:Int){
         val i=next
         add(index,m.tipX,m.tipY,tick,Math.toDegrees(m.angle.toDouble()).toFloat())
-        mounted[i]=true
+        mounted[i]=true;widths[i]=(m.tipWidth*2.7f).coerceIn(.35f,4f)
     }
     fun draw(canvas:Canvas,art:FinishArt,view:Viewport,tick:Int,tankX:Float=0f,tankY:Float=0f,aimX:Float=1f,aimY:Float=0f){
 
@@ -134,7 +191,7 @@ class CosmeticBursts{
             val muzzle=kinds[i]==FinishArt.STANDARD_FLASH || Workshop.items.getOrNull(kinds[i])?.slot==FinishSlot.MUZZLE
             if(muzzle){
                 if(age<7){
-                    val r=(12f-age*.9f)*view.scale
+                    val r=(12f-age*.9f)*view.scale*widths[i]
                     if(kinds[i]==FinishArt.STANDARD_FLASH)art.flash(canvas,x,y,r,240-age*27)
                     else art.draw(canvas,kinds[i],x,y,r,age/7f,250-age*25)
                 }else kinds[i]=-1

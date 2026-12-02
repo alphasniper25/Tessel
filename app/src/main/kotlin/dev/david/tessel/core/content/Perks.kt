@@ -29,14 +29,14 @@ object Perks {
     const val POINT_DEFENSE = 19
     const val PIT_STOP = 20
     const val SECOND_LOOK = 21
-    val bossCards=(0..HAGGLER).toList()+(POINT_DEFENSE..SECOND_LOOK).toList()
+    val bossCards=(0..HAGGLER).toList()+(PIT_STOP..SECOND_LOOK).toList()
 
     private val defs = arrayOf(
         PerkDef("Second Wind", "Once a stage, a hit that would down you leaves you on one health."),
         PerkDef("Thick Skin", "Two more health pips, filled."),
         PerkDef("Salvager", "+15% coin pickup value for the rest of the run."),
         PerkDef("Overclock", "Fire 30% faster after eight seconds without a hit."),
-        PerkDef("Heavy Rounds", "+30% damage and one more pierce, but 15% slower fire."),
+        PerkDef("Heavy Rounds", "+30% damage and one more pierce."),
         PerkDef("Quick Feet", "+15% move speed."),
         PerkDef("Magnet Core", "Coins are drawn in from twice as far."),
         PerkDef("Last Stand", "+50% damage while you have two health or fewer."),

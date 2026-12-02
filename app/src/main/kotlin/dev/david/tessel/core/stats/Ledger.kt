@@ -112,6 +112,11 @@ class Tally {
     var tankMask=0L;private set
     var cardMask=0L;private set
     var perkMask=0;private set
+    fun discoverFinalBasic(frame:TankEvolution,stage:Int){
+        if(frame==TankEvolution.BASIC && stage>=TankEvolution.SECRET_STAGE){
+            for(secret in TankEvolution.entries)if(secret.secret)discover(secret)
+        }
+    }
     fun discover(frame:TankEvolution,levels:IntArray?=null,perks:Int=0){
         val a=tankMask;val b=cardMask;val c=perkMask
         tankMask=tankMask or (1L shl frame.ordinal)
@@ -795,11 +800,12 @@ class Ledger {
     }
 
     fun write(): ByteArray {
-        val hasTraining=purchaseWallet!=null || usedTankUpgrades.any{it>0}
-        val buf = ByteBuffer.allocate(32 + STORED_FRAMES + CampaignBook.BYTES + V7_EXTRA + 352 + (GeneralTrack.entries.size-GeneralProgress.LEGACY_TRACKS)*8 + Bestiary.size * 16 + runs.size * RUN_BYTES + expansions.sumOf{1+it.length}).order(ByteOrder.LITTLE_ENDIAN)
+        val hasCollection=campaign.hasCollection
+        val hasTraining=hasCollection || purchaseWallet!=null || usedTankUpgrades.any{it>0}
+        val buf = ByteBuffer.allocate(65 + STORED_FRAMES + CampaignBook.BYTES + V7_EXTRA + 352 + (GeneralTrack.entries.size-GeneralProgress.LEGACY_TRACKS)*8 + Bestiary.size * 16 + runs.size * RUN_BYTES + expansions.sumOf{1+it.length}).order(ByteOrder.LITTLE_ENDIAN)
         buf.put('T'.code.toByte())
         buf.put('L'.code.toByte())
-        buf.put((if(purchaseWallet!=null)FORMAT else if(hasTraining)10 else 9).toByte())
+        buf.put((if(hasCollection)FORMAT else if(purchaseWallet!=null)11 else if(hasTraining)10 else 9).toByte())
         val t = totals
         for (v in intArrayOf(t.runs, t.seconds, t.kills, t.damage, t.shots, t.coins, t.hitsTaken, t.downed, t.revives, t.upgrades, t.bosses, t.deepest)) {
             buf.putInt(v)
@@ -857,7 +863,8 @@ class Ledger {
         veteranGates.forEach { buf.put(it.toByte()) }
         campaign.write(buf)
         if(hasTraining)usedTankUpgrades.forEach{buf.put(it.toByte())}
-        purchaseWallet?.let{buf.putLong(it.mostSignificantBits).putLong(it.leastSignificantBits).putLong(creditedCoins).putLong(creditedGems)}
+        (purchaseWallet ?: if(hasCollection)java.util.UUID(0,0) else null)?.let{buf.putLong(it.mostSignificantBits).putLong(it.leastSignificantBits).putLong(creditedCoins).putLong(creditedGems)}
+        if(hasCollection)campaign.writeCollection(buf)
         val out = ByteArray(buf.position())
         buf.flip()
         buf.get(out)
@@ -865,12 +872,12 @@ class Ledger {
     }
 
     companion object {
-        const val FORMAT = 11
+        const val FORMAT = 12
         private const val STORED_FRAMES=64
         val V7_EXTRA get() = 10 + GeneralTrack.entries.size * 8 + STORED_FRAMES * (1 + 2 * TankMastery.effects.size)
         const val V5_TAIL = 20 + 4*8
         val V6_TAIL get()=20+GeneralTrack.entries.size*8
-        private fun tail(format:Int)=when{format>=10->V6_TAIL+V7_EXTRA+CampaignBook.BYTES+STORED_FRAMES+(if(format>=11)32 else 0);format==9->V6_TAIL+V7_EXTRA+CampaignBook.BYTES;format==8->V6_TAIL+V7_EXTRA+CampaignBook.V8_BYTES;format>=7->V6_TAIL+V7_EXTRA;format>=6->V6_TAIL;format>=5->V5_TAIL;else->0}
+        private fun tail(format:Int)=when{format>=10->V6_TAIL+V7_EXTRA+CampaignBook.BYTES+STORED_FRAMES+(if(format>=11)32 else 0)+(if(format>=12)33 else 0);format==9->V6_TAIL+V7_EXTRA+CampaignBook.BYTES;format==8->V6_TAIL+V7_EXTRA+CampaignBook.V8_BYTES;format>=7->V6_TAIL+V7_EXTRA;format>=6->V6_TAIL;format>=5->V5_TAIL;else->0}
         const val MAX_RUNS = 200
         // Room for MAX_OWNED deep research IDs plus the bounded run history.
         const val MAX_FILE_BYTES = 4 * 1024 * 1024
@@ -1018,10 +1025,11 @@ class Ledger {
                         l.usedTankUpgrades[i]=used
                     }
                     if(format>=11){
-                        l.purchaseWallet=java.util.UUID(buf.long,buf.long)
+                        l.purchaseWallet=java.util.UUID(buf.long,buf.long).takeUnless{format>=12 && it==java.util.UUID(0,0)}
                         l.creditedCoins=buf.long.also{require(it>=0)}
                         l.creditedGems=buf.long.also{require(it>=0)}
                     }
+                    if(format>=12)l.campaign.readCollection(buf)
                     require(buf.remaining()==0)
                 }
                 if (format < 7) l.importVeteran()

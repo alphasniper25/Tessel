@@ -17,11 +17,12 @@ class Events(private val capacity: Int = 512) {
 
     /** The entity it is about, where that matters: an enemy's id for kills. */
     val ref = IntArray(capacity)
+    val owner = IntArray(capacity)
 
     var count = 0
         private set
 
-    fun add(kind: Int, who: Int, x: Float = 0f, y: Float = 0f, dx: Float = 0f, dy: Float = 0f, angle: Float = 0f, ref: Int = 0) {
+    fun add(kind: Int, who: Int, x: Float = 0f, y: Float = 0f, dx: Float = 0f, dy: Float = 0f, angle: Float = 0f, ref: Int = 0, owner: Int = -1) {
         if (count == capacity) return
         val i = count++
         this.kind[i] = kind
@@ -32,6 +33,7 @@ class Events(private val capacity: Int = 512) {
         this.dy[i] = dy
         this.angle[i] = angle
         this.ref[i] = ref
+        this.owner[i]=owner
     }
 
     fun clear() {

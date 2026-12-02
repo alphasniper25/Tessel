@@ -65,7 +65,7 @@ class Build58RecoveryTest {
     @Test fun finiteV1RecipesAndWindowOwnershipRoundTrip(){
         val l=Ledger();l.migrateGarage(0);l.grantTestCurrency(100000,10000)
         val all=Workshop.items
-        assertEquals(130,all.size);assertEquals(130,all.map{it.id}.distinct().size)
+        assertEquals(230,all.size);assertEquals(230,all.map{it.id}.distinct().size)
         assertEquals(96,all.subList(24,120).map{Triple(it.slot,it.variant,it.palette)}.distinct().size)
         val rotating=mutableSetOf<Int>()
         for(window in 0L until 240){
@@ -81,7 +81,7 @@ class Build58RecoveryTest {
         val saved=Ledger.read(l.write())!!
         assertTrue(all.all{Workshop.owned(saved,it.id)})
         assertEquals(119,saved.campaign.selected(FinishSlot.DRONE.ordinal))
-        assertEquals(129,saved.campaign.selected(FinishSlot.CHARM.ordinal))
+        assertEquals(189,saved.campaign.selected(FinishSlot.CHARM.ordinal))
         assertFalse(saved.campaign.acceptWindow(0,0));assertTrue(saved.write().size<Ledger.MAX_FILE_BYTES)
         check(saved.campaign.acceptWindow(240,Workshop.snapshot(saved)))
         assertTrue(Workshop.featured(240,saved.campaign.featuredOwned,saved.campaign::featuredRecipeOwned).all{it<100})

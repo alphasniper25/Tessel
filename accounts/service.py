@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS account(id TEXT PRIMARY KEY, sub TEXT UNIQUE NOT NULL
 CREATE TABLE IF NOT EXISTS session(token TEXT PRIMARY KEY, account TEXT REFERENCES account ON DELETE CASCADE, expires INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS session_owner ON session(account);
 CREATE TABLE IF NOT EXISTS challenge(nonce TEXT PRIMARY KEY, expires INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS public_room(code TEXT PRIMARY KEY, lease TEXT NOT NULL, seats INTEGER NOT NULL, expires INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS budget(bucket TEXT PRIMARY KEY, count INTEGER NOT NULL, minute INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS relation(a TEXT REFERENCES account ON DELETE CASCADE,b TEXT REFERENCES account ON DELETE CASCADE,
  sender TEXT NOT NULL, accepted INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(a,b),CHECK(a<b));
@@ -73,6 +74,34 @@ class Accounts:
 
     def process(self,action,body,bearer="",address="local"):
         now=int(self.clock())
+        if action in ("rooms","publish","withdraw"):
+            self.throttle("directory:"+address,120)
+            with closing(self.connect()) as db:
+                db.execute("BEGIN IMMEDIATE")
+                db.execute("DELETE FROM public_room WHERE expires<=?",(now,))
+                if action=="rooms":
+                    rooms=[{"code":code,"seats":seats} for code,seats in
+                           db.execute("SELECT code,seats FROM public_room WHERE seats<8 ORDER BY expires DESC,code LIMIT 100")]
+                    db.commit()
+                    return {"rooms":rooms}
+                code,lease=body.get("code"),body.get("lease")
+                if not isinstance(code,str) or not re.fullmatch(r"[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6}",code):
+                    raise Problem(400,"Invalid room")
+                if not isinstance(lease,str) or not re.fullmatch(r"[a-f0-9]{32}",lease):
+                    raise Problem(400,"Invalid lease")
+                row=db.execute("SELECT lease FROM public_room WHERE code=?",(code,)).fetchone()
+                if row and not hmac.compare_digest(row[0],digest(lease)):
+                    raise Problem(409,"Room already listed")
+                if action=="withdraw":
+                    db.execute("DELETE FROM public_room WHERE code=?",(code,))
+                else:
+                    seats=body.get("seats")
+                    if type(seats) is not int or not 1<=seats<=8:raise Problem(400,"Invalid party size")
+                    if not row and db.execute("SELECT COUNT(*) FROM public_room").fetchone()[0]>=512:
+                        raise Problem(503,"Directory full")
+                    db.execute("INSERT OR REPLACE INTO public_room VALUES(?,?,?,?)",(code,digest(lease),seats,now+60))
+                db.commit()
+                return {"ok":True}
         if action=="purchase":
             self.throttle("purchase:"+address,90)
             return purchases.process(self.connect,body,self.play_package,self.play_lookup,Problem)

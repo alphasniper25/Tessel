@@ -299,7 +299,7 @@ private fun PerkLogbook(ledger:Ledger,modifier:Modifier){
     val c=Theme.colors
     LazyColumn(modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(6.dp)){
         item{Text("Discover perks by choosing them in a real run.",Type.footnote,c.ink2)}
-        items(Perks.count,key={it}){id->
+        items(Perks.bossCards,key={it}){id->
             Column(Modifier.fillMaxWidth().background(c.surface,RoundedCornerShape(8.dp)).padding(10.dp)){
                 val known=ledger.knowsPerk(id)
                 Text(if(known)Perks.of(id).name else "???",Type.headline,if(known)c.ink else c.ink3)

@@ -106,8 +106,8 @@ object Protocol {
             Wire.putPos(buf, pl.y[p])
             Wire.putUnit(buf, pl.aimX[p])
             Wire.putUnit(buf, pl.aimY[p])
-            buf.put(pl.hp[p].toByte())
-            buf.put(pl.maxHp[p].toByte())
+            buf.put(pl.hp[p].coerceIn(0,127).toByte())
+            buf.put(pl.maxHp[p].coerceIn(0,127).toByte())
             buf.put(pl.character[p].ordinal.toByte())
             buf.put(pl.evolution[p].ordinal.toByte())
             buf.put(pl.shieldCooldown[p].coerceIn(0,255).toByte())
@@ -233,9 +233,22 @@ object Protocol {
             // Optional trailing seat data. Build 61 readers stop after the ability forecasts.
             if (pl.runLayers[forPlayer].gates != 0) pl.runLayers[forPlayer].write(buf)
         }
+        // The relay transports opaque snapshots. Append optional cosmetics and wide hull values
+        // after the legacy payload so recorded frames and older campaign saves remain readable.
+        var extendedSeats=0
+        for(p in 0 until w.playerCount)if(pl.maxHp[p]>127 || pl.finishes[p].any{it>=0})extendedSeats=extendedSeats or (1 shl p)
+        if(extendedSeats!=0 || (0 until events).any{outbox.kind[it]==Events.ENEMY_KILLED && outbox.owner[it]>=0}){
+            buf.putInt(APPEARANCE_DATA).put(extendedSeats.toByte())
+            for(p in 0 until w.playerCount)if(extendedSeats and (1 shl p)!=0){
+                buf.putShort(pl.hp[p].coerceIn(0,32767).toShort()).putShort(pl.maxHp[p].coerceIn(0,32767).toShort())
+                for(id in pl.finishes[p])buf.put(id.toByte())
+            }
+            for(i in 0 until events)if(outbox.kind[i]==Events.ENEMY_KILLED)buf.put(outbox.owner[i].toByte())
+        }
     }
 
     /** Reads a snapshot written by [writeSnapshot]; [buf] must sit just past the header. */
+    private const val APPEARANCE_DATA = 0x4C4F4F4B
     private const val CAMPAIGN_DATA = 0x43414D50
 
     fun appendCampaign(buf:ByteBuffer, campaign:CampaignMessage?, encounters:EncounterReport?) {
@@ -287,8 +300,8 @@ object Protocol {
             s.py[p] = Wire.getPos(buf)
             s.aimX[p] = Wire.getUnit(buf)
             s.aimY[p] = Wire.getUnit(buf)
-            s.hp[p] = buf.get().toInt()
-            s.maxHp[p] = buf.get().toInt()
+            s.hp[p] = buf.get().toInt() and 255
+            s.maxHp[p] = buf.get().toInt() and 255
             s.character[p] = dev.david.tessel.core.content.CharacterDef.fromId(buf.get().toInt())
             s.evolution[p]=TankEvolution.fromId(buf.get().toInt())
             s.shieldCooldown[p]=buf.get().toInt() and 255
@@ -299,6 +312,7 @@ object Protocol {
             s.cycling[p]=flags and 128 != 0
             s.techniqueActive[p]=(buf.short.toInt() and 65535).coerceAtMost(6000);s.techniqueCooldown[p]=(buf.short.toInt() and 65535).coerceAtMost(6000)
             val lookCode = buf.short.toInt() and 0xFFFF
+            s.finishes[p].fill(-1)
             if (s.appearance[p].code() != lookCode) s.appearance[p] = dev.david.tessel.core.content.TankLook.fromCode(lookCode)
             val f = buf.get().toInt()
             s.hurt[p] = f and 1 != 0
@@ -413,8 +427,18 @@ object Protocol {
                 s.perkOffer[k] = if (TankEvolution.validReward(id)) id else -1
             }
             s.ability=dev.david.tessel.core.sim.AbilityShopData.read(buf)
-            if(buf.remaining()>=12 && buf.getInt(buf.position())!=CAMPAIGN_DATA)s.runLayers=dev.david.tessel.core.content.RunLayers.read(buf)
+            if(buf.remaining()>=12 && buf.getInt(buf.position())!=CAMPAIGN_DATA && buf.getInt(buf.position())!=APPEARANCE_DATA)s.runLayers=dev.david.tessel.core.content.RunLayers.read(buf)
         }else s.ability=null
+        if(buf.remaining()>=5 && buf.getInt(buf.position())==APPEARANCE_DATA){
+            buf.int
+            val seats=buf.get().toInt() and 255
+            require(seats ushr s.playerCount==0)
+            for(p in 0 until s.playerCount)if(seats and (1 shl p)!=0){
+                s.hp[p]=buf.short.toInt();s.maxHp[p]=buf.short.toInt()
+                Wire.getFinishes(buf,s.finishes[p])
+            }
+            for(i in 0 until s.events.count)if(s.events.kind[i]==Events.ENEMY_KILLED)s.events.owner[i]=buf.get().toInt()
+        }
         if(buf.remaining()>=5 && buf.int==CAMPAIGN_DATA){
             when(buf.get().toInt()){
                 1 -> s.campaign=CampaignMessage.readFields(buf)

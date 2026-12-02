@@ -73,6 +73,7 @@ class HostSession(private val world: World, private val send: (player: Int, byte
         outbox[player].clear()
         born[player].clear()
         gone[player].clear()
+        retryAfter[player] = 0L
         nextSendNanos[player] = 0L
         lastState[player] = -1
         sentShopRevision[player] = -1
@@ -88,6 +89,14 @@ class HostSession(private val world: World, private val send: (player: Int, byte
     fun receive(player: Int, bytes: ByteArray, nowNanos: Long) {
         if (player !in 1 until world.playerCount) return
         val type = Wire.typeOf(bytes)
+        if(type==Wire.ACTION && bytes.getOrNull(4)?.toInt()==Wire.SET_FINISHES){
+            val slots=world.players.finishes[player]
+            if(bytes.size!=5+slots.size || linked and (1 shl player)==0)return
+            val b=Wire.open(bytes);b.get()
+            val next=IntArray(slots.size)
+            if(runCatching{Wire.getFinishes(b,next)}.isSuccess)next.copyInto(slots)
+            return
+        }
         if (type == Wire.ACTION && bytes.getOrNull(4)?.toInt()==Wire.SET_RUN_GATES) {
             if (bytes.size != 9 || world.duel.on || linked and (1 shl player) == 0 || !world.players.present[player]) return
             val gates = dev.david.tessel.core.content.RunLayers(Wire.open(bytes).getInt(5))
@@ -130,11 +139,14 @@ class HostSession(private val world: World, private val send: (player: Int, byte
                     Wire.BUY -> world.shop.buy(world, player, arg)
                     Wire.BUY_SKILL -> arg in 0 until dev.david.tessel.core.content.SkillGraph.COUNT && world.shop.buySkill(world,player,arg)
                     in runTrackActions -> {
-                        val track=dev.david.tessel.core.content.GeneralTrack.entries[kind-Wire.BUY_RUN_TRACK]
-                        arg>=0 && world.shop.buySkill(world,player,dev.david.tessel.core.content.RunLayers.action(track,arg))
+                        val index = kind - Wire.BUY_RUN_TRACK
+                        val track = dev.david.tessel.core.content.GeneralTrack.entries.getOrNull(index)
+                        val action = if(track == null) dev.david.tessel.core.content.RunLayers.sideAction(index - 7,arg)
+                            else dev.david.tessel.core.content.RunLayers.action(track,arg)
+                        arg in 0..68 && world.shop.buySkill(world,player,action)
                     }
                     // Action 15 was the Build 68 in-combat mode switch. Ignore it.
-                    Wire.ACTIVATE_TECHNIQUE -> {if(linked and (1 shl player)!=0&&allowTechnique()&&arg==world.players.evolution[player].ordinal)world.activateTechnique(player);false}
+                    Wire.ACTIVATE_TECHNIQUE -> {if(linked and (1 shl player)!=0&&allowTechnique()&&arg==world.players.evolution[player].ordinal && world.activateTechnique(player))nextSendNanos[player]=0L;false}
                     Wire.HEAL -> world.shop.heal(world, player)
                     Wire.REROLL -> world.shop.reroll(world, player)
                     Wire.READY -> { if(arg==0||arg==1)setReady(player,arg==0); false }
@@ -209,20 +221,26 @@ class HostSession(private val world: World, private val send: (player: Int, byte
 
     /** Keeps the events the other phones need; call before the world's events are cleared. */
     fun collect(events: Events) {
+        var impactCount=0
         for (i in 0 until events.count) {
             val kind = events.kind[i]
             // Coin pickups need no show, and hit flashes travel with each enemy.
-            if (kind == Events.COIN || kind == Events.ENEMY_HIT) continue
+            if(kind==Events.COIN)continue
+            if(kind==Events.ENEMY_HIT){
+                val owner=events.ref[i]-1
+                if(owner !in 0 until world.playerCount || world.players.finishes[owner][5]<0 || impactCount>=3)continue
+                impactCount++
+            }
             for (p in 1 until world.playerCount) {
                 if (linked and (1 shl p) == 0) continue
                 // A phone flies its own shots already.
-                if (kind == Events.SHOT && events.who[i] == p) continue
+                if (kind == Events.SHOT && events.who[i] == p || kind==Events.ENEMY_HIT && events.ref[i]==p+1) continue
                 val to = when (kind) {
                     Events.HOSTILE_SPAWN -> born[p]
                     Events.HOSTILE_GONE -> gone[p]
                     else -> outbox[p]
                 }
-                to.add(kind, events.who[i], events.x[i], events.y[i], events.dx[i], events.dy[i], events.angle[i], events.ref[i])
+                to.add(kind, events.who[i], events.x[i], events.y[i], events.dx[i], events.dy[i], events.angle[i], events.ref[i],events.owner[i])
             }
         }
     }
@@ -236,6 +254,7 @@ class HostSession(private val world: World, private val send: (player: Int, byte
             val state = (world.stage shl 16) or (ready shl 8) or (world.phase.ordinal shl 3) or
                 (if (paused) 1 else 0) or (if (waiting) 2 else 0) or (if (breaking) 4 else 0)
             val urgent = state != lastState[p] || (world.phase == Phase.SHOP && shopRevision != sentShopRevision[p])
+            if (nowNanos<retryAfter[p])continue
             if (!urgent && nowNanos < nextSendNanos[p] - SEND_SLACK_NANOS) continue
             val now = millis(nowNanos)
             echoOut.seq = lastSeq[p]
@@ -249,10 +268,10 @@ class HostSession(private val world: World, private val send: (player: Int, byte
                 outbox[p].clear()
                 born[p].clear()
                 gone[p].clear()
-                val step = SNAPSHOT_NANOS * if (idle) 3 else beatsFor(p)
+                val step = SNAPSHOT_NANOS * if (idle) 3 else maxOf(beatsFor(p),if(world.enemies.count>=80 || world.hostile.count>=100)2 else 1)
                 val due = if (urgent) nowNanos + step else nextSendNanos[p] + step
                 nextSendNanos[p] = if (due < nowNanos) nowNanos + step else due
-            }
+            }else retryAfter[p]=nowNanos+SNAPSHOT_NANOS/2
         }
     }
 
@@ -274,6 +293,7 @@ class HostSession(private val world: World, private val send: (player: Int, byte
     /** Round trip to [player]'s phone in milliseconds, smoothed, or -1 before it is known. */
     fun roundTripMillis(player: Int): Int = roundTrip[player].toInt()
 
+    private val retryAfter=LongArray(MAX_PLAYERS)
     private val slow = BooleanArray(MAX_PLAYERS)
 
     /**
@@ -295,6 +315,7 @@ class HostSession(private val world: World, private val send: (player: Int, byte
             outbox[p].clear()
             born[p].clear()
             gone[p].clear()
+            retryAfter[p] = 0L
             nextSendNanos[p] = 0L
             lastState[p] = -1
             sentShopRevision[p] = -1
@@ -306,7 +327,7 @@ class HostSession(private val world: World, private val send: (player: Int, byte
 
     fun close() = packetEncoder.close()
 
-    private val runTrackActions = Wire.BUY_RUN_TRACK until Wire.BUY_RUN_TRACK + dev.david.tessel.core.content.GeneralTrack.entries.size
+    private val runTrackActions = Wire.BUY_RUN_TRACK until Wire.BUY_RUN_TRACK + dev.david.tessel.core.content.GeneralTrack.entries.size + 2
 
     private fun isShopAction(kind: Int) = when (kind) {
         in runTrackActions -> true

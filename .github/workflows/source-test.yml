@@ -1,7 +1,7 @@
-name: TESSEL Alpha.18.22 Build 70 validation
+name: TESSEL Alpha.18.23 Build 71 validation
 on:
   push:
-    branches: [test/alpha18.22-combat]
+    branches: [test/alpha18.23-adventures]
 concurrency:
   group: alpha18-tree-fit-${{ github.ref }}
   cancel-in-progress: true
@@ -55,7 +55,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: TESSEL-alpha18.22-android-regression
+          name: TESSEL-alpha18.23-android-regression
           path: app/build/test-results/testDebugUnitTest/
           if-no-files-found: ignore
           retention-days: 7
@@ -82,7 +82,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: TESSEL-alpha18.22-native-previews
+          name: TESSEL-alpha18.23-native-previews
           path: |
             docs/tank-geometry/*.png
             docs/progression/*.png

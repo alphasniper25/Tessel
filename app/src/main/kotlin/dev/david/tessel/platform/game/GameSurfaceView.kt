@@ -874,7 +874,8 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     fun buySkill(id:Int) = onGameThread {
         if(current!=Mode.SHOP || shopFlow.value?.selfReady==true || (host?.ready ?: 0) and (1 shl HOST_PLAYER)!=0) return@onGameThread
         if(playingAs==Role.CLIENT) { pendingShopSound(Sound.SKILL)
-            if(id>=SkillGraph.COUNT)client?.action(Wire.BUY_RUN_TRACK+RunLayers.track(id).ordinal,RunLayers.expectedRank(id))
+            if(id>=RunLayers.SIDE_ACTION)client?.action(Wire.BUY_RUN_TRACK+7+(id-RunLayers.SIDE_ACTION)%2,(id-RunLayers.SIDE_ACTION)/2)
+            else if(id>=SkillGraph.COUNT)client?.action(Wire.BUY_RUN_TRACK+RunLayers.track(id).ordinal,RunLayers.expectedRank(id))
             else client?.action(Wire.BUY_SKILL,id) }
         else if(world.shop.buySkill(world,HOST_PLAYER,id)) { shopSound(Sound.SKILL);publishShop();keep() }
     }
@@ -1110,7 +1111,15 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         if(current==Mode.PLAYING&&playingAs==Role.CLIENT&&rank>0&&active>0&&!inputs[0].fire&&
             Techniques.of(frame,choice).kind==TechniqueKind.AUTO_AIM)
             localView.assistAim(me,inputs[0],top?.range?.get(me)?:pl.range(me),replica=true)
-        renderer.finishBook=ledger?.state?.value?.campaign
+        val localBook=ledger?.state?.value?.campaign
+        if(playingAs!=Role.CLIENT){
+            for(slot in world.players.finishes[0].indices)world.players.finishes[0][slot]=localBook?.selected(slot)?:-1
+        }else if(top!=null && nowNanos>=lastFinishSync){
+            lastFinishSync=nowNanos+1_000_000_000L
+            val ids=top.finishes[me]
+            if(ids.indices.any{ids[it]!=(localBook?.selected(it)?:-1)})
+                campaignClient?.send(Wire.finishSelection(IntArray(ids.size){localBook?.selected(it)?:-1}),false)
+        }
         val simStart = System.nanoTime()
         val shown: World
         if (playingAs == Role.CLIENT && c != null) {
@@ -1461,26 +1470,30 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     private fun react(ev: Events, now: Long) {
         for (i in 0 until ev.count) {
             val visual=when(ev.kind[i]){
-                Events.SHOT->if(ev.who[i]==me)FinishSlot.MUZZLE else null
-                Events.PLAYER_HIT->if(ev.who[i]==me)FinishSlot.HIT else null
+                Events.SHOT->FinishSlot.MUZZLE
+                Events.ENEMY_HIT->FinishSlot.HIT
                 Events.ENEMY_KILLED->FinishSlot.BREAK
-                Events.DRONE_LAUNCH->if(ev.who[i]==me)FinishSlot.DRONE else null
+                Events.DRONE_LAUNCH->FinishSlot.DRONE
                 else->null
             }
             if(visual!=null){
                 val shown=if(playingAs==Role.CLIENT)client?.view?:world else world
+                val owner=when(visual){FinishSlot.HIT->ev.ref[i]-1;FinishSlot.BREAK->ev.owner[i];else->ev.who[i]}
+                if(owner in 0 until shown.playerCount){
+                val id=shown.players.finishes[owner][visual.ordinal]
                 if(visual==FinishSlot.MUZZLE){
                     val remote=if(playingAs==Role.CLIENT)client?.latest else null
-                    val frame=remote?.evolution?.get(me)?:shown.players.evolution[me]
-                    val barrels=remote?.volley?.get(me)?:shown.players.volley(me)
-                    val radius=remote?.bulletRadius?.get(me)?:shown.players.bulletRadius(me)
+                    val frame=remote?.evolution?.get(owner)?:shown.players.evolution[owner]
+                    val barrels=remote?.volley?.get(owner)?:shown.players.volley(owner)
+                    val radius=remote?.bulletRadius?.get(owner)?:shown.players.bulletRadius(owner)
                     val mounts=TankWeaponGeometry.projectileMounts(frame,barrels,radius)
                     for(k in mounts.indices){
                         if (ev.ref[i] != 0 && ev.ref[i] != k + 1) continue
                         val m = mounts[k]
-                        renderer.muzzle(m,shown.tick)
+                        renderer.muzzle(m,shown.tick,owner,id)
                     }
-                }else renderer.cosmeticEvent(visual,ev.x[i],ev.y[i],shown.tick)
+                }else renderer.cosmeticEvent(visual,ev.x[i],ev.y[i],shown.tick,owner,id)
+                }
             }
             when (ev.kind[i]) {
                 Events.SHOT -> if (ev.who[i] == me) {
@@ -1763,7 +1776,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         val s = world.shop
         val pl = world.players
         val me = HOST_PLAYER
-        if(practice==null&&!cheating&&!world.duel.on){tally.discover(pl.evolution[me],pl.levels[me],pl.perks[me]);flushLog()}
+        if(practice==null&&!cheating&&!world.duel.on){tally.discoverFinalBasic(pl.evolution[me],world.stage);tally.discover(pl.evolution[me],pl.levels[me],pl.perks[me]);flushLog()}
         val offers = ArrayList<ShopOffer>(SHOP_SLOTS)
         for (slot in 0 until SHOP_SLOTS) {
             val u = s.item(me, slot)
@@ -1817,6 +1830,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     }
 
     /** Rebuilds the joining phone's shop view, but only when something in it changed. */
+    private var lastFinishSync = 0L
     private var lastGateSync = 0L
     private fun publishClientShop(s: Snapshot) {
         if (!s.hasShop) return
@@ -1851,7 +1865,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         for (k in 0 until TankEvolution.REWARD_SLOTS) key = key * 31 + s.perkOffer[k]
         if (key == clientShopKey && shopFlow.value != null) return
         clientShopKey = key
-        if(practice==null&&!cheating&&!s.duel){tally.discover(s.evolution[me],s.ability?.ranks,s.perks[me]);flushLog()}
+        if(practice==null&&!cheating&&!s.duel){tally.discoverFinalBasic(s.evolution[me],s.stage);tally.discover(s.evolution[me],s.ability?.ranks,s.perks[me]);flushLog()}
         val prior=shopFlow.value
         shopSoundPending?.let { sound ->
             val changed=prior!=null && prior.stage==s.stage && when(sound) {

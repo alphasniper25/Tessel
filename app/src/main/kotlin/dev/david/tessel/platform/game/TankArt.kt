@@ -28,10 +28,10 @@ class TankArt {
         val start = if (shape == HullVisual.SQUARE) PI/4 else -PI/2
         FloatArray(n*2) { i -> val a=start+(i/2)*2*PI/n; if(i%2==0) cos(a).toFloat() else sin(a).toFloat() }
     }
-    fun draw(c: Canvas, x: Float, y: Float, r: Float, ax: Float, ay: Float, character: CharacterDef, look: TankLook, defaultBody: Int, defaultFacet: Int, ground: Int, hurt: Boolean = false, alpha: Int = 255, evolution: TankEvolution = TankEvolution.BASIC, shieldCooldown: Int = 0, barrelCount:Int=evolution.barrels,projectileRadius:Float=TankWeaponGeometry.baseRadius(evolution),hullHeading:Float?=null) {
-        val paint = GarageCatalog.items.getOrNull(look.paint)?.color ?: 0
+    fun draw(c: Canvas, x: Float, y: Float, r: Float, ax: Float, ay: Float, character: CharacterDef, look: TankLook, defaultBody: Int, defaultFacet: Int, ground: Int, hurt: Boolean = false, alpha: Int = 255, evolution: TankEvolution = TankEvolution.BASIC, shieldCooldown: Int = 0, barrelCount:Int=evolution.barrels,projectileRadius:Float=TankWeaponGeometry.baseRadius(evolution),hullHeading:Float?=null,paintOverride:Int?=null,overlaySkin:Boolean=false) {
+        val paint = paintOverride ?: GarageCatalog.items.getOrNull(look.paint)?.color ?: 0
         val body = if (paint == 0 || hurt) defaultBody else paint
-        val facet = if (paint == 0 || hurt) defaultFacet else cosmeticFacets[look.paint]
+        val facet = if (paint == 0 || hurt) defaultFacet else if(paintOverride!=null)dev.david.tessel.design.mix(paint,-1,.25f) else cosmeticFacets[look.paint]
         line.color = body; line.alpha = alpha; line.strokeCap = Paint.Cap.ROUND; line.strokeWidth = r * .5f
         // Normalize the aim once; all positions are derived from the same
         // physical mount as the shot simulation, with flat muzzle faces.
@@ -124,8 +124,8 @@ class TankArt {
             hull.close(); facetPath.close(); c.drawPath(hull,fill); fill.color=facet; fill.alpha=alpha; c.drawPath(facetPath,fill)
         }
         line.color=ground; line.alpha=alpha; line.strokeWidth=r*.10f
-        if(GarageCatalog.items[look.skin].pattern==SkinVisual.STRIPE) c.drawLine(x-r*.55f,y+r*.35f,x+r*.55f,y-r*.35f,line)
-        if(GarageCatalog.items[look.skin].pattern==SkinVisual.RING) c.drawCircle(x,y,r*.58f,line)
+        if(!overlaySkin && GarageCatalog.items[look.skin].pattern==SkinVisual.STRIPE) c.drawLine(x-r*.55f,y+r*.35f,x+r*.55f,y-r*.35f,line)
+        if(!overlaySkin && GarageCatalog.items[look.skin].pattern==SkinVisual.RING) c.drawCircle(x,y,r*.58f,line)
         if(evolution.secret){
             // Shared angular elite chassis, with a different energy accent for each weapon.
             val energy=when(evolution){

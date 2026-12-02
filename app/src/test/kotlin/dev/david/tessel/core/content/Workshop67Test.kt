@@ -10,9 +10,9 @@ class Workshop67Test {
         val account=Ledger().apply{migrateGarage(0);grantTestCurrency(1000,100)}
         account.campaign.acceptWindow(0,Workshop.snapshot(account))
         val first=Workshop.stock(account,0)
-        assertEquals(20,first.distinct().size)
-        assertTrue(first.groupBy(Workshop::shelf).values.all{it.size==4})
-        assertTrue(first.filter{Workshop.shelf(it)==Workshop.Shelf.COLORS}.all{GarageCatalog.items[it].slot==CosmeticSlot.PAINT})
+        assertEquals(30,first.distinct().size)
+        assertTrue(first.groupBy(Workshop::shelf).values.all{it.size==6})
+        assertTrue(first.filter{Workshop.shelf(it)==Workshop.Shelf.COLORS}.all{Workshop.item(it)?.slot==FinishSlot.PAINT || GarageCatalog.items.getOrNull(it)?.slot==CosmeticSlot.PAINT})
         assertEquals(5,first.map(Workshop::shelf).distinct().size)
         assertEquals(0L,Workshop.window(14_399_999L))
         assertEquals(1L,Workshop.window(14_400_000L))
@@ -27,7 +27,7 @@ class Workshop67Test {
         assertFalse(account.checkout(quote,0))
         assertEquals(before-quote.price,account.gold)
         val colors=Workshop.offers(account,0).filter{Workshop.shelf(it.id)==Workshop.Shelf.COLORS}
-        assertEquals(3,colors.size);assertTrue(colors.any{it.price<Workshop.quote(it.id)!!.price})
+        assertEquals(5,colors.size);assertTrue(colors.any{it.price<Workshop.quote(it.id)!!.price})
     }
 
     @Test fun premiumChassisAndEveryShelfChargeTheirDisplayedPrice(){
@@ -35,7 +35,7 @@ class Workshop67Test {
         for(id in 26..28)assertEquals(DepotCurrency.GEMS,Workshop.quote(id)!!.currency)
         l.campaign.acceptWindow(0,Workshop.snapshot(l))
         for(shelf in Workshop.Shelf.entries) {
-            repeat(4){
+            repeat(6){
                 val prices=Workshop.offers(l,0).filter{Workshop.shelf(it.id)==shelf}
                 val q=prices.single{it.price<Workshop.quote(it.id)!!.price}
                 val before=if(q.currency==DepotCurrency.GEMS)l.gems else l.gold

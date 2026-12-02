@@ -95,7 +95,7 @@ open class ScreenshotsBuild57 {
             val item=Workshop.items.first{it.slot==slot}
             ledger.checkout(Workshop.quote(item.id)!!,0);ledger.campaign.equip(slot.ordinal,item.id-Workshop.FIRST)
         }
-        renderer.finishBook=ledger.campaign
+        for(slot in FinishSlot.entries)w.players.finishes[1][slot.ordinal]=ledger.campaign.selected(slot.ordinal)
         val x=w.players.x[1];val y=w.players.y[1]
         for(i in 0..6)w.spawnEnemy(Bestiary.DOT,x+100+i*35,y-60+i*23)
         w.players.hp.fill(0)
@@ -103,8 +103,8 @@ open class ScreenshotsBuild57 {
         check(!w.resumeAfterWipe(2));check(w.resumeAfterWipe(3));check(w.players.hp[0]>0)
         val bitmap=Bitmap.createBitmap(960,480,Bitmap.Config.ARGB_8888)
         view.follow(960,480,1.4f,x,y)
-        renderer.cosmeticEvent(FinishSlot.MUZZLE,x+40,y,w.tick)
-        renderer.cosmeticEvent(FinishSlot.HIT,x+90,y-20,w.tick)
+        renderer.cosmeticEvent(FinishSlot.MUZZLE,x+40,y,w.tick,1,w.players.finishes[1][4])
+        renderer.cosmeticEvent(FinishSlot.HIT,x+90,y-20,w.tick,1,w.players.finishes[1][5])
         renderer.draw(android.graphics.Canvas(bitmap),w,1f,view,dev.david.tessel.platform.game.Shards(),
             dev.david.tessel.platform.input.StickView(),dev.david.tessel.platform.input.StickView(),1)
         val dir=File(System.getProperty("shots.dir"),"build57").apply{mkdirs()}

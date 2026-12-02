@@ -163,7 +163,7 @@ class LedgerStore(private val file: File) {
     }
     fun resetFinishes()=confirmed{l->
         var changed=false
-        for(i in 0 until dev.david.tessel.core.stats.CampaignBook.EFFECT_SLOTS)changed=l.campaign.equip(i,-1)||changed
+        for(i in dev.david.tessel.core.content.FinishSlot.entries.indices)changed=l.campaign.equip(i,-1)||changed
         changed
     }
     fun buyTankCore()=confirmed{it.buyTankCore()}

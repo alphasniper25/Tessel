@@ -151,7 +151,7 @@ def check_relationships(data, schema):
     require(base["playerHp"] + min(d["bonusHp"] for d in data["global"]["difficulties"].values()) + min(c["extraHp"] for c in characters) > 0,
             "global.characters", "a difficulty and character combination would start dead")
     stages = list(data["global"]["evolution"][name] for name in ("tierOne", "tierTwo", "tierThree", "tierFour", "secretStage"))
-    require(all(stage % 5 == 0 for stage in stages) and sorted(set(stages)) == stages,
+    require(all(stage % 5 == 0 for stage in stages) and sorted(set(stages[:4])) == stages[:4] and stages[4] >= stages[3],
             "global.evolution", "evolution gates must be increasing boss stages")
     shop, economy = data["shop"], data["economy"]
     tiers = shop["rarities"]

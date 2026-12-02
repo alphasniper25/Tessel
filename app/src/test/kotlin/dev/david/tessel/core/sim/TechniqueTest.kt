@@ -297,7 +297,7 @@ class TechniqueTest{
         val before=p.damage(0)
         assertTrue(w.activateTechnique(0))
         assertEquals(before*Techniques.of(f).multiplier(96),p.damage(0),.001f)
-        assertFalse(p.counterShots(0))
+        assertTrue(p.counterShots(0))
         val buf=Wire.buffer(MAX_MESSAGE*2);Protocol.writeSnapshot(buf,w,false,false,0,Events(),Events(),Events(),1,Echo())
         val snap=Snapshot();Protocol.readSnapshot(Wire.open(Wire.finish(buf)),snap)
         assertEquals(96,snap.techniqueRank[0])
@@ -311,10 +311,10 @@ class TechniqueTest{
         assertFalse(cold.activateTechnique(0))
     }
 
-    @Test fun rankThreeNeedsThePointDefensePerkAndRecoveryStartsAfterUse(){
+    @Test fun ownedTankKeepsInterceptionWhileItsAbilityRecovers(){
         val w=World(seed=6);w.spawning=false
         val p=w.players;p.expansionProfiles[0]=profile(TankEvolution.BASIC,3)
-        assertFalse(p.counterShots(0));assertTrue(w.activateTechnique(0))
+        assertTrue(p.counterShots(0));assertTrue(w.activateTechnique(0))
         val cooldown=p.techniqueCooldown[0]
         val inputs=Array(MAX_PLAYERS){PlayerInput()}
         repeat(30){w.step(inputs)}
@@ -323,7 +323,7 @@ class TechniqueTest{
         assertEquals(0,p.techniqueActive[0]);assertEquals(cooldown,p.techniqueCooldown[0])
         w.step(inputs);assertEquals(cooldown-1,p.techniqueCooldown[0])
         p.expansionProfiles[0]=profile(TankEvolution.BASIC,2)
-        assertFalse(p.counterShots(0))
+        assertTrue(p.counterShots(0))
     }
 
     @Test fun activeBoostsAreSpecificToTheTankFamilyAndExpire(){

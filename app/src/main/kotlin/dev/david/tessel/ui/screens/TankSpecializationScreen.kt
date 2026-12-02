@@ -155,11 +155,12 @@ internal fun TankSpecializationScreen(ledger:Ledger,onUnlock:(TankEvolution)->Bo
                                 GemAction("Unlock ${f.label}",cost,ledger.canCheckoutTank(f)){onUnlock(f)}
                                 FitText("Or play ${f.label} to level 2 for a free unlock.",12f,c.ink2,Modifier.fillMaxWidth())
                             }
-                            FitText("Includes ${ability.name} and ${ability.mode.title}",12f,c.ink2,Modifier.fillMaxWidth())
+                            FitText("Includes ${ability.name} and passive bullet interception.",12f,c.ink2,Modifier.fillMaxWidth())
                         }else{
                             if(ring<=0){
                                 val rank=Techniques.rank(f,ledger.expansions)
                                 FitText("Active ability · Rank $rank",17f,c.accent,Modifier.fillMaxWidth(),true)
+                                FitText("Point Defense · always active",12f,c.ink2,Modifier.fillMaxWidth())
                                 var inspected by rememberSaveable(focus){mutableIntStateOf(selected)}
                                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
                                     for((index,level) in Techniques.unlockLevels.withIndex()){

@@ -16,6 +16,21 @@ class AccountsTest(unittest.TestCase):
         self.now=1800000000
         self.claims={}
         self.api=Accounts(self.file,"web-test",lambda token,aud:self.claims.copy(),lambda:self.now)
+    def test_public_rooms_expire_and_only_the_host_can_change_the_listing(self):
+        host={"code":"ABC345","lease":"a"*32,"seats":2}
+        self.assertEqual([],self.api.process("rooms",{})["rooms"])
+        self.api.process("publish",host)
+        self.assertEqual([{"code":"ABC345","seats":2}],self.api.process("rooms",{})["rooms"])
+        with self.assertRaises(Problem):self.api.process("withdraw",dict(host,lease="b"*32))
+        self.api.process("publish",dict(host,seats=8))
+        self.assertEqual([],self.api.process("rooms",{})["rooms"])
+        self.api.process("publish",host)
+        self.now+=61
+        self.assertEqual([],self.api.process("rooms",{})["rooms"])
+        self.api.process("publish",host)
+        self.api.process("withdraw",host)
+        self.assertEqual([],self.api.process("rooms",{})["rooms"])
+
     def login(self,who):
         nonce=self.api.process("challenge",{})["nonce"]
         self.claims={"iss":"https://accounts.google.com","sub":who,"aud":"web-test","exp":self.now+150,"nonce":nonce}

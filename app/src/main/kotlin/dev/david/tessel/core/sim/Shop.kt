@@ -76,7 +76,7 @@ class Shop {
     private fun offerEvolution(w: World,p: Int): Boolean {
         val out=evolutions[p]; out.fill(-1)
         val frame=w.players.evolution[p]
-        if(frame==TankEvolution.BASIC && w.stage!=B.Global.Evolution.tierOne && w.stage!=B.Global.Evolution.tierTwo && w.stage!=B.Global.Evolution.tierThree && w.stage!=B.Global.Evolution.secretStage) return false
+        if(frame==TankEvolution.BASIC && w.stage!=B.Global.Evolution.tierOne && w.stage!=B.Global.Evolution.tierTwo && w.stage!=B.Global.Evolution.tierThree && w.stage<B.Global.Evolution.secretStage) return false
         if(frame!=TankEvolution.BASIC && w.stage!=B.Global.Evolution.tierTwo && w.stage!=B.Global.Evolution.tierThree && w.stage!=B.Global.Evolution.tierFour) return false
         if(w.devBoss>=0 || w.stage%Bestiary.BOSS_EVERY!=0 || frame.tier>=TankEvolution.targetTier(w.stage) || w.players.lastEvolutionStage[p]==w.stage) return false
         val options=TankEvolution.options(frame,w.stage)
@@ -100,7 +100,7 @@ class Shop {
                 // Refund actual spend; legacy saves estimate from uninflated base prices.
                 pl.coins[p] = dev.david.tessel.core.content.CampaignEconomy.addCoins(pl.coins[p], (pl.upgradeSpent[p][u]*B.Shop.refundShare).toInt())
                 pl.upgradeSpent[p][u]=0
-                pl.levels[p][u]=0
+                pl.levels[p][u]=0;pl.finishQuality[p][u]=0
                 pl.cardQuality[p]=UpgradeOffers.withQuality(pl.cardQuality[p],u,null)
             }
             val hpGain=(next.hullBonus-pl.evolution[p].hullBonus).coerceAtLeast(0)
@@ -130,6 +130,14 @@ class Shop {
     fun canBuySkill(w:World,p:Int,id:Int):Boolean {
         if (!canSpendSkill(w,p)) return false
         if (id < SkillGraph.COUNT) return SkillGraph.canBuy(w.players.skillMask(p),id,w.stage,w.players.coins[p])
+        if (id >= RunLayers.SIDE_ACTION) {
+            val encoded = id - RunLayers.SIDE_ACTION
+            val branch = encoded % 2
+            val state = w.players.runLayers[p]
+            val rank = state.sideRank(branch)
+            return w.stage >= SkillGraph.FIRST_STAGE && encoded / 2 == rank &&
+                rank < state.sideLimit(branch) && w.players.coins[p] >= RunLayers.rankPrice(rank)
+        }
         val track = RunLayers.track(id)
         val state = w.players.runLayers[p]
         return w.stage >= SkillGraph.FIRST_STAGE && state.rank(track) == RunLayers.expectedRank(id) &&
@@ -138,6 +146,17 @@ class Shop {
     fun buySkill(w:World,p:Int,id:Int):Boolean {
         if(!canBuySkill(w,p,id))return false
         val pl=w.players
+        if (id >= RunLayers.SIDE_ACTION) {
+            val branch = (id - RunLayers.SIDE_ACTION) % 2
+            val state = pl.runLayers[p]
+            pl.coins[p] -= RunLayers.rankPrice(state.sideRank(branch))
+            pl.runLayers[p] = state.nextSide(branch)
+            if (branch == 1) {
+                pl.maxHp[p]++
+                if (pl.hp[p] > 0) pl.hp[p]++
+            }
+            return true
+        }
         if (id >= SkillGraph.COUNT) {
             val track = RunLayers.track(id)
             val state = pl.runLayers[p]
@@ -222,6 +241,11 @@ class Shop {
     private fun available(w: World,p: Int,id: Int) = Upgrades.availableAt(id,w.stage) ||
         (id in Upgrades.RESERVE_POWER..Upgrades.RESERVE_DRIVE && reservesOpen(w,p))
 
+    fun finalQuality(w:World,p:Int,slot:Int):Boolean {
+        val id=item(p,slot)
+        return id>=0 && !UpgradeOffers.hasQuality(id) && rarity(p,slot)!=CardRarity.COMMON && remainingLevels(w,p,id)==1
+    }
+
     fun levelsBought(w: World, p: Int, slot: Int): Int {
         val u = item(p, slot)
         if (u < 0) return 0
@@ -289,9 +313,11 @@ class Shop {
         val paid=price(w,p,slot)
         pl.coins[p] -= paid
         pl.upgradeSpent[p][u] = (pl.upgradeSpent[p][u].toLong()+paid).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+        val final=finalQuality(w,p,slot)
+        if(final)pl.finishQuality[p][u]=(rarity(p,slot).ordinal+1).toByte()
         pl.levels[p][u] += n
         pl.cardQuality[p]=UpgradeOffers.withQuality(pl.cardQuality[p],u,rarity(p,slot))
-        val addedHp=Upgrades.purchaseHp(u,n,rarity(p,slot))
+        val addedHp=Upgrades.purchaseHp(u,n,rarity(p,slot)) + if(final)Upgrades.finalHp(u,rarity(p,slot)) else 0
         if (addedHp > 0) {
             pl.maxHp[p] += addedHp
             pl.hp[p] = min(pl.hp[p] + addedHp, pl.maxHp[p])
@@ -364,7 +390,7 @@ class Shop {
             cp.quotes[p].copyInto(quotes[p])
             if (!cp.stockSaved[p]) restock(w, p)
             cp.perkOffer[p].copyInto(offers[p])
-            for(i in offers[p].indices)if(SkillTree.isNode(offers[p][i]))offers[p][i]=-1
+            for(i in offers[p].indices)if(SkillTree.isNode(offers[p][i]) || offers[p][i]==Perks.POINT_DEFENSE)offers[p][i]=-1
             if(offerEvolution(w,p)) offers[p].fill(-1)
             // One-time migration: an alpha.10 shop with no remaining cards can
             // immediately offer new reserves instead of requiring a paid refresh.

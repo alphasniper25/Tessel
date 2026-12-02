@@ -184,12 +184,21 @@ internal fun WorkshopStore(settings:dev.david.tessel.platform.store.Settings,led
                     SmallButton("Gems",{gems=true},Modifier.width(64.dp),active=gems)
                     FitText(payment.message,12f,c.ink2,Modifier.weight(1f),maxLines=2)
                 }
-                key(currency){LazyVerticalGrid(GridCells.Fixed(3),Modifier.weight(1f),
+                key(currency){LazyVerticalGrid(GridCells.Adaptive(132.dp),Modifier.fillMaxWidth().weight(1f),
                     horizontalArrangement=Arrangement.spacedBy(5.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
                     items(packs,key={it.productId}){pack->
                         val price=payment.prices[pack.productId]
                         Column(Modifier.fillMaxWidth().depotPanel().padding(4.dp),horizontalAlignment=Alignment.CenterHorizontally){
-                            DepotWallet(pack.currency,pack.amount)
+                            Row(Modifier.fillMaxWidth().heightIn(min=37.dp),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically){
+                                val tier=packs.indexOf(pack)+1
+                                val tint=depotTint(currency)
+                                Box(Modifier.width((18+tier*5).dp).height(30.dp),contentAlignment=Alignment.CenterStart){
+                                    repeat(tier){i->
+                                        Glyph(if(gems)DepotGlyph.GEM else DepotGlyph.GOLD,tint,Modifier.offset(x=(i*5).dp,y=(if(i%2==0)1 else -2).dp).size(18.dp))
+                                    }
+                                }
+                                FitText(pack.amount.toString()+" "+if(gems)"gems" else "coins",16f,c.ink,Modifier.weight(1f),true)
+                            }
                             DepotAction(price?:"${pack.samplePrice} · Preview",{onPay(pack.productId)},Modifier.fillMaxWidth().height(32.dp).testTag("pack-${pack.productId}"),enabled=price!=null&&!payment.busy,primary=price!=null)
                         }
                     }
@@ -225,7 +234,7 @@ internal fun WorkshopStore(settings:dev.david.tessel.platform.store.Settings,led
                     }
                     Column(Modifier.weight(.61f).fillMaxHeight()){
                         FitText(countdown,13f,c.ink2,Modifier.fillMaxWidth())
-                        key(tab){LazyVerticalGrid(GridCells.Fixed(2),Modifier.fillMaxSize().testTag("store-list"),
+                        key(tab){LazyVerticalGrid(GridCells.Adaptive(97.dp),Modifier.fillMaxSize().testTag("store-list"),
                             horizontalArrangement=Arrangement.spacedBy(5.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
                             items(ids.toList(),key={it}){id->
                                 val label=Workshop.item(id)?.title?:GarageCatalog.items[id].label

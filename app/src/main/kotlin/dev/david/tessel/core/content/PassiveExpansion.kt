@@ -258,7 +258,6 @@ class ExpansionProfile private constructor(private val counts:List<Int>, private
                     value=value or ((counts[i] ushr 7) shl bit)
                     counts[i]=counts[i] and 127
                 }
-                require(value and 3 != 3)
                 value
             }
             require(counts.take(BASE_BYTES).withIndex().all{(i,n)->n<=PassiveExpansion.statCountLimit(i/ExpansionEffect.entries.size,ExpansionEffect.entries[i%ExpansionEffect.entries.size])})

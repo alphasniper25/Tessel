@@ -20,7 +20,7 @@ import dev.david.tessel.ui.components.*
 import dev.david.tessel.ui.theme.*
 
 @Composable
-fun TankPreview(character: CharacterDef, look: TankLook, modifier: Modifier = Modifier, evolution: TankEvolution = TankEvolution.BASIC, projectileRadius:Float=TankWeaponGeometry.baseRadius(evolution)) {
+fun TankPreview(character: CharacterDef, look: TankLook, modifier: Modifier = Modifier, evolution: TankEvolution = TankEvolution.BASIC, projectileRadius:Float=TankWeaponGeometry.baseRadius(evolution),paintOverride:Int?=null,overlaySkin:Boolean=false) {
     val colors = Theme.colors
     val art = remember { TankArt() }
     val radiusFactor=remember(evolution,projectileRadius){minOf(if(evolution==TankEvolution.BASIC) .30f else .20f, .42f/(TankWeaponGeometry.mounts(evolution,projectileRadius=projectileRadius).maxOfOrNull{kotlin.math.hypot(it.tipX,it.tipY)+it.tipWidth*.5f}?:1f).coerceAtLeast(1f))}
@@ -28,7 +28,7 @@ fun TankPreview(character: CharacterDef, look: TankLook, modifier: Modifier = Mo
         art.draw(drawContext.canvas.nativeCanvas, size.width * .46f, size.height * .5f,
             minOf(size.width,size.height)*radiusFactor, .8f, -.6f, character, look,
             if (colors.dark) dev.david.tessel.design.mix(colors.ink.toArgb(), colors.ground.toArgb(), .16f) else colors.ink.toArgb(),
-            if (colors.dark) colors.ink.toArgb() else dev.david.tessel.design.mix(colors.ink.toArgb(), colors.ground.toArgb(), .32f), colors.ground.toArgb(), evolution=evolution,projectileRadius=projectileRadius)
+            if (colors.dark) colors.ink.toArgb() else dev.david.tessel.design.mix(colors.ink.toArgb(), colors.ground.toArgb(), .32f), colors.ground.toArgb(), evolution=evolution,projectileRadius=projectileRadius,paintOverride=paintOverride,overlaySkin=overlaySkin)
     }
 }
 
@@ -59,7 +59,7 @@ internal fun WorkshopPreview(settings:Settings,ledger:Ledger,id:Int?,modifier:Mo
     val bodyScale=remember{minOf(.30f,.42f/(TankWeaponGeometry.mounts(TankEvolution.BASIC).maxOfOrNull{kotlin.math.hypot(it.tipX,it.tipY)+it.tipWidth*.5f}?:1f).coerceAtLeast(1f))}
     val phase=remember(id){mutableFloatStateOf(.04f)}
     LaunchedEffect(finishes,animated,settings.effectsQuality){
-        if(animated && settings.effectsQuality!=dev.david.tessel.platform.store.EffectsQuality.LOW && (3 until finishes.size).any{finishes[it]>=0})
+        if(animated && settings.effectsQuality!=dev.david.tessel.platform.store.EffectsQuality.LOW && (3..7).any{finishes[it]>=0})
             while(true){kotlinx.coroutines.delay(60);phase.floatValue=(phase.floatValue+.055f)%1f}
     }
     Box(modifier,contentAlignment=Alignment.Center){
@@ -71,7 +71,7 @@ internal fun WorkshopPreview(settings:Settings,ledger:Ledger,id:Int?,modifier:Mo
                     art.mark(drawContext.canvas.nativeCanvas,trail,size.width*.46f-d*.8f,center.y+d*.6f,r,-36.87f,165-i*24)}
             }
         }
-        TankPreview(settings.tankClass,look,Modifier.fillMaxSize())
+        TankPreview(settings.tankClass,look,Modifier.fillMaxSize(),paintOverride=Workshop.paint(finishes[FinishSlot.PAINT.ordinal]),overlaySkin=finishes[FinishSlot.SKIN.ordinal]>=0)
         Canvas(Modifier.fillMaxSize()){
             val scale=bodyScale
             val r=size.minDimension*scale
@@ -81,7 +81,7 @@ internal fun WorkshopPreview(settings:Settings,ledger:Ledger,id:Int?,modifier:Mo
                 val index=finishes[slot.ordinal]
                 if(index<0)continue
                 when(slot){
-                    FinishSlot.TRAIL->Unit
+                    FinishSlot.TRAIL,FinishSlot.PAINT->Unit
                     FinishSlot.CHARM->art.mount(canvas,index,x,y,r,-36.87f)
                     FinishSlot.TRIM,FinishSlot.SKIN->art.draw(canvas,index,x,y,r)
                     FinishSlot.MUZZLE->{
@@ -90,7 +90,7 @@ internal fun WorkshopPreview(settings:Settings,ledger:Ledger,id:Int?,modifier:Mo
                             for(m in TankWeaponGeometry.projectileMounts(TankEvolution.BASIC)){
                                 val px=x+r*m.muzzleX(.8f,-.6f);val py=y+r*m.muzzleY(.8f,-.6f)
                                 canvas.save();canvas.rotate(-36.87f+Math.toDegrees(m.angle.toDouble()).toFloat(),px,py)
-                                art.draw(canvas,index,px,py,r*.95f,t/.40f,250-(160*t/.40f).toInt());canvas.restore()
+                                art.draw(canvas,index,px,py,r*m.tipWidth*2.7f,t/.40f,250-(160*t/.40f).toInt());canvas.restore()
                             }
                         }
                     }
@@ -135,22 +135,32 @@ fun GarageScreen(settings: Settings, ledger: Ledger, onChange: ((Settings) -> Se
                 if(ids.isEmpty())Box(Modifier.weight(.65f).fillMaxHeight(),contentAlignment=Alignment.Center){FitText("No owned items in this category",14f,c.ink2,Modifier.padding(8.dp))}
                 else key(category){LazyVerticalGrid(GridCells.Adaptive(112.dp),Modifier.weight(.65f).fillMaxHeight().testTag("garage-grid"),
                     verticalArrangement=Arrangement.spacedBy(5.dp),horizontalArrangement=Arrangement.spacedBy(5.dp)){
-                    items(ids,key={it}){id->
+                    for((section,group) in ids.groupBy(Workshop::section)){
+                        item(key="section-$section",span={androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan)}){
+                            FitText(section,14f,c.ink2,Modifier.fillMaxWidth().padding(top=5.dp),true)
+                        }
+                    items(group,key={it}){id->
                         val finish=Workshop.item(id)
                         val equipped=if(finish!=null)ledger.campaign.selected(finish.slot.ordinal)==id-Workshop.FIRST
-                            else settings.tankLook.get(GarageCatalog.items[id].slot)==id
+                            else settings.tankLook.get(GarageCatalog.items[id].slot)==id && (GarageCatalog.items[id].slot!=CosmeticSlot.PAINT || ledger.campaign.selected(FinishSlot.PAINT.ordinal)<0) && (GarageCatalog.items[id].slot!=CosmeticSlot.SKIN || ledger.campaign.selected(FinishSlot.SKIN.ordinal)<0)
                         CosmeticTile(settings,ledger,id,Modifier.height(112.dp)){
                             val base=finish==null && GarageCatalog.items[id].cost==0
                             DepotAction(if(equipped && base)"Default" else if(equipped)"Unequip" else "Equip",{
-                                if(finish!=null)equipFinish(id) else onChange{
+                                if(finish!=null)equipFinish(id) else {
+                                    val layer=when(GarageCatalog.items[id].slot){
+                                        CosmeticSlot.PAINT->FinishSlot.PAINT;CosmeticSlot.SKIN->FinishSlot.SKIN;else->null
+                                    }
+                                    val overlay=layer?.let{ledger.campaign.selected(it.ordinal)} ?: -1
+                                    if(overlay>=0)equipFinish(overlay+Workshop.FIRST)
+                                    onChange{
                                     val slot=GarageCatalog.items[id].slot
-                                    val next=if(it.tankLook.get(slot)==id)TankLook().get(slot) else id
+                                    val next=if(overlay<0 && it.tankLook.get(slot)==id)TankLook().get(slot) else id
                                     it.copy(cosmeticOwned=ledger.cosmeticOwned,tankLook=it.tankLook.equip(next,ledger.cosmeticOwned))
                                 }
-                            },Modifier.fillMaxWidth().height(35.dp).testTag("equip-"+id),enabled=!equipped || !base)
+                            }},Modifier.fillMaxWidth().height(35.dp).testTag("equip-"+id),enabled=!equipped || !base)
                         }
                     }
-                }}
+                }}}
             }
         }
     }

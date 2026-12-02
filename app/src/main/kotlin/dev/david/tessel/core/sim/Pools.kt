@@ -46,6 +46,7 @@ class PlayerState {
     val lastEvolutionStage = IntArray(MAX_PLAYERS)
     val upgradeSpent = Array(MAX_PLAYERS) { IntArray(Upgrades.count) }
     val character = Array(MAX_PLAYERS) { CharacterDef.BALANCED }
+    val finishes = Array(MAX_PLAYERS) { IntArray(dev.david.tessel.core.content.FinishSlot.entries.size){-1} }
     val appearance = Array(MAX_PLAYERS) { dev.david.tessel.core.content.TankLook() }
 
     /** Ticks left during which contact does no damage. */
@@ -84,8 +85,9 @@ class PlayerState {
 
     /** Shop upgrade levels, indexed by [Upgrades] id. */
     val levels = Array(MAX_PLAYERS) { IntArray(Upgrades.count) }
+    val finishQuality=Array(MAX_PLAYERS){ByteArray(Upgrades.count)}
     val cardQuality=IntArray(MAX_PLAYERS)
-    fun upgradeDelta(p:Int,stat:UpgradeStat)=Upgrades.delta(levels[p],stat,cardQuality[p])
+    fun upgradeDelta(p:Int,stat:UpgradeStat)=Upgrades.delta(levels[p],stat,cardQuality[p],finishQuality[p])
     val missionMask = IntArray(MAX_PLAYERS)
 
     fun alive(i: Int) = hp[i] > 0 && present[i]
@@ -103,7 +105,7 @@ class PlayerState {
     val techniquePreview=BooleanArray(MAX_PLAYERS)
     fun techniqueRank(p:Int)=if(techniquePreview[p])Techniques.MAX_RANK else expansionProfiles[p].techniqueRank(evolution[p])
     val defenseCooldown=IntArray(MAX_PLAYERS)
-    fun counterShots(p:Int)=has(p,Perks.POINT_DEFENSE)
+    fun counterShots(p:Int)=expansionProfiles[p].hasTank(evolution[p]) || has(p,Perks.POINT_DEFENSE)
     fun technique(p:Int)=Techniques.of(evolution[p],expansionProfiles[p].choice(evolution[p]))
     private fun techniqueMultiplier(p:Int,boost:TechniqueBoost):Float{
         if(techniqueActive[p]<=0)return 1f
@@ -181,7 +183,7 @@ class PlayerState {
     fun range(p: Int) = (selectedMode(p)?.range ?: 1f) * scaled(p, UpgradeStat.RANGE, Balance.BULLET_RANGE) * evolution[p].reach * skillFactor(p,SkillBonus.RANGE) * signatureFactor(p,SignatureEffect.RANGE) * techniqueMultiplier(p,TechniqueBoost.RANGE) * signatureFactor(p,SignatureEffect.FIRING) * (if(PassiveExpansion.signature(evolution[p])==SignatureEffect.CALIBER)fitting(p) else 1f)
     fun moveSpeed(p: Int) = techniqueMultiplier(p,TechniqueBoost.MOVEMENT) * (selectedMode(p)?.movement ?: 1f) * scaled(p, UpgradeStat.SPEED, Balance.PLAYER_SPEED) * character[p].speedScale * evolution[p].move * (1f + upgradeDelta(p,UpgradeStat.SPEED_BONUS)) * skillFactor(p,SkillBonus.SPEED) * expansionFactor(p,ExpansionEffect.MOBILITY) * signatureFactor(p,SignatureEffect.RAM_POWER) * if (has(p, Perks.QUICK_FEET)) B.Tanks.Perks.quickFeetMove else 1f
     private fun lastStandFactor(p:Int)=if(has(p,Perks.LAST_STAND) && hp[p] in 1..2) B.Tanks.Perks.lastStandDamage else 1f
-    fun ramDamage(p: Int) = if(!evolution[p].melee)0f else (selectedMode(p)?.ram ?: 1f) * (character[p].ramBase + upgradeDelta(p,UpgradeStat.RAM) + evolution[p].ram * (1f + upgradeDelta(p,UpgradeStat.DAMAGE) + B.Tanks.Combat.ramStatShare * upgradeDelta(p,UpgradeStat.RAM))) * skillFactor(p,SkillBonus.DAMAGE) * expansionFactor(p,ExpansionEffect.POWER) * signatureFactor(p,SignatureEffect.RAM_POWER) * lastStandFactor(p)
+    fun ramDamage(p: Int) = if(!evolution[p].melee)0f else techniqueMultiplier(p,TechniqueBoost.RAM) * (selectedMode(p)?.ram ?: 1f) * (character[p].ramBase + upgradeDelta(p,UpgradeStat.RAM) + evolution[p].ram * (1f + upgradeDelta(p,UpgradeStat.DAMAGE) + B.Tanks.Combat.ramStatShare * upgradeDelta(p,UpgradeStat.RAM))) * skillFactor(p,SkillBonus.DAMAGE) * expansionFactor(p,ExpansionEffect.POWER) * signatureFactor(p,SignatureEffect.RAM_POWER) * lastStandFactor(p)
     val regenProgress=IntArray(MAX_PLAYERS)
     fun criticalChance(p:Int)=if(evolution[p].melee)0f else ((if(evolution[p].precisionCrit)B.Tanks.Combat.precisionCritChance else B.Tanks.Combat.critChance)+upgradeDelta(p,UpgradeStat.CRIT_CHANCE)).coerceAtMost(B.Tanks.Combat.maxCritChance)
     fun criticalMultiplier(p:Int)=if(evolution[p].melee)1f else ((if(evolution[p].precisionCrit)B.Tanks.Combat.precisionCritMultiplier else B.Tanks.Combat.critMultiplier)+upgradeDelta(p,UpgradeStat.CRIT_POWER))*signatureFactor(p,SignatureEffect.CRITICAL)
@@ -242,7 +244,7 @@ class PlayerState {
         return useful
     }
     fun wealth(p: Int) = (runLayers[p].factor(GeneralTrack.FORTUNE)-1f) + upgradeDelta(p,UpgradeStat.WEALTH)+(if(has(p,Perks.SIPHON))B.Tanks.Perks.siphonShare else 0f)
-    fun magnet(p: Int) = scaled(p, UpgradeStat.MAGNET, Balance.MAGNET_RADIUS) * skillFactor(p,SkillBonus.PICKUP) * if (has(p, Perks.MAGNET_CORE)) B.Tanks.Perks.magnetFactor else 1f
+    fun magnet(p: Int) = scaled(p, UpgradeStat.MAGNET, Balance.MAGNET_RADIUS) * skillFactor(p,SkillBonus.PICKUP) * (1f + .015f * runLayers[p].sideRank(0)) * if (has(p, Perks.MAGNET_CORE)) B.Tanks.Perks.magnetFactor else 1f
     fun droneRadius(p:Int)=scaled(p,UpgradeStat.CALIBER,DroneWing.RADIUS)*signatureFactor(p,SignatureEffect.DRONE_RADIUS)*signatureFactor(p,SignatureEffect.DRONE_POWER)
     fun droneTargets(p:Int)=if(evolution[p].drones)(1+upgradeDelta(p,UpgradeStat.PIERCE).toInt()+if(has(p,Perks.HEAVY_ROUNDS))1 else 0).coerceIn(1,5) else 0
     // Snapshot radius is the current weapon's physical contact radius.
@@ -270,6 +272,7 @@ class PlayerState {
             ramMoveX[i]=0f;ramMoveY[i]=0f;regenProgress[i]=0;remoteVisualRadius[i]=0f
             lastEvolutionStage[i] = 0
             upgradeSpent[i].fill(0)
+            finishes[i].fill(-1)
             appearance[i] = dev.david.tessel.core.content.TankLook()
             maxHp[i] = (Balance.PLAYER_HP + bonusHp).coerceAtLeast(1)
             hp[i] = if (i < count) maxHp[i] else 0
@@ -291,7 +294,7 @@ class PlayerState {
             levels[i].fill(0)
             missionMask[i] = 0
             perks[i] = 0
-            cardQuality[i]=0;runLayers[i]=RunLayers.EMPTY;startingSkillNodes[i]=0L;expansionProfiles[i]=ExpansionProfile.EMPTY;techniqueActive[i]=0;techniqueCooldown[i]=0;techniquePreview[i]=false;setSkills(i,0L)
+            finishQuality[i].fill(0);cardQuality[i]=0;runLayers[i]=RunLayers.EMPTY;startingSkillNodes[i]=0L;expansionProfiles[i]=ExpansionProfile.EMPTY;techniqueActive[i]=0;techniqueCooldown[i]=0;techniquePreview[i]=false;setSkills(i,0L)
             windUsed[i] = false
             sinceHit[i] = OVERCLOCK_TICKS
             surge[i] = 0

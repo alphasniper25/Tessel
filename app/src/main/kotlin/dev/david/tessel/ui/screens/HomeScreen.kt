@@ -112,7 +112,7 @@ private fun HomeBattleCard(settings:Settings,coop:Boolean,onPlay:()->Unit,modifi
                 FitText(if(coop)"Play together" else "Campaign",22f,c.ink,Modifier.fillMaxWidth(),true,maxLines=2)
                 FitText(if(coop)"Team survival" else "Survive. Evolve. Conquer.",12f,c.ink2,Modifier.fillMaxWidth(),maxLines=2)
             }
-            TankPreview(settings.tankClass,settings.tankLook,Modifier.weight(.35f).fillMaxHeight())
+
         }
         DepotAction(if(coop)"Play Together" else "Play",onPlay,Modifier.fillMaxWidth().height(42.dp),primary=!coop)
     }
@@ -122,6 +122,7 @@ fun clock(seconds: Int) = "%d:%02d".format(seconds / 60, seconds % 60)
 
 private data class ReleaseNote(val edition:String,val title:String,val detail:String)
 private val releaseNews=listOf(
+    ReleaseNote("2 Dec 2026 · Build 71","Stage 35 discoveries","Stay Basic through stage 35 to reveal three hidden frames. Unlock a tank for Point Defense and reach tank level 9 for its specialist ability. Browse six rotating offers per category and show your loadout in co-op."),
     ReleaseNote("2 Dec 2026 · Build 69","Workshop shelves","Browse four offers per category, with rotating sales and full-hull colors. Set modes in Tank research and use Upgrade all for the selected tank. Tank abilities remain available in combat."),
     ReleaseNote("2 Dec 2026 · Build 68","Tanks and co-op","Tank stats apply as soon as you buy them. Switch Twin or Triplet to alternating fire, or Machine Gun to Streamline. Each tank also has a timed ability. Hosts choose the campaign difficulty. Late bosses gain health and regular waves pause during boss fights."),
     ReleaseNote("2 Dec 2026 · Build 68","Four-hour shop","Four cosmetic offers rotate together. Fit new chassis, muzzle flashes and hardware, then tap Unequip to clear one slot. Coins & Gems includes six pack sizes and a choice of rewarded ads."),

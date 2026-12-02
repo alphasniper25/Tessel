@@ -70,7 +70,7 @@ class RunFlowTest {
         return game.decision.value!!
     }
 
-    private fun teamWipe():Pair<GameSurfaceView,GameSurfaceView.DefeatChoice> {
+    private fun startTeam():GameSurfaceView {
         val guest=GameSurfaceView(ApplicationProvider.getApplicationContext<Context>())
         guest.ledger=LedgerStore(File(dir,"guest-ledger.dat"))
         val room=RelayTestRoom.open(game,guest)
@@ -100,6 +100,10 @@ class RunFlowTest {
         },1,2)
         assertTrue(announced.await(5,java.util.concurrent.TimeUnit.SECONDS))
         waitFor("guest received campaign"){guest.eligibility.value=="Host-confirmed campaign"}
+        return guest
+    }
+    private fun teamWipe():Pair<GameSurfaceView,GameSurfaceView.DefeatChoice> {
+        val guest=startTeam()
         combatEvent{world->
             world.players.hp.fill(0)
             world.step(Array(dev.david.tessel.core.sim.MAX_PLAYERS){dev.david.tessel.core.sim.PlayerInput()})
@@ -109,6 +113,38 @@ class RunFlowTest {
         assertEquals(2,choice.teammates)
         assertEquals(choice.run,guest.decision.value!!.run)
         return guest to choice
+    }
+
+    @Test fun stage41GuestCanActivateFieldRepairThroughTheRoom(){
+        val guest=startTeam()
+        val repaired=java.util.concurrent.atomic.AtomicInteger()
+        val worldField=GameSurfaceView::class.java.getDeclaredField("world").apply{isAccessible=true}
+        val hostField=GameSurfaceView::class.java.getDeclaredField("host").apply{isAccessible=true}
+        val clientField=GameSurfaceView::class.java.getDeclaredField("client").apply{isAccessible=true}
+        val host=hostField.get(game) as dev.david.tessel.core.net.HostSession
+        val client=clientField.get(guest) as dev.david.tessel.core.net.ClientSession
+        val frame=TankEvolution.BASIC
+        val e=dev.david.tessel.core.content.PassiveExpansion
+        combatEvent{w->
+            w.skipTo(41)
+            val ids=setOf(e.root(0),e.root(e.frameId(frame)),dev.david.tessel.core.content.Techniques.rankId(frame,1))
+            w.players.expansionProfiles[1]=dev.david.tessel.core.content.ExpansionProfile.fromOwned(ids,loadFlags={1})
+            w.players.maxHp[1]=270;w.players.hp[1]=151
+            repeat(90){w.spawnEnemy(dev.david.tessel.core.content.Bestiary.DOT,140f+it*8,150f)}
+            host.pump(System.nanoTime(),false,false)
+        }
+        try {
+            waitFor("stage 41 hull"){client.latest?.hp?.get(1)==151}
+            guest.activateTechnique()
+            waitFor("host applied repair"){
+                val w=worldField.get(game) as dev.david.tessel.core.sim.World
+                repaired.set(w.players.hp[1]);repaired.get()>151
+            }
+            combatEvent{host.pump(System.nanoTime(),false,false)}
+            waitFor("guest received repaired hull"){client.latest?.hp?.get(1)==repaired.get()}
+            assertEquals(270,client.latest!!.maxHp[1])
+            assertTrue(client.latest!!.techniqueCooldown[1]>0)
+        }finally{guest.leaveRun();game.leaveRun()}
     }
 
     @Test fun bothRewardsResumeTheSameRunAndOneRewardCannotSpendEitherContinue(){

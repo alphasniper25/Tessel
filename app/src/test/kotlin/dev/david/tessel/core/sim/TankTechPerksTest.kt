@@ -102,15 +102,16 @@ class TankTechPerksTest {
         assertEquals(profile,Ledger.read(l.write())!!.expansionProfile)
     }
 
-    @Test fun theThreeNewBossCardsCanBeOfferedPickedAndSaved(){
-        val cards=listOf(Perks.POINT_DEFENSE,Perks.PIT_STOP,Perks.SECOND_LOOK)
+    @Test fun remainingBossCardsCanBeOfferedPickedAndSaved(){
+        val cards=listOf(Perks.PIT_STOP,Perks.SECOND_LOOK)
+        assertFalse(Perks.POINT_DEFENSE in Perks.bossCards)
         for(card in cards){
             val w=World(seed=42)
             w.skipTo(10)
             w.players.perks[0]=Perks.bossCards.filter{it !in cards}.fold(0){mask,id->mask or (1 shl id)}
             w.shop.open(w)
             val offered=(0 until Perks.OFFERED).map{w.shop.perkOffer(0,it)}
-            assertEquals(cards.toSet(),offered.toSet())
+            assertEquals(cards.toSet(),offered.filter{it>=0}.toSet())
             assertTrue(w.shop.pickPerk(w,0,offered.indexOf(card)))
             assertTrue(w.players.has(0,card))
             assertEquals(w.players.perks[0],Checkpoint.read(w.capture().write())!!.perks[0])

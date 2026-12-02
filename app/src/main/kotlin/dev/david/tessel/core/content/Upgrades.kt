@@ -152,13 +152,15 @@ object Upgrades {
         defs.flatMapIndexed { id, def -> def.effects.filter { it.stat.ordinal == i }.map { Contribution(id, it.amount) } }.toTypedArray()
     }
 
-    fun delta(levels:IntArray,stat:UpgradeStat,quality:Int=0):Float {
+    fun delta(levels:IntArray,stat:UpgradeStat,quality:Int=0,finish:ByteArray?=null):Float {
         var result=0f
         for(c in byStat[stat.ordinal]){
             val ranks=levels[c.id]
             if(ranks==0)continue
             val tier=if(quality==0)null else UpgradeOffers.quality(quality,c.id)
             result+=ranks*(if(tier==null)c.amount else scaledAmount(c.id,stat,c.amount,tier))
+            val finalCode=finish?.get(c.id)?.toInt() ?: 0
+            if(finalCode>0)result+=finishBonus(c.amount,stat,CardRarity.entries[finalCode-1])
         }
         return result
     }
@@ -167,10 +169,19 @@ object Upgrades {
         val amount=base*UpgradeOffers.powerScale(id,tier)
         return if(stat==UpgradeStat.MAX_HP || stat==UpgradeStat.HEAL)amount.roundToInt().toFloat() else amount
     }
+    private fun finishBonus(base:Float,stat:UpgradeStat,tier:CardRarity):Float {
+        val extra=base*(tier.strengthPercent-100)/100f
+        return if(stat==UpgradeStat.MAX_HP || stat==UpgradeStat.HEAL)extra.roundToInt().toFloat() else extra
+    }
+    fun finalHp(id:Int,tier:CardRarity)=finishBonus(amount(id,UpgradeStat.MAX_HP),UpgradeStat.MAX_HP,tier).toInt()
     fun purchaseHp(id:Int,ranks:Int,tier:CardRarity)=(ranks*scaledAmount(id,UpgradeStat.MAX_HP,amount(id,UpgradeStat.MAX_HP),tier)).toInt()
 
     fun offerBlurb(id:Int,ranks:Int,frame:TankEvolution,tier:CardRarity):String {
-        if(!UpgradeOffers.hasQuality(id))return cardBlurb(id,ranks,frame)
+        if(!UpgradeOffers.hasQuality(id)){
+            if(ranks==1 && tier!=CardRarity.COMMON && tier.levels>1)
+                return "Final rank · ${tier.strengthPercent}% of a normal rank. "+cardBlurb(id,ranks,frame)
+            return cardBlurb(id,ranks,frame)
+        }
         fun amountFor(stat:UpgradeStat)=scaledAmount(id,stat,amount(id,stat),tier)
         fun pct(stat:UpgradeStat,factor:Float=1f):String {
             val tenths=(amountFor(stat)*factor*1000f).roundToInt()

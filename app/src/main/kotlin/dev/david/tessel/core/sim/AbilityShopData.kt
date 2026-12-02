@@ -50,19 +50,26 @@ class AbilityShopData(
                 if(!Upgrades.offered(id,f)||(!Upgrades.availableAt(id,w.stage)&&!(reservesOpen && id in Upgrades.RESERVE_POWER..Upgrades.RESERVE_DRIVE)&&ranks[id]==0))-1
                 else ranks[id]+pl.usefulCardLevels(seat,id,(Upgrades.runCap(id)-ranks[id]).coerceAtLeast(0))
             }
-            val metrics=values(pl,seat)
+
             scratch.runLayers[0]=pl.runLayers[seat]
             scratch.evolution[0]=f;scratch.character[0]=pl.character[seat];scratch.perks[0]=pl.perks[seat]
-            scratch.startingSkillNodes[0]=pl.startingSkillNodes[seat];scratch.setSkills(0,pl.skillMask(seat));scratch.expansionProfiles[0]=pl.expansionProfiles[seat];scratch.surge[0]=pl.surge[seat];scratch.sinceHit[0]=pl.sinceHit[seat]
+            scratch.startingSkillNodes[0]=pl.startingSkillNodes[seat];scratch.setSkills(0,pl.skillMask(seat));scratch.expansionProfiles[0]=pl.expansionProfiles[seat];scratch.surge[0]=0;scratch.sinceHit[0]=0;scratch.techniqueActive[0]=0
+            // Show permanent run upgrades. Low-health, no-hit and active ability bonuses expire during play.
+            scratch.perks[0]=scratch.perks[0] and (1 shl Perks.LAST_STAND).inv()
+            pl.finishQuality[seat].copyInto(scratch.finishQuality[0]);ranks.copyInto(scratch.levels[0]);scratch.cardQuality[0]=pl.cardQuality[seat]
+            scratch.hp[0]=pl.hp[seat];scratch.maxHp[0]=pl.maxHp[seat]
+            val metrics=values(scratch,0)
             val forecasts=Array(SHOP_SLOTS){slot->
                 val id=w.shop.item(seat,slot);val levels=w.shop.levelsBought(w,seat,slot)
-                scratch.cardQuality[0]=pl.cardQuality[seat]
+                pl.finishQuality[seat].copyInto(scratch.finishQuality[0]);scratch.cardQuality[0]=pl.cardQuality[seat]
                 ranks.copyInto(scratch.levels[0]);scratch.hp[0]=pl.hp[seat];scratch.maxHp[0]=pl.maxHp[seat]
                 if(id>=0&&levels>0&&Upgrades.offered(id,f)){
                     scratch.levels[0][id]+=levels
                     val tier=w.shop.rarity(seat,slot)
                     scratch.cardQuality[0]=UpgradeOffers.withQuality(scratch.cardQuality[0],id,tier)
-                    val hp=Upgrades.purchaseHp(id,levels,tier)
+                    val final=w.shop.finalQuality(w,seat,slot)
+                    if(final)scratch.finishQuality[0][id]=(tier.ordinal+1).toByte()
+                    val hp=Upgrades.purchaseHp(id,levels,tier) + if(final)Upgrades.finalHp(id,tier) else 0
                     scratch.maxHp[0]+=hp
                     scratch.hp[0]=(scratch.hp[0]+hp).coerceAtMost(scratch.maxHp[0])
                 }

@@ -262,9 +262,9 @@ class PlayDialogTest {
         assertEquals(3,game.shop.value!!.offers.count{!it.empty})
         compose.onNodeWithText("Passives").performClick()
         compose.onNodeWithText("Expanded ranks").performClick()
-        compose.onNodeWithText("Buy rank 1 · 120 coins").performClick()
+        compose.onNodeWithText("Buy rank 1 · 12 coins").performClick()
         compose.waitUntil(5000){game.shop.value?.runLayers?.rank(track)==1}
-        assertEquals(688,game.shop.value!!.coins)
+        assertEquals(796,game.shop.value!!.coins)
         compose.onNodeWithText("Run rank 1 / 8",substring=true).assertIsDisplayed()
     }
 

@@ -5,6 +5,9 @@ import android.net.Uri
 import android.provider.Settings as AndroidSettings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import dev.david.tessel.platform.net.PublicRooms
+import androidx.compose.runtime.rememberUpdatedState
+import org.json.JSONObject
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -118,6 +121,53 @@ private fun UnifiedMultiplayerHub(lobby:CoopLobby,state:LobbyState,saved:Checkpo
     var network by remember{mutableStateOf(Readiness.internet(context))}
     val services=remember{Readiness.playServices(context)}
     var room by rememberSaveable{mutableStateOf("")}
+    var publicMode by rememberSaveable{mutableStateOf(false)}
+    var publish by rememberSaveable{mutableStateOf(false)}
+    val directoryPrefs=remember{context.getSharedPreferences("room-directory",0)}
+    var origin by rememberSaveable{mutableStateOf(directoryPrefs.getString("origin",PublicRooms.defaultOrigin).orEmpty())}
+    var editOrigin by rememberSaveable{mutableStateOf(false)}
+    var available by remember{mutableStateOf(false)}
+    var directoryStatus by remember{mutableStateOf("")}
+    var publicRooms by remember{mutableStateOf(emptyList<Pair<String,Int>>())}
+    var submitted by remember{mutableStateOf(false)}
+    fun join(code:String){
+        if(submitted || code.length!=6 || !network.canAttempt)return
+        submitted=true;keyboard?.hide();focusManager.clearFocus();lobby.joinOnline(address,code,false,pin)
+    }
+    LaunchedEffect(state){if(state !is LobbyState.Connecting && state !is LobbyState.Joined)submitted=false}
+    val hosting=state as? LobbyState.Hosting
+    val hostedCode=hosting?.code.orEmpty()
+    val seats=rememberUpdatedState(1+(hosting?.players?.size ?: 0))
+    LaunchedEffect(online,publicMode,origin,hosting!=null){
+        available=false;publicRooms=emptyList()
+        if(!online || !publicMode || hosting!=null)return@LaunchedEffect
+        if(!PublicRooms.valid(origin)){directoryStatus="Add an HTTPS directory to browse public games";return@LaunchedEffect}
+        while(true){
+            try {
+                val list=PublicRooms.request(origin,"rooms").getJSONArray("rooms")
+                publicRooms=List(list.length()){i->list.getJSONObject(i).let{it.getString("code") to it.getInt("seats")}}
+                available=true;directoryStatus=if(publicRooms.isEmpty())"No open public games" else "Open public games"
+            }catch(e:java.io.IOException){available=false;publicRooms=emptyList();directoryStatus="Directory unavailable"}
+             catch(e:IllegalStateException){available=false;publicRooms=emptyList();directoryStatus="Directory unavailable"}
+             catch(e:org.json.JSONException){available=false;publicRooms=emptyList();directoryStatus="Invalid directory response"}
+            delay(10_000)
+        }
+    }
+    var listed by remember{mutableStateOf(false)}
+    LaunchedEffect(online,publish,hostedCode,origin){
+        listed=false
+        if(!online || !publish || hostedCode.isEmpty() || !PublicRooms.valid(origin))return@LaunchedEffect
+        val body=JSONObject().put("code",hostedCode).put("lease",java.util.UUID.randomUUID().toString().replace("-",""))
+        try{
+            while(true){
+                body.put("seats",seats.value.coerceIn(1,8))
+                listed=runCatching{PublicRooms.request(origin,"publish",body)}.isSuccess
+                delay(15_000)
+            }
+        }finally{
+            kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable){runCatching{PublicRooms.request(origin,"withdraw",body)}}
+        }
+    }
     var probe by remember{mutableStateOf("Checking server…")}
     var verified by remember{mutableStateOf(false)}
     var checking by remember{mutableStateOf(false)}
@@ -154,7 +204,7 @@ private fun UnifiedMultiplayerHub(lobby:CoopLobby,state:LobbyState,saved:Checkpo
     }
     if(library){
         CrewLibrary(lobby.save,lobby.localPlayers,lobby.roomName,{lobby.roomName=it},online,if(online)network.canAttempt else localReady,
-            { cp-> library=false; if(online)lobby.hostOnline(address,false,pin,cp) else lobby.host(cp) },{library=false},shareRoom=if(state is LobbyState.Hosting&&state.code.isNotBlank())lobby::shareRoom else null)
+            { cp-> library=false; if(online){publish=false;lobby.hostOnline(address,false,pin,cp)} else lobby.host(cp) },{library=false},shareRoom=if(state is LobbyState.Hosting&&state.code.isNotBlank())lobby::shareRoom else null)
         return
     }
     if(state is LobbyState.Searching&&state.invite!=null&&localReady)LaunchedEffect(state.invite){lobby.ensureLooking()}
@@ -168,6 +218,7 @@ private fun UnifiedMultiplayerHub(lobby:CoopLobby,state:LobbyState,saved:Checkpo
             FitText(if(online)"ONLINE / TLS" else "LOCAL MULTIPLAYER",12f,if(online)c.ink2 else c.accent,Modifier.widthIn(max=140.dp),true)
         }
         if(inPrep){
+            if(state is LobbyState.Hosting && publish)FitText(if(listed)"Public listing active" else "Public listing pending · friends can use the code",12f,c.ink2,Modifier.fillMaxWidth())
             if(state is LobbyState.Hosting || state is LobbyState.Joined) RoomPreparation(lobby,state)
             else Column(Modifier.weight(1f).fillMaxWidth().depotPanel().padding(8.dp)){
                 Stage(lobby,state,saved,settings)
@@ -238,25 +289,36 @@ private fun UnifiedMultiplayerHub(lobby:CoopLobby,state:LobbyState,saved:Checkpo
                             Box(Modifier.fillMaxWidth().height(64.dp),contentAlignment=Alignment.Center){Glyph(DepotGlyph.TANK,c.ink2,Modifier.size(44.dp))}
                             FitText("No saved co-op game",17f,c.ink,Modifier.fillMaxWidth(),true)
                             FitText("Host a match and save it from the in-game menu.",12f,c.ink2,Modifier.fillMaxWidth(),maxLines=3)
-                        }else SavedGame(saved,onContinue={lobby.hostOnline(address,false,pin,saved)},onDiscard=lobby::discardSave,canContinue=network.canAttempt)
+                        }else SavedGame(saved,onContinue={publish=false;lobby.hostOnline(address,false,pin,saved)},onDiscard=lobby::discardSave,canContinue=network.canAttempt)
                     }
                     if(!network.canAttempt)DepotAction("Network settings",{open(AndroidSettings.ACTION_WIRELESS_SETTINGS)},Modifier.fillMaxWidth().height(34.dp))
                 }
                 Column(Modifier.weight(.65f).fillMaxHeight().depotPanel().padding(7.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
-                        FitText("Private room · Up to 8 players",14f,c.ink,Modifier.weight(1f),maxLines=2)
-                        DepotAction("CREATE ROOM",{lobby.hostOnline(address,false,pin)},Modifier.weight(1f).height(38.dp),enabled=network.canAttempt,primary=true)
+                        SmallButton("Private",{publicMode=false;publish=false},Modifier.weight(1f),active=!publicMode)
+                        SmallButton("Public",{publicMode=true},Modifier.weight(1f),active=publicMode)
+                        DepotAction("CREATE ROOM",{publish=publicMode;lobby.hostOnline(address,false,pin)},Modifier.weight(1f).height(38.dp),enabled=network.canAttempt && (!publicMode || available),primary=true)
+                    }
+                    if(publicMode){
+                        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                            FitText(directoryStatus,13f,c.ink2,Modifier.weight(1f))
+                            SmallButton("Directory",{editOrigin=!editOrigin})
+                        }
+                        if(editOrigin)CrewField("HTTPS directory",origin){origin=it.trim();directoryPrefs.edit().putString("origin",origin).apply()}
+                        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())){
+                            publicRooms.forEach{(code,n)->SmallButton("$code · $n / 8 · Join",{join(code)},Modifier.fillMaxWidth())}
+                        }
                     }
                     FitText("Join with a room code",15f,c.ink,Modifier.fillMaxWidth(),true)
                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
-                        BasicTextField(room,{v->room=v.uppercase(java.util.Locale.ROOT).filter{it in "ABCDEFGHJKMNPQRSTUVWXYZ23456789"}.take(6)},singleLine=true,
+                        BasicTextField(room,{v->room=v.uppercase(java.util.Locale.ROOT).filter{it in "ABCDEFGHJKMNPQRSTUVWXYZ23456789"}.take(6);if(room.length==6)join(room)},singleLine=true,
                             keyboardOptions=KeyboardOptions(capitalization=KeyboardCapitalization.Characters,autoCorrectEnabled=false,imeAction=ImeAction.Done),
-                            keyboardActions=androidx.compose.foundation.text.KeyboardActions(onDone={keyboard?.hide();focusManager.clearFocus()}),
+                            keyboardActions=androidx.compose.foundation.text.KeyboardActions(onDone={join(room)}),
                             textStyle=Type.headline.copy(color=c.ink,fontSize=25.sp,letterSpacing=.18.em,textAlign=TextAlign.Center),cursorBrush=SolidColor(c.accent),
                             modifier=Modifier.weight(1.3f).heightIn(min=40.dp).depotPanel(c.raised).padding(horizontal=14.dp,vertical=10.dp).testTag("room-code-field"),
                             decorationBox={inner->Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center){if(room.isEmpty())Text("6-character code",Type.footnote,c.ink3);inner()}})
 
-                        DepotAction("JOIN ROOM",{keyboard?.hide();focusManager.clearFocus();lobby.joinOnline(address,room,false,pin)},Modifier.weight(1f).height(38.dp),enabled=network.canAttempt&&room.length==6)
+                        DepotAction("JOIN ROOM",{join(room)},Modifier.weight(1f).height(38.dp),enabled=network.canAttempt&&room.length==6)
                     }
                 }
             }

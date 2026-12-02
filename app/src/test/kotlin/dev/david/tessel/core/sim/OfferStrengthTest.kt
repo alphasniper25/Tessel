@@ -27,7 +27,7 @@ class OfferStrengthTest {
             cp.locked[0][0]=true
             cp.quotes[0][0]=23
             w.restore(Checkpoint.read(cp.write())!!,63){true}
-            assertEquals(CardRarity.entries[room-1],w.shop.rarity(0,0))
+            assertEquals(if(room==1)CardRarity.LEGENDARY else CardRarity.entries[room-1],w.shop.rarity(0,0))
             assertEquals(room,w.shop.levelsBought(w,0,0))
             assertTrue(w.shop.locked(0,0))
             assertTrue(w.shop.price(w,0,0)<=23)

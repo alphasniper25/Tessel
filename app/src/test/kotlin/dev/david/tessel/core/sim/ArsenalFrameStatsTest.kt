@@ -33,7 +33,7 @@ class ArsenalFrameStatsTest {
                 assertEquals(p.volley(0),detail.getValue("Barrels").toInt())
                 assertTrue("Drone capacity" !in detail && "Ram impact" !in main)
             }
-            if(frame.secret)assertEquals("Clear stage 40 as Basic",detail["Unlock"])
+            if(frame.secret)assertEquals("Clear stage 35 as Basic",detail["Unlock"])
             assertTrue(spec.limitation.isNotBlank())
         }
     }
