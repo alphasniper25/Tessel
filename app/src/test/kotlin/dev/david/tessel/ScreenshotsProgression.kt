@@ -42,6 +42,25 @@ class ScreenshotsProgression{
         compose.mainClock.advanceTimeBy(1500);compose.waitForIdle()
         File(out,"$name.png").outputStream().use{compose.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG,100,it)}
     }
+    @Test fun build73BattleLayout(){
+        compose.setContent{TesselTheme{BattleLayoutEditor(emptyMap(),{},{})}}
+        capture("build73-battle-layout")
+    }
+    @Test fun build73CurrencyShelf(){
+        val ledger=dev.david.tessel.core.stats.Ledger()
+        compose.setContent{TesselTheme{WorkshopStore(dev.david.tessel.platform.store.Settings(),ledger,null,{},{},{},
+            adState=dev.david.tessel.platform.ads.AdState.READY)}}
+        compose.onNodeWithText("Coins & Gems").performClick()
+        compose.onNodeWithText("50 coins").assertExists()
+        capture("build73-currency")
+    }
+    @Test fun build73RunBranches(){
+        val layers=RunLayers(RunLayers.pack{6})
+        compose.setContent{TesselTheme{SkillTreeScreen(41,SkillGraph.MASK,500,true,{},{},embedded=true,runLayers=layers)}}
+        val entry=compose.onNodeWithTag("skill-map").fetchSemanticsNode().config[SemanticsActions.CustomActions]
+        check(entry.any{it.label=="Inspect expanded Bullet speed"})
+        capture("build73-passives")
+    }
     private fun sample(frame:TankEvolution,stage:Int=27,firstCard:Int=CardCode.pack(Upgrades.DAMAGE,CardRarity.LEGENDARY)):ShopView{
         val w=World(seed=42);w.skipTo(stage);w.devSetFrame(frame);w.players.coins[0]=if(stage==1)55 else 750
         w.players.missionMask[0]=UpgradeOffers.LEGACY_MASK;if(stage>1){w.devSetUpgrade(Upgrades.DAMAGE,4);w.devSetUpgrade(Upgrades.MAX_HEALTH,2)}

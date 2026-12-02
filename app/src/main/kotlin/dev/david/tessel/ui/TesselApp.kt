@@ -211,19 +211,14 @@ internal fun TesselApp(
             )
         }
         if (mode == Mode.PLAYING) {
-            PauseButton(
-                onClick = game::pause,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .windowInsetsPadding(WindowInsets.displayCutout)
-                    .padding(top = 6.dp, end = 10.dp),
+            dev.david.tessel.ui.screens.BattleControls(
+                settings.battleLayout,battleFrame,technique,tutorialNow==null && !held && !duel,
+                game::pause,game::activateTechnique,{game.selectBattleMode(battleFrame,!technique.alternate)},
+                { next -> store.update { current ->
+                    val kit=current.tankLoadouts[battleFrame] ?: dev.david.tessel.core.content.TankLoadout.DEFAULT
+                    current.copy(tankLoadouts=current.tankLoadouts + (battleFrame to kit.copy(droneMode=next)))
+                } }
             )
-        }
-
-        if(mode==Mode.PLAYING && tutorialNow==null && !held && !duel && technique.rank>0){
-            Box(Modifier.align(Alignment.TopEnd).windowInsetsPadding(WindowInsets.displayCutout).padding(top=62.dp,end=12.dp)){
-                dev.david.tessel.ui.screens.TechniqueControl(battleFrame,technique.active,technique.cooldown,technique.choice,game::activateTechnique)
-            }
         }
         val waitingOnSomeone = lobbyState is LobbyState.Reconnecting || held
         Sheet(visible = mode == Mode.PAUSED && !breakDue && !settingsOpen && !waitingOnSomeone && !treeOpen, onDismiss = game::resume) {

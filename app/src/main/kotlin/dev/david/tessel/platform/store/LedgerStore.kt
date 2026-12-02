@@ -147,7 +147,7 @@ class LedgerStore(private val file: File) {
     }
     fun redeemShopAd(day:Long,token:Long,gems:Boolean=false)=confirmed{
         with(dev.david.tessel.core.balance.GameBalance.Playtest.Cosmetics){
-            dev.david.tessel.BuildConfig.DEBUG && it.redeemShopAd(day,token,if(gems)dev.david.tessel.core.content.DepotCatalog.GEM_AD_REWARD else shopAdGold,shopAdDailyLimit,gems)
+            dev.david.tessel.BuildConfig.DEBUG && it.redeemShopAd(day,token,dev.david.tessel.core.content.DepotCatalog.shopAdReward(gems,it.campaign.adCount),shopAdDailyLimit,gems)
         }
     }
     fun tickShop(millis:Long)=confirmed{it.campaign.acceptWindow(dev.david.tessel.core.content.Workshop.window(millis),dev.david.tessel.core.content.Workshop.snapshot(it))}

@@ -429,8 +429,9 @@ class Ledger {
         }
         return lo
     }
+    fun prestigeLimit(f:TankEvolution?) = if(f==null) B.Organic.generalPrestigeCap else B.Organic.prestigeCap
     fun prestigeEligible(f: TankEvolution?): Boolean {
-        if (level(f) >= B.Organic.prestigeCap) return false
+        if (level(f) >= prestigeLimit(f)) return false
         if (f == null) return coreRemaining==0 && ranksRemaining==0 && gatesRemaining==0
         return ownsTank(f) && CampaignBook.level(campaign.experience(f))==10
     }
@@ -475,7 +476,7 @@ class Ledger {
     fun equippedProfile(loadouts: Map<TankEvolution,TankLoadout>):ExpansionProfile {
         return ExpansionProfile.fromOwned(expansions,GeneralTrack.entries.map {
         effectiveRank(it) + OrganicResearch.prestigeCounts(generalPrestige)
-    },abilityEnabled={f->loadouts[f]?.equipped(TankLoadout.ABILITY)!=false},
+    },critTraining=(generalPrestige*B.Organic.critPointsPerPrestige + GeneralTrack.entries.sumOf { if(it.effect==null) 0 else effectiveRank(it).coerceAtMost(cycleRanks) } * B.Organic.critPointsPerCycle / (cycleRanks*GeneralProgress.LEGACY_TRACKS)).coerceAtMost(95),abilityEnabled={f->loadouts[f]?.equipped(TankLoadout.ABILITY)!=false},
         prestigePower={f->OrganicResearch.prestigeCounts(level(f))}, alternate={f->loadouts[f]?.alternate==true},
         loadFlags={f->
             val kit=loadouts[f] ?: TankLoadout.DEFAULT

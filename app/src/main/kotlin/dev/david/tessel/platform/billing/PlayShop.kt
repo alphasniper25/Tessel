@@ -87,7 +87,7 @@ internal class PlayShop(private val activity:Activity,private val store:LedgerSt
 
     private fun recover(order:Purchase){
         if(order.purchaseState==Purchase.PurchaseState.PENDING){note("Payment pending in Google Play.");return}
-        if(order.purchaseState!=Purchase.PurchaseState.PURCHASED || order.products.none{sku->currencyPacks.any{it.productId==sku}})return
+        if(order.purchaseState!=Purchase.PurchaseState.PURCHASED || order.products.none{sku->sku in DepotCatalog.legacyProducts || currencyPacks.any{it.productId==sku}})return
         val id=wallet?:return
         val token=order.purchaseToken
         if(!verifying.add(token))return

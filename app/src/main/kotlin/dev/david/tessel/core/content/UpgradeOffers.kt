@@ -38,10 +38,6 @@ object UpgradeOffers {
         val reference=referenceRarity(id) ?: return 1f
         return tier.strengthPercent.toFloat()/reference.strengthPercent
     }
-    fun fit(id:Int,tier:CardRarity,room:Int):CardRarity {
-        if(room==1 || hasQuality(id) || tier.levels<=room)return tier
-        return CardRarity.entries.lastOrNull{it.ordinal<=tier.ordinal && it.levels<=room} ?: CardRarity.COMMON
-    }
 
 }
 

@@ -155,7 +155,7 @@ open class ScreenshotsBuild58 {
         compose.setContent{TesselTheme{TankSpecializationScreen(state,{false},{_,_->false},{},
             onPrestige={frame,expected->l.prestige(frame,expected).also{state=l.copy()}})}}
         for(target in 2..3){
-            val node=compose.onNodeWithContentDescription("Ring $target · Shot damage")
+            val node=compose.onNodeWithContentDescription("Ring $target · Bullet damage")
             node.performClick()
             compose.onNodeWithText("Reach level 10 with Basic",substring=true).assertExists()
             capture("ring-$target-locked")
@@ -166,7 +166,7 @@ open class ScreenshotsBuild58 {
             }
             compose.onNodeWithText("Prestige · opens tier $target").performClick()
             compose.onNodeWithText("Prestige tank").performClick()
-            compose.onNodeWithText("Shot damage").assertExists()
+            compose.onNodeWithText("Bullet damage").assertExists()
             check(l.tankRings(f)==target)
             capture("ring-$target-open")
         }
@@ -186,7 +186,7 @@ open class ScreenshotsBuild58 {
         compose.onNodeWithText("Level 1").assertIsDisplayed()
         compose.onNodeWithContentDescription("Inspect Basic").performClick()
         compose.onNodeWithText("2 / 6 XP · Prestige 0").assertIsDisplayed()
-        compose.onNodeWithText("Shot damage").assertDoesNotExist()
+        compose.onNodeWithText("Bullet damage").assertDoesNotExist()
         val before=l.gems
         compose.onNodeWithText("Level up · 4 Gems").performClick()
         compose.onNodeWithText("Level 2").assertIsDisplayed()
@@ -198,14 +198,14 @@ open class ScreenshotsBuild58 {
         }
         compose.onNodeWithText("3 / 8 XP · Prestige 0").assertIsDisplayed()
         capture("tank-level-core")
-        compose.onNodeWithContentDescription("Ring 1 · Shot damage").performClick()
+        compose.onNodeWithContentDescription("Ring 1 · Bullet damage").performClick()
         compose.onNodeWithTag("buy-tank-stat-0").performScrollTo()
         compose.onNodeWithText("Level 2").assertIsDisplayed()
         compose.onNodeWithTag("buy-tank-stat-0").performScrollTo().performClick()
         Assert.assertEquals(before-4,l.gems)
         Assert.assertEquals(1,l.masteryRank(f,ExpansionEffect.POWER))
         capture("tank-level-stat")
-        compose.onNodeWithContentDescription("Ring 2 · Shot damage").performClick()
+        compose.onNodeWithContentDescription("Ring 2 · Bullet damage").performClick()
         compose.onNodeWithText("Level 2").assertIsDisplayed()
         compose.onNodeWithText("3 / 8 XP · Prestige 0").assertIsDisplayed()
     }
@@ -224,7 +224,7 @@ open class ScreenshotsBuild58 {
         compose.onNodeWithContentDescription("Inspect Twin").performClick()
         compose.onNodeWithContentDescription("Inspect Twin").performClick()
         compose.onNodeWithText("Unlock Twin",substring=true).performClick();capture("twin-layer")
-        compose.onNodeWithContentDescription("Ring 1 · Shot damage").performClick()
+        compose.onNodeWithContentDescription("Ring 1 · Bullet damage").performClick()
         compose.onNodeWithTag("buy-tank-stat-0").performClick();capture("twin-next-rank")
         compose.onNodeWithContentDescription("Inspect Twin").performClick();compose.onNodeWithText("Alternating fire").performScrollTo().performClick();capture("twin-ability");compose.onNodeWithTag("upgrade-all").performClick();compose.waitUntil(20000){compose.onAllNodesWithText("Buy ranks").fetchSemanticsNodes().isNotEmpty()};capture("upgrade-all");compose.onNodeWithText("Close").performClick()
         compose.runOnIdle{screen=1};capture("basic-lineage")

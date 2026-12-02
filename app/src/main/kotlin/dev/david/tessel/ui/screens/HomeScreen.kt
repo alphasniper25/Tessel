@@ -122,6 +122,7 @@ fun clock(seconds: Int) = "%d:%02d".format(seconds / 60, seconds % 60)
 
 private data class ReleaseNote(val edition:String,val title:String,val detail:String)
 private val releaseNews=listOf(
+    ReleaseNote("2 Dec 2026 · Build 73","Run passives and battle controls","Each passive branch has two endpoints. Hold a rank to buy faster. Upgrade rarity keeps its strength in the last slots. Customize your battle buttons in Settings."),
     ReleaseNote("2 Dec 2026 · Build 71","Stage 35 discoveries","Stay Basic through stage 35 to reveal three hidden frames. Unlock a tank for Point Defense and reach tank level 9 for its specialist ability. Browse six rotating offers per category and show your loadout in co-op."),
     ReleaseNote("2 Dec 2026 · Build 69","Workshop shelves","Browse four offers per category, with rotating sales and full-hull colors. Set modes in Tank research and use Upgrade all for the selected tank. Tank abilities remain available in combat."),
     ReleaseNote("2 Dec 2026 · Build 68","Tanks and co-op","Tank stats apply as soon as you buy them. Switch Twin or Triplet to alternating fire, or Machine Gun to Streamline. Each tank also has a timed ability. Hosts choose the campaign difficulty. Late bosses gain health and regular waves pause during boss fights."),

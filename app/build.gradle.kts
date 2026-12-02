@@ -24,8 +24,8 @@ android {
             require(value.all { it.isLetterOrDigit() || it in ":/-._" })
             buildConfigField("String",field,"\"" + value + "\"")
         }
-        versionCode = 72
-        versionName = "1.1.0-alpha.18.24"
+        versionCode = 73
+        versionName = "1.1.0-alpha.18.25"
         resValue("string", "app_name", "Tessel")
     }
 

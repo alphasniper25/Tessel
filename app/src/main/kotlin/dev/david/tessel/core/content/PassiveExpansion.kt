@@ -190,6 +190,8 @@ class ExpansionProfile private constructor(private val counts:List<Int>, private
         updated[BASE_BYTES+frame.ordinal]=techniqueRank(frame) or (if(enabled) 128 else 0)
         return ExpansionProfile(updated,loadFlags)
     }
+    val critTraining get() = counts[ExpansionEffect.SIGNATURE.ordinal]
+    fun droneModes(frame:TankEvolution) = if (frame.drones && hasTank(frame)) Techniques.ALL_MODES else droneModes()
     fun droneModes()=Techniques.ASSAULT or counts[BASE_BYTES+TankEvolution.entries.size]
     fun isEmpty()=counts.all{it==0}
     fun requiresCore()=counts.take(ExpansionEffect.entries.size).any{it>0}
@@ -217,8 +219,9 @@ class ExpansionProfile private constructor(private val counts:List<Int>, private
         val PRE_FITTING_BYTES get()=BASE_BYTES+TankEvolution.entries.size+1
         val BYTES get()=PRE_FITTING_BYTES+TankEvolution.entries.size
         val EMPTY by lazy{ExpansionProfile(List(BYTES){0})}
-        fun fromOwned(owned:Set<String>,ranks:List<Int> = emptyList(), abilityEnabled:(TankEvolution)->Boolean={true}, prestigePower:(TankEvolution)->Int={0}, alternate:(TankEvolution)->Boolean={false}, loadFlags:(TankEvolution)->Int={0}, frameBonus: ((TankEvolution,ExpansionEffect)->Int)? = null):ExpansionProfile{
+        fun fromOwned(owned:Set<String>,ranks:List<Int> = emptyList(), abilityEnabled:(TankEvolution)->Boolean={true}, prestigePower:(TankEvolution)->Int={0}, alternate:(TankEvolution)->Boolean={false}, loadFlags:(TankEvolution)->Int={0}, critTraining:Int=0, frameBonus: ((TankEvolution,ExpansionEffect)->Int)? = null):ExpansionProfile{
             val counts=IntArray(BYTES)
+            counts[ExpansionEffect.SIGNATURE.ordinal]=critTraining.coerceIn(0,95)
             // The account can own both historical frame bonuses and 69 personal ranks.
             // Keep the buckets separate so a gateway or bridge cannot consume a paid rank.
             val mastery=IntArray(BASE_BYTES)
@@ -261,7 +264,7 @@ class ExpansionProfile private constructor(private val counts:List<Int>, private
                 value
             }
             require(counts.take(BASE_BYTES).withIndex().all{(i,n)->n<=PassiveExpansion.statCountLimit(i/ExpansionEffect.entries.size,ExpansionEffect.entries[i%ExpansionEffect.entries.size])})
-            require(counts.take(BASE_BYTES).sum()<=PassiveExpansion.MAX_OWNED&&counts[ExpansionEffect.SIGNATURE.ordinal]==0)
+            require(counts.take(BASE_BYTES).sum()-counts[ExpansionEffect.SIGNATURE.ordinal]<=PassiveExpansion.MAX_OWNED&&counts[ExpansionEffect.SIGNATURE.ordinal] in 0..95)
             fun unlocked(s:Int)=(0 until ExpansionEffect.entries.size).any{counts[s*ExpansionEffect.entries.size+it]>0}
             for(sector in PassiveExpansion.sectors)if(unlocked(sector.id))require(sector.parent?.let{it==PassiveExpansion.UNIVERSAL||unlocked(it)}?:true)
             for(f in TankEvolution.entries){val raw=counts[BASE_BYTES+f.ordinal];require((raw and 127) in 0..Techniques.MAX_RANK);if(raw>0 || flags[f.ordinal]!=0)require(unlocked(PassiveExpansion.frameId(f)))}

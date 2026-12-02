@@ -60,7 +60,7 @@ class ScreenshotsOrganic {
         click("Prestige");click("Review reset");click("Confirm reset");check(l.generalPrestige==1)
         shot("15-post-prestige")
         compose.runOnIdle{
-            while(l.generalPrestige<B.Organic.prestigeCap){l.completeCycle(null);check(l.prestige(null,l.generalPrestige))}
+            while(l.generalPrestige<B.Organic.generalPrestigeCap){l.completeCycle(null);check(l.prestige(null,l.generalPrestige))}
             state=l.copy()
         }
         click("Prestige");shot("20-final-mastery")

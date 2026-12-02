@@ -145,7 +145,10 @@ class HostSession(private val world: World, private val send: (player: Int, byte
                             else dev.david.tessel.core.content.RunLayers.action(track,arg)
                         arg in 0..68 && world.shop.buySkill(world,player,action)
                     }
-                    // Action 15 was the Build 68 in-combat mode switch. Ignore it.
+                    Wire.BATTLE_MODE -> {
+                        if (linked and (1 shl player)!=0 && allowTechnique() && world.setBattleMode(player,arg ushr 1,arg and 1 != 0)) nextSendNanos[player]=0L
+                        false
+                    }
                     Wire.ACTIVATE_TECHNIQUE -> {if(linked and (1 shl player)!=0&&allowTechnique()&&arg==world.players.evolution[player].ordinal && world.activateTechnique(player))nextSendNanos[player]=0L;false}
                     Wire.HEAL -> world.shop.heal(world, player)
                     Wire.REROLL -> world.shop.reroll(world, player)
@@ -327,7 +330,7 @@ class HostSession(private val world: World, private val send: (player: Int, byte
 
     fun close() = packetEncoder.close()
 
-    private val runTrackActions = Wire.BUY_RUN_TRACK until Wire.BUY_RUN_TRACK + dev.david.tessel.core.content.GeneralTrack.entries.size + 2
+    private val runTrackActions = Wire.BUY_RUN_TRACK until Wire.BUY_RUN_TRACK + dev.david.tessel.core.content.GeneralTrack.entries.size + dev.david.tessel.core.content.RunLayers.sideParents.size
 
     private fun isShopAction(kind: Int) = when (kind) {
         in runTrackActions -> true

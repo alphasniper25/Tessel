@@ -62,7 +62,7 @@ private fun fmt(k:TankMetric,v:Float):String{
     val n=String.format(Locale.US,"%.2f",v).trimEnd('0').trimEnd('.')
     return if(k.unit.isEmpty())n else "$n ${k.unit}"
 }
-private fun label(k:TankMetric,f:TankEvolution)=if(k==TankMetric.DAMAGE)when{f.drones->"Drone impact";f.melee->"Ram impact";else->"Shot damage"}else k.label
+private fun label(k:TankMetric,f:TankEvolution)=if(k==TankMetric.DAMAGE)when{f.drones->"Drone impact";f.melee->"Ram impact";else->"Bullet damage"}else k.label
 private fun better(k:TankMetric,a:Float,b:Float)=if(k in listOf(TankMetric.RELOAD,TankMetric.DRONE_REPLACE,TankMetric.SHIELD,TankMetric.REGEN))b<a else b>a
 
 /** Reusable responsive, bounded-height text and grid sizing. No scrolling
@@ -327,7 +327,7 @@ private fun UpgradeInspector(shop:ShopView,id:Int,onClose:()->Unit,onBuy:(Int)->
                 Column(Modifier.weight(1f)){
                     FitText(Upgrades.cardName(id,shop.frame),18f,c.ink,Modifier.fillMaxWidth(),true)
                     FitText(if(offer==null)"Not offered" else if(UpgradeOffers.hasQuality(id))"${offer.rarity.label} · ${offer.rarity.strengthPercent}% strength"
-                        else "${offer.rarity.label} · +${offer.levels} ${if(offer.levels==1)"rank" else "ranks"}",13f,tint,Modifier.fillMaxWidth())
+                        else "${offer.rarity.label} · ${offer.rarity.strengthPercent}% · +${offer.levels} ${if(offer.levels==1)"rank" else "ranks"}",13f,tint,Modifier.fillMaxWidth())
                 }
                 SmallButton("×",onClose,Modifier.width(40.dp))
             }

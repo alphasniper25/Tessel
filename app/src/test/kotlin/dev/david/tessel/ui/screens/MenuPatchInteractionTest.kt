@@ -26,6 +26,20 @@ import org.robolectric.annotation.Config
 class MenuPatchInteractionTest{
     @get:Rule val ui=createAndroidComposeRule<ComponentActivity>()
 
+    @Test fun battleControlsDragScaleAndPersistOnThePhone(){
+        val store=dev.david.tessel.platform.store.SettingsStore(ui.activity)
+        var saved=false
+        ui.setContent { TesselTheme { BattleLayoutEditor(emptyMap(),{layout->store.update { it.copy(battleLayout=layout) };saved=true},{}) } }
+        ui.onNodeWithText("Ability",useUnmergedTree=true).performTouchInput { swipe(center,center+androidx.compose.ui.geometry.Offset(-80f,55f),400) }
+        ui.onNodeWithText("Larger").performClick()
+        ui.onNodeWithText("Save").performClick()
+        assertTrue(saved)
+        val id=dev.david.tessel.platform.store.BattleButton.ABILITY
+        val position=requireNotNull(dev.david.tessel.platform.store.SettingsStore(ui.activity).settings.value.battleLayout[id])
+        assertTrue(position.x<id.default.x && position.y>id.default.y)
+        assertTrue(position.scale>1f)
+    }
+
     @Test fun freshAccountCanTapTheCoreAndUnlockWithoutPlayingTheTutorial(){
         val ledger=Ledger().apply{grantTestCurrency(500,2)}
         var current by mutableStateOf(ledger.copy())
@@ -39,6 +53,33 @@ class MenuPatchInteractionTest{
         assertTrue(ledger.buyResearch(1))
         assertTrue(Ledger.read(ledger.write())!!.passiveCoreOwned)
         assertFalse(ledger.unlockPassiveCore())
+    }
+
+    @Test fun holdingAPassiveBuysSuccessiveQuotesAndStopsAtTheWalletLimit(){
+        val w=dev.david.tessel.core.sim.World(seed=73)
+        w.devOpenShop()
+        w.adopt(1,17,dev.david.tessel.core.sim.Phase.SHOP,0,1,Difficulty.NORMAL,-1,0f)
+        val p=w.players
+        p.runLayers[0]=RunLayers(RunLayers.pack{6})
+        p.coins[0]=(0 until 5).sumOf{RunLayers.rankPrice(it)}
+        var layers by mutableStateOf(p.runLayers[0])
+        var wallet by mutableIntStateOf(p.coins[0])
+        ui.setContent { TesselTheme { SkillTreeScreen(17,SkillGraph.MASK,wallet,true,{action->
+            if(w.shop.buySkill(w,0,action)){layers=p.runLayers[0];wallet=p.coins[0]}
+        },{},embedded=true,runLayers=layers) } }
+        val choices=ui.onNodeWithTag("skill-map").fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.CustomActions]
+        ui.runOnIdle{check(choices.first{it.label=="Inspect expanded Bullet speed"}.action())}
+        val button=ui.onNodeWithTag("buy-passive-rank")
+        button.performTouchInput{click(center)}
+        assertEquals(1,layers.sideRank(RunLayers.VELOCITY))
+        ui.mainClock.autoAdvance=false
+        button.performTouchInput{down(center)}
+        ui.mainClock.advanceTimeBy(3000)
+        button.performTouchInput{up()}
+        ui.mainClock.autoAdvance=true
+        button.assertIsNotEnabled()
+        assertEquals(0,wallet);assertEquals(5,layers.sideRank(RunLayers.VELOCITY))
+        assertEquals(0,layers.rank(GeneralTrack.MOVEMENT))
     }
 
     @Test fun holdingAcceleratesAndStopsOnRelease(){
@@ -136,14 +177,14 @@ class MenuPatchInteractionTest{
         ui.onNodeWithText("Unlocks at tank level 7").assertExists()
         ui.runOnIdle{assertEquals(0,kits[f]?.ability ?: 0)}
         ui.onNodeWithText(Techniques.of(f).name).performClick()
-        ui.onNodeWithText("Shot damage").assertDoesNotExist()
+        ui.onNodeWithText("Bullet damage").assertDoesNotExist()
         ui.onNodeWithText("Long shot").performScrollTo().performClick()
         ui.runOnIdle{assertTrue(kits[f]?.alternate==true)}
         ui.onNodeWithText("Unequip ability").performScrollTo().performClick()
         ui.runOnIdle{assertTrue(kits[f]?.alternate==true)}
         ui.onNodeWithText("Equip ability").performClick()
-        ui.onNodeWithContentDescription("Ring 1 · Shot damage").performClick()
-        ui.onNodeWithText("Shot damage").assertExists()
+        ui.onNodeWithContentDescription("Ring 1 · Bullet damage").performClick()
+        ui.onNodeWithText("Bullet damage").assertExists()
         ui.onNodeWithContentDescription("Ring 1 · Reload speed").assertExists()
         ui.onNodeWithContentDescription("Ring 1 · Projectile size").assertExists()
         val price=ledger.masteryPrice(f,TankMastery.id(f,ExpansionEffect.POWER,1))!!

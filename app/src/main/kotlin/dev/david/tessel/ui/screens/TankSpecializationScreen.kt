@@ -28,8 +28,8 @@ import dev.david.tessel.ui.theme.Theme
 internal fun tankStats(frame:TankEvolution, profile:ExpansionProfile, skills:Long):List<String> {
     val sheet=ArsenalFrameStats.forFrame(frame,profile,skills)
     val stats=(sheet.primary+sheet.secondary).associate { it.label to it.value }
-    val damage=when { frame.drones->"Drone impact"; frame.melee->"Ram impact"; else->"Shot damage" }
-    val reload=when { frame.drones->"Replacement"; frame.melee->"Shield recharge"; else->"Volley rate" }
+    val damage=when { frame.drones->"Drone impact"; frame.melee->"Ram impact"; else->"Bullet damage" }
+    val reload=when { frame.drones->"Replacement"; frame.melee->"Shield recharge"; else->"Reload" }
     val signature=when(PassiveExpansion.signature(frame)) {
         SignatureEffect.RANGE->"Range"
         SignatureEffect.CALIBER->"Projectile diameter"
@@ -205,7 +205,7 @@ internal fun TankSpecializationScreen(ledger:Ledger,onUnlock:(TankEvolution)->Bo
                                 }
                                 if(f.drones && onLoadout!=null)Row(horizontalArrangement=Arrangement.spacedBy(3.dp)){
                                     for((mode,name) in listOf("Assault","Focus","Guard").withIndex()){
-                                        val unlocked=Techniques.allowedMode(Techniques.modes(ledger.expansions),mode)==mode
+                                        val unlocked=ledger.ownsTank(f) || Techniques.allowedMode(Techniques.modes(ledger.expansions),mode)==mode
                                         val id=if(unlocked)"" else Techniques.modeId(mode)
                                         SmallButton(if(unlocked)name else "$name · ${ledger.tankResearchPrice(id)} Gems",{
                                             if(unlocked||onBuy(f,id))onLoadout(f,kit.copy(droneMode=mode))

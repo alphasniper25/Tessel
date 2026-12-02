@@ -1,5 +1,6 @@
 package dev.david.tessel.core.sim
 
+import kotlin.math.roundToInt
 import dev.david.tessel.core.content.Balance
 import dev.david.tessel.core.content.Difficulty
 import dev.david.tessel.core.content.Upgrades
@@ -128,7 +129,8 @@ class ShopTest {
         shop.reroll(world, 0)
         val slot = slotOf(Upgrades.MAX_HEALTH)
         world.players.hp[0] = 3
-        val amount = shop.levelsBought(world, 0, slot)
+        val ranks = shop.levelsBought(world, 0, slot)
+        val amount = (ranks * shop.rarity(0,slot).strengthPercent / 100f).roundToInt()
         assertTrue(shop.buy(world, 0, slot))
         assertEquals(START_HP + amount, world.players.maxHp[0])
         assertEquals(3 + amount, world.players.hp[0])

@@ -23,7 +23,7 @@ class SkillMapCameraTest{
     @Test fun zoomBoundsAndFitAreStable(){
         val c=SkillMapCamera()
         assertEquals(5.5f,c.gesture(900f,380f,450f,190f,0f,0f,50f).zoom,.001f)
-        assertEquals(1f,c.gesture(900f,380f,450f,190f,0f,0f,.01f).zoom,.001f)
+        assertEquals(.4f,c.gesture(900f,380f,450f,190f,0f,0f,.01f).zoom,.001f)
         assertNull(c.hit(900f,380f,0f,0f,15f))
     }
 

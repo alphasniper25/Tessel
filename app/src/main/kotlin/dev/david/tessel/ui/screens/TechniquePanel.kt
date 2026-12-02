@@ -55,7 +55,7 @@ internal fun TechniquePanel(ledger:Ledger,sector:Int,onBuy:(String)->Unit,onBack
 }
 
 @Composable
-internal fun TechniqueControl(frame:TankEvolution,active:Int,cooldown:Int,choice:Int=0,activate:()->Unit){
+internal fun TechniqueControl(frame:TankEvolution,active:Int,cooldown:Int,choice:Int=0,modifier:Modifier=Modifier,activate:()->Unit){
     val c=Theme.colors
     val technique=Techniques.of(frame,choice)
     val seconds=maxOf(active,cooldown)
@@ -69,7 +69,7 @@ internal fun TechniqueControl(frame:TankEvolution,active:Int,cooldown:Int,choice
         else->"Ability"
     }
     val shape=androidx.compose.foundation.shape.CircleShape
-    Box(Modifier.size(48.dp).clip(shape).background(c.ground.copy(alpha=.20f))
+    Box(modifier.size(48.dp).clip(shape).background(c.ground.copy(alpha=.20f))
         .border(1.dp,c.accent.copy(alpha=.46f),shape)
         .clickable(enabled=seconds==0,onClick=activate)
         .semantics{contentDescription=if(seconds==0)technique.name else "${technique.name} · $seconds seconds"},

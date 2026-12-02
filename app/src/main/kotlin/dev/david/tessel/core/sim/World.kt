@@ -313,6 +313,15 @@ class World(seed: Long = 1L) {
         director.startStage()
     }
 
+    fun setBattleMode(seat:Int, frameId:Int, alternate:Boolean):Boolean {
+        if (seat !in 0 until playerCount || !players.alive(seat) || phase!=Phase.FIGHT || duel.on || practice) return false
+        val frame=players.evolution[seat]
+        val profile=players.expansionProfiles[seat]
+        if (frame.ordinal!=frameId || !profile.hasTank(frame)) return false
+        players.expansionProfiles[seat]=profile.withMode(frame,alternate)
+        return true
+    }
+
     /** The host alone validates licenses, activation and cooldown. No free PvP or practice boost. */
     fun activateTechnique(p:Int):Boolean{
         val pl=players
@@ -543,7 +552,7 @@ class World(seed: Long = 1L) {
             cp.skillNodes[p]=pl.skillMask(p)
             cp.startingSkillNodes[p]=pl.startingSkillNodes[p]
             cp.expansionProfiles[p]=pl.expansionProfiles[p]
-            pl.finishQuality[p].copyInto(cp.finishQuality[p]);cp.cardQuality[p]=pl.cardQuality[p]
+            pl.rankPowerBonus[p].copyInto(cp.rankPowerBonus[p]);cp.cardQuality[p]=pl.cardQuality[p]
             cp.runLayers[p]=pl.runLayers[p]
             cp.techniqueCooldown[p]=pl.techniqueCooldown[p]
             cp.character[p] = pl.character[p]
@@ -582,7 +591,7 @@ class World(seed: Long = 1L) {
             pl.startingSkillNodes[p]=cp.startingSkillNodes[p]
             pl.setSkills(p,cp.skillNodes[p] or SkillGraph.fromLegacy(cp.perks[p]))
             pl.expansionProfiles[p]=cp.expansionProfiles[p]
-            cp.finishQuality[p].copyInto(pl.finishQuality[p]);pl.cardQuality[p]=cp.cardQuality[p]
+            cp.rankPowerBonus[p].copyInto(pl.rankPowerBonus[p]);pl.cardQuality[p]=cp.cardQuality[p]
             pl.runLayers[p]=cp.runLayers[p]
             pl.techniqueCooldown[p]=cp.techniqueCooldown[p];pl.techniqueActive[p]=0
             pl.character[p] = cp.character[p]
@@ -598,7 +607,7 @@ class World(seed: Long = 1L) {
                 val refund=if(u==Upgrades.RAM_DAMAGE)pl.upgradeSpent[p][u] else (pl.upgradeSpent[p][u]*.7).toInt()
                 pl.coins[p]=(pl.coins[p].toLong()+refund.coerceAtLeast(0)).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
                 pl.upgradeSpent[p][u]=0;pl.levels[p][u]=0
-                pl.finishQuality[p][u]=0;pl.cardQuality[p]=UpgradeOffers.withQuality(pl.cardQuality[p],u,null)
+                pl.rankPowerBonus[p][u]=0;pl.cardQuality[p]=UpgradeOffers.withQuality(pl.cardQuality[p],u,null)
             }
             pl.appearance[p] = cp.appearance[p]
             pl.missionMask[p] = cp.missionMask[p]

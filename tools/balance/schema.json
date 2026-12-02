@@ -2453,13 +2453,31 @@
               "minimum": 1,
               "maximum": 100,
               "description": "Basis points off a paid reroll or new offer per temporary rank."
+            },
+            "bulletSpeedPerRank": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "healDiscountPerRank": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 0.014
+            },
+            "qualityBoostBpPerRank": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 144
             }
           },
           "required": [
             "ownershipGrowth",
             "grace",
             "runBonusPercent",
-            "runDiscountBp"
+            "runDiscountBp",
+            "bulletSpeedPerRank",
+            "healDiscountPerRank",
+            "qualityBoostBpPerRank"
           ],
           "additionalProperties": false
         },
@@ -4399,7 +4417,11 @@
         "firstMasteryGateGems",
         "legacyPurchaseDepth",
         "firstPrestigeCounts",
-        "nextPrestigeCounts"
+        "nextPrestigeCounts",
+        "generalPrestigeCap",
+        "critPointsPerPrestige",
+        "critPointsPerCycle",
+        "critPowerPerPoint"
       ],
       "properties": {
         "coreGems": {
@@ -4539,6 +4561,26 @@
           "minimum": 1,
           "maximum": 12,
           "description": "Additional permanent effect counts per subsequent prestige."
+        },
+        "generalPrestigeCap": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        },
+        "critPointsPerPrestige": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "critPointsPerCycle": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "critPowerPerPoint": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
         }
       }
     },

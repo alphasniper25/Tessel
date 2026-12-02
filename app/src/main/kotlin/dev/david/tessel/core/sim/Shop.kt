@@ -100,7 +100,7 @@ class Shop {
                 // Refund actual spend; legacy saves estimate from uninflated base prices.
                 pl.coins[p] = dev.david.tessel.core.content.CampaignEconomy.addCoins(pl.coins[p], (pl.upgradeSpent[p][u]*B.Shop.refundShare).toInt())
                 pl.upgradeSpent[p][u]=0
-                pl.levels[p][u]=0;pl.finishQuality[p][u]=0
+                pl.levels[p][u]=0;pl.rankPowerBonus[p][u]=0
                 pl.cardQuality[p]=UpgradeOffers.withQuality(pl.cardQuality[p],u,null)
             }
             val hpGain=(next.hullBonus-pl.evolution[p].hullBonus).coerceAtLeast(0)
@@ -132,10 +132,10 @@ class Shop {
         if (id < SkillGraph.COUNT) return SkillGraph.canBuy(w.players.skillMask(p),id,w.stage,w.players.coins[p])
         if (id >= RunLayers.SIDE_ACTION) {
             val encoded = id - RunLayers.SIDE_ACTION
-            val branch = encoded % 2
+            val branch = encoded % RunLayers.sideParents.size
             val state = w.players.runLayers[p]
             val rank = state.sideRank(branch)
-            return w.stage >= SkillGraph.FIRST_STAGE && encoded / 2 == rank &&
+            return w.stage >= SkillGraph.FIRST_STAGE && encoded / RunLayers.sideParents.size == rank &&
                 rank < state.sideLimit(branch) && w.players.coins[p] >= RunLayers.rankPrice(rank)
         }
         val track = RunLayers.track(id)
@@ -147,7 +147,7 @@ class Shop {
         if(!canBuySkill(w,p,id))return false
         val pl=w.players
         if (id >= RunLayers.SIDE_ACTION) {
-            val branch = (id - RunLayers.SIDE_ACTION) % 2
+            val branch = (id - RunLayers.SIDE_ACTION) % RunLayers.sideParents.size
             val state = pl.runLayers[p]
             pl.coins[p] -= RunLayers.rankPrice(state.sideRank(branch))
             pl.runLayers[p] = state.nextSide(branch)
@@ -241,11 +241,6 @@ class Shop {
     private fun available(w: World,p: Int,id: Int) = Upgrades.availableAt(id,w.stage) ||
         (id in Upgrades.RESERVE_POWER..Upgrades.RESERVE_DRIVE && reservesOpen(w,p))
 
-    fun finalQuality(w:World,p:Int,slot:Int):Boolean {
-        val id=item(p,slot)
-        return id>=0 && !UpgradeOffers.hasQuality(id) && rarity(p,slot)!=CardRarity.COMMON && remainingLevels(w,p,id)==1
-    }
-
     fun levelsBought(w: World, p: Int, slot: Int): Int {
         val u = item(p, slot)
         if (u < 0) return 0
@@ -253,7 +248,7 @@ class Shop {
     }
 
     private fun offerTier(w:World,p:Int,id:Int,tier:CardRarity):CardRarity {
-        val fitted=UpgradeOffers.fit(id,tier,remainingLevels(w,p,id))
+        val fitted=tier
         // Drone command range and replacement time have hard caps. At a cap, choose
         // the cheapest variant that produces the rolled offer's exact combat values.
         if(id!=Upgrades.PHASE_CAPACITOR || !w.players.evolution[p].drones)return fitted
@@ -313,11 +308,11 @@ class Shop {
         val paid=price(w,p,slot)
         pl.coins[p] -= paid
         pl.upgradeSpent[p][u] = (pl.upgradeSpent[p][u].toLong()+paid).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
-        val final=finalQuality(w,p,slot)
-        if(final)pl.finishQuality[p][u]=(rarity(p,slot).ordinal+1).toByte()
+        val previous = pl.rankPowerBonus[p][u]
+        pl.rankPowerBonus[p][u] += Upgrades.rankPower(u,n,rarity(p,slot))
         pl.levels[p][u] += n
         pl.cardQuality[p]=UpgradeOffers.withQuality(pl.cardQuality[p],u,rarity(p,slot))
-        val addedHp=Upgrades.purchaseHp(u,n,rarity(p,slot)) + if(final)Upgrades.finalHp(u,rarity(p,slot)) else 0
+        val addedHp=Upgrades.purchaseHp(u,n,rarity(p,slot)) + Upgrades.bonusHp(u,pl.rankPowerBonus[p][u]) - Upgrades.bonusHp(u,previous)
         if (addedHp > 0) {
             pl.maxHp[p] += addedHp
             pl.hp[p] = min(pl.hp[p] + addedHp, pl.maxHp[p])
@@ -329,7 +324,7 @@ class Shop {
         return true
     }
 
-    fun healPrice(w: World,p:Int=0) = (Upgrades.healPrice(w.stage)*(1.0-w.players.skill(p,SkillBonus.HEAL_DISCOUNT)*.01)).roundToInt().coerceAtLeast(1)
+    fun healPrice(w: World,p:Int=0) = (Upgrades.healPrice(w.stage)*(1.0-B.Shop.PassivePrices.healDiscountPerRank*w.players.runLayers[p].sideRank(RunLayers.MEDICINE))*(1.0-w.players.skill(p,SkillBonus.HEAL_DISCOUNT)*.01)).roundToInt().coerceAtLeast(1)
 
     fun healAmount(w: World, p: Int) = Upgrades.HEAL_AMOUNT + w.players.upgradeDelta(p,UpgradeStat.HEAL).toInt() + w.players.skill(p,SkillBonus.HEAL_POWER)
 
@@ -423,7 +418,8 @@ class Shop {
             if (locked(p, slot)) continue
             val available = (0 until Upgrades.count).filter { !used[it] && available(w,p,it) && Upgrades.offered(it,w.players.evolution[p]) && remainingLevels(w,p,it)>0 }
             if (available.isEmpty()) continue
-            var tier = CardRarity.roll(w.rng, w.players.skill(p,SkillBonus.LUCK))
+            val luck = w.players.skill(p,SkillBonus.LUCK)
+            var tier = CardRarity.roll(w.rng, luck)
             var pool = available.filter { UpgradeOffers.inDrawPool(it, tier) }
             // Only if every starter is capped/retained: still offer an eligible fixed-rarity upgrade.
             if (pool.isEmpty()) {
@@ -441,8 +437,11 @@ class Shop {
             val candidates = pool.filter { Upgrades.family(it,w.players.evolution[p]) == family }
             val u = candidates[w.rng.int(0, candidates.lastIndex)]
             used[u] = true
-            val quality=if(UpgradeOffers.hasQuality(u))CardRarity.roll(w.rng,w.players.skill(p,SkillBonus.LUCK)) else tier
-            stock[p][slot] = CardCode.pack(u,offerTier(w,p,u,quality))
+            val quality=if(UpgradeOffers.hasQuality(u))CardRarity.roll(w.rng,luck) else tier
+            val boost = w.players.runLayers[p].sideRank(RunLayers.RARITY) * B.Shop.PassivePrices.qualityBoostBpPerRank
+            val boosted = if(boost>0 && quality!=CardRarity.LEGENDARY && w.rng.int(1,10000)<=boost)
+                CardRarity.entries[quality.ordinal+1] else quality
+            stock[p][slot] = CardCode.pack(u,offerTier(w,p,u,boosted))
         }
     }
 }

@@ -6,7 +6,7 @@ import kotlin.math.*
 /** Pure coordinate transform shared by touch hit testing, rendering and regression tests. */
 data class SkillMapCamera(val zoom:Float=1f,val x:Float=0f,val y:Float=0f) {
     companion object {
-        const val MIN_ZOOM=1f
+        const val MIN_ZOOM=.40f
         const val MAX_ZOOM=5.5f
         private const val FIT_W=SkillGraph.WIDTH+180f
         private const val FIT_H=SkillGraph.HEIGHT+160f

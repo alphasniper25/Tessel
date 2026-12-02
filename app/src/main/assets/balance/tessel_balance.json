@@ -710,7 +710,7 @@
     "combat": {
       "precisionCritChance": 0.12,
       "critChance": 0.05,
-      "maxCritChance": 0.35,
+      "maxCritChance": 1.0,
       "precisionCritMultiplier": 1.75,
       "critMultiplier": 1.5,
       "ramStatShare": 0.075,
@@ -1397,7 +1397,10 @@
       "ownershipGrowth": 1.055,
       "grace": 6,
       "runBonusPercent": 1,
-      "runDiscountBp": 50
+      "runDiscountBp": 50,
+      "bulletSpeedPerRank": 0.015,
+      "healDiscountPerRank": 0.0075,
+      "qualityBoostBpPerRank": 75
     },
     "upgrades": {
       "DAMAGE": {
@@ -2768,7 +2771,11 @@
     "generalGoldPercent": 25,
     "generalGemPercent": 33,
     "firstMasteryGateGems": 2,
-    "legacyPurchaseDepth": 2
+    "legacyPurchaseDepth": 2,
+    "generalPrestigeCap": 4,
+    "critPointsPerPrestige": 24,
+    "critPointsPerCycle": 15,
+    "critPowerPerPoint": 0.03
   },
   "playtest": {
     "xp": {
@@ -2813,7 +2820,7 @@
       "gemPrice": 3,
       "maxDecorations": 36,
       "shopAdGold": 30,
-      "shopAdDailyLimit": 2,
+      "shopAdDailyLimit": 5,
       "recipesPerSlotV1": 12
     },
     "continues": {

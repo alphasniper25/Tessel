@@ -61,8 +61,8 @@ class OrganicTransactionsTest {
         check(l.prestige(null,0));assertFalse(l.prestige(null,0));assertEquals(w,l.gold to l.gems)
         assertEquals(permanent,l.researchSkills);assertTrue(l.ownsBridge(b));assertTrue(GeneralTrack.entries.all{l.rank(it)==0&&l.gates(it)==0})
         val restored=Ledger.read(l.write())!!;assertArrayEquals(l.write(),restored.write())
-        for(n in 1 until B.Organic.prestigeCap){l.generalReady(B.Organic.generalCycleLayers);check(l.prestige(null,n))}
-        l.generalReady(B.Organic.generalCycleLayers);assertFalse(l.prestige(null,B.Organic.prestigeCap))
+        for(n in 1 until B.Organic.generalPrestigeCap){l.generalReady(B.Organic.generalCycleLayers);check(l.prestige(null,n))}
+        l.generalReady(B.Organic.generalCycleLayers);assertFalse(l.prestige(null,B.Organic.generalPrestigeCap))
         assertTrue(OrganicResearch.prestigeCounts(l.generalPrestige)<=B.Organic.prestigeCountCap)
     }
     @Test fun oldLargeCountersSurviveUntilConfirmedAndRetainExcess(){

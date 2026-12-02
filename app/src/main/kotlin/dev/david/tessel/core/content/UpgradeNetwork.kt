@@ -133,15 +133,15 @@ data class UpgradeMapCamera(val zoom:Float=1f,val x:Float=0f,val y:Float=0f){
     fun sy(v:Float,w:Float,h:Float,map:UpgradeNetwork)=h/2f+(v-map.centerY-y)*scale(w,h,map)
     fun gesture(w:Float,h:Float,map:UpgradeNetwork,cx:Float,cy:Float,dx:Float,dy:Float,factor:Float):UpgradeMapCamera{
         if(w<=0f||h<=0f)return this
-        val z=(zoom*factor).coerceIn(1f,9f)
+        val z=(zoom*factor).coerceIn(.40f,9f)
         val old=scale(w,h,map);val next=old*z/zoom
         val wx=x+(cx-w/2f)/old;val wy=y+(cy-h/2f)/old
         return UpgradeMapCamera(z,wx-(cx-w/2f+dx)/next,wy-(cy-h/2f+dy)/next).bounded(w,h,map)
     }
     fun bounded(w:Float,h:Float,map:UpgradeNetwork):UpgradeMapCamera{
         if(w<=0f||h<=0f)return this
-        val z=zoom.coerceIn(1f,9f)
-        if(z==1f)return UpgradeMapCamera()
+        val z=zoom.coerceIn(.40f,9f)
+        if(z<=1f)return UpgradeMapCamera(z)
         val sc=copy(zoom=z).scale(w,h,map)
         val bx=max(0f,map.width/2f-w/(2f*sc))+map.width*.06f
         val by=max(0f,map.height/2f-h/(2f*sc))+map.height*.06f
@@ -150,7 +150,7 @@ data class UpgradeMapCamera(val zoom:Float=1f,val x:Float=0f,val y:Float=0f){
     fun resized(oldW:Float,oldH:Float,newW:Float,newH:Float,map:UpgradeNetwork):UpgradeMapCamera{
         if(oldW<=0f||oldH<=0f||newW<=0f||newH<=0f||zoom<=1f)return this
         val fit=UpgradeMapCamera().scale(newW,newH,map)
-        return copy(zoom=(scale(oldW,oldH,map)/fit).coerceIn(1f,9f)).bounded(newW,newH,map)
+        return copy(zoom=(scale(oldW,oldH,map)/fit).coerceIn(.40f,9f)).bounded(newW,newH,map)
     }
     fun centerOn(wx:Float,wy:Float,w:Float,h:Float,map:UpgradeNetwork)=
         copy(x=wx-map.centerX,y=wy-map.centerY).bounded(w,h,map)

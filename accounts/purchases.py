@@ -5,6 +5,12 @@ from contextlib import closing
 from urllib.parse import quote
 
 PACKS = {
+    "tessel_coins_50": (50, 0), "tessel_gems_2": (0, 2),
+    "tessel_coins_275": (275, 0), "tessel_gems_12": (0, 12),
+    "tessel_coins_575": (575, 0), "tessel_gems_25": (0, 25),
+    "tessel_coins_960": (960, 0), "tessel_gems_42": (0, 42),
+    "tessel_coins_1900": (1900, 0), "tessel_gems_82": (0, 82),
+    "tessel_coins_3400": (3400, 0), "tessel_gems_150": (0, 150),
     "tessel_coins_500": (500, 0), "tessel_gems_8": (0, 8),
     "tessel_coins_2750": (2750, 0), "tessel_gems_45": (0, 45),
     "tessel_coins_5750": (5750, 0), "tessel_gems_96": (0, 96),

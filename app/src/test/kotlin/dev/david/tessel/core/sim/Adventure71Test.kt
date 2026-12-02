@@ -47,14 +47,13 @@ class Adventure71Test {
         w.players.coins[0]=100000
         val before=w.players.damage(0)
         w.shop.devStock(w,listOf(CardCode.pack(id,CardRarity.LEGENDARY)))
-        assertTrue(w.shop.finalQuality(w,0,0))
         assertEquals(1,w.shop.levelsBought(w,0,0));assertTrue(w.shop.buy(w,0,0))
         val after=w.players.damage(0)
         assertTrue(after>before)
         val cp=Checkpoint.read(w.capture().write())!!
         val restored=World(seed=72);restored.restore(cp,72){true}
         assertEquals(after,restored.players.damage(0),.0001f)
-        restored.players.finishQuality[0][id]=0
+        restored.players.rankPowerBonus[0][id]=0
         assertTrue(after>restored.players.damage(0))
     }
 
@@ -87,7 +86,7 @@ class Adventure71Test {
         val initial=w.shop.abilityData(w,0).metrics
         p.hp[0]=1;p.surge[0]=90;p.sinceHit[0]=360
         val other=w.shop.abilityData(w,0).metrics
-        for(k in listOf(TankMetric.DAMAGE,TankMetric.FIRE_RATE,TankMetric.RELOAD))assertEquals(initial[k.ordinal],other[k.ordinal],0f)
+        for(k in listOf(TankMetric.DAMAGE,TankMetric.DPS,TankMetric.RELOAD))assertEquals(initial[k.ordinal],other[k.ordinal],0f)
     }
 
     @Test fun collectionPurchasesEquipAndMigrateWithoutReplacingCoinsOrPaint(){

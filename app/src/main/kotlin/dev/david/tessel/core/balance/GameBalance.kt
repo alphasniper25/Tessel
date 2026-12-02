@@ -2,7 +2,7 @@
 package dev.david.tessel.core.balance
 
 object GameBalance {
-    const val CHECKSUM = "7ef401c22583332e845fe0ae72e645d9ef58ce5f6b3a95f56f3b1254755865d3"
+    const val CHECKSUM = "b092de3d000861c3135bf920577456cf39ddc233a420e41cbf66aaf9660b1da7"
     class DifficultyTuning(
         val spawn: Float,
         val speed: Float,
@@ -323,7 +323,7 @@ object GameBalance {
         object Combat {
             const val precisionCritChance: Float = 0.12f
             const val critChance: Float = 0.05f
-            const val maxCritChance: Float = 0.35f
+            const val maxCritChance: Float = 1.0f
             const val precisionCritMultiplier: Float = 1.75f
             const val critMultiplier: Float = 1.5f
             const val ramStatShare: Float = 0.075f
@@ -583,6 +583,9 @@ object GameBalance {
             const val grace: Int = 6
             const val runBonusPercent: Int = 1
             const val runDiscountBp: Int = 50
+            const val bulletSpeedPerRank: Float = 0.015f
+            const val healDiscountPerRank: Float = 0.0075f
+            const val qualityBoostBpPerRank: Int = 75
         }
         object Upgrades {
             val DAMAGE = UpgradeTuning(10, 25, 12, 0.15f, 0.0f, 1, "ALL")
@@ -958,6 +961,10 @@ object GameBalance {
         const val legacyPurchaseDepth: Int = 2
         const val firstPrestigeCounts: Int = 2
         const val nextPrestigeCounts: Int = 1
+        const val generalPrestigeCap: Int = 4
+        const val critPointsPerPrestige: Int = 24
+        const val critPointsPerCycle: Int = 15
+        const val critPowerPerPoint: Float = 0.03f
     }
     object Playtest {
         object Xp {
@@ -1002,7 +1009,7 @@ object GameBalance {
             const val gemPrice: Int = 3
             const val maxDecorations: Int = 36
             const val shopAdGold: Int = 30
-            const val shopAdDailyLimit: Int = 2
+            const val shopAdDailyLimit: Int = 5
             const val recipesPerSlotV1: Int = 12
         }
         object Continues {

@@ -184,9 +184,37 @@ internal fun WorkshopStore(settings:dev.david.tessel.platform.store.Settings,led
                     SmallButton("Gems",{gems=true},Modifier.width(64.dp),active=gems)
                     FitText(payment.message,12f,c.ink2,Modifier.weight(1f),maxLines=2)
                 }
+                if(adState!=null){
+                    val completed=rules.shopAdDailyLimit-remaining
+                    val reward=DepotCatalog.shopAdReward(gems,completed)
+                    val label=if(gems) if(reward==1)"Gem" else "Gems" else "coins"
+                    Row(Modifier.fillMaxWidth().depotPanel().padding(5.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                        Column(Modifier.weight(1f)){
+                            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(3.dp)) {
+                                for(step in 0 until rules.shopAdDailyLimit){
+                                    val amount=DepotCatalog.shopAdReward(gems,step)
+                                    val color=when{step<completed->c.ink2;step==completed->depotTint(currency);else->c.ink}
+                                    FitText(if(step<completed)"✓$amount" else "+$amount",14f,color,Modifier.weight(1f),true)
+                                }
+                            }
+                            FitText(if(blocked)"Test wallets active" else "$completed / ${rules.shopAdDailyLimit} claimed today",12f,c.ink2,Modifier.fillMaxWidth())
+                        }
+                        DepotAction(if(remaining==0)"Complete for today" else "Watch ad · +$reward $label",{onShopAd(currency)},Modifier.weight(1f).height(40.dp).testTag("reward-currency"),
+                            enabled=!blocked && remaining>0 && adActionable(adState),currency=currency)
+                    }
+                }
                 key(currency){LazyVerticalGrid(GridCells.Adaptive(132.dp),Modifier.fillMaxWidth().weight(1f),
                     horizontalArrangement=Arrangement.spacedBy(5.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
-                    items(packs,key={it.productId}){pack->
+                    val starter=packs.first()
+                    item(key=starter.productId,span={androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan)}){
+                        val price=payment.prices[starter.productId]
+                        Row(Modifier.fillMaxWidth().depotPanel().padding(6.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                            Glyph(if(gems)DepotGlyph.GEM else DepotGlyph.GOLD,depotTint(currency),Modifier.size(24.dp))
+                            FitText("${starter.amount} "+if(gems)"gems" else "coins",18f,c.ink,Modifier.weight(1f),true)
+                            DepotAction(price?:"${starter.samplePrice} · Preview",{onPay(starter.productId)},Modifier.width(130.dp).height(36.dp).testTag("pack-${starter.productId}"),enabled=price!=null&&!payment.busy,primary=price!=null)
+                        }
+                    }
+                    items(packs.drop(1),key={it.productId}){pack->
                         val price=payment.prices[pack.productId]
                         Column(Modifier.fillMaxWidth().depotPanel().padding(4.dp),horizontalAlignment=Alignment.CenterHorizontally){
                             Row(Modifier.fillMaxWidth().heightIn(min=37.dp),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically){
@@ -203,15 +231,7 @@ internal fun WorkshopStore(settings:dev.david.tessel.platform.store.Settings,led
                         }
                     }
                 }}
-                if(adState!=null){
-                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                        val reward=if(gems)DepotCatalog.GEM_AD_REWARD else rules.shopAdGold
-                        val label=if(gems)"Gem" else "coins"
-                        FitText(if(blocked)"Test wallets active · claims paused" else "$remaining / ${rules.shopAdDailyLimit} free rewards left today",12f,c.ink2,Modifier.weight(1f),maxLines=2)
-                        DepotAction("Watch ad · +$reward $label",{onShopAd(currency)},Modifier.weight(1f).height(36.dp).testTag("reward-currency"),
-                            enabled=!blocked && remaining>0 && adActionable(adState),currency=currency)
-                    }
-                }
+
             }
         }else{
             val countdown="New offers in %d:%02d:%02d".format(left/3600,left/60%60,left%60)

@@ -149,9 +149,14 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     private val shopFlow = MutableStateFlow<ShopView?>(null)
     private val battleFrameFlow=MutableStateFlow(TankEvolution.BASIC)
     val battleFrame:StateFlow<TankEvolution> = battleFrameFlow
-    data class TechniqueView(val rank:Int=0,val active:Int=0,val cooldown:Int=0,val choice:Int=0)
+    data class TechniqueView(val rank:Int=0,val active:Int=0,val cooldown:Int=0,val choice:Int=0,val hasMode:Boolean=false,val alternate:Boolean=false,val droneModes:Int=1,val droneMode:Int=0)
     private val techniqueFlow=MutableStateFlow(TechniqueView())
     val technique:StateFlow<TechniqueView> = techniqueFlow
+    fun selectBattleMode(frame:TankEvolution,alternate:Boolean)=onGameThread {
+        if(current!=Mode.PLAYING || heldFlow.value || duelFlow.value)return@onGameThread
+        if(playingAs==Role.CLIENT)client?.action(Wire.BATTLE_MODE,frame.ordinal*2 + if(alternate)1 else 0)
+        else world.setBattleMode(HOST_PLAYER,frame.ordinal,alternate)
+    }
     fun activateTechnique()=onGameThread{
         if(current!=Mode.PLAYING||duelFlow.value||heldFlow.value)return@onGameThread
         if(playingAs==Role.CLIENT)client?.action(Wire.ACTIVATE_TECHNIQUE,battleFrameFlow.value.ordinal)
@@ -874,7 +879,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     fun buySkill(id:Int) = onGameThread {
         if(current!=Mode.SHOP || shopFlow.value?.selfReady==true || (host?.ready ?: 0) and (1 shl HOST_PLAYER)!=0) return@onGameThread
         if(playingAs==Role.CLIENT) { pendingShopSound(Sound.SKILL)
-            if(id>=RunLayers.SIDE_ACTION)client?.action(Wire.BUY_RUN_TRACK+7+(id-RunLayers.SIDE_ACTION)%2,(id-RunLayers.SIDE_ACTION)/2)
+            if(id>=RunLayers.SIDE_ACTION)client?.action(Wire.BUY_RUN_TRACK+7+(id-RunLayers.SIDE_ACTION)%RunLayers.sideParents.size,(id-RunLayers.SIDE_ACTION)/RunLayers.sideParents.size)
             else if(id>=SkillGraph.COUNT)client?.action(Wire.BUY_RUN_TRACK+RunLayers.track(id).ordinal,RunLayers.expectedRank(id))
             else client?.action(Wire.BUY_SKILL,id) }
         else if(world.shop.buySkill(world,HOST_PLAYER,id)) { shopSound(Sound.SKILL);publishShop();keep() }
@@ -1105,8 +1110,10 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         val active=top?.techniqueActive?.get(me)?:pl.techniqueActive[me]
         val cooldown=top?.techniqueCooldown?.get(me)?:pl.techniqueCooldown[me]
         val choice=top?.abilityChoice?.get(me) ?: pl.expansionProfiles[me].choice(frame)
-        techniqueFlow.value=TechniqueView(rank,(active+TICK_HZ-1)/TICK_HZ,(cooldown+TICK_HZ-1)/TICK_HZ,choice)
         val mode=Techniques.allowedMode(modes,loadouts[frame]?.droneMode ?: 0)
+        techniqueFlow.value=TechniqueView(rank,(active+TICK_HZ-1)/TICK_HZ,(cooldown+TICK_HZ-1)/TICK_HZ,choice,
+            top?.tankModeUnlocked?.get(me) ?: pl.expansionProfiles[me].hasTank(frame),
+            top?.alternate?.get(me) ?: pl.expansionProfiles[me].alternate(frame),modes,mode)
         inputs[0].specialMode=if(frame.drones)mode else 0
         if(current==Mode.PLAYING&&playingAs==Role.CLIENT&&rank>0&&active>0&&!inputs[0].fire&&
             Techniques.of(frame,choice).kind==TechniqueKind.AUTO_AIM)

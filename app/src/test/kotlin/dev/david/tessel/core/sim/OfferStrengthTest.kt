@@ -27,7 +27,7 @@ class OfferStrengthTest {
             cp.locked[0][0]=true
             cp.quotes[0][0]=23
             w.restore(Checkpoint.read(cp.write())!!,63){true}
-            assertEquals(if(room==1)CardRarity.LEGENDARY else CardRarity.entries[room-1],w.shop.rarity(0,0))
+            assertEquals(CardRarity.LEGENDARY,w.shop.rarity(0,0))
             assertEquals(room,w.shop.levelsBought(w,0,0))
             assertTrue(w.shop.locked(0,0))
             assertTrue(w.shop.price(w,0,0)<=23)
@@ -49,8 +49,7 @@ class OfferStrengthTest {
                 val tier=w.shop.rarity(0,slot)
                 if(UpgradeOffers.hasQuality(id))qualities.getOrPut(id){mutableSetOf()}.add(tier)
                 else {
-                    assertEquals(tier.levels,w.shop.levelsBought(w,0,slot))
-                    assertTrue(tier.levels<=3)
+                    assertEquals(minOf(tier.levels,3,Upgrades.runCap(id)-w.players.levels[0][id]),w.shop.levelsBought(w,0,slot))
                 }
             }
         }

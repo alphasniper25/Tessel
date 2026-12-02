@@ -1,9 +1,9 @@
-name: TESSEL Alpha.18.24 Build 72 validation
+name: TESSEL Alpha.18.25 Build 73 validation
 on:
   push:
-    branches: [test/alpha18.24-lobby-search]
+    branches: [test/alpha18.25-progression]
 concurrency:
-  group: alpha18-lobby-search-${{ github.ref }}
+  group: alpha18-progression-${{ github.ref }}
   cancel-in-progress: true
 permissions:
   contents: read
@@ -56,7 +56,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: TESSEL-alpha18.24-android-regression
+          name: TESSEL-alpha18.25-android-regression
           path: app/build/test-results/testDebugUnitTest/
           if-no-files-found: ignore
           retention-days: 7
@@ -83,7 +83,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: TESSEL-alpha18.24-native-previews
+          name: TESSEL-alpha18.25-native-previews
           path: |
             docs/tank-geometry/*.png
             docs/progression/*.png

@@ -6,13 +6,13 @@ import java.nio.ByteBuffer
 /** The real simulation's values, with unsupported metrics hidden, never fake
  * generic percentages. Shared by both shop layouts and by multiplayer. */
 enum class TankMetric(val label:String,val unit:String){
-    HP("Health",""), MAX_HP("Max health",""), DAMAGE("Weapon impact",""),
-    FIRE_RATE("Volleys / second",""), RELOAD("Reload","s"), RANGE("Weapon range","u"),
+    HP("Health",""), MAX_HP("Max health",""), DAMAGE("Bullet damage",""),
+    DPS("Damage per second",""), RELOAD("Reload","s"), RANGE("Weapon range","u"),
     SIZE("Projectile diameter","u"), PIERCE("Extra pierce",""), CRIT_CHANCE("Critical chance","%"),
     CRIT_POWER("Critical multiplier","x"), DRONE_REPLACE("Drone replacement","s"), DRONE_COUNT("Drone capacity",""),
     DRONE_HP("Drone durability","HP"), COMMAND_RANGE("Command range","u"), SHIELD("Shield recharge","s"),
     REGEN("Regeneration per HP","s"), SPEED("Movement","u/s"), WEALTH("Coin value bonus","%"),
-    MAGNET("Pickup radius","u"), HEAL("Shop heal","HP"), RETALIATION("Retaliation",""), PROJECTILE_SPEED("Projectile speed","u/s"), DRONE_SIZE("Drone diameter","u"), DRONE_TARGETS("Targets / contact","")
+    MAGNET("Pickup radius","u"), HEAL("Shop heal","HP"), RETALIATION("Retaliation",""), PROJECTILE_SPEED("Bullet speed","u/s"), DRONE_SIZE("Drone diameter","u"), DRONE_TARGETS("Targets / contact","")
 }
 class AbilityShopData(
     val ranks:IntArray,val caps:IntArray,val metrics:FloatArray,val forecasts:Array<FloatArray>
@@ -36,7 +36,7 @@ class AbilityShopData(
                 put(TankMetric.COMMAND_RANGE,p.droneCommandRange(seat))
                 put(TankMetric.DRONE_SIZE,p.droneRadius(seat)*2f);put(TankMetric.DRONE_TARGETS,p.droneTargets(seat).toFloat())
             }else{
-                put(TankMetric.FIRE_RATE,p.fireRate(seat));put(TankMetric.RELOAD,1f/p.fireRate(seat))
+                put(TankMetric.DPS,p.damagePerSecond(seat));put(TankMetric.RELOAD,1f/p.fireRate(seat))
                 put(TankMetric.RANGE,p.range(seat));put(TankMetric.SIZE,p.bulletRadius(seat)*2f)
                 put(TankMetric.PIERCE,p.pierce(seat).toFloat());put(TankMetric.PROJECTILE_SPEED,p.bulletSpeed(seat))
             }
@@ -56,20 +56,20 @@ class AbilityShopData(
             scratch.startingSkillNodes[0]=pl.startingSkillNodes[seat];scratch.setSkills(0,pl.skillMask(seat));scratch.expansionProfiles[0]=pl.expansionProfiles[seat];scratch.surge[0]=0;scratch.sinceHit[0]=0;scratch.techniqueActive[0]=0
             // Show permanent run upgrades. Low-health, no-hit and active ability bonuses expire during play.
             scratch.perks[0]=scratch.perks[0] and (1 shl Perks.LAST_STAND).inv()
-            pl.finishQuality[seat].copyInto(scratch.finishQuality[0]);ranks.copyInto(scratch.levels[0]);scratch.cardQuality[0]=pl.cardQuality[seat]
+            pl.rankPowerBonus[seat].copyInto(scratch.rankPowerBonus[0]);ranks.copyInto(scratch.levels[0]);scratch.cardQuality[0]=pl.cardQuality[seat]
             scratch.hp[0]=pl.hp[seat];scratch.maxHp[0]=pl.maxHp[seat]
             val metrics=values(scratch,0)
             val forecasts=Array(SHOP_SLOTS){slot->
                 val id=w.shop.item(seat,slot);val levels=w.shop.levelsBought(w,seat,slot)
-                pl.finishQuality[seat].copyInto(scratch.finishQuality[0]);scratch.cardQuality[0]=pl.cardQuality[seat]
+                pl.rankPowerBonus[seat].copyInto(scratch.rankPowerBonus[0]);scratch.cardQuality[0]=pl.cardQuality[seat]
                 ranks.copyInto(scratch.levels[0]);scratch.hp[0]=pl.hp[seat];scratch.maxHp[0]=pl.maxHp[seat]
                 if(id>=0&&levels>0&&Upgrades.offered(id,f)){
                     scratch.levels[0][id]+=levels
                     val tier=w.shop.rarity(seat,slot)
                     scratch.cardQuality[0]=UpgradeOffers.withQuality(scratch.cardQuality[0],id,tier)
-                    val final=w.shop.finalQuality(w,seat,slot)
-                    if(final)scratch.finishQuality[0][id]=(tier.ordinal+1).toByte()
-                    val hp=Upgrades.purchaseHp(id,levels,tier) + if(final)Upgrades.finalHp(id,tier) else 0
+                    val previous = scratch.rankPowerBonus[0][id]
+                    scratch.rankPowerBonus[0][id] += Upgrades.rankPower(id,levels,tier)
+                    val hp=Upgrades.purchaseHp(id,levels,tier) + Upgrades.bonusHp(id,scratch.rankPowerBonus[0][id]) - Upgrades.bonusHp(id,previous)
                     scratch.maxHp[0]+=hp
                     scratch.hp[0]=(scratch.hp[0]+hp).coerceAtMost(scratch.maxHp[0])
                 }

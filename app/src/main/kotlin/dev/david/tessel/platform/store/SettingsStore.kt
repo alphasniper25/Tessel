@@ -110,6 +110,7 @@ data class Settings(
     val relayCertificatePin:String="",
     val allowInsecureRelay:Boolean=false,
     val rewardedContinues:Boolean=false,
+    val battleLayout: Map<BattleButton,ButtonPlacement> = emptyMap(),
     val abilityTreeShop:Boolean=true, // Legacy preference retained; live shop always uses the map.
 )
 
@@ -168,6 +169,7 @@ class SettingsStore(context: Context) {
             .putBoolean(KEY_DEV_INVINCIBLE, next.dev.invincible)
             .putBoolean(KEY_DEV_NO_SPAWNS, next.dev.noSpawns)
             .putFloat(KEY_DEV_SPEED, next.dev.speed)
+            .putStringSet("battle_layout",ButtonPlacement.encode(next.battleLayout))
             .putString("tank_class", next.tankClass.name)
             .putInt("cosmetic_owned", next.cosmeticOwned)
             .putString("tank_look", next.tankLook.encode())
@@ -201,6 +203,7 @@ class SettingsStore(context: Context) {
         breakEvery = prefs.getInt(KEY_BREAK, 0).coerceIn(0, MAX_BREAK_MINUTES),
         tutorialSeen = prefs.getBoolean(KEY_TUTORIAL, false),
         devUnlocked = dev.david.tessel.BuildConfig.DEBUG && prefs.getBoolean(KEY_DEV_UNLOCKED, false),
+        battleLayout = ButtonPlacement.decode(prefs.getStringSet("battle_layout",emptySet()).orEmpty()),
         tankClass = enumOr(prefs.getString("tank_class", null), CharacterDef.BALANCED),
         cosmeticOwned = prefs.getInt("cosmetic_owned", GarageCatalog.defaultMask),
         tankLoadouts = TankLoadout.decode(prefs.getStringSet("tank_loadouts",emptySet()).orEmpty()),

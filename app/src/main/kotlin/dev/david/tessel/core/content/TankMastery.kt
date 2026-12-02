@@ -10,7 +10,7 @@ internal data class MasteryPurchase(val frame:TankEvolution,val effect:Expansion
     val layer get()=if(gate)number else (number-1)/TankMastery.PER_LAYER+1
     val id get()=TankMastery.id(frame,effect,number,gate)
     val label get()=when(effect){
-        ExpansionEffect.POWER->when{frame.drones->"Drone impact";frame.melee->"Ram damage";frame.heavyCannon->"Shell damage";else->"Shot damage"}
+        ExpansionEffect.POWER->when{frame.drones->"Drone impact";frame.melee->"Ram damage";frame.heavyCannon->"Shell damage";else->"Bullet damage"}
         ExpansionEffect.TEMPO->when{frame.drones->"Drone replacement";frame.melee->"Shield recharge";else->"Reload speed"}
         else->when(PassiveExpansion.signature(frame)){
             SignatureEffect.RAM_POWER->"Charge speed"
