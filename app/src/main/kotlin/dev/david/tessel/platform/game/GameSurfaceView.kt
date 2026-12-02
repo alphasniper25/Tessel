@@ -150,20 +150,9 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     private val shopFlow = MutableStateFlow<ShopView?>(null)
     private val battleFrameFlow=MutableStateFlow(TankEvolution.BASIC)
     val battleFrame:StateFlow<TankEvolution> = battleFrameFlow
-    private val specialModeFlow=MutableStateFlow(0)
-    val specialMode:StateFlow<Int> = specialModeFlow
-    data class TechniqueView(val rank:Int=0,val modes:Int=1,val active:Int=0,val cooldown:Int=0,val canSwitch:Boolean=false,val alternate:Boolean=false)
+    data class TechniqueView(val rank:Int=0,val active:Int=0,val cooldown:Int=0)
     private val techniqueFlow=MutableStateFlow(TechniqueView())
     val technique:StateFlow<TechniqueView> = techniqueFlow
-    fun setSpecialMode(value:Int)=onGameThread{
-        specialModeFlow.value=Techniques.allowedMode(techniqueFlow.value.modes,value)
-    }
-    fun setTankMode(enabled:Boolean)=onGameThread{
-        if(current!=Mode.PLAYING||duelFlow.value||heldFlow.value)return@onGameThread
-        val frame=battleFrameFlow.value
-        if(playingAs==Role.CLIENT)client?.action(Wire.SET_TANK_MODE,(frame.ordinal shl 1) or if(enabled)1 else 0)
-        else world.setTankMode(HOST_PLAYER,frame,enabled)
-    }
     fun activateTechnique()=onGameThread{
         if(current!=Mode.PLAYING||duelFlow.value||heldFlow.value)return@onGameThread
         if(playingAs==Role.CLIENT)client?.action(Wire.ACTIVATE_TECHNIQUE,battleFrameFlow.value.ordinal)
@@ -1108,17 +1097,15 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         autopilot?.drive(if (playingAs == Role.CLIENT && c != null) c.view else world, me, inputs[0])
         val localView=if(playingAs==Role.CLIENT&&c!=null)c.view else world
         val frame=if(playingAs==Role.CLIENT)c?.latest?.evolution?.get(me)?:localView.players.evolution[me] else localView.players.evolution[me]
-        if(battleFrameFlow.value!=frame){battleFrameFlow.value=frame;specialModeFlow.value=loadouts[frame]?.droneMode ?: 0}
+        if(battleFrameFlow.value!=frame){battleFrameFlow.value=frame}
         val top=if(playingAs==Role.CLIENT)c?.latest else null
         val pl=localView.players
         val rank=top?.techniqueRank?.get(me)?:pl.techniqueRank(me)
         val modes=top?.droneModes?.get(me)?:pl.droneModes(me)
         val active=top?.techniqueActive?.get(me)?:pl.techniqueActive[me]
         val cooldown=top?.techniqueCooldown?.get(me)?:pl.techniqueCooldown[me]
-        techniqueFlow.value=TechniqueView(rank,modes,(active+TICK_HZ-1)/TICK_HZ,(cooldown+TICK_HZ-1)/TICK_HZ,
-            top?.tankModeUnlocked?.get(me) ?: pl.expansionProfiles[me].hasTank(frame),top?.alternate?.get(me) ?: pl.expansionProfiles[me].alternate(frame))
-        val mode=Techniques.allowedMode(modes,specialModeFlow.value)
-        if(mode!=specialModeFlow.value)specialModeFlow.value=mode
+        techniqueFlow.value=TechniqueView(rank,(active+TICK_HZ-1)/TICK_HZ,(cooldown+TICK_HZ-1)/TICK_HZ)
+        val mode=Techniques.allowedMode(modes,loadouts[frame]?.droneMode ?: 0)
         inputs[0].specialMode=if(frame.drones)mode else 0
         if(current==Mode.PLAYING&&playingAs==Role.CLIENT&&rank>0&&active>0&&!inputs[0].fire&&
             Techniques.of(frame).kind==TechniqueKind.AUTO_AIM)
@@ -1487,15 +1474,11 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
                     val frame=remote?.evolution?.get(me)?:shown.players.evolution[me]
                     val barrels=remote?.volley?.get(me)?:shown.players.volley(me)
                     val radius=remote?.bulletRadius?.get(me)?:shown.players.bulletRadius(me)
-                    val ax=ev.dx[i];val ay=ev.dy[i]
                     val mounts=TankWeaponGeometry.projectileMounts(frame,barrels,radius)
                     for(k in mounts.indices){
                         if (ev.ref[i] != 0 && ev.ref[i] != k + 1) continue
                         val m = mounts[k]
-                        val x=ev.x[i]+m.muzzleX(ax,ay)*Balance.PLAYER_RADIUS
-                        val y=ev.y[i]+m.muzzleY(ax,ay)*Balance.PLAYER_RADIUS
-                        val angle=Math.toDegrees(kotlin.math.atan2(m.directionY(ax,ay),m.directionX(ax,ay)).toDouble()).toFloat()
-                        renderer.cosmeticEvent(visual,x,y,shown.tick,angle)
+                        renderer.muzzle(m,shown.tick)
                     }
                 }else renderer.cosmeticEvent(visual,ev.x[i],ev.y[i],shown.tick)
             }
@@ -1729,7 +1712,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         xpNoticeFlow.value=""
         recorded = false
         if(excludedCampaign)hud.notice("Unranked test run · no XP or rewards",SystemClock.uptimeMillis())
-        battleFrameFlow.value=world.players.evolution[0];specialModeFlow.value=loadouts[battleFrameFlow.value]?.droneMode ?: 0;techniqueFlow.value=TechniqueView()
+        battleFrameFlow.value=world.players.evolution[0];techniqueFlow.value=TechniqueView()
         rematchFlow.value = RematchView()
         shards.clear()
         shopFlow.value = null

@@ -16,19 +16,37 @@ internal class AfterburnTrail {
     private var lastX=0f
     private var lastY=0f
 
+    var heading:Float?=null
+        private set
+    private var remainder=0f
     fun sample(item:Int,stage:Int,tick:Int,x:Float,y:Float){
         val dx=x-lastX
         val dy=y-lastY
-        val distance=dx*dx+dy*dy
-        if(stage!=lastStage || item!=lastItem || tick<lastTick || distance>10000f || lastTick<0){
+        val distance=kotlin.math.hypot(dx,dy)
+        if(stage!=lastStage || item!=lastItem || tick<lastTick || distance>100f || lastTick<0){
             ticks.fill(-1);lastStage=stage;lastItem=item;lastTick=tick;lastX=x;lastY=y
+            remainder=0f;heading=null
             return
         }
-        if(item<0 || distance<25f || tick-lastTick<2)return
-        ticks[next]=tick;xs[next]=lastX;ys[next]=lastY
-        angles[next]=Math.toDegrees(atan2(dy,dx).toDouble()).toFloat()
-        next=(next+1)%capacity
-        lastTick=tick;lastX=x;lastY=y
+        if(tick==lastTick)return
+        lastTick=tick
+        if(distance>.001f){
+            val ux=dx/distance;val uy=dy/distance
+            val angle=Math.toDegrees(atan2(dy,dx).toDouble()).toFloat()
+            heading=angle
+            if(item!=-1){
+                val radius=dev.david.tessel.core.content.Balance.PLAYER_RADIUS
+                val spacing=radius*.48f
+                var at=spacing-remainder
+                while(at<=distance){
+                    val offset=at-radius*.75f
+                    ticks[next]=tick;xs[next]=lastX+ux*offset;ys[next]=lastY+uy*offset;angles[next]=angle
+                    next=(next+1)%capacity;at+=spacing
+                }
+                remainder=(remainder+distance)%spacing
+            }
+        }
+        lastX=x;lastY=y
     }
 
     inline fun visible(tick:Int,stamp:(Float,Float,Float,Int)->Unit){

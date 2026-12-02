@@ -28,7 +28,7 @@ class TankArt {
         val start = if (shape == HullVisual.SQUARE) PI/4 else -PI/2
         FloatArray(n*2) { i -> val a=start+(i/2)*2*PI/n; if(i%2==0) cos(a).toFloat() else sin(a).toFloat() }
     }
-    fun draw(c: Canvas, x: Float, y: Float, r: Float, ax: Float, ay: Float, character: CharacterDef, look: TankLook, defaultBody: Int, defaultFacet: Int, ground: Int, hurt: Boolean = false, alpha: Int = 255, evolution: TankEvolution = TankEvolution.BASIC, shieldCooldown: Int = 0, barrelCount:Int=evolution.barrels,projectileRadius:Float=TankWeaponGeometry.baseRadius(evolution)) {
+    fun draw(c: Canvas, x: Float, y: Float, r: Float, ax: Float, ay: Float, character: CharacterDef, look: TankLook, defaultBody: Int, defaultFacet: Int, ground: Int, hurt: Boolean = false, alpha: Int = 255, evolution: TankEvolution = TankEvolution.BASIC, shieldCooldown: Int = 0, barrelCount:Int=evolution.barrels,projectileRadius:Float=TankWeaponGeometry.baseRadius(evolution),hullHeading:Float?=null) {
         val paint = GarageCatalog.items.getOrNull(look.paint)?.color ?: 0
         val body = if (paint == 0 || hurt) defaultBody else paint
         val facet = if (paint == 0 || hurt) defaultFacet else cosmeticFacets[look.paint]
@@ -85,7 +85,7 @@ class TankArt {
         val shape = GarageCatalog.hull(look,character)
         fill.color = body; fill.alpha = alpha
         if (shape==HullVisual.CRAWLER || shape==HullVisual.HOVER || shape==HullVisual.WEDGE) {
-            c.save();c.translate(x,y);c.rotate(Math.toDegrees(atan2(uy,ux).toDouble()).toFloat());c.scale(r,r)
+            c.save();c.translate(x,y);c.rotate(hullHeading ?: Math.toDegrees(atan2(uy,ux).toDouble()).toFloat());c.scale(r,r)
             for(side in SIDES){
                 c.save();c.scale(1f,side)
                 fill.color=body;fill.alpha=alpha

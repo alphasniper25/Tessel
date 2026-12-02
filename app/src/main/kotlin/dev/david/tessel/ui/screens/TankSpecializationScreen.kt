@@ -1,6 +1,7 @@
 package dev.david.tessel.ui.screens
 
 import dev.david.tessel.ui.components.Segmented
+import kotlinx.coroutines.launch
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -86,11 +87,16 @@ internal fun TankSpecializationScreen(ledger:Ledger,onUnlock:(TankEvolution)->Bo
     backLabel:String="Home",onPassives:(()->Unit)?=null,
     loadouts:Map<TankEvolution,TankLoadout> = emptyMap(),onLoadout:((TankEvolution,TankLoadout)->Unit)?=null,
     onMastery:((TankEvolution,String)->Boolean)?=null,
+    onUpgradeAll:((TankBulkResult)->Boolean)?=null,onMaxTree:(()->Int)?=null,
+    tankClass:CharacterDef=CharacterDef.BALANCED,tankLook:TankLook=TankLook(),
     onLevelUp:((TankLevelQuote)->Boolean)?=null,onTrain:((TankEvolution,String)->Boolean)?=null) {
     var focus by rememberSaveable{mutableIntStateOf(TankEvolution.BASIC.ordinal)}
     var lane by rememberSaveable(focus){mutableIntStateOf(0)}
     // -1 shows the overview, 0 the core, and 1–3 the selected research ring.
     var ring by rememberSaveable(focus){mutableIntStateOf(-1)}
+    var bulk by rememberSaveable(focus){mutableStateOf(false)}
+    var adminBusy by remember{mutableStateOf(false)}
+    val scope=rememberCoroutineScope()
     var prestige by rememberSaveable{mutableStateOf(false)}
     var finding by rememberSaveable{mutableStateOf(false)}
     var destination by rememberSaveable{mutableIntStateOf(-1)}
@@ -108,6 +114,11 @@ internal fun TankSpecializationScreen(ledger:Ledger,onUnlock:(TankEvolution)->Bo
         Row(Modifier.fillMaxWidth().height(40.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
             DepotAction(backLabel,onBack,Modifier.width(80.dp).fillMaxHeight())
             FitText("Tank research",21f,c.ink,Modifier.weight(1f),true)
+            if(onMaxTree!=null)SmallButton("Max tank tree",{
+                if(!adminBusy){adminBusy=true;scope.launch{
+                    try{kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){onMaxTree()}}finally{adminBusy=false}
+                }}
+            },Modifier.width(90.dp).testTag("max-tank-tree"),enabled=!adminBusy)
             DepotWallet(DepotCurrency.GEMS,ledger.gems)
             DepotAction("Find tank",{finding=true},Modifier.width(78.dp).fillMaxHeight())
             if(onPassives!=null && backLabel!="Passives")DepotAction("Passives",onPassives,Modifier.width(80.dp).fillMaxHeight())
@@ -130,7 +141,7 @@ internal fun TankSpecializationScreen(ledger:Ledger,onUnlock:(TankEvolution)->Bo
                 else -> (0..3).toList()
             }
             Column(Modifier.weight(.47f).fillMaxHeight().depotPanel().padding(9.dp)){
-                TankLevelHeader(f,ledger,opened,onLevelUp,
+                TankLevelHeader(f,ledger,opened,tankClass,tankLook,if(onUpgradeAll!=null)({bulk=true})else null,onLevelUp,
                     if(onPrestige!=null)({prestige=true}) else null)
                 key(focus,ring,lane){
                     Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(top=5.dp),
@@ -151,6 +162,12 @@ internal fun TankSpecializationScreen(ledger:Ledger,onUnlock:(TankEvolution)->Bo
                             }
                             FitText("Includes ${ability.name} and ${ability.mode.title}",12f,c.ink2,Modifier.fillMaxWidth())
                         }else{
+                                if(onLoadout!=null && ring<=0){
+                                    FitText("Tank mode",13f,c.ink2,Modifier.fillMaxWidth())
+                                    Segmented(listOf("Standard",ability.mode.title),if(kit.alternate)1 else 0,
+                                        {onLoadout(f,kit.copy(alternate=it==1))})
+                                    FitText(ability.mode.description,12f,c.ink2,Modifier.fillMaxWidth(),maxLines=2)
+                                }
                             if(ring==0){
                                 val rank=Techniques.rank(f,ledger.expansions)
                                 FitText("${ability.name} · Rank $rank",17f,c.accent,Modifier.fillMaxWidth(),true)
@@ -165,12 +182,6 @@ internal fun TankSpecializationScreen(ledger:Ledger,onUnlock:(TankEvolution)->Bo
                                     }
                                     if(onLoadout!=null)SmallButton(if(kit.equipped(TankLoadout.ABILITY))"Unequip ability" else "Equip ability",
                                         {onLoadout(f,kit.toggle(TankLoadout.ABILITY))},Modifier.weight(1f))
-                                }
-                                if(onLoadout!=null){
-                                    FitText("Tank mode",13f,c.ink2,Modifier.fillMaxWidth())
-                                    Segmented(listOf("Standard",ability.mode.title),if(kit.alternate)1 else 0,
-                                        {onLoadout(f,kit.copy(alternate=it==1))})
-                                    FitText(ability.mode.description,12f,c.ink2,Modifier.fillMaxWidth(),maxLines=2)
                                 }
                                 if(f.drones && onLoadout!=null)Row(horizontalArrangement=Arrangement.spacedBy(3.dp)){
                                     for((mode,name) in listOf("Assault","Focus","Guard").withIndex()){
@@ -230,11 +241,31 @@ internal fun TankSpecializationScreen(ledger:Ledger,onUnlock:(TankEvolution)->Bo
             }
         }
     }
+    if(bulk && onUpgradeAll!=null){
+        val quote by produceState<TankBulkResult?>(null,ledger,f){
+            value=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default){ledger.copy(false).upgradeTankStats(f)}
+        }
+        Dialog(onDismissRequest={bulk=false}){
+            Column(Modifier.widthIn(max=340.dp).depotPanel().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                FitText("Upgrade all · ${f.label}",19f,c.ink,bold=true)
+                val q=quote
+                FitText(when{
+                    q==null->"Checking available ranks…"
+                    q.ranks==0->"No affordable stat ranks in the open tiers."
+                    else->"${q.ranks} stat ranks · ${q.free} earned upgrades · ${q.gems} Gems"
+                },15f,c.ink2,Modifier.fillMaxWidth())
+                Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                    SmallButton("Close",{bulk=false},Modifier.weight(1f))
+                    if(q!=null && q.ranks>0)SmallButton("Buy ranks",{onUpgradeAll(q);bulk=false},Modifier.weight(1f),active=true)
+                }
+            }
+        }
+    }
     if(prestige&&onPrestige!=null)PrestigeDialog(ledger,f,{onPrestige(f,it)}){prestige=false}
 }
 
 @Composable
-private fun TankLevelHeader(frame:TankEvolution,ledger:Ledger,opened:Int,onLevelUp:((TankLevelQuote)->Boolean)?,onPrestige:(()->Unit)?){
+private fun TankLevelHeader(frame:TankEvolution,ledger:Ledger,opened:Int,tankClass:CharacterDef,tankLook:TankLook,bulk:(()->Unit)?,onLevelUp:((TankLevelQuote)->Boolean)?,onPrestige:(()->Unit)?){
     val c=Theme.colors
     val xp=ledger.campaign.experience(frame)
     val progress=CampaignBook.levelProgress(xp)
@@ -243,8 +274,12 @@ private fun TankLevelHeader(frame:TankEvolution,ledger:Ledger,opened:Int,onLevel
     val free=ledger.freeTankUpgrades(frame)
     Column(Modifier.fillMaxWidth().testTag("tank-level-header"),verticalArrangement=Arrangement.spacedBy(3.dp)){
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
-            FitText(frame.label,22f,c.ink,Modifier.weight(1f),true)
-            FitText("Level ${progress.level}",18f,c.accent,bold=true)
+            TankPreview(tankClass,tankLook,Modifier.size(54.dp).testTag("selected-tank-preview"),evolution=frame)
+            Column(Modifier.weight(1f)){
+                FitText(frame.label,20f,c.ink,Modifier.fillMaxWidth(),true)
+                FitText("Level ${progress.level}",15f,c.accent,bold=true)
+            }
+            if(bulk!=null)SmallButton("Upgrade all",bulk,Modifier.width(84.dp).testTag("upgrade-all"),enabled=opened>0)
         }
         val fraction=if(progress.full)1f else progress.earned.toFloat()/progress.required
         Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(c.track).progressSemantics(fraction)){

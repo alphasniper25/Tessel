@@ -51,7 +51,8 @@ object Workshop{
     fun shelf(id:Int):Shelf {
         val finish=item(id)
         return when {
-            finish?.slot==FinishSlot.TRIM || (finish==null && GarageCatalog.items[id].slot==CosmeticSlot.PAINT)->Shelf.COLORS
+            finish==null && GarageCatalog.items[id].slot==CosmeticSlot.PAINT->Shelf.COLORS
+            finish?.slot==FinishSlot.TRIM->Shelf.BODY
             finish?.slot==FinishSlot.CHARM->Shelf.ATTACHMENTS
             finish==null || finish.slot==FinishSlot.SKIN->Shelf.BODY
             else->Shelf.EFFECTS
@@ -70,20 +71,27 @@ object Workshop{
     fun stock(window:Long,owned:Long,recipeOwned:(Int)->Boolean):List<Int>{
         if(window<0)return emptyList()
         val available=ids.filter{if(it in 124..219)!recipeOwned(it-FIRST) else owned and (1L shl index(it))==0L}
-        val groups=Shelf.entries.map{category->available.filter{shelf(it)==category}.sortedBy{if(it in 26..28 || it>=226)it-1000 else it}}
-        val rotated=groups.map{group->
-            if(group.isEmpty())emptyList() else {
-                // First cycle of the Dec 2 workshop update starts with the newly added styles.
-                val start=Math.floorMod(window-124736L,group.size.toLong()).toInt()
-                group.drop(start)+group.take(start)
+        return Shelf.entries.flatMap { category ->
+            val group=available.filter { shelf(it)==category }.sortedBy { id ->
+                if(id in 26..28 || id>=220) id-1000 else id
+            }
+            if(group.isEmpty()) emptyList() else {
+                val start=(Math.floorMod(window,group.size.toLong())*4 % group.size).toInt()
+                List(minOf(4,group.size)) { offset -> group[(start+offset)%group.size] }
             }
         }
-        val picks=mutableListOf<Int>()
-        for(i in 0 until 4)for(group in rotated){
-            group.getOrNull(i)?.let(picks::add)
-            if(picks.size==4)return picks
+    }
+
+    /** One remaining offer in each shelf has a rotating markdown. All quotes use the same inventory snapshot. */
+    fun offers(ledger:Ledger,window:Long):List<WorkshopQuote> {
+        val available=stock(ledger,window).filterNot { owned(ledger,it) }
+        return available.groupBy(::shelf).flatMap { (category,ids) ->
+            val sale=ids[Math.floorMod(window + category.ordinal,ids.size.toLong()).toInt()]
+            ids.map { id ->
+                val base=quote(id,window)!!
+                if(id==sale)base.copy(price=(base.price*3/4).coerceAtLeast(1)) else base
+            }
         }
-        return picks
     }
     fun stock(ledger:Ledger,window:Long)=stock(window,ledger.campaign.featuredOwned,ledger.campaign::featuredRecipeOwned)
     fun featured(window:Long,owned:Long,recipeOwned:(Int)->Boolean={false}):List<Int>{

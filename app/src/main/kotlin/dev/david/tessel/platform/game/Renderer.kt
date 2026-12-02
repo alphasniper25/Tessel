@@ -37,6 +37,10 @@ class Renderer(private val density: Float, palette: Palette) {
     private val finishArt=FinishArt()
     private val wake=AfterburnTrail()
     private val finishBursts=CosmeticBursts()
+    fun muzzle(m:dev.david.tessel.core.content.BarrelMount,tick:Int){
+        val equipped=if(reducedFinishes)-1 else finishBook?.selected(dev.david.tessel.core.content.FinishSlot.MUZZLE.ordinal)?:-1
+        finishBursts.barrel(if(equipped<0)FinishArt.STANDARD_FLASH else equipped,m,tick)
+    }
     fun cosmeticEvent(slot:dev.david.tessel.core.content.FinishSlot,x:Float,y:Float,tick:Int,heading:Float=0f){
         if(reducedFinishes)return
         val equipped=finishBook?.selected(slot.ordinal)?:-1
@@ -110,9 +114,10 @@ class Renderer(private val density: Float, palette: Palette) {
         canvas.drawRect(view.left, view.top, view.right, view.bottom, fill)
         drawFloor(canvas, view)
         if(me in 0 until w.playerCount){
-            val item=if(!preview && !reducedFinishes && w.players.present[me] && w.players.hp[me]>0)finishBook?.selected(3)?:-1 else -1
+            val item=if(!preview && !reducedFinishes && w.players.present[me] && w.players.hp[me]>0)finishBook?.selected(3)?.takeIf{it>=0} ?:
+                (if(dev.david.tessel.core.content.GarageCatalog.hull(w.players.appearance[me],w.players.character[me])==dev.david.tessel.core.content.HullVisual.HOVER)-1 else FinishArt.STANDARD_TREAD) else -1
             wake.sample(item,w.stage,w.tick,w.players.x[me],w.players.y[me])
-            if(item>=0)wake.visible(w.tick){wx,wy,heading,opacity->
+            if(item!=-1)wake.visible(w.tick){wx,wy,heading,opacity->
                 finishArt.mark(canvas,item,view.screenX(wx),view.screenY(wy),Balance.PLAYER_RADIUS*view.scale,heading,opacity)
             }
         }
@@ -126,7 +131,6 @@ class Renderer(private val density: Float, palette: Palette) {
         shards.draw(canvas, view, fill)
         drawBullets(canvas, w, blend, view)
         drawHostile(canvas, w, blend, view)
-        if(!reducedFinishes)finishBursts.draw(canvas,finishArt,view,w.tick)
         drawDroneWing(canvas,w,blend,view)
         for (p in 0 until w.playerCount) {
             if (!w.players.present[p]) continue
@@ -135,6 +139,10 @@ class Renderer(private val density: Float, palette: Palette) {
                 p == me -> drawPlayer(canvas, w, p, blend, view)
                 else -> drawPartner(canvas, w, p, blend, view)
             }
+        }
+        if(!preview && me in 0 until w.playerCount){
+            val p=w.players
+            finishBursts.draw(canvas,finishArt,view,w.tick,lerp(p.prevX[me],p.x[me],blend),lerp(p.prevY[me],p.y[me],blend),p.aimX[me],p.aimY[me])
         }
         for (p in 0 until w.playerCount) if (w.players.present[p]) drawHealth(canvas, w, p, blend, view, p == me)
         drawTeammateMarkers(canvas,w,view,me)
@@ -487,7 +495,7 @@ class Renderer(private val density: Float, palette: Palette) {
         }
         tankArt.draw(canvas, x, y, Balance.PLAYER_RADIUS * view.scale, pl.aimX[p], pl.aimY[p], pl.character[p], pl.appearance[p],
             if (hurt) palette.danger else playerBody, if (hurt) palette.danger else playerFacet, palette.ground, hurt,
-            if (pl.invuln[p] > 0 && !hurt) GRACE_ALPHA else 255, pl.evolution[p], pl.shieldCooldown[p],barrelCount=pl.volley(p),projectileRadius=pl.visualBulletRadius(p))
+            if (pl.invuln[p] > 0 && !hurt) GRACE_ALPHA else 255, pl.evolution[p], pl.shieldCooldown[p],barrelCount=pl.volley(p),projectileRadius=pl.visualBulletRadius(p),hullHeading=if(local)wake.heading else null)
         val book=finishBook
         if(local && book!=null){
             val r=Balance.PLAYER_RADIUS*view.scale
@@ -495,7 +503,7 @@ class Renderer(private val density: Float, palette: Palette) {
                 if(id>=0)finishArt.draw(canvas,id,x,y,r)
             }
             val mount=book.selected(2)
-            if(mount>=0)finishArt.mount(canvas,mount,x,y,r,Math.toDegrees(kotlin.math.atan2(pl.aimY[p],pl.aimX[p]).toDouble()).toFloat())
+            if(mount>=0)finishArt.mount(canvas,mount,x,y,r,wake.heading ?: Math.toDegrees(kotlin.math.atan2(pl.aimY[p],pl.aimX[p]).toDouble()).toFloat())
         }
     }
 

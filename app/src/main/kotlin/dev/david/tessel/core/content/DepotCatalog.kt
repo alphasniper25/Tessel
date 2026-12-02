@@ -16,6 +16,9 @@ object DepotCatalog{
     const val GEM_AD_REWARD=1
     val cosmetics=GarageCatalog.items.filter{it.cost>0}.map{
         when(it.id){
+            26->DepotCosmetic(it.id,DepotCurrency.GEMS,12)
+            27->DepotCosmetic(it.id,DepotCurrency.GEMS,16)
+            28->DepotCosmetic(it.id,DepotCurrency.GEMS,18)
             24->DepotCosmetic(it.id,DepotCurrency.GEMS,B.Economy.CosmeticGems.indigo)
             25->DepotCosmetic(it.id,DepotCurrency.GEMS,B.Economy.CosmeticGems.rose)
             else->DepotCosmetic(it.id,DepotCurrency.GOLD,it.cost)

@@ -94,7 +94,6 @@ internal fun TesselApp(
     val ads=remember(game){(game.context as? android.app.Activity)?.let{dev.david.tessel.platform.ads.continueAds(it)} ?: dev.david.tessel.platform.ads.DisabledContinueAds()}
     val mode by game.mode.collectAsState()
     val battleFrame by game.battleFrame.collectAsState()
-    val specialMode by game.specialMode.collectAsState()
     val technique by game.technique.collectAsState()
     val adState by ads.state.collectAsState()
     val decision by game.decision.collectAsState()
@@ -221,23 +220,9 @@ internal fun TesselApp(
             )
         }
 
-        if(mode==Mode.PLAYING&&tutorialNow==null&&!held&&!duel){
-            val mod=Modifier.align(Alignment.TopEnd).windowInsetsPadding(WindowInsets.displayCutout).padding(top=62.dp,end=12.dp)
-            if(battleFrame.drones||technique.rank>0||technique.canSwitch){
-                Column(mod.width(if(battleFrame.drones)166.dp else 80.dp),horizontalAlignment=Alignment.End,verticalArrangement=Arrangement.spacedBy(4.dp)){
-                    if(battleFrame.drones){
-                        val modes=(0..2).filter{technique.modes and (1 shl it)!=0}
-                        if(modes.size>1)dev.david.tessel.ui.components.Segmented(modes.map{listOf("Assault","Focus","Guard")[it]},modes.indexOf(specialMode).coerceAtLeast(0),{i->game.setSpecialMode(modes[i])})
-                        else Text("Assault",Type.footnote,c.ink2)
-                    }
-                    if(technique.canSwitch){
-                        val title=dev.david.tessel.core.content.Techniques.of(battleFrame).mode.title
-                        dev.david.tessel.ui.screens.TankModeControl(title,technique.alternate){game.setTankMode(!technique.alternate)}
-                    }
-                    if(technique.rank>0){
-                        dev.david.tessel.ui.screens.TechniqueControl(battleFrame,technique.active,technique.cooldown,game::activateTechnique)
-                    }
-                }
+        if(mode==Mode.PLAYING && tutorialNow==null && !held && !duel && technique.rank>0){
+            Box(Modifier.align(Alignment.TopEnd).windowInsetsPadding(WindowInsets.displayCutout).padding(top=62.dp,end=12.dp)){
+                dev.david.tessel.ui.screens.TechniqueControl(battleFrame,technique.active,technique.cooldown,game::activateTechnique)
             }
         }
         val waitingOnSomeone = lobbyState is LobbyState.Reconnecting || held
@@ -547,6 +532,9 @@ internal fun TesselApp(
                 if(tanksOpen)dev.david.tessel.ui.screens.TankSpecializationScreen(ledger,
                     onUnlock=ledgerStore::checkoutTank,onBuy={frame,id->ledgerStore.buyTankResearch(frame,id)},
                     loadouts=settings.tankLoadouts,onLoadout={f,l->store.update { old->old.copy(tankLoadouts=old.tankLoadouts+(f to l)) }},
+                    onUpgradeAll=ledgerStore::upgradeTankStats,
+                    onMaxTree=if(dev.david.tessel.BuildConfig.DEBUG && settings.devUnlocked && !lobbyOpen)ledgerStore::maxTankTree else null,
+                    tankClass=settings.tankClass,tankLook=settings.tankLook,
                     onMastery=ledgerStore::buyMasteryWithGate,
                     onLevelUp=ledgerStore::buyTankLevel,onTrain=ledgerStore::trainTankRank,
                     onPrestige=if(!lobbyOpen&&lobbyState==LobbyState.Idle)ledgerStore::prestige else null,

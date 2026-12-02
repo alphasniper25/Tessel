@@ -75,15 +75,3 @@ internal fun TechniqueControl(frame:TankEvolution,active:Int,cooldown:Int,activa
         dev.david.tessel.ui.components.Text(label,dev.david.tessel.ui.theme.Type.footnote,c.ink.copy(alpha=.78f))
     }
 }
-
-@Composable
-internal fun TankModeControl(title:String,alternate:Boolean,switch:()->Unit){
-    val c=Theme.colors
-    val shape=androidx.compose.foundation.shape.CircleShape
-    Box(Modifier.size(44.dp).clip(shape).background(c.ground.copy(alpha=.20f))
-        .border(1.dp,if(alternate)c.accent else c.line,shape).clickable(onClick=switch)
-        .semantics{contentDescription="$title ${if(alternate)"on" else "off"}. Switch tank mode"},
-        contentAlignment=Alignment.Center){
-        dev.david.tessel.ui.components.Text(if(alternate)"Alt" else "Mode",dev.david.tessel.ui.theme.Type.footnote,c.ink)
-    }
-}

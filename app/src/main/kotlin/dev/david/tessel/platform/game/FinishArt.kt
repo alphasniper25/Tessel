@@ -10,7 +10,7 @@ import kotlin.math.*
 
 /** Original TESSEL vector motifs, reused at menu and combat scale. All drawing objects are pooled. */
 class FinishArt{
-    companion object{const val STANDARD_FLASH=-2}
+    companion object{const val STANDARD_FLASH=-2;const val STANDARD_TREAD=-3}
     fun flash(c:Canvas,x:Float,y:Float,r:Float,alpha:Int){
         pen.color=0xffffd477.toInt();pen.alpha=alpha;pen.style=Paint.Style.FILL
         path.rewind();path.moveTo(x,y);path.lineTo(x+r*.26f,y-r*.27f);path.lineTo(x+r,y);path.lineTo(x+r*.26f,y+r*.27f);path.close()
@@ -44,18 +44,19 @@ class FinishArt{
     }
     private val intArrayOfSides=floatArrayOf(-1f,1f)
     fun mark(c:Canvas,index:Int,x:Float,y:Float,r:Float,heading:Float,alpha:Int){
-        val item=Workshop.items.getOrNull(index)?:return
+        val item=Workshop.items.getOrNull(index)
         c.save();c.translate(x,y);c.rotate(heading);c.scale(r,r)
-        pen.color=colors[item.palette];pen.alpha=alpha.coerceIn(0,255);pen.style=Paint.Style.FILL
+        pen.color=if(index==STANDARD_TREAD)0xff859098.toInt() else colors[item?.palette?:0]
+        pen.alpha=if(index==STANDARD_TREAD)alpha/2 else alpha.coerceIn(0,255)
+        pen.style=Paint.Style.FILL
         for(side in intArrayOfSides){
-            val y0=.52f*side
-            when(item.variant){
-                0->c.drawOval(-.53f,y0-.15f,.28f,y0+.15f,pen)
-                1->c.drawRoundRect(-.74f,y0-.09f,.42f,y0+.09f,.09f,.09f,pen)
-                else->c.drawRoundRect(-.19f,y0-.19f,.19f,y0+.19f,.06f,.06f,pen)
+            val rail=.69f*side
+            when(item?.variant){
+                0->c.drawOval(-.42f,rail-.13f,.23f,rail+.13f,pen)
+                1->c.drawRoundRect(-.52f,rail-.08f,.28f,rail+.08f,.07f,.07f,pen)
+                else->c.drawRoundRect(-.10f,rail-.19f,.10f,rail+.19f,.035f,.035f,pen)
             }
         }
-        if(item.id==223){pen.color=0xffffe2a2.toInt();pen.alpha=alpha/2;c.drawOval(-.30f,-.09f,.13f,.09f,pen)}
         c.restore()
     }
     fun draw(c:Canvas,index:Int,x:Float,y:Float,r:Float,phase:Float=0f,alpha:Int=220){
@@ -81,18 +82,22 @@ class FinishArt{
             FinishSlot.SKIN->for(i in 0..v+1){val y0=-.45f+i*.28f;line(-.57f,y0,.02f,y0+.22f);line(.02f,y0+.22f,.54f,y0-.06f)}
             FinishSlot.CHARM->{c.rotate(phase*35);val n=3+v;path.rewind();for(i in 0 until 2*n){val a=i*Math.PI/n;val d=if(i%2==0).82f else .33f;val xx=cos(a).toFloat()*d;val yy=sin(a).toFloat()*d;if(i==0)path.moveTo(xx,yy)else path.lineTo(xx,yy)};path.close();c.drawPath(path,pen)}
             FinishSlot.TRAIL->for(i in 0..2){val a=(i-1)*.23f;line(-.12f,a,-.95f+v*.13f,-a+v*.07f)}
-            FinishSlot.MUZZLE->{pen.style=Paint.Style.FILL
-                if(item.id==226){
-                    path.rewind();path.moveTo(-.12f,0f);path.lineTo(.35f,-.26f);path.lineTo(1.47f,0f);path.lineTo(.35f,.26f);path.close();c.drawPath(path,pen)
-                    pen.color=0xffffedbb.toInt();pen.alpha=alpha;c.drawOval(.08f,-.075f,.87f,.075f,pen)
-                }else if(item.id==227){
-                    pen.style=Paint.Style.STROKE;pen.strokeWidth=.10f
-                    for(i in 0..2){val at=.13f+i*.42f;val h=.34f-i*.07f;c.drawOval(at-.10f,-h,at+.10f,h,pen)}
+            FinishSlot.MUZZLE->{
+                val reach=(1f-phase.coerceIn(0f,1f)*.60f)
+                c.scale(reach,reach)
+                if(item.id==227){
+                    pen.style=Paint.Style.STROKE;pen.strokeWidth=.12f
+                    for(i in 0..1){val at=.32f+i*.54f;val h=.34f-i*.11f;c.drawOval(at-.13f,-h,at+.13f,h,pen)}
                 }else{
-                c.drawOval(-.16f,-.16f,.16f,.16f,pen)
-                for(i in 0..2+v){val angle=-42f+84f*i/(2+v);c.save();c.rotate(angle)
-                    c.drawOval(.21f,-.07f,.96f,.07f,pen);c.restore()}
+                    pen.style=Paint.Style.FILL
+                    val length=if(item.id==226)1.55f else 1.02f+v*.16f
+                    path.rewind();path.moveTo(0f,-.09f);path.lineTo(.19f,-.32f);path.lineTo(.43f,-.14f)
+                    path.lineTo(length,0f);path.lineTo(.43f,.14f);path.lineTo(.19f,.32f);path.lineTo(0f,.09f);path.close()
+                    c.drawPath(path,pen)
+                    if(v==1)for(side in intArrayOfSides)c.drawLine(.10f,0f,.63f,.41f*side,pen)
                 }
+                pen.style=Paint.Style.FILL;pen.color=0xfffff4d0.toInt();pen.alpha=alpha.coerceIn(0,255)
+                c.drawOval(-.04f,-.085f,.61f,.085f,pen)
             }
             FinishSlot.HIT->for(i in 0..2+v)c.drawArc(-.8f,-.8f,.8f,.8f,i*360f/(3+v)+phase*25,32f+v*5f,false,pen)
             FinishSlot.BREAK->{pen.style=Paint.Style.FILL
@@ -108,13 +113,24 @@ class CosmeticBursts{
     private val n=Cosmetics.maxDecorations
     private val xs=FloatArray(n);private val ys=FloatArray(n);private val kinds=IntArray(n){-1};private val ticks=IntArray(n)
     private val angles=FloatArray(n)
+    private val mounted=BooleanArray(n)
     private var next=0
     fun add(index:Int,x:Float,y:Float,tick:Int,heading:Float=0f){if(index<0 && index!=FinishArt.STANDARD_FLASH)return;val i=next;next=(i+1)%n;xs[i]=x;ys[i]=y;kinds[i]=index;ticks[i]=tick;angles[i]=heading}
-    fun draw(canvas:Canvas,art:FinishArt,view:Viewport,tick:Int){
+    fun barrel(index:Int,m:dev.david.tessel.core.content.BarrelMount,tick:Int){
+        val i=next
+        add(index,m.tipX,m.tipY,tick,Math.toDegrees(m.angle.toDouble()).toFloat())
+        mounted[i]=true
+    }
+    fun draw(canvas:Canvas,art:FinishArt,view:Viewport,tick:Int,tankX:Float=0f,tankY:Float=0f,aimX:Float=1f,aimY:Float=0f){
+
         for(i in 0 until n){if(kinds[i]==-1)continue
             val age=tick-ticks[i];if(age !in 0..18){kinds[i]=-1;continue}
-            val x=view.screenX(xs[i]);val y=view.screenY(ys[i])
-            canvas.save();canvas.rotate(angles[i],x,y)
+            val barrel=mounted[i]
+            val rTank=dev.david.tessel.core.content.Balance.PLAYER_RADIUS
+            val x=view.screenX(if(barrel)tankX+(xs[i]*aimX-ys[i]*aimY)*rTank else xs[i])
+            val y=view.screenY(if(barrel)tankY+(xs[i]*aimY+ys[i]*aimX)*rTank else ys[i])
+            val heading=if(barrel)Math.toDegrees(atan2(aimY,aimX).toDouble()).toFloat() else 0f
+            canvas.save();canvas.rotate(heading+angles[i],x,y)
             val muzzle=kinds[i]==FinishArt.STANDARD_FLASH || Workshop.items.getOrNull(kinds[i])?.slot==FinishSlot.MUZZLE
             if(muzzle){
                 if(age<7){

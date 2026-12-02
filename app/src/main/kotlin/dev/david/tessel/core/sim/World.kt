@@ -1107,17 +1107,6 @@ class World(seed: Long = 1L) {
         }
     }
 
-    fun setTankMode(p:Int, frame:dev.david.tessel.core.content.TankEvolution, enabled:Boolean):Boolean {
-        if(p !in 0 until playerCount || duel.on || practice || phase!=Phase.FIGHT || players.evolution[p]!=frame || !players.alive(p))return false
-        val profile=players.expansionProfiles[p]
-        if(!profile.hasTank(frame))return false
-        if(profile.alternate(frame)!=enabled){
-            players.expansionProfiles[p]=profile.withMode(frame,enabled)
-            nextBarrel[p]=0
-        }
-        return true
-    }
-
     private fun shoot(p: Int): Float {
         val pl = players
         val speed = pl.bulletSpeed(p)

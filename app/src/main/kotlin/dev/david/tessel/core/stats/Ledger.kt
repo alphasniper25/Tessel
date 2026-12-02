@@ -562,6 +562,29 @@ class Ledger {
         val missing=gate?.takeIf{it.gate && it.id !in expansions}
         return (tankResearchPrice(id) ?: return null) + (missing?.let{tankResearchPrice(it.id)} ?: 0)
     }
+    /** Apply affordable ranks to the lowest lanes first. Every step uses normal purchase rules. */
+    internal fun upgradeTankStats(frame:TankEvolution):TankBulkResult {
+        val startingGems=gems
+        val startingFree=freeTankUpgrades(frame)
+        val cap=TankMastery.lastRank(tankRings(frame))
+        var purchased=0
+        if(ownsTank(frame))while(true){
+            val ranks=TankMastery.effects.map{masteryRank(frame,it)}+TankFitting.rank(frame,expansions)
+            val changed=ranks.indices.sortedBy{ranks[it]}.any{lane->
+                if(ranks[lane]>=cap)return@any false
+                val effect=TankMastery.effects.getOrNull(lane)
+                val id=if(effect==null)TankFitting.id(frame,ranks[lane]+1) else TankMastery.id(frame,effect,ranks[lane]+1)
+                when {
+                    freeTankUpgrades(frame)>0 && trainTankRank(frame,id)->true
+                    effect==null->buyTankResearch(frame,id)
+                    else->buyMasteryWithGate(frame,id)
+                }
+            }
+            if(!changed)break
+            purchased++
+        }
+        return TankBulkResult(frame,purchased,startingFree-freeTankUpgrades(frame),startingGems-gems)
+    }
     fun buyMasteryWithGate(frame:TankEvolution,id:String)=buyMasteryWithGate(frame,id,free=false)
     private fun buyMasteryWithGate(frame:TankEvolution,id:String,free:Boolean):Boolean {
         val cost=masteryPrice(frame,id) ?: return false
@@ -599,24 +622,24 @@ class Ledger {
     }
     fun ownsCosmetic(id:Int)=GarageCatalog.owned(cosmeticOwned,id)
     fun checkout(q:WorkshopQuote,actualWindow:Long):Boolean{
-        if(Workshop.quote(q.id,q.window)!=q||Workshop.owned(this,q.id))return false
-        if(q.window!=null && (actualWindow!=campaign.window || q.window!=actualWindow || q.id !in Workshop.stock(this,actualWindow)))return false
-        val f=Workshop.item(q.id)?:return buyCosmetic(q.id)
+        if(Workshop.owned(this,q.id))return false
+        val expected = if(q.window==null) Workshop.quote(q.id) else {
+            if(actualWindow!=campaign.window || q.window!=actualWindow)return false
+            Workshop.offers(this,actualWindow).firstOrNull { it.id==q.id }
+        }
+        if(q!=expected || q.id<Workshop.FIRST && !garageMigrated)return false
         when(q.currency){
             DepotCurrency.GOLD->{if(gold<q.price)return false;if(!infiniteGold)researchCores-=q.price}
             DepotCurrency.GEMS->{if(gems<q.price)return false;if(!infiniteGems)gemBalance-=q.price}
         }
-        campaign.ownEffect(f.id-Workshop.FIRST);return true
+        if(q.id<Workshop.FIRST)cosmeticOwned=cosmeticOwned or (1 shl q.id)
+        else campaign.ownEffect(q.id-Workshop.FIRST)
+        return true
     }
     fun buyCosmetic(id:Int):Boolean {
-        if(!garageMigrated||ownsCosmetic(id))return false
-        val offer=DepotCatalog.cosmetic(id)?:return false
-        when(offer.currency){
-            DepotCurrency.GOLD->{if(gold<offer.price)return false;if(!infiniteGold)researchCores-=offer.price}
-            DepotCurrency.GEMS->{if(gems<offer.price)return false;if(!infiniteGems)gemBalance-=offer.price}
-        }
-        cosmeticOwned=cosmeticOwned or (1 shl id)
-        return true
+        if(id>=Workshop.FIRST)return false
+        val quote=Workshop.quote(id)?:return false
+        return checkout(quote,0)
     }
     fun canClaimDaily(day:Long)=day>=0&&day>lastDailyDay
     /** Local test entitlement, not an authenticated time source. Release callers must be gated. */
@@ -994,3 +1017,5 @@ class Ledger {
         }
     }
 }
+
+internal data class TankBulkResult(val frame:TankEvolution,val ranks:Int,val free:Int,val gems:Int)

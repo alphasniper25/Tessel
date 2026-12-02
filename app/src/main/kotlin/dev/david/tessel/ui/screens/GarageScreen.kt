@@ -57,7 +57,7 @@ internal fun WorkshopPreview(settings:Settings,ledger:Ledger,id:Int?,modifier:Mo
         }
     }
     val bodyScale=remember{minOf(.30f,.42f/(TankWeaponGeometry.mounts(TankEvolution.BASIC).maxOfOrNull{kotlin.math.hypot(it.tipX,it.tipY)+it.tipWidth*.5f}?:1f).coerceAtLeast(1f))}
-    val phase=remember(id){mutableFloatStateOf(.45f)}
+    val phase=remember(id){mutableFloatStateOf(.04f)}
     LaunchedEffect(finishes,animated,settings.effectsQuality){
         if(animated && settings.effectsQuality!=dev.david.tessel.platform.store.EffectsQuality.LOW && (3 until finishes.size).any{finishes[it]>=0})
             while(true){kotlinx.coroutines.delay(60);phase.floatValue=(phase.floatValue+.055f)%1f}
@@ -84,9 +84,19 @@ internal fun WorkshopPreview(settings:Settings,ledger:Ledger,id:Int?,modifier:Mo
                     FinishSlot.TRAIL->Unit
                     FinishSlot.CHARM->art.mount(canvas,index,x,y,r,-36.87f)
                     FinishSlot.TRIM,FinishSlot.SKIN->art.draw(canvas,index,x,y,r)
+                    FinishSlot.MUZZLE->{
+                        val t=if(animated)(phase.floatValue*2f)%1f else .08f
+                        if(t<.40f){
+                            for(m in TankWeaponGeometry.projectileMounts(TankEvolution.BASIC)){
+                                val px=x+r*m.muzzleX(.8f,-.6f);val py=y+r*m.muzzleY(.8f,-.6f)
+                                canvas.save();canvas.rotate(-36.87f+Math.toDegrees(m.angle.toDouble()).toFloat(),px,py)
+                                art.draw(canvas,index,px,py,r*.95f,t/.40f,250-(160*t/.40f).toInt());canvas.restore()
+                            }
+                        }
+                    }
                     else->{
                         val t=phase.floatValue
-                        val d=if(slot==FinishSlot.MUZZLE)1.9f else 2.05f
+                        val d=2.05f
                         val px=x+r*d*.8f;val py=y-r*d*.6f
                         canvas.save();canvas.rotate(-36.87f,px,py)
                         art.draw(canvas,index,px,py,r*(.31f+.46f*t),t,235-(95*t).toInt());canvas.restore()
@@ -109,17 +119,21 @@ internal fun CosmeticTile(settings:Settings, ledger:Ledger, id:Int, modifier:Mod
 fun GarageScreen(settings: Settings, ledger: Ledger, onChange: ((Settings) -> Settings) -> Unit, onBack: () -> Unit,
     equipFinish:(Int)->Unit={},resetFinishes:()->Unit={}) {
     val c=Theme.colors
-    val ids=remember(ledger){GarageCatalog.items.map{it.id}.filter(ledger::ownsCosmetic)+Workshop.items.map{it.id}.filter{Workshop.owned(ledger,it)}}
+    var category by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(0) }
+    val owned=remember(ledger){GarageCatalog.items.map{it.id}.filter(ledger::ownsCosmetic)+Workshop.items.map{it.id}.filter{Workshop.owned(ledger,it)}}
+    val ids=remember(category,owned){if(category==0)owned else owned.filter{Workshop.shelf(it).ordinal+1==category}}
     AdaptiveMenu{
         Column(Modifier.fillMaxSize().background(c.ground).padding(8.dp)){
             AccountHeader("Tank Garage",ledger,onBack)
+            Segmented(listOf("All")+Workshop.Shelf.entries.map{it.title},category,{category=it})
             Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                 Column(Modifier.weight(.35f).fillMaxHeight()){
                     WorkshopPreview(settings,ledger,null,Modifier.fillMaxWidth().weight(1f))
                     Segmented(CharacterDef.entries.map{it.label},settings.tankClass.ordinal,{i->onChange{it.copy(tankClass=CharacterDef.fromId(i))}})
                     SmallButton("Default look",{onChange{it.copy(tankLook=TankLook())};resetFinishes()},Modifier.fillMaxWidth())
                 }
-                LazyVerticalGrid(GridCells.Adaptive(112.dp),Modifier.weight(.65f).fillMaxHeight().testTag("garage-grid"),
+                if(ids.isEmpty())Box(Modifier.weight(.65f).fillMaxHeight(),contentAlignment=Alignment.Center){FitText("No owned items in this category",14f,c.ink2,Modifier.padding(8.dp))}
+                else key(category){LazyVerticalGrid(GridCells.Adaptive(112.dp),Modifier.weight(.65f).fillMaxHeight().testTag("garage-grid"),
                     verticalArrangement=Arrangement.spacedBy(5.dp),horizontalArrangement=Arrangement.spacedBy(5.dp)){
                     items(ids,key={it}){id->
                         val finish=Workshop.item(id)
@@ -136,7 +150,7 @@ fun GarageScreen(settings: Settings, ledger: Ledger, onChange: ((Settings) -> Se
                             },Modifier.fillMaxWidth().height(35.dp).testTag("equip-"+id),enabled=!equipped || !base)
                         }
                     }
-                }
+                }}
             }
         }
     }

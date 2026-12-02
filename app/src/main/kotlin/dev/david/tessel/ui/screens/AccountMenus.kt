@@ -160,10 +160,11 @@ internal fun WorkshopStore(settings:dev.david.tessel.platform.store.Settings,led
     LaunchedEffect(current){tick(now)}
     val rules=dev.david.tessel.core.balance.GameBalance.Playtest.Cosmetics
     val window=ledger.campaign.window
-    val tabs=listOf("Offers","Coins & Gems")
-    var tab by rememberSaveable{mutableIntStateOf(0)}
+    val tabs=Workshop.Shelf.entries.map{it.title}+"Coins & Gems"
+    var tab by rememberSaveable(initial){mutableIntStateOf(initial?.takeIf{it in Workshop.ids}?.let{Workshop.shelf(it).ordinal}?:0)}
     var pick by rememberSaveable(initial){mutableStateOf(initial)}
-    val ids=remember(ledger,window){Workshop.stock(ledger,window).filterNot{Workshop.owned(ledger,it)}}
+    val offers=remember(ledger,window,tab){Workshop.offers(ledger,window).filter{Workshop.shelf(it.id).ordinal==tab}.associateBy{it.id}}
+    val ids=offers.keys
     val selected=pick?.takeIf{it in ids}?:ids.firstOrNull()
     val left=((window+1)*rules.windowHours*3600-now/1000).coerceIn(0,86400)
     val c=Theme.colors
@@ -171,7 +172,7 @@ internal fun WorkshopStore(settings:dev.david.tessel.platform.store.Settings,led
         .slideTabs(tab,tabs.size){tab=it;pick=null}){
         AccountHeader("Shop",ledger,back)
         dev.david.tessel.ui.components.Segmented(tabs,tab,{tab=it;pick=null})
-        if(tab==1){
+        if(tab==tabs.lastIndex){
             var gems by rememberSaveable{mutableStateOf(false)}
             val currency=if(gems)DepotCurrency.GEMS else DepotCurrency.GOLD
             val packs=DepotCatalog.packs(currency)
@@ -210,11 +211,13 @@ internal fun WorkshopStore(settings:dev.david.tessel.platform.store.Settings,led
                     FitText("All offers collected · $countdown",16f,c.ink2,Modifier.padding(12.dp))
                 }
             }else{
-                val quote=Workshop.quote(selected,window)!!
+                val quote=offers.getValue(selected)
+                val regular=Workshop.quote(selected)!!.price
                 Row(Modifier.fillMaxSize().padding(top=6.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                     Column(Modifier.weight(.39f).fillMaxHeight().depotPanel().padding(8.dp)){
                         val title=Workshop.item(selected)?.title?:GarageCatalog.items[selected].label
                         FitText(title,19f,c.ink,Modifier.fillMaxWidth(),true)
+                        if(quote.price<regular)FitText("Sale · was $regular ${quote.currency.label}",13f,c.accent,Modifier.fillMaxWidth())
                         WorkshopPreview(settings,ledger,selected,Modifier.fillMaxWidth().weight(1f).testTag("shop-preview"))
                         DepotAction("Buy · ${quote.price} ${quote.currency.label}",{buy(quote)},Modifier.fillMaxWidth().height(40.dp).testTag("buy-$selected"),
                             enabled=(if(quote.currency==DepotCurrency.GOLD)ledger.gold else ledger.gems)>=quote.price &&
@@ -224,15 +227,16 @@ internal fun WorkshopStore(settings:dev.david.tessel.platform.store.Settings,led
                         FitText(countdown,13f,c.ink2,Modifier.fillMaxWidth())
                         key(tab){LazyVerticalGrid(GridCells.Fixed(2),Modifier.fillMaxSize().testTag("store-list"),
                             horizontalArrangement=Arrangement.spacedBy(5.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
-                            items(ids,key={it}){id->
+                            items(ids.toList(),key={it}){id->
                                 val label=Workshop.item(id)?.title?:GarageCatalog.items[id].label
-                                val offer=Workshop.quote(id)!!
+                                val offer=offers.getValue(id)
+                                val sale=offer.price<Workshop.quote(id)!!.price
                                 val border=if(id==selected)c.accent else c.track
                                 Column(Modifier.height(76.dp).depotPanel().border(1.dp,border,RoundedCornerShape(8.dp))
                                     .clickable{pick=id}.semantics{contentDescription=label}.testTag("offer-$id").padding(3.dp),
                                     horizontalAlignment=Alignment.CenterHorizontally){
                                     WorkshopPreview(settings,ledger,id,Modifier.fillMaxWidth().weight(1f),animated=false)
-                                    FitText("${offer.price} ${offer.currency.label}",11f,if(offer.currency==DepotCurrency.GOLD)c.coin else c.accent,Modifier.padding(horizontal=2.dp))
+                                    FitText((if(sale)"Sale · " else "")+"${offer.price} ${offer.currency.label}",11f,if(offer.currency==DepotCurrency.GOLD)c.coin else c.accent,Modifier.padding(horizontal=2.dp))
                                 }
                             }
                         }}

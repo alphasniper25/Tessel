@@ -101,11 +101,14 @@ class MenuPatchInteractionTest{
         ui.onNodeWithTag("buy-$id").assertIsDisplayed().performClick()
         ui.onNodeWithTag("buy-$id").assertDoesNotExist()
         ui.onNodeWithText("Coins & Gems").performClick()
-        ui.onNodeWithText("Offers").performClick()
+        ui.onNodeWithText("Colors").performClick()
         val catalog=ui.onNodeWithTag("store-list").fetchSemanticsNode().config
         val lookup=catalog[androidx.compose.ui.semantics.SemanticsProperties.IndexForKey]
         assertEquals(-1,lookup(id))
         ui.onNodeWithText("Home").performClick()
+        ui.onNodeWithText("Bodywork").performClick()
+        ui.onNodeWithTag("equip-$id").assertDoesNotExist()
+        ui.onNodeWithText("Colors").performClick()
         ui.onNodeWithTag("garage-grid").performScrollToKey(id)
         ui.onNodeWithTag("equip-$id").performClick()
         ui.onNodeWithTag("equip-$id").assertIsEnabled().performClick()

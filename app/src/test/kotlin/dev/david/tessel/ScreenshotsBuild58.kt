@@ -96,6 +96,26 @@ open class ScreenshotsBuild58 {
         }
     }
 
+    @Test fun flashMovesWithItsBarrelWhileHullStrafes(){
+        val view=dev.david.tessel.platform.game.Viewport().apply{preview(240,150,0f,0f,160f)}
+        val art=dev.david.tessel.platform.game.FinishArt()
+        val bursts=dev.david.tessel.platform.game.CosmeticBursts()
+        val mount=TankWeaponGeometry.projectileMounts(TankEvolution.TRIPLET)[0]
+        bursts.barrel(dev.david.tessel.platform.game.FinishArt.STANDARD_FLASH,mount,10)
+        val image=Bitmap.createBitmap(240,150,Bitmap.Config.ARGB_8888)
+        val canvas=android.graphics.Canvas(image)
+        fun firstPixelX(x:Float,aim:Float):Int{
+            image.eraseColor(android.graphics.Color.TRANSPARENT)
+            bursts.draw(canvas,art,view,11,x,0f,aim,0f)
+            return (0 until image.width).first { col -> (0 until image.height).any { row -> image.getPixel(col,row) ushr 24 != 0 } }
+        }
+        val right=firstPixelX(0f,1f)
+        Assert.assertEquals(30,firstPixelX(20f,1f)-right)
+        Assert.assertTrue(firstPixelX(0f,-1f)<view.screenX(0f))
+        Assert.assertTrue(right>view.screenX(0f))
+        image.recycle()
+    }
+
     @Test fun researchFamiliesAndNews(){
         val l=Ledger().apply{
             setTestWallet(false,true);check(buyTankCore())
@@ -197,7 +217,7 @@ open class ScreenshotsBuild58 {
         var kits by mutableStateOf(emptyMap<TankEvolution,TankLoadout>())
         var screen by mutableIntStateOf(0)
         compose.setContent{TesselTheme{when(screen){
-            0,1->key(screen){TankSpecializationScreen(state,{update(l.checkoutTank(it))},{f,id->update(l.buyTankResearch(f,id))},{},loadouts=kits,onLoadout={f,k->kits=kits+(f to k)},onPassives={},onMastery={f,id->update(l.buyMasteryWithGate(f,id))})}
+            0,1->key(screen){TankSpecializationScreen(state,{update(l.checkoutTank(it))},{f,id->update(l.buyTankResearch(f,id))},{},loadouts=kits,onLoadout={f,k->kits=kits+(f to k)},onPassives={},onUpgradeAll={q->update(l.upgradeTankStats(q.frame)==q)},onMastery={f,id->update(l.buyMasteryWithGate(f,id))})}
             else->WorkshopStore(Settings(),state,null,{ms->if(l.campaign.acceptWindow(Workshop.window(ms),Workshop.snapshot(l)))state=l.copy()},{},{},clock={1000000000L},adState=AdState.OFF)
         }}}
         capture("radial-overview");compose.onNodeWithContentDescription("Inspect Basic").performClick();compose.onNodeWithText("Unlock Basic",substring=true).performClick()
@@ -206,9 +226,9 @@ open class ScreenshotsBuild58 {
         compose.onNodeWithText("Unlock Twin",substring=true).performClick();capture("twin-layer")
         compose.onNodeWithContentDescription("Ring 1 · Shot damage").performClick()
         compose.onNodeWithTag("buy-tank-stat-0").performClick();capture("twin-next-rank")
-        compose.onNodeWithContentDescription("Inspect Twin").performClick();compose.onNodeWithText("Alternating fire").performScrollTo().performClick();capture("twin-ability")
+        compose.onNodeWithContentDescription("Inspect Twin").performClick();compose.onNodeWithText("Alternating fire").performScrollTo().performClick();capture("twin-ability");compose.onNodeWithTag("upgrade-all").performClick();compose.waitUntil(20000){compose.onAllNodesWithText("Buy ranks").fetchSemanticsNodes().isNotEmpty()};capture("upgrade-all");compose.onNodeWithText("Close").performClick()
         compose.runOnIdle{screen=1};capture("basic-lineage")
-        compose.runOnIdle{screen=2};capture("depot-stock")
+        compose.runOnIdle{screen=2};capture("depot-stock");compose.onNodeWithText("Bodywork").performClick();capture("bodywork-sale")
         compose.onNodeWithText("Coins & Gems").performClick();capture("currency-packs")
         compose.onNodeWithText("Gems").performClick();capture("gem-packs-and-reward")
     }
