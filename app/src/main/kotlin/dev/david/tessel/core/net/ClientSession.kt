@@ -410,7 +410,17 @@ class ClientSession(val me: Int, private var players: Int, private val send: (By
         }
 
         val wing=v.droneWing
-        for(i in wing.hp.indices){wing.hp[i]=to.droneHp[i];if(wing.hp[i]<=0)continue;val x=if(from.droneHp[i]>0)from.droneX[i]+(to.droneX[i]-from.droneX[i])*t else to.droneX[i];val y=if(from.droneHp[i]>0)from.droneY[i]+(to.droneY[i]-from.droneY[i])*t else to.droneY[i];wing.x[i]=x;wing.y[i]=y;wing.prevX[i]=x;wing.prevY[i]=y;wing.angle[i]=to.droneAngle[i];wing.visualPulse[i]=to.dronePulse[i]}
+        to.droneHp.copyInto(wing.hp)
+        for(slot in 0 until to.liveDrones){
+            val i=to.liveDroneSlots[slot]
+            val tracked=from.droneHp[i]>0
+            val x=if(tracked) from.droneX[i]+(to.droneX[i]-from.droneX[i])*t else to.droneX[i]
+            val y=if(tracked) from.droneY[i]+(to.droneY[i]-from.droneY[i])*t else to.droneY[i]
+            wing.prevX[i]=x;wing.x[i]=x
+            wing.prevY[i]=y;wing.y[i]=y
+            wing.angle[i]=to.droneAngle[i]
+            wing.visualPulse[i]=to.dronePulse[i]
+        }
         val bullets = v.bullets
         bullets.clear()
         for (i in 0 until ghosts.count) {

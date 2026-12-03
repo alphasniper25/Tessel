@@ -21,15 +21,38 @@ import org.robolectric.shadows.ShadowNetworkInfo
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk=[35])
 class Lobby72Test {
+    @Test fun nfcPassesTheFallbackProofWithoutAWifiOrManualPinPrompt(){
+        val controller=Robolectric.buildActivity(ComponentActivity::class.java).setup()
+        val activity=controller.get()
+        val lobby=CoopLobby(activity,GameSurfaceView(activity))
+        try{
+            lobby.configureLocal(bluetooth=true,wifi=false,nfc=true)
+            lobby.selectOnline(false)
+            val invite=NearbyInvite("abc123456789","001234")
+            val listener=TapInbox.listener
+            assertNotNull(listener)
+            assertFalse(listener!!("bad invitation","Host"))
+            val receiver=Robolectric.buildService(TapService::class.java).create().get()
+            val payload="${invite.encode()}|Host".encodeToByteArray()
+            val apdu=byteArrayOf(0x80.toByte(),0x10,0,0,payload.size.toByte())+payload
+            assertArrayEquals(byteArrayOf(0x90.toByte(),0),receiver.processCommandApdu(apdu,android.os.Bundle()))
+            val state=lobby.state.value as LobbyState.Searching
+            assertEquals("Host",state.invite)
+            fun pending(name:String)=CoopLobby::class.java.getDeclaredField(name).apply{isAccessible=true}.get(lobby)
+            assertEquals(invite.room,pending("wantCode"))
+            assertEquals(invite.pin,pending("enteredPin"))
+            assertFalse(LobbyAccess.advertisement("Host","Fleet",invite.room).contains(invite.pin))
+        }finally{lobby.dismiss();controller.pause().stop().destroy()}
+    }
+
     @Test fun nearbyListsByNameAndProtectsTheNumericCode(){
         val id=LobbyAccess.id()
-        val ad=LobbyAccess.advertisement("Grega","Stage|41",id,true)
+        val ad=LobbyAccess.advertisement("Grega","Stage|41",id)
         val room=requireNotNull(LobbyAccess.found("phone",ad))
         assertEquals("Stage 41",room.title)
         assertEquals("Grega",room.name)
         assertEquals(id,room.code)
-        assertTrue(room.privateRoom)
-        assertFalse(requireNotNull(LobbyAccess.found("other",LobbyAccess.advertisement("Grega","Open",id,false))).privateRoom)
+        assertNull(LobbyAccess.found("older","Grega|75|P|$id|Fleet"))
         assertNull(LobbyAccess.found("old","Grega|1234"))
         val pin="001293"
         assertFalse(ad.contains(pin))

@@ -318,6 +318,22 @@ class MenuPatchInteractionTest{
         ui.runOnIdle{assertEquals(roomPrivate.id to "001234",attempts.last())}
     }
 
+    @Test fun nearbyPrefersTapAndOnlyShowsTheFallbackCodeOnRequest(){
+        val lobby=CoopLobby(ui.activity,dev.david.tessel.platform.game.GameSurfaceView(ui.activity))
+        val room=FoundGame("phone","Mira","abc123456789","Fleet")
+        var state by mutableStateOf<LobbyState>(LobbyState.Searching(listOf(room)))
+        ui.setContent {TesselTheme{LobbyScreen(lobby,state,null,Settings(),{})}}
+        ui.onNodeWithText("Public").assertDoesNotExist()
+        ui.onNodeWithText("Private").assertDoesNotExist()
+        ui.onNodeWithText("Join with code").performClick()
+        ui.onNodeWithText("Fleet · Mira · Enter code").performClick()
+        ui.onNodeWithTag("lobby-pin").assertExists()
+        ui.runOnIdle{state=LobbyState.Hosting(room.code,emptyList(),accessPin="004176")}
+        ui.onNodeWithText("004176").assertDoesNotExist()
+        ui.onNodeWithText("Show join code").performClick()
+        ui.onNodeWithText("004176").assertIsDisplayed()
+    }
+
     @Test fun fleetCombatOffersOnlyPauseAndItsEquippedAbility(){
         var taps=0
         ui.setContent { TesselTheme {

@@ -12,6 +12,10 @@ interface Link {
 
 /** The host's connections to everyone who joined, by player number. */
 interface HostLink {
+    /** Fast preflight for replaceable snapshots. Reliable events use the normal send path. */
+    fun canSendSnapshot(player:Int):Boolean=true
+    fun lowBandwidth(player:Int):Boolean=false
+
     /** As [Link.send], to one player. */
     fun send(player: Int, bytes: ByteArray, latest: Boolean): Boolean
 }

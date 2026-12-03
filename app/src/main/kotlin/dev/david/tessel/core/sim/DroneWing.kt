@@ -54,12 +54,14 @@ class DroneWing {
             val spacing=(bodyRadius*2f+4f)*(bodyRadius*2f+4f)
             val mode=pl.droneMode(p,pl.expansionProfiles[p].droneCommand(f))
             val reach=if(mode==2 && !fleet)min(pl.droneCommandRange(p),180f) else pl.droneCommandRange(p)
-            if(count(p)<cap && nextSpawn[p]>0 && pl.stun[p]==0)nextSpawn[p]--
-            if(nextSpawn[p]==0&&pl.stun[p]==0){
+            val needsReplacement=count(p)<cap
+            if(needsReplacement && nextSpawn[p]>0 && pl.stun[p]==0)nextSpawn[p]--
+            if(needsReplacement && nextSpawn[p]==0 && pl.stun[p]==0){
                 var launched=0
+                val mounts=TankWeaponGeometry.mounts(f)
+                val replacementTicks=pl.droneReplacementTicks(p)
                 val batch=if(fleet)4 else if(cap>s.cap)cap else 1
                 for(k in 0 until cap){val i=base+k;if(hp[i]>0)continue
-                val mounts=TankWeaponGeometry.mounts(f)
                 val mount=mounts[if(fleet)k/4 else k%mounts.size]
                 val ax=pl.aimX[p];val ay=pl.aimY[p]
                 val dx=mount.directionX(ax,ay);val dy=mount.directionY(ax,ay)
@@ -67,7 +69,7 @@ class DroneWing {
                 y[i]=(py+mount.muzzleY(ax,ay)*Balance.PLAYER_RADIUS+dy*bodyRadius*.45f).coerceIn(bodyRadius,ARENA_H-bodyRadius)
                 prevX[i]=x[i];prevY[i]=y[i];angle[i]=atan2(dy,dx);hp[i]=s.hp;halfDamage[i]=false;contact[i]=15;target[i]=-1;visualPulse[i]=12
                 w.events.add(Events.DRONE_LAUNCH,p,x[i],y[i])
-                nextSpawn[p]=pl.droneReplacementTicks(p);if(++launched>=batch)break
+                nextSpawn[p]=replacementTicks;if(++launched>=batch)break
             }}
             val input=inputs[p];val manual=mode!=2&&pl.stun[p]==0&&(mode==1||(input.fire&&input.aimX*input.aimX+input.aimY*input.aimY>.01f))
             val aim=atan2(pl.aimY[p],pl.aimX[p]);val cx=px+cos(aim)*reach*.8f;val cy=py+sin(aim)*reach*.8f
@@ -93,21 +95,23 @@ class DroneWing {
             val attackTarget=if(aimed>=0)aimed else if(mode==1)-1 else nearest
             if(pl.stun[p]>0||(!fleet && mode!=2&&(manual||attackTarget>=0)))guardSlot[p]=-1
             else if((w.tick+p)%6==0)selectGuard(w,p,s,cap,fleet)
+            val hitLimit=pl.droneTargets(p)
             for(k in 0 until cap){val i=base+k;if(hp[i]<=0)continue
                 anyLiving=true;prevX[i]=x[i];prevY[i]=y[i];if(contact[i]>0)contact[i]--;if(visualPulse[i]>0)visualPulse[i]--
                 val escort=fleet && (k%4==0 || mode==2 && k%4==1)
                 val sector=if(fleet)k/4 else 0
                 val wingTarget=if(escort)-1 else if(fleet && mode!=1 && groupedTargets[sector]>=0)groupedTargets[sector] else attackTarget
                 val a=(if(fleet)sector/24f+(k%4)*.009f else k.toFloat()/cap)*2f*PI.toFloat()+w.tick*TICK_SECONDS*.85f
-                var tx=px+cos(a)*s.orbit;var ty=py+sin(a)*s.orbit
+                val orbitX=cos(a);val orbitY=sin(a)
+                var tx=px+orbitX*s.orbit;var ty=py+orbitY*s.orbit
                 if((mode==2||escort)&&i==guardSlot[p]&&pl.stun[p]==0){
                     tx=guardX[p];ty=guardY[p];target[i]=-1;targetSlot[i]=-1
                 }else if(wingTarget>=0){
                     tx=e.x[wingTarget];ty=e.y[wingTarget]
-                    if(fleet){tx+=cos(a)*bodyRadius*1.5f;ty+=sin(a)*bodyRadius*1.5f}
+                    if(fleet){tx+=orbitX*bodyRadius*1.5f;ty+=orbitY*bodyRadius*1.5f}
                     target[i]=e.id[wingTarget];targetSlot[i]=wingTarget
                 }else if(manual && !escort){
-                    tx=cx+cos(a)*24f;ty=cy+sin(a)*24f
+                    tx=cx+orbitX*24f;ty=cy+orbitY*24f
                     target[i]=-1;targetSlot[i]=-1
                 }else{
                     target[i]=-1;targetSlot[i]=-1
@@ -124,13 +128,12 @@ class DroneWing {
                 // contact can hit several DISTINCT overlapping targets, once each.
                 // Still one cooldown and one durability cost per attack.
                 var hits = 0
-                val limit = pl.droneTargets(p)
                 // Each regular enemy occupies one grid cell. Bosses use a separate list.
                 w.forEnemiesNear(x[i], y[i], bodyRadius + Bestiary.maxRegularRadius) { j ->
-                    if (hits < limit && touches(w, j, i)) hitSlots[hits++] = j
+                    if (hits < hitLimit && touches(w, j, i)) hitSlots[hits++] = j
                 }
                 for (b in 0 until bossCount) {
-                    if (hits == limit) break
+                    if (hits == hitLimit) break
                     val j = bossSlots[b]
                     if (touches(w, j, i)) hitSlots[hits++] = j
                 }

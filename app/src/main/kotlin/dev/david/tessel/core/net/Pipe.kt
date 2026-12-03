@@ -42,6 +42,7 @@ class Pipe(
     private val held = ArrayList<ByteArray>()
 
     val isClosed: Boolean get() = closed.get()
+    fun canSendLatest()=synchronized(lock){!closed.get() && latestWaiting==null}
 
     fun start() {
         socket.soTimeout = SILENCE_MS

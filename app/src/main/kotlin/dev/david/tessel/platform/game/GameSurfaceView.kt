@@ -728,6 +728,8 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         for (p in 0 until players) world.players.appearance[p] = choices.getOrNull(p)?.appearance ?: TankLook()
         for (p in 1 until players) world.remote[p] = true
         host = HostSession(world, link::send).also {
+            it.canSendSnapshot=link::canSendSnapshot
+            it.lowBandwidth=link::lowBandwidth
             for (p in 1 until players) it.connect(p)
             it.onRequest = ::onPartnerAsk
             it.allowTechnique={current==Mode.PLAYING&&!heldFlow.value&&!duelFlow.value}
@@ -746,6 +748,8 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         includeLocalGates()
         for (p in 1 until world.playerCount) world.remote[p] = true
         host = HostSession(world, link::send).also {
+            it.canSendSnapshot=link::canSendSnapshot
+            it.lowBandwidth=link::lowBandwidth
             for (p in 1 until world.playerCount) if (world.players.present[p]) it.connect(p)
             it.onRequest = ::onPartnerAsk
             it.allowTechnique={current==Mode.PLAYING&&!heldFlow.value&&!duelFlow.value}

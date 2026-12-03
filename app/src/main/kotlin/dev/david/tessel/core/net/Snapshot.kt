@@ -13,6 +13,8 @@ class Snapshot {
     var campaign:CampaignMessage?=null
     var encounters:EncounterReport?=null
     val droneHp=IntArray(dev.david.tessel.core.sim.DroneWing.CAPACITY)
+    val liveDroneSlots=IntArray(droneHp.size)
+    var liveDrones=0
     val dronePulse=IntArray(droneHp.size)
     val droneX=FloatArray(droneHp.size);val droneY=FloatArray(droneHp.size);val droneAngle=FloatArray(droneHp.size)
     var tick = 0

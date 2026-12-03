@@ -63,6 +63,9 @@ class HostSession(private val world: World, private val send: (player: Int, byte
     /** Pause, resume and restart asks from other players; the game loop decides what they mean. */
     var onRequest: ((Int) -> Unit)? = null
     var onShopChanged: (() -> Unit)? = null
+    var canSendSnapshot:(Int)->Boolean={true}
+    var lowBandwidth:(Int)->Boolean={false}
+    private val droneSparks=Array(MAX_PLAYERS){IntArray(MAX_PLAYERS)}
     var allowTechnique:()->Boolean={true}
 
     fun connect(player: Int) {
@@ -70,6 +73,7 @@ class HostSession(private val world: World, private val send: (player: Int, byte
         lastSeq[player] = 0
         lastStamp[player] = 0
         roundTrip[player] = -1f
+        droneSparks[player].fill(0)
         outbox[player].clear()
         born[player].clear()
         gone[player].clear()
@@ -235,6 +239,13 @@ class HostSession(private val world: World, private val send: (player: Int, byte
                 if (linked and (1 shl p) == 0) continue
                 // A phone flies its own shots already.
                 if (kind == Events.SHOT && events.who[i] == p || kind==Events.ENEMY_HIT && events.ref[i]==p+1) continue
+                if(kind==Events.DRONE_LAUNCH || kind==Events.DRONE_STRIKE || kind==Events.DRONE_BLOCK){
+                    val owner=events.who[i]
+                    if(owner in 0 until MAX_PLAYERS){
+                        if(droneSparks[p][owner]>=4)continue
+                        droneSparks[p][owner]++
+                    }
+                }
                 val to = when (kind) {
                     Events.HOSTILE_SPAWN -> born[p]
                     Events.HOSTILE_GONE -> gone[p]
@@ -256,6 +267,10 @@ class HostSession(private val world: World, private val send: (player: Int, byte
             val urgent = state != lastState[p] || (world.phase == Phase.SHOP && shopRevision != sentShopRevision[p])
             if (nowNanos<retryAfter[p])continue
             if (!urgent && nowNanos < nextSendNanos[p] - SEND_SLACK_NANOS) continue
+            if(!canSendSnapshot(p)){
+                retryAfter[p]=nowNanos+SNAPSHOT_NANOS/2
+                continue
+            }
             val now = millis(nowNanos)
             echoOut.seq = lastSeq[p]
             echoOut.stamp = now
@@ -265,10 +280,11 @@ class HostSession(private val world: World, private val send: (player: Int, byte
             if (send(p, packetEncoder.encode(buf), true)) {
                 lastState[p] = state
                 sentShopRevision[p] = shopRevision
+                droneSparks[p].fill(0)
                 outbox[p].clear()
                 born[p].clear()
                 gone[p].clear()
-                val step = SNAPSHOT_NANOS * if (idle) 3 else maxOf(beatsFor(p),if(world.enemies.count>=80 || world.hostile.count>=100)2 else 1)
+                val step = SNAPSHOT_NANOS * if (idle) 3 else maxOf(beatsFor(p),if(lowBandwidth(p) || world.enemies.count>=80 || world.hostile.count>=100)2 else 1)
                 val due = if (urgent) nowNanos + step else nextSendNanos[p] + step
                 nextSendNanos[p] = if (due < nowNanos) nowNanos + step else due
             }else retryAfter[p]=nowNanos+SNAPSHOT_NANOS/2
@@ -312,6 +328,7 @@ class HostSession(private val world: World, private val send: (player: Int, byte
     /** Tells every other phone a fresh run has begun, and which player it is. */
     fun announceStart() {
         for (p in 1 until world.playerCount) {
+            droneSparks[p].fill(0)
             outbox[p].clear()
             born[p].clear()
             gone[p].clear()

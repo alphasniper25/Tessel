@@ -21,7 +21,6 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.platform.testTag
@@ -43,10 +42,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -62,7 +59,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -87,17 +83,11 @@ import dev.david.tessel.platform.net.NfcState
 import dev.david.tessel.platform.net.Readiness
 import dev.david.tessel.platform.net.TapReader
 import dev.david.tessel.platform.store.Settings
-import dev.david.tessel.ui.components.BackButton
-import dev.david.tessel.ui.components.Divider
 import dev.david.tessel.ui.components.Group
-import dev.david.tessel.ui.components.NavRow
 import dev.david.tessel.ui.components.PrimaryButton
 import dev.david.tessel.ui.components.SecondaryButton
 import dev.david.tessel.ui.components.Segmented
-import dev.david.tessel.ui.components.ToggleRow
 import dev.david.tessel.ui.components.Text
-import dev.david.tessel.ui.components.pressScale
-import dev.david.tessel.ui.theme.Corner
 import dev.david.tessel.ui.theme.Space
 import dev.david.tessel.ui.theme.Theme
 import dev.david.tessel.ui.theme.Type
@@ -127,6 +117,7 @@ private fun UnifiedMultiplayerHub(lobby:CoopLobby,state:LobbyState,saved:Checkpo
     var network by remember{mutableStateOf(Readiness.internet(context))}
     val services=remember{Readiness.playServices(context)}
     var room by rememberSaveable{mutableStateOf("")}
+    var showCodeJoin by rememberSaveable(online) { mutableStateOf(false) }
     var privateRoom by rememberSaveable { mutableStateOf(lobby.createPrivate) }
     var query by rememberSaveable(online) { mutableStateOf("") }
     var name by remember(lobby.roomName) { mutableStateOf(lobby.roomName) }
@@ -183,7 +174,7 @@ private fun UnifiedMultiplayerHub(lobby:CoopLobby,state:LobbyState,saved:Checkpo
     LaunchedEffect(online,library,browsing){if(!browsing || library){pending?.cancel();remote=null;local=null}}
     val challenge=state as? LobbyState.PinRequired
     if(challenge!=null || remote!=null || local!=null){
-        val title=remote?.name ?: local?.title ?: challenge?.host.orEmpty()
+        val title=remote?.name ?: local?.name ?: challenge?.host.orEmpty()
         PinEntry(title,if(challenge?.wrong==true)"Incorrect code. Try again." else issue,{
             pending?.cancel()
             if(challenge!=null)lobby.dismiss()
@@ -206,14 +197,17 @@ private fun UnifiedMultiplayerHub(lobby:CoopLobby,state:LobbyState,saved:Checkpo
             delay(1000)
         }
     }
-    LaunchedEffect(online){lobby.selectOnline(online)}
+    androidx.compose.runtime.DisposableEffect(online){
+        lobby.selectOnline(online)
+        onDispose{lobby.selectOnline(false)}
+    }
     val ask=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()){missing=Readiness.missingPermissions(context)}
     fun open(action:String){
         val intent=Intent(action)
         if(action==AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS)intent.data=Uri.fromParts("package",context.packageName,null)
         runCatching{context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))}
     }
-    val localReady=services&&missing.isEmpty()&&bluetooth&&wifi&&location&&settings.nearbyBluetooth&&settings.nearbyWifi
+    val localReady=services&&missing.isEmpty()&&bluetooth&&location&&settings.nearbyBluetooth
     val inPrep=state is LobbyState.Hosting||state is LobbyState.Joined||state is LobbyState.Connecting||state is LobbyState.Ended||state is LobbyState.Reconnecting||state is LobbyState.PinRequired
     LaunchedEffect(online,network,inPrep){
         if(!online||inPrep){checking=false;return@LaunchedEffect}
@@ -242,14 +236,14 @@ private fun UnifiedMultiplayerHub(lobby:CoopLobby,state:LobbyState,saved:Checkpo
             DepotAction("Home",onBack,Modifier.width(75.dp).height(38.dp))
             FitText(if(inPrep)"MATCH PREPARATION" else "PLAY TOGETHER",23f,c.ink,Modifier.weight(1f),true)
             if (!inPrep) DepotAction("Runs & friends",{library=true},Modifier.width(100.dp).height(36.dp))
-            if (state is LobbyState.Hosting && state.code.isNotBlank()) DepotAction("Share code",lobby::shareRoom,Modifier.width(98.dp).height(36.dp))
+            if (online && state is LobbyState.Hosting && state.code.isNotBlank()) DepotAction("Share code",lobby::shareRoom,Modifier.width(98.dp).height(36.dp))
             FitText(if(online)"ONLINE / TLS" else "LOCAL MULTIPLAYER",12f,if(online)c.ink2 else c.accent,Modifier.widthIn(max=140.dp),true)
         }
         if(inPrep){
             if(online && state is LobbyState.Hosting)FitText(if(listed)"Room listed in search" else "Waiting for directory · direct invites work",12f,c.ink2,Modifier.fillMaxWidth())
             if(state is LobbyState.Hosting || state is LobbyState.Joined) RoomPreparation(lobby,state)
             else Column(Modifier.weight(1f).fillMaxWidth().depotPanel().padding(8.dp)){
-                Stage(lobby,state,saved,settings)
+                Stage(lobby,state)
             }
             return@Column
         }
@@ -259,17 +253,17 @@ private fun UnifiedMultiplayerHub(lobby:CoopLobby,state:LobbyState,saved:Checkpo
             Column(Modifier.weight(1f).fillMaxHeight().depotPanel().padding(6.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
                 FitText("CONNECTION STATUS",10f,c.accent,Modifier.fillMaxWidth(),true)
                 FitText(if(online)if(!network.canAttempt)network.detail else if(checking&&!verified)"Connecting…" else probe else "Bluetooth · "+if(bluetooth&&settings.nearbyBluetooth)"On" else "Off",13f,if(online&&verified||!online&&bluetooth&&settings.nearbyBluetooth)c.accent else c.ink2,Modifier.weight(1f).fillMaxWidth(),true,maxLines=2)
-                FitText(if(online)network.detail else "Wi-Fi · "+if(wifi&&settings.nearbyWifi)"On" else "Off",12f,c.ink2,Modifier.weight(1f).fillMaxWidth(),maxLines=2)
+                FitText(if(online)network.detail else "Wi-Fi · "+if(wifi&&settings.nearbyWifi)"On" else "Optional",12f,c.ink2,Modifier.weight(1f).fillMaxWidth(),maxLines=2)
             }
         }
         var showRadios by remember { mutableStateOf(false) }
         if(!online && showRadios)Dialog(onDismissRequest={showRadios=false}){
             Column(Modifier.widthIn(max=390.dp).depotPanel().padding(10.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(4.dp)){
                     HubToggle("Bluetooth","Nearby radio",settings.nearbyBluetooth,{v->onChange{it.copy(nearbyBluetooth=v)}},Modifier.height(42.dp).fillMaxWidth())
-                    HubToggle("Wi-Fi / LAN","Nearby & direct link",settings.nearbyWifi,{v->onChange{it.copy(nearbyWifi=v)}},Modifier.height(42.dp).fillMaxWidth())
+                    HubToggle("Direct Wi-Fi / LAN","Optional faster local link",settings.nearbyWifi,{v->onChange{it.copy(nearbyWifi=v)}},Modifier.height(42.dp).fillMaxWidth())
                     HubToggle("NFC pairing","Automatic quick tap",settings.nfcPairing,{v->onChange{it.copy(nfcPairing=v)}},Modifier.height(42.dp).fillMaxWidth())
-                    DepotAction(if(missing.isNotEmpty())"Allow nearby access" else if(!bluetooth)"Bluetooth settings" else if(!wifi)"Wi-Fi settings" else if(!location)"Location settings" else "Manage permissions",
-                        {when{missing.isNotEmpty()->ask.launch(Readiness.permissions());!bluetooth->open(AndroidSettings.ACTION_BLUETOOTH_SETTINGS);!wifi->open(AndroidSettings.ACTION_WIFI_SETTINGS);!location->open(AndroidSettings.ACTION_LOCATION_SOURCE_SETTINGS);else->open(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS)}},Modifier.fillMaxWidth().height(35.dp))
+                    DepotAction(if(missing.isNotEmpty())"Allow nearby access" else if(!bluetooth)"Bluetooth settings" else if(!location)"Location settings" else "Manage permissions",
+                        {when{missing.isNotEmpty()->ask.launch(Readiness.permissions());!bluetooth->open(AndroidSettings.ACTION_BLUETOOTH_SETTINGS);!location->open(AndroidSettings.ACTION_LOCATION_SOURCE_SETTINGS);else->open(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS)}},Modifier.fillMaxWidth().height(35.dp))
                     Row(Modifier.fillMaxWidth().height(55.dp).depotPanel(c.raised).padding(5.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
                         Glyph(DepotGlyph.NFC,c.accent,Modifier.size(30.dp))
                         Column(Modifier.weight(1f)){
@@ -283,8 +277,10 @@ private fun UnifiedMultiplayerHub(lobby:CoopLobby,state:LobbyState,saved:Checkpo
         }
         Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
             Column(Modifier.weight(.38f).fillMaxHeight().depotPanel().padding(6.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
-                CrewField("Room name",name){name=it.take(32);lobby.roomName=name}
-                Segmented(listOf("Public","Private"),if(privateRoom)1 else 0,{privateRoom=it==1;lobby.createPrivate=privateRoom})
+                if(online){
+                    CrewField("Room name",name){name=it.take(32);lobby.roomName=name}
+                    Segmented(listOf("Public","Private"),if(privateRoom)1 else 0,{privateRoom=it==1;lobby.createPrivate=privateRoom})
+                }else FitText("One phone hosts. Open TESSEL on the other phone and tap the backs together.",14f,c.ink,Modifier.fillMaxWidth(),maxLines=3)
                 DepotAction(if(online)"CREATE ROOM" else "HOST LOCAL ROOM",{
                     lobby.createPrivate=privateRoom
                     if(online)lobby.hostOnline(address,false,pin) else lobby.host()
@@ -299,7 +295,7 @@ private fun UnifiedMultiplayerHub(lobby:CoopLobby,state:LobbyState,saved:Checkpo
                 }
             }
             Column(Modifier.weight(.62f).fillMaxHeight().depotPanel().padding(6.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
-                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                if(online)Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
                     Box(Modifier.weight(1f).testTag("lobby-search")){CrewField("Search lobbies",query){query=it}}
                     SmallButton("Refresh",{if(online)refresh++ else if(localReady)lobby.join()})
                 }
@@ -316,19 +312,23 @@ private fun UnifiedMultiplayerHub(lobby:CoopLobby,state:LobbyState,saved:Checkpo
                         }
                     }else{
                         val searching=state as? LobbyState.Searching
-                        val games=searching?.games.orEmpty()
-                        val matches=games.filter{it.title.contains(query.trim(),true)||it.name.contains(query.trim(),true)}
-                        if(matches.isEmpty())FitText(when{
+                        FitText(when{
                             !services->"Google Play services unavailable"
-                            !localReady->"Open connection settings to enable nearby access."
+                            !localReady->"Enable Bluetooth and allow nearby access in connection settings."
                             searching?.problem!=null->searching.problem
-                            games.isNotEmpty()->"No matching rooms"
-                            else->"Scanning for nearby rooms…"
-                        },14f,c.ink2,Modifier.fillMaxWidth(),maxLines=2)
-                        matches.forEach{g->SmallButton("${g.title} · ${g.name} · "+if(g.privateRoom)"Private · Enter code" else "Public · Join",{
+                            searching?.invite!=null->"Joining ${searching.invite}…"
+                            !settings.nfcPairing || nfc!=NfcState.ON->"NFC is unavailable. Use the host’s code below."
+                            else->"Ready for an NFC tap."
+                        },16f,c.ink,Modifier.fillMaxWidth(),true,maxLines=3)
+                        SmallButton(if(showCodeJoin)"Hide code entry" else "Join with code",{showCodeJoin=!showCodeJoin})
+                        if(showCodeJoin){
+                        val games=searching?.games.orEmpty()
+                        if(games.isEmpty())FitText("Looking for nearby hosts…",13f,c.ink2,Modifier.fillMaxWidth())
+                        games.forEach{g->SmallButton("${g.title} · ${g.name} · Enter code",{
                             issue=""
-                            if(g.privateRoom)local=g else lobby.connect(g)
+                            local=g
                         },Modifier.fillMaxWidth())}
+                        }
                     }
                 }
                 if(online){
@@ -401,67 +401,10 @@ private fun HubToggle(title:String,detail:String,checked:Boolean,onChange:(Boole
 }
 
 @Composable
-private fun Stage(lobby: CoopLobby, state: LobbyState, saved: Checkpoint?, settings: Settings) {
-    val c = Theme.colors
-    val context = LocalContext.current
-    var nfc by remember { mutableStateOf(if(settings.nfcPairing&&!lobby.isRelay)TapReader.state(context)else NfcState.NONE) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            nfc = if(settings.nfcPairing&&!lobby.isRelay)TapReader.state(context)else NfcState.NONE
-            delay(1000)
-        }
-    }
-    when (state) {
-        LobbyState.Idle, is LobbyState.Reconnecting, is LobbyState.Playing -> {
-            if (state == LobbyState.Idle) {
-                var username by remember { mutableStateOf(lobby.myName) }
-                Text("Your player name", Type.footnote, c.ink2)
-                BasicTextField(value = username, onValueChange = { username = it.take(18); lobby.setUsername(username) },
-                    singleLine = true, textStyle = Type.subhead.copy(color = c.ink), cursorBrush = SolidColor(c.ink),
-                    modifier = Modifier.fillMaxWidth().background(c.raised, RoundedCornerShape(8.dp)).padding(12.dp))
-                Spacer(Modifier.height(Space.x3))
-            }
-            if (saved != null) {
-                SavedGame(saved, onContinue = { lobby.host(saved) }, onDiscard = lobby::discardSave)
-                Spacer(Modifier.height(Space.x6))
-            }
-            Text("One phone hosts, up to seven join. Every phone needs Tessel, Bluetooth and Wi-Fi. No internet needed.", Type.subhead, c.ink2)
-            Spacer(Modifier.height(Space.x5))
-            Row(horizontalArrangement = Arrangement.spacedBy(Space.x3)) {
-                val hostDetail = if (saved != null) "Start a new game. It replaces the saved one." else "Start a game and get a code for your friends."
-                ChoiceTile("Host", hostDetail, Modifier.weight(1f)) { lobby.host() }
-                ChoiceTile("Join", "Find a game a friend is hosting nearby.", Modifier.weight(1f), lobby::join)
-            }
-            Spacer(Modifier.height(Space.x4))
-            TapHint(nfc, "With NFC on, there is a quicker way: the host taps Host, then you hold your phones back to back.")
-        }
-
-        is LobbyState.Hosting, is LobbyState.Joined -> RoomPreparation(lobby,state)
-
-        is LobbyState.Searching -> {
-            // A tap can ask to join before this screen had permission to search.
-            LaunchedEffect(state.invite) { lobby.ensureLooking() }
-            when {
-                state.invite != null -> WaitingLine("Joining ${state.invite}'s game")
-                state.games.isEmpty() -> WaitingLine("Looking for games nearby. A friend needs to tap Host first.")
-                else -> {
-                    Text("Games nearby", Type.footnote.copy(fontWeight = FontWeight.SemiBold), c.ink2, Modifier.padding(start = Space.x4, bottom = Space.x2))
-                    Group(title = null) {
-                        state.games.forEachIndexed { i, game ->
-                            if (i > 0) Divider()
-                            FoundRow(game) { lobby.connect(game) }
-                        }
-                    }
-                    Spacer(Modifier.height(Space.x3))
-                    Text("Pick the code your friend's screen shows.", Type.footnote, c.ink3, Modifier.padding(start = Space.x4))
-                }
-            }
-            state.problem?.let {
-                Spacer(Modifier.height(Space.x3))
-                Text(it, Type.footnote, c.danger)
-            }
-        }
-
+private fun Stage(lobby:CoopLobby,state:LobbyState){
+    when(state){
+        is LobbyState.Reconnecting -> WaitingLine("Reconnecting to ${state.names.joinToString()}…")
+        LobbyState.Idle, is LobbyState.Searching, is LobbyState.Playing, is LobbyState.Hosting, is LobbyState.Joined -> Unit
         is LobbyState.PinRequired -> WaitingLine("Waiting for the room code")
         is LobbyState.Connecting -> WaitingLine("Connecting to ${state.host}")
 
@@ -486,6 +429,8 @@ private fun RoomPreparation(lobby:CoopLobby,state:LobbyState){
     val status=host?.readiness ?: guest?.readiness
     val choice=status?.choices?.getOrNull(status.self)
     val names=if(host!=null)listOf(lobby.myName)+host.players else guest?.players.orEmpty()
+    var showFallback by remember(host?.code){mutableStateOf(false)}
+    val localRoom=!lobby.isRelay
     val code=host?.accessPin?.takeIf{it.isNotEmpty()} ?: host?.code ?: guest?.takeUnless{it.privateRoom}?.code.orEmpty()
     val difficulty=resume?.difficulty ?: status?.difficulty ?: Difficulty.NORMAL
     val ready=status?.choices?.count{it.ready} ?: 0
@@ -493,13 +438,17 @@ private fun RoomPreparation(lobby:CoopLobby,state:LobbyState){
     val context=LocalContext.current
     Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
         Column(Modifier.weight(.43f).fillMaxHeight().depotPanel().padding(8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
-            Row(verticalAlignment=Alignment.CenterVertically){
+            if(localRoom){
+                FitText(if(host!=null)"Tap phones to join" else "Connected to ${guest?.host.orEmpty()}",20f,c.accent,Modifier.fillMaxWidth(),true)
+                if(host!=null)SmallButton(if(showFallback)"Hide join code" else "Show join code",{showFallback=!showFallback})
+            }
+            if(!localRoom || showFallback)Row(verticalAlignment=Alignment.CenterVertically){
                 FitText(code.ifBlank{if(guest?.privateRoom==true)"Private room" else "Opening room…"},22f,c.accent,Modifier.weight(1f),true)
                 if(code.isNotBlank())SmallButton("Copy code",{
                     context.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(android.content.ClipData.newPlainText("TESSEL room",code))
                 })
             }
-            if(host!=null)FitText(if(host.accessPin.isNotEmpty())"Private · six-digit entry code" else "Public · anyone can join",12f,c.ink2)
+            if(!localRoom && host!=null)FitText(if(host.accessPin.isNotEmpty())"Private · six-digit entry code" else "Public · anyone can join",12f,c.ink2)
             FitText("Players · $ready / ${names.size} ready",14f,c.ink,Modifier.fillMaxWidth(),true)
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(3.dp)){
                 names.forEachIndexed{i,name->
@@ -507,7 +456,7 @@ private fun RoomPreparation(lobby:CoopLobby,state:LobbyState){
                 }
                 resume?.names?.forEachIndexed{i,name->if(!resume.filled[i]) FitText("$name · Away",12f,c.ink2)}
                 host?.problem?.let{FitText(it,12f,c.danger,Modifier.fillMaxWidth(),maxLines=3)}
-                host?.tapped?.let{FitText("Code sent to $it",12f,c.ink2)}
+                host?.tapped?.let{FitText("Invited $it by NFC",12f,c.ink2)}
             }
         }
         Column(Modifier.weight(.57f).fillMaxHeight().depotPanel().padding(8.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
@@ -563,41 +512,6 @@ internal fun SavedGame(saved: Checkpoint, onContinue: () -> Unit, onDiscard: () 
     }
 }
 
-/** Says when NFC could help but is off. Says nothing on phones without NFC. */
-@Composable
-private fun TapHint(nfc: NfcState, whenOn: String) {
-    val c = Theme.colors
-    val context = LocalContext.current
-    when (nfc) {
-        NfcState.NONE -> Unit
-        NfcState.ON -> Text(whenOn, Type.footnote, c.ink3)
-        NfcState.OFF -> Group(title = null) {
-            NavRow(
-                "NFC",
-                {
-                    runCatching {
-                        context.startActivity(Intent(AndroidSettings.ACTION_NFC_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                    }
-                },
-                detail = "Turn it on to join by holding phones together.",
-                value = "Off",
-            )
-        }
-    }
-}
-
-@Composable
-private fun PlayerRow(name: String, role: String?) {
-    val c = Theme.colors
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = Space.x4),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(name, Type.body, c.ink, Modifier.weight(1f), maxLines = 1)
-        if (role != null) Text(role, Type.subhead, c.ink3)
-    }
-}
-
 @Composable
 private fun Explain(title: String, body: String) {
     val c = Theme.colors
@@ -618,41 +532,5 @@ private fun WaitingLine(text: String) {
         Box(Modifier.size(8.dp).alpha(alpha).clip(CircleShape).background(c.ink2))
         Spacer(Modifier.width(Space.x3))
         Text(text, Type.subhead, c.ink2)
-    }
-}
-
-@Composable
-private fun ChoiceTile(title: String, detail: String, modifier: Modifier, onClick: () -> Unit) {
-    val c = Theme.colors
-    val source = remember { MutableInteractionSource() }
-    Column(
-        modifier
-            .pressScale(source)
-            .heightIn(min = 120.dp)
-            .clip(RoundedCornerShape(Corner.button))
-            .background(c.surface)
-            .clickable(source, indication = null, role = Role.Button, onClick = onClick)
-            .padding(Space.x5),
-    ) {
-        Text(title, Type.title3, c.ink)
-        Spacer(Modifier.height(Space.x2))
-        Text(detail, Type.subhead, c.ink2)
-    }
-}
-
-@Composable
-private fun FoundRow(game: FoundGame, onClick: () -> Unit) {
-    val c = Theme.colors
-    val source = remember { MutableInteractionSource() }
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = 56.dp)
-            .clickable(source, indication = null, role = Role.Button, onClick = onClick)
-            .padding(horizontal = Space.x4),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(game.title, Type.body, c.ink, Modifier.weight(1f), maxLines = 1)
-        Text(if(game.privateRoom)"Private" else "Public", Type.headline.merge(Type.numbers).copy(letterSpacing = 0.08.em), c.ink)
     }
 }

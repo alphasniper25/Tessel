@@ -122,6 +122,7 @@ fun clock(seconds: Int) = "%d:%02d".format(seconds / 60, seconds % 60)
 
 private data class ReleaseNote(val edition:String,val title:String,val detail:String)
 private val releaseNews=listOf(
+    ReleaseNote("Build 76","Nearby co-op","Host and tap phones to join, or share a six-digit code. Wi-Fi is optional. Smaller fleet updates keep every drone and tank finish visible."),
     ReleaseNote("Build 75","Manual controls","Choose one mode per tank in the tank tree. Your ability stays ready until you tap it, even after it recharges."),
     ReleaseNote("Build 74","Fleet command","Abilities activate when ready. Each tank has three combat modes. Mothership launches up to 96 drones and can attack while guarding."),
     ReleaseNote("2 Dec 2026 · Build 73","Run passives and battle controls","Each passive branch has two endpoints. Hold a rank to buy faster. Upgrade rarity keeps its strength in the last slots. Customize your battle buttons in Settings."),
