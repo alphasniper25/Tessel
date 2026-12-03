@@ -26,6 +26,22 @@ import org.robolectric.annotation.Config
 class MenuPatchInteractionTest{
     @get:Rule val ui=createAndroidComposeRule<ComponentActivity>()
 
+    @Test fun progressResetExecutesOnlyAfterConfirmation() {
+        val calls = java.util.concurrent.atomic.AtomicInteger()
+        ui.setContent { TesselTheme {
+            DevScreen(Settings(), "78", false, {}, {}, {}, { _, _ -> }, { _, _ -> },
+                { _, _, _ -> }, {}, {}, onResetProgress={ calls.incrementAndGet(); true }, onBack={})
+        } }
+        fun tap(label:String) { ui.onNodeWithText(label).performScrollTo().performClick() }
+        tap("Reset progression")
+        tap("Cancel")
+        assertEquals(0, calls.get())
+        tap("Reset progression")
+        tap("Confirm reset")
+        ui.waitUntil(5000) { ui.onAllNodesWithText("Progress reset. Start a new run.").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(1, calls.get())
+    }
+
     @Test fun battleControlsDragScaleAndPersistOnThePhone(){
         val store=dev.david.tessel.platform.store.SettingsStore(ui.activity)
         var saved=false

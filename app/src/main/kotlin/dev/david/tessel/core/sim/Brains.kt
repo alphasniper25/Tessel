@@ -15,6 +15,7 @@ import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.sin
+import kotlin.math.min
 import kotlin.math.sqrt
 
 private const val TWO_PI = (2 * PI).toFloat()
@@ -43,6 +44,8 @@ internal class Brains(private val w: World) {
     /** Drones alive this tick; the Apiary is shielded while any fly. */
     var escorts = 0
         private set
+
+    private val evasion = ImpossibleEvasion()
 
     // Desired velocity from the last move, read straight after.
     private var dvx = 0f
@@ -87,6 +90,8 @@ internal class Brains(private val w: World) {
 
         val baseScale = w.enemySpeedScale()
         val rate = w.attackRate()
+        val smart = w.difficulty == Difficulty.IMPOSSIBLE && !w.practice && !w.duel.on
+        if (smart) evasion.prepare(w)
         // Things released this tick wait for the next one.
         val n = e.count
         for (i in 0 until n) {
@@ -109,6 +114,22 @@ internal class Brains(private val w: World) {
                 Move.PARK -> park(i, target, def.speed * scale)
                 Move.ESCORT -> escort(i, def, target, def.speed * scale)
                 Move.BOSS -> boss(i, def, target, scale, rate)
+            }
+            if (smart && w.bullets.count > 0 && !def.boss && def.move != Move.PARK &&
+                (def.move != Move.DASH || e.mode[i] == APPROACH) && inside(i, def.radius)) {
+                evasion.steer(w,i,dvx,dvy,def.radius)
+                if (e.dodgeX[i] != 0f || e.dodgeY[i] != 0f) {
+                    val blend = evasion.steering
+                    val speed = def.speed * scale
+                    dvx = dvx * (1f - blend) + e.dodgeX[i] * speed * blend
+                    dvy = dvy * (1f - blend) + e.dodgeY[i] * speed * blend
+                    val reach = def.radius
+                    dvx = dvx.coerceIn((reach-e.x[i])*TICK_HZ,(ARENA_W-reach-e.x[i])*TICK_HZ)
+                    dvy = dvy.coerceIn((reach-e.y[i])*TICK_HZ,(ARENA_H-reach-e.y[i])*TICK_HZ)
+                }
+            } else {
+                e.dodgeX[i]=0f
+                e.dodgeY[i]=0f
             }
             e.x[i] += (dvx + e.kx[i]) * TICK_SECONDS
             e.y[i] += (dvy + e.ky[i]) * TICK_SECONDS
@@ -318,7 +339,7 @@ internal class Brains(private val w: World) {
         val y = e.y[i]
         val r = def.radius
         when (def.attack) {
-            Attack.AIMED, Attack.FAN -> fan(x, y, angleTo(i, target), def.shots, def.spread, def.shotSpeed, r)
+            Attack.AIMED, Attack.FAN -> fan(x, y, shotAim(i,target,def.shotSpeed), def.shots, def.spread, def.shotSpeed, r)
             Attack.RING -> {
                 ring(x, y, def.shots, e.aux[i], def.shotSpeed, r)
                 e.aux[i] += 0.31f
@@ -339,6 +360,16 @@ internal class Brains(private val w: World) {
             }
             Attack.NONE -> Unit
         }
+    }
+
+    private fun shotAim(i:Int,target:Int,baseSpeed:Float):Float {
+        if(w.difficulty!=Difficulty.IMPOSSIBLE || w.practice || w.duel.on) return angleTo(i,target)
+        val pl=w.players
+        val x=pl.x[target]-w.enemies.x[i]
+        val y=pl.y[target]-w.enemies.y[i]
+        val flight=sqrt(x*x+y*y)/(baseSpeed*w.hostileSpeedScale()).coerceAtLeast(1f)
+        val frames=min(flight,evasion.aimLead)*TICK_HZ
+        return atan2(y+(pl.y[target]-pl.prevY[target])*frames,x+(pl.x[target]-pl.prevX[target])*frames)
     }
 
     // Bosses. Each walks in from the top, then runs its routine in three

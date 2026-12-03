@@ -131,6 +131,11 @@ class LedgerStore(private val file: File) {
         return if(saved)count else 0
     }
     fun developerCatalog(buy:Boolean):Int = modifyDeveloperCatalog { if(buy)it.buyEverything() else it.discoverEverything() }
+    fun resetCombatProgress():Boolean = confirmed { candidate ->
+        if (!accountAtHome || !dev.david.tessel.BuildConfig.DEBUG || !developerUnlocked) return@confirmed false
+        candidate.resetCombatProgress()
+        true
+    }
     fun maxTankTree():Int = modifyDeveloperCatalog { it.maxTankTree() }
     private fun modifyDeveloperCatalog(change:(Ledger)->Int):Int {
         var count=0

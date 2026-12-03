@@ -125,6 +125,10 @@ def check_relationships(data, schema):
     def require(condition, path, message):
         if not condition:
             raise ValueError(f"{path}: {message}")
+    ai = data["enemies"]["impossibleAi"]
+    require(ai["reactionStartTicks"] >= ai["reactionEndTicks"], "enemies.impossibleAi", "late enemies must react at least as often")
+    for field in ("lookahead", "sight", "steering", "aimLead"):
+        require(ai[field + "Start"] <= ai[field + "End"], "enemies.impossibleAi." + field, "stage scaling must increase")
     for frame, wing in data["tanks"]["drones"].items():
         cap = wing["cap"]
         require(cap == 96 if frame == "MOTHERSHIP" else cap <= 8, "tanks.drones." + frame + ".cap", "exceeds launch geometry")

@@ -434,6 +434,10 @@ class EnemyPool(private val capacity: Int) {
     val prevX = FloatArray(capacity)
     val prevY = FloatArray(capacity)
 
+    // Host-only steering, carried with the enemy when the pool compacts.
+    val dodgeX = FloatArray(capacity)
+    val dodgeY = FloatArray(capacity)
+
     /** Knockback velocity, decays every tick. */
     val kx = FloatArray(capacity)
     val ky = FloatArray(capacity)
@@ -480,6 +484,8 @@ class EnemyPool(private val capacity: Int) {
         prevY[i] = y
         kx[i] = 0f
         ky[i] = 0f
+        dodgeX[i] = 0f
+        dodgeY[i] = 0f
         this.hp[i] = hp
         maxHp[i] = hp
         flash[i] = 0
@@ -531,6 +537,8 @@ class EnemyPool(private val capacity: Int) {
         aux[i] = aux[last]
         cue[i] = cue[last]
         elite[i] = elite[last]
+        dodgeX[i] = dodgeX[last]
+        dodgeY[i] = dodgeY[last]
     }
 }
 

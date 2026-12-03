@@ -57,7 +57,7 @@ fun LogbookScreen(ledger:Ledger,onBack:()->Unit,onTap:()->Unit={}) {
 private fun LandscapeLogbook(ledger:Ledger,onBack:()->Unit,onTap:()->Unit){
     val c=Theme.colors
     val totals=ledger.totals
-    val xp=AccountProgress.xp(totals)
+    val xp=ledger.accountXp
     val level=AccountProgress.level(xp)
     var tab by rememberSaveable{mutableIntStateOf(0)}
     var build by rememberSaveable{mutableIntStateOf(0)}

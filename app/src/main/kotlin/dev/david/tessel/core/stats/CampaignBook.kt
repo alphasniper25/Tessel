@@ -87,6 +87,11 @@ class CampaignBook {
         addTankXp(frame,progress.remaining)
         return true
     }
+    internal fun resetTankProgress() {
+        xp.fill(0)
+        flightStages.fill(0)
+        purchasedAbilities.fill(0)
+    }
     fun resetXp(f:TankEvolution){xp[f.ordinal]=0}
     var featuredOwned=0L; private set
     fun acceptWindow(now:Long,owned:Long):Boolean { if(now<=window)return false;window=now;featuredOwned=owned;extra.copyInto(windowExtra);extended.copyInto(extendedWindow);return true }

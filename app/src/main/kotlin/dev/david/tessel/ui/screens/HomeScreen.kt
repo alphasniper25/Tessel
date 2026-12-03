@@ -59,7 +59,7 @@ fun HomeScreen(
         return@AdaptiveMenu
     }
     val best=ledger.bestOverall()
-    val xp=AccountProgress.xp(ledger.totals)
+    val xp=ledger.accountXp
     Column(Modifier.fillMaxSize().background(c.ground).windowInsetsPadding(WindowInsets.displayCutout)
         .padding(8.dp).testTag("h11-home"),verticalArrangement=Arrangement.spacedBy(7.dp)){
         Row(Modifier.fillMaxWidth().height(48.dp).depotPanel().padding(horizontal=6.dp),
@@ -122,6 +122,7 @@ fun clock(seconds: Int) = "%d:%02d".format(seconds / 60, seconds % 60)
 
 private data class ReleaseNote(val edition:String,val title:String,val detail:String)
 private val releaseNews=listOf(
+    ReleaseNote("Build 78","Smarter opponents and escorts","Impossible enemies learn to evade fire as stages advance. Drones lead moving targets and intercept incoming shots. Restart combat progression from Developer Options."),
     ReleaseNote("Build 77","Campaign balance","Easy opens gently. Hard rewards research. On Impossible, late attacks take a share of your hull. Run cards and passive ranks now scale with stage income."),
     ReleaseNote("Build 76","Nearby co-op","Host and tap phones to join, or share a six-digit code. Wi-Fi is optional. Smaller fleet updates keep every drone and tank finish visible."),
     ReleaseNote("Build 75","Manual controls","Choose one mode per tank in the tank tree. Your ability stays ready until you tap it, even after it recharges."),

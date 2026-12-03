@@ -104,6 +104,7 @@ fun DevScreen(
     onWallet:(Int,Int)->Unit={_,_->},
     onCatalog:((Boolean)->Int)?=null,
     onMaxTanks:(()->Int)?=null,
+    onResetProgress:(()->Boolean)?=null,
     backLabel:String="Settings",
     sandbox:Boolean=false,
     onBack: () -> Unit,
@@ -148,10 +149,11 @@ fun DevScreen(
             ) {
                 if(!inRun){
                     Group("Test wallet",footer="Debug only. Unlimited spending does not change the stored balances. Unlocks purchased during testing stay on this test account. Turn off to restore normal balances."){
+                        val scope=rememberCoroutineScope()
+                        var busy by remember{mutableStateOf(false)}
+                        var status by remember{mutableStateOf("")}
+                        var confirming by rememberSaveable{mutableStateOf(false)}
                         if(onCatalog!=null){
-                            val scope=rememberCoroutineScope()
-                            var busy by remember{mutableStateOf(false)}
-                            var status by remember{mutableStateOf("")}
                             fun apply(buy:Boolean,tanks:Boolean=false){
                                 if(busy)return
                                 busy=true
@@ -165,10 +167,41 @@ fun DevScreen(
                             ActionLine("Buy all","Own all cosmetics and upgrades. Bring every tank to level 10.",!busy){apply(true)}
                             if(onMaxTanks!=null)ActionLine("Max tank tree","Unlock all 33 tanks, prestige tiers, stat ranks, abilities and drone commands.",!busy){apply(true,true)}
                             ActionLine("Discover all","Reveal every tank, enemy, perk and upgrade in the Logbook.",!busy){apply(false)}
-                            if(status.isNotEmpty())Text(status,Type.footnote,c.ink2)
+
                         }
                         ToggleRow("Infinite Gold",dev.infiniteGold,{v->change{it.copy(infiniteGold=v)}})
                         ToggleRow("Infinite Gems",dev.infiniteGems,{v->change{it.copy(infiniteGems=v)}})
+                        if (onResetProgress != null) {
+                            if (!confirming) {
+                                ActionLine("Reset progression","Restart player XP, tank research and the passive skill tree.",!busy) {
+                                    status=""
+                                    confirming=true
+                                }
+                            } else {
+                                Column(Modifier.padding(Space.x3),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                                    Text("Reset progression?",Type.subhead,c.ink)
+                                    Text("This clears player and tank XP, tank discoveries, abilities, stat upgrades and prestige. You keep your Gold, Gems, cosmetics, rewards and saved runs.",Type.footnote,c.ink2)
+                                    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                                        SecondaryButton("Cancel",{confirming=false},Modifier.weight(1f))
+                                        SecondaryButton("Confirm reset",{
+                                            if(!busy) {
+                                                busy=true
+                                                confirming=false
+                                                scope.launch {
+                                                    try {
+                                                        val saved=withContext(Dispatchers.IO){onResetProgress()}
+                                                        status=if(saved) "Progress reset. Start a new run." else "Reset could not be saved."
+                                                    } finally {busy=false}
+                                                }
+                                            }
+                                        },Modifier.weight(1f),tint=c.danger)
+                                    }
+                                }
+                            }
+                        }
+                        if(status.isNotEmpty())Text(status,Type.footnote,c.ink2)
+                        if(status.startsWith("Progress reset") && (dev.infiniteGold || dev.infiniteGems))
+                            Text("Turn off both infinite wallet switches to earn XP in a new run.",Type.footnote,c.ink2)
                     }
                 }
                 if(liveShop?.devPreview==true){

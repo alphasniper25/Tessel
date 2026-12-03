@@ -57,7 +57,7 @@ fun PlayerProfileScreen(initialName:String,ledger:Ledger,onName:(String)->Unit,o
     val c=Theme.colors
     var username by rememberSaveable(initialName){mutableStateOf(initialName)}
     var saved by rememberSaveable{mutableStateOf(false)}
-    val xp=AccountProgress.xp(ledger.totals)
+    val xp=ledger.accountXp
     val level=AccountProgress.level(xp)
     Column(Modifier.fillMaxSize().background(c.ground).windowInsetsPadding(WindowInsets.displayCutout).padding(horizontal=Space.x4)){
         Row(Modifier.fillMaxWidth().height(52.dp),verticalAlignment=Alignment.CenterVertically){

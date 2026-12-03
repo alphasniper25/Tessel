@@ -1479,6 +1479,26 @@
               "type": "number",
               "minimum": 0.01,
               "maximum": 2
+            },
+            "attackLeadSeconds": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "maxLeadDistance": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 300
+            },
+            "guardPlanTicks": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 30
+            },
+            "guardCandidateCount": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 8
             }
           },
           "required": [
@@ -1489,7 +1509,11 @@
             "guardOrbitShare",
             "guardOrbitCap",
             "rangeBonusShare",
-            "fleetRadiusScale"
+            "fleetRadiusScale",
+            "attackLeadSeconds",
+            "maxLeadDistance",
+            "guardPlanTicks",
+            "guardCandidateCount"
           ],
           "additionalProperties": false
         }
@@ -4918,6 +4942,86 @@
             "hoverStrafeSpeed"
           ],
           "additionalProperties": false
+        },
+        "impossibleAi": {
+          "type": "object",
+          "properties": {
+            "reactionStartTicks": {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 60
+            },
+            "reactionEndTicks": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 60
+            },
+            "lookaheadStart": {
+              "type": "number",
+              "minimum": 0.02,
+              "maximum": 1
+            },
+            "lookaheadEnd": {
+              "type": "number",
+              "minimum": 0.02,
+              "maximum": 1
+            },
+            "sightStart": {
+              "type": "number",
+              "minimum": 30,
+              "maximum": 500
+            },
+            "sightEnd": {
+              "type": "number",
+              "minimum": 30,
+              "maximum": 500
+            },
+            "steeringStart": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "steeringEnd": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "aimLeadStart": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "aimLeadEnd": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "cellSampleLimit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 16
+            },
+            "clearance": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 50
+            }
+          },
+          "required": [
+            "reactionStartTicks",
+            "reactionEndTicks",
+            "lookaheadStart",
+            "lookaheadEnd",
+            "sightStart",
+            "sightEnd",
+            "steeringStart",
+            "steeringEnd",
+            "aimLeadStart",
+            "aimLeadEnd",
+            "cellSampleLimit",
+            "clearance"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
@@ -4929,7 +5033,8 @@
         "coreHazards",
         "strikeDamage",
         "status",
-        "movement"
+        "movement",
+        "impossibleAi"
       ],
       "additionalProperties": false
     },

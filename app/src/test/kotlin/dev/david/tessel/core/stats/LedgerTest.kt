@@ -25,6 +25,55 @@ class LedgerTest {
     )
 
     @Test
+    fun developerResetPreservesPurchasesAndReceiptsWhileNewRunsStartFromZero() {
+        val frame = dev.david.tessel.core.content.TankEvolution.MOTHERSHIP
+        val shop = dev.david.tessel.core.content.Workshop
+        val runId = java.util.UUID(5, 6)
+        val receipt = StageReceipt(runId, 1, frame, 10, 4, 0)
+        val ledger = Ledger().apply {
+            grantTestCurrency(1234, 321)
+            openPurchaseWallet()
+            check(applyPurchaseTotals(purchaseWallet!!, 200, 30))
+            buyEverything()
+            maxTankTree()
+            record(run(300))
+            check(campaign.begin(runId))
+            check(campaign.award(receipt, 10L))
+            claimDaily(10L)
+        }
+        val finish = shop.items.first()
+        ledger.campaign.equip(finish.slot.ordinal, finish.id-shop.FIRST)
+        val owned = shop.ids.filter { shop.owned(ledger, it) }
+        val wallet = ledger.gold to ledger.gems
+        assertTrue(ledger.accountXp > 0 && ledger.knowsTank(frame))
+        val migrated = requireNotNull(Ledger.read(ledger.write()))
+        migrated.resetCombatProgress()
+        for (reset in listOf(migrated.copy(), requireNotNull(Ledger.read(migrated.write())))) {
+            assertEquals(0L, reset.accountXp)
+            assertFalse(reset.tankCore || reset.passiveCoreOwned || reset.knowsTank(frame))
+            assertEquals(0, reset.generalPrestige)
+            assertEquals(0L, reset.researchSkills)
+            assertTrue(reset.expansionProfile.isEmpty())
+            assertEquals(0, reset.freeTankUpgrades(frame))
+            assertEquals(0, reset.campaign.experience(frame))
+            assertFalse(reset.campaign.hasAbilityProgress)
+            assertEquals(wallet, reset.gold to reset.gems)
+            assertEquals(owned, shop.ids.filter { shop.owned(reset, it) })
+            assertEquals(finish.id-shop.FIRST, reset.campaign.selected(finish.slot.ordinal))
+            assertEquals(1, reset.totals.runs)
+            assertEquals(300, reset.runs.single().score)
+            assertFalse(reset.canClaimDaily(10L))
+            assertFalse(reset.campaign.award(receipt, 10L))
+            reset.applyPurchaseTotals(reset.purchaseWallet!!, 200, 30)
+            assertEquals(wallet, reset.gold to reset.gems)
+            reset.record(run(400))
+            assertTrue(reset.accountXp > 0)
+            assertTrue(reset.campaign.award(receipt.copy(stage=2), 10L))
+            assertTrue(reset.campaign.experience(frame)>0)
+        }
+    }
+
+    @Test
     fun aRunGoesInTheHistoryNewestFirst() {
         val l = Ledger()
         l.record(run(100))

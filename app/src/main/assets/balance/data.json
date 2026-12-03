@@ -758,13 +758,17 @@
     },
     "droneControl": {
       "guardRange": 180.0,
-      "guardLookahead": 0.32,
+      "guardLookahead": 0.48,
       "guardTolerance": 30.0,
       "guardThreatRange": 240.0,
       "guardOrbitShare": 0.82,
       "guardOrbitCap": 65.0,
       "rangeBonusShare": 0.5,
-      "fleetRadiusScale": 0.53
+      "fleetRadiusScale": 0.53,
+      "attackLeadSeconds": 0.38,
+      "maxLeadDistance": 85.0,
+      "guardPlanTicks": 4,
+      "guardCandidateCount": 4
     }
   },
   "abilities": {
@@ -2778,6 +2782,20 @@
       "hoverRetreat": 0.75,
       "hoverRetreatSpeed": 0.9,
       "hoverStrafeSpeed": 0.55
+    },
+    "impossibleAi": {
+      "reactionStartTicks": 16,
+      "reactionEndTicks": 4,
+      "lookaheadStart": 0.12,
+      "lookaheadEnd": 0.42,
+      "sightStart": 105.0,
+      "sightEnd": 300.0,
+      "steeringStart": 0.38,
+      "steeringEnd": 0.95,
+      "aimLeadStart": 0.06,
+      "aimLeadEnd": 0.53,
+      "cellSampleLimit": 6,
+      "clearance": 6.0
     }
   },
   "economy": {

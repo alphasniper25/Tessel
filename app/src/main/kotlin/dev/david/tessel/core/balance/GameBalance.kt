@@ -2,7 +2,7 @@
 package dev.david.tessel.core.balance
 
 object GameBalance {
-    const val CHECKSUM = "9fa953e9bb5fd657f52092f3e5e4d430048f2149201dcb8dca51ce1e2865898a"
+    const val CHECKSUM = "c819cfb0b295f7c5484db36ba040d29e28f48b0090d850f79d51a747b2557f58"
     class DifficultyTuning(
         val spawn: Float,
         val speed: Float,
@@ -393,13 +393,17 @@ object GameBalance {
         }
         object DroneControl {
             const val guardRange: Float = 180.0f
-            const val guardLookahead: Float = 0.32f
+            const val guardLookahead: Float = 0.48f
             const val guardTolerance: Float = 30.0f
             const val guardThreatRange: Float = 240.0f
             const val guardOrbitShare: Float = 0.82f
             const val guardOrbitCap: Float = 65.0f
             const val rangeBonusShare: Float = 0.5f
             const val fleetRadiusScale: Float = 0.53f
+            const val attackLeadSeconds: Float = 0.38f
+            const val maxLeadDistance: Float = 85.0f
+            const val guardPlanTicks: Int = 4
+            const val guardCandidateCount: Int = 4
         }
     }
     object Abilities {
@@ -1046,6 +1050,20 @@ object GameBalance {
             const val hoverRetreat: Float = 0.75f
             const val hoverRetreatSpeed: Float = 0.9f
             const val hoverStrafeSpeed: Float = 0.55f
+        }
+        object ImpossibleAi {
+            const val reactionStartTicks: Int = 16
+            const val reactionEndTicks: Int = 4
+            const val lookaheadStart: Float = 0.12f
+            const val lookaheadEnd: Float = 0.42f
+            const val sightStart: Float = 105.0f
+            const val sightEnd: Float = 300.0f
+            const val steeringStart: Float = 0.38f
+            const val steeringEnd: Float = 0.95f
+            const val aimLeadStart: Float = 0.06f
+            const val aimLeadEnd: Float = 0.53f
+            const val cellSampleLimit: Int = 6
+            const val clearance: Float = 6.0f
         }
     }
     object Economy {

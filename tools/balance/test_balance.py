@@ -22,6 +22,7 @@ class ConfigurationTests(unittest.TestCase):
 
     def test_invalid_configurations(self):
         cases = [
+            ("enemies.impossibleAi.reactionStartTicks", 2), ("enemies.impossibleAi.steeringEnd", .1),
             ("organic.firstPrestigeCounts", 4), ("organic.nextPrestigeCounts", 3),
             ("organic.generalRequiredLayers", 4), ("organic.prestigeCountCap", 2),
             ("organic.bridges.TWIN_TRIPLET_POWER.second","TWIN"),

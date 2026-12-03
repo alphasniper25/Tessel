@@ -25,12 +25,14 @@ class DroneWing {
     private val intercepted=IntArray(65536){Int.MIN_VALUE}
     private val targetSlot=IntArray(CAPACITY){-1}
     private val bossSlots=IntArray(MAX_ENEMIES)
-    private val guardSlot=IntArray(MAX_PLAYERS){-1}
-    private val guardX=FloatArray(MAX_PLAYERS)
-    private val guardY=FloatArray(MAX_PLAYERS)
+    private val guarding=BooleanArray(CAPACITY)
+    private val guardX=FloatArray(CAPACITY)
+    private val guardY=FloatArray(CAPACITY)
+    private val threatSlots=IntArray(B.Tanks.DroneControl.guardCandidateCount)
+    private val threatTimes=FloatArray(threatSlots.size)
     private val frames=IntArray(MAX_PLAYERS){-1};private val target=IntArray(CAPACITY){-1}
     fun count(p:Int):Int{var n=0;for(i in p*LIMIT until (p+1)*LIMIT)if(hp[i]>0)n++;return n}
-    fun clearOwner(p:Int){for(i in p*LIMIT until (p+1)*LIMIT){hp[i]=0;radius[i]=RADIUS;target[i]=-1;targetSlot[i]=-1;contact[i]=0;visualPulse[i]=0};nextSpawn[p]=0;frames[p]=-1;guardSlot[p]=-1}
+    fun clearOwner(p:Int){for(i in p*LIMIT until (p+1)*LIMIT){hp[i]=0;guarding[i]=false;radius[i]=RADIUS;target[i]=-1;targetSlot[i]=-1;contact[i]=0;visualPulse[i]=0};nextSpawn[p]=0;frames[p]=-1}
     fun clear(){for(p in 0 until MAX_PLAYERS)clearOwner(p);anyLiving=false;intercepted.fill(Int.MIN_VALUE)}
     fun interceptedRecently(id:Int,tick:Int):Boolean {val whenHit=intercepted[id and 65535];return whenHit!=Int.MIN_VALUE && tick-whenHit in 0..(8*TICK_HZ)}
     fun markIntercepted(id:Int,tick:Int){intercepted[id and 65535]=tick}
@@ -55,7 +57,8 @@ class DroneWing {
             val spacing=(bodyRadius*2f+4f)*(bodyRadius*2f+4f)
             val mode=pl.droneMode(p,pl.expansionProfiles[p].droneCommand(f))
             val reach=if(mode==2 && !fleet)min(pl.droneCommandRange(p),B.Tanks.DroneControl.guardRange) else pl.droneCommandRange(p)
-            val needsReplacement=count(p)<cap
+            val live=count(p)
+            val needsReplacement=live<cap
             if(needsReplacement && nextSpawn[p]>0 && pl.stun[p]==0)nextSpawn[p]--
             if(needsReplacement && nextSpawn[p]==0 && pl.stun[p]==0){
                 var launched=0
@@ -68,7 +71,7 @@ class DroneWing {
                 val dx=mount.directionX(ax,ay);val dy=mount.directionY(ax,ay)
                 x[i]=(px+mount.muzzleX(ax,ay)*Balance.PLAYER_RADIUS+dx*bodyRadius*.45f).coerceIn(bodyRadius,ARENA_W-bodyRadius)
                 y[i]=(py+mount.muzzleY(ax,ay)*Balance.PLAYER_RADIUS+dy*bodyRadius*.45f).coerceIn(bodyRadius,ARENA_H-bodyRadius)
-                prevX[i]=x[i];prevY[i]=y[i];angle[i]=atan2(dy,dx);hp[i]=s.hp;halfDamage[i]=false;contact[i]=15;target[i]=-1;visualPulse[i]=12
+                prevX[i]=x[i];prevY[i]=y[i];angle[i]=atan2(dy,dx);hp[i]=s.hp;guarding[i]=false;halfDamage[i]=false;contact[i]=15;target[i]=-1;visualPulse[i]=12
                 w.events.add(Events.DRONE_LAUNCH,p,x[i],y[i])
                 nextSpawn[p]=replacementTicks;if(++launched>=batch)break
             }}
@@ -94,8 +97,16 @@ class DroneWing {
             // Focus is a deliberate directional command. Assault remains the
             // familiar automatic attack with manual priority; Guard protects.
             val attackTarget=if(aimed>=0)aimed else if(mode==1)-1 else nearest
-            if(pl.stun[p]>0||(!fleet && mode!=2&&(manual||attackTarget>=0)))guardSlot[p]=-1
-            else if((w.tick+p)%6==0)selectGuard(w,p,s,cap,fleet)
+            val guardLimit=when {
+                phased[p] || pl.stun[p]>0 -> 0
+                fleet || mode==2 -> 2
+                mode==1 -> 0
+                live>1 || !manual && attackTarget<0 -> 1
+                else -> 0
+            }
+            if(guardLimit==0 || w.hostile.count==0) guarding.fill(false,base,base+cap)
+            else if((w.tick+p)%B.Tanks.DroneControl.guardPlanTicks==0)
+                planBlocks(w,p,s,cap,fleet,mode,speed,guardLimit)
             val hitLimit=pl.droneTargets(p)
             for(k in 0 until cap){val i=base+k;if(hp[i]<=0)continue
                 anyLiving=true;prevX[i]=x[i];prevY[i]=y[i];if(contact[i]>0)contact[i]--;if(visualPulse[i]>0)visualPulse[i]--
@@ -105,10 +116,19 @@ class DroneWing {
                 val a=(if(fleet)sector/24f+(k%4)*.009f else k.toFloat()/cap)*2f*PI.toFloat()+w.tick*TICK_SECONDS*.85f
                 val orbitX=cos(a);val orbitY=sin(a)
                 var tx=px+orbitX*s.orbit;var ty=py+orbitY*s.orbit
-                if((mode==2||escort)&&i==guardSlot[p]&&pl.stun[p]==0){
-                    tx=guardX[p];ty=guardY[p];target[i]=-1;targetSlot[i]=-1
+                if(guarding[i]){
+                    tx=guardX[i];ty=guardY[i];target[i]=-1;targetSlot[i]=-1
                 }else if(wingTarget>=0){
-                    tx=e.x[wingTarget];ty=e.y[wingTarget]
+                    val ex=e.x[wingTarget];val ey=e.y[wingTarget]
+                    val dx=ex-x[i];val dy=ey-y[i]
+                    val distance=sqrt(dx*dx+dy*dy)
+                    val lead=min(B.Tanks.DroneControl.attackLeadSeconds,
+                        ((distance-bodyRadius-Bestiary.of(e.type[wingTarget]).radius)/speed.coerceAtLeast(1f)).coerceAtLeast(0f))
+                    val lx=(ex-e.prevX[wingTarget])*TICK_HZ*lead
+                    val ly=(ey-e.prevY[wingTarget])*TICK_HZ*lead
+                    val capLead=B.Tanks.DroneControl.maxLeadDistance
+                    val limit=if(lx*lx+ly*ly>capLead*capLead)capLead/sqrt(lx*lx+ly*ly) else 1f
+                    tx=ex+lx*limit;ty=ey+ly*limit
                     if(fleet){tx+=orbitX*bodyRadius*1.5f;ty+=orbitY*bodyRadius*1.5f}
                     target[i]=e.id[wingTarget];targetSlot[i]=wingTarget
                 }else if(manual && !escort){
@@ -116,7 +136,6 @@ class DroneWing {
                     target[i]=-1;targetSlot[i]=-1
                 }else{
                     target[i]=-1;targetSlot[i]=-1
-                    if(i==guardSlot[p]&&pl.stun[p]==0){tx=guardX[p];ty=guardY[p]}
                 }
                 val ox=x[i]-px;val oy=y[i]-py;if(ox*ox+oy*oy>(reach+85f)*(reach+85f)){tx=px;ty=py;target[i]=-1}
                 var dx=tx.coerceIn(bodyRadius,ARENA_W-bodyRadius)-x[i];var dy=ty.coerceIn(bodyRadius,ARENA_H-bodyRadius)-y[i]
@@ -168,39 +187,67 @@ class DroneWing {
         return type!=Bestiary.CORE || (e.mode[j]!=2 && w.core.hazards.hidden==0)
     }
     private fun touches(w:World,j:Int,i:Int):Boolean{if(!eligible(w,j))return false;val e=w.enemies;val r=radius[i]+Bestiary.of(e.type[j]).radius;val dx=e.x[j]-x[i];val dy=e.y[j]-y[i];return dx*dx+dy*dy<r*r}
-    /** Move the closest eligible escort into the path of a shot heading for the hull. */
-    private fun selectGuard(w:World,p:Int,s:DroneSpec,cap:Int,fleet:Boolean){
-        guardSlot[p]=-1
-        val h=w.hostile
-        val px=w.players.x[p];val py=w.players.y[p]
-        var bestTime=B.Tanks.DroneControl.guardLookahead
-        var gx=0f;var gy=0f
-        for(i in 0 until h.count){
-            if(h.life[i]<=0)continue
-            val ox=h.x[i]-px;val oy=h.y[i]-py
-            val vx=h.vx[i];val vy=h.vy[i]
-            val a=vx*vx+vy*vy
-            if(a<1f)continue
-            val t=-(ox*vx+oy*vy)/a
-            if(t<=0f||t>=bestTime)continue
-            val tx=ox+vx*t;val ty=oy+vy*t
-            if(tx*tx+ty*ty>B.Tanks.DroneControl.guardTolerance*B.Tanks.DroneControl.guardTolerance)continue
-            // Guard at an inner ring ahead of the tank, not by chasing distant bullets.
-            val len=sqrt(ox*ox+oy*oy).coerceAtLeast(.001f)
-            if(len>B.Tanks.DroneControl.guardThreatRange)continue
-            val ring=min(s.orbit*B.Tanks.DroneControl.guardOrbitShare,B.Tanks.DroneControl.guardOrbitCap)
-            gx=px+ox/len*ring;gy=py+oy/len*ring;bestTime=t
-        }
-        if(bestTime>=B.Tanks.DroneControl.guardLookahead)return
+    /** Rank threats once per owner, then assign reachable intercepts in deadline order. */
+    private fun planBlocks(w:World,p:Int,s:DroneSpec,cap:Int,fleet:Boolean,mode:Int,speed:Float,limit:Int) {
         val base=p*LIMIT
-        var nearest=Float.POSITIVE_INFINITY
-        for(k in 0 until cap){
-            val i=base+k;if(hp[i]<=0 || fleet && k%4!=0)continue
-            val dx=x[i]-gx;val dy=y[i]-gy;val dist=dx*dx+dy*dy
-            if(dist<nearest){nearest=dist;guardSlot[p]=i}
+        guarding.fill(false,base,base+cap)
+        threatSlots.fill(-1)
+        threatTimes.fill(Float.POSITIVE_INFINITY)
+        val rules=B.Tanks.DroneControl
+        val pl=w.players
+        val px=pl.x[p]; val py=pl.y[p]
+        val pvx=(px-pl.prevX[p])*TICK_HZ
+        val pvy=(py-pl.prevY[p])*TICK_HZ
+        val h=w.hostile
+        for(j in 0 until h.count) {
+            if(h.life[j]<=0) continue
+            val dx=h.x[j]-px; val dy=h.y[j]-py
+            if(dx*dx+dy*dy>rules.guardThreatRange*rules.guardThreatRange) continue
+            val vx=h.vx[j]-pvx; val vy=h.vy[j]-pvy
+            val vv=vx*vx+vy*vy
+            if(vv<1f) continue
+            val t=-(dx*vx+dy*vy)/vv
+            if(t<=0f || t>rules.guardLookahead || t>h.life[j]*TICK_SECONDS || t>=threatTimes.last()) continue
+            val mx=dx+vx*t; val my=dy+vy*t
+            val reach=min(rules.guardTolerance,Balance.PLAYER_RADIUS+h.radius[j])
+            if(mx*mx+my*my>reach*reach) continue
+            var at=threatSlots.lastIndex
+            while(at>0 && t<threatTimes[at-1]) {
+                threatTimes[at]=threatTimes[at-1]; threatSlots[at]=threatSlots[at-1]; at--
+            }
+            threatTimes[at]=t
+            threatSlots[at]=j
         }
-        guardX[p]=gx;guardY[p]=gy
+        var assigned=0
+        for(idx in threatSlots.indices) {
+            val j=threatSlots[idx]
+            if(j<0 || assigned>=limit) break
+            val vx=h.vx[j]-pvx; val vy=h.vy[j]-pvy
+            val relativeSpeed=sqrt(vx*vx+vy*vy)
+            val ring=min(s.orbit*rules.guardOrbitShare,rules.guardOrbitCap)
+            // Prefer a forward interception. Fall back to the last safe point before the hull.
+            for(attempt in 0..1) {
+                val offset=if(attempt==0)ring else Balance.PLAYER_RADIUS+h.radius[j]
+                val t=(threatTimes[idx]-offset/relativeSpeed).coerceAtLeast(0f)
+                val tx=h.x[j]+h.vx[j]*t; val ty=h.y[j]+h.vy[j]*t
+                var best=-1
+                var nearest=Float.POSITIVE_INFINITY
+                for(k in 0 until cap) {
+                    val i=base+k
+                    if(hp[i]<=0 || guarding[i] || fleet && k%4!=0 && !(mode==2 && k%4==1)) continue
+                    val dx=x[i]-tx; val dy=y[i]-ty
+                    val d2=dx*dx+dy*dy
+                    val travel=speed*t+radius[i]+h.radius[j]
+                    if(d2<=travel*travel && d2<nearest) {nearest=d2;best=i}
+                }
+                if(best>=0) {
+                    guarding[best]=true; guardX[best]=tx; guardY[best]=ty; assigned++
+                    break
+                }
+            }
+        }
     }
+
     /** Intercept the first living, solid drone along the bullet path, before any earlier hull hit. */
     fun interceptSwept(ax:Float,ay:Float,bx:Float,by:Float,radius:Float,before:Float=Float.POSITIVE_INFINITY):Int {
         if(!anyLiving)return -1
