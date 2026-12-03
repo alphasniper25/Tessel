@@ -155,7 +155,7 @@ class HostSession(private val world: World, private val send: (player: Int, byte
                     Wire.REROLL -> world.shop.reroll(world, player)
                     Wire.READY -> { if(arg==0||arg==1)setReady(player,arg==0); false }
                     Wire.RESTART -> { markRematchReady(player, arg and 255); false }
-                    Wire.PERK -> world.shop.pickPerk(world, player, arg)
+                    Wire.PERK -> world.shop.pickReward(world, player, arg)
                     else -> { onRequest?.invoke(kind); false }
                 }
                 if (changed) { shopRevision++; onShopChanged?.invoke() }

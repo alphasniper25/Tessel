@@ -14,7 +14,7 @@ class CampaignBalance77Test {
             w.players.hp[0]=100
             w.hurtPlayer(0,Cause.shot(Bestiary.CORE),3,allowRam=false)
             assertEquals(if(difficulty==Difficulty.IMPOSSIBLE)42 else 97,w.players.hp[0])
-            assertEquals(if(difficulty==Difficulty.IMPOSSIBLE)450 else 150,w.reviveTicks())
+            assertEquals(if(difficulty==Difficulty.IMPOSSIBLE)540 else 150,w.reviveTicks())
         }
         assertEquals(0,CampaignScaling.minimumHit(1,Difficulty.IMPOSSIBLE,100))
     }

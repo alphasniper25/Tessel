@@ -2,7 +2,7 @@
 package dev.david.tessel.core.balance
 
 object GameBalance {
-    const val CHECKSUM = "c819cfb0b295f7c5484db36ba040d29e28f48b0090d850f79d51a747b2557f58"
+    const val CHECKSUM = "df6124dd65357c0fb69fdc26e11a9ec1f8c409e085465ad949b4629f56364284"
     class DifficultyTuning(
         val spawn: Float,
         val speed: Float,
@@ -231,21 +231,21 @@ object GameBalance {
             const val lateBossEasy: Float = 0.08f
             const val lateBossNormal: Float = 0.37f
             const val lateBossHard: Float = 0.55f
-            const val lateBossImpossible: Float = 8.0f
+            const val lateBossImpossible: Float = 10.4f
             const val lateHullStart: Int = 10
             const val enemyHullPerLateStage: Float = 0.035f
             const val bossHullPerLateStage: Float = 0.018f
             const val introBossEasyNormal: Float = 0.7f
             const val introBossHardImpossible: Float = 0.8f
             const val impossibleRampStart: Int = 3
-            const val impossibleRampEnd: Int = 28
+            const val impossibleRampEnd: Int = 24
             const val impossibleHitHullShare: Float = 0.58f
             const val impossibleLateEnemyBonus: Float = 3.0f
             const val easyClearRepair: Int = 6
             const val normalClearRepair: Int = 4
             const val hardClearRepair: Int = 3
-            const val impossibleReviveExtraSeconds: Float = 5.0f
-            const val impossibleLargeTeamFrom: Int = 4
+            const val impossibleReviveExtraSeconds: Float = 6.5f
+            const val impossibleLargeTeamFrom: Int = 3
             const val impossibleLargeTeamBossPerSeat: Float = 0.72f
             const val impossibleLargeTeamEnemyPerSeat: Float = 0.3f
         }
@@ -253,7 +253,7 @@ object GameBalance {
             val EASY = DifficultyTuning(0.52f, 0.66f, 0.36f, 0.29f, 0.68f, 0.46f, 4, 1.1f, 0.6f)
             val NORMAL = DifficultyTuning(0.69f, 0.85f, 0.65f, 0.56f, 0.87f, 0.72f, 3, 1.18f, 1.0f)
             val HARD = DifficultyTuning(0.81f, 0.91f, 0.79f, 0.72f, 0.94f, 0.84f, 1, 1.26f, 1.5f)
-            val IMPOSSIBLE = DifficultyTuning(1.6f, 1.26f, 2.5f, 6.4f, 1.42f, 1.83f, -2, 1.38f, 2.2f)
+            val IMPOSSIBLE = DifficultyTuning(1.6f, 1.38f, 2.5f, 6.4f, 1.61f, 2.24f, -2, 1.38f, 2.2f)
             private val rows = arrayOf(
                 EASY, NORMAL, HARD, IMPOSSIBLE,
             )
@@ -1052,16 +1052,16 @@ object GameBalance {
             const val hoverStrafeSpeed: Float = 0.55f
         }
         object ImpossibleAi {
-            const val reactionStartTicks: Int = 16
+            const val reactionStartTicks: Int = 13
             const val reactionEndTicks: Int = 4
-            const val lookaheadStart: Float = 0.12f
-            const val lookaheadEnd: Float = 0.42f
-            const val sightStart: Float = 105.0f
+            const val lookaheadStart: Float = 0.15f
+            const val lookaheadEnd: Float = 0.46f
+            const val sightStart: Float = 120.0f
             const val sightEnd: Float = 300.0f
             const val steeringStart: Float = 0.38f
             const val steeringEnd: Float = 0.95f
-            const val aimLeadStart: Float = 0.06f
-            const val aimLeadEnd: Float = 0.53f
+            const val aimLeadStart: Float = 0.09f
+            const val aimLeadEnd: Float = 0.61f
             const val cellSampleLimit: Int = 6
             const val clearance: Float = 6.0f
         }

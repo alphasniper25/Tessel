@@ -416,7 +416,7 @@ private fun RewardChoices(shop:ShopView,onPerk:(Int)->Unit){
                     FitText(offer.name,16f,c.ink,Modifier.fillMaxWidth(),true,maxLines=2)
                     if(offer.evolution!=null)EvolutionTankPreview(shop.character,shop.look,offer.evolution,Modifier.weight(.64f).fillMaxWidth().padding(vertical=3.dp))
                     FitText(offer.blurb,13f,c.ink2,Modifier.weight(if(offer.evolution==null)1f else .36f).fillMaxWidth(),maxLines=5)
-                    SmallButton(if(offer.evolution!=null)"Evolve" else "Take",{onPerk(offer.slot)},Modifier.fillMaxWidth(),enabled=!shop.selfReady,active=true)
+                    SmallButton(if(offer.evolution!=null)"Evolve" else "Take",{onPerk(offer.id)},Modifier.fillMaxWidth(),enabled=!shop.selfReady,active=true)
                 }
                 repeat(columns-row.size){Spacer(Modifier.weight(1f))}
             }
@@ -475,7 +475,7 @@ fun UpgradeWorkspace(shop:ShopView,vibrate:Boolean,onBuy:(Int)->Unit,onHeal:()->
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp),verticalAlignment=Alignment.CenterVertically){
             if(pending){
                 val skip=shop.perkOffers.firstOrNull{it.id==TankEvolution.STAY_BASIC||it.name=="Stay Basic"}
-                if(skip!=null)SmallButton("Stay Basic",{feedback();onPerk(skip.slot)},Modifier.weight(1f),enabled=!shop.selfReady)
+                if(skip!=null)SmallButton("Stay Basic",{feedback();onPerk(skip.id)},Modifier.weight(1f),enabled=!shop.selfReady)
                 else FitText("Choose one reward",15f,c.perk,Modifier.weight(1f))
             }else{
                 SmallButton("Heal +${shop.healAmount} · ${shop.healPrice} · ${shop.healsLeft} left",{feedback();onHeal()},Modifier.weight(1.25f),shop.canHeal&&!shop.selfReady&&!exit)

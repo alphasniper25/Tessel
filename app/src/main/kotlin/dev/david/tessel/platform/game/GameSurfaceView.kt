@@ -890,12 +890,12 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         else if (world.shop.setLocked(world, HOST_PLAYER, slot, locked)) { shopSound(if(locked)Sound.LOCK else Sound.UNLOCK);publishShop(); keep() }
     }
 
-    fun pickPerk(slot: Int) = onGameThread {
+    fun pickPerk(reward: Int) = onGameThread {
         if (current != Mode.SHOP) return@onGameThread
-        val offer=shopFlow.value?.perkOffers?.firstOrNull { it.slot==slot }
-        val sound=if(offer?.evolution!=null)Sound.EVOLVE else Sound.SKILL
-        if (playingAs == Role.CLIENT) { pendingShopSound(sound);client?.action(Wire.PERK, slot) }
-        else if (world.shop.pickPerk(world, HOST_PLAYER, slot)) { shopSound(sound);publishShop(); keep() }
+        val offer=shopFlow.value?.perkOffers?.firstOrNull { it.id==reward } ?: return@onGameThread
+        val sound=if(offer.evolution!=null)Sound.EVOLVE else Sound.SKILL
+        if (playingAs == Role.CLIENT) { pendingShopSound(sound);client?.action(Wire.PERK, reward) }
+        else if (world.shop.pickReward(world, HOST_PLAYER, reward)) { shopSound(sound);publishShop(); keep() }
     }
 
     fun heal() = onGameThread {

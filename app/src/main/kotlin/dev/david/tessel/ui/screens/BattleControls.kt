@@ -9,6 +9,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
@@ -117,8 +118,29 @@ private fun BoxWithConstraintsScope.PlacedButton(
     Box(Modifier.offset(x=travelX*p.x,y=travelY*p.y).size(width,height).clip(shape).then(input),contentAlignment=Alignment.Center){content(shape)}
 }
 
+/** Paint the pause bars in the same proportions in the live HUD and the layout preview. */
 @Composable
-private fun RoundAction(label:String, action:()->Unit,selected:Boolean=false,shape:Shape=CircleShape,doubleTap:(()->Unit)?=null,description:String?=null,compact:String=label.take(1)){
+private fun PauseGlyph(shape:Shape,color:Color) {
+    Canvas(Modifier.fillMaxSize()) {
+        val span=size.minDimension
+        val bend=shape as? BentButton
+        val angle=(bend?.angle ?: 0)*Math.PI/4
+        val offset=if(bend==null) 0f else span*.125f
+        val cx=center.x-offset*sin(angle).toFloat()
+        val cy=center.y+offset*cos(angle).toFloat()
+        val height=span*if(bend==null) .42f else .22f
+        val bar=height*.24f
+        val gap=height*.21f
+        val radius=CornerRadius(bar*.22f)
+        for(left in 0..1) {
+            val x=if(left==0) cx-gap/2-bar else cx+gap/2
+            drawRoundRect(color,Offset(x,cy-height/2),Size(bar,height),radius)
+        }
+    }
+}
+
+@Composable
+private fun RoundAction(label:String, action:()->Unit,selected:Boolean=false,shape:Shape=CircleShape,doubleTap:(()->Unit)?=null,description:String?=null,compact:String=label.take(1),pauseIcon:Boolean=false){
     val c=Theme.colors
     val tap by rememberUpdatedState(action)
     val twice by rememberUpdatedState(doubleTap)
@@ -128,7 +150,7 @@ private fun RoundAction(label:String, action:()->Unit,selected:Boolean=false,sha
     Box(Modifier.fillMaxSize().clip(shape).background(c.ground.copy(alpha=.78f))
         .border(if(selected)2.dp else 1.dp,if(selected)c.coin else c.accent,shape).then(input)
         .semantics{contentDescription=description ?: label}, contentAlignment=Alignment.Center){
-        BattleActionLabel(label,compact,shape,c.ink)
+        if(pauseIcon) PauseGlyph(shape,c.ink) else BattleActionLabel(label,compact,shape,c.ink)
     }
 }
 
@@ -136,7 +158,7 @@ private fun RoundAction(label:String, action:()->Unit,selected:Boolean=false,sha
 internal fun BattleControls(layout:Map<BattleButton,ButtonPlacement>,frame:TankEvolution,tech:GameSurfaceView.TechniqueView,
     showActions:Boolean,pause:()->Unit,ability:()->Unit){
     BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout).padding(4.dp)){
-        PlacedButton(BattleButton.PAUSE,layout){shape->RoundAction("Ⅱ",pause,shape=shape,description="Pause",compact="Ⅱ")}
+        PlacedButton(BattleButton.PAUSE,layout){shape->RoundAction("Pause",pause,shape=shape,pauseIcon=true)}
         if(showActions && tech.rank>0)PlacedButton(BattleButton.ABILITY,layout){shape->
             TechniqueControl(frame,tech.active,tech.cooldown,tech.choice,Modifier.fillMaxSize(),shape,ability)
         }
@@ -180,10 +202,7 @@ internal fun BattleLayoutEditor(initial:Map<BattleButton,ButtonPlacement>,save:(
                 }){shape->RoundAction(button.title,{selected=button},selected==button,shape,{
                     selected=button
                     setPlacement(button){it.doubleTap()}
-                }, compact=when(button){
-                    BattleButton.PAUSE -> "Ⅱ"
-                    BattleButton.ABILITY -> "ϟ"
-                })}
+                }, compact="ϟ",pauseIcon=button==BattleButton.PAUSE)}
             }
         }
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){

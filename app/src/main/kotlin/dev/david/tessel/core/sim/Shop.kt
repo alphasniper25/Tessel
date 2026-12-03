@@ -77,12 +77,20 @@ class Shop {
         val out=evolutions[p]; out.fill(-1)
         val frame=w.players.evolution[p]
         if(frame==TankEvolution.BASIC && w.stage!=B.Global.Evolution.tierOne && w.stage!=B.Global.Evolution.tierTwo && w.stage!=B.Global.Evolution.tierThree && w.stage<B.Global.Evolution.secretStage) return false
-        if(frame!=TankEvolution.BASIC && w.stage!=B.Global.Evolution.tierTwo && w.stage!=B.Global.Evolution.tierThree && w.stage!=B.Global.Evolution.tierFour) return false
-        if(w.devBoss>=0 || w.stage%Bestiary.BOSS_EVERY!=0 || frame.tier>=TankEvolution.targetTier(w.stage) || w.players.lastEvolutionStage[p]==w.stage) return false
+        if(w.devBoss>=0 || w.stage%Bestiary.BOSS_EVERY!=0 || frame.tier>=TankEvolution.targetTier(w.stage)) return false
+        // Stay Basic defers this milestone. Evolved seats can still have an earned tier to choose.
+        if(frame==TankEvolution.BASIC && w.players.lastEvolutionStage[p]==w.stage) return false
         val options=TankEvolution.options(frame,w.stage)
         for(i in options.indices) out[i]=TankEvolution.REWARD_BASE+options[i].ordinal
         if(frame==TankEvolution.BASIC && options.isNotEmpty() && w.stage<TankEvolution.SECRET_STAGE) out[options.size]=TankEvolution.STAY_BASIC
         return options.isNotEmpty()
+    }
+
+    /** Resolve the exact reward the player saw, including on duplicated or delayed co-op input. */
+    fun pickReward(w:World,p:Int,reward:Int):Boolean {
+        if(w.phase!=Phase.SHOP || p !in 0 until w.playerCount || reward<0) return false
+        val slot=(0 until TankEvolution.REWARD_SLOTS).firstOrNull { rewardOffer(p,it)==reward } ?: return false
+        return pickPerk(w,p,slot)
     }
 
     fun pickPerk(w: World, p: Int, slot: Int): Boolean {
@@ -106,8 +114,8 @@ class Shop {
             val hpGain=(next.hullBonus-pl.evolution[p].hullBonus).coerceAtLeast(0)
             pl.maxHp[p]+=hpGain; if(pl.hp[p]>0) pl.hp[p]=min(pl.maxHp[p],pl.hp[p]+hpGain)
             pl.evolution[p]=next; pl.techniqueActive[p]=0; pl.techniqueCooldown[p]=0; pl.shieldCooldown[p]=0; pl.lastEvolutionStage[p]=w.stage
-            evolutions[p].fill(-1); offers[p].fill(-1)
-            restock(w,p)
+            offers[p].fill(-1)
+            if(!offerEvolution(w,p)) restock(w,p)
             return true
         }
         val k = offers.getOrNull(p)?.getOrNull(slot) ?: return false

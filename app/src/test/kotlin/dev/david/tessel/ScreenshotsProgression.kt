@@ -318,7 +318,7 @@ class ScreenshotsProgression{
         compose.onNodeWithTag("evolution-preview-"+TankEvolution.RAMMER.ordinal).assertIsDisplayed()
         capture("37-evolution-stage5-upright")
         compose.onAllNodesWithText("Evolve")[0].performClick()
-        compose.runOnIdle{check(picked==0);choiceFrame=TankEvolution.TRIPLET;stage=25}
+        compose.runOnIdle{check(picked==TankEvolution.REWARD_BASE+TankEvolution.TWIN.ordinal);choiceFrame=TankEvolution.TRIPLET;stage=25}
         capture("38-evolution-parallel-and-fan")
         compose.runOnIdle{choiceFrame=TankEvolution.OVERSEER;stage=25}
         capture("39-evolution-drone-choices")
