@@ -115,10 +115,13 @@ open class ScreenshotsBuild57 {
         val game=dev.david.tessel.platform.game.GameSurfaceView(compose.activity)
         val lobby=dev.david.tessel.platform.net.CoopLobby(compose.activity,game)
         lobby.roomName="Amber Kestrel"
-        var state by mutableStateOf(dev.david.tessel.platform.net.LobbyState.Hosting("ABC234",listOf("Flight lead")))
+        var state by mutableStateOf(dev.david.tessel.platform.net.LobbyState.Hosting("abc234abc234",listOf("Flight lead"),accessPin="004176"))
         compose.setContent{TesselTheme{LobbyScreen(lobby,state,null,Settings(),{},serverProbe={it(false,"Offline fixture")})}}
-        compose.onNodeWithText("Share code").assertIsDisplayed()
+        compose.onNodeWithText("Tap phones to join").assertIsDisplayed()
+        compose.onNodeWithText("004176").assertDoesNotExist()
         capture("named-room-invite")
+        compose.onNodeWithText("Show join code").performClick()
+        compose.onNodeWithText("004176").assertIsDisplayed()
         compose.runOnIdle{state=state.copy(resume=dev.david.tessel.platform.net.Resume(7,Difficulty.NORMAL,listOf("Flight lead"),listOf(true)))}
         capture("resume-room")
     }
