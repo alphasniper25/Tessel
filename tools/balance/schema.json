@@ -3,85 +3,9 @@
   "properties": {
     "schemaVersion": {
       "type": "integer",
-      "minimum": 1,
-      "maximum": 1,
-      "const": 1
-    },
-    "reserved": {
-      "type": "object",
-      "properties": {
-        "cosmeticRotation": {
-          "type": "object",
-          "properties": {
-            "active": {
-              "type": "boolean",
-              "const": false,
-              "description": "Four-hour cosmetic rotation is reserved. No runtime consumer."
-            },
-            "intervalHours": {
-              "type": "integer",
-              "minimum": 4,
-              "maximum": 4,
-              "const": 4,
-              "description": "Four-hour cadence reserved for future implementation; currently inactive."
-            }
-          },
-          "required": [
-            "active",
-            "intervalHours"
-          ],
-          "additionalProperties": false
-        },
-        "repeatableAchievements": {
-          "type": "object",
-          "properties": {
-            "active": {
-              "type": "boolean",
-              "const": false,
-              "description": "Repeatable achievements is reserved. No runtime consumer."
-            }
-          },
-          "required": [
-            "active"
-          ],
-          "additionalProperties": false
-        },
-        "dailyTasks": {
-          "type": "object",
-          "properties": {
-            "active": {
-              "type": "boolean",
-              "const": false,
-              "description": "Daily tasks is reserved. No runtime consumer."
-            }
-          },
-          "required": [
-            "active"
-          ],
-          "additionalProperties": false
-        },
-        "achievementRewardScaling": {
-          "type": "object",
-          "properties": {
-            "active": {
-              "type": "boolean",
-              "const": false,
-              "description": "Achievement reward scaling is reserved. No runtime consumer."
-            }
-          },
-          "required": [
-            "active"
-          ],
-          "additionalProperties": false
-        }
-      },
-      "required": [
-        "cosmeticRotation",
-        "repeatableAchievements",
-        "dailyTasks",
-        "achievementRewardScaling"
-      ],
-      "additionalProperties": false
+      "minimum": 2,
+      "maximum": 2,
+      "const": 2
     },
     "global": {
       "type": "object",
@@ -420,6 +344,36 @@
               "minimum": 0.001,
               "maximum": 10000,
               "description": "Director.DEBUT_BOOST — debut boost."
+            },
+            "heavyGroupCost": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 300
+            },
+            "heavyGroupStages": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 300
+            },
+            "lightGroupStages": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 300
+            },
+            "packGrowth": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 300
+            },
+            "packWidth": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 300
+            },
+            "packDepth": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 300
             }
           },
           "required": [
@@ -427,7 +381,13 @@
             "firstAt",
             "safeDistance",
             "pipsFrom",
-            "debutBoost"
+            "debutBoost",
+            "heavyGroupCost",
+            "heavyGroupStages",
+            "lightGroupStages",
+            "packGrowth",
+            "packWidth",
+            "packDepth"
           ],
           "additionalProperties": false
         },
@@ -614,8 +574,88 @@
             "lateBossImpossible": {
               "type": "number",
               "minimum": 0,
-              "maximum": 2,
+              "maximum": 12,
               "description": "Additional boss health at the end of the campaign."
+            },
+            "lateHullStart": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 49
+            },
+            "enemyHullPerLateStage": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 0.2
+            },
+            "bossHullPerLateStage": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 0.2
+            },
+            "introBossEasyNormal": {
+              "type": "number",
+              "minimum": 0.1,
+              "maximum": 2
+            },
+            "introBossHardImpossible": {
+              "type": "number",
+              "minimum": 0.1,
+              "maximum": 2
+            },
+            "impossibleRampStart": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 49
+            },
+            "impossibleRampEnd": {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 50
+            },
+            "impossibleHitHullShare": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "impossibleLateEnemyBonus": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 10
+            },
+            "easyClearRepair": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 15
+            },
+            "normalClearRepair": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 15
+            },
+            "hardClearRepair": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 15
+            },
+            "impossibleReviveExtraSeconds": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 15
+            },
+            "impossibleLargeTeamFrom": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 8
+            },
+            "impossibleLargeTeamBossPerSeat": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 2
+            },
+            "impossibleLargeTeamEnemyPerSeat": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
             }
           },
           "required": [
@@ -639,7 +679,23 @@
             "lateBossEasy",
             "lateBossNormal",
             "lateBossHard",
-            "lateBossImpossible"
+            "lateBossImpossible",
+            "lateHullStart",
+            "enemyHullPerLateStage",
+            "bossHullPerLateStage",
+            "introBossEasyNormal",
+            "introBossHardImpossible",
+            "impossibleRampStart",
+            "impossibleRampEnd",
+            "impossibleHitHullShare",
+            "impossibleLateEnemyBonus",
+            "easyClearRepair",
+            "normalClearRepair",
+            "hardClearRepair",
+            "impossibleReviveExtraSeconds",
+            "impossibleLargeTeamFrom",
+            "impossibleLargeTeamBossPerSeat",
+            "impossibleLargeTeamEnemyPerSeat"
           ],
           "additionalProperties": false
         },
@@ -1180,6 +1236,41 @@
               "minimum": 1,
               "maximum": 600,
               "description": "Shortest drone replacement interval in ticks."
+            },
+            "meleeRegenFloor": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 300
+            },
+            "rangedRegenFloor": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 300
+            },
+            "meleeBaseRegenFloor": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 300
+            },
+            "rangedBaseRegenFloor": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 300
+            },
+            "mothershipRefillFloorTicks": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 300
+            },
+            "minDroneRate": {
+              "type": "number",
+              "minimum": 0.05,
+              "maximum": 300
+            },
+            "maxDroneRate": {
+              "type": "number",
+              "minimum": 0.05,
+              "maximum": 300
             }
           },
           "required": [
@@ -1193,7 +1284,14 @@
             "regenStep",
             "minShieldTicks",
             "maxDroneRange",
-            "minRefillTicks"
+            "minRefillTicks",
+            "meleeRegenFloor",
+            "rangedRegenFloor",
+            "meleeBaseRegenFloor",
+            "rangedBaseRegenFloor",
+            "mothershipRefillFloorTicks",
+            "minDroneRate",
+            "maxDroneRate"
           ],
           "additionalProperties": false
         },
@@ -1338,6 +1436,62 @@
             "firstRerollPercent"
           ],
           "additionalProperties": false
+        },
+        "droneControl": {
+          "type": "object",
+          "properties": {
+            "guardRange": {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 900
+            },
+            "guardLookahead": {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 2
+            },
+            "guardTolerance": {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 100
+            },
+            "guardThreatRange": {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 1000
+            },
+            "guardOrbitShare": {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 1
+            },
+            "guardOrbitCap": {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 200
+            },
+            "rangeBonusShare": {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 2
+            },
+            "fleetRadiusScale": {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 2
+            }
+          },
+          "required": [
+            "guardRange",
+            "guardLookahead",
+            "guardTolerance",
+            "guardThreatRange",
+            "guardOrbitShare",
+            "guardOrbitCap",
+            "rangeBonusShare",
+            "fleetRadiusScale"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
@@ -1345,7 +1499,8 @@
         "drones",
         "combat",
         "hull",
-        "perks"
+        "perks",
+        "droneControl"
       ],
       "additionalProperties": false
     },
@@ -1666,6 +1821,38 @@
               "minimum": 1,
               "maximum": 6,
               "description": "Maximum number of incoming shots a Rammer pulse can return."
+            },
+            "limitedRanksPerSecond": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 96
+            },
+            "repairBasePercent": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100,
+              "x-kotlin": "Double"
+            },
+            "repairPercentPerRank": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "x-kotlin": "Double"
+            },
+            "wingSpeedMultiplier": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 4
+            },
+            "railWidthMultiplier": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 10
+            },
+            "bulwarkSeconds": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 60
             }
           },
           "required": [
@@ -1683,7 +1870,13 @@
             "pulseBonusPower",
             "pulseBasePush",
             "pulseBonusPush",
-            "deflectLimit"
+            "deflectLimit",
+            "limitedRanksPerSecond",
+            "repairBasePercent",
+            "repairPercentPerRank",
+            "wingSpeedMultiplier",
+            "railWidthMultiplier",
+            "bulwarkSeconds"
           ],
           "additionalProperties": false
         },
@@ -1738,6 +1931,645 @@
           "minimum": 0.05,
           "maximum": 2,
           "description": "Search radius as a share of effective projectile range for active aim assist, host and replica."
+        },
+        "specialists": {
+          "type": "object",
+          "properties": {
+            "fieldRepair": {
+              "type": "object",
+              "properties": {
+                "seconds": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 50
+                },
+                "cooldown": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100
+                },
+                "strengthBp": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 30000
+                }
+              },
+              "required": [
+                "seconds",
+                "cooldown",
+                "strengthBp"
+              ],
+              "additionalProperties": false
+            },
+            "driveSurge": {
+              "type": "object",
+              "properties": {
+                "seconds": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 50
+                },
+                "cooldown": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100
+                },
+                "strengthBp": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 30000
+                }
+              },
+              "required": [
+                "seconds",
+                "cooldown",
+                "strengthBp"
+              ],
+              "additionalProperties": false
+            },
+            "broadsideRail": {
+              "type": "object",
+              "properties": {
+                "seconds": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 50
+                },
+                "cooldown": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100
+                },
+                "strengthBp": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 30000
+                }
+              },
+              "required": [
+                "seconds",
+                "cooldown",
+                "strengthBp"
+              ],
+              "additionalProperties": false
+            },
+            "silentRunning": {
+              "type": "object",
+              "properties": {
+                "seconds": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 50
+                },
+                "cooldown": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100
+                },
+                "strengthBp": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 30000
+                }
+              },
+              "required": [
+                "seconds",
+                "cooldown",
+                "strengthBp"
+              ],
+              "additionalProperties": false
+            },
+            "rapidFire": {
+              "type": "object",
+              "properties": {
+                "seconds": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 50
+                },
+                "cooldown": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100
+                },
+                "strengthBp": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 30000
+                }
+              },
+              "required": [
+                "seconds",
+                "cooldown",
+                "strengthBp"
+              ],
+              "additionalProperties": false
+            },
+            "swarmHatch": {
+              "type": "object",
+              "properties": {
+                "seconds": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 50
+                },
+                "cooldown": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100
+                },
+                "strengthBp": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 30000
+                }
+              },
+              "required": [
+                "seconds",
+                "cooldown",
+                "strengthBp"
+              ],
+              "additionalProperties": false
+            },
+            "phaseWing": {
+              "type": "object",
+              "properties": {
+                "seconds": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 50
+                },
+                "cooldown": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100
+                },
+                "strengthBp": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 30000
+                }
+              },
+              "required": [
+                "seconds",
+                "cooldown",
+                "strengthBp"
+              ],
+              "additionalProperties": false
+            },
+            "repulsorWave": {
+              "type": "object",
+              "properties": {
+                "seconds": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 50
+                },
+                "cooldown": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100
+                },
+                "strengthBp": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 30000
+                }
+              },
+              "required": [
+                "seconds",
+                "cooldown",
+                "strengthBp"
+              ],
+              "additionalProperties": false
+            },
+            "rangefinder": {
+              "type": "object",
+              "properties": {
+                "seconds": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 50
+                },
+                "cooldown": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100
+                },
+                "strengthBp": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 30000
+                }
+              },
+              "required": [
+                "seconds",
+                "cooldown",
+                "strengthBp"
+              ],
+              "additionalProperties": false
+            },
+            "rollingBarrage": {
+              "type": "object",
+              "properties": {
+                "seconds": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 50
+                },
+                "cooldown": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100
+                },
+                "strengthBp": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 30000
+                }
+              },
+              "required": [
+                "seconds",
+                "cooldown",
+                "strengthBp"
+              ],
+              "additionalProperties": false
+            },
+            "pressureFeed": {
+              "type": "object",
+              "properties": {
+                "seconds": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 50
+                },
+                "cooldown": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100
+                },
+                "strengthBp": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 30000
+                }
+              },
+              "required": [
+                "seconds",
+                "cooldown",
+                "strengthBp"
+              ],
+              "additionalProperties": false
+            },
+            "longFocus": {
+              "type": "object",
+              "properties": {
+                "seconds": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 50
+                },
+                "cooldown": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100
+                },
+                "strengthBp": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 30000
+                }
+              },
+              "required": [
+                "seconds",
+                "cooldown",
+                "strengthBp"
+              ],
+              "additionalProperties": false
+            },
+            "breechLoader": {
+              "type": "object",
+              "properties": {
+                "seconds": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 50
+                },
+                "cooldown": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100
+                },
+                "strengthBp": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 30000
+                }
+              },
+              "required": [
+                "seconds",
+                "cooldown",
+                "strengthBp"
+              ],
+              "additionalProperties": false
+            },
+            "wingCommand": {
+              "type": "object",
+              "properties": {
+                "seconds": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 50
+                },
+                "cooldown": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100
+                },
+                "strengthBp": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 30000
+                }
+              },
+              "required": [
+                "seconds",
+                "cooldown",
+                "strengthBp"
+              ],
+              "additionalProperties": false
+            },
+            "rammingCharge": {
+              "type": "object",
+              "properties": {
+                "seconds": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 50
+                },
+                "cooldown": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100
+                },
+                "strengthBp": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 30000
+                }
+              },
+              "required": [
+                "seconds",
+                "cooldown",
+                "strengthBp"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "fieldRepair",
+            "driveSurge",
+            "broadsideRail",
+            "silentRunning",
+            "rapidFire",
+            "swarmHatch",
+            "phaseWing",
+            "repulsorWave",
+            "rangefinder",
+            "rollingBarrage",
+            "pressureFeed",
+            "longFocus",
+            "breechLoader",
+            "wingCommand",
+            "rammingCharge"
+          ],
+          "additionalProperties": false
+        },
+        "unlocks": {
+          "type": "object",
+          "properties": {
+            "DEFAULT": {
+              "$ref": "#/$defs/AbilityUnlock"
+            },
+            "REPAIR": {
+              "$ref": "#/$defs/AbilityUnlock"
+            },
+            "DRIVE": {
+              "$ref": "#/$defs/AbilityUnlock"
+            },
+            "SPECIALIST": {
+              "$ref": "#/$defs/AbilityUnlock"
+            }
+          },
+          "required": [
+            "DEFAULT",
+            "REPAIR",
+            "DRIVE",
+            "SPECIALIST"
+          ],
+          "additionalProperties": false,
+          "x-index": [
+            "DEFAULT",
+            "REPAIR",
+            "DRIVE",
+            "SPECIALIST"
+          ]
+        },
+        "specialistGemStages": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 50
+        },
+        "modes": {
+          "type": "object",
+          "properties": {
+            "streamline": {
+              "type": "object",
+              "properties": {
+                "damage": {
+                  "type": "number",
+                  "minimum": 0.1,
+                  "maximum": 4
+                },
+                "rate": {
+                  "type": "number",
+                  "minimum": 0.1,
+                  "maximum": 4
+                }
+              },
+              "required": [
+                "damage",
+                "rate"
+              ],
+              "additionalProperties": false
+            },
+            "longShot": {
+              "type": "object",
+              "properties": {
+                "range": {
+                  "type": "number",
+                  "minimum": 0.1,
+                  "maximum": 4
+                },
+                "rate": {
+                  "type": "number",
+                  "minimum": 0.1,
+                  "maximum": 4
+                }
+              },
+              "required": [
+                "range",
+                "rate"
+              ],
+              "additionalProperties": false
+            },
+            "heavyShell": {
+              "type": "object",
+              "properties": {
+                "damage": {
+                  "type": "number",
+                  "minimum": 0.1,
+                  "maximum": 4
+                },
+                "rate": {
+                  "type": "number",
+                  "minimum": 0.1,
+                  "maximum": 4
+                }
+              },
+              "required": [
+                "damage",
+                "rate"
+              ],
+              "additionalProperties": false
+            },
+            "ramStance": {
+              "type": "object",
+              "properties": {
+                "ram": {
+                  "type": "number",
+                  "minimum": 0.1,
+                  "maximum": 4
+                },
+                "movement": {
+                  "type": "number",
+                  "minimum": 0.1,
+                  "maximum": 4
+                }
+              },
+              "required": [
+                "ram",
+                "movement"
+              ],
+              "additionalProperties": false
+            },
+            "strikeWing": {
+              "type": "object",
+              "properties": {
+                "impact": {
+                  "type": "number",
+                  "minimum": 0.1,
+                  "maximum": 4
+                },
+                "movement": {
+                  "type": "number",
+                  "minimum": 0.1,
+                  "maximum": 4
+                }
+              },
+              "required": [
+                "impact",
+                "movement"
+              ],
+              "additionalProperties": false
+            },
+            "bulwark": {
+              "type": "object",
+              "properties": {
+                "rate": {
+                  "type": "number",
+                  "minimum": 0.1,
+                  "maximum": 4
+                },
+                "movement": {
+                  "type": "number",
+                  "minimum": 0.1,
+                  "maximum": 4
+                }
+              },
+              "required": [
+                "rate",
+                "movement"
+              ],
+              "additionalProperties": false
+            },
+            "recon": {
+              "type": "object",
+              "properties": {
+                "movement": {
+                  "type": "number",
+                  "minimum": 0.1,
+                  "maximum": 4
+                },
+                "damage": {
+                  "type": "number",
+                  "minimum": 0.1,
+                  "maximum": 4
+                }
+              },
+              "required": [
+                "movement",
+                "damage"
+              ],
+              "additionalProperties": false
+            },
+            "screen": {
+              "type": "object",
+              "properties": {
+                "impact": {
+                  "type": "number",
+                  "minimum": 0.1,
+                  "maximum": 4
+                }
+              },
+              "required": [
+                "impact"
+              ],
+              "additionalProperties": false
+            },
+            "intercept": {
+              "type": "object",
+              "properties": {
+                "movement": {
+                  "type": "number",
+                  "minimum": 0.1,
+                  "maximum": 4
+                },
+                "ram": {
+                  "type": "number",
+                  "minimum": 0.1,
+                  "maximum": 4
+                }
+              },
+              "required": [
+                "movement",
+                "ram"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "streamline",
+            "longShot",
+            "heavyShell",
+            "ramStance",
+            "strikeWing",
+            "bulwark",
+            "recon",
+            "screen",
+            "intercept"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
@@ -1749,7 +2581,11 @@
         "focusPrice",
         "guardPrice",
         "rankLimit",
-        "aimRangeFactor"
+        "aimRangeFactor",
+        "specialists",
+        "unlocks",
+        "specialistGemStages",
+        "modes"
       ],
       "additionalProperties": false
     },
@@ -2187,13 +3023,31 @@
               "minimum": 1,
               "maximum": 500,
               "description": "Rank at half of each account bonus ceiling."
+            },
+            "permanentDivisor": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20
+            },
+            "permanentHpLimit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20
+            },
+            "permanentUtilityLimit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 5
             }
           },
           "required": [
             "refreshCeilingBp",
             "fortuneCeilingBp",
             "tradeCeilingBp",
-            "halfRank"
+            "halfRank",
+            "permanentDivisor",
+            "permanentHpLimit",
+            "permanentUtilityLimit"
           ],
           "additionalProperties": false
         },
@@ -2860,6 +3714,31 @@
           "type": "number",
           "minimum": 0.001,
           "maximum": 0.25
+        },
+        "cardRampStart": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 49
+        },
+        "lateCardGrowth": {
+          "type": "number",
+          "minimum": 1.0,
+          "maximum": 1.15
+        },
+        "rankBase": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "rankLinear": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20
+        },
+        "rankQuadraticDivisor": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200
         }
       },
       "required": [
@@ -2879,7 +3758,12 @@
         "refundShare",
         "missions",
         "cardStageStep",
-        "difficultyPriceStep"
+        "difficultyPriceStep",
+        "cardRampStart",
+        "lateCardGrowth",
+        "rankBase",
+        "rankLinear",
+        "rankQuadraticDivisor"
       ],
       "additionalProperties": false
     },
@@ -3618,13 +4502,37 @@
                   "minimum": 0.05,
                   "maximum": 2000,
                   "description": "Rampart wall speed."
+                },
+                "topColumns": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 300
+                },
+                "sideRows": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 300
+                },
+                "topGap": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 300
+                },
+                "sideGap": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 300
                 }
               },
               "required": [
                 "firstInterval",
                 "secondInterval",
                 "lastInterval",
-                "wallSpeed"
+                "wallSpeed",
+                "topColumns",
+                "sideRows",
+                "topGap",
+                "sideGap"
               ],
               "additionalProperties": false
             },
@@ -3712,12 +4620,36 @@
                   "minimum": 0.05,
                   "maximum": 120,
                   "description": "Lattice late turn."
+                },
+                "slowSpeed": {
+                  "type": "number",
+                  "minimum": 1,
+                  "maximum": 600
+                },
+                "mediumSpeed": {
+                  "type": "number",
+                  "minimum": 1,
+                  "maximum": 600
+                },
+                "fastSpeed": {
+                  "type": "number",
+                  "minimum": 1,
+                  "maximum": 600
+                },
+                "topSpeed": {
+                  "type": "number",
+                  "minimum": 1,
+                  "maximum": 600
                 }
               },
               "required": [
                 "lateInterval",
                 "interval",
-                "lateTurn"
+                "lateTurn",
+                "slowSpeed",
+                "mediumSpeed",
+                "fastSpeed",
+                "topSpeed"
               ],
               "additionalProperties": false
             },
@@ -3954,6 +4886,38 @@
             "freezeSeconds"
           ],
           "additionalProperties": false
+        },
+        "movement": {
+          "type": "object",
+          "properties": {
+            "hoverApproach": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 300
+            },
+            "hoverRetreat": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 300
+            },
+            "hoverRetreatSpeed": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 300
+            },
+            "hoverStrafeSpeed": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 300
+            }
+          },
+          "required": [
+            "hoverApproach",
+            "hoverRetreat",
+            "hoverRetreatSpeed",
+            "hoverStrafeSpeed"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
@@ -3964,7 +4928,8 @@
         "bossPatterns",
         "coreHazards",
         "strikeDamage",
-        "status"
+        "status",
+        "movement"
       ],
       "additionalProperties": false
     },
@@ -4942,6 +5907,44 @@
             "slots",
             "maxFriends"
           ]
+        },
+        "accountXp": {
+          "type": "object",
+          "properties": {
+            "secondsPerPoint": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 300
+            },
+            "kill": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 300
+            },
+            "boss": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 300
+            },
+            "victory": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000
+            },
+            "levelStep": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500
+            }
+          },
+          "required": [
+            "secondsPerPoint",
+            "kill",
+            "boss",
+            "victory",
+            "levelStep"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
@@ -4949,13 +5952,13 @@
         "rewards",
         "cosmetics",
         "continues",
-        "rooms"
+        "rooms",
+        "accountXp"
       ]
     }
   },
   "required": [
     "schemaVersion",
-    "reserved",
     "global",
     "tanks",
     "abilities",
@@ -5668,11 +6671,19 @@
           "minimum": 0,
           "maximum": 10000,
           "description": "Permanent Gems paid for a completed campaign."
+        },
+        "accountMultiplier": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 5,
+          "description": "In-run clear reward factor for this difficulty.",
+          "x-kotlin": "Double"
         }
       },
       "required": [
         "clearMultiplier",
-        "victoryGems"
+        "victoryGems",
+        "accountMultiplier"
       ],
       "additionalProperties": false
     },
@@ -5896,6 +6907,38 @@
           "description": "Exact-frame effect counts"
         }
       }
+    },
+    "AbilityUnlock": {
+      "type": "object",
+      "properties": {
+        "earlyLevel": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        },
+        "clearStages": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "gems": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "freeLevel": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "earlyLevel",
+        "clearStages",
+        "gems",
+        "freeLevel"
+      ]
     }
   }
 }

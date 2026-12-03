@@ -52,6 +52,10 @@ def check_edited_config(compiler, tmp):
     asset["playtest"]["xp"]["level10"] = 167
     asset["playtest"]["xp"]["gemsPerMissingXp"] = 3
     asset["playtest"]["cosmetics"]["baseGold"] = 122
+    asset["global"]["campaign"]["impossibleHitHullShare"] = .375
+    asset["abilities"]["specialists"]["broadsideRail"]["seconds"] = 7
+    asset["shop"]["rankBase"] = 17
+    asset["abilities"]["unlocks"]["REPAIR"]["gems"] = 11
     staged = tmp / "core"
     shutil.copytree(CORE, staged)
     (staged / OUTPUT.relative_to(CORE)).write_text(generate(asset, load(SCHEMA)))

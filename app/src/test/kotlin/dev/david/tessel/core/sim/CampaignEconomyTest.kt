@@ -52,7 +52,7 @@ class CampaignEconomyTest {
             assertEquals(CampaignEconomy.pickupPayout(stage,5000),sum)
         }
         val allowance=CampaignEconomy.pickupAllowance(49)
-        assertEquals(allowance+2500L,CampaignEconomy.pickupPayout(49,allowance+10000L))
+        assertEquals(allowance+1200L,CampaignEconomy.pickupPayout(49,allowance+10000L))
     }
     @Test fun starterRewardsStillAllowAffordableUpgrades(){
         for(d in Difficulty.entries){

@@ -1,6 +1,7 @@
 package dev.david.tessel.core.content
 
 import dev.david.tessel.core.stats.Totals
+import dev.david.tessel.core.balance.GameBalance as B
 
 /** The original rarity sets each single-rank card’s draw frequency and reference stat values. */
 object UpgradeOffers {
@@ -44,10 +45,10 @@ object UpgradeOffers {
 /** Account XP is derived from the durable ledger, avoiding a second reward transaction.
  * Applies to completed/ended runs, not live checkpoints or practice/dev runs. */
 object AccountProgress {
-    fun xp(t: Totals): Long = t.seconds.coerceAtLeast(0).toLong() / 10 +
-        t.kills.coerceAtLeast(0).toLong() * 2 + t.bosses.coerceAtLeast(0).toLong() * 50 +
-        t.completed.coerceAtLeast(0).toLong() * 500
-    fun threshold(level: Int): Long = 100L * (level - 1) * level / 2
+    fun xp(t: Totals): Long = t.seconds.coerceAtLeast(0).toLong() / B.Playtest.AccountXp.secondsPerPoint +
+        t.kills.coerceAtLeast(0).toLong() * B.Playtest.AccountXp.kill + t.bosses.coerceAtLeast(0).toLong() * B.Playtest.AccountXp.boss +
+        t.completed.coerceAtLeast(0).toLong() * B.Playtest.AccountXp.victory
+    fun threshold(level: Int): Long = B.Playtest.AccountXp.levelStep.toLong() * (level - 1) * level / 2
     fun level(xp: Long): Int {
         var lo = 1; var hi = 1_000_000
         while (lo < hi) {

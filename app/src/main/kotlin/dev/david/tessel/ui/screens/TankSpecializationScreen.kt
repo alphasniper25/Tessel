@@ -183,7 +183,7 @@ internal fun TankSpecializationScreen(ledger:Ledger,onUnlock:(TankEvolution)->Bo
                                 FitText(option.description(rank,reach),13f,c.ink,Modifier.fillMaxWidth(),maxLines=4)
                                 if(!ledger.abilityUnlocked(f,inspected)){
                                     val played=ledger.campaign.stagesWith(f)
-                                    val hint=if(inspected==3)"Level 9 · Clear 8 stages with this tank, or spend 12 gems after 3 clears."
+                                    val hint=if(inspected==3)"Level ${Techniques.unlockLevels[inspected]} · Clear ${Techniques.taskStages[inspected]} stages with this tank, or spend ${Techniques.unlockGems[inspected]} gems after ${dev.david.tessel.core.balance.GameBalance.Abilities.specialistGemStages} clears."
                                         else "Free at level ${Techniques.unlockLevels[inspected]}. At level ${Techniques.earlyLevels[inspected]}, clear ${Techniques.taskStages[inspected]} stages or use gems."
                                     FitText("$hint  Stages: $played/${Techniques.taskStages[inspected]}",12f,c.ink2,Modifier.fillMaxWidth(),maxLines=3)
                                     if(onBuyAbility!=null)GemAction("Unlock ${option.name}",Techniques.unlockGems[inspected],ledger.canBuyAbility(f,inspected)){

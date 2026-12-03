@@ -1,4 +1,6 @@
-> **Current source handoff** · [Alpha.18.10 / Build 58](development/CHANGELOG-1.1.0-alpha.18.10.md) · [Verification](development/build58/VERIFICATION.md) · [Native gallery](development/build58/GALLERY.md)
+Campaign tuning lives in [data.json](app/src/main/assets/balance/data.json). After editing it, run `python3 tools/balance/generate.py` to validate the values and regenerate the Kotlin used by Android. The [Build 77 playtest](development/build77/PLAYTEST.md) includes the difficulty and economy comparisons.
+
+> **Earlier Build 58 handoff** · [Alpha.18.10 / Build 58](development/CHANGELOG-1.1.0-alpha.18.10.md) · [Verification](development/build58/VERIFICATION.md) · [Native gallery](development/build58/GALLERY.md)
 
 > **Fork development:** TESSEL Alpha.18.6 — Kirigito Studios feat. PEKEKO. See the [development roadmap](development/ROADMAP-ALPHA18.6.md) and [changelog](development/CHANGELOG-1.1.0-alpha.18.6.md). Build 54 is source-only until authorized. Historical upstream documentation below is retained for attribution and may describe older gameplay.
 

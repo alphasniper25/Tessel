@@ -24,8 +24,8 @@ android {
             require(value.all { it.isLetterOrDigit() || it in ":/-._" })
             buildConfigField("String",field,"\"" + value + "\"")
         }
-        versionCode = 76
-        versionName = "1.1.0-alpha.18.28"
+        versionCode = 77
+        versionName = "1.1.0-alpha.18.29"
         resValue("string", "app_name", "Tessel")
     }
 
@@ -120,7 +120,7 @@ tasks.register<Copy>("distApk") {
 val generateBalance = tasks.register<Exec>("generateBalance") {
     workingDir(rootProject.projectDir)
     val generator = rootProject.file("tools/balance/generate.py")
-    inputs.files(generator, rootProject.file("tools/balance/schema.json"), file("src/main/assets/balance/tessel_balance.json"))
+    inputs.files(generator, rootProject.file("tools/balance/schema.json"), file("src/main/assets/balance/data.json"))
     outputs.file(file("src/main/kotlin/dev/david/tessel/core/balance/GameBalance.kt"))
     commandLine(providers.environmentVariable("PYTHON").getOrElse(if (System.getProperty("os.name").startsWith("Windows")) "python" else "python3"), generator)
 }

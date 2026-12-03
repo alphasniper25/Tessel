@@ -2,13 +2,14 @@ package dev.david.tessel.core.content
 
 import dev.david.tessel.core.balance.GameBalance as B
 import java.nio.ByteBuffer
+import kotlin.math.roundToInt
 
 /** The seven existing Gem gates open temporary ranks. Stored separately from account ranks. */
 data class RunLayers(val gates: Int = 0, val ranks: Long = 0, val extraRanks: Int = 0) {
     fun layers(track: GeneralTrack) = (gates ushr (3 * track.ordinal)) and 7
     fun limit(track: GeneralTrack) = if (layers(track) == B.Organic.generalCycleLayers) FINAL_RANK else layers(track) * GeneralProgress.PER_LAYER
     fun rank(track: GeneralTrack) = (((ranks ushr (6 * track.ordinal)) and 63) or (((ranks ushr (42 + track.ordinal)) and 1) shl 6)).toInt()
-    fun price(track: GeneralTrack) = rankPrice(rank(track))
+    fun price(track: GeneralTrack, stage: Int) = rankPrice(rank(track), stage)
     fun sideRank(branch: Int): Int = if (branch < 2)
         ((ranks ushr (49 + branch * 7)) and 127).toInt()
     else (extraRanks ushr (7 * (branch - 2))) and 127
@@ -52,7 +53,11 @@ data class RunLayers(val gates: Int = 0, val ranks: Long = 0, val extraRanks: In
         const val VELOCITY = 2
         const val MEDICINE = 3
         const val RARITY = 4
-        fun rankPrice(rank: Int) = 12 + rank * 2 + rank * rank / 24
+        fun rankPrice(rank: Int, stage: Int): Int {
+            val r = rank.coerceIn(0,FINAL_RANK)
+            val base = B.Shop.rankBase + r * B.Shop.rankLinear + r * r / B.Shop.rankQuadraticDivisor
+            return (base * CampaignEconomy.purchaseScale(stage)).roundToInt()
+        }
         fun sideAction(branch: Int, rank: Int) = SIDE_ACTION + rank * sideParents.size + branch
         val EMPTY = RunLayers()
         fun pack(count: (GeneralTrack) -> Int): Int = GeneralTrack.entries.fold(0) { bits, track ->

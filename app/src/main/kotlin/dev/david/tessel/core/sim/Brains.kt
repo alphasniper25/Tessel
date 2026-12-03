@@ -202,19 +202,19 @@ internal class Brains(private val w: World) {
             return
         }
         when {
-            d > def.range * 1.1f -> {
+            d > def.range * B.Enemies.Movement.hoverApproach -> {
                 dvx = ux * speed
                 dvy = uy * speed
             }
-            d < def.range * 0.75f -> {
-                dvx = -ux * speed * 0.9f
-                dvy = -uy * speed * 0.9f
+            d < def.range * B.Enemies.Movement.hoverRetreat -> {
+                dvx = -ux * speed * B.Enemies.Movement.hoverRetreatSpeed
+                dvy = -uy * speed * B.Enemies.Movement.hoverRetreatSpeed
             }
             else -> {
                 // Sidestep around the player, turning back at the walls.
                 val side = e.aux[i]
-                dvx = -uy * side * speed * 0.55f
-                dvy = ux * side * speed * 0.55f
+                dvx = -uy * side * speed * B.Enemies.Movement.hoverStrafeSpeed
+                dvy = ux * side * speed * B.Enemies.Movement.hoverStrafeSpeed
                 val nx = e.x[i] + dvx * TICK_SECONDS
                 val ny = e.y[i] + dvy * TICK_SECONDS
                 val r = def.radius
@@ -536,18 +536,18 @@ internal class Brains(private val w: World) {
         val fromTop = phase != 2 || e.aux[i].toInt() % 2 == 0
         val fromSide = phase >= 2
         if (fromTop) {
-            val slots = 22
-            val gap = w.rng.int(0, slots - 4)
+            val slots = B.Enemies.BossPatterns.Rampart.topColumns
+            val gap = w.rng.int(0, slots - B.Enemies.BossPatterns.Rampart.topGap - 1)
             for (k in 0 until slots) {
-                if (k - gap in 0..2) continue
+                if (k - gap in 0 until B.Enemies.BossPatterns.Rampart.topGap) continue
                 w.spawnHostile((k + 0.5f) * ARENA_W / slots, 0f, HALF_PI, B.Enemies.BossPatterns.Rampart.wallSpeed, shooter)
             }
         }
         if (fromSide) {
-            val slots = 12
-            val gap = w.rng.int(0, slots - 3)
+            val slots = B.Enemies.BossPatterns.Rampart.sideRows
+            val gap = w.rng.int(0, slots - B.Enemies.BossPatterns.Rampart.sideGap - 1)
             for (k in 0 until slots) {
-                if (k - gap in 0..1) continue
+                if (k - gap in 0 until B.Enemies.BossPatterns.Rampart.sideGap) continue
                 w.spawnHostile(0f, (k + 0.5f) * ARENA_H / slots, 0f, B.Enemies.BossPatterns.Rampart.wallSpeed, shooter)
             }
         }
@@ -664,7 +664,7 @@ internal class Brains(private val w: World) {
 
     private companion object {
         const val HALF_PI = (PI / 2).toFloat()
-        val LATTICE_SPEEDS = floatArrayOf(115f, 145f, 175f, 205f)
+        val LATTICE_SPEEDS = B.Enemies.BossPatterns.Lattice.let { floatArrayOf(it.slowSpeed,it.mediumSpeed,it.fastSpeed,it.topSpeed) }
         const val LANCE_HOVER = 1
         const val LANCE_WINDUP = 2
         const val LANCE_CHARGE = 3

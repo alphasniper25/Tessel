@@ -253,7 +253,7 @@ object Upgrades {
      */
     fun price(id:Int,level:Int,stage:Int,difficulty:Difficulty=Difficulty.NORMAL):Int {
         val step=(if(id in RESERVE_POWER..RESERVE_DRIVE)B.Shop.reserveGrowth else LEVEL_GROWTH)-1.0
-        val wave=1.0+(stage.coerceIn(1,50)-1)*B.Shop.cardStageStep
+        val wave=CampaignEconomy.purchaseScale(stage)
         val mode=1.0+(difficulty.ordinal-Difficulty.NORMAL.ordinal)*B.Shop.difficultyPriceStep
         return (defs[id].basePrice*(1.0+step*level.coerceAtLeast(0))*wave*mode).roundToInt().coerceAtLeast(1)
     }

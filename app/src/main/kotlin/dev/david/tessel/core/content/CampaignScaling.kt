@@ -21,7 +21,37 @@ object CampaignScaling {
         }
         return 1f + progress * bonus
     }
-    fun repair(stage:Int)=if(stage>=1) B.Global.Campaign.betweenStageRepair else 0
+    private fun impossiblePressure(stage:Int,difficulty:Difficulty): Float {
+        if (difficulty != Difficulty.IMPOSSIBLE) return 0f
+        val c = B.Global.Campaign
+        return ((stage - c.impossibleRampStart).toFloat() /
+            (c.impossibleRampEnd - c.impossibleRampStart)).coerceIn(0f,1f)
+    }
+    fun enemyPressure(stage:Int,difficulty:Difficulty) =
+        1f + impossiblePressure(stage,difficulty) * B.Global.Campaign.impossibleLateEnemyBonus
+
+    /** Only an accepted damaging attack gets this floor. Avoidance, shields and revives still work. */
+    fun minimumHit(stage:Int,difficulty:Difficulty,hull:Int) =
+        (hull * B.Global.Campaign.impossibleHitHullShare * impossiblePressure(stage,difficulty)).toInt()
+
+    fun largeTeamHull(stage:Int,difficulty:Difficulty,seats:Int,boss:Boolean):Float {
+        val c = B.Global.Campaign
+        val extra = (seats - c.impossibleLargeTeamFrom).coerceAtLeast(0)
+        if (extra == 0 || difficulty != Difficulty.IMPOSSIBLE) return 1f
+        val perSeat = if (boss) c.impossibleLargeTeamBossPerSeat else c.impossibleLargeTeamEnemyPerSeat
+        return 1f + extra * perSeat * impossiblePressure(stage,difficulty)
+    }
+
+    fun reviveSeconds(stage:Int,difficulty:Difficulty) = B.Global.Base.reviveSeconds +
+        impossiblePressure(stage,difficulty) * B.Global.Campaign.impossibleReviveExtraSeconds
+
+    fun repair(stage:Int,difficulty:Difficulty=Difficulty.NORMAL) = when {
+        stage < 1 -> 0
+        difficulty == Difficulty.EASY -> B.Global.Campaign.easyClearRepair
+        difficulty == Difficulty.NORMAL -> B.Global.Campaign.normalClearRepair
+        difficulty == Difficulty.HARD -> B.Global.Campaign.hardClearRepair
+        else -> B.Global.Campaign.betweenStageRepair
+    }
     fun hullGrowth(stage:Int)=if(stage in B.Global.Campaign.hullStart..B.Global.Campaign.hullEnd && stage%Bestiary.BOSS_EVERY==0) B.Global.Campaign.bossHullGain else 0
     fun damage(stage:Int,difficulty:Difficulty,boss:Boolean):Int {
         val late=if(difficulty==Difficulty.EASY){if(stage>=B.Global.Campaign.easyDamageStage)1 else 0}else if(stage>=B.Global.Campaign.damageStageTwo)2 else if(stage>=B.Global.Campaign.damageStageOne)1 else 0

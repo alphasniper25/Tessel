@@ -237,7 +237,7 @@ fun SkillTreeScreen(clearedStage:Int,mask:Long,coins:Int,canSpend:Boolean,
                 val side=endpoint.side
                 val rank=if(side<0) runLayers.rank(track) else runLayers.sideRank(side)
                 val cap=runLayers.limit(track)
-                val price=RunLayers.rankPrice(rank)
+                val price=RunLayers.rankPrice(rank,clearedStage)
                 val canBuy=canSpend && clearedStage>=SkillGraph.FIRST_STAGE && rank<cap && coins>=price
                 val combat=dev.david.tessel.core.balance.GameBalance.Shop.PassivePrices.runBonusPercent
                 val discount=dev.david.tessel.core.balance.GameBalance.Shop.PassivePrices.runDiscountBp / 100f

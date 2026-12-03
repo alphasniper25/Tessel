@@ -1,7 +1,7 @@
-name: TESSEL Alpha.18.28 Build 76 validation
+name: TESSEL Alpha.18.29 Build 77 validation
 on:
   push:
-    branches: [test/alpha18.28-nearby]
+    branches: [test/alpha18.29-campaign-balance]
 concurrency:
   group: alpha18-progression-${{ github.ref }}
   cancel-in-progress: true
@@ -56,7 +56,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: TESSEL-alpha18.28-android-regression
+          name: TESSEL-alpha18.29-android-regression
           path: app/build/test-results/testDebugUnitTest/
           if-no-files-found: ignore
           retention-days: 7
@@ -83,7 +83,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: TESSEL-alpha18.28-native-previews
+          name: TESSEL-alpha18.29-native-previews
           path: |
             docs/tank-geometry/*.png
             docs/progression/*.png

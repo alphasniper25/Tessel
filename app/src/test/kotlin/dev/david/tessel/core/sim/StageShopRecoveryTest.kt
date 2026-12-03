@@ -58,7 +58,7 @@ class StageShopRecoveryTest {
         for(t in GeneralTrack.entries){
             val id=RunLayers.action(t,0)
             val before=pl.coins[0];assertTrue(w.shop.buySkill(w,0,id));assertFalse(w.shop.buySkill(w,0,id))
-            assertEquals(before-RunLayers.rankPrice(0),pl.coins[0])
+            assertEquals(before-RunLayers.rankPrice(0,w.stage),pl.coins[0])
         }
         assertTrue(pl.damage(0)>damage);assertTrue(pl.fireRate(0)>rate);assertTrue(pl.regenIntervalTicks(0)<regen);assertTrue(pl.moveSpeed(0)>move)
         assertTrue(pl.wealth(0)>wealth);assertTrue(pl.runLayers[0].discount(GeneralTrack.REFRESH)<1);assertTrue(pl.runLayers[0].discount(GeneralTrack.TRADE)<1)
@@ -79,7 +79,7 @@ class StageShopRecoveryTest {
         val t=GeneralTrack.DAMAGE;host.receive(1,Wire.runGates(RunLayers.pack{if(it==t)1 else 0}),1)
         val buy=Wire.action(Wire.BUY_RUN_TRACK+t.ordinal,0)
         host.receive(1,buy,2);host.receive(1,buy,3)
-        assertEquals(1,w.players.runLayers[1].rank(t));assertEquals(808-RunLayers.rankPrice(0),w.players.coins[1]);assertEquals(808,w.players.coins[0])
+        assertEquals(1,w.players.runLayers[1].rank(t));assertEquals(808-RunLayers.rankPrice(0,w.stage),w.players.coins[1]);assertEquals(808,w.players.coins[0])
         val buf=Wire.buffer(32768)
         Protocol.writeSnapshot(buf,w,false,false,0,Events(),Events(),Events(),1,Echo())
         val s=Snapshot();Protocol.readSnapshot(Wire.open(Wire.finish(buf)),s);assertEquals(w.players.runLayers[1],s.runLayers)
@@ -104,7 +104,7 @@ class StageShopRecoveryTest {
                 val before=pl.coins[1]
                 host.receive(1,packet,2L);host.receive(1,packet,3L)
                 assertEquals(rank+1,pl.runLayers[1].rank(t))
-                assertEquals(before-RunLayers.rankPrice(rank),pl.coins[1])
+                assertEquals(before-RunLayers.rankPrice(rank,w.stage),pl.coins[1])
             }
             if(rank in listOf(47,62,63,68)){
                 val round=Checkpoint.read(w.capture().write())!!

@@ -793,14 +793,16 @@ class World(seed: Long = 1L) {
     }
 
     fun enemyHpScale() = difficulty.toughness *
-        (1f + Balance.ENEMY_HP_PER_STAGE * max(0, stage - Balance.ENEMY_HP_FROM_STAGE + 1)) * (1f + .035f * max(0,stage-10)) *
-        (1f + Balance.HP_PER_PLAYER * (presentCount() - 1)) * CampaignScaling.enemyHullFactor(stage)
+        (1f + Balance.ENEMY_HP_PER_STAGE * max(0, stage - Balance.ENEMY_HP_FROM_STAGE + 1)) * (1f + B.Global.Campaign.enemyHullPerLateStage * max(0,stage-B.Global.Campaign.lateHullStart)) *
+        (1f + Balance.HP_PER_PLAYER * (presentCount() - 1)) * CampaignScaling.enemyHullFactor(stage) * CampaignScaling.enemyPressure(stage,difficulty) *
+        CampaignScaling.largeTeamHull(stage,difficulty,presentCount(),boss=false)
 
     fun bossHpScale(): Float {
         val round = (stage / Bestiary.BOSS_EVERY - 1).coerceAtLeast(0) / Bestiary.bossOrder.size
-        return difficulty.bossToughness * (if(stage==5 && (difficulty==Difficulty.EASY || difficulty==Difficulty.NORMAL)) .70f else if(stage==5) .8f else 1f) *
+        return difficulty.bossToughness * (if(stage==Bestiary.BOSS_EVERY && (difficulty==Difficulty.EASY || difficulty==Difficulty.NORMAL)) B.Global.Campaign.introBossEasyNormal else if(stage==Bestiary.BOSS_EVERY) B.Global.Campaign.introBossHardImpossible else 1f) *
             (1f + Balance.BOSS_HP_PER_PLAYER * (presentCount() - 1)) *
-            (if(stage==CoreRules.STAGE) CoreRules.FINAL_ROUND_SCALE else 1f + Balance.BOSS_HP_PER_ROUND * round) * (1f + .018f * max(0,stage-10)) * CampaignScaling.bossHullFactor(stage) * CampaignScaling.lateBossHealth(stage, difficulty)
+            (if(stage==CoreRules.STAGE) CoreRules.FINAL_ROUND_SCALE else 1f + Balance.BOSS_HP_PER_ROUND * round) * (1f + B.Global.Campaign.bossHullPerLateStage * max(0,stage-B.Global.Campaign.lateHullStart)) * CampaignScaling.bossHullFactor(stage) * CampaignScaling.lateBossHealth(stage, difficulty) *
+            CampaignScaling.largeTeamHull(stage,difficulty,presentCount(),boss=true)
     }
 
     /** Enemies attack more often as stages go by. */
@@ -1441,7 +1443,7 @@ class World(seed: Long = 1L) {
         val py = pl.y[p]
         pl.sinceHit[p] = 0
         if(!duel.on && pl.selectedMode(p)==dev.david.tessel.core.content.TankMode.BULWARK && pl.defenseCooldown[p]==0){
-            pl.defenseCooldown[p]=8*TICK_HZ
+            pl.defenseCooldown[p]=B.Abilities.Curves.bulwarkSeconds*TICK_HZ
             pl.invuln[p]=INVULN_TICKS
             return
         }
@@ -1456,7 +1458,8 @@ class World(seed: Long = 1L) {
                 else -> Bestiary.of(by).contactDamage
             }
             val late=CampaignScaling.damage(stage,difficulty,by in 0 until Bestiary.size && Bestiary.of(by).boss)
-            val amount = if(loss>0) loss else (base+late-if(Cause.isShot(cause)) pl.evolution[p].projectileArmor else 0).coerceAtLeast(1)
+            val ordinaryDamage = if(loss>0) loss else (base+late-if(Cause.isShot(cause)) pl.evolution[p].projectileArmor else 0).coerceAtLeast(1)
+            val amount = if (duel.on) ordinaryDamage else maxOf(ordinaryDamage, CampaignScaling.minimumHit(stage,difficulty,pl.maxHp[p]))
             if(by in 0 until Bestiary.size && !duel.on) when(Bestiary.of(by).status) {
                 StatusEffect.BURN, StatusEffect.POISON -> if(pl.poisonTicks[p]==0) {pl.poisonTicks[p]=(if(Bestiary.of(by).status==StatusEffect.BURN)B.Enemies.Status.burnSeconds else B.Enemies.Status.poisonSeconds)*TICK_HZ;pl.poisonSource[p]=by}
                 StatusEffect.FREEZE -> pl.stun[p]=max(pl.stun[p], (TICK_HZ*B.Enemies.Status.freezeSeconds).toInt())
@@ -1540,6 +1543,8 @@ class World(seed: Long = 1L) {
     }
 
     /** A downed player comes back once a standing teammate has stayed close long enough. */
+    fun reviveTicks() = (CampaignScaling.reviveSeconds(stage,difficulty) * TICK_HZ).toInt().coerceAtLeast(1)
+
     private fun revivePlayers() {
         if (duel.on) return
         if (playerCount < 2) return
@@ -1564,7 +1569,7 @@ class World(seed: Long = 1L) {
                 continue
             }
             pl.revive[p]++
-            if (pl.revive[p] >= REVIVE_TICKS) {
+            if (pl.revive[p] >= reviveTicks()) {
                 pl.revive[p] = 0
                 pl.hp[p] = max(1, pl.maxHp[p] / 2)
                 pl.killedBy[p] = Cause.NONE
@@ -1693,7 +1698,7 @@ class World(seed: Long = 1L) {
             players.earned[p] = CampaignEconomy.addCoins(players.earned[p], bonus)
             val growth=CampaignScaling.hullGrowth(stage)
             players.maxHp[p]+=growth
-            if(players.hp[p]>0)players.hp[p]=min(players.maxHp[p],players.hp[p]+growth+CampaignScaling.repair(stage))
+            if(players.hp[p]>0)players.hp[p]=min(players.maxHp[p],players.hp[p]+growth+CampaignScaling.repair(stage,difficulty))
         }
         shop.open(this)
         events.add(Events.SHOP_OPEN, stage)

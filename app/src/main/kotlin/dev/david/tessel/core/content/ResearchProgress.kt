@@ -13,10 +13,11 @@ object ResearchProgress {
     /** Permanent bonuses are deliberately smaller; temporary purchases retain their full value. */
     fun fillPermanent(mask:Long,out:IntArray){
         SkillGraph.fill(mask,out)
+        val divisor = B.Permanent.AccountBonuses.permanentDivisor
         for(b in SkillBonus.entries){val n=out[b.ordinal];out[b.ordinal]=when(b){
-            SkillBonus.FREE_REFRESH,SkillBonus.HEAL_POWER->n.coerceAtMost(1)
-            SkillBonus.HEALTH->((n+1)/2).coerceAtMost(3)
-            else->(n+1)/2
+            SkillBonus.FREE_REFRESH,SkillBonus.HEAL_POWER->n.coerceAtMost(B.Permanent.AccountBonuses.permanentUtilityLimit)
+            SkillBonus.HEALTH->((n+divisor-1)/divisor).coerceAtMost(B.Permanent.AccountBonuses.permanentHpLimit)
+            else->(n+divisor-1)/divisor
         }}
     }
     fun bonuses(mask:Long)=IntArray(SkillBonus.entries.size).also{fillPermanent(mask,it)}

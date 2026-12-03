@@ -33,6 +33,12 @@ object CampaignEconomy {
         }
     }
     fun band(stage:Int)=stageBands[stage.coerceIn(1,50)-1]
+    // Cache the fifty stage multipliers. Both shop screens and host checkout use the same quote.
+    private val purchaseScales = DoubleArray(50) { index ->
+        val early = minOf(index, B.Shop.cardRampStart - 1)
+        (1.0 + early * B.Shop.cardStageStep.toDouble()) * B.Shop.lateCardGrowth.toDouble().pow(index - early)
+    }
+    fun purchaseScale(stage:Int) = purchaseScales[stage.coerceIn(1,50)-1]
     fun priceScale(stage:Int)=PRICE_GROWTH.pow(stage.coerceIn(1,50)-1)
     fun pickupBase(stage:Int)=PICKUP_GROWTH.pow(stage.coerceIn(1,50)-1).toFloat()
     fun clearReward(stage:Int,collected:Int,kills:Int,difficulty:Difficulty):Int{

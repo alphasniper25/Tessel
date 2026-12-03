@@ -1,7 +1,7 @@
 """Estimate marginal milestone costs from the shipped configuration. Run from any directory."""
 from pathlib import Path
 import json, math
-asset=Path(__file__).resolve().parents[2]/'app/src/main/assets/balance/tessel_balance.json'
+asset=Path(__file__).resolve().parents[2]/'app/src/main/assets/balance/data.json'
 cfg=json.loads(asset.read_text()); p=cfg['permanent']; o=cfg['organic']
 def price(n, settings):return settings['base']+n*settings['linear']+n*n//settings['quadraticDivisor']
 def discount(n,cap,rank):

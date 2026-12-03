@@ -70,7 +70,7 @@ class MenuPatchInteractionTest{
         w.adopt(1,17,dev.david.tessel.core.sim.Phase.SHOP,0,1,Difficulty.NORMAL,-1,0f)
         val p=w.players
         p.runLayers[0]=RunLayers(RunLayers.pack{6})
-        p.coins[0]=(0 until 5).sumOf{RunLayers.rankPrice(it)}
+        p.coins[0]=(0 until 5).sumOf{RunLayers.rankPrice(it,w.stage)}
         var layers by mutableStateOf(p.runLayers[0])
         var wallet by mutableIntStateOf(p.coins[0])
         ui.setContent { TesselTheme { SkillTreeScreen(17,SkillGraph.MASK,wallet,true,{action->

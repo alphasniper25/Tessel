@@ -85,7 +85,7 @@ class Workshop67Test {
         val early=Upgrades.price(Upgrades.RESERVE_DRIVE,26,15,Difficulty.NORMAL)
         val late=Upgrades.price(Upgrades.RESERVE_DRIVE,26,45,Difficulty.NORMAL)
         val harder=Upgrades.price(Upgrades.RESERVE_DRIVE,26,45,Difficulty.entries.last())
-        assertTrue(early<late && late<early*3)
+        assertTrue(late in (early*7)..(early*8))
         assertTrue(harder>late)
     }
 }

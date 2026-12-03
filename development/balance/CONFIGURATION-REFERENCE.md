@@ -2,7 +2,7 @@
 
 [Build 57 progression, reward and service update](../build57/BALANCE.md). Earlier milestones and estimates below retain their original build context.
 
-The Android app and the headless simulator use the same Kotlin values generated from `app/src/main/assets/balance/tessel_balance.json`. Edit the asset, then run the following commands from the repository root. A normal Android build runs the generator automatically. Standalone Kotlin users should regenerate before compiling. Python 3.9+ is sufficient for generation.
+The Android app and the headless simulator use the same Kotlin values generated from `app/src/main/assets/balance/data.json`. Edit the asset, then run the following commands from the repository root. A normal Android build runs the generator automatically. Standalone Kotlin users should regenerate before compiling. Python 3.9+ is sufficient for generation.
 
 ```sh
 python3 tools/balance/generate.py --checksum
@@ -10,7 +10,7 @@ python3 -B -m unittest discover -s tools/balance
 python3 -B tools/balance/verify.py --mutations
 ```
 
-Use Kotlin CLI 2.2.10 and JDK 21 for the standalone verification. Set the Gradle environment variable `PYTHON` if the Python executable has a different name. Commit the asset and regenerated Kotlin together. The `--check` option detects a stale generated file without writing it. The checksum is SHA-256 of compact UTF-8 JSON with sorted object keys, including the schema version and reserved settings. It is also exposed as `GameBalance.CHECKSUM`.
+Use Kotlin CLI 2.2.10 and JDK 21 for the standalone verification. Set the Gradle environment variable `PYTHON` if the Python executable has a different name. Commit the asset and regenerated Kotlin together. The `--check` option detects a stale generated file without writing it. The checksum is SHA-256 of compact UTF-8 JSON with sorted object keys, including the schema version. It is also exposed as `GameBalance.CHECKSUM`.
 
 ## Editing a value
 
@@ -48,15 +48,7 @@ An asterisk means each named row of the catalog. The inventory lists every concr
 |---|---|---|---|
 | `schemaVersion` | integer | 1 | Balance schema version. |
 
-### reserved
-
-| JSON path | Type | Allowed | Meaning |
-|---|---|---|---|
-| `reserved.cosmeticRotation.active` | boolean | False | Four-hour cosmetic rotation is reserved. No runtime consumer. |
-| `reserved.cosmeticRotation.intervalHours` | integer | 4 | Four-hour cadence reserved for future implementation; currently inactive. |
-| `reserved.repeatableAchievements.active` | boolean | False | Repeatable achievements is reserved. No runtime consumer. |
-| `reserved.dailyTasks.active` | boolean | False | Daily tasks is reserved. No runtime consumer. |
-| `reserved.achievementRewardScaling.active` | boolean | False | Achievement reward scaling is reserved. No runtime consumer. |
+The current asset uses schema version 2. Daily tasks, repeatable milestones and cosmetic rotation use the active values under `playtest.rewards` and `playtest.cosmetics`. See the [Build 77 tuning notes](../build77/PLAYTEST.md) for the updated campaign and shop curves. Historical tables below show earlier defaults.
 
 ### global
 

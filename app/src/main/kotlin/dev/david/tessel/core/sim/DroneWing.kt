@@ -1,6 +1,7 @@
 package dev.david.tessel.core.sim
 import dev.david.tessel.core.content.*
 import kotlin.math.*
+import dev.david.tessel.core.balance.GameBalance as B
 /** Fixed owner/slot pool. Simulation and damage are host-authoritative. */
 class DroneWing {
     companion object { const val LIMIT=96;const val CAPACITY=MAX_PLAYERS*LIMIT;const val RADIUS=8f }
@@ -44,7 +45,7 @@ class DroneWing {
             if(frames[p]!=f.ordinal){clearOwner(p);frames[p]=f.ordinal}
             val base=p*LIMIT;val px=pl.x[p];val py=pl.y[p]
             val bodyRadius=pl.droneRadius(p)
-            val speed=if(pl.activeKind(p,TechniqueKind.WING_SURGE))s.speed*1.25f else s.speed
+            val speed=if(pl.activeKind(p,TechniqueKind.WING_SURGE))s.speed*B.Abilities.Curves.wingSpeedMultiplier else s.speed
             val fleet=f==TankEvolution.MOTHERSHIP
             val cap=pl.droneCapacity(p)
             screen[p]=pl.selectedMode(p)==TankMode.SCREEN
@@ -53,7 +54,7 @@ class DroneWing {
             for(k in 0 until cap)radius[base+k]=bodyRadius
             val spacing=(bodyRadius*2f+4f)*(bodyRadius*2f+4f)
             val mode=pl.droneMode(p,pl.expansionProfiles[p].droneCommand(f))
-            val reach=if(mode==2 && !fleet)min(pl.droneCommandRange(p),180f) else pl.droneCommandRange(p)
+            val reach=if(mode==2 && !fleet)min(pl.droneCommandRange(p),B.Tanks.DroneControl.guardRange) else pl.droneCommandRange(p)
             val needsReplacement=count(p)<cap
             if(needsReplacement && nextSpawn[p]>0 && pl.stun[p]==0)nextSpawn[p]--
             if(needsReplacement && nextSpawn[p]==0 && pl.stun[p]==0){
@@ -172,7 +173,7 @@ class DroneWing {
         guardSlot[p]=-1
         val h=w.hostile
         val px=w.players.x[p];val py=w.players.y[p]
-        var bestTime=.32f
+        var bestTime=B.Tanks.DroneControl.guardLookahead
         var gx=0f;var gy=0f
         for(i in 0 until h.count){
             if(h.life[i]<=0)continue
@@ -183,14 +184,14 @@ class DroneWing {
             val t=-(ox*vx+oy*vy)/a
             if(t<=0f||t>=bestTime)continue
             val tx=ox+vx*t;val ty=oy+vy*t
-            if(tx*tx+ty*ty>30f*30f)continue
+            if(tx*tx+ty*ty>B.Tanks.DroneControl.guardTolerance*B.Tanks.DroneControl.guardTolerance)continue
             // Guard at an inner ring ahead of the tank, not by chasing distant bullets.
             val len=sqrt(ox*ox+oy*oy).coerceAtLeast(.001f)
-            if(len>240f)continue
-            val ring=min(s.orbit*.82f,65f)
+            if(len>B.Tanks.DroneControl.guardThreatRange)continue
+            val ring=min(s.orbit*B.Tanks.DroneControl.guardOrbitShare,B.Tanks.DroneControl.guardOrbitCap)
             gx=px+ox/len*ring;gy=py+oy/len*ring;bestTime=t
         }
-        if(bestTime>=.32f)return
+        if(bestTime>=B.Tanks.DroneControl.guardLookahead)return
         val base=p*LIMIT
         var nearest=Float.POSITIVE_INFINITY
         for(k in 0 until cap){

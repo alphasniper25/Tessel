@@ -14,7 +14,6 @@ import dev.david.tessel.core.sim.MAX_ENEMIES
 import dev.david.tessel.core.sim.MAX_PLAYERS
 import dev.david.tessel.core.sim.PlayerInput
 import dev.david.tessel.core.sim.Phase
-import dev.david.tessel.core.sim.REVIVE_TICKS
 import dev.david.tessel.core.sim.SHOP_SLOTS
 import dev.david.tessel.core.sim.World
 import java.nio.ByteBuffer
@@ -124,7 +123,7 @@ object Protocol {
             if (pl.invuln[p] > 0) flags = flags or 2
             flags = flags or (pl.expansionProfiles[p].modeIndex(pl.evolution[p]) shl 2)
             buf.put(flags.toByte())
-            buf.put((pl.revive[p] * 255 / REVIVE_TICKS).coerceIn(0, 255).toByte())
+            buf.put((pl.revive[p] * 255 / w.reviveTicks()).coerceIn(0, 255).toByte())
             buf.putInt(pl.coins[p])
             buf.putInt(pl.earned[p])
             buf.putInt(pl.kills[p])

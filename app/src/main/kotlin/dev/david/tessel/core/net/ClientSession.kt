@@ -17,7 +17,6 @@ import dev.david.tessel.core.sim.MAX_BULLETS
 import dev.david.tessel.core.sim.MAX_HOSTILE
 import dev.david.tessel.core.sim.Phase
 import dev.david.tessel.core.sim.PlayerInput
-import dev.david.tessel.core.sim.REVIVE_TICKS
 import dev.david.tessel.core.sim.DuelSpawn
 import dev.david.tessel.core.sim.TICK_HZ
 import dev.david.tessel.core.sim.TICK_SECONDS
@@ -375,7 +374,7 @@ class ClientSession(val me: Int, private var players: Int, private val send: (By
             pl.levels[p][dev.david.tessel.core.content.Upgrades.MULTISHOT]=if(pl.evolution[p]==dev.david.tessel.core.content.TankEvolution.BASIC)(top.volley[p]-1).coerceIn(0,8) else 0
             pl.hurt[p] = if (top.hurt[p]) 1 else 0
             pl.invuln[p] = if (top.invuln[p]) 1 else 0
-            pl.revive[p] = (top.revive[p] * REVIVE_TICKS).toInt()
+            pl.revive[p] = (top.revive[p] * v.reviveTicks()).toInt()
             if(pl.skillMask(p)!=top.skillNodes[p])pl.setSkills(p,top.skillNodes[p])
             pl.coins[p] = top.coins[p]
             pl.earned[p] = top.earned[p]

@@ -474,12 +474,12 @@ class Ledger {
         if(choice==0 || campaign.boughtAbility(f,choice))return true
         val tankLevel=abilityLevel(f)
         val played=campaign.stagesWith(f)
-        if(choice==3)return tankLevel>=9 && played>=8
+        if(choice==3)return tankLevel>=Techniques.unlockLevels[choice] && played>=Techniques.taskStages[choice]
         return tankLevel>=Techniques.unlockLevels[choice] || tankLevel>=Techniques.earlyLevels[choice] && played>=Techniques.taskStages[choice]
     }
     fun canBuyAbility(f:TankEvolution,choice:Int):Boolean =
         choice in 1..3 && ownsTank(f) && !abilityUnlocked(f,choice) && abilityLevel(f)>=Techniques.earlyLevels[choice] &&
-            (choice!=3 || campaign.stagesWith(f)>=3) && gems>=Techniques.unlockGems[choice]
+            (choice!=3 || campaign.stagesWith(f)>=B.Abilities.specialistGemStages) && gems>=Techniques.unlockGems[choice]
     fun buyAbility(f:TankEvolution,choice:Int):Boolean {
         if(!canBuyAbility(f,choice))return false
         if(!infiniteGems)gemBalance-=Techniques.unlockGems[choice]
@@ -723,8 +723,8 @@ class Ledger {
     }
     fun campaignGold(e:RunEntry):Int {
         val base=dev.david.tessel.core.content.ResearchProgress.reward(e.stage,e.bosses,e.won,e.left)
-        val factor=B.Economy.DifficultyRewards[e.difficulty.ordinal].clearMultiplier /
-            B.Economy.DifficultyRewards[Difficulty.NORMAL.ordinal].clearMultiplier
+        val factor=B.Economy.DifficultyRewards[e.difficulty.ordinal].accountMultiplier /
+            B.Economy.DifficultyRewards[Difficulty.NORMAL.ordinal].accountMultiplier
         val amount=kotlin.math.round(base*factor).toInt()
         return GeneralProgress.reward(amount,effectiveRank(GeneralTrack.FORTUNE))
     }

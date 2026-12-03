@@ -136,12 +136,12 @@ class Shop {
             val state = w.players.runLayers[p]
             val rank = state.sideRank(branch)
             return w.stage >= SkillGraph.FIRST_STAGE && encoded / RunLayers.sideParents.size == rank &&
-                rank < state.sideLimit(branch) && w.players.coins[p] >= RunLayers.rankPrice(rank)
+                rank < state.sideLimit(branch) && w.players.coins[p] >= RunLayers.rankPrice(rank,w.stage)
         }
         val track = RunLayers.track(id)
         val state = w.players.runLayers[p]
         return w.stage >= SkillGraph.FIRST_STAGE && state.rank(track) == RunLayers.expectedRank(id) &&
-            state.rank(track) < state.limit(track) && w.players.coins[p] >= state.price(track)
+            state.rank(track) < state.limit(track) && w.players.coins[p] >= state.price(track,w.stage)
     }
     fun buySkill(w:World,p:Int,id:Int):Boolean {
         if(!canBuySkill(w,p,id))return false
@@ -149,7 +149,7 @@ class Shop {
         if (id >= RunLayers.SIDE_ACTION) {
             val branch = (id - RunLayers.SIDE_ACTION) % RunLayers.sideParents.size
             val state = pl.runLayers[p]
-            pl.coins[p] -= RunLayers.rankPrice(state.sideRank(branch))
+            pl.coins[p] -= RunLayers.rankPrice(state.sideRank(branch),w.stage)
             pl.runLayers[p] = state.nextSide(branch)
             if (branch == 1) {
                 pl.maxHp[p]++
@@ -160,7 +160,7 @@ class Shop {
         if (id >= SkillGraph.COUNT) {
             val track = RunLayers.track(id)
             val state = pl.runLayers[p]
-            pl.coins[p] -= state.price(track)
+            pl.coins[p] -= state.price(track,w.stage)
             pl.runLayers[p] = state.next(track)
             for(slot in 0 until SHOP_SLOTS)fitSlot(w,p,slot)
             return true

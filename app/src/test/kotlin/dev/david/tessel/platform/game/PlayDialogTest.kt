@@ -262,9 +262,10 @@ class PlayDialogTest {
         assertEquals(3,game.shop.value!!.offers.count{!it.empty})
         compose.onNodeWithText("Passives").performClick()
         compose.onNodeWithText("Expanded ranks").performClick()
-        compose.onNodeWithText("Buy rank 1 · 12 coins").performClick()
+        val quote = dev.david.tessel.core.content.RunLayers.rankPrice(0,cp.stage)
+        compose.onNodeWithText("Buy rank 1 · $quote coins").performClick()
         compose.waitUntil(5000){game.shop.value?.runLayers?.rank(track)==1}
-        assertEquals(796,game.shop.value!!.coins)
+        assertEquals(808-quote,game.shop.value!!.coins)
         compose.onNodeWithText("Run rank 1 / 8",substring=true).assertIsDisplayed()
     }
 

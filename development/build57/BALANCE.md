@@ -1,6 +1,6 @@
 # Build 57 balance reference
 
-The canonical source is [tessel_balance.json](../../app/src/main/assets/balance/tessel_balance.json). The [schema](../../tools/balance/schema.json), [generator](../../tools/balance/generate.py) and checked-in GameBalance bindings validate and expose it to the game. The earlier balance comparison and organic cost worksheets describe Build 56. Build 57 retains the previous in-run price model, rank effects, physical geometry and message ceiling.
+The canonical source is [data.json](../../app/src/main/assets/balance/data.json). The [schema](../../tools/balance/schema.json), [generator](../../tools/balance/generate.py) and checked-in GameBalance bindings validate and expose it to the game. The earlier balance comparison and organic cost worksheets describe Build 56. Build 57 retains the previous in-run price model, rank effects, physical geometry and message ceiling.
 
 | Configuration section | Alpha default | Consequence |
 |---|---|---|

@@ -20,7 +20,6 @@ import dev.david.tessel.core.content.Bestiary
 import dev.david.tessel.core.content.Elite
 import dev.david.tessel.core.content.Move
 import dev.david.tessel.core.content.Shape
-import dev.david.tessel.core.sim.REVIVE_TICKS
 import dev.david.tessel.core.sim.World
 import dev.david.tessel.design.Palette
 import dev.david.tessel.design.WHITE
@@ -614,7 +613,7 @@ class Renderer(private val density: Float, palette: Palette) {
         line.color = palette.ink3
         line.strokeWidth = 2f * density
         canvas.drawCircle(x, y, r, line)
-        val progress = pl.revive[p] / REVIVE_TICKS.toFloat()
+        val progress = pl.revive[p] / w.reviveTicks().toFloat()
         if (progress > 0f) {
             line.color = palette.ink
             line.strokeWidth = 3f * density

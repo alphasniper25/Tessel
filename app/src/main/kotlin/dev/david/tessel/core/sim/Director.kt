@@ -106,8 +106,8 @@ class Director {
         val def = Bestiary.of(type)
         // Kinds that have been around a while come in larger groups; cheap ones grow faster.
         val age = stage - def.from
-        val growth = if (def.cost >= 4f) age / 6 else age / 3
-        size = def.group + rng.int(0, def.groupSpread) + if (def.pack) growth * 2 else growth
+        val growth = if (def.cost >= B.Global.Spawning.heavyGroupCost) age / B.Global.Spawning.heavyGroupStages else age / B.Global.Spawning.lightGroupStages
+        size = def.group + rng.int(0, def.groupSpread) + if (def.pack) growth * B.Global.Spawning.packGrowth else growth
         cost = size * def.cost
     }
 
@@ -120,8 +120,8 @@ class Director {
             val bx = ex
             val by = ey
             repeat(size) {
-                val along = w.rng.range(-70f, 70f)
-                val out = w.rng.range(0f, 40f)
+                val along = w.rng.range(-B.Global.Spawning.packWidth, B.Global.Spawning.packWidth)
+                val out = w.rng.range(0f, B.Global.Spawning.packDepth)
                 w.spawnEnemy(type, bx + alongX * along + outX * out, by + alongY * along + outY * out)
             }
         } else {

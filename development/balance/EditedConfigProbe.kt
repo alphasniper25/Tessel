@@ -27,5 +27,8 @@ fun main() {
     check(quote.gems==3*dev.david.tessel.core.stats.CampaignBook.levels[1])
     val balance=ledger.gems
     check(ledger.buyTankLevel(quote) && ledger.gems==balance-quote.gems)
-    println("Thirteen edited JSON fields reached production gameplay and purchase callers.")
+    check(CampaignScaling.minimumHit(50,Difficulty.IMPOSSIBLE,80) == 30)
+    check(Techniques.of(TankEvolution.PRISM,3).duration(1) == 7)
+    check(RunLayers.rankPrice(0,1) == 17 && Techniques.unlockGems[1] == 11)
+    println("Seventeen edited JSON fields reached production gameplay and purchase callers.")
 }

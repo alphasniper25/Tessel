@@ -3,22 +3,27 @@ package dev.david.tessel.core.content
 import dev.david.tessel.core.balance.GameBalance as B
 
 import kotlin.math.ceil
+import kotlin.math.roundToInt
 import java.util.Locale
+
+private fun modePercent(multiplier: Float) = ((multiplier - 1f) * 100).roundToInt().let {
+    if (it >= 0) "+$it%" else "−${-it}%"
+}
 
 enum class TankMode(val title:String, val description:String, val damage:Float=1f, val rate:Float=1f,
                     val range:Float=1f, val movement:Float=1f, val ram:Float=1f, val impact:Float=1f) {
     ALTERNATE("Alternating fire","Fire each barrel in order at the same total shot rate."),
-    STREAMLINE("Streamline","+15% shot damage, −10% firing rate.",damage=1.15f,rate=.9f),
-    LONG_SHOT("Long shot","+20% projectile range, −10% firing rate.",range=1.20f,rate=.90f),
-    HEAVY_SHELL("Heavy shell","+20% shell damage, −15% firing rate.",damage=1.20f,rate=.85f),
-    RAM_STANCE("Ram stance","+20% ram impact, −10% movement speed.",ram=1.20f,movement=.9f),
-    STRIKE_WING("Strike wing","+15% drone impact, −10% movement speed.",impact=1.15f,movement=.9f),
+    STREAMLINE("Streamline","${modePercent(B.Abilities.Modes.Streamline.damage)} shot damage, ${modePercent(B.Abilities.Modes.Streamline.rate)} firing rate.",damage=B.Abilities.Modes.Streamline.damage,rate=B.Abilities.Modes.Streamline.rate),
+    LONG_SHOT("Long shot","${modePercent(B.Abilities.Modes.LongShot.range)} projectile range, ${modePercent(B.Abilities.Modes.LongShot.rate)} firing rate.",range=B.Abilities.Modes.LongShot.range,rate=B.Abilities.Modes.LongShot.rate),
+    HEAVY_SHELL("Heavy shell","${modePercent(B.Abilities.Modes.HeavyShell.damage)} shell damage, ${modePercent(B.Abilities.Modes.HeavyShell.rate)} firing rate.",damage=B.Abilities.Modes.HeavyShell.damage,rate=B.Abilities.Modes.HeavyShell.rate),
+    RAM_STANCE("Ram stance","${modePercent(B.Abilities.Modes.RamStance.ram)} ram impact, ${modePercent(B.Abilities.Modes.RamStance.movement)} movement speed.",ram=B.Abilities.Modes.RamStance.ram,movement=B.Abilities.Modes.RamStance.movement),
+    STRIKE_WING("Strike wing","${modePercent(B.Abilities.Modes.StrikeWing.impact)} drone impact, ${modePercent(B.Abilities.Modes.StrikeWing.movement)} movement speed.",impact=B.Abilities.Modes.StrikeWing.impact,movement=B.Abilities.Modes.StrikeWing.movement),
     STANDARD("Standard","Balanced handling and output."),
     VOLLEY("Simultaneous","All barrels fire together."),
-    BULWARK("Bulwark","Absorbs one enemy hit every 8 seconds. Movement and fire rate are 15% slower.",rate=.85f,movement=.85f),
-    RECON("Recon","+25% movement speed, −15% shot damage.",movement=1.25f,damage=.85f),
-    SCREEN("Escort screen","Intercept two shots per drone HP. Drone impact is 20% lower.",impact=.8f),
-    INTERCEPT("Interceptor","+25% movement speed, −15% ram damage.",movement=1.25f,ram=.85f)
+    BULWARK("Bulwark","Absorbs one enemy hit every ${B.Abilities.Curves.bulwarkSeconds} seconds. ${modePercent(B.Abilities.Modes.Bulwark.movement)} movement speed, ${modePercent(B.Abilities.Modes.Bulwark.rate)} firing rate.",rate=B.Abilities.Modes.Bulwark.rate,movement=B.Abilities.Modes.Bulwark.movement),
+    RECON("Recon","${modePercent(B.Abilities.Modes.Recon.movement)} movement speed, ${modePercent(B.Abilities.Modes.Recon.damage)} shot damage.",movement=B.Abilities.Modes.Recon.movement,damage=B.Abilities.Modes.Recon.damage),
+    SCREEN("Escort screen","Intercept two shots per drone HP. ${modePercent(B.Abilities.Modes.Screen.impact)} drone impact.",impact=B.Abilities.Modes.Screen.impact),
+    INTERCEPT("Interceptor","${modePercent(B.Abilities.Modes.Intercept.movement)} movement speed, ${modePercent(B.Abilities.Modes.Intercept.ram)} ram damage.",movement=B.Abilities.Modes.Intercept.movement,ram=B.Abilities.Modes.Intercept.ram)
 }
 
 /** Paid permanent licenses, separate from ordinary run evolutions.
@@ -44,7 +49,7 @@ data class TechniqueDef(val name:String,val kind:TechniqueKind,val seconds:Int,v
         if(rank<=0)return 0
         if(kind==TechniqueKind.FIELD_REPAIR)return 0
         if(kind==TechniqueKind.PULSE || kind==TechniqueKind.SHOCKWAVE)return 1
-        if(kind in limitedWindows)return seconds + (rank.coerceIn(1,Techniques.MAX_RANK)-1)/40
+        if(kind in limitedWindows)return seconds + (rank.coerceIn(1,Techniques.MAX_RANK)-1)/B.Abilities.Curves.limitedRanksPerSecond
         val n=rank.coerceIn(1,Techniques.MAX_RANK)-1
         return (seconds+(B.Abilities.Curves.durationLinear*n+B.Abilities.Curves.durationQuadratic*n*n/100+50)/100).coerceAtMost(B.Abilities.Curves.maxSeconds)
     }
@@ -58,7 +63,9 @@ data class TechniqueDef(val name:String,val kind:TechniqueKind,val seconds:Int,v
         val startingBonus = if(kind==TechniqueKind.RAPID_FIRE && r>0) 10000 else if(kind==TechniqueKind.SPECIALIST && r>0) 2500 else if (kind == TechniqueKind.DRIVE_SURGE && r > 0) 3000 else if (r > 0 && (kind == TechniqueKind.STREAMLINE || kind == TechniqueKind.OVERCHARGE)) 1500 else 0
         return startingBonus + (ceiling - startingBonus) * r / (r + B.Abilities.Curves.strengthHalfRank)
     }
-    fun heal(maxHp:Int, rank:Int) = ceil(maxHp * (.22 + .0013 * rank.coerceIn(1,Techniques.MAX_RANK))).toInt()
+    private fun repairPercent(rank:Int) = B.Abilities.Curves.repairBasePercent.toDouble() +
+        B.Abilities.Curves.repairPercentPerRank.toDouble() * rank.coerceIn(1,Techniques.MAX_RANK)
+    fun heal(maxHp:Int, rank:Int) = ceil(maxHp * repairPercent(rank) / 100.0).toInt()
     fun multiplier(rank:Int)=1f+boostBp(rank)/10000f
     fun pulseReach(rank:Int)=B.Abilities.Curves.pulseBaseReach+B.Abilities.Curves.pulseBonusReach*rank.coerceIn(0,Techniques.MAX_RANK)/(rank.coerceIn(0,Techniques.MAX_RANK)+B.Abilities.Curves.pulseHalfRank)
     fun pulseStrength(rank:Int)=B.Abilities.Curves.pulseBasePower+B.Abilities.Curves.pulseBonusPower*rank.coerceIn(0,Techniques.MAX_RANK)/(rank.coerceIn(0,Techniques.MAX_RANK)+B.Abilities.Curves.pulseHalfRank)
@@ -81,14 +88,14 @@ data class TechniqueDef(val name:String,val kind:TechniqueKind,val seconds:Int,v
                 else->"projectile damage"
             }} for ${duration(rank)}s."
             TechniqueKind.STEALTH->"Enemies lose their target for ${duration(rank)}s. Incoming shots can still hit."
-            TechniqueKind.RAIL_BURST->"Rail pulses cut a lane five times their normal width for ${duration(rank)}s."
+            TechniqueKind.RAIL_BURST->"Rail pulses cut a lane ${B.Abilities.Curves.railWidthMultiplier}× their normal width for ${duration(rank)}s."
             TechniqueKind.SHOCKWAVE->"Blast enemies outward within ${reach.toInt()} units and deflect incoming shots. Bosses resist the push."
             TechniqueKind.PHASE_WING->"Drones phase through hostile shots and take no contact wear for ${duration(rank)}s. Shots can continue toward the hull."
             TechniqueKind.SWARM_BROOD->"Launch a reserve wing of eight drones for ${duration(rank)}s. Survivors return when the window ends."
             TechniqueKind.RAPID_FIRE->"+$bonus% firing rate for ${duration(rank)}s."
-            TechniqueKind.FIELD_REPAIR->"Instantly restores ${(22 + .13 * rank.coerceIn(1,Techniques.MAX_RANK)).toInt()}% of maximum hull, rounded up."
+            TechniqueKind.FIELD_REPAIR->"Instantly restores ${repairPercent(rank).toInt()}% of maximum hull, rounded up."
             TechniqueKind.DRIVE_SURGE->"+$bonus% movement speed for ${duration(rank)}s."
-            TechniqueKind.WING_SURGE->"+$bonus% drone impact for ${duration(rank)}s. Drones fly 25% faster while active."
+            TechniqueKind.WING_SURGE->"+$bonus% drone impact for ${duration(rank)}s. Drones fly ${((B.Abilities.Curves.wingSpeedMultiplier-1f)*100).toInt()}% faster while active."
         }
         return "$text ${recovery(rank)}s recovery after use."
     }
@@ -118,24 +125,24 @@ object Techniques{
             if (entry.cooldownOverride == 0) profile.cooldownSeconds else entry.cooldownOverride,
             TechniqueBoost.valueOf(profile.boost), if (entry.strengthOverrideBp < 0) profile.strengthCeilingBp else entry.strengthOverrideBp, frame==TankEvolution.RAMMER)
     }
-    private val fieldRepair = TechniqueDef("Field repair",TechniqueKind.FIELD_REPAIR,0,45,TechniqueBoost.PULSE,0)
-    private val driveSurge = TechniqueDef("Drive surge",TechniqueKind.DRIVE_SURGE,5,32,TechniqueBoost.MOVEMENT,4800)
+    private val fieldRepair = B.Abilities.Specialists.FieldRepair.let { TechniqueDef("Field repair",TechniqueKind.FIELD_REPAIR,it.seconds,it.cooldown,TechniqueBoost.PULSE,it.strengthBp) }
+    private val driveSurge = B.Abilities.Specialists.DriveSurge.let { TechniqueDef("Drive surge",TechniqueKind.DRIVE_SURGE,it.seconds,it.cooldown,TechniqueBoost.MOVEMENT,it.strengthBp) }
     private val specialist = TankEvolution.entries.map { frame ->
         when {
-            frame.laser -> TechniqueDef("Broadside rail",TechniqueKind.RAIL_BURST,4,36,TechniqueBoost.POWER,5000)
-            frame.precisionCrit -> TechniqueDef("Silent running",TechniqueKind.STEALTH,4,35,TechniqueBoost.MOVEMENT,2800)
-            frame.heavyCannon -> TechniqueDef("Rapid fire",TechniqueKind.RAPID_FIRE,4,34,TechniqueBoost.TEMPO,16000)
-            frame==TankEvolution.SWARM -> TechniqueDef("Swarm hatch",TechniqueKind.SWARM_BROOD,6,40,TechniqueBoost.DRONE_IMPACT,1800)
-            frame.drones -> TechniqueDef("Phase wing",TechniqueKind.PHASE_WING,3,38,TechniqueBoost.DRONE_IMPACT,1800)
-            frame.melee || frame==TankEvolution.BASIC -> TechniqueDef("Repulsor wave",TechniqueKind.SHOCKWAVE,1,32,TechniqueBoost.PULSE,0,true)
+            frame.laser -> B.Abilities.Specialists.BroadsideRail.let { TechniqueDef("Broadside rail",TechniqueKind.RAIL_BURST,it.seconds,it.cooldown,TechniqueBoost.POWER,it.strengthBp) }
+            frame.precisionCrit -> B.Abilities.Specialists.SilentRunning.let { TechniqueDef("Silent running",TechniqueKind.STEALTH,it.seconds,it.cooldown,TechniqueBoost.MOVEMENT,it.strengthBp) }
+            frame.heavyCannon -> B.Abilities.Specialists.RapidFire.let { TechniqueDef("Rapid fire",TechniqueKind.RAPID_FIRE,it.seconds,it.cooldown,TechniqueBoost.TEMPO,it.strengthBp) }
+            frame==TankEvolution.SWARM -> B.Abilities.Specialists.SwarmHatch.let { TechniqueDef("Swarm hatch",TechniqueKind.SWARM_BROOD,it.seconds,it.cooldown,TechniqueBoost.DRONE_IMPACT,it.strengthBp) }
+            frame.drones -> B.Abilities.Specialists.PhaseWing.let { TechniqueDef("Phase wing",TechniqueKind.PHASE_WING,it.seconds,it.cooldown,TechniqueBoost.DRONE_IMPACT,it.strengthBp) }
+            frame.melee || frame==TankEvolution.BASIC -> B.Abilities.Specialists.RepulsorWave.let { TechniqueDef("Repulsor wave",TechniqueKind.SHOCKWAVE,it.seconds,it.cooldown,TechniqueBoost.PULSE,it.strengthBp,true) }
             else -> when(PassiveExpansion.family(frame)){
-            SpecializationFamily.BASIC -> TechniqueDef("Rangefinder",TechniqueKind.SPECIALIST,8,35,TechniqueBoost.RANGE,6000)
-            SpecializationFamily.MULTIBARREL -> TechniqueDef("Rolling barrage",TechniqueKind.SPECIALIST,5,39,TechniqueBoost.TEMPO,6000)
-            SpecializationFamily.RAPID -> TechniqueDef("Pressure feed",TechniqueKind.SPECIALIST,6,40,TechniqueBoost.POWER,5500)
-            SpecializationFamily.PRECISION -> TechniqueDef("Long focus",TechniqueKind.SPECIALIST,9,38,TechniqueBoost.RANGE,8500)
-            SpecializationFamily.CANNON -> TechniqueDef("Breech loader",TechniqueKind.SPECIALIST,4,44,TechniqueBoost.TEMPO,8000)
-            SpecializationFamily.DRONE -> TechniqueDef("Wing command",TechniqueKind.SPECIALIST,7,40,TechniqueBoost.DRONE_IMPACT,7000)
-            SpecializationFamily.MELEE -> TechniqueDef("Ramming charge",TechniqueKind.SPECIALIST,5,36,TechniqueBoost.RAM,8000)
+            SpecializationFamily.BASIC -> B.Abilities.Specialists.Rangefinder.let { TechniqueDef("Rangefinder",TechniqueKind.SPECIALIST,it.seconds,it.cooldown,TechniqueBoost.RANGE,it.strengthBp) }
+            SpecializationFamily.MULTIBARREL -> B.Abilities.Specialists.RollingBarrage.let { TechniqueDef("Rolling barrage",TechniqueKind.SPECIALIST,it.seconds,it.cooldown,TechniqueBoost.TEMPO,it.strengthBp) }
+            SpecializationFamily.RAPID -> B.Abilities.Specialists.PressureFeed.let { TechniqueDef("Pressure feed",TechniqueKind.SPECIALIST,it.seconds,it.cooldown,TechniqueBoost.POWER,it.strengthBp) }
+            SpecializationFamily.PRECISION -> B.Abilities.Specialists.LongFocus.let { TechniqueDef("Long focus",TechniqueKind.SPECIALIST,it.seconds,it.cooldown,TechniqueBoost.RANGE,it.strengthBp) }
+            SpecializationFamily.CANNON -> B.Abilities.Specialists.BreechLoader.let { TechniqueDef("Breech loader",TechniqueKind.SPECIALIST,it.seconds,it.cooldown,TechniqueBoost.TEMPO,it.strengthBp) }
+            SpecializationFamily.DRONE -> B.Abilities.Specialists.WingCommand.let { TechniqueDef("Wing command",TechniqueKind.SPECIALIST,it.seconds,it.cooldown,TechniqueBoost.DRONE_IMPACT,it.strengthBp) }
+            SpecializationFamily.MELEE -> B.Abilities.Specialists.RammingCharge.let { TechniqueDef("Ramming charge",TechniqueKind.SPECIALIST,it.seconds,it.cooldown,TechniqueBoost.RAM,it.strengthBp) }
             }
         }
     }
@@ -153,10 +160,11 @@ object Techniques{
             else -> error("Invalid tank mode")
         }
     }
-    val earlyLevels=listOf(1,2,4,9)
-    val taskStages=listOf(0,2,5,8)
-    val unlockGems=listOf(0,4,8,12)
-    val unlockLevels = listOf(1,4,7,9)
+    private val unlocks = (0..3).map { B.Abilities.Unlocks[it] }
+    val earlyLevels = unlocks.map { it.earlyLevel }
+    val taskStages = unlocks.map { it.clearStages }
+    val unlockGems = unlocks.map { it.gems }
+    val unlockLevels = unlocks.map { it.freeLevel }
     fun of(frame:TankEvolution, choice:Int=0) = when(choice) {
         1 -> fieldRepair
         2 -> driveSurge

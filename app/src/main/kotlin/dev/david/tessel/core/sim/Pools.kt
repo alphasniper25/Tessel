@@ -201,12 +201,12 @@ class PlayerState {
     fun criticalMultiplier(p:Int)=if(evolution[p].melee)1f else ((if(evolution[p].precisionCrit)B.Tanks.Combat.precisionCritMultiplier else B.Tanks.Combat.critMultiplier)+expansionProfiles[p].critTraining * B.Organic.critPowerPerPoint+upgradeDelta(p,UpgradeStat.CRIT_POWER))*signatureFactor(p,SignatureEffect.CRITICAL)
     fun regenSeconds(p:Int)=regenAt(p,upgradeDelta(p,UpgradeStat.REGEN).toInt())
     /** Actual interval, allowing a small permanent repair bonus even below a full second. */
-    fun regenIntervalTicks(p:Int)=(regenSeconds(p)*TICK_HZ/expansionFactor(p,ExpansionEffect.REPAIR)).toInt().coerceAtLeast(if(evolution[p].melee)3*TICK_HZ else 5*TICK_HZ)
+    fun regenIntervalTicks(p:Int)=(regenSeconds(p)*TICK_HZ/expansionFactor(p,ExpansionEffect.REPAIR)).toInt().coerceAtLeast(if(evolution[p].melee)B.Tanks.Combat.meleeRegenFloor*TICK_HZ else B.Tanks.Combat.rangedRegenFloor*TICK_HZ)
     private fun regenAt(p:Int,level:Int):Int {
         val a=character[p].regenSeconds; val b=evolution[p].regenSeconds
         val base=minOf(if(a==0)B.Tanks.Combat.defaultRegen else a,if(b==0)B.Tanks.Combat.defaultRegen else b)
         
-        return (base-B.Tanks.Combat.regenStep*level).coerceAtLeast(if(evolution[p].melee)4 else 6)
+        return (base-B.Tanks.Combat.regenStep*level).coerceAtLeast(if(evolution[p].melee)B.Tanks.Combat.meleeBaseRegenFloor else B.Tanks.Combat.rangedBaseRegenFloor)
     }
     fun shieldTicks(p:Int,extra:Float=0f) = if(!evolution[p].melee)0 else (evolution[p].shieldSeconds*TICK_HZ / ((1f+upgradeDelta(p,UpgradeStat.SHIELD_RECHARGE)+extra)*expansionFactor(p,ExpansionEffect.TEMPO))).toInt().coerceAtLeast(B.Tanks.Combat.minShieldTicks)
     fun ramMoving(p:Int)=ramMoveX[p]*ramMoveX[p]+ramMoveY[p]*ramMoveY[p]>.0001f
@@ -222,7 +222,7 @@ class PlayerState {
     }
     fun droneCommandRange(p:Int,extra:Float=0f):Float {
         val spec=evolution[p].droneSpec?:return 0f
-        return (spec.reach*fitting(p)*(1f+(upgradeDelta(p,UpgradeStat.RANGE)+extra)*.5f+skill(p,SkillBonus.RANGE)*.005f)).coerceAtMost(B.Tanks.Combat.maxDroneRange)
+        return (spec.reach*fitting(p)*(1f+(upgradeDelta(p,UpgradeStat.RANGE)+extra)*B.Tanks.DroneControl.rangeBonusShare+skill(p,SkillBonus.RANGE)*(.01f*B.Tanks.DroneControl.rangeBonusShare))).coerceAtMost(B.Tanks.Combat.maxDroneRange)
     }
     fun droneReplacementTicks(p:Int,extra:Float=0f,temporary:Boolean=true):Int {
         val spec=evolution[p].droneSpec?:return 0
@@ -230,8 +230,8 @@ class PlayerState {
         if(has(p,Perks.HEAVY_ROUNDS))rate*=B.Tanks.Perks.heavyRoundsFire
         if(temporary&&has(p,Perks.OVERCLOCK)&&sinceHit[p]>=OVERCLOCK_TICKS)rate*=B.Tanks.Perks.overclockRate
         if(temporary&&surge[p]>0)rate*=Elite.SURGE_FIRE
-        val floor=if(evolution[p]==TankEvolution.MOTHERSHIP)4 else B.Tanks.Combat.minRefillTicks
-        return (spec.respawn*TICK_HZ/rate.coerceIn(.5f,3f)).toInt().coerceAtLeast(floor)
+        val floor=if(evolution[p]==TankEvolution.MOTHERSHIP)B.Tanks.Combat.mothershipRefillFloorTicks else B.Tanks.Combat.minRefillTicks
+        return (spec.respawn*TICK_HZ/rate.coerceIn(B.Tanks.Combat.minDroneRate,B.Tanks.Combat.maxDroneRate)).toInt().coerceAtLeast(floor)
     }
     fun usefulCardLevels(p:Int,id:Int,requested:Int):Int {
         if(requested<=0||!Upgrades.offered(id,evolution[p]))return 0
@@ -263,10 +263,10 @@ class PlayerState {
     }
     fun wealth(p: Int) = (runLayers[p].factor(GeneralTrack.FORTUNE)-1f) + upgradeDelta(p,UpgradeStat.WEALTH)+(if(has(p,Perks.SIPHON))B.Tanks.Perks.siphonShare else 0f)
     fun magnet(p: Int) = scaled(p, UpgradeStat.MAGNET, Balance.MAGNET_RADIUS) * skillFactor(p,SkillBonus.PICKUP) * (1f + .015f * runLayers[p].sideRank(0)) * if (has(p, Perks.MAGNET_CORE)) B.Tanks.Perks.magnetFactor else 1f
-    fun droneRadius(p:Int)=(if(evolution[p]==TankEvolution.MOTHERSHIP).53f else 1f)*scaled(p,UpgradeStat.CALIBER,DroneWing.RADIUS)*signatureFactor(p,SignatureEffect.DRONE_RADIUS)*signatureFactor(p,SignatureEffect.DRONE_POWER)
+    fun droneRadius(p:Int)=(if(evolution[p]==TankEvolution.MOTHERSHIP)B.Tanks.DroneControl.fleetRadiusScale else 1f)*scaled(p,UpgradeStat.CALIBER,DroneWing.RADIUS)*signatureFactor(p,SignatureEffect.DRONE_RADIUS)*signatureFactor(p,SignatureEffect.DRONE_POWER)
     fun droneTargets(p:Int)=if(evolution[p].drones)(1+upgradeDelta(p,UpgradeStat.PIERCE).toInt()+if(has(p,Perks.HEAVY_ROUNDS))1 else 0).coerceIn(1,5) else 0
     // Snapshot radius is the current weapon's physical contact radius.
-    fun bulletRadius(p: Int) = if(evolution[p].drones)droneRadius(p) else (if(activeKind(p,TechniqueKind.RAIL_BURST))5f else 1f)*scaled(p, UpgradeStat.CALIBER, dev.david.tessel.core.content.TankWeaponGeometry.baseRadius(evolution[p]))*signatureFactor(p,SignatureEffect.CALIBER)*(if(PassiveExpansion.signature(evolution[p])!=SignatureEffect.CALIBER)fitting(p) else 1f)
+    fun bulletRadius(p: Int) = if(evolution[p].drones)droneRadius(p) else (if(activeKind(p,TechniqueKind.RAIL_BURST))B.Abilities.Curves.railWidthMultiplier else 1f)*scaled(p, UpgradeStat.CALIBER, dev.david.tessel.core.content.TankWeaponGeometry.baseRadius(evolution[p]))*signatureFactor(p,SignatureEffect.CALIBER)*(if(PassiveExpansion.signature(evolution[p])!=SignatureEffect.CALIBER)fitting(p) else 1f)
     // A joining phone uses the actual host radius, not its partial replica ranks.
     val remoteVisualRadius=FloatArray(MAX_PLAYERS)
     fun visualBulletRadius(p:Int)=remoteVisualRadius[p].takeIf{it>0f}?:bulletRadius(p)

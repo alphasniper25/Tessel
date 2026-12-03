@@ -12,7 +12,7 @@ import kotlin.math.*
  * Synthetic agents, not people. A month is 30 modeled days with one session/day by default.
  * Each focal profile preserves ledger totals, missions and class preference across days.
  * Team runs simulate a second seat locally, not NFC/Wi-Fi. */
-private class Agent(val skill:Int, val style:Int, private val rng:Rng) {
+internal class Agent(val skill:Int, val style:Int, private val rng:Rng) {
     private var heading = rng.range(0f,6.28f)
     private var ax=1f; private var ay=0f; private var mx=0f; private var my=0f; private var fire=false
     private var wait=0
@@ -45,7 +45,8 @@ private class Agent(val skill:Int, val style:Int, private val rng:Rng) {
             }
             // Avoid walls; learn to revive partners as a distinct strategy.
             if(x<100)mx+=1.3f;if(x>ARENA_W-100)mx-=1.3f;if(y<100)my+=1.3f;if(y>ARENA_H-100)my-=1.3f
-            if(skill>0 && w.playerCount>1 && !pl.alive(1-p) && pl.present[1-p] && (near<0 || dist>100f*100f)){val dx=pl.x[1-p]-x;val dy=pl.y[1-p]-y;val d=sqrt(dx*dx+dy*dy).coerceAtLeast(1f);if(d>35f){mx=dx/d;my=dy/d}}
+            val fallen=if(skill>0 && w.playerCount>1)(0 until w.playerCount).firstOrNull{it!=p && pl.present[it] && !pl.alive(it)} else null
+            if(fallen!=null && (near<0 || dist>100f*100f)){val dx=pl.x[fallen]-x;val dy=pl.y[fallen]-y;val d=sqrt(dx*dx+dy*dy).coerceAtLeast(1f);if(d>35f){mx=dx/d;my=dy/d}}
             if(skill>0 && w.core.strike==CoreFight.STRIKE_WARN){
                 val c=CoreRules.CELL;val col=(x/c).toInt();val row=(y/c).toInt()
                 if((col+row) and 1 == w.core.strikeParity){
@@ -61,7 +62,7 @@ private class Agent(val skill:Int, val style:Int, private val rng:Rng) {
         out.moveX=mx;out.moveY=my;out.aimX=ax;out.aimY=ay;out.fire=fire
     }
 }
-private fun shop(w:World,p:Int,style:Int,skill:Int,rng:Rng,secret:Boolean):Int {
+internal fun shop(w:World,p:Int,style:Int,skill:Int,rng:Rng,secret:Boolean):Int {
     val s=w.shop;val pl=w.players; var bought=0
     val offers=(0 until TankEvolution.REWARD_SLOTS).filter{s.rewardOffer(p,it)>=0}
     if(offers.isNotEmpty()){
