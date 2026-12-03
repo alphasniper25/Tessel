@@ -58,7 +58,7 @@ class ScreenshotsProgression{
         compose.setContent{TesselTheme{WorkshopStore(dev.david.tessel.platform.store.Settings(),ledger,null,{},{},{},
             adState=dev.david.tessel.platform.ads.AdState.READY)}}
         compose.onNodeWithText("Gold & Gems").performClick()
-        compose.onNodeWithText("50 coins").assertExists()
+        compose.onNodeWithText("50 Gold").assertExists()
         capture("build73-currency")
     }
     @Test fun build73RunBranches(){
