@@ -9,6 +9,7 @@ import dev.david.tessel.platform.store.LedgerStore
 import dev.david.tessel.platform.store.SoloSaves
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -70,7 +71,7 @@ class RunFlowTest {
         return game.decision.value!!
     }
 
-    private fun startTeam():GameSurfaceView {
+    private fun startTeam(training:Boolean=false):GameSurfaceView {
         val guest=GameSurfaceView(ApplicationProvider.getApplicationContext<Context>())
         guest.ledger=LedgerStore(File(dir,"guest-ledger.dat"))
         val room=RelayTestRoom.open(game,guest)
@@ -89,7 +90,7 @@ class RunFlowTest {
                 guest.deliver(0,bytes)
                 return true
             }
-        },Difficulty.NORMAL,2)
+        },Difficulty.NORMAL,2,choices=listOf(dev.david.tessel.core.net.LobbyChoice(preset=0),dev.david.tessel.core.net.LobbyChoice(preset=2)),trainingRoom=training)
         waitFor("host"){game.mode.value==Mode.PLAYING}
         guest.startCoopClient(object:dev.david.tessel.platform.net.Link{
             override fun send(bytes:ByteArray,latest:Boolean):Boolean {
@@ -97,9 +98,9 @@ class RunFlowTest {
                 if(room!=null)return room.guest.send(0,bytes,latest)
                 game.deliver(1,bytes);return true
             }
-        },1,2)
+        },1,2,training)
         assertTrue(announced.await(5,java.util.concurrent.TimeUnit.SECONDS))
-        waitFor("guest received campaign"){guest.eligibility.value=="Host-confirmed campaign"}
+        waitFor("guest received campaign"){guest.eligibility.value==(if(training)"Unranked test run · no XP or rewards" else "Host-confirmed campaign")}
         return guest
     }
     private fun teamWipe():Pair<GameSurfaceView,GameSurfaceView.DefeatChoice> {
@@ -140,6 +141,41 @@ class RunFlowTest {
         assertEquals(0 to 0,advance(30))
         game.activateTechnique()
         assertEquals(active to recharge,advance(0))
+    }
+
+    @Test fun freshProfileKeepsIndependentWalletSettingsAndSavesAcrossSwitches(){
+        val ctx=ApplicationProvider.getApplicationContext<Context>()
+        val main=dev.david.tessel.platform.store.LocalProfile(ctx,false)
+        val playtest=dev.david.tessel.platform.store.LocalProfile(ctx,true)
+        assertFalse(main.directory==playtest.directory)
+        main.settings.update{it.copy(tutorialSeen=true,devUnlocked=true,dev=it.dev.copy(infiniteGold=true))}
+        val mainWallet=LedgerStore(File(main.directory,"ledger.dat"))
+        mainWallet.grantTestCurrency(200,20)
+        mainWallet.settle()
+        val cp=dev.david.tessel.core.sim.World().capture()
+        SoloSaves(main.directory).also{it.write(1,cp);it.settle()}
+        assertTrue(SoloSaves(playtest.directory).saves.value.isEmpty())
+        val fresh=LedgerStore(File(playtest.directory,"ledger.dat"))
+        assertEquals(0,fresh.state.value.gold)
+        assertFalse(playtest.settings.settings.value.dev.infiniteGold)
+        fresh.grantTestCurrency(5,1)
+        fresh.settle()
+        assertEquals(200,LedgerStore(File(main.directory,"ledger.dat")).state.value.gold)
+        assertEquals(5,LedgerStore(File(playtest.directory,"ledger.dat")).state.value.gold)
+        assertTrue(SoloSaves(main.directory).saves.value.isNotEmpty())
+    }
+
+    @Test fun joinedTrainingUsesBothLoanedFramesAndLeavesBothLedgersEmpty(){
+        val guest=startTeam(training=true)
+        assertTrue(game.training.value && guest.training.value)
+        val world=GameSurfaceView::class.java.getDeclaredField("world").apply{isAccessible=true}.get(game) as dev.david.tessel.core.sim.World
+        assertEquals(5,world.stage)
+        assertEquals(TankEvolution.ANNIHILATOR,world.players.evolution[0])
+        assertEquals(TankEvolution.PRISM,world.players.evolution[1])
+        assertTrue(world.players.techniqueRank(1)>0)
+        assertEquals(0L,game.ledger!!.state.value.accountXp)
+        assertEquals(0L,guest.ledger!!.state.value.accountXp)
+        assertTrue(saves.saves.value.isEmpty())
     }
 
     @Test fun stage41GuestCanActivateFieldRepairThroughTheRoom(){

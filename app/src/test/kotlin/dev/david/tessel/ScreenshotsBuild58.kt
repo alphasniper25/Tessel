@@ -229,7 +229,7 @@ open class ScreenshotsBuild58 {
         compose.onNodeWithContentDescription("Inspect Twin").performClick();compose.onNodeWithText("Alternating fire").performScrollTo().performClick();capture("twin-ability");compose.onNodeWithTag("upgrade-all").performClick();compose.waitUntil(20000){compose.onAllNodesWithText("Buy ranks").fetchSemanticsNodes().isNotEmpty()};capture("upgrade-all");compose.onNodeWithText("Close").performClick()
         compose.runOnIdle{screen=1};capture("basic-lineage")
         compose.runOnIdle{screen=2};capture("depot-stock");compose.onNodeWithText("Bodywork").performClick();capture("bodywork-sale")
-        compose.onNodeWithText("Coins & Gems").performClick();capture("currency-packs")
+        compose.onNodeWithText("Gold & Gems").performClick();capture("currency-packs")
         compose.onNodeWithText("Gems").performClick();capture("gem-packs-and-reward")
     }
 }

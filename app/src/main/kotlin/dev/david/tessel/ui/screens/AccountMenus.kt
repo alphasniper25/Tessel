@@ -160,7 +160,7 @@ internal fun WorkshopStore(settings:dev.david.tessel.platform.store.Settings,led
     LaunchedEffect(current){tick(now)}
     val rules=dev.david.tessel.core.balance.GameBalance.Playtest.Cosmetics
     val window=ledger.campaign.window
-    val tabs=Workshop.Shelf.entries.map{it.title}+"Coins & Gems"
+    val tabs=Workshop.Shelf.entries.map{it.title}+"Gold & Gems"
     var tab by rememberSaveable(initial){mutableIntStateOf(initial?.takeIf{it in Workshop.ids}?.let{Workshop.shelf(it).ordinal}?:0)}
     var pick by rememberSaveable(initial){mutableStateOf(initial)}
     val offers=remember(ledger,window,tab){Workshop.offers(ledger,window).filter{Workshop.shelf(it.id).ordinal==tab}.associateBy{it.id}}
@@ -180,14 +180,14 @@ internal fun WorkshopStore(settings:dev.david.tessel.platform.store.Settings,led
             val blocked=ledger.infiniteGems||ledger.infiniteGold
             Column(Modifier.fillMaxSize().padding(top=5.dp),verticalArrangement=Arrangement.spacedBy(3.dp)){
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp),verticalAlignment=Alignment.CenterVertically){
-                    SmallButton("Coins",{gems=false},Modifier.width(64.dp),active=!gems)
+                    SmallButton("Gold",{gems=false},Modifier.width(64.dp),active=!gems)
                     SmallButton("Gems",{gems=true},Modifier.width(64.dp),active=gems)
                     FitText(payment.message,12f,c.ink2,Modifier.weight(1f),maxLines=2)
                 }
                 if(adState!=null){
                     val completed=rules.shopAdDailyLimit-remaining
                     val reward=DepotCatalog.shopAdReward(gems,completed)
-                    val label=if(gems) if(reward==1)"Gem" else "Gems" else "coins"
+                    val label=if(gems) if(reward==1)"Gem" else "Gems" else "Gold"
                     Row(Modifier.fillMaxWidth().depotPanel().padding(5.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
                         Column(Modifier.weight(1f)){
                             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(3.dp)) {
@@ -210,7 +210,7 @@ internal fun WorkshopStore(settings:dev.david.tessel.platform.store.Settings,led
                         val price=payment.prices[starter.productId]
                         Row(Modifier.fillMaxWidth().depotPanel().padding(6.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
                             Glyph(if(gems)DepotGlyph.GEM else DepotGlyph.GOLD,depotTint(currency),Modifier.size(24.dp))
-                            FitText("${starter.amount} "+if(gems)"gems" else "coins",18f,c.ink,Modifier.weight(1f),true)
+                            FitText("${starter.amount} "+if(gems)"gems" else "Gold",18f,c.ink,Modifier.weight(1f),true)
                             DepotAction(price?:"${starter.samplePrice} · Preview",{onPay(starter.productId)},Modifier.width(130.dp).height(36.dp).testTag("pack-${starter.productId}"),enabled=price!=null&&!payment.busy,primary=price!=null)
                         }
                     }
@@ -225,7 +225,7 @@ internal fun WorkshopStore(settings:dev.david.tessel.platform.store.Settings,led
                                         Glyph(if(gems)DepotGlyph.GEM else DepotGlyph.GOLD,tint,Modifier.offset(x=(i*5).dp,y=(if(i%2==0)1 else -2).dp).size(18.dp))
                                     }
                                 }
-                                FitText(pack.amount.toString()+" "+if(gems)"gems" else "coins",16f,c.ink,Modifier.weight(1f),true)
+                                FitText(pack.amount.toString()+" "+if(gems)"gems" else "Gold",16f,c.ink,Modifier.weight(1f),true)
                             }
                             DepotAction(price?:"${pack.samplePrice} · Preview",{onPay(pack.productId)},Modifier.fillMaxWidth().height(32.dp).testTag("pack-${pack.productId}"),enabled=price!=null&&!payment.busy,primary=price!=null)
                         }

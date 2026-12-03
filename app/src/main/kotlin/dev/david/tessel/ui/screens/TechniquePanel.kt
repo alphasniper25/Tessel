@@ -55,13 +55,14 @@ internal fun TechniquePanel(ledger:Ledger,sector:Int,onBuy:(String)->Unit,onBack
 }
 
 @Composable
-internal fun TechniqueControl(frame:TankEvolution,active:Int,cooldown:Int,choice:Int=0,modifier:Modifier=Modifier,shape:androidx.compose.ui.graphics.Shape=androidx.compose.foundation.shape.CircleShape,activate:()->Unit){
+internal fun TechniqueControl(frame:TankEvolution,active:Int,cooldown:Int,choice:Int=0,modifier:Modifier=Modifier,shape:androidx.compose.ui.graphics.Shape=androidx.compose.foundation.shape.CircleShape,blocked:String?=null,activate:()->Unit){
     val c=Theme.colors
     val technique=Techniques.of(frame,choice)
     val seconds=if(active>0)active else cooldown
     val label=when{
         active>0->"ON ${seconds}s"
         seconds>0->"${seconds}s"
+        blocked!=null->blocked
         choice==1->"Repair"
         choice==2->"Drive"
         technique.kind==TechniqueKind.BARREL_CYCLE->"Boost"
@@ -71,13 +72,14 @@ internal fun TechniqueControl(frame:TankEvolution,active:Int,cooldown:Int,choice
     }
     Box(modifier.size(48.dp).clip(shape).background(c.ground.copy(alpha=.20f))
         .border(if(active>0)2.dp else 1.dp,if(active>0)c.coin else c.accent.copy(alpha=.65f),shape)
-        .clickable(enabled=seconds==0,onClick=activate)
+        .clickable(enabled=seconds==0 && blocked==null,onClick=activate)
         .semantics{contentDescription=when {
             active>0 -> "${technique.name} active for $active seconds"
             cooldown>0 -> "${technique.name} ready in $cooldown seconds"
+            blocked!=null -> "${technique.name}: $blocked"
             else -> technique.name
         }},
         contentAlignment=Alignment.Center){
-        BattleActionLabel(label, if(seconds>0)"${seconds}s" else "ϟ", shape, if(active>0)c.coin else c.ink)
+        BattleActionLabel(label, if(seconds>0)"${seconds}s" else blocked ?: "ϟ", shape, if(active>0)c.coin else c.ink)
     }
 }

@@ -2,7 +2,7 @@
 package dev.david.tessel.core.balance
 
 object GameBalance {
-    const val CHECKSUM = "df6124dd65357c0fb69fdc26e11a9ec1f8c409e085465ad949b4629f56364284"
+    const val CHECKSUM = "5d13e4982ee62a5a102b3661816cee8d580012035bb960ac8524cfb032a5e880"
     class DifficultyTuning(
         val spawn: Float,
         val speed: Float,
@@ -145,7 +145,7 @@ object GameBalance {
     const val schemaVersion: Int = 2
     object Global {
         object Base {
-            const val playerSpeed: Float = 195.0f
+            const val playerSpeed: Float = 225.0f
             const val playerHp: Int = 10
             const val invulnSeconds: Float = 0.85f
             const val fireRate: Float = 3.2f
@@ -190,7 +190,7 @@ object GameBalance {
         }
         object Spawning {
             const val headStart: Float = 2.5f
-            const val firstAt: Float = 1.0f
+            const val firstAt: Float = 0.6f
             const val safeDistance: Float = 380.0f
             const val pipsFrom: Float = 9.0f
             const val debutBoost: Float = 1.8f
@@ -200,6 +200,8 @@ object GameBalance {
             const val packGrowth: Int = 2
             const val packWidth: Float = 70.0f
             const val packDepth: Float = 40.0f
+            const val easyOpeningSeconds: Int = 18
+            const val easyOpeningStages: Int = 3
         }
         object Combat {
             const val coinDrag: Float = 0.9f
@@ -250,7 +252,7 @@ object GameBalance {
             const val impossibleLargeTeamEnemyPerSeat: Float = 0.3f
         }
         object Difficulties {
-            val EASY = DifficultyTuning(0.52f, 0.66f, 0.36f, 0.29f, 0.68f, 0.46f, 4, 1.1f, 0.6f)
+            val EASY = DifficultyTuning(0.64f, 0.66f, 0.36f, 0.29f, 0.68f, 0.46f, 4, 1.1f, 0.6f)
             val NORMAL = DifficultyTuning(0.69f, 0.85f, 0.65f, 0.56f, 0.87f, 0.72f, 3, 1.18f, 1.0f)
             val HARD = DifficultyTuning(0.81f, 0.91f, 0.79f, 0.72f, 0.94f, 0.84f, 1, 1.26f, 1.5f)
             val IMPOSSIBLE = DifficultyTuning(1.6f, 1.38f, 2.5f, 6.4f, 1.61f, 2.24f, -2, 1.38f, 2.2f)
@@ -872,15 +874,15 @@ object GameBalance {
             val SPINDLE = EnemyTuning(10.0f, 45.0f, 5.0f, 7.0f, 5, 1.0f, 0.0f, 0.42f, 3, 150.0f, 0.0f, 0, 0, 13, 0.6f, 1, 0, 0, 1, 1)
             val CINDER = EnemyTuning(7.0f, 88.0f, 2.0f, 5.0f, 4, 1.0f, 0.0f, 0.0f, 0, 0.0f, 0.0f, 0, 8, 14, 1.0f, 1, 2, 0, 1, 1)
             val DRONE = EnemyTuning(3.0f, 150.0f, 0.6f, 0.0f, 1, 1.0f, 105.0f, 3.2f, 1, 200.0f, 0.0f, 0, 0, 0, 1.0f, 1, 0, 0, 1, 1)
-            val HEXARCH = EnemyTuning(220.0f, 42.0f, 40.0f, 0.0f, 30, 1.0f, 0.0f, 0.0f, 0, 0.0f, 0.0f, 0, 0, 0, 1.0f, 1, 0, 0, 1, 1)
-            val LANCER = EnemyTuning(450.0f, 95.0f, 40.0f, 0.0f, 40, 1.0f, 0.0f, 0.0f, 0, 0.0f, 0.0f, 0, 0, 0, 1.0f, 1, 0, 0, 1, 1)
-            val APIARY = EnemyTuning(650.0f, 32.0f, 50.0f, 0.0f, 50, 1.0f, 0.0f, 0.0f, 0, 0.0f, 0.0f, 0, 0, 0, 1.0f, 1, 0, 0, 1, 1)
-            val GYRE = EnemyTuning(900.0f, 40.0f, 60.0f, 0.0f, 60, 1.0f, 0.0f, 0.0f, 0, 0.0f, 0.0f, 0, 0, 0, 1.0f, 1, 0, 0, 1, 1)
-            val RAMPART = EnemyTuning(1500.0f, 38.0f, 60.0f, 0.0f, 70, 1.0f, 0.0f, 0.0f, 0, 0.0f, 0.0f, 0, 0, 0, 1.0f, 1, 0, 0, 1, 1)
-            val PENDULUM = EnemyTuning(1800.0f, 120.0f, 50.0f, 0.0f, 80, 1.0f, 0.0f, 0.0f, 0, 0.0f, 0.0f, 0, 0, 0, 1.0f, 1, 0, 0, 1, 1)
-            val LATTICE = EnemyTuning(2100.0f, 30.0f, 60.0f, 0.0f, 90, 1.0f, 0.0f, 0.0f, 0, 0.0f, 0.0f, 0, 0, 0, 1.0f, 1, 0, 0, 1, 1)
-            val SOWER = EnemyTuning(2600.0f, 70.0f, 60.0f, 0.0f, 100, 1.0f, 0.0f, 0.0f, 0, 0.0f, 0.0f, 0, 0, 0, 1.0f, 1, 0, 0, 1, 1)
-            val CORE = EnemyTuning(2200.0f, 34.0f, 80.0f, 0.0f, 150, 1.0f, 0.0f, 0.0f, 0, 0.0f, 0.0f, 0, 0, 0, 1.0f, 1, 0, 0, 1, 1)
+            val HEXARCH = EnemyTuning(220.0f, 67.2f, 40.0f, 0.0f, 30, 1.0f, 0.0f, 0.0f, 0, 0.0f, 0.0f, 0, 0, 0, 1.0f, 1, 0, 0, 1, 1)
+            val LANCER = EnemyTuning(450.0f, 152.0f, 40.0f, 0.0f, 40, 1.0f, 0.0f, 0.0f, 0, 0.0f, 0.0f, 0, 0, 0, 1.0f, 1, 0, 0, 1, 1)
+            val APIARY = EnemyTuning(650.0f, 51.2f, 50.0f, 0.0f, 50, 1.0f, 0.0f, 0.0f, 0, 0.0f, 0.0f, 0, 0, 0, 1.0f, 1, 0, 0, 1, 1)
+            val GYRE = EnemyTuning(900.0f, 64.0f, 60.0f, 0.0f, 60, 1.0f, 0.0f, 0.0f, 0, 0.0f, 0.0f, 0, 0, 0, 1.0f, 1, 0, 0, 1, 1)
+            val RAMPART = EnemyTuning(1500.0f, 60.8f, 60.0f, 0.0f, 70, 1.0f, 0.0f, 0.0f, 0, 0.0f, 0.0f, 0, 0, 0, 1.0f, 1, 0, 0, 1, 1)
+            val PENDULUM = EnemyTuning(1800.0f, 192.0f, 50.0f, 0.0f, 80, 1.0f, 0.0f, 0.0f, 0, 0.0f, 0.0f, 0, 0, 0, 1.0f, 1, 0, 0, 1, 1)
+            val LATTICE = EnemyTuning(2100.0f, 48.0f, 60.0f, 0.0f, 90, 1.0f, 0.0f, 0.0f, 0, 0.0f, 0.0f, 0, 0, 0, 1.0f, 1, 0, 0, 1, 1)
+            val SOWER = EnemyTuning(2600.0f, 112.0f, 60.0f, 0.0f, 100, 1.0f, 0.0f, 0.0f, 0, 0.0f, 0.0f, 0, 0, 0, 1.0f, 1, 0, 0, 1, 1)
+            val CORE = EnemyTuning(2200.0f, 54.4f, 80.0f, 0.0f, 150, 1.0f, 0.0f, 0.0f, 0, 0.0f, 0.0f, 0, 0, 0, 1.0f, 1, 0, 0, 1, 1)
             val STALKER = EnemyTuning(4.0f, 175.0f, 0.8f, 3.0f, 3, 1.0f, 390.0f, 0.0f, 0, 0.0f, 0.0f, 0, 0, 8, 1.05f, 2, 0, 0, 1, 1)
             val SENTINEL = EnemyTuning(25.0f, 55.0f, 8.0f, 8.0f, 6, 1.0f, 330.0f, 1.8f, 5, 205.0f, 0.25f, 0, 0, 16, 0.8f, 1, 0, 0, 1, 1)
             val SHREDDER = EnemyTuning(12.0f, 105.0f, 3.0f, 7.0f, 5, 1.0f, 180.0f, 2.2f, 8, 170.0f, 0.0f, 0, 6, 24, 0.85f, 1, 0, 0, 1, 1)
@@ -939,6 +941,10 @@ object GameBalance {
         object Phases {
             const val upperHealthShare: Float = 0.66f
             const val lowerHealthShare: Float = 0.33f
+            const val actionTicks: Int = 150
+            const val entrySpeed: Float = 160.0f
+            const val strafeSpeed: Float = 45.0f
+            const val blinkDistance: Float = 360.0f
         }
         object BossPatterns {
             object Hexarch {
@@ -1050,6 +1056,8 @@ object GameBalance {
             const val hoverRetreat: Float = 0.75f
             const val hoverRetreatSpeed: Float = 0.9f
             const val hoverStrafeSpeed: Float = 0.55f
+            const val cleanupPursuitSeconds: Int = 8
+            const val cleanupPursuitCount: Int = 3
         }
         object ImpossibleAi {
             const val reactionStartTicks: Int = 13
@@ -1178,8 +1186,8 @@ object GameBalance {
         const val legacyPurchaseDepth: Int = 2
         const val firstPrestigeCounts: Int = 2
         const val nextPrestigeCounts: Int = 1
-        const val generalPrestigeCap: Int = 4
-        const val critPointsPerPrestige: Int = 24
+        const val generalPrestigeCap: Int = 3
+        const val critPointsPerPrestige: Int = 32
         const val critPointsPerCycle: Int = 15
         const val critPowerPerPoint: Float = 0.03f
     }
@@ -1195,8 +1203,8 @@ object GameBalance {
             const val level8: Int = 98
             const val level9: Int = 124
             const val level10: Int = 154
-            const val ticksPerPoint: Int = 180
-            const val minActiveTicks: Int = 120
+            const val ticksPerPoint: Int = 135
+            const val minActiveTicks: Int = 90
             const val tierBonusPercent: Int = 25
             const val defeatFinish: Int = 2
             const val victoryFinish: Int = 8
@@ -1244,7 +1252,7 @@ object GameBalance {
             const val kill: Int = 2
             const val boss: Int = 50
             const val victory: Int = 500
-            const val levelStep: Int = 100
+            const val levelStep: Int = 80
         }
     }
 }

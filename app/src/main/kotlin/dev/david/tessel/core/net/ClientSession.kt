@@ -332,7 +332,7 @@ class ClientSession(val me: Int, private var players: Int, private val send: (By
 
         val v = view
         val stageTicks = from.stageTicks + (to.stageTicks - from.stageTicks) * t
-        v.adopt(floor(renderTick).toInt().coerceAtLeast(0), top.stage, top.phase, stageTicks.toInt(), top.playerCount, top.difficulty, top.bossType, top.bossHealth)
+        v.adopt(floor(renderTick).toInt().coerceAtLeast(0), top.stage, top.phase, stageTicks.toInt(), top.playerCount, top.difficulty, top.bossType, top.bossHealth,top.bossPhase)
 
         v.showClearSeconds(top.clearSeconds)
         val dv = v.duel
@@ -393,8 +393,13 @@ class ClientSession(val me: Int, private var players: Int, private val send: (By
             var angle = to.enemyAngle[i]
             val j = from.enemyIndex[to.enemyId[i]]
             if (j >= 0 && from !== to) {
-                x = from.enemyX[j] + (x - from.enemyX[j]) * t
-                y = from.enemyY[j] + (y - from.enemyY[j]) * t
+                val dx=x-from.enemyX[j]
+                val dy=y-from.enemyY[j]
+                val blink=to.enemyType[i]==Bestiary.LATTICE && dx*dx+dy*dy>120f*120f
+                if(!blink){
+                    x=from.enemyX[j]+dx*t
+                    y=from.enemyY[j]+dy*t
+                }
                 var turn = angle - from.enemyAngle[j]
                 if (turn > PI) turn -= TWO_PI else if (turn < -PI) turn += TWO_PI
                 angle = from.enemyAngle[j] + turn * t

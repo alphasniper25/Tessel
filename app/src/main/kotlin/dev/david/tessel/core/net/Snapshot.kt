@@ -39,6 +39,7 @@ class Snapshot {
     var present = 0
 
     var bossType = -1
+    var bossPhase=1
     var bossHealth = 0f
     var bossesDown = 0
 

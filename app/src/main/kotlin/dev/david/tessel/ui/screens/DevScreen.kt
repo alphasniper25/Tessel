@@ -104,6 +104,8 @@ fun DevScreen(
     onWallet:(Int,Int)->Unit={_,_->},
     onCatalog:((Boolean)->Int)?=null,
     onMaxTanks:(()->Int)?=null,
+    playtestProfile:Boolean=false,
+    onSwitchProfile:(()->Unit)?=null,
     onResetProgress:(()->Boolean)?=null,
     backLabel:String="Settings",
     sandbox:Boolean=false,
@@ -171,6 +173,8 @@ fun DevScreen(
                         }
                         ToggleRow("Infinite Gold",dev.infiniteGold,{v->change{it.copy(infiniteGold=v)}})
                         ToggleRow("Infinite Gems",dev.infiniteGems,{v->change{it.copy(infiniteGems=v)}})
+                        if(onSwitchProfile!=null)ActionLine(if(playtestProfile)"Return to main profile" else "Open playtest profile",
+                            "Independent wallet, research and saves. Switch back here at any time.",!busy,onSwitchProfile)
                         if (onResetProgress != null) {
                             if (!confirming) {
                                 ActionLine("Reset progression","Restart player XP, tank research and the passive skill tree.",!busy) {

@@ -90,7 +90,8 @@ internal class Brains(private val w: World) {
 
         val baseScale = w.enemySpeedScale()
         val rate = w.attackRate()
-        val smart = w.difficulty == Difficulty.IMPOSSIBLE && !w.practice && !w.duel.on
+        val cleanup=w.cleanupPursuit
+        val smart = !cleanup && w.difficulty == Difficulty.IMPOSSIBLE && !w.practice && !w.duel.on
         if (smart) evasion.prepare(w)
         // Things released this tick wait for the next one.
         val n = e.count
@@ -105,7 +106,7 @@ internal class Brains(private val w: World) {
             dvy = 0f
             // A boss borrowed by the Core may be in its bubble, or flying back to it.
             if (e.elite[i] == Elite.TETHERED && w.core.tend(i)) continue
-            when (def.move) {
+            if(cleanup && !def.boss) chase(i,target,def.speed*scale) else when (def.move) {
                 Move.CHASE -> chase(i, target, def.speed * scale)
                 Move.BOUNCE -> bounce(i, def, def.speed * scale)
                 Move.HOVER -> hover(i, def, target, def.speed * scale)
@@ -133,6 +134,7 @@ internal class Brains(private val w: World) {
             }
             e.x[i] += (dvx + e.kx[i]) * TICK_SECONDS
             e.y[i] += (dvy + e.ky[i]) * TICK_SECONDS
+            if (w.phase == Phase.CLEAR && !def.boss || def.boss && e.mode[i]!=0) keepIn(i,def.radius)
             e.kx[i] *= KNOCK_DECAY
             e.ky[i] *= KNOCK_DECAY
             if(def.trailEvery>0 && (w.tick+e.id[i]) % def.trailEvery==0 && inside(i,0f)) {
@@ -200,11 +202,8 @@ internal class Brains(private val w: World) {
     private fun bounce(i: Int, def: EnemyDef, speed: Float) {
         val e = w.enemies
         val r = def.radius
-        if (e.mode[i] == 0 && inside(i, r)) e.mode[i] = 1
-        if (e.mode[i] == 1) {
-            if (e.x[i] < r && e.vx[i] < 0f || e.x[i] > ARENA_W - r && e.vx[i] > 0f) e.vx[i] = -e.vx[i]
-            if (e.y[i] < r && e.vy[i] < 0f || e.y[i] > ARENA_H - r && e.vy[i] > 0f) e.vy[i] = -e.vy[i]
-        }
+        if (e.x[i] < r && e.vx[i] < 0f || e.x[i] > ARENA_W - r && e.vx[i] > 0f) e.vx[i] = -e.vx[i]
+        if (e.y[i] < r && e.vy[i] < 0f || e.y[i] > ARENA_H - r && e.vy[i] > 0f) e.vy[i] = -e.vy[i]
         dvx = e.vx[i] * speed
         dvy = e.vy[i] * speed
     }
@@ -255,7 +254,8 @@ internal class Brains(private val w: World) {
         val tx = w.players.x[target]
         val ty = w.players.y[target]
         val a = atan2(e.y[i] - ty, e.x[i] - tx) + e.aux[i] * 0.45f
-        seek(i, tx + cos(a) * def.range, ty + sin(a) * def.range, speed)
+        seek(i, (tx + cos(a)*def.range).coerceIn(def.radius,ARENA_W-def.radius),
+            (ty + sin(a)*def.range).coerceIn(def.radius,ARENA_H-def.radius),speed)
         if (inside(i, def.radius)) keepIn(i, def.radius)
     }
 
@@ -378,13 +378,31 @@ internal class Brains(private val w: World) {
     private fun boss(i: Int, def: EnemyDef, target: Int, scale: Float, rate: Float) {
         val e = w.enemies
         if (e.mode[i] == 0) {
-            dvy = 90f
+            dvy = B.Enemies.Phases.entrySpeed
             if (e.y[i] >= BOSS_ENTRY_Y) enter(i, 1)
             return
         }
         e.modeTicks[i]++
-        val health = e.hp[i] / e.maxHp[i]
-        val phase = if (health > B.Enemies.Phases.upperHealthShare) 1 else if (health > B.Enemies.Phases.lowerHealthShare) 2 else 3
+        if(e.type[i]==Bestiary.GYRE && e.mode[i]==1){
+            gyre(i,def,target,scale,rate,1)
+            return
+        }
+        if(e.type[i]==Bestiary.CORE && e.mode[i]==2){
+            core(i,def,target,scale,rate)
+            return
+        }
+        val phase = e.battlePhase[i]
+        if (e.phaseTicks[i] < Int.MAX_VALUE) e.phaseTicks[i]++
+        if (e.phaseTicks[i]==1) e.timer[i] = minOf(e.timer[i],TELL_TICKS)
+        // Each phase has a readable opening even when a team reaches its damage gate immediately.
+        if (e.phaseTicks[i]==TELL_TICKS && target>=0) {
+            val aim=angleTo(i,target)
+            when(phase) {
+                1 -> shoot(e.x[i],e.y[i],aim,180f,def.radius)
+                2 -> fan(e.x[i],e.y[i],aim,3,.26f,190f,def.radius)
+                3 -> ring(e.x[i],e.y[i],8,aim,200f,def.radius)
+            }
+        }
         when (e.type[i]) {
             Bestiary.HEXARCH -> hexarch(i, def, target, scale, rate, phase)
             Bestiary.LANCER -> lancer(i, def, target, scale, rate, phase)
@@ -401,7 +419,44 @@ internal class Brains(private val w: World) {
             Bestiary.CORE -> core(i, def, target, scale, rate)
         }
         val charging = e.type[i] == Bestiary.LANCER && e.mode[i] == LANCE_CHARGE
+        val setPiece=e.type[i]==Bestiary.GYRE && e.mode[i]==1 ||
+            e.type[i]==Bestiary.CORE && e.mode[i]==2
+        if (!charging && !setPiece && target>=0 && e.type[i]!=Bestiary.LANCER) {
+            val a=angleTo(i,target)
+            val direction=if ((w.tick/100+e.id[i])%2==0) 1f else -1f
+            val v=B.Enemies.Phases.strafeSpeed*(.7f+.3f*phase)*direction
+            dvx-=sin(a)*v
+            dvy+=cos(a)*v
+        }
+        if(e.phaseTicks[i] in 1 until TELL_TICKS) e.cue[i]=maxOf(e.cue[i],e.phaseTicks[i]/TELL_TICKS.toFloat())
+        if(e.type[i]==Bestiary.LATTICE && phase>=2) {
+            val beat=(e.phaseTicks[i]-1) % (if(phase==2) 300 else 210)
+            if(beat in 1..TELL_TICKS) e.cue[i]=beat/TELL_TICKS.toFloat()
+            if(beat==TELL_TICKS) blink(i,def.radius)
+        }
         if (!charging) keepIn(i, def.radius)
+    }
+
+    /** Pick the safest of four bounded landing positions. Never blink onto a player. */
+    private fun blink(i:Int,r:Float) {
+        val e=w.enemies
+        val reach=B.Enemies.Phases.blinkDistance
+        var bx=e.x[i]; var by=e.y[i]; var best=0f
+        for(k in 0..3) {
+            val a=(k+.5f)*HALF_PI
+            val x=(e.x[i]+cos(a)*reach).coerceIn(r,ARENA_W-r)
+            val y=(e.y[i]+sin(a)*reach).coerceIn(r,ARENA_H-r)
+            if (kotlin.math.abs(x-e.x[i])+kotlin.math.abs(y-e.y[i])<reach*.5f) continue
+            var safe=Float.MAX_VALUE
+            for(p in 0 until w.playerCount) if(w.players.alive(p)) {
+                val dx=x-w.players.x[p]; val dy=y-w.players.y[p]
+                safe=minOf(safe,dx*dx+dy*dy)
+            }
+            if(safe>best){best=safe;bx=x;by=y}
+        }
+        if(best>(r+95f)*(r+95f)){
+            e.x[i]=bx;e.prevX[i]=bx;e.y[i]=by;e.prevY[i]=by
+        }
     }
 
     /** Slow to chase in its first form; in its second it sits in the middle of its bubbles. */
@@ -467,7 +522,7 @@ internal class Brains(private val w: World) {
                 if (e.timer[i] > 0) e.timer[i]--
                 if (e.timer[i] <= 0 && target >= 0) {
                     e.timer[i] = seconds(1f / rate)
-                    fan(e.x[i], e.y[i], e.angle[i], 3, B.Enemies.BossPatterns.Lancer.fanSpread, B.Enemies.BossPatterns.Lancer.shotSpeed, def.radius)
+                    fan(e.x[i], e.y[i], e.angle[i], if(phase==1)3 else 5, B.Enemies.BossPatterns.Lancer.fanSpread, B.Enemies.BossPatterns.Lancer.shotSpeed, def.radius)
                 }
                 if (e.modeTicks[i] >= seconds(B.Enemies.BossPatterns.Lancer.hoverSeconds) && target >= 0) {
                     e.angle[i] = angleTo(i, target)
@@ -540,7 +595,7 @@ internal class Brains(private val w: World) {
             if (dx * dx + dy * dy < 100f) enter(i, 2)
             return
         }
-        chase(i, target, 8f)
+        chase(i, target, def.speed * scale)
         // Direction flips every 4.5 seconds; the spiral angle lives in aux.
         val dir = if (e.modeTicks[i] / seconds(B.Enemies.BossPatterns.Gyre.turnSeconds) % 2 == 0) 1f else -1f
         e.angle[i] = wrap(e.angle[i] + dir * 0.9f * TICK_SECONDS)

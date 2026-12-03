@@ -63,6 +63,8 @@ class BossTest {
 
         // Bring it down with one well-placed shot.
         val b = w.boss
+        w.enemies.battlePhase[b]=3
+        w.enemies.phaseTicks[b]=dev.david.tessel.core.balance.GameBalance.Enemies.Phases.actionTicks
         w.enemies.hp[b] = 0.5f
         w.players.x[0] = w.enemies.x[b]
         w.players.y[0] = (w.enemies.y[b] + 150f).coerceAtMost(ARENA_H - 20f)
@@ -157,6 +159,7 @@ class BossTest {
             val i = w.spawnEnemy(type, ARENA_W / 2f, 100f)
             var shots = 0
             for (phaseHealth in listOf(1f, 0.5f, 0.2f)) {
+                w.enemies.battlePhase[i]=if(phaseHealth==1f)1 else if(phaseHealth==.5f)2 else 3
                 w.enemies.hp[i] = w.enemies.maxHp[i] * phaseHealth
                 repeat(14 * TICK_HZ) {
                     w.step(inputs)

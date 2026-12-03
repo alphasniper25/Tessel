@@ -118,6 +118,7 @@ class World(seed: Long = 1L) {
     var spawning = true
 
     /** The tutorial's arena: nothing hurts the player and the stage never ends. */
+    var showcase = false
     var practice = false
 
     /** Developer option: hits are felt and shown, but cost no health. */
@@ -260,12 +261,16 @@ class World(seed: Long = 1L) {
     /** On a client, the host's word for the boss: its type and how much health it has left. */
     private var shownBossType = -1
     private var shownBossHealth = 0f
+    private var shownBossPhase = 1
 
     val over get() = phase == Phase.OVER
 
     private val stageEarned = IntArray(MAX_PLAYERS)
     private val rawStagePickups = LongArray(MAX_PLAYERS)
     private val stageKills = IntArray(MAX_PLAYERS)
+    private var cleanupStarted=0
+    val cleanupPursuit get()=phase==Phase.CLEAR && tick-cleanupStarted>=B.Enemies.Movement.cleanupPursuitSeconds*TICK_HZ &&
+        enemies.count<=B.Enemies.Movement.cleanupPursuitCount
     private var clearTicks = 0
     val clearSecondsLeft get()=if(phase==Phase.CLEAR && clearTicks in 1 until CLEAR_TICKS)
         (CLEAR_TICKS-clearTicks+TICK_HZ-1)/TICK_HZ else 0
@@ -283,6 +288,7 @@ class World(seed: Long = 1L) {
     fun reset(players: Int = 1, seed: Long = rng.nextLong(), difficulty: Difficulty = this.difficulty) {
         rng.seed(seed)
         critRng.seed(seed xor 0x43524954L)
+        showcase = false
         practice = false
         this.difficulty = difficulty
         tick = 0
@@ -320,8 +326,8 @@ class World(seed: Long = 1L) {
         if(p !in 0 until playerCount||!pl.alive(p)||duel.on||practice||(phase!=Phase.FIGHT && phase!=Phase.CLEAR)||pl.stun[p]>0||pl.techniqueCooldown[p]>0||pl.techniqueActive[p]>0)return false
         val rank=pl.techniqueRank(p);if(rank<=0)return false
         val def=pl.technique(p)
+        if(dev.david.tessel.core.content.techniqueBlock(def.kind,pl.hp[p],pl.maxHp[p],pl.stun[p])!=null)return false
         if(def.kind==dev.david.tessel.core.content.TechniqueKind.FIELD_REPAIR){
-            if(pl.hp[p]>=pl.maxHp[p])return false
             pl.hp[p]=minOf(pl.maxHp[p],pl.hp[p]+def.heal(pl.maxHp[p],rank))
         }
         pl.techniqueCooldown[p]=def.recovery(rank)*TICK_HZ
@@ -400,7 +406,7 @@ class World(seed: Long = 1L) {
         tick++
         if (phase == Phase.FIGHT) {
             stageTicks++
-            if (stageTicks >= STAGE_TICKS && !isBossStage() && !practice && !duel.on) endFight()
+            if (stageTicks >= stageDurationTicks && !isBossStage() && !practice && !duel.on) endFight()
         }
 
         players.remember()
@@ -461,7 +467,7 @@ class World(seed: Long = 1L) {
                 else {
                     // No enemy remains (including split children). Start the invisible cleanup delay.
                     if(clearTicks==0){for(i in 0 until hostile.count)events.add(Events.HOSTILE_GONE,hostile.id[i]);hostile.clear()}
-                    if(++clearTicks>=CLEAR_TICKS)openShop()
+                    if(++clearTicks>=CLEAR_TICKS){if(showcase && isBossStage())win() else openShop()}
                 }
             }
         }
@@ -645,7 +651,7 @@ class World(seed: Long = 1L) {
      * For a client's copy of the world: takes the host's clock and phase
      * instead of running its own. Nothing else about the copy is simulated.
      */
-    fun adopt(tick: Int, stage: Int, phase: Phase, stageTicks: Int, players: Int, difficulty: Difficulty, bossType: Int, bossHealth: Float) {
+    fun adopt(tick: Int, stage: Int, phase: Phase, stageTicks: Int, players: Int, difficulty: Difficulty, bossType: Int, bossHealth: Float, bossPhase:Int=1) {
         this.tick = tick
         this.stage = stage
         this.phase = phase
@@ -654,11 +660,14 @@ class World(seed: Long = 1L) {
         this.difficulty = difficulty
         shownBossType = bossType
         shownBossHealth = bossHealth
+        shownBossPhase = bossPhase
     }
 
     fun isBossStage() = devAllBosses || devBoss >= 0 || stage % Bestiary.BOSS_EVERY == 0
 
     /** Type of the boss on the field, or -1. */
+    fun bossPhase()=if(boss>=0)enemies.battlePhase[boss] else shownBossPhase
+
     fun bossType(): Int = if (boss >= 0) enemies.type[boss] else shownBossType
 
     /** 0..1 health of the boss on the field. */
@@ -759,7 +768,9 @@ class World(seed: Long = 1L) {
         if (players.alive(p) && players.invuln[p] == 0) hurtPlayer(p, cause, allowRam = shot16 < 0)
     }
 
-    fun stageProgress() = min(stageTicks / STAGE_TICKS.toFloat(), 1f)
+    private val stageDurationTicks get()=if(difficulty==Difficulty.EASY && stage<=B.Global.Spawning.easyOpeningStages)
+        B.Global.Spawning.easyOpeningSeconds*TICK_HZ else STAGE_TICKS
+    fun stageProgress() = min(stageTicks / stageDurationTicks.toFloat(), 1f)
 
     /** Stages finished so far: the one in the shop counts, the one being fought does not. */
     val stagesCleared get() = if (phase == Phase.SHOP) stage else stage - 1
@@ -838,6 +849,7 @@ class World(seed: Long = 1L) {
     private fun coinBaseFor(stage: Int) = CampaignEconomy.pickupBase(stage)
 
     private fun endFight() {
+        cleanupStarted=tick
         phase = Phase.CLEAR
         clearTicks = 0
         events.add(Events.STAGE_CLEAR, stage)
@@ -1244,7 +1256,8 @@ class World(seed: Long = 1L) {
         val chance=if((projectile||drone)&&owner in 0 until playerCount)players.criticalChance(owner) else 0f
         val crit=if(chance>0f&&critRng.nextFloat()<chance)players.criticalMultiplier(owner) else 1f
         val raw = damage * crit * (if (shielded) SHIELDED_DAMAGE else 1f) * (if (armored) Elite.ARMOR else 1f)
-        val dealt=if(e.type[j]==Bestiary.CORE) core.hazards.absorb(raw) else raw
+        val incoming=if(e.type[j]==Bestiary.CORE) core.hazards.absorb(raw) else raw
+        val dealt=if(def.boss) bossPhaseDamage(j,incoming) else incoming
         if(dealt<=0f)return
         // Overkill does not count: a huge shot into a nearly dead enemy dealt what it had left.
         if (owner in 0 until playerCount) players.dealt[owner] += min(dealt, max(e.hp[j], 0f))
@@ -1262,6 +1275,26 @@ class World(seed: Long = 1L) {
         }
         if (e.type[j] == Bestiary.CORE && core.intercept(j)) return
         kill(j, owner, ux, uy)
+    }
+
+    /** Limit burst at each boundary. A fresh phase can lose HP immediately, but it gets an opening attack. */
+    private fun bossPhaseDamage(i:Int, incoming:Float):Float {
+        val e=enemies
+        val phase=e.battlePhase[i]
+        val coreBoss=e.type[i]==Bestiary.CORE
+        val share=when(phase){
+            1 -> if(coreBoss) .5f else B.Enemies.Phases.upperHealthShare
+            2 -> if(coreBoss) 0f else B.Enemies.Phases.lowerHealthShare
+            else -> 0f
+        }
+        val floor=e.maxHp[i]*share
+        val open=e.phaseTicks[i]>=B.Enemies.Phases.actionTicks
+        val available=(e.hp[i]-if(open)floor else maxOf(floor,1f)).coerceAtLeast(0f)
+        if(open && incoming>=available && phase<3 && incoming>0f) {
+            e.battlePhase[i]++
+            e.phaseTicks[i]=0
+        }
+        return minOf(incoming,available)
     }
 
     private fun kill(j: Int, owner: Int, ux: Float, uy: Float) {

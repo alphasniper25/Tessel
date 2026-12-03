@@ -80,7 +80,9 @@ object Protocol {
         var present = 0
         for (p in 0 until w.playerCount) if (pl.present[p]) present = present or (1 shl p)
         buf.put(present.toByte())
-        buf.put(w.bossType().toByte())
+        // Five bits identify the boss. The next two carry its actual attack phase.
+        val boss=w.bossType()
+        buf.put((if(boss<0)255 else boss or ((w.bossPhase()-1) shl 5)).toByte())
         buf.put((w.bossHealth() * 255).toInt().coerceIn(0, 255).toByte())
         buf.put(w.bossesDown.coerceAtMost(255).toByte())
         val d = w.duel
@@ -351,7 +353,10 @@ object Protocol {
         s.playerCount = buf.get().toInt().coerceIn(1, MAX_PLAYERS)
         s.ready = buf.get().toInt() and 0xFF
         s.present = buf.get().toInt() and 0xFF
-        s.bossType = buf.get().toInt()
+        val bossBits=buf.get().toInt() and 255
+        s.bossType=if(bossBits==255)-1 else bossBits and 31
+        s.bossPhase=if(bossBits==255)1 else 1+(bossBits ushr 5)
+        require(s.bossPhase in 1..3)
         s.bossHealth = (buf.get().toInt() and 0xFF) / 255f
         s.bossesDown = buf.get().toInt() and 0xFF
         s.duel = buf.get().toInt() != 0

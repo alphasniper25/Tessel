@@ -86,6 +86,7 @@ internal fun TesselApp(
     updater: Updater,
     onStart: (() -> Unit)?,
     payShop:dev.david.tessel.platform.billing.PlayShop?=null,
+    playtestProfile:Boolean=false,switchProfile:(()->Unit)?=null,
 ) {
     val c = Theme.colors
     val settings by store.settings.collectAsState()
@@ -138,12 +139,16 @@ internal fun TesselApp(
     var playOpen by remember { mutableStateOf(false) }
     var devOpen by rememberSaveable { mutableStateOf(false) }
     var minutesOpen by remember { mutableStateOf(false) }
+    val training by game.training.collectAsState()
+    var trainingMenu by rememberSaveable { mutableStateOf(false) }
+    var preset by rememberSaveable {mutableIntStateOf(0)}
+    val builds=dev.david.tessel.core.tutorial.Showcase.entries
     val startTutorial = {
         settingsOpen = false
         profileOpen = false
         devOpen = false
         store.update { it.copy(tutorialSeen = true) }
-        game.startTutorial()
+        trainingMenu=true
     }
     // Kept after the game clears them, so a closing panel still has something to show.
     var lastShop by remember { mutableStateOf<ShopView?>(null) }
@@ -198,6 +203,10 @@ internal fun TesselApp(
     val menuOpen=mode!=Mode.PLAYING && (mode!=Mode.HOME || profileOpen || settingsOpen || lobbyOpen || statsOpen || cardsOpen || garageOpen || treeOpen || playOpen || depotOpen || dailyOpen)
     Box(Modifier.fillMaxSize().then(if(menuOpen)Modifier.menuBackGesture { dispatcher?.onBackPressed() } else Modifier)) {
         val tutorialNow = tutorial
+        if(training && mode==Mode.PLAYING){
+            Text("Training boss  ·  Move, aim and tap your ability",Type.footnote,c.ink,
+                Modifier.align(Alignment.TopCenter).padding(top=8.dp))
+        }
         if (mode == Mode.PLAYING && tutorialNow != null) {
             TutorialCard(
                 view = tutorialNow,
@@ -227,7 +236,7 @@ internal fun TesselApp(
                 onSettings = { settingsOpen = true },
                 onSave = game::saveForLater,
                 onLeave = { if (tutorial != null) game.leaveRun() else if (coop) abandonCoop() else game.abandonRun() },
-                practice = tutorial != null,
+                practice = tutorial != null || training,
                 onTree = if(!duel && tutorial==null) ({ treeOpen=true;game.menuSound() }) else null,
             )
         }
@@ -275,8 +284,8 @@ internal fun TesselApp(
                 Text("Connection lost", Type.title3, c.ink)
                 val detail = when {
                     lost == null -> "The host is waiting for a player to come back. Hold on."
-                    lost.host -> "Waiting for $names to come back. Keep the phones close, with Bluetooth and Wi-Fi on."
-                    else -> "Trying to reach $names again. Keep the phones close, with Bluetooth and Wi-Fi on."
+                    lost.host -> "Waiting for $names to come back. Keep the phones close and keep the selected connection enabled."
+                    else -> "Trying to reach $names again. Keep the phones close and keep the selected connection enabled."
                 }
                 Text(detail, Type.subhead, c.ink2)
                 Spacer(Modifier.height(Space.x4))
@@ -284,7 +293,7 @@ internal fun TesselApp(
                     SecondaryButton("Leave Game", abandonCoop, tint = c.danger)
                     if (lost?.host == true) {
                         // Saved with everyone in it, so the missing player has their seat next time.
-                        SecondaryButton("Multiplayer Pause", game::saveForLater)
+                        if(!training) SecondaryButton("Multiplayer Pause", game::saveForLater)
                         PrimaryButton("Play On Without Them", {
                             lobby.continueWithout()
                             game.resume()
@@ -303,7 +312,7 @@ internal fun TesselApp(
                 settings = settings,
                 ledger = ledger,
                 onPlay = { game.menuSound();playOpen = true },
-                onTogether = { game.menuSound();lobbyOpen = true },
+                onTogether = { game.menuSound();lobby.tutorialRoomRequested=false;lobby.initialPreset=0;lobbyOpen = true },
                 onStats = { game.menuSound();statsOpen = true },
                 onCards = { game.menuSound();cardsOpen = true },
                 onGarage = { game.menuSound();garageOpen = true },
@@ -313,7 +322,7 @@ internal fun TesselApp(
                 onTree = { game.menuSound();treeOpen=true },
                 onSettings = { game.menuSound();settingsOpen = true },
                 onProfile = { game.menuSound();profileOpen=true },
-                playerName=profileName,
+                playerName=if(playtestProfile)"Playtest profile" else profileName,
                 onLogo = null,
             )
         }
@@ -431,7 +440,7 @@ internal fun TesselApp(
                 Text("New to Tessel?", Type.title2, c.ink, align = TextAlign.Center)
                 Spacer(Modifier.height(Space.x1))
                 Text(
-                    "A short practice shows the controls and how to dodge enemy shots. You can skip it and find it again under How to Play in Settings.",
+                    "Borrow a final tank and fight a training boss solo or with a friend. The controls lesson is also available under How to Play.",
                     Type.subhead,
                     c.ink2,
                     align = TextAlign.Center,
@@ -442,6 +451,23 @@ internal fun TesselApp(
                     PrimaryButton("Start Tutorial", startTutorial, Modifier.weight(1f))
                 }
               }
+            }
+        }
+
+        Sheet(visible=trainingMenu && mode==Mode.HOME,onDismiss={trainingMenu=false}) {
+            Column(Modifier.width(460.dp).padding(10.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                Text("Try a final tank",Type.title2,c.ink)
+                dev.david.tessel.ui.components.Segmented(builds.map{it.frame.label},preset,{preset=it})
+                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                    dev.david.tessel.ui.screens.EvolutionTankPreview(settings.tankClass,settings.tankLook,builds[preset].frame,Modifier.width(64.dp).height(48.dp))
+                    Text(builds[preset].hint,Type.subhead,c.ink,Modifier.weight(1f))
+                }
+                Text("Defeat the training boss. Builds are loaned for this fight.",Type.footnote,c.ink2)
+                Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    PrimaryButton("Play solo",{trainingMenu=false;game.startShowcase(preset)},Modifier.weight(1f))
+                    SecondaryButton("Play nearby",{trainingMenu=false;lobby.tutorialRoomRequested=true;lobby.initialPreset=preset;lobby.selectOnline(false);lobbyOpen=true},Modifier.weight(1f))
+                }
+                SecondaryButton("Learn the controls",{trainingMenu=false;game.startTutorial()},Modifier.fillMaxWidth())
             }
         }
 
@@ -482,6 +508,7 @@ internal fun TesselApp(
                 onTutorial = startTutorial,
                 sandbox=sandbox,
                 liveShop=shop.takeIf{mode==Mode.SHOP&&it?.devPreview==true},
+                playtestProfile=playtestProfile,onSwitchProfile=if(mode==Mode.HOME && lobbyState==LobbyState.Idle && !lobbyOpen)switchProfile else null,
                 onResetProgress=if(dev.david.tessel.BuildConfig.DEBUG && settings.devUnlocked && mode==Mode.HOME && !lobbyOpen && lobbyState==LobbyState.Idle)ledgerStore::resetCombatProgress else null,
                 onMaxTanks=if(dev.david.tessel.BuildConfig.DEBUG && settings.devUnlocked)ledgerStore::maxTankTree else null,
                 onWallet=game::devWallet,onCatalog=if(dev.david.tessel.BuildConfig.DEBUG&&settings.devUnlocked)ledgerStore::developerCatalog else null,
@@ -553,6 +580,7 @@ internal fun TesselApp(
         }
     }
 
+    BackHandler(enabled=trainingMenu){trainingMenu=false}
     val treeHandlesBack=treeOpen && lobbyState !is LobbyState.Reconnecting && !held && (mode==Mode.HOME||mode==Mode.SHOP||mode==Mode.PAUSED)
     val mapHandlesBack=mode==Mode.SHOP&&(shop?:lastShop)!=null&&!devOpen&&!treeOpen&&!settingsOpen&&!held&&lobbyState !is LobbyState.Reconnecting
     BackHandler(enabled = !logbookVisible && !treeHandlesBack && !mapHandlesBack && (profileOpen || devOpen || treeOpen || settingsOpen || lobbyOpen || statsOpen || garageOpen || depotOpen || dailyOpen || playOpen || mode != Mode.HOME)) {

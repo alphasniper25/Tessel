@@ -93,6 +93,8 @@ class RemindersAndDevTest {
         launch(seen = false)
         settle()
         compose.onNodeWithText("Start Tutorial").performClick()
+        settle()
+        compose.onNodeWithText("Learn the controls").performClick()
         waitForMode(Mode.PLAYING)
         settle()
         assertNotNull(game.tutorial.value)
@@ -102,6 +104,26 @@ class RemindersAndDevTest {
         assertEquals(null, game.tutorial.value)
         // Practice leaves no run and no save behind.
         assertTrue(saves.saves.value.isEmpty())
+    }
+
+    @Test fun firstRunCanBorrowAFinalTankAndReturnToBasic() {
+        launch(seen=false)
+        settle()
+        compose.onNodeWithText("Start Tutorial").performClick()
+        settle()
+        compose.onNodeWithText("Mothership").performClick()
+        compose.onNodeWithText("Play solo").performClick()
+        waitForMode(Mode.PLAYING)
+        assertTrue(game.training.value)
+        assertEquals(dev.david.tessel.core.content.TankEvolution.MOTHERSHIP,game.battleFrame.value)
+        game.leaveRun()
+        waitForMode(Mode.HOME)
+        assertFalse(game.training.value)
+        assertTrue(saves.saves.value.isEmpty())
+        assertEquals(0L,game.ledger!!.state.value.accountXp)
+        game.startRun(Difficulty.EASY)
+        waitForMode(Mode.PLAYING)
+        assertEquals(dev.david.tessel.core.content.TankEvolution.BASIC,game.battleFrame.value)
     }
 
     @Test

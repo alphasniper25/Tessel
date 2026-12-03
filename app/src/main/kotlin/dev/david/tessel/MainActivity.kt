@@ -26,23 +26,28 @@ import dev.david.tessel.ui.theme.TesselTheme
 class MainActivity : ComponentActivity() {
     private lateinit var game: GameSurfaceView
     private lateinit var lobby: CoopLobby
-    private lateinit var payShop:dev.david.tessel.platform.billing.PlayShop
+    private var payShop:dev.david.tessel.platform.billing.PlayShop?=null
     private lateinit var updater: Updater
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         LogExport.installCrashNote(this)
-        val store = SettingsStore(this)
-        val ledger = LedgerStore(java.io.File(filesDir, "ledger.dat"))
-        payShop=dev.david.tessel.platform.billing.PlayShop(this,ledger)
+        val profiles=getSharedPreferences("developer-profiles",MODE_PRIVATE)
+        val playtest=BuildConfig.DEBUG && profiles.getBoolean("playtest",false)
+        val profile=dev.david.tessel.platform.store.LocalProfile(this,playtest)
+        val profileDir=profile.directory
+        val store=profile.settings
+        if(playtest && !store.settings.value.devUnlocked) store.update{it.copy(devUnlocked=true)}
+        val ledger = LedgerStore(java.io.File(profileDir, "ledger.dat"))
+        payShop=if(playtest)null else dev.david.tessel.platform.billing.PlayShop(this,ledger)
         ledger.migrateGarage(store.settings.value.cosmeticOwned)
         val owned=ledger.state.value.cosmeticOwned
         store.update{old->old.copy(cosmeticOwned=owned,tankLook=dev.david.tessel.core.content.TankLook.decode(old.tankLook.encode(),owned))}
-        val saves = SoloSaves(filesDir)
+        val saves = SoloSaves(profileDir)
         game = GameSurfaceView(this)
         game.ledger = ledger
-        lobby = CoopLobby(this, game)
+        lobby = CoopLobby(this, game,profileDir)
         updater = Updater(this)
 
         // Debug launch options, ignored in release builds by the game view itself.
@@ -64,7 +69,13 @@ class MainActivity : ComponentActivity() {
         // nothing that can be touched, touches fall through to the game view
         // untouched, with no translation between toolkits.
         val menus = ComposeView(this).apply {
-            setContent { TesselTheme { TesselApp(game, lobby, store, ledger, saves, updater, onStart, payShop) } }
+            setContent { TesselTheme { TesselApp(game, lobby, store, ledger, saves, updater, onStart, payShop,playtest,{
+                if(BuildConfig.DEBUG && game.mode.value==Mode.HOME && store.settings.value.devUnlocked){
+                    profiles.edit().putBoolean("playtest",!playtest).apply()
+                    lobby.leave()
+                    recreate()
+                }
+            }) } }
         }
         setContentView(
             FrameLayout(this).apply {
@@ -77,7 +88,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        payShop.resume()
+        payShop?.resume()
         game.setResumed(true)
         // Back from the page where installing updates is allowed.
         updater.recheckPermission()
@@ -91,7 +102,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        payShop.close()
+        payShop?.close()
         if (isFinishing) lobby.leave()
         super.onDestroy()
     }

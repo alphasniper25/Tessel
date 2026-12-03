@@ -88,10 +88,9 @@ class CodexDemo(val frame:TankEvolution,private val enemyType:Int?=null,val upgr
                     }
                 } else if(frame.melee){out.moveX=out.aimX;out.moveY=out.aimY}
                 else {
-                    val drift=sin(world.tick*.022f)*.33f
-                    val retreat=if(d<100f)-.48f else if(d>260f).28f else 0f
-                    out.moveX=-out.aimY*drift+out.aimX*retreat
-                    out.moveY=out.aimX*drift+out.aimY*retreat
+                    // A ranged portrait demonstrates aim and fire from a fixed mount.
+                    out.moveX=0f
+                    out.moveY=0f
                 }
             }
             if(upgrade!=null && world.tick==90 && Upgrades.amount(upgrade,UpgradeStat.HEAL)>0)world.shop.heal(world,0)

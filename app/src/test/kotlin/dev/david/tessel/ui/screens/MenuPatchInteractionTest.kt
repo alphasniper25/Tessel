@@ -167,7 +167,7 @@ class MenuPatchInteractionTest{
         ui.onNodeWithTag("offer-$id").performClick()
         ui.onNodeWithTag("buy-$id").assertIsDisplayed().performClick()
         ui.onNodeWithTag("buy-$id").assertDoesNotExist()
-        ui.onNodeWithText("Coins & Gems").performClick()
+        ui.onNodeWithText("Gold & Gems").performClick()
         ui.onNodeWithText("Colors").performClick()
         val catalog=ui.onNodeWithTag("store-list").fetchSemanticsNode().config
         val lookup=catalog[androidx.compose.ui.semantics.SemanticsProperties.IndexForKey]

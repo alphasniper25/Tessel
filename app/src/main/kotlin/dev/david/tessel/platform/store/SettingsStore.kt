@@ -115,8 +115,8 @@ data class Settings(
 )
 
 /** Settings in one small preferences file. Writes happen off the main thread. */
-class SettingsStore(context: Context) {
-    private val prefs = context.getSharedPreferences("tessel", Context.MODE_PRIVATE)
+class SettingsStore(context: Context,preferencesName:String="tessel") {
+    private val prefs = context.getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
     private val debuggable = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
 
     private val settingsFlow = MutableStateFlow(readSettings().let{if(dev.david.tessel.BuildConfig.DEBUG)it else it.copy(devUnlocked=false,dev=Dev(),allowInsecureRelay=false,relayCertificatePin="")})

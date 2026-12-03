@@ -2,7 +2,7 @@
   "schemaVersion": 2,
   "global": {
     "base": {
-      "playerSpeed": 195.0,
+      "playerSpeed": 225.0,
       "playerHp": 10,
       "invulnSeconds": 0.85,
       "fireRate": 3.2,
@@ -47,7 +47,7 @@
     },
     "spawning": {
       "headStart": 2.5,
-      "firstAt": 1.0,
+      "firstAt": 0.6,
       "safeDistance": 380.0,
       "pipsFrom": 9.0,
       "debutBoost": 1.8,
@@ -56,7 +56,9 @@
       "lightGroupStages": 3,
       "packGrowth": 2,
       "packWidth": 70.0,
-      "packDepth": 40.0
+      "packDepth": 40.0,
+      "easyOpeningSeconds": 18,
+      "easyOpeningStages": 3
     },
     "combat": {
       "coinDrag": 0.9,
@@ -108,7 +110,7 @@
     },
     "difficulties": {
       "EASY": {
-        "spawn": 0.52,
+        "spawn": 0.64,
         "speed": 0.66,
         "toughness": 0.36,
         "bossToughness": 0.29,
@@ -2300,7 +2302,7 @@
       },
       "HEXARCH": {
         "hp": 220.0,
-        "speed": 42.0,
+        "speed": 67.2,
         "mass": 40.0,
         "cost": 0.0,
         "coins": 30,
@@ -2322,7 +2324,7 @@
       },
       "LANCER": {
         "hp": 450.0,
-        "speed": 95.0,
+        "speed": 152.0,
         "mass": 40.0,
         "cost": 0.0,
         "coins": 40,
@@ -2344,7 +2346,7 @@
       },
       "APIARY": {
         "hp": 650.0,
-        "speed": 32.0,
+        "speed": 51.2,
         "mass": 50.0,
         "cost": 0.0,
         "coins": 50,
@@ -2366,7 +2368,7 @@
       },
       "GYRE": {
         "hp": 900.0,
-        "speed": 40.0,
+        "speed": 64.0,
         "mass": 60.0,
         "cost": 0.0,
         "coins": 60,
@@ -2388,7 +2390,7 @@
       },
       "RAMPART": {
         "hp": 1500.0,
-        "speed": 38.0,
+        "speed": 60.8,
         "mass": 60.0,
         "cost": 0.0,
         "coins": 70,
@@ -2410,7 +2412,7 @@
       },
       "PENDULUM": {
         "hp": 1800.0,
-        "speed": 120.0,
+        "speed": 192.0,
         "mass": 50.0,
         "cost": 0.0,
         "coins": 80,
@@ -2432,7 +2434,7 @@
       },
       "LATTICE": {
         "hp": 2100.0,
-        "speed": 30.0,
+        "speed": 48.0,
         "mass": 60.0,
         "cost": 0.0,
         "coins": 90,
@@ -2454,7 +2456,7 @@
       },
       "SOWER": {
         "hp": 2600.0,
-        "speed": 70.0,
+        "speed": 112.0,
         "mass": 60.0,
         "cost": 0.0,
         "coins": 100,
@@ -2476,7 +2478,7 @@
       },
       "CORE": {
         "hp": 2200.0,
-        "speed": 34.0,
+        "speed": 54.4,
         "mass": 80.0,
         "cost": 0.0,
         "coins": 150,
@@ -2670,7 +2672,11 @@
     },
     "phases": {
       "upperHealthShare": 0.66,
-      "lowerHealthShare": 0.33
+      "lowerHealthShare": 0.33,
+      "actionTicks": 150,
+      "entrySpeed": 160.0,
+      "strafeSpeed": 45.0,
+      "blinkDistance": 360.0
     },
     "bossPatterns": {
       "hexarch": {
@@ -2781,7 +2787,9 @@
       "hoverApproach": 1.1,
       "hoverRetreat": 0.75,
       "hoverRetreatSpeed": 0.9,
-      "hoverStrafeSpeed": 0.55
+      "hoverStrafeSpeed": 0.55,
+      "cleanupPursuitSeconds": 8,
+      "cleanupPursuitCount": 3
     },
     "impossibleAi": {
       "reactionStartTicks": 13,
@@ -2987,8 +2995,8 @@
     "generalGemPercent": 33,
     "firstMasteryGateGems": 2,
     "legacyPurchaseDepth": 2,
-    "generalPrestigeCap": 4,
-    "critPointsPerPrestige": 24,
+    "generalPrestigeCap": 3,
+    "critPointsPerPrestige": 32,
     "critPointsPerCycle": 15,
     "critPowerPerPoint": 0.03
   },
@@ -3004,8 +3012,8 @@
       "level8": 98,
       "level9": 124,
       "level10": 154,
-      "ticksPerPoint": 180,
-      "minActiveTicks": 120,
+      "ticksPerPoint": 135,
+      "minActiveTicks": 90,
       "tierBonusPercent": 25,
       "defeatFinish": 2,
       "victoryFinish": 8,
@@ -3053,7 +3061,7 @@
       "kill": 2,
       "boss": 50,
       "victory": 500,
-      "levelStep": 100
+      "levelStep": 80
     }
   }
 }

@@ -106,13 +106,25 @@ class Progression73Test {
         assertEquals(pl.runLayers[0],guest.runLayers)
     }
 
-    @Test fun fourthGeneralPrestigeGrantsGuaranteedCritOnGunsAndDrones(){
+    @Test fun historicalFourthPrestigeRetainsEarnedBenefitsAfterReload(){
         val l=Ledger()
         l.setTestWallet(true,true)
-        repeat(4){ rank ->
+        repeat(3){rank->l.completeCycle(null);assertTrue(l.prestige(null,rank))}
+        Ledger::class.java.getDeclaredField("generalPrestige").apply{isAccessible=true;setInt(l,4)}
+        val loaded=requireNotNull(Ledger.read(l.write()))
+        assertEquals(4,loaded.level(null))
+        assertEquals(95,loaded.expansionProfile.critTraining)
+        assertFalse(loaded.prestige(null,4))
+    }
+
+    @Test fun thirdGeneralPrestigeGrantsGuaranteedCritOnGunsAndDrones(){
+        val l=Ledger()
+        l.setTestWallet(true,true)
+        repeat(3){ rank ->
             assertTrue(l.completeCycle(null)>0)
             assertTrue(l.prestige(null,rank))
         }
+        assertFalse(l.prestige(null,3))
         val copy=Ledger.read(l.write())!!
         val buf=Wire.buffer(ExpansionProfile.BYTES)
         copy.expansionProfile.write(buf);buf.flip()

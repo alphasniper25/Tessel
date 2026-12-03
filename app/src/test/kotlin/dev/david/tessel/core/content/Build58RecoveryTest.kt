@@ -20,6 +20,8 @@ class Build58RecoveryTest {
             val meter=CampaignProgress()
             repeat(if(n%2==0)180 else 1){meter.step(w,input,false,0)}
             val boss=w.spawnEnemy(Bestiary.GYRE,500f,200f);w.enemies.mode[boss]=3
+            w.enemies.battlePhase[boss]=3
+            w.enemies.phaseTicks[boss]=dev.david.tessel.core.balance.GameBalance.Enemies.Phases.actionTicks
             w.damageEnemy(boss,100000f,1f,0f,1)
             val ordinary=w.spawnEnemy(0,400f,150f)
             w.damageEnemy(ordinary,100000f,1f,0f,1)

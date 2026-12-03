@@ -309,7 +309,11 @@ class Hud(private val density: Float, fontScale: Float) {
         stageLabel.color = palette.ink
         val boss = if (w.phase == Phase.FIGHT) w.bossType() else -1
         when {
-            boss >= 0 -> { buf.clear().put("Stage ").put(w.stage).put(" · ").put(Bestiary.of(boss).name);fittedBuffer(canvas,cx,baseline,stageLabel,centerWidth) }
+            boss >= 0 -> {
+                val phase=w.bossPhase()
+                buf.clear().put("Stage ").put(w.stage).put(" · ").put(Bestiary.of(boss).name).put(" · ").put(phase).put("/3")
+                fittedBuffer(canvas,cx,baseline,stageLabel,centerWidth)
+            }
             w.phase == Phase.CLEAR -> fitted(canvas,"Clear the arena",cx,baseline,stageLabel,centerWidth)
             else -> {
                 buf.clear().put("Stage ").put(w.stage)
@@ -345,7 +349,7 @@ class Hud(private val density: Float, fontScale: Float) {
             }
             val objective = when {
                 w.core.strike == dev.david.tessel.core.sim.CoreFight.STRIKE_WARN -> "Move off the marked squares!"
-                w.core.form == 2 -> "Phase 2: the Core summons eight bosses"
+                w.core.form == 2 -> "The Core summons eight bosses"
                 w.core.hazards.hidden > 0 -> "Core hidden: dodge and clear enemies"
                 corePresent && w.core.form == 3 -> "Destroy the Core first, then its bosses"
                 corePresent -> "Break the shield and defeat the Core"

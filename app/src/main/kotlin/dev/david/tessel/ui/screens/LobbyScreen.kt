@@ -460,12 +460,19 @@ private fun RoomPreparation(lobby:CoopLobby,state:LobbyState){
             }
         }
         Column(Modifier.weight(.57f).fillMaxHeight().depotPanel().padding(8.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
+            if(host!=null && resume==null)
+                Segmented(listOf("Campaign","Tutorial"),if(status?.training==true)1 else 0,{lobby.chooseTraining(it==1)})
+            if(status?.training==true){
+                FitText("Training boss · loaned loadout",16f,c.ink,Modifier.fillMaxWidth(),true)
+                if(choice!=null)Segmented(dev.david.tessel.core.tutorial.Showcase.entries.map{it.frame.label},choice.preset,lobby::choosePreset)
+            } else {
             FitText(if(resume!=null)"Saved run · Stage ${resume.stage}" else "Campaign difficulty",16f,c.ink,Modifier.fillMaxWidth(),true)
             if(host!=null && resume==null)Segmented(Difficulty.entries.map{it.label},difficulty.ordinal,{lobby.setRoomDifficulty(Difficulty.entries[it])})
             else FitText(difficulty.label,15f,c.accent)
             if(choice!=null && resume==null){
                 FitText("Your tank class",14f,c.ink,Modifier.fillMaxWidth(),true)
                 Segmented(CharacterDef.entries.map{it.label},choice.character.ordinal,{lobby.chooseCharacter(CharacterDef.fromId(it))})
+            }
             }
             Spacer(Modifier.weight(1f))
             FitText(when{choice==null->"Synchronizing lobby…";names.size<2->"Waiting for a second player";guest!=null->"The host starts when everyone is ready";else->"Everyone must be ready to start"},12f,c.ink2,Modifier.fillMaxWidth(),maxLines=2)

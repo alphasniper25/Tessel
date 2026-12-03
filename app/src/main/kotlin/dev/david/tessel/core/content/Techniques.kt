@@ -219,3 +219,10 @@ object Techniques{
         return start..start+2
     }
 }
+
+internal fun techniqueBlock(kind:TechniqueKind,hp:Int,maxHp:Int,stun:Int):String? = when {
+    hp<=0 -> "Down"
+    stun>0 -> "Stunned"
+    kind==TechniqueKind.FIELD_REPAIR && hp>=maxHp -> "Hull full"
+    else -> null
+}

@@ -64,6 +64,8 @@ class RunStatsTest {
     @Test
     fun aBeatenBossCountsForTheTeam() {
         val boss = world.spawnEnemy(Bestiary.bossOrder[0], 800f, 300f)
+        world.enemies.battlePhase[boss]=3
+        world.enemies.phaseTicks[boss]=dev.david.tessel.core.balance.GameBalance.Enemies.Phases.actionTicks
         world.enemies.hp[boss] = 0.5f
         // Past its entrance, when it starts attacking, a boss can be hurt.
         world.enemies.mode[boss] = 1

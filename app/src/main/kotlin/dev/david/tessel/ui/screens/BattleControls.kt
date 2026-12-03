@@ -160,7 +160,7 @@ internal fun BattleControls(layout:Map<BattleButton,ButtonPlacement>,frame:TankE
     BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout).padding(4.dp)){
         PlacedButton(BattleButton.PAUSE,layout){shape->RoundAction("Pause",pause,shape=shape,pauseIcon=true)}
         if(showActions && tech.rank>0)PlacedButton(BattleButton.ABILITY,layout){shape->
-            TechniqueControl(frame,tech.active,tech.cooldown,tech.choice,Modifier.fillMaxSize(),shape,ability)
+            TechniqueControl(frame,tech.active,tech.cooldown,tech.choice,Modifier.fillMaxSize(),shape,tech.blocked,ability)
         }
     }
 }

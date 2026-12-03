@@ -122,6 +122,7 @@ fun clock(seconds: Int) = "%d:%02d".format(seconds / 60, seconds % 60)
 
 private data class ReleaseNote(val edition:String,val title:String,val detail:String)
 private val releaseNews=listOf(
+    ReleaseNote("Build 80","First flight","Try a final tank solo or with a crew. Bosses move through three attack phases. Faster starting tanks and training XP shorten the climb."),
     ReleaseNote("Build 79","Deferred tank evolutions","Stay Basic at stage 5 and choose two tiers at stage 15. Pause controls scale in every shape. Impossible enemies fire faster and anticipate shots earlier."),
     ReleaseNote("Build 78","Smarter opponents and escorts","Impossible enemies learn to evade fire as stages advance. Drones lead moving targets and intercept incoming shots. Restart combat progression from Developer Options."),
     ReleaseNote("Build 77","Campaign balance","Easy opens gently. Hard rewards research. On Impossible, late attacks take a share of your hull. Run cards and passive ranks now scale with stage income."),

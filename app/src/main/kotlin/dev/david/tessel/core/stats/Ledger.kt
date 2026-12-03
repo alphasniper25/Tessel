@@ -705,7 +705,7 @@ class Ledger {
         return true
     }
     /** Erasing run history must not silently erase previously purchased cosmetics or reopen a daily claim. */
-    fun clearedHistory()=copy(includeHistory=false)
+    fun clearedHistory()=copy(includeHistory=false).also { it.accountXpAtReset = -accountXp }
     fun canBuyExpansion(id:String):Boolean{
         val old = PassiveExpansion.node(id)
         if (old != null && (old.depth > B.Organic.legacyPurchaseDepth || old.sector >= PassiveExpansion.FRAME_BASE)) return false
@@ -840,14 +840,14 @@ class Ledger {
     }
 
     fun write(): ByteArray {
-        val hasBaseline = accountXpAtReset > 0L
+        val hasBaseline = accountXpAtReset != 0L
         val hasAbility=hasBaseline || campaign.hasAbilityProgress
         val hasCollection=campaign.hasCollection || hasAbility
         val hasTraining=hasCollection || purchaseWallet!=null || usedTankUpgrades.any{it>0}
         val buf = ByteBuffer.allocate(8 + CampaignBook.FRAMES*2 + 65 + STORED_FRAMES + CampaignBook.BYTES + V7_EXTRA + 352 + (GeneralTrack.entries.size-GeneralProgress.LEGACY_TRACKS)*8 + Bestiary.size * 16 + runs.size * RUN_BYTES + expansions.sumOf{1+it.length}).order(ByteOrder.LITTLE_ENDIAN)
         buf.put('T'.code.toByte())
         buf.put('L'.code.toByte())
-        buf.put((if(hasBaseline)FORMAT else if(hasAbility)13 else if(hasCollection)12 else if(purchaseWallet!=null)11 else if(hasTraining)10 else 9).toByte())
+        buf.put((if(accountXpAtReset < 0L) FORMAT else if(hasBaseline) 14 else if(hasAbility)13 else if(hasCollection)12 else if(purchaseWallet!=null)11 else if(hasTraining)10 else 9).toByte())
         val t = totals
         for (v in intArrayOf(t.runs, t.seconds, t.kills, t.damage, t.shots, t.coins, t.hitsTaken, t.downed, t.revives, t.upgrades, t.bosses, t.deepest)) {
             buf.putInt(v)
@@ -916,7 +916,7 @@ class Ledger {
     }
 
     companion object {
-        const val FORMAT = 14
+        const val FORMAT = 15
         private const val STORED_FRAMES=64
         val V7_EXTRA get() = 10 + GeneralTrack.entries.size * 8 + STORED_FRAMES * (1 + 2 * TankMastery.effects.size)
         const val V5_TAIL = 20 + 4*8
@@ -1075,7 +1075,7 @@ class Ledger {
                     }
                     if(format>=12)l.campaign.readCollection(buf)
                     if(format>=13)l.campaign.readAbilityProgress(buf)
-                    if(format>=14)l.accountXpAtReset=buf.long.also{require(it>=0)}
+                    if(format>=14)l.accountXpAtReset=buf.long.also{require(it in (if(format >= 15) -1_000_000_000_000L else 0L)..1_000_000_000_000L)}
                     require(buf.remaining()==0)
                 }
                 if (format < 7) l.importVeteran()

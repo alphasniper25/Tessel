@@ -147,7 +147,7 @@ private fun Erase(onErase: () -> Unit) {
     if (!asking) {
         SecondaryButton("Erase Statistics", { asking = true }, Modifier.fillMaxWidth(), tint = c.danger)
     } else {
-        Text("Erase every run, total and logbook entry? It cannot be brought back.", Type.subhead, c.ink)
+        Text("Erase run history, totals and logbook entries? Your player XP, level and purchases are kept.", Type.subhead, c.ink)
         Spacer(Modifier.height(Space.x2))
         Row(horizontalArrangement = Arrangement.spacedBy(Space.x3)) {
             SecondaryButton("Cancel", { asking = false }, Modifier.weight(1f))

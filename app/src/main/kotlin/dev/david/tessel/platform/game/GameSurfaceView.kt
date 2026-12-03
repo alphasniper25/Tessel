@@ -65,6 +65,8 @@ import dev.david.tessel.core.sim.TICK_HZ
 import dev.david.tessel.core.sim.World
 import dev.david.tessel.core.stats.RunEntry
 import dev.david.tessel.core.stats.Tally
+import dev.david.tessel.core.tutorial.Showcase
+import dev.david.tessel.core.content.techniqueBlock
 import dev.david.tessel.core.tutorial.Tutorial
 import dev.david.tessel.design.Palette
 import dev.david.tessel.core.audio.Synth
@@ -149,7 +151,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     private val shopFlow = MutableStateFlow<ShopView?>(null)
     private val battleFrameFlow=MutableStateFlow(TankEvolution.BASIC)
     val battleFrame:StateFlow<TankEvolution> = battleFrameFlow
-    data class TechniqueView(val rank:Int=0,val active:Int=0,val cooldown:Int=0,val choice:Int=0)
+    data class TechniqueView(val rank:Int=0,val active:Int=0,val cooldown:Int=0,val choice:Int=0,val blocked:String?=null)
     private val techniqueFlow=MutableStateFlow(TechniqueView())
     val technique:StateFlow<TechniqueView> = techniqueFlow
     fun activateTechnique()=onGameThread{
@@ -201,8 +203,9 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     @Volatile private var loadouts:Map<TankEvolution,TankLoadout> = emptyMap()
     @Volatile var preferredLook = TankLook()
 
-    private fun localRunGates() = ledger?.state?.value?.runGates ?: 0
+    private fun localRunGates() = if(trainingFlow.value) 0 else ledger?.state?.value?.runGates ?: 0
     private fun includeLocalGates() {
+        if(trainingFlow.value)return
         world.players.runLayers[0] = world.players.runLayers[0].withAccount(localRunGates())
     }
     fun researchMask():Long=ledger?.state?.value?.researchSkills?:0L
@@ -264,6 +267,27 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     private var playedNanos = 0L
     private var lastPlayAt = 0L
     private var breaking = false
+
+    private val trainingFlow=MutableStateFlow(false)
+    val training:StateFlow<Boolean> = trainingFlow
+    private var tutorialPresets=emptyList<Int>()
+    private fun configureTraining(presets:List<Int>) {
+        trainingFlow.value=true
+        tutorialPresets=presets
+        world.showcase=true
+        soloSlot=-1
+        for(p in 0 until world.playerCount) Showcase.entries[presets[p]].equip(world,p)
+        world.skipTo(5)
+        beginTracked(unrankedCheckpoint)
+    }
+    fun startShowcase(preset:Int)=onGameThread {
+        if(preset !in Showcase.entries.indices)return@onGameThread
+        dropCoop()
+        world.reset(1,SystemClock.elapsedRealtimeNanos(),Difficulty.EASY)
+        world.players.appearance[0]=preferredLook
+        configureTraining(listOf(preset))
+        freshRun()
+    }
 
     private var practice: Tutorial? = null
     private var tutorialKey = -1
@@ -397,7 +421,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     private fun finalizeDefeat(){
         summarize()?.let(::finishRun)
         if(playingAs==Role.SOLO&&soloSlot>0){saves?.delete(soloSlot);soloSlot=-1}
-        if(playingAs==Role.HOST&&!world.duel.on){checkpoint=null;onCheckpoint?.invoke(null)}
+        if(playingAs==Role.HOST&&!world.duel.on&&!trainingFlow.value){checkpoint=null;onCheckpoint?.invoke(null)}
         host?.clearReady();enter(Mode.OVER)
     }
     private var campaignId:UUID?=null
@@ -432,7 +456,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         resetDecision();attempt=0;localReceipt=null;lastGuestLog=null;participation.reset();encounters.reset()
         excludedCampaign=ledger?.state?.value?.let{it.infiniteGold||it.infiniteGems}==true
         excludedCampaign=excludedCampaign||devRun||id==unrankedCheckpoint
-        sandboxBook=if(BuildConfig.DEBUG && excludedCampaign && playingAs!=Role.CLIENT && !world.duel.on)CampaignBook() else null
+        sandboxBook=if(!trainingFlow.value && BuildConfig.DEBUG && excludedCampaign && playingAs!=Role.CLIENT && !world.duel.on)CampaignBook() else null
         if(sandboxBook!=null){
             campaignId=UUID.randomUUID().also{sandboxBook!!.begin(it)}
             eligibilityFlow.value="Unranked test run · no XP or rewards"
@@ -473,11 +497,11 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
                 CampaignMessage.BEGIN->{
                     if(campaignId==msg.id)return
                     val wallet=ledger?.state?.value
-                    excludedCampaign=msg.value==2 || msg.id==unrankedCheckpoint || wallet?.let{it.infiniteGold||it.infiniteGems}==true
+                    excludedCampaign=trainingFlow.value || msg.value==2 || msg.id==unrankedCheckpoint || wallet?.let{it.infiniteGold||it.infiniteGems}==true
                     eligibilityFlow.value=if(excludedCampaign)"Unranked test run · no XP or rewards" else "Host-confirmed campaign"
                     val book=wallet?.campaign
                     if(!excludedCampaign&&msg.value==0&&book?.open(msg.id)!=true)ledger?.beginCampaign(msg.id)
-                    campaignId=msg.id;attempt=0;guestAwaitTerminal=true
+                    campaignId=msg.id;attempt=0;guestAwaitTerminal=!trainingFlow.value
                 }
                 CampaignMessage.RECEIPT,CampaignMessage.SHORT_CLEAR,CampaignMessage.PARTIAL->if(msg.id==campaignId){
                     val receipt=msg.receipt()
@@ -707,7 +731,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         saves?.delete(slot)
     }
 
-    fun startCoopHost(link: HostLink, difficulty: Difficulty, players: Int, duel: DuelSetup? = null, choices: List<LobbyChoice> = emptyList()) = onGameThread {
+    fun startCoopHost(link: HostLink, difficulty: Difficulty, players: Int, duel: DuelSetup? = null, choices: List<LobbyChoice> = emptyList(),trainingRoom:Boolean=false) = onGameThread {
         dropCoop()
         becomeRole(Role.HOST)
         duelSetup = duel
@@ -720,11 +744,13 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
                 val choice = choices.getOrNull(p) ?: continue
                 world.players.chooseCharacter(p, choice.character, difficulty.bonusHp)
                 world.players.missionMask[p] = choice.missionMask and UpgradeOffers.LEGACY_MASK
+                if(trainingRoom)continue
                 world.players.seedResearch(p,choice.researchSkills)
                 world.players.expansionProfiles[p]=choice.expansion
             }
         }
-        if(duel==null) includeLocalGates()
+        if(trainingRoom && duel==null) configureTraining(List(players){choices.getOrNull(it)?.preset ?: 0})
+        else if(duel==null) includeLocalGates()
         for (p in 0 until players) world.players.appearance[p] = choices.getOrNull(p)?.appearance ?: TankLook()
         for (p in 1 until players) world.remote[p] = true
         host = HostSession(world, link::send).also {
@@ -736,7 +762,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             it.onShopChanged = { publishShop(); keep() }
             it.announceStart()
         }
-        if(duel==null){beginTracked();keep()}
+        if(duel==null && !trainingRoom){beginTracked();keep()}
         freshRun()
     }
 
@@ -771,7 +797,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
      */
     fun saveForLater() = onGameThread {
         // A duel has nothing to keep.
-        if (duelFlow.value) return@onGameThread
+        if (duelFlow.value || trainingFlow.value) return@onGameThread
         when (playingAs) {
             Role.CLIENT -> client?.action(Wire.SAVE)
             Role.HOST -> saveAndStop()
@@ -779,9 +805,11 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         }
     }
 
-    fun startCoopClient(link: Link, you: Int, players: Int) = onGameThread {
+    fun startCoopClient(link: Link, you: Int, players: Int, trainingRoom:Boolean=false) = onGameThread {
         dropCoop()
         becomeRole(Role.CLIENT)
+        trainingFlow.value=trainingRoom
+        if(trainingRoom)excludedCampaign=true
         me = you
         client = ClientSession(you, players, link::send).also { it.reset() }
         campaignClient=link
@@ -838,7 +866,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
 
     fun playAgain(difficulty: Difficulty) = onGameThread {
         when (playingAs) {
-            Role.SOLO -> if(devRun){if(devUnlocked)beginSolo(difficulty,withDev=true,character=lastDevScenario.character,scenario=lastDevScenario) else {dropCoop();enter(Mode.HOME)}} else beginSolo(difficulty, character = world.players.character[0])
+            Role.SOLO -> if(trainingFlow.value)startShowcase(tutorialPresets.first()) else if(devRun){if(devUnlocked)beginSolo(difficulty,withDev=true,character=lastDevScenario.character,scenario=lastDevScenario) else {dropCoop();enter(Mode.HOME)}} else beginSolo(difficulty, character = world.players.character[0])
             Role.HOST -> if (current == Mode.OVER) host?.markRematchReady(0, legacyOfferMask())
             Role.CLIENT -> if (current == Mode.OVER) client?.action(Wire.RESTART, legacyOfferMask())
         }
@@ -1108,7 +1136,10 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         val active=top?.techniqueActive?.get(me)?:pl.techniqueActive[me]
         val cooldown=top?.techniqueCooldown?.get(me)?:pl.techniqueCooldown[me]
         val choice=top?.abilityChoice?.get(me) ?: pl.expansionProfiles[me].choice(frame)
-        techniqueFlow.value=TechniqueView(rank,(active+TICK_HZ-1)/TICK_HZ,(cooldown+TICK_HZ-1)/TICK_HZ,choice)
+        val blocked=techniqueBlock(
+            Techniques.of(frame,choice).kind, top?.hp?.get(me) ?: pl.hp[me],
+            top?.maxHp?.get(me) ?: pl.maxHp[me], top?.stun?.get(me) ?: pl.stun[me])
+        techniqueFlow.value=TechniqueView(rank,(active+TICK_HZ-1)/TICK_HZ,(cooldown+TICK_HZ-1)/TICK_HZ,choice,blocked)
         if(current==Mode.PLAYING&&playingAs==Role.CLIENT&&rank>0&&active>0&&!inputs[0].fire&&
             Techniques.of(frame,choice).kind==TechniqueKind.AUTO_AIM)
             localView.assistAim(me,inputs[0],top?.range?.get(me)?:pl.range(me),replica=true)
@@ -1250,6 +1281,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
 
     /** Host: takes a checkpoint of the run as it is now and hands it on to be stored. */
     private fun keep() {
+        if(trainingFlow.value)return
         when (playingAs) {
             Role.HOST -> {
                 val cp = trackedCheckpoint()
@@ -1352,6 +1384,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
 
     /** Host: in the shop the run is kept as it is; mid-stage, as it was when that stage's shop closed. */
     private fun saveAndStop() {
+        if(trainingFlow.value)return
         if (playingAs != Role.HOST) return
         if (world.phase == Phase.SHOP) keep()
         val cp = checkpoint ?: trackedCheckpoint()
@@ -1691,7 +1724,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
 
     private fun restartHost() {
         val h = host ?: return
-        if (!h.allRematchReady() || unreachable != 0 || duelSetup==null && onCampaignRematch?.invoke()==false) return
+        if (!h.allRematchReady() || unreachable != 0 || !trainingFlow.value && duelSetup==null && onCampaignRematch?.invoke()==false) return
         val characters = world.players.character.copyOf()
         val appearances = world.players.appearance.copyOf()
         val masks = h.rematchMasks.copyOf()
@@ -1708,6 +1741,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             for (p in 0 until world.playerCount) {
                 world.players.chooseCharacter(p, characters[p], world.difficulty.bonusHp)
                 world.players.missionMask[p] = masks[p]
+                if(trainingFlow.value)continue
                 world.players.seedResearch(p,if(p==0)researchMask() else research[p])
                 world.players.expansionProfiles[p]=if(p==0)expansionProfile() else expansions[p]
                 world.players.runLayers[p]=RunLayers(if(p==0)localRunGates() else gates[p])
@@ -1716,8 +1750,9 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         for (p in 1 until world.playerCount) world.remote[p] = true
         for (p in appearances.indices) world.players.appearance[p] = appearances[p]
         for (p in gone.indices) if (gone[p]) world.removePlayer(p)
+        if(trainingFlow.value)configureTraining(tutorialPresets)
         host?.announceStart()
-        if(setup==null){beginTracked();for(p in 1 until world.playerCount)if(capableSeats and (1 shl p)!=0)announceCampaign(p);keep()}
+        if(setup==null){if(!trainingFlow.value)beginTracked();for(p in 1 until world.playerCount)if(capableSeats and (1 shl p)!=0)announceCampaign(p);keep()}
         freshRun()
     }
 
@@ -1726,7 +1761,8 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         flushLog()
         xpNoticeFlow.value=""
         recorded = false
-        if(excludedCampaign)hud.notice("Unranked test run · no XP or rewards",SystemClock.uptimeMillis())
+        if(trainingFlow.value)hud.notice("Training boss · loaned loadout",SystemClock.uptimeMillis())
+        else if(excludedCampaign)hud.notice("Unranked test run · no XP or rewards",SystemClock.uptimeMillis())
         battleFrameFlow.value=world.players.evolution[0];techniqueFlow.value=TechniqueView()
         rematchFlow.value = RematchView()
         shards.clear()
@@ -1749,6 +1785,8 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         localReceipt=null;lastGuestLog=null;hostSendsEncounters=false;encounters.reset();sandboxBook=null;combatSeats=0;excludedCampaign=false;campaignId=null;campaignClient=null;capableSeats=0;participation.reset();resetDecision()
         // Clear sandbox/practice discoveries before resetting the isolation flags.
         if(cheating||practice!=null)tally.clear()
+        trainingFlow.value=false
+        tutorialPresets=emptyList()
         checkpoint = null
         duelSetup = null
         duelFlow.value = false

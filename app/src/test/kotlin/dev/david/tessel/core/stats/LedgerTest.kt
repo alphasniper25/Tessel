@@ -24,6 +24,21 @@ class LedgerTest {
         damage = 1_000, shots = 500, hitsTaken = 6, downed = 1, revives = 2, upgrades = 7,
     )
 
+    @Test fun eraseHistoryCarriesPlayerXpExactlyOnceAcrossSaves(){
+        val l=Ledger().apply {record(run(300))}
+        val before=l.accountXp
+        assertTrue(before>0)
+        var cleared=requireNotNull(Ledger.read(l.clearedHistory().write()))
+        assertEquals(0,cleared.totals.runs)
+        assertEquals(before,cleared.accountXp)
+        cleared=requireNotNull(Ledger.read(cleared.clearedHistory().write()))
+        assertEquals(before,cleared.accountXp)
+        cleared.record(run(700))
+        assertTrue(cleared.accountXp>before)
+        cleared.resetCombatProgress()
+        assertEquals(0L,requireNotNull(Ledger.read(cleared.write())).accountXp)
+    }
+
     @Test
     fun developerResetPreservesPurchasesAndReceiptsWhileNewRunsStartFromZero() {
         val frame = dev.david.tessel.core.content.TankEvolution.MOTHERSHIP

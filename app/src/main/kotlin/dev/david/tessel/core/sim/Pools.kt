@@ -460,6 +460,8 @@ class EnemyPool(private val capacity: Int) {
     /** Step in a routine (charging, parked, a boss phase) and ticks spent in it. */
     val mode = IntArray(capacity)
     val modeTicks = IntArray(capacity)
+    val battlePhase = IntArray(capacity)
+    val phaseTicks = IntArray(capacity)
 
     /** Free per-routine value: orbit direction, spiral angle, children released. */
     val aux = FloatArray(capacity)
@@ -495,6 +497,8 @@ class EnemyPool(private val capacity: Int) {
         timer[i] = 0
         mode[i] = 0
         modeTicks[i] = 0
+        battlePhase[i] = 1
+        phaseTicks[i] = 0
         aux[i] = 0f
         cue[i] = 0f
         elite[i] = 0
@@ -534,6 +538,8 @@ class EnemyPool(private val capacity: Int) {
         timer[i] = timer[last]
         mode[i] = mode[last]
         modeTicks[i] = modeTicks[last]
+        battlePhase[i] = battlePhase[last]
+        phaseTicks[i] = phaseTicks[last]
         aux[i] = aux[last]
         cue[i] = cue[last]
         elite[i] = elite[last]

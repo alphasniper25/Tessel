@@ -57,7 +57,7 @@ class ScreenshotsProgression{
         val ledger=dev.david.tessel.core.stats.Ledger()
         compose.setContent{TesselTheme{WorkshopStore(dev.david.tessel.platform.store.Settings(),ledger,null,{},{},{},
             adState=dev.david.tessel.platform.ads.AdState.READY)}}
-        compose.onNodeWithText("Coins & Gems").performClick()
+        compose.onNodeWithText("Gold & Gems").performClick()
         compose.onNodeWithText("50 coins").assertExists()
         capture("build73-currency")
     }
@@ -250,7 +250,7 @@ class ScreenshotsProgression{
         compose.onNodeWithText("Shop").performClick();compose.onNodeWithText("Colors").assertExists();capture("19-s13-featured")
         compose.onNodeWithText("Owned").assertDoesNotExist()
         compose.onNodeWithText("Effects").performClick();capture("21-featured-cosmetics")
-        compose.onNodeWithText("Coins & Gems").performClick();capture("22-workshop-catalog")
+        compose.onNodeWithText("Gold & Gems").performClick();capture("22-workshop-catalog")
         compose.runOnIdle{screen=2};capture("25-daily-supply")
         compose.onNodeWithText("CLAIM FREE REWARD").performClick();compose.onNodeWithText("NEXT REWARD TOMORROW").assertExists()
     }

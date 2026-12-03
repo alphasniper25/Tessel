@@ -71,11 +71,8 @@ fun CodexCombatPreview(frame:TankEvolution,modifier:Modifier=Modifier,enemyType:
             if(tick>=0){
                 val w=sim.world
                 val p=w.players
-                val e=w.enemies
-                val ex=if(enemyType!=null && e.count>0)e.x[0] else p.x[0]+130f
-                val ey=if(enemyType!=null && e.count>0)e.y[0] else p.y[0]
-                viewport.preview(bitmap.width,bitmap.height,(p.x[0]+ex)/2,(p.y[0]+ey)/2,
-                    maxOf(540f,kotlin.math.abs(ex-p.x[0])+160f,(kotlin.math.abs(ey-p.y[0])+130f)*2f))
+                // Anchor the hull to one screen position even while melee or enemy demos move.
+                viewport.tankPortrait(bitmap.width,bitmap.height,p.x[0],p.y[0])
                 renderer.draw(native,w,1f,viewport,shards,stick,stick,0,preview=true)
                 drawImage(img,dstSize=IntSize(size.width.toInt().coerceAtLeast(1),size.height.toInt().coerceAtLeast(1)))
             }

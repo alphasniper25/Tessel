@@ -50,6 +50,10 @@ class Viewport {
     }
 
     /** Close, isolated codex training camera. Never used in live gameplay. */
+    fun tankPortrait(width:Int,height:Int,hullX:Float,hullY:Float) {
+        preview(width,height,hullX+65f,hullY,540f)
+    }
+
     fun preview(width: Int,height: Int,x: Float,y: Float,span:Float=540f) {
         scale=min(width/span,height/(span*.5f)).coerceAtLeast(.01f)
         left=width/2f-x*scale

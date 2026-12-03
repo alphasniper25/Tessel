@@ -46,7 +46,15 @@ class CoreFightTest {
     }
 
     private fun kill(w: World, i: Int) {
-        w.damageEnemy(i, 1_000_000f, 1f, 0f, 0)
+        // Play the active phases. Stop on death or the Core's transformation.
+        val id=w.enemies.id[i]
+        for(t in 0 until 1800) {
+            val j=(0 until w.enemies.count).firstOrNull{w.enemies.id[it]==id} ?: return
+            w.damageEnemy(j,1_000_000f,1f,0f,0)
+            if(w.enemies.hp[j]<=0 || w.enemies.mode[j]==2 && w.enemies.type[j]==Bestiary.CORE)return
+            run(w,1)
+        }
+        error("Boss never finished the combat phase")
     }
 
     private fun toSecondForm(w: World) {

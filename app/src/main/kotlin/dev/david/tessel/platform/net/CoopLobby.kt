@@ -122,7 +122,7 @@ data class Resume(val stage: Int, val difficulty: Difficulty, val names: List<St
  * So nothing is seen out of order. If the pipe breaks, both fall back to
  * Nearby and the host offers again a little later.
  */
-class CoopLobby(private val activity: ComponentActivity, private val game: GameSurfaceView) {
+class CoopLobby(private val activity: ComponentActivity, private val game: GameSurfaceView,profileDir:java.io.File=activity.filesDir) {
     private val nearby by lazy { Nearby.getConnectionsClient(activity.applicationContext) }
     private var advertisingRequested = false
     private var discoveryRequested = false
@@ -214,7 +214,7 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
     private val tap = TapReader(activity) { result -> onTap(result) }
 
     /** The co-op run this phone hosted that can be carried on, if any. */
-    val save = CoopSave(activity.applicationContext)
+    val save = CoopSave(java.io.File(profileDir,"hosted-runs"))
 
     val localPlayers = dev.david.tessel.platform.store.LocalPlayers(activity.getSharedPreferences("recent-crews",0))
     var roomName = save.suggestedName()
@@ -276,7 +276,8 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
         reset();enteredPin=guestPin;accessPin=if(asHost && createPrivate)LobbyAccess.newPin() else "";onlineSelected=true;hosting=asHost;resuming=if(asHost)saved else null
         directory=if(asHost && address.startsWith("https://"))RoomDirectory(address,certificatePin) else null
         if(asHost && saved!=null) readyLobby.chooseDifficulty(saved.difficulty)
-        if(asHost)readyLobby.set(0,readyLobby.revision,LobbyChoice(game.preferredCharacter,game.legacyOfferMask(),false,game.preferredLook,game.researchMask(),game.expansionProfile()))
+        if(asHost && saved==null)readyLobby.chooseTraining(tutorialRoomRequested)
+        if(asHost)readyLobby.set(0,readyLobby.revision,LobbyChoice(game.preferredCharacter,game.legacyOfferMask(),false,game.preferredLook,game.researchMask(),game.expansionProfile(),initialPreset))
         stateFlow.value=LobbyState.Connecting("Ubuntu server")
         lateinit var connection:RelayTransport
         connection=RelayTransport(address,if(asHost)RelayTransport.CREATE else RelayTransport.JOIN,myName,myId,room,allowHttp,certificatePin){
@@ -435,7 +436,8 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
         resuming = saved
         if (saved != null) readyLobby.chooseDifficulty(saved.difficulty)
         hosting = true
-        readyLobby.set(0, readyLobby.revision, LobbyChoice(game.preferredCharacter, game.legacyOfferMask(), false, game.preferredLook,game.researchMask(),game.expansionProfile()))
+        if(saved==null)readyLobby.chooseTraining(tutorialRoomRequested)
+        readyLobby.set(0, readyLobby.revision, LobbyChoice(game.preferredCharacter, game.legacyOfferMask(), false, game.preferredLook,game.researchMask(),game.expansionProfile(),initialPreset))
         accessPin=LobbyAccess.newPin()
         code=LobbyAccess.id().take(12)
         publishHosting()
@@ -487,6 +489,19 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
         }
     }
 
+    var tutorialRoomRequested=false
+    var initialPreset=0
+    fun chooseTraining(value:Boolean){
+        if(!hosting || playing || resuming!=null || pendingStart!=null || relayLocked)return
+        readyLobby.chooseTraining(value)
+        publishHosting()
+        broadcastReady()
+    }
+    fun choosePreset(value:Int){
+        if(value !in dev.david.tessel.core.tutorial.Showcase.entries.indices)return
+        val old=if(hosting) readyLobby.get(0) else guestStatus?.let{it.choices[it.self]} ?: return
+        updateChoice(old.copy(preset=value,ready=false))
+    }
     fun chooseCharacter(character: CharacterDef) {
         val old = if (hosting) readyLobby.get(0) else guestStatus?.let { it.choices[it.self] } ?: return
         updateChoice(old.copy(character = character, ready = false, missionMask = game.legacyOfferMask(), appearance = game.preferredLook,researchSkills=game.researchMask(),expansion=game.expansionProfile()))
@@ -528,7 +543,7 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
         // Seats are packed so players are numbered 1, 2, 3... with no gaps.
         val taken = seats.filterNotNull().filter { it.connected }
         if (taken.isEmpty()) return
-        if (!save.begin(roomName,transportName())) {
+        if (!readyLobby.training && !save.begin(roomName,transportName())) {
             end("All hosted save slots are full. Delete a saved run to start a new campaign.", "Saved runs full")
             return
         }
@@ -546,7 +561,7 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
         game.names = names
         stateFlow.value = LobbyState.Playing(host = true)
         recordGuests(BooleanArray(players){true})
-        game.startCoopHost(toPlayers, readyLobby.difficulty, players, null, choices)
+        game.startCoopHost(toPlayers, if(readyLobby.training) Difficulty.EASY else readyLobby.difficulty, players, null, choices,readyLobby.training)
         for (k in 1 until players) offerDirect(k)
     }
 
@@ -594,7 +609,9 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
      * [abandons][abandon] a run also throws away its save.
      */
     fun leave(abandon: Boolean = false) {
-        if (abandon && hosting && playing) save.clear()
+        if (abandon && hosting && playing && !readyLobby.training) save.clear()
+        tutorialRoomRequested=false
+        initialPreset=0
         closePipes()
         val bye = Wire.bye()
         val ends = ArrayList<String>()
@@ -964,7 +981,7 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
                     lastRoster.forEachIndexed { i,n -> if(i!=mySeat)localPlayers.recentSeat(encounter,i,n) }
                     game.names = lastRoster
                     stateFlow.value = LobbyState.Playing(host = false)
-                    game.startCoopClient(toHost, start.you, start.players)
+                    game.startCoopClient(toHost, start.you, start.players,guestStatus?.training==true)
                     savedOffer?.let {
                         savedOffer = null
                         dial(it)
