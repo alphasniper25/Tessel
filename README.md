@@ -1,4 +1,6 @@
-The [latest TESSEL source and consolidated patch notes](https://github.com/alphasniper25/Tessel/blob/test/alpha18.36-shop-polish/PATCH_NOTES.md) cover Build 84. The latest installable Android playtest is Build 84. This checkout preserves the earlier Alpha 9 baseline.
+**Build 85 is the current signed Android playtest.** All co-op phones need Build 85. The app updates Build 84 with the same package and signing certificate. This checkout preserves the Alpha 9 baseline. [Consolidated patch notes](https://github.com/alphasniper25/Tessel/blob/5da51f2929291e60f9d3ccf112c644e2a9517274/PATCH_NOTES.md) · [Build 85 source ZIP](https://github.com/alphasniper25/Tessel/archive/5da51f2929291e60f9d3ccf112c644e2a9517274.zip) · [Android validation](https://github.com/alphasniper25/Tessel/actions/runs/47430627480)
+
+Build 85 passed 622 Android regression tests and 54 native graphics checks. Five optional checks were skipped. The Android 15 emulator exercised the playtest and optimized release variants with 4,000 randomized inputs and force-stop relaunches. No crash or ANR was recorded. The distributed playtest APK has SHA-256 `65e88ce0db44390766d73e9baa99e6977fb443751ba2f3668f711e9bbd97cf6d`.
 
 > **Fork development:** V1.1.0-alpha.9 — Arsenal beta candidate. See [changelog](development/CHANGELOG-1.1.0-alpha.9.md), [evolution guide](development/EVOLUTION_GUIDE.md), and [headless beta harness](development/SIMULATION_GUIDE.md). Historical upstream documentation below is retained for attribution and may describe older gameplay.
 
