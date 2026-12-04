@@ -146,9 +146,19 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
+      - name: Prepare isolated release-variant emulator test
+        run: |
+          sdkmanager --install "build-tools;37.0.0"
+          keytool -genkeypair -keystore "$RUNNER_TEMP/emulator.p12" -storepass android -alias emulator -keyalg RSA -keysize 2048 -validity 2 -dname "CN=Disposable Emulator Only"
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" sign --ks "$RUNNER_TEMP/emulator.p12" --ks-pass pass:android --out "$RUNNER_TEMP/emulator-only.apk" apk/release/app-release-unsigned.apk
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
           arch: x86_64
           disable-animations: true
-          script: bash tools/android-smoke.sh apk/debug/app-debug.apk
+          script: |
+            bash tools/android-smoke.sh apk/debug/app-debug.apk com.kreatonik.tessel.debug
+            bash tools/android-smoke.sh "$RUNNER_TEMP/emulator-only.apk" com.kreatonik.tessel

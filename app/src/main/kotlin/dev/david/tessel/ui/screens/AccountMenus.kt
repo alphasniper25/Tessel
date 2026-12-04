@@ -1,5 +1,6 @@
 package dev.david.tessel.ui.screens
 
+import dev.david.tessel.platform.ads.AdState
 import kotlinx.coroutines.launch
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
@@ -204,7 +205,16 @@ internal fun WorkshopStore(settings:dev.david.tessel.platform.store.Settings,led
                             }
                             FitText(if(blocked)"Test wallets active" else "$completed / ${rules.shopAdDailyLimit} claimed today",12f,c.ink2,Modifier.fillMaxWidth())
                         }
-                        DepotAction(if(remaining==0)"Complete for today" else "Watch ad · +$reward $label",{onShopAd(currency)},Modifier.weight(1f).height(40.dp).testTag("reward-currency"),
+                        val action=when {
+                            remaining==0 -> "Complete for today"
+                            adState==AdState.OFF -> "Enable rewarded ads"
+                            adState==AdState.PRIVACY -> "Review ad consent"
+                            adState==AdState.UNAVAILABLE -> "Retry loading ad"
+                            adState==AdState.LOADING -> "Loading ad…"
+                            adState==AdState.SHOWING -> "Ad in progress"
+                            else -> "Watch ad · +$reward $label"
+                        }
+                        DepotAction(action,{onShopAd(currency)},Modifier.weight(1f).height(40.dp).testTag("reward-currency"),
                             enabled=!blocked && remaining>0 && adActionable(adState),currency=currency)
                     }
                 }
@@ -303,7 +313,7 @@ internal fun WorkshopStore(settings:dev.david.tessel.platform.store.Settings,led
                                     horizontalAlignment=Alignment.CenterHorizontally){
                                     WorkshopPreview(settings,ledger,id,Modifier.fillMaxWidth().weight(1f),animated=false)
                                     FitText(label,12f,c.ink,Modifier.fillMaxWidth(),true)
-                                    FitText((if(sale)"Sale · " else "")+"${offer.price} ${offer.currency.label}",11f,if(offer.currency==DepotCurrency.GOLD)c.coin else c.accent,Modifier.padding(horizontal=2.dp))
+                                    FitText((if(sale)"Sale · " else "")+"${offer.price} ${offer.currency.label}",11f,if(offer.currency==DepotCurrency.GOLD)c.coin else c.accent,Modifier.fillMaxWidth())
                                 }
                             }
                         }}

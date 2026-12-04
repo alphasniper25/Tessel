@@ -108,9 +108,12 @@ tasks.register("shots") {
     dependsOn("testDebugUnitTest")
 }
 
-// ./gradlew distApk puts the signed release in dist/ as tesselv<version>.apk, ready to upload.
+// Export only an owner-signed release to dist/.
 tasks.register<Copy>("distApk") {
-    dependsOn("assembleRelease")
+    dependsOn(providers.provider {
+        require(signing.isNotEmpty()) { "Configure the release signing identity before running distApk." }
+        "assembleRelease"
+    })
     from(layout.buildDirectory.dir("outputs/apk/release")) { include("*.apk") }
     into(rootProject.layout.projectDirectory.dir("dist"))
     rename { "tesselv${android.defaultConfig.versionName}.apk" }

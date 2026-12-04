@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Launch, exercise and relaunch the same installed copy with its existing data.
 set -euo pipefail
-package=com.kreatonik.tessel.debug
+package=${2:-com.kreatonik.tessel.debug}
 adb install -r "$1"
 adb logcat -c
 launch() {
