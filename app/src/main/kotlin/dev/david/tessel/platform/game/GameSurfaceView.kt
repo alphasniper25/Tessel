@@ -151,9 +151,15 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     private val shopFlow = MutableStateFlow<ShopView?>(null)
     private val battleFrameFlow=MutableStateFlow(TankEvolution.BASIC)
     val battleFrame:StateFlow<TankEvolution> = battleFrameFlow
-    data class TechniqueView(val rank:Int=0,val active:Int=0,val cooldown:Int=0,val choice:Int=0,val blocked:String?=null)
+    data class TechniqueView(val rank:Int=0,val active:Int=0,val cooldown:Int=0,val choice:Int=0,val blocked:String?=null,val droneCommand:Int=0)
     private val techniqueFlow=MutableStateFlow(TechniqueView())
     val technique:StateFlow<TechniqueView> = techniqueFlow
+    fun commandDrones(command:Int)=onGameThread{
+        val frame=battleFrameFlow.value
+        if(current!=Mode.PLAYING || heldFlow.value || duelFlow.value || !frame.drones || command !in 0..2)return@onGameThread
+        if(playingAs==Role.CLIENT)client?.action(Wire.DRONE_COMMAND,(frame.ordinal shl 2) or command)
+        else world.commandDrones(HOST_PLAYER,command,frame.ordinal)
+    }
     fun activateTechnique()=onGameThread{
         if(current!=Mode.PLAYING||duelFlow.value||heldFlow.value)return@onGameThread
         if(playingAs==Role.CLIENT)client?.action(Wire.ACTIVATE_TECHNIQUE,battleFrameFlow.value.ordinal)
@@ -336,7 +342,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     }
 
     /** This run is in the ledger already; it must not be written twice. */
-    data class DefeatChoice(val run:UUID,val attempt:Int,val canWatch:Boolean,val waiting:Boolean=false,val kills:Int=0,val bosses:Int=0,val teammates:Int=1)
+    data class DefeatChoice(val run:UUID,val attempt:Int,val canWatch:Boolean,val waiting:Boolean=false,val kills:Int=0,val bosses:Int=0,val teammates:Int=1,val readyPhase:Boolean=false)
     private val decisionFlow=MutableStateFlow<DefeatChoice?>(null)
     val decision:StateFlow<DefeatChoice?> = decisionFlow
     private var attempt=0
@@ -384,20 +390,28 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         return true
     }
     fun decideContinue(choice:DefeatChoice,earned:Boolean)=onGameThread{
-        if(decisionFlow.value!=choice||choice.waiting||earned&&!choice.canWatch)return@onGameThread
+        if(decisionFlow.value!=choice||choice.waiting||earned&&!choice.canWatch&&!choice.readyPhase)return@onGameThread
         if(playingAs==Role.CLIENT){
             val sent=campaignClient?.send(Wire.reviveVote(choice.run,choice.attempt,earned),false)==true
             if(sent)decisionFlow.value=choice.copy(waiting=true)
-        }else if(!choice.canWatch&&!earned){decisionFlow.value=choice.copy(waiting=true)}else answerDefeat(0,choice.attempt,earned)
+        }else answerDefeat(0,choice.attempt,earned)
     }
     private fun answerDefeat(seat:Int,nonce:Int,earned:Boolean){
         val choice=decisionFlow.value?:return
         if(nonce!=choice.attempt||seat !in 0 until world.playerCount||pendingSeats and (1 shl seat)==0)return
         pendingSeats=pendingSeats and (1 shl seat).inv()
-        if(!earned){resolveDefeat();return}
+        if(!earned){earnedSeats=earnedSeats and (1 shl seat).inv();resolveDefeat();return}
         earnedSeats=earnedSeats or (1 shl seat)
         if(seat==0)decisionFlow.value=choice.copy(waiting=true)
-        if(pendingSeats==0)resolveDefeat()
+        if(pendingSeats!=0)return
+        if(choice.readyPhase || Integer.bitCount(decisionTeam)==1){resolveDefeat();return}
+        // A new nonce prevents a late or duplicate ad callback from counting as Ready.
+        val readyToken=++attempt
+        pendingSeats=decisionTeam
+        decisionFlow.value=choice.copy(attempt=readyToken,canWatch=false,waiting=false,readyPhase=true)
+        for(p in 1 until world.playerCount)if(decisionTeam and (1 shl p)!=0)
+            sendCampaign(p,CampaignMessage(CampaignMessage.DECIDE,choice.run,readyToken,p,CampaignMessage.READY_PROMPT,stage=choice.teammates))
+        handler.postDelayed({if(decisionFlow.value?.run==choice.run && decisionFlow.value?.attempt==readyToken)resolveDefeat()},Continues.decisionSeconds*1000L)
     }
     private fun resolveDefeat(){
         val choice=decisionFlow.value?:return
@@ -413,7 +427,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     }
     private fun guestDefeatMessage(m:CampaignMessage){
         when(m.kind){
-            CampaignMessage.DECIDE->{if(m.attempt<=attempt)return;attempt=m.attempt;guestAwaitTerminal=true;decisionFlow.value=DefeatChoice(m.id,m.attempt,m.value==1,kills=client?.latest?.kills?.get(me)?:0,bosses=client?.latest?.bossesDown?:0,teammates=m.stage.coerceIn(1,8));keepDecisionLink();enter(Mode.OVER)}
+            CampaignMessage.DECIDE->{if(m.attempt<=attempt)return;attempt=m.attempt;guestAwaitTerminal=true;decisionFlow.value=DefeatChoice(m.id,m.attempt,m.value==1,kills=client?.latest?.kills?.get(me)?:0,bosses=client?.latest?.bossesDown?:0,teammates=m.stage.coerceIn(1,8),readyPhase=m.value==CampaignMessage.READY_PROMPT);keepDecisionLink();enter(Mode.OVER)}
             CampaignMessage.RESUME->{if(m.attempt!=attempt)return;if(!excludedCampaign)ledger?.consumeTeamContinue(m.id,1 shl me,true);resetDecision();guestAwaitTerminal=true;restartClock();enter(Mode.PLAYING)}
             CampaignMessage.END->{if(m.attempt<attempt)return;resetDecision();terminalPending=true;client?.let(::followHost)}
         }
@@ -450,10 +464,11 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             else -> "${r.frame.label} · +0 XP"
         }
     }
+    private var lockedCombatStage=0
     private var localReceipt:dev.david.tessel.core.stats.StageReceipt?=null
     private var lastGuestLog:EncounterReport?=null
     private fun beginTracked(id:UUID?=UUID.randomUUID(),restore:Boolean=false){
-        resetDecision();attempt=0;localReceipt=null;lastGuestLog=null;participation.reset();encounters.reset()
+        resetDecision();attempt=0;lockedCombatStage=0;localReceipt=null;lastGuestLog=null;participation.reset();encounters.reset()
         excludedCampaign=ledger?.state?.value?.let{it.infiniteGold||it.infiniteGems}==true
         excludedCampaign=excludedCampaign||devRun||id==unrankedCheckpoint
         sandboxBook=if(!trainingFlow.value && BuildConfig.DEBUG && excludedCampaign && playingAs!=Role.CLIENT && !world.duel.on)CampaignBook() else null
@@ -797,7 +812,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
      */
     fun saveForLater() = onGameThread {
         // A duel has nothing to keep.
-        if (duelFlow.value || trainingFlow.value) return@onGameThread
+        if (duelFlow.value || trainingFlow.value || current!=Mode.SHOP) return@onGameThread
         when (playingAs) {
             Role.CLIENT -> client?.action(Wire.SAVE)
             Role.HOST -> saveAndStop()
@@ -1139,7 +1154,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         val blocked=techniqueBlock(
             Techniques.of(frame,choice).kind, top?.hp?.get(me) ?: pl.hp[me],
             top?.maxHp?.get(me) ?: pl.maxHp[me], top?.stun?.get(me) ?: pl.stun[me])
-        techniqueFlow.value=TechniqueView(rank,(active+TICK_HZ-1)/TICK_HZ,(cooldown+TICK_HZ-1)/TICK_HZ,choice,blocked)
+        techniqueFlow.value=TechniqueView(rank,(active+TICK_HZ-1)/TICK_HZ,(cooldown+TICK_HZ-1)/TICK_HZ,choice,blocked,top?.droneCommand?.get(me) ?: pl.expansionProfiles[me].droneCommand(frame))
         if(current==Mode.PLAYING&&playingAs==Role.CLIENT&&rank>0&&active>0&&!inputs[0].fire&&
             Techniques.of(frame,choice).kind==TechniqueKind.AUTO_AIM)
             localView.assistAim(me,inputs[0],top?.range?.get(me)?:pl.range(me),replica=true)
@@ -1181,6 +1196,11 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         } else {
             val h = host
             if (current == Mode.PLAYING) {
+                // A ranked checkpoint is spent when the wave starts. A completed shop is still resumable.
+                val id=campaignId
+                if(id!=null && !excludedCampaign && world.phase==Phase.FIGHT && world.stage!=lockedCombatStage){
+                    if(ledger?.freezeCampaign(id,world.stage)==true)lockedCombatStage=world.stage
+                }
                 stress?.apply(world, inputs[0])
                 pendingNanos += if (gameSpeed == 1f) usable else (usable * gameSpeed).toLong()
                 while (pendingNanos >= STEP_NANOS) {
@@ -1385,8 +1405,8 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     /** Host: in the shop the run is kept as it is; mid-stage, as it was when that stage's shop closed. */
     private fun saveAndStop() {
         if(trainingFlow.value)return
-        if (playingAs != Role.HOST) return
-        if (world.phase == Phase.SHOP) keep()
+        if (playingAs != Role.HOST || world.phase!=Phase.SHOP || current!=Mode.SHOP) return
+        keep()
         val cp = checkpoint ?: trackedCheckpoint()
         if(onCheckpoint?.invoke(cp)==false){return}
         onSaved?.invoke(cp)

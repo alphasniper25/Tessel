@@ -53,6 +53,7 @@ def check_edited_config(compiler, tmp):
     asset["playtest"]["xp"]["gemsPerMissingXp"] = 3
     asset["playtest"]["cosmetics"]["baseGold"] = 122
     asset["global"]["campaign"]["impossibleMaxHitHullShare"] = .375
+    asset["global"]["campaign"]["impossibleHitCap"] = 31
     asset["abilities"]["specialists"]["broadsideRail"]["seconds"] = 7
     asset["shop"]["rankBase"] = 17
     asset["abilities"]["unlocks"]["REPAIR"]["gems"] = 11

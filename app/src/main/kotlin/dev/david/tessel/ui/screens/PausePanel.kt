@@ -26,7 +26,7 @@ import dev.david.tessel.ui.theme.Space
 import dev.david.tessel.ui.theme.Theme
 import dev.david.tessel.ui.theme.Type
 
-private enum class Asking { NOTHING, SAVE, LEAVE }
+private enum class Asking { NOTHING, LEAVE }
 
 /**
  * The pause menu: what to do on the left, the run so far on the right. Alone,
@@ -41,7 +41,6 @@ fun PausePanel(
     stats: RunSummary?,
     onResume: () -> Unit,
     onSettings: () -> Unit,
-    onSave: () -> Unit,
     onLeave: () -> Unit,
     practice: Boolean = false,
     duel: Boolean = false,
@@ -69,21 +68,12 @@ fun PausePanel(
                         SecondaryButton("Leave Tutorial", onLeave, Modifier.fillMaxWidth())
                     } else {
                         if (!duel) {
-                            if (coop) PrimaryButton("Save co-op run", { asking = Asking.SAVE }, Modifier.fillMaxWidth())
-                            else SecondaryButton("Save and Quit", { asking = Asking.SAVE }, Modifier.fillMaxWidth())
+                            Text("Save and exit from the shop between stages.",Type.footnote,c.ink2)
                             Spacer(Modifier.height(Space.x3))
                         }
                         SecondaryButton(if (coop) "Leave Game" else "Leave Run", { asking = Asking.LEAVE }, Modifier.fillMaxWidth(), tint = c.danger)
                     }
                 }
-                Asking.SAVE -> Confirm(
-                    question = if (coop) "Save and stop for everyone?" else "Save this run and quit?",
-                    detail = listOfNotNull(stats?.let { picksUp(it.stage) }, if(coop) "Find it on the host’s phone in Play together → Saved co-op runs." else null).joinToString(" "),
-                    action = if (coop) "Save and Stop" else "Save and Quit",
-                    danger = false,
-                    onCancel = { asking = Asking.NOTHING },
-                    onConfirm = onSave,
-                )
                 Asking.LEAVE -> Confirm(
                     question = when {
                         !coop -> "Leave and lose this run?"
@@ -91,9 +81,9 @@ fun PausePanel(
                         else -> "Leave this game?"
                     },
                     detail = when {
-                        !coop -> "The run is not kept. Save and Quit keeps it for later."
+                        !coop -> "Leaving ends your run. You can save at the next shop."
                         duel && host -> "The duel ends for everyone."
-                        host -> "The game ends for everyone and is not saved. Use Save co-op run to keep it."
+                        host -> "Leaving ends the game for everyone. You can save at the next shop."
                         else -> "The others carry on without you."
                     },
                     action = "Leave",
@@ -115,10 +105,6 @@ fun PausePanel(
         }
     }
 }
-
-/** Where a saved run starts again: the shop before the stage being played, or the start when there was no shop yet. */
-private fun picksUp(stage: Int) =
-    if (stage <= 1) "It starts over from stage 1, with the same players." else "You carry on in the shop before stage $stage, with what you had then."
 
 @Composable
 private fun Confirm(question: String, detail: String, action: String, danger: Boolean, onCancel: () -> Unit, onConfirm: () -> Unit) {

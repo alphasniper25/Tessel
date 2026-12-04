@@ -328,6 +328,16 @@ class Renderer(private val density: Float, palette: Palette) {
             val x = view.screenX(lerp(e.prevX[i], e.x[i], blend))
             val y = view.screenY(lerp(e.prevY[i], e.y[i], blend))
             val r = def.radius * view.scale
+            if(type==Bestiary.RAMPART && e.cue[i]>.5f){
+                val cast=dev.david.tessel.core.sim.RampartCast
+                line.color=palette.danger;line.strokeWidth=2f*density;line.alpha=200
+                for(port in 0 until cast.PORTS){
+                    val cx=view.screenX(cast.x(e.x[i],port));val cy=view.screenY(cast.y(e.y[i],port))
+                    canvas.drawCircle(cx,cy,20f*view.scale,line)
+                    canvas.drawCircle(cx,cy,(45f-24f*e.cue[i])*view.scale,line)
+                }
+                line.color=palette.ink;canvas.drawCircle(x,y,r*1.15f,line);line.alpha=255
+            }
             if (!visible(canvas,x,y,r*1.5f+10f*density)) continue
             if(type==Bestiary.CORE && w.core.hazards.hidden>0){line.color=palette.ink3;line.strokeWidth=2f*density;line.alpha=100;canvas.drawCircle(x,y,r,line);line.alpha=255;continue}
             val flashing = e.flash[i] > 0

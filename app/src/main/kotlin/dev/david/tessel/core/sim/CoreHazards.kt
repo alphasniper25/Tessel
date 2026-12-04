@@ -41,7 +41,7 @@ class CoreHazards(private val w: World) {
                 else -> 1f
             }
             nextBeam=(B.Enemies.CoreHazards.beamInterval*TICK_HZ*pressure).toInt()
-            target=w.nearestPlayer(e.x[i],e.y[i],visibleOnly=true); if(target>=0){warning=if(w.difficulty==dev.david.tessel.core.content.Difficulty.IMPOSSIBLE)1 else (TICK_HZ*pressure).toInt();val dx=p.x[target]-e.x[i];val dy=p.y[target]-e.y[i];val d=sqrt(dx*dx+dy*dy).coerceAtLeast(.1f);val at=(d-B.Enemies.CoreHazards.beamLead).coerceAtLeast(0f);headX=e.x[i]+dx/d*at;headY=e.y[i]+dy/d*at}
+            target=w.nearestPlayer(e.x[i],e.y[i],visibleOnly=true); if(target>=0){warning=(TICK_HZ*pressure).toInt();val dx=p.x[target]-e.x[i];val dy=p.y[target]-e.y[i];val d=sqrt(dx*dx+dy*dy).coerceAtLeast(.1f);val at=(d-B.Enemies.CoreHazards.beamLead).coerceAtLeast(0f);headX=e.x[i]+dx/d*at;headY=e.y[i]+dy/d*at}
         }
         if(warning>0 && --warning==0) firing=B.Enemies.CoreHazards.beamSeconds*TICK_HZ
         if(firing>0 && hidden==0){

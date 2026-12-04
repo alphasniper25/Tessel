@@ -69,7 +69,7 @@ class UpgradeEffectTest {
         val start = world.players.x[0]
         inputs[0].moveX = 1f
         repeat(TICK_HZ) { world.step(inputs) }
-        assertEquals(start + Balance.PLAYER_SPEED * 1.3f, world.players.x[0], 0.5f)
+        assertEquals(start + Balance.PLAYER_SPEED * 1.225f, world.players.x[0], 0.5f)
     }
 
     @Test

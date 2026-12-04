@@ -154,11 +154,16 @@ private fun RoundAction(label:String, action:()->Unit,selected:Boolean=false,sha
     }
 }
 
+private val droneButtons=listOf(BattleButton.ATTACK,BattleButton.FOCUS,BattleButton.GUARD)
+
 @Composable
 internal fun BattleControls(layout:Map<BattleButton,ButtonPlacement>,frame:TankEvolution,tech:GameSurfaceView.TechniqueView,
-    showActions:Boolean,pause:()->Unit,ability:()->Unit){
+    showActions:Boolean,pause:()->Unit,ability:()->Unit,command:(Int)->Unit={}){
     BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout).padding(4.dp)){
         PlacedButton(BattleButton.PAUSE,layout){shape->RoundAction("Pause",pause,shape=shape,pauseIcon=true)}
+        if(showActions && frame.drones)for((index,button) in droneButtons.withIndex()){
+            PlacedButton(button,layout){shape->RoundAction(button.title,{command(index)},tech.droneCommand==index,shape)}
+        }
         if(showActions && tech.rank>0)PlacedButton(BattleButton.ABILITY,layout){shape->
             TechniqueControl(frame,tech.active,tech.cooldown,tech.choice,Modifier.fillMaxSize(),shape,tech.blocked,ability)
         }
@@ -202,7 +207,7 @@ internal fun BattleLayoutEditor(initial:Map<BattleButton,ButtonPlacement>,save:(
                 }){shape->RoundAction(button.title,{selected=button},selected==button,shape,{
                     selected=button
                     setPlacement(button){it.doubleTap()}
-                }, compact="ϟ",pauseIcon=button==BattleButton.PAUSE)}
+                }, compact=if(button==BattleButton.ABILITY)"ϟ" else button.title.take(1),pauseIcon=button==BattleButton.PAUSE)}
             }
         }
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){

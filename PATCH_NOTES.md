@@ -1,5 +1,15 @@
 # TESSEL patch notes
 
+## Alpha 18.37 · Build 85 test candidate
+
+- Impossible hits top out at 5 HP. The smaller-hull protection still applies. Impossible bosses gain 100% base health. Easy gains 15%, Normal 35% and Hard 65%.
+- Stage-shop prices fall 50% at stage 1 and 75% by stage 42. Base movement rises from 225 to 250 units per second, with smaller movement upgrades. Campaigns pay more stage Gold and award tank XP faster.
+- Attack, Focus and Guard can be placed separately in the HUD editor and changed during combat. Focus splits the fleet. Drone cruising speed benefits from bullet speed and keeps pace with the pilot.
+- Mothership is a Basic special at stage 35. Dreadnought follows Overlord. Playing a frame in a ranked campaign unlocks its research for free. The tank tree displays the current branch.
+- All existing bosses have phase-specific openings. Lancer telegraphs charges, Lattice leaves a crossfire when it blinks, and Rampart shields itself while four floor marks count down to outward volleys. The Core's tracking beam gives a visible warning on Impossible. Rammer-family tanks phase through enemy bullets, leaving them in play for teammates.
+- Co-op requires a separate Ready tap from everyone after all rewarded continues finish. Nearby teammate revives take 2–5 seconds, depending on difficulty and stage. Ranked stage entry spends the previous checkpoint. Use Save & Exit in the shop.
+- The workshop adds 230 Dusk color editions. New finishes share their source geometry, retain their colors in multiplayer, and use the same one-byte-per-slot network budget. Co-op requires wire 37 on every phone. Existing inventories and saves have readers for previous formats.
+
 ## Alpha 18.36 · Build 84
 
 - Tap the Gold or Gem wallet to open its matching shop tab. When Play has no prices, that tab explains how to earn currency and opens Rewards.

@@ -81,7 +81,7 @@ class ShopTest {
     @Test
     fun pricesClimbWithLevelAndWithStage() {
         assertTrue(Upgrades.price(Upgrades.DAMAGE, 3, 1) > Upgrades.price(Upgrades.DAMAGE, 2, 1))
-        assertEquals(Upgrades.of(Upgrades.DAMAGE).basePrice, Upgrades.price(Upgrades.DAMAGE, 0, 1))
+        assertEquals(Upgrades.of(Upgrades.DAMAGE).basePrice/2, Upgrades.price(Upgrades.DAMAGE, 0, 1))
         assertTrue(Upgrades.price(Upgrades.DAMAGE, 0, 8) > Upgrades.price(Upgrades.DAMAGE, 0, 1))
         assertTrue(Upgrades.healPrice(10) > Upgrades.healPrice(1))
     }

@@ -224,7 +224,7 @@ internal fun TesselApp(
         if (mode == Mode.PLAYING) {
             dev.david.tessel.ui.screens.BattleControls(
                 settings.battleLayout,battleFrame,technique,tutorialNow==null && !held && !duel,
-                game::pause,game::activateTechnique
+                game::pause,game::activateTechnique,game::commandDrones
             )
         }
         val waitingOnSomeone = lobbyState is LobbyState.Reconnecting || held
@@ -236,7 +236,6 @@ internal fun TesselApp(
                 duel = duel,
                 onResume = game::resume,
                 onSettings = { settingsOpen = true },
-                onSave = game::saveForLater,
                 onLeave = { if (tutorial != null) game.leaveRun() else if (coop) abandonCoop() else game.abandonRun() },
                 practice = tutorial != null || training,
                 onTree = if(!duel && tutorial==null) ({ treeOpen=true;game.menuSound() }) else null,
@@ -251,7 +250,6 @@ internal fun TesselApp(
                 stats = if (duel) null else runStats,
                 duel = duel,
                 onKeepPlaying = game::resume,
-                onSave = game::saveForLater,
             )
         }
 
@@ -268,7 +266,7 @@ internal fun TesselApp(
             }
         }
 
-        decision?.let{choice->dev.david.tessel.ui.screens.ContinuePanel(choice,adState,{requestAd(dev.david.tessel.platform.ads.AdPlacement.CONTINUE){game.decideContinue(choice,true)}},{game.decideContinue(choice,false)},{ads.enable(settings.rewardedContinues)},reason=eligibility,leave=if(coop)({leaveCoop()}) else null)}
+        decision?.let{choice->dev.david.tessel.ui.screens.ContinuePanel(choice,adState,{requestAd(dev.david.tessel.platform.ads.AdPlacement.CONTINUE){game.decideContinue(choice,true)}},{game.decideContinue(choice,false)},{ads.enable(settings.rewardedContinues)},reason=eligibility,ready={game.decideContinue(choice,true)},leave=if(coop)({leaveCoop()}) else null)}
         RunOverCard(
             visible = mode == Mode.OVER && decision==null,
             summary = summary ?: lastSummary,
@@ -295,7 +293,7 @@ internal fun TesselApp(
                     SecondaryButton("Leave Game", abandonCoop, tint = c.danger)
                     if (lost?.host == true) {
                         // Saved with everyone in it, so the missing player has their seat next time.
-                        if(!training) SecondaryButton("Save co-op run", game::saveForLater)
+                        if(!training) Text("Save at the next stage shop.",Type.footnote,c.ink2)
                         PrimaryButton("Play On Without Them", {
                             lobby.continueWithout()
                             game.resume()

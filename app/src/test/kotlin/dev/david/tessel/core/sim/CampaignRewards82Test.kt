@@ -14,7 +14,7 @@ class CampaignRewards82Test {
         for(seats in listOf(1,2,8)) for(win in listOf(false,true)) for(left in listOf(false,true)) {
             val l=Ledger()
             val run=result(seats,win,left)
-            val gold=when {left->0; win && seats==1->250; win->312; seats==1->40; else->50}
+            val gold=when {left->0; win && seats==1->300; win->375; seats==1->50; else->62}
             val gems=when {left->0; win && seats==1->7; win->12; seats==1->1; else->2}
             assertEquals(gold,l.campaignGold(run))
             assertEquals(gems,l.campaignGems(run))
@@ -34,7 +34,7 @@ class CampaignRewards82Test {
             val controls=Array(MAX_PLAYERS){PlayerInput()}
             repeat(1080){progress.step(w,controls,true,0)}
             val receipt=requireNotNull(progress.receipt(w,id,0))
-            assertEquals(if(seats==1)10 else 12,receipt.xp)
+            assertEquals(if(seats==1)12 else 15,receipt.xp)
             if(seats>1)assertNull(progress.receipt(w,id,1))
             val l=Ledger()
             l.campaign.begin(id)
@@ -42,9 +42,38 @@ class CampaignRewards82Test {
             assertFalse(l.campaign.award(receipt,1))
             val entry=result(seats)
             val award=l.campaign.finish(id,TankEvolution.BASIC,true,entry.teamRewardPercent)
-            assertEquals(if(seats==1)16 else 20,award!!.earned)
+            assertEquals(if(seats==1)20 else 25,award!!.earned)
             assertNull(l.campaign.finish(id,TankEvolution.BASIC,true,entry.teamRewardPercent))
         }
+    }
+
+    @Test fun duskFinishesRoundTripThroughLedgerAndWire(){
+        val l=Ledger()
+        assertEquals(460,Workshop.items.size)
+        val slots=IntArray(FinishSlot.entries.size){-1}
+        for(i in 230 until Workshop.items.size){
+            val f=Workshop.items[i]
+            l.campaign.ownEffect(i)
+            val slot=f.slot.ordinal
+            assertTrue(l.campaign.equip(slot,i))
+            slots[slot]=i
+            assertEquals(i,Workshop.decodeSlot(slot,Workshop.encodeSlot(i)))
+        }
+        val restored=Ledger.read(l.write())!!
+        for(i in 230 until 460)assertTrue(restored.campaign.ownsEffect(i))
+        for(slot in slots.indices)assertEquals(slots[slot],restored.campaign.selected(slot))
+        assertEquals(Workshop.paintColors.size,Workshop.items.takeLast(20).map{Workshop.paint(it.id-Workshop.FIRST)}.distinct().size)
+    }
+
+    @Test fun clearedBasicRevealsSpecialsAndOnlyThePilotedTankUnlocks(){
+        val l=Ledger()
+        val t=Tally()
+        t.discoverFinalBasic(TankEvolution.BASIC,35)
+        t.discover(TankEvolution.MOTHERSHIP)
+        l.merge(t.snapshot())
+        assertTrue(l.ownsTank(TankEvolution.MOTHERSHIP))
+        assertTrue(l.knowsTank(TankEvolution.PRISM))
+        assertFalse(l.ownsTank(TankEvolution.PRISM))
     }
 
     @Test fun startingStatsMatchLiveClassesAcrossDifficultyAndProgression() {

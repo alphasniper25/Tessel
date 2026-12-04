@@ -19,6 +19,7 @@ data class CampaignMessage(val kind:Int,val id:UUID,val attempt:Int=0,val seat:I
     }
     fun receipt()=StageReceipt(id,stage,TankEvolution.entries[frame],value,kills,bosses,kind!=PARTIAL)
     companion object{
+        const val READY_PROMPT=2
         const val TYPE=16
         const val CAPABILITY=1;const val BEGIN=2;const val RECEIPT=3;const val DECIDE=4;const val ANSWER=5
         const val RESUME=6;const val END=7;const val COMBAT_CAP=8;const val PARTIAL=9;const val SHORT_CLEAR=10
@@ -35,7 +36,7 @@ data class CampaignMessage(val kind:Int,val id:UUID,val attempt:Int=0,val seat:I
             if(kind !in listOf(CAPABILITY,COMBAT_CAP)&&id==ZERO)return null
             if(kind in listOf(CAPABILITY,COMBAT_CAP)&&(id!=ZERO||m.value!=0))return null
             if(kind==BEGIN && m.value !in 0..2)return null
-            if(kind in listOf(DECIDE,ANSWER)&&m.value !in 0..1)return null
+            if(kind==DECIDE && m.value !in 0..READY_PROMPT || kind==ANSWER && m.value !in 0..1)return null
             if(kind==RECEIPT&&(m.stage==0||m.value !in 1..dev.david.tessel.core.balance.GameBalance.Playtest.Xp.maxPerStage))return null
             if(kind in listOf(PARTIAL,SHORT_CLEAR)&&(m.stage==0||m.value!=0))return null
             return m

@@ -154,6 +154,13 @@ class ExpansionProfile private constructor(private val counts:List<Int>, private
         alternate(frame) || (frame.barrels>1 && !frame.drones && loadFlags[frame.ordinal] and 4 != 0) -> 1
         else -> 0
     }
+    fun withDroneCommand(frame:TankEvolution, command:Int):ExpansionProfile {
+        require(frame.drones && command in 0..2)
+        if(droneCommand(frame)==command)return this
+        val updated=loadFlags.toMutableList()
+        updated[frame.ordinal]=(updated[frame.ordinal] and 15) or (command shl 4)
+        return ExpansionProfile(counts,updated)
+    }
     fun droneCommand(frame:TankEvolution) = loadFlags[frame.ordinal] ushr 4
     fun hasDroneCommands() = droneFrames.any { droneCommand(it) != 0 }
     fun cycling(frame:TankEvolution)=frame.barrels>1 && !frame.drones && modeIndex(frame)==1
@@ -276,14 +283,14 @@ class ExpansionProfile private constructor(private val counts:List<Int>, private
             require(counts.take(BASE_BYTES).sum()-counts[ExpansionEffect.SIGNATURE.ordinal]<=PassiveExpansion.MAX_OWNED&&counts[ExpansionEffect.SIGNATURE.ordinal] in 0..95)
             fun unlocked(s:Int)=(0 until ExpansionEffect.entries.size).any{counts[s*ExpansionEffect.entries.size+it]>0}
             for(sector in PassiveExpansion.sectors)if(unlocked(sector.id))require(sector.parent?.let{it==PassiveExpansion.UNIVERSAL||unlocked(it)}?:true)
-            for(f in TankEvolution.entries){val raw=counts[BASE_BYTES+f.ordinal];require((raw and 127) in 0..Techniques.MAX_RANK);if(raw>0 || flags[f.ordinal]!=0)require(unlocked(PassiveExpansion.frameId(f)))}
+            for(f in TankEvolution.entries){val raw=counts[BASE_BYTES+f.ordinal];require((raw and 127) in 0..Techniques.MAX_RANK);if(raw>0 || (flags[f.ordinal] and 15)!=0)require(unlocked(PassiveExpansion.frameId(f)))}
             for(f in TankEvolution.entries){
                 val fitting=counts[PRE_FITTING_BYTES+f.ordinal]
                 require(fitting in 0..TankMastery.MAX_RANK && (fitting==0 || unlocked(PassiveExpansion.frameId(f))))
             }
             val modes=counts[PRE_FITTING_BYTES-1];require(modes and (Techniques.FOCUS or Techniques.GUARD).inv()==0)
             if(modes!=0)require(unlocked(Techniques.droneSector))
-            return if(counts.all{it==0})EMPTY else ExpansionProfile(counts,flags)
+            return if(counts.all{it==0} && flags.all{it==0})EMPTY else ExpansionProfile(counts,flags)
         }
     }
 }

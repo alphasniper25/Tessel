@@ -397,10 +397,17 @@ internal class Brains(private val w: World) {
         // Each phase has a readable opening even when a team reaches its damage gate immediately.
         if (e.phaseTicks[i]==TELL_TICKS && target>=0) {
             val aim=angleTo(i,target)
-            when(phase) {
-                1 -> shoot(e.x[i],e.y[i],aim,180f,def.radius)
-                2 -> fan(e.x[i],e.y[i],aim,3,.26f,190f,def.radius)
-                3 -> ring(e.x[i],e.y[i],8,aim,200f,def.radius)
+            val x=e.x[i];val y=e.y[i];val radius=def.radius
+            when(e.type[i]){
+                Bestiary.HEXARCH -> ring(x,y,6,aim+HALF_PI/3,170f+phase*12,radius)
+                Bestiary.LANCER -> for(sign in intArrayOf(-1,1))fan(x,y,aim+sign*.44f,phase,.13f,190f,radius)
+                Bestiary.APIARY -> fan(x,y,aim,1+2*phase,.22f,150f,radius)
+                Bestiary.GYRE -> ring(x,y,phase+2,e.angle[i]+HALF_PI,160f,radius)
+                Bestiary.RAMPART -> fan(x,y,aim,3+2*phase,.28f,125f,radius)
+                Bestiary.PENDULUM -> for(side in intArrayOf(-1,1))fan(x,y,aim+side*HALF_PI,phase+1,.18f,180f,radius)
+                Bestiary.LATTICE -> ring(x,y,4,if(phase%2==0)HALF_PI/2 else 0f,200f,radius)
+                Bestiary.SOWER -> ring(x,y,4+phase*2,aim+.25f,80f,radius)
+                Bestiary.CORE -> fan(x,y,aim,1+2*phase,.16f,200f,radius)
             }
         }
         when (e.type[i]) {
@@ -432,7 +439,23 @@ internal class Brains(private val w: World) {
         if(e.type[i]==Bestiary.LATTICE && phase>=2) {
             val beat=(e.phaseTicks[i]-1) % (if(phase==2) 300 else 210)
             if(beat in 1..TELL_TICKS) e.cue[i]=beat/TELL_TICKS.toFloat()
-            if(beat==TELL_TICKS) blink(i,def.radius)
+            if(beat==TELL_TICKS){
+                ring(e.x[i],e.y[i],4,e.angle[i]+HALF_PI/2,135f,def.radius)
+                blink(i,def.radius)
+            }
+        }
+        if(e.type[i]==Bestiary.RAMPART){
+            val beat=RampartCast.beat(e.phaseTicks[i],phase)
+            if(beat in 1..RampartCast.WARNING){
+                dvx=0f;dvy=0f;e.kx[i]=0f;e.ky[i]=0f
+                e.cue[i]=.55f+.45f*beat/RampartCast.WARNING
+                if(beat==RampartCast.WARNING){
+                    for(port in 0 until RampartCast.PORTS){
+                        ring(RampartCast.x(e.x[i],port),RampartCast.y(e.y[i],port),
+                            4+phase,port*.35f,135f,8f)
+                    }
+                }
+            }else e.cue[i]*=.48f
         }
         if (!charging) keepIn(i, def.radius)
     }
@@ -526,11 +549,11 @@ internal class Brains(private val w: World) {
                 }
                 if (e.modeTicks[i] >= seconds(B.Enemies.BossPatterns.Lancer.hoverSeconds) && target >= 0) {
                     e.angle[i] = angleTo(i, target)
-                    enter(i, if(w.difficulty==Difficulty.IMPOSSIBLE) LANCE_CHARGE else LANCE_WINDUP)
+                    enter(i, LANCE_WINDUP)
                 }
             }
             LANCE_WINDUP -> {
-                val windup = seconds((if (phase == 3) B.Enemies.BossPatterns.Lancer.lateWindup else B.Enemies.BossPatterns.Lancer.windup) * if(w.difficulty==Difficulty.HARD) .75f else 1f)
+                val windup = seconds((if (phase == 3) B.Enemies.BossPatterns.Lancer.lateWindup else B.Enemies.BossPatterns.Lancer.windup) * when(w.difficulty){Difficulty.IMPOSSIBLE -> .6f; Difficulty.HARD -> .75f; else -> 1f})
                 e.cue[i] = e.modeTicks[i] / windup.toFloat()
                 if (e.modeTicks[i] >= windup) enter(i, LANCE_CHARGE)
             }
@@ -548,7 +571,7 @@ internal class Brains(private val w: World) {
                     e.aux[i] += 1f
                     if (phase == 3 && e.aux[i] < 3f && target >= 0) {
                         e.angle[i] = angleTo(i, target)
-                        enter(i, if(w.difficulty==Difficulty.IMPOSSIBLE) LANCE_CHARGE else LANCE_WINDUP)
+                        enter(i, LANCE_WINDUP)
                     } else {
                         e.aux[i] = 0f
                         e.timer[i] = seconds(B.Enemies.BossPatterns.Lancer.recoverySeconds)
@@ -565,7 +588,7 @@ internal class Brains(private val w: World) {
         chase(i, target, def.speed * scale)
         val wave = seconds(if (phase == 1) B.Enemies.BossPatterns.Apiary.firstWaveSeconds else B.Enemies.BossPatterns.Apiary.laterWaveSeconds)
         if (e.modeTicks[i] % wave == seconds(1f) && escorts < 10) {
-            val n = if (phase == 1) 5 else 6
+            val n = minOf(3+phase,10-escorts)
             for (k in 0 until n) {
                 val a = k * TWO_PI / n
                 w.spawnEnemy(Bestiary.DRONE, e.x[i] + cos(a) * def.radius, e.y[i] + sin(a) * def.radius)

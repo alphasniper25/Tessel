@@ -495,7 +495,7 @@ class ClientSession(val me: Int, private var players: Int, private val send: (By
         // A drone pilot's projectile damage is host-authoritative so delayed
         // drone snapshots cannot produce a false local hit before interception.
         val snap=latest
-        if(snap!=null && !hostDecidesShots(snap)) for (i in 0 until drift.count) {
+        if(snap!=null && (snap.duel || !snap.evolution[me].melee) && !hostDecidesShots(snap)) for (i in 0 until drift.count) {
             if (renderTick < drift.born[i]) continue
             val dx = drift.x(i, renderTick) - px
             val dy = drift.y(i, renderTick) - py

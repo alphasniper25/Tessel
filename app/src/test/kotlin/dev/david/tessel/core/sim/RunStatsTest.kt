@@ -55,7 +55,7 @@ class RunStatsTest {
         world.players.hp[1] = 0
         world.players.x[0] = world.players.x[1] + 30f
         world.players.y[0] = world.players.y[1]
-        repeat(REVIVE_TICKS) { world.step(inputs) }
+        repeat(world.reviveTicks()) { world.step(inputs) }
         assertTrue(world.players.alive(1))
         assertEquals(1, world.players.revived[0])
         assertEquals(0, world.players.revived[1])

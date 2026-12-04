@@ -34,14 +34,14 @@ class FinishArt{
     /** Single stroke trailing a projectile. Its head is the projectile's actual position. */
     fun trailColor(index: Int, fallback: Int): Int {
         val item = Workshop.items.getOrNull(index) ?: return fallback
-        return if (item.slot == FinishSlot.DRONE) colors[item.palette] else fallback
+        return if (item.slot == FinishSlot.DRONE) swatch(item) else fallback
     }
 
     fun shotTrail(c: Canvas, index: Int, x: Float, y: Float, ux: Float, uy: Float, radius: Float) {
         val item = Workshop.items.getOrNull(index) ?: return
         if (item.slot != FinishSlot.DRONE) return
         val length = radius * (2.1f + .18f * item.variant + .12f * item.pattern)
-        pen.color = colors[item.palette]
+        pen.color = swatch(item)
         pen.alpha = 155
         pen.style = Paint.Style.STROKE
         pen.strokeCap = Paint.Cap.ROUND
@@ -71,15 +71,17 @@ class FinishArt{
     private val pen=Paint(Paint.ANTI_ALIAS_FLAG)
     private val path=Path()
     private val colors=intArrayOf(0xffffbc60.toInt(),0xff83d6ff.toInt(),0xff75e3b9.toInt(),0xffd4acff.toInt())
+    private fun swatch(item:dev.david.tessel.core.content.Finish)=Workshop.tint(item,
+        if(item.templateId>=230)Workshop.paintColors[item.palette] else colors[item.palette])
     fun mount(c:Canvas,index:Int,x:Float,y:Float,r:Float,heading:Float,opacity:Int=255){
         val item=Workshop.items.getOrNull(index)?:return
         fun color(argb:Int){ pen.color=argb; pen.alpha=opacity }
         c.save();c.translate(x,y);c.rotate(heading);c.scale(r,r)
-        if(item.id in 270..289){
+        if(item.templateId in 270..289){
             val n=item.pattern
             for(side in intArrayOfSides){
                 c.save();c.scale(1f,side)
-                color(Workshop.paintColors[item.palette]);pen.style=Paint.Style.FILL
+                color(swatch(item));pen.style=Paint.Style.FILL
                 for(i in 0 until n){
                     val offset=(i-(n-1)*.5f)*.38f
                     c.save();c.translate(offset,.75f)
@@ -88,17 +90,17 @@ class FinishArt{
                         1->{path.rewind();path.moveTo(-.20f,.30f);path.lineTo(.18f,0f);path.lineTo(-.10f,-.09f);path.close();c.drawPath(path,pen)}
                         2->{pen.strokeWidth=.045f;c.drawLine(0f,0f,-.13f,.32f,pen);c.drawCircle(-.13f,.32f,.09f,pen)}
                         3->{c.drawRect(-.08f,0f,.08f,.30f,pen);c.drawOval(-.16f,.24f,.16f,.37f,pen)}
-                        else->{c.drawOval(-.18f,-.10f,.18f,.24f,pen);color(0xff203344.toInt());c.drawCircle(0f,.10f,.065f,pen);color(Workshop.paintColors[item.palette])}
+                        else->{c.drawOval(-.18f,-.10f,.18f,.24f,pen);color(0xff203344.toInt());c.drawCircle(0f,.10f,.065f,pen);color(swatch(item))}
                     };c.restore()
                 };c.restore()
             }
-        }else if(item.id<220){
+        }else if(item.templateId<220){
             draw(c,index,-.43f,-.5f,.39f,alpha=220*opacity/255)
         }else{
             for(side in intArrayOfSides){
                 c.save();c.scale(1f,side)
-                color(if(item.id>=230)Workshop.paintColors[item.palette] else colors[item.palette]);pen.style=Paint.Style.FILL
-                when(item.id){
+                color(swatch(item));pen.style=Paint.Style.FILL
+                when(item.templateId){
                     228->{c.drawRoundRect(-.34f,.65f,-.21f,1.11f,.05f,.05f,pen);c.drawOval(-.58f,.91f,.04f,1.20f,pen)}
                     229->{path.rewind();path.moveTo(-.92f,.62f);path.lineTo(.65f,.62f);path.lineTo(.91f,.83f);path.lineTo(.38f,1.07f);path.lineTo(-.84f,1.02f);path.close();c.drawPath(path,pen)
                         color(0xff29343d.toInt());c.drawRoundRect(-.66f,.78f,.42f,.88f,.04f,.04f,pen)}
@@ -116,7 +118,7 @@ class FinishArt{
     fun mark(c:Canvas,index:Int,x:Float,y:Float,r:Float,heading:Float,alpha:Int){
         val item=Workshop.items.getOrNull(index)
         c.save();c.translate(x,y);c.rotate(heading);c.scale(r,r)
-        pen.color=if(index==STANDARD_TREAD)0xff859098.toInt() else colors[item?.palette?:0]
+        pen.color=if(index==STANDARD_TREAD)0xff859098.toInt() else item?.let(::swatch)?:colors[0]
         pen.alpha=if(index==STANDARD_TREAD)alpha/2 else alpha.coerceIn(0,255)
         pen.style=Paint.Style.FILL
         for(side in intArrayOfSides){
@@ -133,9 +135,9 @@ class FinishArt{
         val item=Workshop.items.getOrNull(index)?:return
         if(r<=0)return
         val v=item.variant
-        pen.color=if(item.id>=230)Workshop.paintColors[item.palette] else colors[item.palette];pen.alpha=alpha.coerceIn(0,255);pen.style=Paint.Style.STROKE;pen.strokeWidth=max(1f,r*.10f);pen.strokeCap=Paint.Cap.ROUND
+        pen.color=swatch(item);pen.alpha=alpha.coerceIn(0,255);pen.style=Paint.Style.STROKE;pen.strokeWidth=max(1f,r*.10f);pen.strokeCap=Paint.Cap.ROUND
         c.save();c.translate(x,y);c.scale(r,r);pen.strokeWidth=.095f;pen.strokeJoin=Paint.Join.ROUND
-        if(item.id>=230){
+        if(item.templateId>=230){
             val count=item.pattern
             when(item.slot){
                 FinishSlot.MUZZLE->{
@@ -205,12 +207,12 @@ class FinishArt{
             FinishSlot.MUZZLE->{
                 val reach=(1f-phase.coerceIn(0f,1f)*.60f)
                 c.scale(reach,reach)
-                if(item.id==227){
+                if(item.templateId==227){
                     pen.style=Paint.Style.STROKE;pen.strokeWidth=.12f
                     for(i in 0..1){val at=.32f+i*.54f;val h=.34f-i*.11f;c.drawOval(at-.13f,-h,at+.13f,h,pen)}
                 }else{
                     pen.style=Paint.Style.FILL
-                    val length=if(item.id==226)1.55f else 1.02f+v*.16f
+                    val length=if(item.templateId==226)1.55f else 1.02f+v*.16f
                     path.rewind();path.moveTo(0f,-.09f);path.lineTo(.19f,-.32f);path.lineTo(.43f,-.14f)
                     path.lineTo(length,0f);path.lineTo(.43f,.14f);path.lineTo(.19f,.32f);path.lineTo(0f,.09f);path.close()
                     c.drawPath(path,pen)

@@ -4,7 +4,7 @@ import dev.david.tessel.core.balance.GameBalance.Playtest.Cosmetics
 import dev.david.tessel.core.stats.Ledger
 
 enum class FinishSlot(val title:String){TRIM("Paint trim"),SKIN("Livery"),CHARM("Trinket"),TRAIL("Trail"),MUZZLE("Muzzle"),HIT("Impact"),BREAK("Destruction"),DRONE("Shot trail"),PAINT("Hull color")}
-data class Finish(val id:Int,val slot:FinishSlot,val variant:Int,val title:String,val pattern:Int=0,val palette:Int=variant)
+data class Finish(val id:Int,val slot:FinishSlot,val variant:Int,val title:String,val pattern:Int=0,val palette:Int=variant,val templateId:Int=id,val alternate:Boolean=false)
 data class WorkshopQuote(val id:Int,val currency:DepotCurrency,val price:Int,val window:Long?=null)
 object Workshop{
     const val FIRST=100
@@ -53,18 +53,34 @@ object Workshop{
             Finish(230+20*group+n,slot,n%5,title,1+n/5,n)
         }
     }
-    val items=classicItems+hardware+collectionItems
-    fun paint(index:Int)=items.getOrNull(index)?.takeIf{it.slot==FinishSlot.PAINT}?.let{paintColors[it.palette]}
+    private val originals=classicItems+hardware+collectionItems
+    val items=originals+originals.map { original ->
+        original.copy(id=original.id+originals.size,title="Dusk "+original.title,alternate=true)
+    }
+    private val slotItems=FinishSlot.entries.map { slot -> items.indices.filter { items[it].slot==slot } }
+    private val slotCode=IntArray(items.size).also { codes ->
+        for(group in slotItems){require(group.size<255);group.forEachIndexed { index,item -> codes[item]=index }}
+    }
+    fun encodeSlot(index:Int)=if(index<0)255 else slotCode[index]
+    fun decodeSlot(slot:Int,code:Int)=if(code==255)-1 else slotItems[slot][code]
+
+    /** Cool violet shadows and warm highlights give each existing swatch a second finish. */
+    fun tint(item:Finish,argb:Int):Int{
+        if(!item.alternate)return argb
+        val r=(argb ushr 16) and 255;val g=(argb ushr 8) and 255;val b=argb and 255
+        return (255 shl 24) or (((b*3+r)/6+42) shl 16) or (((r*2+g)/5+19) shl 8) or ((g*2+b)/5+66)
+    }
+    fun paint(index:Int)=items.getOrNull(index)?.takeIf{it.slot==FinishSlot.PAINT}?.let{tint(it,paintColors[it.palette])}
     fun section(id:Int):String {
         val f=item(id) ?: return GarageCatalog.items[id].slot.name.lowercase().replaceFirstChar{it.uppercase()}
-        return if(f.slot==FinishSlot.MUZZLE && f.id in 230..249)collections[0].second[f.variant] else f.slot.title
+        return if(f.slot==FinishSlot.MUZZLE && f.templateId in 230..249)collections[0].second[f.variant] else f.slot.title
     }
     val ids=DepotCatalog.cosmetics.map{it.id}+items.map{it.id}
     fun item(id:Int)=items.getOrNull(id-FIRST)
     fun window(millis:Long)=millis.coerceAtLeast(0)/(Cosmetics.windowHours*3_600_000L)
     fun quote(id:Int,window:Long?=null):WorkshopQuote?{
         val f=item(id)
-        if(f!=null)return if(f.variant==2 || f.id in 245..249 || f.id in 265..269)WorkshopQuote(id,DepotCurrency.GEMS,Cosmetics.gemPrice,window)
+        if(f!=null)return if(f.variant==2 || f.templateId in 245..249 || f.templateId in 265..269)WorkshopQuote(id,DepotCurrency.GEMS,Cosmetics.gemPrice,window)
             else WorkshopQuote(id,DepotCurrency.GOLD,Cosmetics.baseGold+f.variant*Cosmetics.variantGold,window)
         return DepotCatalog.cosmetic(id)?.let{WorkshopQuote(id,it.currency,it.price,window)}
     }

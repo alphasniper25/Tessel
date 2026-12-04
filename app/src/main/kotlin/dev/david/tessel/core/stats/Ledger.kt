@@ -112,15 +112,21 @@ class Tally {
     val firstStage = IntArray(Bestiary.size)
     val defeated = IntArray(Bestiary.size)
     val killedYou = IntArray(Bestiary.size)
+    var playedTankMask=0L;private set
     var tankMask=0L;private set
     var cardMask=0L;private set
     var perkMask=0;private set
     fun discoverFinalBasic(frame:TankEvolution,stage:Int){
         if(frame==TankEvolution.BASIC && stage>=TankEvolution.SECRET_STAGE){
-            for(secret in TankEvolution.entries)if(secret.secret)discover(secret)
+            for(secret in TankEvolution.entries)if(secret.secret){
+                val bit=1L shl secret.ordinal
+                if(tankMask and bit==0L){tankMask=tankMask or bit;dirty=true}
+            }
         }
     }
     fun discover(frame:TankEvolution,levels:IntArray?=null,perks:Int=0){
+        val played=1L shl frame.ordinal
+        if(playedTankMask and played==0L){playedTankMask=playedTankMask or played;dirty=true}
         val a=tankMask;val b=cardMask;val c=perkMask
         tankMask=tankMask or (1L shl frame.ordinal)
         levels?.forEachIndexed{i,n->if(n>0&&i<Upgrades.count&&i<64)cardMask=cardMask or (1L shl i)}
@@ -153,7 +159,7 @@ class Tally {
     fun snapshot()=Tally().also{copy->
         seen.copyInto(copy.seen); firstStage.copyInto(copy.firstStage)
         defeated.copyInto(copy.defeated); killedYou.copyInto(copy.killedYou)
-        copy.tankMask=tankMask;copy.cardMask=cardMask;copy.perkMask=perkMask;copy.dirty=dirty
+        copy.playedTankMask=playedTankMask;copy.tankMask=tankMask;copy.cardMask=cardMask;copy.perkMask=perkMask;copy.dirty=dirty
     }
     val isEmpty get() = !dirty
 
@@ -162,7 +168,7 @@ class Tally {
         firstStage.fill(0)
         defeated.fill(0)
         killedYou.fill(0)
-        tankMask=0;cardMask=0;perkMask=0
+        playedTankMask=0;tankMask=0;cardMask=0;perkMask=0
         dirty = false
     }
 }
@@ -545,7 +551,7 @@ class Ledger {
             parent==f.ordinal
         }
     }
-    fun researchVisible(frame:TankEvolution) = frame == TankEvolution.BASIC || frame.tier == 1 || knowsTank(frame) ||
+    fun researchVisible(frame:TankEvolution) = frame == TankEvolution.BASIC || frame.tier == 1 || frame.secret || knowsTank(frame) ||
         (!frame.secret && TankEvolution.entries.getOrNull(frame.parent)?.let(::ownsTank)==true)
     fun knowsCard(id:Int)=id in 0 until Upgrades.count&&discoveredCards and (1L shl id)!=0L
     fun knowsPerk(id:Int)=id in 0 until dev.david.tessel.core.content.Perks.count&&discoveredPerks and (1 shl id)!=0
@@ -812,6 +818,16 @@ class Ledger {
 
     /** Folds what a run met and beat into the logbook. */
     fun merge(t: Tally) {
+        for(frame in TankEvolution.entries){
+            if(t.playedTankMask and (1L shl frame.ordinal)==0L || ownsTank(frame))continue
+            val family=PassiveExpansion.root(PassiveExpansion.familyId(frame))
+            val root=PassiveExpansion.root(PassiveExpansion.frameId(frame))
+            val required=if(family in expansions)1 else 2
+            if(expansions.size<=PassiveExpansion.MAX_OWNED-required){
+                tankCore=true
+                expansions=expansions+family+root
+            }
+        }
         discoveredTanks=discoveredTanks or t.tankMask;discoveredCards=discoveredCards or t.cardMask;discoveredPerks=discoveredPerks or t.perkMask
         for (type in 0 until Bestiary.size) {
             if (t.seen[type]) {
@@ -855,14 +871,14 @@ class Ledger {
     }
 
     fun write(): ByteArray {
-        val hasBaseline = accountXpAtReset != 0L
+        val hasBaseline = accountXpAtReset != 0L || campaign.hasEditions
         val hasAbility=hasBaseline || campaign.hasAbilityProgress
         val hasCollection=campaign.hasCollection || hasAbility
         val hasTraining=hasCollection || purchaseWallet!=null || usedTankUpgrades.any{it>0}
-        val buf = ByteBuffer.allocate(8 + CampaignBook.FRAMES*2 + 65 + STORED_FRAMES + CampaignBook.BYTES + V7_EXTRA + 352 + (GeneralTrack.entries.size-GeneralProgress.LEGACY_TRACKS)*8 + Bestiary.size * 16 + runs.size * RUN_BYTES + expansions.sumOf{1+it.length}).order(ByteOrder.LITTLE_ENDIAN)
+        val buf = ByteBuffer.allocate(8 + CampaignBook.EDITION_BYTES + CampaignBook.FRAMES*2 + 65 + STORED_FRAMES + CampaignBook.BYTES + V7_EXTRA + 352 + (GeneralTrack.entries.size-GeneralProgress.LEGACY_TRACKS)*8 + Bestiary.size * 16 + runs.size * RUN_BYTES + expansions.sumOf{1+it.length}).order(ByteOrder.LITTLE_ENDIAN)
         buf.put('T'.code.toByte())
         buf.put('L'.code.toByte())
-        buf.put((if(accountXpAtReset < 0L) FORMAT else if(hasBaseline) 14 else if(hasAbility)13 else if(hasCollection)12 else if(purchaseWallet!=null)11 else if(hasTraining)10 else 9).toByte())
+        buf.put((if(campaign.hasEditions) FORMAT else if(accountXpAtReset < 0L) 15 else if(hasBaseline) 14 else if(hasAbility)13 else if(hasCollection)12 else if(purchaseWallet!=null)11 else if(hasTraining)10 else 9).toByte())
         val t = totals
         for (v in intArrayOf(t.runs, t.seconds, t.kills, t.damage, t.shots, t.coins, t.hitsTaken, t.downed, t.revives, t.upgrades, t.bosses, t.deepest)) {
             buf.putInt(v)
@@ -924,6 +940,7 @@ class Ledger {
         if(hasCollection)campaign.writeCollection(buf)
         if(hasAbility)campaign.writeAbilityProgress(buf)
         if(hasBaseline)buf.putLong(accountXpAtReset)
+        if(campaign.hasEditions)campaign.writeEditions(buf)
         val out = ByteArray(buf.position())
         buf.flip()
         buf.get(out)
@@ -931,12 +948,12 @@ class Ledger {
     }
 
     companion object {
-        const val FORMAT = 15
+        const val FORMAT = 16
         private const val STORED_FRAMES=64
         val V7_EXTRA get() = 10 + GeneralTrack.entries.size * 8 + STORED_FRAMES * (1 + 2 * TankMastery.effects.size)
         const val V5_TAIL = 20 + 4*8
         val V6_TAIL get()=20+GeneralTrack.entries.size*8
-        private fun tail(format:Int)=when{format>=10->V6_TAIL+V7_EXTRA+CampaignBook.BYTES+STORED_FRAMES+(if(format>=11)32 else 0)+(if(format>=12)33 else 0)+(if(format>=13)CampaignBook.FRAMES*2 else 0)+(if(format>=14)8 else 0);format==9->V6_TAIL+V7_EXTRA+CampaignBook.BYTES;format==8->V6_TAIL+V7_EXTRA+CampaignBook.V8_BYTES;format>=7->V6_TAIL+V7_EXTRA;format>=6->V6_TAIL;format>=5->V5_TAIL;else->0}
+        private fun tail(format:Int)=when{format>=10->V6_TAIL+V7_EXTRA+CampaignBook.BYTES+STORED_FRAMES+(if(format>=11)32 else 0)+(if(format>=12)33 else 0)+(if(format>=13)CampaignBook.FRAMES*2 else 0)+(if(format>=14)8 else 0)+(if(format>=16)CampaignBook.EDITION_BYTES else 0);format==9->V6_TAIL+V7_EXTRA+CampaignBook.BYTES;format==8->V6_TAIL+V7_EXTRA+CampaignBook.V8_BYTES;format>=7->V6_TAIL+V7_EXTRA;format>=6->V6_TAIL;format>=5->V5_TAIL;else->0}
         const val MAX_RUNS = 200
         // Room for MAX_OWNED deep research IDs plus the bounded run history.
         const val MAX_FILE_BYTES = 4 * 1024 * 1024
@@ -1091,6 +1108,7 @@ class Ledger {
                     if(format>=12)l.campaign.readCollection(buf)
                     if(format>=13)l.campaign.readAbilityProgress(buf)
                     if(format>=14)l.accountXpAtReset=buf.long.also{require(it in (if(format >= 15) -1_000_000_000_000L else 0L)..1_000_000_000_000L)}
+                    if(format>=16)l.campaign.readEditions(buf)
                     require(buf.remaining()==0)
                 }
                 if (format < 7) l.importVeteran()

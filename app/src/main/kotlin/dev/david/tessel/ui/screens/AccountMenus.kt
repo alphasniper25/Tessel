@@ -133,15 +133,16 @@ internal fun adHelp(state:dev.david.tessel.platform.ads.AdState)=when(state){
 internal fun adActionable(state:dev.david.tessel.platform.ads.AdState)=state !in listOf(dev.david.tessel.platform.ads.AdState.LOADING,dev.david.tessel.platform.ads.AdState.SHOWING)
 
 @Composable
-internal fun ContinuePanel(choice:dev.david.tessel.platform.game.GameSurfaceView.DefeatChoice,state:dev.david.tessel.platform.ads.AdState,watch:()->Unit,end:()->Unit,retry:()->Unit,leave:(()->Unit)?=null,reason:String=""){
+internal fun ContinuePanel(choice:dev.david.tessel.platform.game.GameSurfaceView.DefeatChoice,state:dev.david.tessel.platform.ads.AdState,watch:()->Unit,end:()->Unit,retry:()->Unit,leave:(()->Unit)?=null,reason:String="",ready:()->Unit={}){
     val c=Theme.colors
     Box(Modifier.fillMaxSize().background(c.ground.copy(alpha=.88f)),contentAlignment=Alignment.Center){
         Column(Modifier.widthIn(max=360.dp).depotPanel().padding(16.dp).testTag("defeat-choice"),verticalArrangement=Arrangement.spacedBy(8.dp)){
-            FitText(if(choice.waiting)"Waiting for the team" else "Campaign defeat",24f,c.ink,Modifier.fillMaxWidth(),true)
-            FitText(if(choice.waiting)"Reward earned. Waiting for the other players." else if(choice.teammates>1)"All ${choice.teammates} players must earn an ad reward to resume this stage." else if(choice.canWatch)"One continue · ${dev.david.tessel.core.balance.GameBalance.Playtest.Continues.hpPercent}% health" else "Personal continue already used",14f,c.ink2,Modifier.fillMaxWidth())
+            FitText(if(choice.waiting)"Waiting for the team" else if(choice.readyPhase)"Ready to revive?" else "Campaign defeat",24f,c.ink,Modifier.fillMaxWidth(),true)
+            FitText(if(choice.readyPhase) (if(choice.waiting)"Ready. Waiting for the rest of the team." else "Everyone earned the revive. The stage resumes when all players tap Ready.") else if(choice.waiting)"Reward earned. Waiting for the other players." else if(choice.teammates>1)"All ${choice.teammates} players must earn an ad reward to resume this stage." else if(choice.canWatch)"One continue · ${dev.david.tessel.core.balance.GameBalance.Playtest.Continues.hpPercent}% health" else "Personal continue already used",14f,c.ink2,Modifier.fillMaxWidth())
             FitText("This run · ${choice.kills} personal defeats · ${choice.bosses} team bosses",12f,c.ink2,Modifier.fillMaxWidth())
             if(choice.waiting&&leave!=null)DepotAction("Leave match",leave,Modifier.fillMaxWidth().height(38.dp))
             if(!choice.waiting){
+                if(choice.readyPhase)DepotAction("Ready",ready,Modifier.fillMaxWidth().height(40.dp),primary=true)
                 if(choice.canWatch){
                     FitText(if(reason.startsWith("Unranked"))reason else adHelp(state),12f,c.ink2,Modifier.fillMaxWidth())
                     DepotAction(if(choice.teammates>1)"Watch ad to revive team" else "Watch test ad · Continue",watch,Modifier.fillMaxWidth().height(40.dp),enabled=adActionable(state),primary=true)

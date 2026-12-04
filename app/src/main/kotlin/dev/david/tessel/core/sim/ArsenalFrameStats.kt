@@ -35,13 +35,12 @@ data class ArsenalFrameStats(val primary:List<ArsenalStat>,val secondary:List<Ar
             val main=mutableListOf(ArsenalStat("Base HP",p.maxHp[0].toString()),ArsenalStat("Movement","${f(p.moveSpeed(0))} u/s"))
             val unlock = when {
                 frame.tier == 0 -> "Starting frame"
-                frame == TankEvolution.MOTHERSHIP -> "Clear stage ${TankEvolution.SECRET_STAGE} as Basic or stage ${CodexCatalog.unlockStage(frame)} as Overlord"
                 frame.secret -> "Clear stage ${TankEvolution.SECRET_STAGE} as Basic"
                 else -> "Clear stage ${CodexCatalog.unlockStage(frame)}"
             }
             val extra=mutableListOf(ArsenalStat("Unlock",unlock), ArsenalStat("Hull bonus","+${frame.hullBonus} HP"))
             if(frame.parent>=0) {
-                val parent = if(frame==TankEvolution.MOTHERSHIP) "Overlord or Basic" else TankEvolution.fromId(frame.parent).label
+                val parent = TankEvolution.fromId(frame.parent).label
                 extra.add(1,ArsenalStat("Evolves from",parent))
             }
             val drone=frame.droneSpec
@@ -58,7 +57,7 @@ data class ArsenalFrameStats(val primary:List<ArsenalStat>,val secondary:List<Ar
                         ArsenalStat("Drone diameter","${f(p.droneRadius(0)*2f)} u"),
                         ArsenalStat("Targets per attack",p.droneTargets(0).toString()),
                         ArsenalStat("Defense",if(p.selectedMode(0)==TankMode.SCREEN)"Two interceptions per drone HP" else "One interception per drone HP"),
-                        ArsenalStat("Control",if(frame==TankEvolution.MOTHERSHIP)"24 bays × 4 units. Guard and Assault work together." else "Assault, Focus and Guard modes")
+                        ArsenalStat("Control",if(frame==TankEvolution.MOTHERSHIP)"24 bays × 4 units. Focus splits the fleet." else "Attack, Focus and Guard")
                     )
                     if(frame==TankEvolution.MOTHERSHIP)"Launches and replaces up to four drones together" else "Replaces lost drones one at a time"
                 }

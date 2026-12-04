@@ -90,6 +90,7 @@ class Snapshot {
     val abilityChoice=IntArray(MAX_PLAYERS)
     val cycling=BooleanArray(MAX_PLAYERS)
     val alternate=BooleanArray(MAX_PLAYERS)
+    val droneCommand=IntArray(MAX_PLAYERS)
     val tankMode=IntArray(MAX_PLAYERS)
     val techniqueRank=IntArray(MAX_PLAYERS)
     val techniqueActive=IntArray(MAX_PLAYERS)

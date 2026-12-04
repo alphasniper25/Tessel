@@ -301,8 +301,8 @@ class Screenshots {
                 Box(Modifier.fillMaxSize()) {
                     Image(arena.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
                     when (page) {
-                        0 -> Sheet(visible = true, onDismiss = {}) { PausePanel(false, true, team(1, 7), {}, {}, {}, {}) }
-                        1, 2 -> Sheet(visible = true, onDismiss = {}) { PausePanel(true, true, team(4, 7), {}, {}, {}, {}) }
+                        0 -> Sheet(visible = true, onDismiss = {}) { PausePanel(false, true, team(1, 7), {}, {}, {}) }
+                        1, 2 -> Sheet(visible = true, onDismiss = {}) { PausePanel(true, true, team(4, 7), {}, {}, {}) }
                         3 -> RunOverCard(true, team(1, 9), onAgain = {}, onHome = {})
                         4 -> RunOverCard(true, team(8, 12, Cause.touch(Bestiary.SLAB)), onAgain = {}, onHome = {})
                         else -> Box(Modifier.fillMaxSize().padding(48.dp)) {

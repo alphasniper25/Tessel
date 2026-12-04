@@ -38,7 +38,11 @@ object CampaignEconomy {
         val early = minOf(index, B.Shop.cardRampStart - 1)
         (1.0 + early * B.Shop.cardStageStep.toDouble()) * B.Shop.lateCardGrowth.toDouble().pow(index - early)
     }
-    fun purchaseScale(stage:Int) = purchaseScales[stage.coerceIn(1,50)-1]
+    fun shopShare(stage:Int):Double {
+        val progress=(stage-1).coerceIn(0,B.Shop.fullDiscountStage-1).toDouble()/(B.Shop.fullDiscountStage-1)
+        return B.Shop.earlyPriceShare+(B.Shop.latePriceShare-B.Shop.earlyPriceShare)*progress
+    }
+    fun purchaseScale(stage:Int) = purchaseScales[stage.coerceIn(1,50)-1]*shopShare(stage)
     fun priceScale(stage:Int)=PRICE_GROWTH.pow(stage.coerceIn(1,50)-1)
     fun pickupBase(stage:Int)=PICKUP_GROWTH.pow(stage.coerceIn(1,50)-1).toFloat()
     fun clearReward(stage:Int,collected:Int,kills:Int,difficulty:Difficulty):Int{
@@ -61,5 +65,5 @@ object CampaignEconomy {
     }
     /** Base skill prices are stage-gated; the common ownership surcharge
      * is applied by SkillGraph, regardless of which route was chosen. */
-    fun skillPrice(base:Int,stage:Int)=(base*priceScale(stage)*B.Economy.skillPriceScale).roundToInt()
+    fun skillPrice(base:Int,stage:Int)=(base*priceScale(stage)*B.Economy.skillPriceScale*shopShare(stage)).roundToInt()
 }

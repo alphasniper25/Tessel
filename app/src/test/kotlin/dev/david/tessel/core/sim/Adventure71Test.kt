@@ -92,7 +92,7 @@ class Adventure71Test {
     @Test fun collectionPurchasesEquipAndMigrateWithoutReplacingCoinsOrPaint(){
         val l=Ledger();l.migrateGarage(0);l.grantTestCurrency(200000,10000)
         for(slot in listOf(FinishSlot.MUZZLE,FinishSlot.HIT,FinishSlot.CHARM,FinishSlot.SKIN,FinishSlot.PAINT)){
-            val group=Workshop.items.filter{it.id>=230 && it.slot==slot}
+            val group=Workshop.items.filter{it.id in 230..329 && it.slot==slot}
             assertEquals(20,group.size)
             for(item in group){
                 assertTrue(l.checkout(Workshop.quote(item.id)!!,0))

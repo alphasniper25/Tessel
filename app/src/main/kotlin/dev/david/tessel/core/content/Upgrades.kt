@@ -266,9 +266,9 @@ object Upgrades {
     const val HEALS_PER_SHOP = B.Shop.healsPerShop
 
     /** Keeps pace with shop inflation, so a heal always costs about the same number of kills. */
-    fun healPrice(stage: Int) = (B.Shop.healBase * inflation(stage)).roundToInt()
+    fun healPrice(stage: Int) = (B.Shop.healBase * inflation(stage)*CampaignEconomy.shopShare(stage)).roundToInt().coerceAtLeast(1)
 
-    fun rerollPrice(stage: Int, rerolls: Int) = ((REROLL_BASE + REROLL_STEP.toLong() * rerolls.coerceAtLeast(0)) * inflation(stage)).roundToInt()
+    fun rerollPrice(stage: Int, rerolls: Int) = ((REROLL_BASE + REROLL_STEP.toLong() * rerolls.coerceAtLeast(0)) * inflation(stage)*CampaignEconomy.shopShare(stage)).roundToInt().coerceAtLeast(1)
 
     private const val REROLL_BASE = B.Shop.rerollBase
     private const val REROLL_STEP = B.Shop.rerollStep

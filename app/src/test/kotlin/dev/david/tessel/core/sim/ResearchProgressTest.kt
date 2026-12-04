@@ -10,11 +10,11 @@ class ResearchProgressTest{
     @Test fun accountCurrencyIsEarnedSpentAndSaved(){
         val l=Ledger()
         l.record(run(true));assertEquals(0,l.researchCores)
-        l.record(run(stage=5,bosses=0));assertEquals(12,l.researchCores);assertEquals(4,l.researchStage)
+        l.record(run(stage=5,bosses=0));assertEquals(16,l.researchCores);assertEquals(4,l.researchStage)
         val cost=ResearchProgress.price(0L,0)
         assertTrue(cost>12)
         assertFalse(l.buyResearch(0));l.record(run())
-        assertTrue(l.buyResearch(0));assertEquals(52-cost,l.researchCores);assertEquals(10,l.researchStage)
+        assertTrue(l.buyResearch(0));assertEquals(66-cost,l.researchCores);assertEquals(10,l.researchStage)
         assertFalse(l.buyResearch(0));assertFalse(l.buyResearch(8))
         val saved=Ledger.read(l.write())!!
         assertEquals(l.researchSkills,saved.researchSkills);assertEquals(l.researchCores,saved.researchCores)

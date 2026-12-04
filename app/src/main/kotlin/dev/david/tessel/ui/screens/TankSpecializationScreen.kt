@@ -145,6 +145,7 @@ internal fun TankSpecializationScreen(ledger:Ledger,onUnlock:(TankEvolution)->Bo
                         val ability=Techniques.of(f)
                         val selected=kit.ability.takeIf{ledger.abilityUnlocked(f,it)} ?: 0
                         if(opened==0){
+                            FitText("Pilot this tank in a campaign to unlock it for free.",13f,c.ink2,Modifier.fillMaxWidth())
                             FitText(ability.name,17f,c.accent,Modifier.fillMaxWidth(),true)
                             FitText(ability.description(1),14f,c.ink,Modifier.fillMaxWidth(),maxLines=4)
                             val required=OrganicResearch.parent(f)
@@ -207,14 +208,10 @@ internal fun TankSpecializationScreen(ledger:Ledger,onUnlock:(TankEvolution)->Bo
                                     Segmented(modes.map{it.title},index,{onLoadout(f,kit.withMode(it))})
                                     FitText(modes[index].description,12f,c.ink2,Modifier.fillMaxWidth(),maxLines=2)
                                 }
-                                if(f.drones && onLoadout!=null)Row(horizontalArrangement=Arrangement.spacedBy(3.dp)){
-                                    for((mode,name) in (if(f==TankEvolution.MOTHERSHIP)listOf("Guard + Assault","Guard + Focus","Heavy guard") else listOf("Assault","Focus","Guard")).withIndex()){
-                                        val unlocked=ledger.ownsTank(f) || Techniques.allowedMode(Techniques.modes(ledger.expansions),mode)==mode
-                                        val id=if(unlocked)"" else Techniques.modeId(mode)
-                                        SmallButton(if(unlocked)name else "$name · ${ledger.tankResearchPrice(id)} Gems",{
-                                            if(unlocked||onBuy(f,id))onLoadout(f,kit.copy(droneMode=mode))
-                                        },Modifier.weight(1f),enabled=unlocked||ledger.canBuyTankResearch(f,id),active=unlocked&&kit.droneMode==mode)
-                                    }
+                                if(f.drones && onLoadout!=null){
+                                    FitText("Starting drone order · change it during combat",13f,c.ink2,Modifier.fillMaxWidth())
+                                    Segmented(listOf("Attack","Focus","Guard"),kit.droneMode,{onLoadout(f,kit.copy(droneMode=it))})
+                                    FitText("Attack targets the closest enemy. Guard surrounds your tank. Focus sends half to attack.",12f,c.ink2,Modifier.fillMaxWidth())
                                 }
                             }
                             if(ring>opened){

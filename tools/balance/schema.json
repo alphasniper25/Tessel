@@ -683,6 +683,12 @@
               "minimum": 0,
               "maximum": 20,
               "description": "Flat extra direct damage reached at stage 50, ramping up after lateHullStart. The hull cap applies last."
+            },
+            "impossibleHitCap": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "description": "Absolute maximum HP lost to a single direct campaign hit."
             }
           },
           "required": [
@@ -724,7 +730,8 @@
             "impossibleLargeTeamEnemyPerSeat",
             "impossibleMaxHitHullShare",
             "impossibleIncomingDamageScale",
-            "impossibleLateHitBonus"
+            "impossibleLateHitBonus",
+            "impossibleHitCap"
           ],
           "additionalProperties": false
         },
@@ -1528,6 +1535,18 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 8
+            },
+            "velocityShare": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "Fraction of projectile velocity upgrades applied to drone flight."
+            },
+            "escortSpeedRatio": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 2,
+              "description": "Minimum escort flight speed relative to the moving pilot."
             }
           },
           "required": [
@@ -1542,7 +1561,9 @@
             "attackLeadSeconds",
             "maxLeadDistance",
             "guardPlanTicks",
-            "guardCandidateCount"
+            "guardCandidateCount",
+            "velocityShare",
+            "escortSpeedRatio"
           ],
           "additionalProperties": false
         }
@@ -3792,6 +3813,24 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 200
+        },
+        "earlyPriceShare": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 1,
+          "description": "Fraction of the previous in-run price at this part of the campaign."
+        },
+        "latePriceShare": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 1,
+          "description": "Fraction of the previous in-run price at this part of the campaign."
+        },
+        "fullDiscountStage": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 50,
+          "description": "Stage when the late price share takes full effect."
         }
       },
       "required": [
@@ -3816,7 +3855,10 @@
         "lateCardGrowth",
         "rankBase",
         "rankLinear",
-        "rankQuadraticDivisor"
+        "rankQuadraticDivisor",
+        "earlyPriceShare",
+        "latePriceShare",
+        "fullDiscountStage"
       ],
       "additionalProperties": false
     },
@@ -6202,7 +6244,7 @@
         "bossToughness": {
           "type": "number",
           "minimum": 0.05,
-          "maximum": 8,
+          "maximum": 16,
           "description": "Multiplier for bossToughness at this difficulty."
         },
         "shotSpeed": {

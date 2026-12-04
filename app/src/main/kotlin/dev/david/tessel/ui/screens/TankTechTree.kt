@@ -25,22 +25,18 @@ private val starterHulls=TankEvolution.entries.filter { it.tier==1 }
 private val trainingGlyphs=listOf(SkillBonus.DAMAGE,SkillBonus.FIRE_RATE,SkillBonus.RANGE,SkillBonus.PICKUP)
 private data class HullPosition(val hull:TankEvolution,val column:Float,val row:Int)
 
-/** Keep the four first choices in view, then draw the selected lineage and its immediate forks. */
+/** Show only the current decision. A special hull opens by itself for inspection. */
 private fun hullLayout(frame:TankEvolution, relatives:List<TankEvolution>):List<HullPosition> {
-    val result=mutableListOf(HullPosition(TankEvolution.BASIC,.5f,0))
+    val result=mutableListOf<HullPosition>()
     fun row(hulls:List<TankEvolution>){
-        if(hulls.isEmpty())return
-        val y=result.last().row+1
+        val y=(result.lastOrNull()?.row ?: -1)+1
         hulls.forEachIndexed { index,hull -> result+=HullPosition(hull,(index+.5f)/hulls.size,y) }
     }
-    row(starterHulls)
-    if(frame==TankEvolution.BASIC){
-        row(relatives.filter { it.secret })
-    }else{
-        val lineage=generateSequence(frame){TankEvolution.entries.getOrNull(it.parent)}.toList().asReversed()
-        for(hull in lineage)if(hull!=TankEvolution.BASIC && hull !in starterHulls)row(listOf(hull))
-        row(relatives.filter { it.parent==frame.ordinal })
-    }
+    if(!frame.secret)TankEvolution.entries.getOrNull(frame.parent)?.let{row(listOf(it))}
+    row(listOf(frame))
+    val children=relatives.filter{it.parent==frame.ordinal}
+    if(frame==TankEvolution.BASIC){row(starterHulls);row(children.filter{it.secret})}
+    else if(!frame.secret)row(children)
     return result
 }
 

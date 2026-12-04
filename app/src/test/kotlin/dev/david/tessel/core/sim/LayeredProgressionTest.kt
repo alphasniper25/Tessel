@@ -48,7 +48,7 @@ class LayeredProgressionTest{
         val t=Tally();t.discover(f,IntArray(Upgrades.count).also{it[Upgrades.DAMAGE]=1},1);l.merge(t)
         assertTrue(l.knowsTank(f));assertTrue(l.knowsCard(Upgrades.DAMAGE));assertTrue(l.knowsPerk(0))
         assertFalse(l.knowsTank(TankEvolution.PRISM));assertFalse(l.buyTankResearch(f,exact))
-        assertFalse(l.buyTankResearch(f,fam));assertTrue(l.buyTankCore());assertTrue(l.unlockTank(f));assertTrue(fam in l.expansions)
+        assertFalse(l.buyTankResearch(f,fam));assertTrue(l.tankCore);assertTrue(l.ownsTank(f));assertEquals(1000,l.gems);assertTrue(fam in l.expansions)
         assertEquals(0L,l.researchSkills)
         val r=Ledger.read(l.write())!!
         assertTrue(r.knowsTank(f));assertTrue(r.knowsCard(Upgrades.DAMAGE));assertEquals(l.expansions,r.expansions)

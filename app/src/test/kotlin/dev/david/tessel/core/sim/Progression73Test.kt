@@ -140,7 +140,7 @@ class Progression73Test {
         for(frame in TankEvolution.entries.filter{it.drones}){
             val core=PassiveExpansion.root(PassiveExpansion.frameId(frame))
             val p=PlayerState().apply{reset(1);evolution[0]=frame}
-            assertEquals(Techniques.ASSAULT,p.droneModes(0))
+            assertEquals(Techniques.ALL_MODES,p.droneModes(0))
             p.expansionProfiles[0]=ExpansionProfile.fromOwned(setOf(core,PassiveExpansion.root(PassiveExpansion.familyId(frame))))
             assertEquals(Techniques.ALL_MODES,p.droneModes(0))
             for(mode in 0..2) assertEquals(mode,p.droneMode(0,mode))

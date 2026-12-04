@@ -123,7 +123,7 @@ class PlayerState {
         val rank=techniqueRank(p);if(rank<=0)return 1f
         val def=technique(p);return if(def.boost==boost)def.multiplier(rank) else 1f
     }
-    fun droneModes(p:Int)=if(techniquePreview[p])Techniques.ALL_MODES else expansionProfiles[p].droneModes(evolution[p])
+    fun droneModes(p:Int)=if(evolution[p].drones || techniquePreview[p])Techniques.ALL_MODES else expansionProfiles[p].droneModes(evolution[p])
     fun droneMode(p:Int,requested:Int)=Techniques.allowedMode(droneModes(p),requested)
     fun expansionFactor(p:Int,effect:ExpansionEffect):Float {
         val base = expansionProfiles[p].factor(evolution[p],effect)

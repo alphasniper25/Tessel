@@ -85,7 +85,7 @@ class DeferredEvolutionTest {
         for(f in listOf(SNIPER,OVERSEER,OVERLORD)) assertTrue(w.shop.pickReward(w,0,reward(f)))
         assertFalse(w.shop.perkPending(0))
         stage(w,35)
-        assertTrue(w.shop.pickReward(w,0,reward(MOTHERSHIP)))
+        assertTrue(w.shop.pickReward(w,0,reward(TankEvolution.DREADNOUGHT)))
         val secret=World(seed=79)
         for(s in listOf(5,15,25)) {
             stage(secret,s)

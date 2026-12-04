@@ -21,9 +21,9 @@ class CampaignEconomyTest {
         val nodes=SkillGraph.nodes
         assertEquals(60,nodes.size)
         assertTrue(nodes.all{it.price>0})
-        assertTrue(nodes.filter{it.root}.all{it.minStage==3&&it.price in 50..90})
-        assertTrue(nodes.filter{it.minStage==35}.all{it.price>1000})
-        assertTrue(nodes.sumOf{it.price}>10000)
+        assertTrue(nodes.filter{it.root}.all{it.minStage==3&&it.price in 24..44})
+        assertTrue(nodes.filter{it.minStage==35}.all{it.price>275})
+        assertTrue(nodes.sumOf{it.price}>4500)
         assertFalse(SkillGraph.canBuy(0,0,2,100000))
         assertTrue(SkillGraph.canBuy(0,0,3,nodes[0].price))
     }

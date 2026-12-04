@@ -238,7 +238,7 @@ class TechniqueTest{
         val f=TankEvolution.OVERLORD
         val w=World(seed=1);w.spawning=false;w.devSetFrame(f)
         val p=w.players
-        assertEquals(0,p.droneMode(0,1));assertEquals(0,p.droneMode(0,2))
+        assertEquals(1,p.droneMode(0,1));assertEquals(2,p.droneMode(0,2))
         val owned=ownership(f,2)+setOf(Techniques.modeId(1),Techniques.modeId(2))
         assertTrue(PassiveExpansion.validOwnership(owned,true))
         p.expansionProfiles[0]=ExpansionProfile.fromOwned(owned)

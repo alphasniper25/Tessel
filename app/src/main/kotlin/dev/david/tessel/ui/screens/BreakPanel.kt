@@ -30,7 +30,6 @@ fun BreakPanel(
     minutes: Int,
     stats: RunSummary?,
     onKeepPlaying: () -> Unit,
-    onSave: () -> Unit,
     duel: Boolean = false,
 ) {
     val c = Theme.colors
@@ -45,17 +44,12 @@ fun BreakPanel(
                 "A phone in the team reached its break reminder, so the game is paused for everyone. Find saved runs on the host’s phone in Play together → Saved co-op runs."
             } else {
                 val spent = if (minutes > 0) "about $minutes minutes" else "a while"
-                "You have been playing for $spent. The game is paused, and saving keeps the run for another day."
+                "You have been playing for $spent. The game is paused."
             }
             Text(detail, Type.subhead, c.ink2)
             Spacer(Modifier.height(Space.x4))
-            if (duel) {
-                PrimaryButton("Keep Playing", onKeepPlaying, Modifier.fillMaxWidth())
-            } else {
-                PrimaryButton(if (coop) "Save co-op run" else "Save and Quit", onSave, Modifier.fillMaxWidth())
-                Spacer(Modifier.height(Space.x3))
-                SecondaryButton("Keep Playing", onKeepPlaying, Modifier.fillMaxWidth())
-            }
+            PrimaryButton("Keep Playing",onKeepPlaying,Modifier.fillMaxWidth())
+            if(!duel)Text("Save and exit from the shop between stages.",Type.footnote,c.ink2)
             Spacer(Modifier.height(Space.x2))
             Text("Reminders can be changed in Settings.", Type.footnote, c.ink3)
         }

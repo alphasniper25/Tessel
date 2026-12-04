@@ -123,7 +123,7 @@ object Techniques{
         }
         TechniqueDef(entry.name, TechniqueKind.valueOf(profile.kind), profile.baseSeconds,
             if (entry.cooldownOverride == 0) profile.cooldownSeconds else entry.cooldownOverride,
-            TechniqueBoost.valueOf(profile.boost), if (entry.strengthOverrideBp < 0) profile.strengthCeilingBp else entry.strengthOverrideBp, frame==TankEvolution.RAMMER)
+            TechniqueBoost.valueOf(profile.boost), if (entry.strengthOverrideBp < 0) profile.strengthCeilingBp else entry.strengthOverrideBp, false)
     }
     private val fieldRepair = B.Abilities.Specialists.FieldRepair.let { TechniqueDef("Field repair",TechniqueKind.FIELD_REPAIR,it.seconds,it.cooldown,TechniqueBoost.PULSE,it.strengthBp) }
     private val driveSurge = B.Abilities.Specialists.DriveSurge.let { TechniqueDef("Drive surge",TechniqueKind.DRIVE_SURGE,it.seconds,it.cooldown,TechniqueBoost.MOVEMENT,it.strengthBp) }

@@ -1,7 +1,7 @@
-name: TESSEL Alpha.18.36 Build 84 APK and validation
+name: TESSEL Alpha.18.37 Build 85 APK and validation
 on:
   push:
-    branches: [test/alpha18.36-shop-polish]
+    branches: [test/alpha18.37-fleet-and-bosses]
 concurrency:
   group: alpha18-progression-${{ github.ref }}
   cancel-in-progress: true
@@ -56,7 +56,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: TESSEL-alpha18.36-android-regression
+          name: TESSEL-alpha18.37-android-regression
           path: app/build/test-results/testDebugUnitTest/
           if-no-files-found: ignore
           retention-days: 7
@@ -81,7 +81,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: TESSEL-alpha18.36-native-previews
+          name: TESSEL-alpha18.37-native-previews
           path: |
             docs/tank-geometry/*.png
             docs/progression/*.png
@@ -126,7 +126,7 @@ jobs:
         run: bash gradlew --no-daemon assembleDebug assembleRelease
       - uses: actions/upload-artifact@v4
         with:
-          name: build84-signing-input
+          name: build85-signing-input
           path: app/build/outputs/apk/*/*.apk
           if-no-files-found: error
           retention-days: 3
@@ -139,7 +139,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: build84-signing-input
+          name: build85-signing-input
           path: apk
       - name: Allow the Android emulator to use hardware acceleration
         run: |

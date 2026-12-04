@@ -115,6 +115,6 @@ class TankSpecializationMapTest{
         assertEquals(Techniques.ALL_MODES,saved.expansionProfile.droneModes())
         assertFalse(l.unlockTank(TankEvolution.PRISM))
         val tally=Tally();tally.discover(TankEvolution.PRISM);l.merge(tally)
-        l.prepareAncestors(TankEvolution.PRISM);assertTrue(l.unlockTank(TankEvolution.PRISM))
+        assertTrue(l.ownsTank(TankEvolution.PRISM));assertFalse(l.unlockTank(TankEvolution.PRISM))
     }
 }

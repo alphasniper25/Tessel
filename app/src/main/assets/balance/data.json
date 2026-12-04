@@ -2,7 +2,7 @@
   "schemaVersion": 2,
   "global": {
     "base": {
-      "playerSpeed": 225.0,
+      "playerSpeed": 250.0,
       "playerHp": 10,
       "invulnSeconds": 0.85,
       "fireRate": 3.2,
@@ -17,7 +17,7 @@
       "magnetRadius": 90.0,
       "downedSpeed": 0.4,
       "reviveReach": 56.0,
-      "reviveSeconds": 2.5,
+      "reviveSeconds": 2.0,
       "stageSeconds": 25,
       "clearSeconds": 3,
       "enemySpeedStart": 0.72,
@@ -102,20 +102,21 @@
       "easyClearRepair": 6,
       "normalClearRepair": 4,
       "hardClearRepair": 3,
-      "impossibleReviveExtraSeconds": 6.5,
+      "impossibleReviveExtraSeconds": 2.0,
       "impossibleLargeTeamFrom": 3,
       "impossibleLargeTeamBossPerSeat": 0.72,
       "impossibleLargeTeamEnemyPerSeat": 0.3,
       "impossibleMaxHitHullShare": 0.22,
       "impossibleIncomingDamageScale": 0.75,
-      "impossibleLateHitBonus": 9
+      "impossibleLateHitBonus": 9,
+      "impossibleHitCap": 5
     },
     "difficulties": {
       "EASY": {
         "spawn": 0.64,
         "speed": 0.66,
         "toughness": 0.36,
-        "bossToughness": 0.29,
+        "bossToughness": 0.3335,
         "shotSpeed": 0.68,
         "attackRate": 0.46,
         "bonusHp": 4,
@@ -126,7 +127,7 @@
         "spawn": 0.69,
         "speed": 0.85,
         "toughness": 0.65,
-        "bossToughness": 0.56,
+        "bossToughness": 0.756,
         "shotSpeed": 0.87,
         "attackRate": 0.72,
         "bonusHp": 3,
@@ -137,7 +138,7 @@
         "spawn": 0.81,
         "speed": 0.91,
         "toughness": 0.79,
-        "bossToughness": 0.72,
+        "bossToughness": 1.188,
         "shotSpeed": 0.94,
         "attackRate": 0.84,
         "bonusHp": 1,
@@ -148,7 +149,7 @@
         "spawn": 1.6,
         "speed": 1.38,
         "toughness": 2.5,
-        "bossToughness": 6.4,
+        "bossToughness": 12.8,
         "shotSpeed": 1.61,
         "attackRate": 2.24,
         "bonusHp": -2,
@@ -624,7 +625,7 @@
         "extraPierce": 0,
         "ram": 0.0,
         "shieldSeconds": 0.0,
-        "regenSeconds": 14
+        "regenSeconds": 8
       },
       "PRISM": {
         "barrels": 1,
@@ -772,7 +773,9 @@
       "attackLeadSeconds": 0.38,
       "maxLeadDistance": 85.0,
       "guardPlanTicks": 4,
-      "guardCandidateCount": 4
+      "guardCandidateCount": 4,
+      "velocityShare": 0.35,
+      "escortSpeedRatio": 1.22
     }
   },
   "abilities": {
@@ -1643,7 +1646,7 @@
         "secondaryStep": 0.0,
         "basePrice": 10,
         "maxLevel": 10,
-        "step": 0.06,
+        "step": 0.045,
         "runCap": 10,
         "firstStage": 1,
         "availability": "ALL"
@@ -1787,7 +1790,7 @@
         "secondaryStep": 0.0,
         "basePrice": 28,
         "maxLevel": 30,
-        "step": 0.015,
+        "step": 0.012,
         "runCap": 30,
         "firstStage": 15,
         "availability": "ALL"
@@ -1924,7 +1927,10 @@
     "lateCardGrowth": 1.069,
     "rankBase": 12,
     "rankLinear": 2,
-    "rankQuadraticDivisor": 24
+    "rankQuadraticDivisor": 24,
+    "earlyPriceShare": 0.5,
+    "latePriceShare": 0.25,
+    "fullDiscountStage": 42
   },
   "enemies": {
     "types": {
@@ -2876,7 +2882,7 @@
       }
     },
     "accountGold": {
-      "perStage": 3,
+      "perStage": 4,
       "perBoss": 5,
       "bossLimit": 10,
       "victory": 50,
@@ -3019,11 +3025,11 @@
       "level8": 98,
       "level9": 124,
       "level10": 154,
-      "ticksPerPoint": 108,
+      "ticksPerPoint": 90,
       "minActiveTicks": 90,
       "tierBonusPercent": 25,
       "defeatFinish": 2,
-      "victoryFinish": 16,
+      "victoryFinish": 20,
       "maxPerStage": 48,
       "gemsPerMissingXp": 1
     },

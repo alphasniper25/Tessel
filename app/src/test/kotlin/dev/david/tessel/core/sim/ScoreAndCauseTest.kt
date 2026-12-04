@@ -90,7 +90,7 @@ class ScoreAndCauseTest {
         world.players.x[0] = world.players.x[1] + 30f
         world.players.y[0] = world.players.y[1]
         world.enemies.clear()
-        repeat(REVIVE_TICKS) { world.step(inputs) }
+        repeat(world.reviveTicks()) { world.step(inputs) }
         assertTrue(world.players.alive(1))
         assertEquals(Cause.NONE, world.players.killedBy[1])
     }

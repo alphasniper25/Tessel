@@ -51,7 +51,7 @@ class ReviveTest {
         world.players.hp[1] = 0
         world.players.x[0] = world.players.x[1] + 30f
         world.players.y[0] = world.players.y[1]
-        repeat(REVIVE_TICKS - 1) { world.step(inputs) }
+        repeat(world.reviveTicks() - 1) { world.step(inputs) }
         assertFalse(world.players.alive(1))
         world.step(inputs)
         assertTrue(world.players.alive(1))
@@ -62,7 +62,7 @@ class ReviveTest {
     fun walkingAwayLosesProgress() {
         world.players.hp[1] = 0
         world.players.x[0] = world.players.x[1] + 30f
-        repeat(REVIVE_TICKS / 2) { world.step(inputs) }
+        repeat(world.reviveTicks() / 2) { world.step(inputs) }
         val halfway = world.players.revive[1]
         world.players.x[0] = world.players.x[1] + 400f
         repeat(10) { world.step(inputs) }

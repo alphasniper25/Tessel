@@ -2,7 +2,7 @@
 package dev.david.tessel.core.balance
 
 object GameBalance {
-    const val CHECKSUM = "da91d46b3a8cc5e4b2b7e04865217d8d71b2ca6db0147001ab8e96a425dba7d9"
+    const val CHECKSUM = "0331adc79b719b1eabec1d04945a4b27faeaea2212d6ac5c4bae579a04498b92"
     class DifficultyTuning(
         val spawn: Float,
         val speed: Float,
@@ -145,7 +145,7 @@ object GameBalance {
     const val schemaVersion: Int = 2
     object Global {
         object Base {
-            const val playerSpeed: Float = 225.0f
+            const val playerSpeed: Float = 250.0f
             const val playerHp: Int = 10
             const val invulnSeconds: Float = 0.85f
             const val fireRate: Float = 3.2f
@@ -160,7 +160,7 @@ object GameBalance {
             const val magnetRadius: Float = 90.0f
             const val downedSpeed: Float = 0.4f
             const val reviveReach: Float = 56.0f
-            const val reviveSeconds: Float = 2.5f
+            const val reviveSeconds: Float = 2.0f
             const val stageSeconds: Int = 25
             const val clearSeconds: Int = 3
             const val enemySpeedStart: Float = 0.72f
@@ -245,19 +245,20 @@ object GameBalance {
             const val easyClearRepair: Int = 6
             const val normalClearRepair: Int = 4
             const val hardClearRepair: Int = 3
-            const val impossibleReviveExtraSeconds: Float = 6.5f
+            const val impossibleReviveExtraSeconds: Float = 2.0f
             const val impossibleLargeTeamFrom: Int = 3
             const val impossibleLargeTeamBossPerSeat: Float = 0.72f
             const val impossibleLargeTeamEnemyPerSeat: Float = 0.3f
             const val impossibleMaxHitHullShare: Float = 0.22f
             const val impossibleIncomingDamageScale: Float = 0.75f
             const val impossibleLateHitBonus: Int = 9
+            const val impossibleHitCap: Int = 5
         }
         object Difficulties {
-            val EASY = DifficultyTuning(0.64f, 0.66f, 0.36f, 0.29f, 0.68f, 0.46f, 4, 1.1f, 0.6f)
-            val NORMAL = DifficultyTuning(0.69f, 0.85f, 0.65f, 0.56f, 0.87f, 0.72f, 3, 1.18f, 1.0f)
-            val HARD = DifficultyTuning(0.81f, 0.91f, 0.79f, 0.72f, 0.94f, 0.84f, 1, 1.26f, 1.5f)
-            val IMPOSSIBLE = DifficultyTuning(1.6f, 1.38f, 2.5f, 6.4f, 1.61f, 2.24f, -2, 1.38f, 2.2f)
+            val EASY = DifficultyTuning(0.64f, 0.66f, 0.36f, 0.3335f, 0.68f, 0.46f, 4, 1.1f, 0.6f)
+            val NORMAL = DifficultyTuning(0.69f, 0.85f, 0.65f, 0.756f, 0.87f, 0.72f, 3, 1.18f, 1.0f)
+            val HARD = DifficultyTuning(0.81f, 0.91f, 0.79f, 1.188f, 0.94f, 0.84f, 1, 1.26f, 1.5f)
+            val IMPOSSIBLE = DifficultyTuning(1.6f, 1.38f, 2.5f, 12.8f, 1.61f, 2.24f, -2, 1.38f, 2.2f)
             private val rows = arrayOf(
                 EASY, NORMAL, HARD, IMPOSSIBLE,
             )
@@ -328,7 +329,7 @@ object GameBalance {
             val BLITZ = FrameTuning(0, 1.0f, 1.0f, 0.12f, 1.0f, 1.0f, 1.4f, 0, 68.0f, 0.75f, 10)
             val LANDMINE = FrameTuning(0, 1.0f, 1.0f, 0.12f, 1.0f, 1.0f, 1.13f, 0, 97.0f, 1.05f, 8)
             val GUARDIAN = FrameTuning(0, 1.0f, 1.0f, 0.12f, 1.0f, 1.0f, 1.15f, 0, 77.0f, 0.85f, 8)
-            val MOTHERSHIP = FrameTuning(8, 0.36f, 1.12f, 0.12f, 1.0f, 1.0f, 1.0f, 0, 0.0f, 0.0f, 14)
+            val MOTHERSHIP = FrameTuning(8, 0.36f, 1.12f, 0.12f, 1.0f, 1.0f, 1.0f, 0, 0.0f, 0.0f, 8)
             val PRISM = FrameTuning(1, 11.0f, 0.82f, 0.12f, 3.5f, 16.0f, 1.0f, 48, 0.0f, 0.0f, 8)
             val DREADNOUGHT = FrameTuning(8, 0.53f, 1.25f, 0.12f, 1.35f, 1.0f, 1.0f, 0, 0.0f, 0.0f, 8)
             val TEMPEST = FrameTuning(8, 0.82f, 1.85f, 0.28f, 1.0f, 1.0f, 1.0f, 0, 0.0f, 0.0f, 8)
@@ -408,6 +409,8 @@ object GameBalance {
             const val maxLeadDistance: Float = 85.0f
             const val guardPlanTicks: Int = 4
             const val guardCandidateCount: Int = 4
+            const val velocityShare: Float = 0.35f
+            const val escortSpeedRatio: Float = 1.22f
         }
     }
     object Abilities {
@@ -782,7 +785,7 @@ object GameBalance {
             val VELOCITY = UpgradeTuning(7, 10, 10, 0.1f, 0.0f, 1, "RETIRED")
             val PIERCE = UpgradeTuning(28, 5, 3, 1.0f, 0.0f, 1, "NON_MELEE")
             val RANGE = UpgradeTuning(7, 10, 10, 0.12f, 0.0f, 1, "NON_MELEE")
-            val SPEED = UpgradeTuning(10, 10, 10, 0.06f, 0.0f, 1, "ALL")
+            val SPEED = UpgradeTuning(10, 10, 10, 0.045f, 0.0f, 1, "ALL")
             val MAX_HEALTH = UpgradeTuning(21, 10, 7, 1.0f, 0.0f, 1, "ALL")
             val WEALTH = UpgradeTuning(18, 10, 5, 0.15f, 0.0f, 1, "ALL")
             val MAGNET = UpgradeTuning(6, 8, 8, 0.25f, 0.0f, 1, "ALL")
@@ -798,7 +801,7 @@ object GameBalance {
             val DRONE_POWER = UpgradeTuning(18, 5, 5, 0.1f, 0.0f, 1, "DRONE")
             val RESERVE_POWER = UpgradeTuning(30, 40, 40, 0.03f, 0.0f, 15, "ALL")
             val RESERVE_HULL = UpgradeTuning(52, 12, 12, 1.0f, 0.0f, 15, "ALL")
-            val RESERVE_DRIVE = UpgradeTuning(28, 30, 30, 0.015f, 0.0f, 15, "ALL")
+            val RESERVE_DRIVE = UpgradeTuning(28, 30, 30, 0.012f, 0.0f, 15, "ALL")
             val SCAVENGER = UpgradeTuning(30, 1, 1, 0.3f, 0.1f, 1, "ALL")
             val PHASE_CAPACITOR = UpgradeTuning(43, 1, 1, 0.12f, 0.1f, 1, "NON_MELEE")
             val GUARDIAN_KIT = UpgradeTuning(54, 1, 1, 2.0f, 1.0f, 1, "ALL")
@@ -856,6 +859,9 @@ object GameBalance {
         const val rankBase: Int = 12
         const val rankLinear: Int = 2
         const val rankQuadraticDivisor: Int = 24
+        const val earlyPriceShare: Float = 0.5f
+        const val latePriceShare: Float = 0.25f
+        const val fullDiscountStage: Int = 42
     }
     object Enemies {
         object Types {
@@ -1106,7 +1112,7 @@ object GameBalance {
             operator fun get(id: Int) = rows[id]
         }
         object AccountGold {
-            const val perStage: Int = 3
+            const val perStage: Int = 4
             const val perBoss: Int = 5
             const val bossLimit: Int = 10
             const val victory: Int = 50
@@ -1210,11 +1216,11 @@ object GameBalance {
             const val level8: Int = 98
             const val level9: Int = 124
             const val level10: Int = 154
-            const val ticksPerPoint: Int = 108
+            const val ticksPerPoint: Int = 90
             const val minActiveTicks: Int = 90
             const val tierBonusPercent: Int = 25
             const val defeatFinish: Int = 2
-            const val victoryFinish: Int = 16
+            const val victoryFinish: Int = 20
             const val gemsPerMissingXp: Int = 1
             const val maxPerStage: Int = 48
         }

@@ -29,7 +29,7 @@ class CodexDemoTest {
     @Test fun filtersIncludeAllFramesAndRetainSecretAndDroneOverlap() {
         assertTrue(TankEvolution.entries.all{BuildFilter.ALL.matches(it)})
         assertEquals(5,TankEvolution.entries.count{BuildFilter.DRONE.matches(it)})
-        assertTrue(BuildFilter.SECRET.matches(TankEvolution.DREADNOUGHT))
+        assertTrue(BuildFilter.SECRET.matches(TankEvolution.MOTHERSHIP))
         assertTrue(BuildFilter.DRONE.matches(TankEvolution.DREADNOUGHT))
         assertTrue(CodexCatalog.compatible(Upgrades.PIERCE,BuildFilter.DRONE))
         assertTrue(CodexCatalog.compatible(Upgrades.CALIBER,BuildFilter.DRONE))

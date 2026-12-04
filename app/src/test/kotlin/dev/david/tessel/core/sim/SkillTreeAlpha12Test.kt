@@ -147,10 +147,10 @@ class SkillTreeAlpha12Test {
         assertTrue(SkillGraph.owns(w.players.skillMask(1),9))
         host.close()
     }
-    @Test fun discountsDoNotRewriteLockedQuotes(){
+    @Test fun discountsCanImproveButNeverIncreaseLockedQuotes(){
         val w=shop(3);val quote=w.shop.price(w,0,0)
         assertTrue(w.shop.setLocked(w,0,0,true));buy(w,18)
-        assertEquals(quote,w.shop.price(w,0,0))
+        assertTrue(w.shop.price(w,0,0) in 1..quote)
     }
     @Test fun hullMobilityFirepowerAndHealBonusesActuallyApply(){
         val w=shop(23)

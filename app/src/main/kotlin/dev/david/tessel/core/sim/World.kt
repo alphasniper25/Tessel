@@ -321,6 +321,14 @@ class World(seed: Long = 1L) {
     }
 
     /** The host alone validates licenses, activation and cooldown. No free PvP or practice boost. */
+    fun commandDrones(p:Int,command:Int,expectedFrame:Int):Boolean {
+        if(p !in 0 until playerCount || command !in 0..2 || duel.on || !players.alive(p) || phase !in listOf(Phase.FIGHT,Phase.CLEAR))return false
+        val frame=players.evolution[p]
+        if(!frame.drones || frame.ordinal!=expectedFrame)return false
+        players.expansionProfiles[p]=players.expansionProfiles[p].withDroneCommand(frame,command)
+        return true
+    }
+
     fun activateTechnique(p:Int):Boolean{
         val pl=players
         if(p !in 0 until playerCount||!pl.alive(p)||duel.on||practice||(phase!=Phase.FIGHT && phase!=Phase.CLEAR)||pl.stun[p]>0||pl.techniqueCooldown[p]>0||pl.techniqueActive[p]>0)return false
@@ -749,7 +757,7 @@ class World(seed: Long = 1L) {
         var cause = Cause.NONE
         if (shot16 >= 0) {
             // Drone pilots' hostile-shot collisions are decided by the same host as the wing.
-            if(players.evolution[p].drones || teamCounterShots() || teamCanDeflect() || droneWing.interceptedRecently(shot16,tick)) return
+            if(players.evolution[p].melee || players.evolution[p].drones || teamCounterShots() || teamCanDeflect() || droneWing.interceptedRecently(shot16,tick)) return
             val h = hostile
             for (i in 0 until h.count) {
                 if (h.id[i] and 0xFFFF != shot16 || h.life[i] <= 0) continue
@@ -1251,6 +1259,7 @@ class World(seed: Long = 1L) {
         // The Core cannot be hurt while it changes form, and the bosses in its bubbles are out of reach.
         if (e.type[j] == Bestiary.CORE && e.mode[j] == 2) return
         if (core.docked(j)) return
+        if(e.type[j]==Bestiary.RAMPART && RampartCast.beat(e.phaseTicks[j],e.battlePhase[j]) in 1..RampartCast.WARNING)return
         val shielded = e.type[j] == Bestiary.APIARY && brains.escorts > 0
         val armored = e.elite[j] == Elite.ARMORED
         val chance=if((projectile||drone)&&owner in 0 until playerCount)players.criticalChance(owner) else 0f
@@ -1366,7 +1375,7 @@ class World(seed: Long = 1L) {
             var player=-1;var first=Float.POSITIVE_INFINITY
             val ax=h.prevX[i];val ay=h.prevY[i];val bx=h.x[i];val by=h.y[i]
             for(p in 0 until playerCount){
-                if(!pl.alive(p)||pl.invuln[p]>0||(remote[p]&&!pl.evolution[p].drones&&!hostDecidesHits))continue
+                if(!pl.alive(p)||pl.invuln[p]>0||!duel.on && pl.evolution[p].melee||(remote[p]&&!pl.evolution[p].drones&&!hostDecidesHits))continue
                 val reach=h.radius[i]+Balance.PLAYER_RADIUS*GRAZE
                 val t=contactTime(ax,ay,bx,by,pl.prevX[p],pl.prevY[p],pl.x[p],pl.y[p],reach)
                 if(t<first){first=t;player=p}

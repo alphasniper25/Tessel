@@ -28,5 +28,8 @@ data class ButtonPlacement(val x:Float,val y:Float,val scale:Float=1f,val form:B
 
 enum class BattleButton(val title:String,val default:ButtonPlacement){
     PAUSE("Pause",ButtonPlacement(.98f,.02f)),
-    ABILITY("Ability",ButtonPlacement(.98f,.24f))
+    ABILITY("Ability",ButtonPlacement(.98f,.24f)),
+    ATTACK("Attack",ButtonPlacement(.76f,.38f)),
+    FOCUS("Focus",ButtonPlacement(.86f,.31f)),
+    GUARD("Guard",ButtonPlacement(.96f,.42f))
 }

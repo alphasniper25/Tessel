@@ -11,7 +11,7 @@ fun main() {
     check(Techniques.of(TankEvolution.BASIC).recovery(1) == 47)
     check(GeneralProgress.goldPrice(0) == 122)
     check(TankMastery.purchase(TankMastery.roots(TankEvolution.BASIC).first())!!.price == 7)
-    check(Upgrades.price(Upgrades.DAMAGE, 0, 1) == 19)
+    check(Upgrades.price(Upgrades.DAMAGE, 0, 1) == 10)
     check(Bestiary.of(Bestiary.DOT).hp == 9f)
     val ledger = Ledger()
     check(ledger.claimDaily(1) && ledger.gold == 303)
@@ -29,6 +29,6 @@ fun main() {
     check(ledger.buyTankLevel(quote) && ledger.gems==balance-quote.gems)
     check(CampaignScaling.incomingHit(50,Difficulty.IMPOSSIBLE,80,100) == 30)
     check(Techniques.of(TankEvolution.PRISM,3).duration(1) == 7)
-    check(RunLayers.rankPrice(0,1) == 17 && Techniques.unlockGems[1] == 11)
-    println("Seventeen edited JSON fields reached production gameplay and purchase callers.")
+    check(RunLayers.rankPrice(0,1) == 9 && Techniques.unlockGems[1] == 11)
+    println("Eighteen edited JSON fields reached production gameplay and purchase callers.")
 }

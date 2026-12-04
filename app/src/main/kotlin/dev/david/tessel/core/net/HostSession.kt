@@ -150,6 +150,10 @@ class HostSession(private val world: World, private val send: (player: Int, byte
                         arg in 0..68 && world.shop.buySkill(world,player,action)
                     }
                     Wire.SET_TANK_MODE, Wire.BATTLE_MODE -> false // Retired combat controls.
+                    Wire.DRONE_COMMAND -> {
+                        if(linked and (1 shl player)!=0 && allowTechnique() && world.commandDrones(player,arg and 3,arg ushr 2))nextSendNanos[player]=0L
+                        false
+                    }
                     Wire.ACTIVATE_TECHNIQUE -> {if(linked and (1 shl player)!=0&&allowTechnique()&&arg==world.players.evolution[player].ordinal && world.activateTechnique(player))nextSendNanos[player]=0L;false}
                     Wire.HEAL -> world.shop.heal(world, player)
                     Wire.REROLL -> world.shop.reroll(world, player)

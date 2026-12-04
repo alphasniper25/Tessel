@@ -17,8 +17,6 @@ class DroneWing {
     private val phased=BooleanArray(MAX_PLAYERS)
     private val liveSlots=IntArray(CAPACITY)
     private var liveCount=0
-    private val groupedTargets=IntArray(24)
-    private val groupedDistance=FloatArray(24)
     private val collisionGrid=Grid(48f,0f,0f,ARENA_W,ARENA_H,CAPACITY)
     private var gridMargin=0f
 
@@ -47,7 +45,10 @@ class DroneWing {
             if(frames[p]!=f.ordinal){clearOwner(p);frames[p]=f.ordinal}
             val base=p*LIMIT;val px=pl.x[p];val py=pl.y[p]
             val bodyRadius=pl.droneRadius(p)
-            val speed=if(pl.activeKind(p,TechniqueKind.WING_SURGE))s.speed*B.Abilities.Curves.wingSpeedMultiplier else s.speed
+            val velocity=(pl.bulletSpeed(p)/(Balance.BULLET_SPEED*f.velocity)).coerceIn(1f,3f)
+            val cruise=s.speed*(1f+(velocity-1f)*B.Tanks.DroneControl.velocityShare)
+            val speed=maxOf(cruise,pl.moveSpeed(p)*B.Tanks.DroneControl.escortSpeedRatio)*
+                (if(pl.activeKind(p,TechniqueKind.WING_SURGE)) B.Abilities.Curves.wingSpeedMultiplier else 1f)
             val fleet=f==TankEvolution.MOTHERSHIP
             val cap=pl.droneCapacity(p)
             screen[p]=pl.selectedMode(p)==TankMode.SCREEN
@@ -75,44 +76,23 @@ class DroneWing {
                 w.events.add(Events.DRONE_LAUNCH,p,x[i],y[i])
                 nextSpawn[p]=replacementTicks;if(++launched>=batch)break
             }}
-            val input=inputs[p];val manual=mode!=2&&pl.stun[p]==0&&(mode==1||(input.fire&&input.aimX*input.aimX+input.aimY*input.aimY>.01f))
-            val aim=atan2(pl.aimY[p],pl.aimX[p]);val cx=px+cos(aim)*reach*.8f;val cy=py+sin(aim)*reach*.8f
-            // Scan once per owner, not once per drone: every unit can attack.
-            // Assault retains its nearby fallback. Focus is a deliberate
-            // directional command, with the target point as the fallback.
-            var nearest=-1;var aimed=-1
-            var best=reach*reach;var bestAim=reach*reach
-            if(fleet){groupedTargets.fill(-1);groupedDistance.fill(reach*reach)}
-            if(pl.stun[p]==0)for(j in 0 until e.count){
+            var attackTarget=-1
+            var best=reach*reach
+            if(mode!=2 && pl.stun[p]==0)for(j in 0 until e.count){
                 if(!eligible(w,j))continue
                 val dx=e.x[j]-px;val dy=e.y[j]-py;val ds=dx*dx+dy*dy
-                if(fleet){
-                    val sector=((atan2(dy,dx)+PI.toFloat())*24f/(2f*PI.toFloat())).toInt().coerceIn(0,23)
-                    if(ds<groupedDistance[sector]){groupedDistance[sector]=ds;groupedTargets[sector]=j}
-                }
-                if(ds<best){best=ds;nearest=j}
-                val along=dx*pl.aimX[p]+dy*pl.aimY[p]
-                if(manual&&ds<bestAim&&along>0f&&along*along>=ds*.80f){bestAim=ds;aimed=j}
+                if(ds<best){best=ds;attackTarget=j}
             }
-            // Focus is a deliberate directional command. Assault remains the
-            // familiar automatic attack with manual priority; Guard protects.
-            val attackTarget=if(aimed>=0)aimed else if(mode==1)-1 else nearest
-            val guardLimit=when {
-                phased[p] || pl.stun[p]>0 -> 0
-                fleet || mode==2 -> 2
-                mode==1 -> 0
-                live>1 || !manual && attackTarget<0 -> 1
-                else -> 0
-            }
+            val guardLimit=if(phased[p] || pl.stun[p]>0 || mode==0)0 else threatSlots.size
             if(guardLimit==0 || w.hostile.count==0) guarding.fill(false,base,base+cap)
             else if((w.tick+p)%B.Tanks.DroneControl.guardPlanTicks==0)
-                planBlocks(w,p,s,cap,fleet,mode,speed,guardLimit)
+                planBlocks(w,p,s,cap,mode,speed,guardLimit)
             val hitLimit=pl.droneTargets(p)
             for(k in 0 until cap){val i=base+k;if(hp[i]<=0)continue
                 anyLiving=true;prevX[i]=x[i];prevY[i]=y[i];if(contact[i]>0)contact[i]--;if(visualPulse[i]>0)visualPulse[i]--
-                val escort=fleet && (k%4==0 || mode==2 && k%4==1)
+                val escort=mode==2 || mode==1 && k%2==0
                 val sector=if(fleet)k/4 else 0
-                val wingTarget=if(escort)-1 else if(fleet && mode!=1 && groupedTargets[sector]>=0)groupedTargets[sector] else attackTarget
+                val wingTarget=if(escort)-1 else attackTarget
                 val a=(if(fleet)sector/24f+(k%4)*.009f else k.toFloat()/cap)*2f*PI.toFloat()+w.tick*TICK_SECONDS*.85f
                 val orbitX=cos(a);val orbitY=sin(a)
                 var tx=px+orbitX*s.orbit;var ty=py+orbitY*s.orbit
@@ -131,9 +111,6 @@ class DroneWing {
                     tx=ex+lx*limit;ty=ey+ly*limit
                     if(fleet){tx+=orbitX*bodyRadius*1.5f;ty+=orbitY*bodyRadius*1.5f}
                     target[i]=e.id[wingTarget];targetSlot[i]=wingTarget
-                }else if(manual && !escort){
-                    tx=cx+orbitX*24f;ty=cy+orbitY*24f
-                    target[i]=-1;targetSlot[i]=-1
                 }else{
                     target[i]=-1;targetSlot[i]=-1
                 }
@@ -188,7 +165,7 @@ class DroneWing {
     }
     private fun touches(w:World,j:Int,i:Int):Boolean{if(!eligible(w,j))return false;val e=w.enemies;val r=radius[i]+Bestiary.of(e.type[j]).radius;val dx=e.x[j]-x[i];val dy=e.y[j]-y[i];return dx*dx+dy*dy<r*r}
     /** Rank threats once per owner, then assign reachable intercepts in deadline order. */
-    private fun planBlocks(w:World,p:Int,s:DroneSpec,cap:Int,fleet:Boolean,mode:Int,speed:Float,limit:Int) {
+    private fun planBlocks(w:World,p:Int,s:DroneSpec,cap:Int,mode:Int,speed:Float,limit:Int) {
         val base=p*LIMIT
         guarding.fill(false,base,base+cap)
         threatSlots.fill(-1)
@@ -234,7 +211,7 @@ class DroneWing {
                 var nearest=Float.POSITIVE_INFINITY
                 for(k in 0 until cap) {
                     val i=base+k
-                    if(hp[i]<=0 || guarding[i] || fleet && k%4!=0 && !(mode==2 && k%4==1)) continue
+                    if(hp[i]<=0 || guarding[i] || mode==1 && k%2!=0) continue
                     val dx=x[i]-tx; val dy=y[i]-ty
                     val d2=dx*dx+dy*dy
                     val travel=speed*t+radius[i]+h.radius[j]

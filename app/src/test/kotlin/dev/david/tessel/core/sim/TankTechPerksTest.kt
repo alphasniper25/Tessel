@@ -46,7 +46,7 @@ class TankTechPerksTest {
     @Test fun all33FittingsChangeTheirCombatStatAndRespectSavedLoadouts(){
         for(f in TankEvolution.entries){
             val l=Ledger().apply{setTestWallet(false,true);merge(Tally().apply{discover(f)});prepareAncestors(f)}
-            assertTrue(l.checkoutTank(f))
+            assertTrue(l.ownsTank(f))
             val w=World(seed=8);w.devSetFrame(f)
             val p=w.players
             p.expansionProfiles[0]=l.expansionProfile
@@ -122,8 +122,8 @@ class TankTechPerksTest {
         }
     }
 
-    @Test fun pointDefenseProtectsGunlessTanksOncePerCooldown(){
-        for(f in listOf(TankEvolution.RAMMER,TankEvolution.OVERSEER)){
+    @Test fun pointDefenseProtectsDronePilotOncePerCooldown(){
+        for(f in listOf(TankEvolution.OVERSEER)){
             val w=World(seed=11)
             w.spawning=false
             w.devSetFrame(f)
@@ -144,7 +144,7 @@ class TankTechPerksTest {
         }
     }
 
-    @Test fun rammerPulseReturnsOnlyTheNearestThreeIncomingShots(){
+    @Test fun rammerPulseDoesNotConsumeIncomingShots(){
         val w=World(seed=10);w.spawning=false;w.devSetFrame(TankEvolution.RAMMER)
         val p=w.players
         val f=p.evolution[0]
@@ -154,17 +154,11 @@ class TankTechPerksTest {
             h.add(100+i,p.x[0]+d,p.y[0],if(i==4)250f else -250f,0f,120,1f,4f,0,-1)
         }
         assertTrue(w.activateTechnique(0))
-        assertEquals(setOf(1,2,3),(0 until h.count).filter{h.life[it]==0}.toSet())
-        assertEquals(3,w.bullets.count)
-        for(i in 0 until w.bullets.count){
-            assertEquals(0,w.bullets.owner[i])
-            assertEquals(250f,w.bullets.vx[i],0f)
-            assertTrue(w.bullets.damage[i]>0f)
-        }
-        val enemy=w.spawnEnemy(Bestiary.SLAB,p.x[0]+62f,p.y[0])
-        w.enemies.hp[enemy]=10000f;w.enemies.maxHp[enemy]=10000f
+        assertTrue((0 until h.count).all{h.life[it]>0})
+        assertEquals(0,w.bullets.count)
+        val hp=p.hp[0]
         repeat(15){w.step(input)}
-        assertTrue(w.enemies.hp[enemy]<10000f)
+        assertEquals(hp,p.hp[0])
         assertFalse(w.activateTechnique(0))
     }
 

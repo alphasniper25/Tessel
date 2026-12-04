@@ -9,7 +9,7 @@ import java.nio.ByteOrder
  * layout below changes; mismatched phones then refuse each other politely.
  */
 object Wire {
-    const val VERSION = 36 // permanent active skill ranks and combat state
+    const val VERSION = 37 // in-combat fleet orders and two-step co-op continues
 
     const val HELLO = 1
     const val START = 2
@@ -46,12 +46,13 @@ object Wire {
     const val SET_RUN_GATES=24
     const val SET_FINISHES=25
     fun finishSelection(slots:IntArray):ByteArray = buffer(5+slots.size).let{ b ->
-        begin(b,ACTION);b.put(SET_FINISHES.toByte());for(id in slots)b.put(id.toByte());finish(b)
+        begin(b,ACTION);b.put(SET_FINISHES.toByte());putFinishes(b,slots);finish(b)
     }
+    fun putFinishes(b:ByteBuffer,slots:IntArray){for(id in slots)b.put(dev.david.tessel.core.content.Workshop.encodeSlot(id).toByte())}
     fun getFinishes(b:ByteBuffer,slots:IntArray){
         for(i in slots.indices){
             val id=b.get().toInt() and 255
-            slots[i]=if(id==255)-1 else id.also{require(dev.david.tessel.core.content.Workshop.items.getOrNull(it)?.slot?.ordinal==i)}
+            slots[i]=dev.david.tessel.core.content.Workshop.decodeSlot(i,id)
         }
     }
 
@@ -100,6 +101,7 @@ object Wire {
     const val LOCK_CARD = 11
     const val UNLOCK_CARD = 12
     const val BUY_SKILL = 13
+    const val DRONE_COMMAND = 27
     const val ACTIVATE_TECHNIQUE = 14
     // Reserved for the retired Build 68 in-combat mode-switch message.
     const val SET_TANK_MODE = 15

@@ -124,6 +124,7 @@ object Protocol {
             if (pl.hurt[p] > 0) flags = flags or 1
             if (pl.invuln[p] > 0) flags = flags or 2
             flags = flags or (pl.expansionProfiles[p].modeIndex(pl.evolution[p]) shl 2)
+            flags=flags or (pl.expansionProfiles[p].droneCommand(pl.evolution[p]) shl 4)
             buf.put(flags.toByte())
             buf.put((pl.revive[p] * 255 / w.reviveTicks()).coerceIn(0, 255).toByte())
             buf.putInt(pl.coins[p])
@@ -241,7 +242,7 @@ object Protocol {
             buf.putInt(APPEARANCE_DATA).put(extendedSeats.toByte())
             for(p in 0 until w.playerCount)if(extendedSeats and (1 shl p)!=0){
                 buf.putShort(pl.hp[p].coerceIn(0,32767).toShort()).putShort(pl.maxHp[p].coerceIn(0,32767).toShort())
-                for(id in pl.finishes[p])buf.put(id.toByte())
+                Wire.putFinishes(buf,pl.finishes[p])
             }
             for(i in 0 until events)if(outbox.kind[i]==Events.ENEMY_KILLED)buf.put(outbox.owner[i].toByte())
         }
@@ -394,6 +395,7 @@ object Protocol {
             val f = buf.get().toInt()
             s.hurt[p] = f and 1 != 0
             s.invuln[p] = f and 2 != 0
+            s.droneCommand[p]=(f ushr 4 and 3).also{require(it<=2)}
             s.tankMode[p]=(f ushr 2 and 3).also{require(it<=2)}
             s.revive[p] = (buf.get().toInt() and 0xFF) / 255f
             s.coins[p] = buf.int

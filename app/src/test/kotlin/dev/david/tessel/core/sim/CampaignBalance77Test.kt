@@ -15,8 +15,8 @@ class CampaignBalance77Test {
             w.players.maxHp[seat]=100
             w.players.hp[seat]=100
             w.hurtPlayer(seat,Cause.shot(Bestiary.CORE),3,allowRam=false)
-            assertEquals(if(difficulty==Difficulty.IMPOSSIBLE)98-(bonus*30/40) else 97,w.players.hp[seat])
-            assertEquals(if(difficulty==Difficulty.IMPOSSIBLE)540 else 150,w.reviveTicks())
+            assertEquals(if(difficulty==Difficulty.IMPOSSIBLE)100-minOf(5,2+bonus*30/40) else 97,w.players.hp[seat])
+            assertEquals(listOf(120,150,180,300)[difficulty.ordinal],w.reviveTicks())
             w.players.maxHp[seat]=10
             w.players.hp[seat]=10
             w.hurtPlayer(seat,Cause.touch(Bestiary.CORE),1000)
@@ -27,7 +27,7 @@ class CampaignBalance77Test {
     @Test fun impossibleHitsRespectHullLimitAsStagePressureGrows() {
         for (stage in 1..50) for (hull in listOf(7,10,37,100,180)) for (damage in 1..16) {
             val hit=CampaignScaling.incomingHit(stage,Difficulty.IMPOSSIBLE,hull,damage)
-            assertTrue(hit in 1..maxOf(1,(hull*.22f).toInt()))
+            assertTrue(hit in 1..minOf(5,maxOf(1,(hull*.22f).toInt())))
             if (stage<=10) assertTrue(hit<=damage)
             for (mode in Difficulty.entries.filter{it!=Difficulty.IMPOSSIBLE})
                 assertEquals(damage,CampaignScaling.incomingHit(stage,mode,hull,damage))

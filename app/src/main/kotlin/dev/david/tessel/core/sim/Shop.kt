@@ -295,7 +295,7 @@ class Shop {
     }
 
     fun price(w: World, p: Int, slot: Int): Int =
-        if (locked(p, slot)) quotes[p][slot] else calculatePrice(w, p, slot)
+        if (locked(p, slot)) minOf(quotes[p][slot],calculatePrice(w,p,slot)) else calculatePrice(w, p, slot)
 
     fun setLocked(w: World, p: Int, slot: Int, value: Boolean): Boolean {
         if (p !in 0 until w.playerCount || slot !in 0 until SHOP_SLOTS || maxed(w, p, slot)) return false

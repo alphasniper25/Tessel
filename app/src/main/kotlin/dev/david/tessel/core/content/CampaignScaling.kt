@@ -37,7 +37,7 @@ object CampaignScaling {
         val bonus = rules.impossibleLateHitBonus * lateStages / (CoreRules.STAGE-rules.lateHullStart)
         val scaled = (damage * rules.impossibleIncomingDamageScale).toInt().coerceAtLeast(1) + bonus
         val limit = (hull * rules.impossibleMaxHitHullShare).toInt()
-        return minOf(scaled,limit).coerceAtLeast(1)
+        return minOf(scaled,limit,rules.impossibleHitCap).coerceAtLeast(1)
     }
 
     fun largeTeamHull(stage:Int,difficulty:Difficulty,seats:Int,boss:Boolean):Float {
@@ -49,7 +49,7 @@ object CampaignScaling {
     }
 
     fun reviveSeconds(stage:Int,difficulty:Difficulty) = B.Global.Base.reviveSeconds +
-        impossiblePressure(stage,difficulty) * B.Global.Campaign.impossibleReviveExtraSeconds
+        difficulty.ordinal * .5f + impossiblePressure(stage,difficulty) * (B.Global.Campaign.impossibleReviveExtraSeconds - .5f)
 
     fun repair(stage:Int,difficulty:Difficulty=Difficulty.NORMAL) = when {
         stage < 1 -> 0

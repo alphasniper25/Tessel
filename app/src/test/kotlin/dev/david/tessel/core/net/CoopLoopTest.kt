@@ -150,7 +150,7 @@ class CoopLoopTest {
     }
 
     @Test
-    fun guestSeesTheRammerReturnShotAndTheHostResolvesItsDamage(){
+    fun rammerPhasesEnemyFireOnHostAndGuest(){
         val rammer=dev.david.tessel.core.content.TankEvolution.RAMMER
         val pl=world.players
         world.spawning=false
@@ -161,14 +161,10 @@ class CoopLoopTest {
         run(.5f,false)
         world.spawnHostile(pl.x[0]+30f,pl.y[0],kotlin.math.PI.toFloat(),200f)
         assertTrue(world.activateTechnique(0))
-        assertEquals(1,world.bullets.count)
-        val returnSpeed=world.bullets.vx[0]
-        assertEquals(200f*world.hostileSpeedScale(),returnSpeed,.01f)
+        assertEquals(0,world.bullets.count)
         run(.32f,false)
-        val shots=client.view.bullets
-        assertEquals(1,shots.count)
-        assertEquals(0,shots.owner[0])
-        assertEquals(returnSpeed,shots.vx[0],1f)
+        assertEquals(0,client.view.bullets.count)
+        assertTrue(world.hostile.count>0)
         assertEquals(pl.maxHp[0],pl.hp[0])
     }
 

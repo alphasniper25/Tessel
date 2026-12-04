@@ -56,16 +56,18 @@ class DroneDefenseTest {
         w.hostile.add(104,p.x[1]-100f,p.y[1],7200f,0f,20,1f,5.5f,0,-1)
         w.step(idle);assertTrue(p.hp[1]<hp)
     }
-    @Test fun aimingCommandsPhysicalFormationAndReleaseReturnsIt(){
+    @Test fun guardIgnoresFireStickAndSurvivesCheckpoint(){
         val w=wingWorld();val p=w.players
-        repeat(500){w.step(idle)}
+        val frame=p.evolution[0]
+        assertTrue(w.commandDrones(0,2,frame.ordinal))
         val command=Array(MAX_PLAYERS){PlayerInput()}
         command[0].fire=true;command[0].aimX=1f
-        repeat(150){w.step(command)}
+        repeat(500){w.step(command)}
         val d=w.droneWing
-        assertTrue((0 until 4).all{d.x[it]>p.x[0]+150f})
-        repeat(180){w.step(idle)}
         assertTrue((0 until 4).all{kotlin.math.hypot(d.x[it]-p.x[0],d.y[it]-p.y[0])<110f})
-        assertEquals(0,w.bullets.count);assertTrue(d.count(0)<=8)
+        val cp=Checkpoint.read(w.capture().write())!!
+        assertEquals(2,cp.expansionProfiles[0].droneCommand(frame))
+        assertFalse(w.commandDrones(0,3,frame.ordinal))
+        assertFalse(w.commandDrones(0,1,TankEvolution.BASIC.ordinal))
     }
 }

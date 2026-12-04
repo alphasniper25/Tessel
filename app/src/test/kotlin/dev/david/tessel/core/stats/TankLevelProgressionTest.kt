@@ -15,7 +15,7 @@ class TankLevelProgressionTest {
         for(frame in starters){
             val played=Ledger()
             assertTrue(played.researchVisible(frame))
-            assertFalse(played.researchVisible(TankEvolution.PRISM))
+            assertTrue(played.researchVisible(TankEvolution.PRISM));assertFalse(played.ownsTank(TankEvolution.PRISM))
             val run=java.util.UUID.randomUUID()
             assertTrue(played.campaign.begin(run))
             assertTrue(played.campaign.award(StageReceipt(run,1,frame,10,0,0),0))
