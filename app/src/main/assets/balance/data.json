@@ -107,7 +107,8 @@
       "impossibleLargeTeamBossPerSeat": 0.72,
       "impossibleLargeTeamEnemyPerSeat": 0.3,
       "impossibleMaxHitHullShare": 0.22,
-      "impossibleIncomingDamageScale": 0.75
+      "impossibleIncomingDamageScale": 0.75,
+      "impossibleLateHitBonus": 9
     },
     "difficulties": {
       "EASY": {

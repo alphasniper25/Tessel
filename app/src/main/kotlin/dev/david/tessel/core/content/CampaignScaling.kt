@@ -30,10 +30,12 @@ object CampaignScaling {
     fun enemyPressure(stage:Int,difficulty:Difficulty) =
         1f + impossiblePressure(stage,difficulty) * B.Global.Campaign.impossibleLateEnemyBonus
 
-    fun incomingHit(difficulty:Difficulty,hull:Int,damage:Int):Int {
+    fun incomingHit(stage:Int,difficulty:Difficulty,hull:Int,damage:Int):Int {
         if (difficulty != Difficulty.IMPOSSIBLE) return damage
         val rules = B.Global.Campaign
-        val scaled = (damage * rules.impossibleIncomingDamageScale).toInt()
+        val lateStages = (stage - rules.lateHullStart).coerceIn(0,CoreRules.STAGE-rules.lateHullStart)
+        val bonus = rules.impossibleLateHitBonus * lateStages / (CoreRules.STAGE-rules.lateHullStart)
+        val scaled = (damage * rules.impossibleIncomingDamageScale).toInt().coerceAtLeast(1) + bonus
         val limit = (hull * rules.impossibleMaxHitHullShare).toInt()
         return minOf(scaled,limit).coerceAtLeast(1)
     }

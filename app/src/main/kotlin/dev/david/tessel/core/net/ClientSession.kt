@@ -427,13 +427,8 @@ class ClientSession(val me: Int, private var players: Int, private val send: (By
         }
         val bullets = v.bullets
         bullets.clear()
-        for (i in 0 until ghosts.count) {
-            bullets.add(ghosts.id[i], ghosts.x[i], ghosts.y[i], ghosts.vx[i], ghosts.vy[i], 1, 0f, ghosts.radius[i], 0, ghosts.owner[i])
-        }
-        val shots = pilot.shots
-        for (i in 0 until shots.count) {
-            bullets.add(shots.id[i], shots.x[i], shots.y[i], shots.vx[i], shots.vy[i], 1, 0f, shots.radius[i], 0, me)
-        }
+        appendVisibleShots(ghosts, bullets)
+        appendVisibleShots(pilot.shots, bullets)
 
         val h = v.hostile
         h.clear()
@@ -656,6 +651,16 @@ class ClientSession(val me: Int, private var players: Int, private val send: (By
             val m=mounts[k]
             val ox=x+m.muzzleX(ax,ay)*r;val oy=y+m.muzzleY(ax,ay)*r
             ghosts.add(ghostId--,ox,oy,m.directionX(ax,ay)*speed,m.directionY(ax,ay)*speed,life,0f,s.bulletRadius[who],s.pierce[who],who)
+        }
+    }
+
+    private fun appendVisibleShots(source: BulletPool, target: BulletPool) {
+        for (i in 0 until source.count) {
+            val slot = target.add(source.id[i], source.x[i], source.y[i], source.vx[i], source.vy[i],
+                1, 0f, source.radius[i], 0, source.owner[i])
+            if (slot < 0) return
+            target.prevX[slot] = source.prevX[i]
+            target.prevY[slot] = source.prevY[i]
         }
     }
 

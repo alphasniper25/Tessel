@@ -677,6 +677,12 @@
               "minimum": 0.01,
               "maximum": 1,
               "description": "Fraction of ordinary or scripted attack damage retained on Impossible before the hull safety cap."
+            },
+            "impossibleLateHitBonus": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 20,
+              "description": "Flat extra direct damage reached at stage 50, ramping up after lateHullStart. The hull cap applies last."
             }
           },
           "required": [
@@ -717,7 +723,8 @@
             "impossibleLargeTeamBossPerSeat",
             "impossibleLargeTeamEnemyPerSeat",
             "impossibleMaxHitHullShare",
-            "impossibleIncomingDamageScale"
+            "impossibleIncomingDamageScale",
+            "impossibleLateHitBonus"
           ],
           "additionalProperties": false
         },

@@ -173,6 +173,27 @@ class CoopLoopTest {
     }
 
     @Test
+    fun guestCanDrawBothEndsOfLocalAndRemoteShots() {
+        world.spawning = false
+        run(0.5f, hostDrivesBot = false)
+        val players = world.players
+        host.collect(Events().apply {
+            add(Events.SHOT, HOST_PLAYER, players.x[0], players.y[0], 1f, 0f)
+        })
+        clientStick.aimX = 1f
+        clientStick.fire = true
+        run(0.2f, hostDrivesBot = false)
+
+        val shots = client.view.bullets
+        for (owner in listOf(HOST_PLAYER, CLIENT)) {
+            val i = (0 until shots.count).first { shots.owner[it] == owner }
+            assertTrue(shots.vx[i] > 0f)
+            assertEquals(shots.vx[i] / TICK_HZ, shots.x[i] - shots.prevX[i], .01f)
+            assertEquals(shots.vy[i] / TICK_HZ, shots.y[i] - shots.prevY[i], .01f)
+        }
+    }
+
+    @Test
     fun theClientsShotsCountWhereItsScreenSawThemLand() {
         world.spawning = false
         run(0.5f)

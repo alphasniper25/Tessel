@@ -3,8 +3,8 @@
 ## Alpha 18.35 · Build 83 source update
 
 - Caliber widens a barrel sleeve by up to 30%. Its muzzle stays at its authored distance, including fanned, cycling and converging weapons. The host, guest prediction, combat renderer and tank previews use the same mounts.
-- Friendly shots have a compact bright core and one short trail. Muzzle flashes fade in five simulation ticks and rail pulses show the segment they travel. Caliber still grants the full collision radius.
-- Impossible direct hits deal 75% of their ordinary damage, rounded down, with a one-HP minimum and a ceiling of 22% of maximum hull, rounded down. Armored frames get their projectile reduction before this calculation. Burn and poison still tick for one HP.
+- Friendly shots have a compact bright core and one short trail. Muzzle flashes fade in five simulation ticks and rail pulses show the segment they travel on the host and joining phones. Caliber still grants the full collision radius.
+- Impossible direct hits start at 75% of base damage, rounded down with a one-HP minimum. After stage 10 they gradually gain up to nine damage by stage 50. Each hit is capped at 22% of maximum hull, rounded down, with a minimum of one HP. Armored frames get their projectile reduction before this calculation. Burn and poison still tick for one HP.
 - At the end of Impossible, ordinary enemies have roughly 16% more health and bosses have roughly 6% more than in Build 82. Mobile enemies can reconsider a dodge every three ticks and anticipate shots up to 0.56 seconds ahead.
 
 ## Alpha 18.34 · Build 82 source update

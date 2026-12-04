@@ -2,7 +2,7 @@
 package dev.david.tessel.core.balance
 
 object GameBalance {
-    const val CHECKSUM = "c901fe2adfa8bff22a5574f4821bd878b0d55c0871d4fba1a7537f5ce6bf6c5a"
+    const val CHECKSUM = "da91d46b3a8cc5e4b2b7e04865217d8d71b2ca6db0147001ab8e96a425dba7d9"
     class DifficultyTuning(
         val spawn: Float,
         val speed: Float,
@@ -251,6 +251,7 @@ object GameBalance {
             const val impossibleLargeTeamEnemyPerSeat: Float = 0.3f
             const val impossibleMaxHitHullShare: Float = 0.22f
             const val impossibleIncomingDamageScale: Float = 0.75f
+            const val impossibleLateHitBonus: Int = 9
         }
         object Difficulties {
             val EASY = DifficultyTuning(0.64f, 0.66f, 0.36f, 0.29f, 0.68f, 0.46f, 4, 1.1f, 0.6f)
