@@ -7,6 +7,12 @@
 - Shop checkout saves off the UI thread, rejects duplicate purchases and keeps the existing shelf usable after a backward clock adjustment. A new rotation invalidates old quotes.
 - Settings displays the installed version. The disabled updater no longer requests permission to install packages. Public release builds require their own signing identity.
 
+### Verification
+
+The Android suite passed 616 tests, with five optional checks skipped. Store tests exercised 1,024 rotations, 16 competing taps on one purchase, a backward clock change, old quote rejection and reopening the saved wallet. Native graphics tests covered compact and wide landscape menus. The campaign simulator finished 68 runs and 5,195,582 game ticks across all four difficulties and teams of one, two, four and eight.
+
+Both the playtest and optimized release variant launched on an Android 15 emulator, handled two batches of 1,000 randomized inputs each, and relaunched after force-stop with app data retained. The test recorded no app crash or ANR. Physical NFC play and real-money transactions were outside this emulator check. The distributed playtest APK matches the Build 81 package and certificate and verifies with Android APK signatures v2 and v3. [Build 84 validation](https://github.com/alphasniper25/Tessel/actions/runs/47386208907)
+
 ## Alpha 18.35 · Build 83 source update
 
 - Caliber widens a barrel sleeve by up to 30%. Its muzzle stays at its authored distance, including fanned, cycling and converging weapons. The host, guest prediction, combat renderer and tank previews use the same mounts.
