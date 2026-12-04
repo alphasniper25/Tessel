@@ -150,7 +150,7 @@ open class ScreenshotsBuild58 {
     }
     @Test fun tankPrestigeOpensTheNextVisibleRing(){
         val f=TankEvolution.BASIC
-        val l=Ledger().apply{grantTestCurrency(0,1000);check(buyTankCore());check(ownsTank(f))}
+        val l=Ledger().apply{grantTestCurrency(0,1000);check(buyTankCore());check(unlockTank(f))}
         var state by mutableStateOf(l.copy())
         compose.setContent{TesselTheme{TankSpecializationScreen(state,{false},{_,_->false},{},
             onPrestige={frame,expected->l.prestige(frame,expected).also{state=l.copy()}})}}

@@ -440,7 +440,7 @@ class Ledger {
         return applied
     }
     fun ownsTank(frame: TankEvolution) = OrganicResearch.root(frame) in expansions
-    fun revealsTank(frame: TankEvolution) = ownsTank(frame) || tankCore && (!frame.secret || knowsTank(frame)) &&
+    fun revealsTank(frame: TankEvolution) = ownsTank(frame) || tankCore && researchVisible(frame) &&
         OrganicResearch.parent(frame)?.let(::ownsTank) != false
     fun buyTankCore(): Boolean {
         if (tankCore || gems < B.Organic.coreGems) return false

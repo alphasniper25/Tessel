@@ -67,7 +67,7 @@ data class ArsenalFrameStats(val primary:List<ArsenalStat>,val secondary:List<Ar
                     extra+=listOf(ArsenalStat("Regeneration","${p.regenSeconds(0)} s per HP"),
                         ArsenalStat("Pulse reach","${f(p.pulseReach(0))} u"),
                         ArsenalStat("Impact radius","${f(frame.impactRadius)} u"),
-                        ArsenalStat("Projectile armor",frame.projectileArmor.toString()))
+                        ArsenalStat("Defense","Enemy bullets pass through. A charged shield halves contact damage."))
                     "Must move into enemies to deal impact damage"
                 }
                 else->{

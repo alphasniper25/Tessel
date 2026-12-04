@@ -113,7 +113,8 @@ class TankSpecializationMapTest{
         val saved=Ledger.read(l.write())!!
         assertEquals(l.expansions,saved.expansions);assertEquals(l.expansionProfile,saved.expansionProfile)
         assertEquals(Techniques.ALL_MODES,saved.expansionProfile.droneModes())
-        assertFalse(l.unlockTank(TankEvolution.PRISM))
+        assertTrue(l.checkoutTank(TankEvolution.BASIC) || l.ownsTank(TankEvolution.BASIC))
+        assertTrue(l.checkoutTank(TankEvolution.PRISM))
         val tally=Tally();tally.discover(TankEvolution.PRISM);l.merge(tally)
         assertTrue(l.ownsTank(TankEvolution.PRISM));assertFalse(l.unlockTank(TankEvolution.PRISM))
     }

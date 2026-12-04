@@ -6,6 +6,7 @@ import dev.david.tessel.core.balance.GameBalance as B
 import dev.david.tessel.core.content.Attack
 import dev.david.tessel.core.content.Balance
 import dev.david.tessel.core.content.CampaignScaling
+import dev.david.tessel.core.content.TechniqueKind
 import dev.david.tessel.core.content.Bestiary
 import dev.david.tessel.core.content.Elite
 import dev.david.tessel.core.content.EnemyDef
@@ -46,6 +47,8 @@ internal class Brains(private val w: World) {
         private set
 
     private val evasion = ImpossibleEvasion()
+    private val leadX=FloatArray(MAX_PLAYERS)
+    private val leadY=FloatArray(MAX_PLAYERS)
 
     // Desired velocity from the last move, read straight after.
     private var dvx = 0f
@@ -92,7 +95,15 @@ internal class Brains(private val w: World) {
         val rate = w.attackRate()
         val cleanup=w.cleanupPursuit
         val smart = !cleanup && w.difficulty == Difficulty.IMPOSSIBLE && !w.practice && !w.duel.on
-        if (smart) evasion.prepare(w)
+        if (smart){
+            evasion.prepare(w)
+            val pl=w.players
+            for(p in 0 until w.playerCount){
+                val cap=pl.moveSpeed(p)*TICK_SECONDS
+                leadX[p]=(pl.x[p]-pl.prevX[p]).coerceIn(-cap,cap)*TICK_HZ
+                leadY[p]=(pl.y[p]-pl.prevY[p]).coerceIn(-cap,cap)*TICK_HZ
+            }
+        }
         // Things released this tick wait for the next one.
         val n = e.count
         for (i in 0 until n) {
@@ -445,6 +456,17 @@ internal class Brains(private val w: World) {
                 blink(i,def.radius)
             }
         }
+        // In late co-op, cover the other pilots too. Stagger the pairs and leave an open lane.
+        if(w.difficulty==Difficulty.IMPOSSIBLE && w.stage>=15 && w.playerCount>1 && !setPiece && !charging){
+            val interval=(185-w.stage-phase*12).coerceAtLeast(85)
+            if(e.phaseTicks[i]%interval==TELL_TICKS && target>=0){
+                for(p in 0 until w.playerCount)if(p!=target && w.players.alive(p) && !w.players.activeKind(p,TechniqueKind.STEALTH)){
+                    val a=shotAim(i,p,200f);val space=.23f
+                    shoot(e.x[i],e.y[i],a-space,200f,def.radius)
+                    shoot(e.x[i],e.y[i],a+space,200f,def.radius)
+                }
+            }
+        }
         if(e.type[i]==Bestiary.PENDULUM){
             val beat=if(phase<2)0 else e.phaseTicks[i]%(if(phase==2)330 else 250)
             e.cue[i]=when(beat){
@@ -774,10 +796,7 @@ internal class Brains(private val w: World) {
         if(w.difficulty!=Difficulty.IMPOSSIBLE || w.stage<5)return atan2(dy,dx)
         // Estimate a short, capped intercept using the pilot’s last accepted movement.
         val horizon=minOf(.60f,(w.stage-4)*.014f,sqrt(dx*dx+dy*dy)/370f)
-        val cap=players.moveSpeed(p)*TICK_SECONDS
-        val vx=(players.x[p]-players.prevX[p]).coerceIn(-cap,cap)*TICK_HZ
-        val vy=(players.y[p]-players.prevY[p]).coerceIn(-cap,cap)*TICK_HZ
-        return atan2(dy+vy*horizon,dx+vx*horizon)
+        return atan2(dy+leadY[p]*horizon,dx+leadX[p]*horizon)
     }
 
     private fun seconds(s: Float) = max(1, (s * TICK_HZ).toInt())

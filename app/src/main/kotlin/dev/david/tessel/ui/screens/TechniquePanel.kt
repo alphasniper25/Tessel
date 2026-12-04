@@ -19,15 +19,24 @@ import dev.david.tessel.ui.theme.Theme
 internal fun TechniquePanel(ledger:Ledger,sector:Int,onBuy:(String)->Unit,onBack:()->Unit){
     val c=Theme.colors
     val frame=PassiveExpansion.sectors.getOrNull(sector)?.frame
-    val def=frame?.let(Techniques::of)
+    if(frame==null){
+        Column(Modifier.fillMaxSize().background(c.ground).padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+            SmallButton("Back",onBack)
+            FitText("Drone orders",20f,c.ink,Modifier.fillMaxWidth(),true)
+            FitText("Attack sends the fleet after the nearest enemy in range. Focus keeps half the fleet with you. Guard brings every drone back to intercept incoming shots.",15f,c.ink2,Modifier.fillMaxWidth(),maxLines=6)
+            FitText("Move each order button in Settings · Battle layout.",13f,c.accent,Modifier.fillMaxWidth())
+        }
+        return
+    }
+    val def=Techniques.of(frame)
     val owned=ledger.expansions
-    val ids=if(frame==null)listOf(Techniques.modeId(1),Techniques.modeId(2))else Techniques.visibleRanks(frame,owned).map{Techniques.rankId(frame,it)}
+    val ids=Techniques.visibleRanks(frame,owned).map{Techniques.rankId(frame,it)}
     Column(Modifier.fillMaxSize().background(c.ground).windowInsetsPadding(WindowInsets.displayCutout).padding(8.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
             SmallButton("Back",onBack,Modifier.width(64.dp))
             Column(Modifier.weight(1f)){
-                FitText(def?.name?:"DRONE COMMAND MODES",19f,c.ink,Modifier.fillMaxWidth(),true)
-                FitText(frame?.label?:"Assault is always available. Unlock Focus and Guard permanently.",12f,c.ink2,Modifier.fillMaxWidth())
+                FitText(def.name,19f,c.ink,Modifier.fillMaxWidth(),true)
+                FitText(frame.label,12f,c.ink2,Modifier.fillMaxWidth())
             }
             FitText("◇ ${ledger.gems} gems",18f,c.coin,bold=true)
         }
@@ -39,7 +48,7 @@ internal fun TechniquePanel(ledger:Ledger,sector:Int,onBuy:(String)->Unit,onBack
                 Column(mod.clip(RoundedCornerShape(12.dp)).background(c.surface).border(1.dp,if(have)c.accent else c.line,RoundedCornerShape(12.dp)).padding(8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
                     FitText(n.title,16f,c.ink,Modifier.fillMaxWidth(),true,maxLines=2)
                     FitText(if(have)"Owned" else "${n.price} gems",15f,if(have)c.accent else c.coin,Modifier.fillMaxWidth(),true)
-                    FitText(def?.description(Techniques.rankOf(frame!!,id))?:if(i==0)"Attack in the aiming direction; otherwise follow the command point." else "Stay close and intercept incoming shots while the rest of the wing attacks.",13f,c.ink2,Modifier.weight(1f).fillMaxWidth(),maxLines=5)
+                    FitText(def.description(Techniques.rankOf(frame,id)),13f,c.ink2,Modifier.weight(1f).fillMaxWidth(),maxLines=5)
                     FitText(if(n.parent !in owned)"Unlock the connected sector or previous rank first." else if(!have&&ledger.gems<n.price)"Win campaigns to earn gems." else if(have)"Available in future runs." else "Permanent unlock",11f,c.ink3,Modifier.fillMaxWidth(),maxLines=2)
                     SmallButton(if(have)"Unlocked" else "Unlock · ${n.price}",{onBuy(id)},Modifier.fillMaxWidth(),enabled=buy,active=buy)
                 }

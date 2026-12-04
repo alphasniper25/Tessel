@@ -278,7 +278,7 @@ internal fun TankSpecializationScreen(ledger:Ledger,onUnlock:(TankEvolution)->Bo
                 },15f,c.ink2,Modifier.fillMaxWidth())
                 Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
                     SmallButton("Close",{bulk=false},Modifier.weight(1f))
-                    if(q!=null && q.ranks>0)SmallButton("Buy ranks",{onUpgradeAll(q);bulk=false},Modifier.weight(1f),active=true)
+                    SmallButton("Buy ranks",{if(q!=null && q.ranks>0){onUpgradeAll(q);bulk=false}},Modifier.weight(1f),enabled=q!=null && q.ranks>0,active=q!=null && q.ranks>0)
                 }
             }
         }

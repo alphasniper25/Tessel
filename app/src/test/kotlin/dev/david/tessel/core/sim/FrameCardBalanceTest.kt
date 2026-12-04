@@ -74,7 +74,7 @@ class FrameCardBalanceTest {
             }
             var j=enemy(25f);val hp=p.hp[0]
             w.hurtPlayer(0,Cause.touch(Bestiary.SLAB))
-            assertEquals(hp,p.hp[0]);assertEquals(10000f,w.enemies.hp[j],.001f)
+            assertTrue(p.hp[0] in 1 until hp);assertEquals(10000f,w.enemies.hp[j],.001f)
             assertTrue(p.shieldCooldown[0]>0)
             w.enemies.clear();p.invuln[0]=0;p.shieldCooldown[0]=0
             val inputs=Array(MAX_PLAYERS){PlayerInput()};inputs[0].moveX=1f

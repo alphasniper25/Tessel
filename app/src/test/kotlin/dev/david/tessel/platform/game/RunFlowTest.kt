@@ -269,9 +269,9 @@ class RunFlowTest {
             val result=requireNotNull(phone.summary.value)
             val account=LedgerStore(File(dir,file)).state.value
             assertTrue(result.won)
-            assertEquals(312,result.researchEarned)
+            assertEquals(375,result.researchEarned)
             assertEquals(12,result.gemsEarned)
-            assertEquals(20,result.tankXp!!.earned)
+            assertEquals(25,result.tankXp!!.earned)
             assertEquals(result.researchEarned,account.gold)
             assertEquals(result.gemsEarned,account.gems)
             assertEquals(1,account.totals.runs)

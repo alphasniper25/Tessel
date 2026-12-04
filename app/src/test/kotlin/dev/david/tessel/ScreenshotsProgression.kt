@@ -186,7 +186,7 @@ class ScreenshotsProgression{
         capture("49-machine-gun-independent-research")
         compose.onNodeWithText("Fit all").performClick()
         val exposed=compose.onNodeWithTag("tank-specialization-map").fetchSemanticsNode().config[SemanticsActions.CustomActions]
-        check(exposed.none{it.label.contains("Prism")||it.label.contains("Dreadnought")||it.label.contains("Tempest")})
+        check(exposed.any{it.label.contains("Prism")})
         capture("52-secret-tank-research")
         compose.onNodeWithText("‹ Passives").performClick()
         compose.onNodeWithTag("unified-passive-map").assertIsDisplayed()
@@ -195,7 +195,7 @@ class ScreenshotsProgression{
         val l=dev.david.tessel.core.stats.Ledger()
         l.setTestWallet(true,true)
         val frame=TankEvolution.BASIC
-        l.prepareAncestors(frame);check(l.ownsTank(frame))
+        l.prepareAncestors(frame);check(l.unlockTank(frame))
         val gate=TankMastery.id(frame,ExpansionEffect.POWER,1,true)
         check(l.buyTankResearch(frame,gate))
         repeat(8){check(l.buyTankResearch(frame,TankMastery.id(frame,ExpansionEffect.POWER,it+1)))}

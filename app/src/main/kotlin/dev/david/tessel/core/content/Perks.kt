@@ -52,7 +52,7 @@ object Perks {
         PerkDef("Trade I", "5% discount on newly priced upgrade cards."),
         PerkDef("Trade II", "10% discount on newly priced upgrade cards."),
         PerkDef("Trade III", "15% discount on newly priced upgrade cards."),
-        PerkDef("Point Defense", "Each shot can cancel one weaker enemy shot. Ram and drone tanks instead intercept a shot at the hull every ${B.Tanks.Perks.pointDefenseSeconds}s."),
+        PerkDef("Point Defense", "Each shot can cancel one weaker enemy shot. Drone tanks instead intercept a shot at the hull every ${B.Tanks.Perks.pointDefenseSeconds}s."),
         PerkDef("Pit Stop", "Recover ${B.Tanks.Perks.pitStopHeal} HP when leaving each stage shop."),
         PerkDef("Second Look", "Your first paid reroll each stage costs ${B.Tanks.Perks.firstRerollPercent}% of its usual price."),
         PerkDef("Final form", "A permanent specialization for this campaign."),

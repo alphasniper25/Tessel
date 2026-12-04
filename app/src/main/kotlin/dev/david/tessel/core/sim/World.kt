@@ -1491,7 +1491,7 @@ class World(seed: Long = 1L) {
         }
         val protected = allowRam && !Cause.isShot(cause) && Cause.type(cause)>=0 && !duel.on && pl.evolution[p].melee && pl.shieldCooldown[p] == 0
         if(protected) pl.shieldCooldown[p]=pl.shieldTicks(p)
-        if (!practice && !invincible && !protected) {
+        if (!practice && !invincible) {
             val by = Cause.type(cause)
             val base = when {
                 by !in 0 until Bestiary.size -> 1
@@ -1501,7 +1501,8 @@ class World(seed: Long = 1L) {
             }
             val late=CampaignScaling.damage(stage,difficulty,by in 0 until Bestiary.size && Bestiary.of(by).boss)
             val ordinaryDamage = if(loss>0) loss else (base+late-if(Cause.isShot(cause)) pl.evolution[p].projectileArmor else 0).coerceAtLeast(1)
-            val amount = if (duel.on || fixedDamage) ordinaryDamage else CampaignScaling.incomingHit(stage,difficulty,pl.maxHp[p],ordinaryDamage)
+            val incoming = if (duel.on || fixedDamage) ordinaryDamage else CampaignScaling.incomingHit(stage,difficulty,pl.maxHp[p],ordinaryDamage)
+            val amount=if(protected)(incoming+1)/2 else incoming
             if(by in 0 until Bestiary.size && !duel.on) when(Bestiary.of(by).status) {
                 StatusEffect.BURN, StatusEffect.POISON -> if(pl.poisonTicks[p]==0) {pl.poisonTicks[p]=(if(Bestiary.of(by).status==StatusEffect.BURN)B.Enemies.Status.burnSeconds else B.Enemies.Status.poisonSeconds)*TICK_HZ;pl.poisonSource[p]=by}
                 StatusEffect.FREEZE -> pl.stun[p]=max(pl.stun[p], (TICK_HZ*B.Enemies.Status.freezeSeconds).toInt())
@@ -1515,9 +1516,10 @@ class World(seed: Long = 1L) {
                 pl.hp[p] -= amount
             }
         }
-        if(!protected) pl.taken[p]++
-        pl.invuln[p] = if(protected) (0.25f*TICK_HZ).toInt() else INVULN_TICKS
-        if(!protected) { pl.hurt[p] = HURT_TICKS; events.add(Events.PLAYER_HIT, p, px, py, ref=if(!allowRam)1 else 0) }
+        pl.taken[p]++
+        pl.invuln[p]=INVULN_TICKS
+        pl.hurt[p]=HURT_TICKS
+        events.add(Events.PLAYER_HIT,p,px,py,ref=if(!allowRam)1 else 0)
 
         // Ram damage is a trade: it triggers only on an accepted contact hit, not a projectile or PvP hit.
         if (allowRam && !practice && !duel.on && !Cause.isShot(cause) && Cause.type(cause) >= 0 && pl.ramDamage(p) > 0f && (!pl.evolution[p].melee || pl.ramMoving(p))) {

@@ -26,8 +26,11 @@ class OrganicTransactionsTest {
             assertEquals(1,TankSpecializationMap.network(l).points.size)
             assertFalse(l.unlockTank(order.first()));assertTrue(l.buyTankCore());assertFalse(l.buyTankCore())
             assertEquals(OrganicResearch.starters.toSet(),TankEvolution.entries.filter(l::revealsTank).toSet())
+            assertFalse(l.unlockTank(TankEvolution.PRISM))
             for(f in order){assertTrue(l.unlockTank(f));assertFalse(l.unlockTank(f))}
-            assertFalse(l.unlockTank(TankEvolution.OVERLORD));assertFalse(l.revealsTank(TankEvolution.PRISM))
+            assertFalse(l.unlockTank(TankEvolution.OVERLORD))
+            assertTrue(l.revealsTank(TankEvolution.PRISM))
+            assertTrue(l.unlockTank(TankEvolution.PRISM));assertFalse(l.unlockTank(TankEvolution.PRISM))
             assertTrue(l.unlockTank(TankEvolution.OVERSEER));assertTrue(l.unlockTank(TankEvolution.OVERLORD))
         }
     }
