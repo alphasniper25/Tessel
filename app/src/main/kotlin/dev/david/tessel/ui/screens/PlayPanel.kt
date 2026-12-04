@@ -85,37 +85,44 @@ fun PlayPanel(
             Text("SOLO",Type.caption,c.ink2)
         }
         Divider()
-        Row(Modifier.weight(1f).fillMaxWidth().padding(vertical=Space.x2),horizontalArrangement=Arrangement.spacedBy(Space.x4)){
-            Column(Modifier.weight(1.05f).fillMaxHeight().verticalScroll(rememberScrollState()),
-                verticalArrangement=Arrangement.spacedBy(5.dp)){
-                Text("Difficulty",Type.footnote,c.ink2)
-                Segmented(Difficulty.entries.map { it.label },difficulty.ordinal,{onDifficulty(Difficulty.entries[it])})
-                if(onNewCharacter!=null){
-                    Spacer(Modifier.height(2.dp))
-                    Text("Starting tank",Type.footnote,c.ink2)
-                    Segmented(CharacterDef.entries.map{it.label},selected,{selected=it})
-                    CharacterPreview(frame,look,difficulty,ledger=ledger,loadouts=loadouts)
-                    Text(frame.description,Type.footnote,c.ink2)
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            val short = maxHeight < 250.dp
+            Row(Modifier.fillMaxSize().padding(vertical=Space.x2),horizontalArrangement=Arrangement.spacedBy(Space.x4)){
+                Column(Modifier.weight(1.05f).fillMaxHeight().verticalScroll(rememberScrollState()),
+                    verticalArrangement=Arrangement.spacedBy(5.dp)){
+                    Text("Difficulty",Type.footnote,c.ink2)
+                    Segmented(Difficulty.entries.map { it.label },difficulty.ordinal,{onDifficulty(Difficulty.entries[it])})
+                    if(onNewCharacter!=null){
+                        Spacer(Modifier.height(2.dp))
+                        Text("Starting tank",Type.footnote,c.ink2)
+                        Segmented(CharacterDef.entries.map{it.label},selected,{selected=it})
+                        if (!short) CharacterPreview(frame,look,difficulty,ledger=ledger,loadouts=loadouts)
+                        Text(frame.description,Type.footnote,c.ink2)
+                    }
                 }
-            }
-            Box(Modifier.width(1.dp).fillMaxHeight().background(c.line))
-            Column(Modifier.weight(1f).fillMaxHeight()){
-                Row(verticalAlignment=Alignment.CenterVertically){
-                    Text("Saved runs",Type.headline,c.ink,Modifier.weight(1f))
-                    Text("${saves.size} / ${SoloSaves.SLOTS}",Type.caption.merge(Type.numbers),c.ink3)
-                }
-                Spacer(Modifier.height(Space.x2))
-                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(6.dp)){
-                    if(saves.isEmpty()){
-                        Box(Modifier.fillMaxWidth().border(1.dp,c.line,RoundedCornerShape(10.dp)).padding(Space.x3)){
-                            Column(verticalArrangement=Arrangement.spacedBy(5.dp)){
-                                Text("No runs in progress",Type.subhead,c.ink)
-                                Text("Save and quit between stages to resume your campaign here.",Type.footnote,c.ink2)
-                                Text("5 save slots available",Type.caption,c.ink3)
+                Box(Modifier.width(1.dp).fillMaxHeight().background(c.line))
+                Column(Modifier.weight(1f).fillMaxHeight()){
+                    if (short && onNewCharacter!=null) {
+                        CharacterPreview(frame,look,difficulty,compact=true,ledger=ledger,loadouts=loadouts)
+                        Spacer(Modifier.height(5.dp))
+                    }
+                    Row(verticalAlignment=Alignment.CenterVertically){
+                        Text("Saved runs",Type.headline,c.ink,Modifier.weight(1f))
+                        Text("${saves.size} / ${SoloSaves.SLOTS}",Type.caption.merge(Type.numbers),c.ink3)
+                    }
+                    Spacer(Modifier.height(Space.x2))
+                    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(6.dp)){
+                        if(saves.isEmpty()){
+                            Box(Modifier.fillMaxWidth().border(1.dp,c.line,RoundedCornerShape(10.dp)).padding(Space.x3)){
+                                Column(verticalArrangement=Arrangement.spacedBy(5.dp)){
+                                    Text("No runs in progress",Type.subhead,c.ink)
+                                    Text("Save and quit between stages to resume your campaign here.",Type.footnote,c.ink2)
+                                    Text("5 save slots available",Type.caption,c.ink3)
+                                }
                             }
                         }
+                        for(save in saves)SavedRun(save,now,{onContinue(save.slot)},{onDelete(save.slot)})
                     }
-                    for(save in saves)SavedRun(save,now,{onContinue(save.slot)},{onDelete(save.slot)})
                 }
             }
         }
