@@ -4,7 +4,7 @@
 
 - Impossible hits top out at 5 HP. The smaller-hull protection still applies. Impossible bosses gain 100% base health. Easy gains 15%, Normal 35% and Hard 65%.
 - Stage-shop prices fall 50% at stage 1 and 75% by stage 42. Base movement rises from 225 to 250 units per second, with smaller movement upgrades. Campaigns pay more stage Gold and award tank XP faster.
-- Attack, Focus and Guard can be placed separately in the HUD editor and changed during combat. Focus splits the fleet. Drone cruising speed benefits from bullet speed and keeps pace with the pilot.
+- Attack, Focus and Guard can be placed separately in the HUD editor and changed during combat. Focus splits the fleet. Drones ignore Rampart while its shield is up. Drone cruising speed benefits from bullet speed and keeps pace with the pilot.
 - Mothership is a Basic special at stage 35. Dreadnought follows Overlord. Playing a frame in a ranked campaign unlocks its research for free. The tank tree displays the current branch.
 - All existing bosses have phase-specific openings. Lancer telegraphs charges, Lattice leaves a crossfire when it blinks, and Rampart shields itself while four floor marks count down to outward volleys. Pendulum projects a two-arc shove with open lanes on both sides. The Core's tracking beam telegraphs on Impossible and deals at most one HP per second. Later Impossible enemies lead moving targets, and mobile bosses can dodge shots. Rammer-family tanks phase through enemy bullets, leaving them in play for teammates. A charged ram shield halves contact damage. Late Impossible bosses also fire paired shots across the other pilots’ approach lanes.
 - Co-op requires a separate Ready tap from everyone after all rewarded continues finish. Nearby teammate revives take 2–5 seconds, depending on difficulty and stage. Ranked stage entry spends the previous checkpoint. Use Save & Exit in the shop.
@@ -14,7 +14,7 @@
 
 ### Campaign testing
 
-The full-campaign simulator ran 96 seeded sessions and 9,229,261 game ticks. Fresh pilots won 5/5 Easy, 3/5 Normal, 2/5 Hard and 0/5 Impossible runs. Maxed three-pilot crews won 11/12 tuning runs and 21/24 independent Impossible runs. The five-HP cap prevents the former large hits, but fully upgraded coordinated crews still clear the campaign frequently in this model. [Campaign outcomes and seeds](development/balance/campaign/build85-campaigns.csv)
+The full-campaign simulator ran 96 seeded sessions and 9,329,441 game ticks. Fresh pilots won 5/5 Easy, 3/5 Normal, 2/5 Hard and 0/5 Impossible runs. Maxed three-pilot crews won 11/12 tuning runs and 21/24 independent Impossible runs. The five-HP cap prevents the former large hits, but fully upgraded coordinated crews still clear the campaign frequently in this model. [Campaign outcomes and seeds](development/balance/campaign/build85-campaigns.csv)
 
 ## Alpha 18.36 · Build 84
 

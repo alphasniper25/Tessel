@@ -1251,15 +1251,22 @@ class World(seed: Long = 1L) {
         damageEnemy(j,b.damage[bullet],b.vx[bullet]/speed,b.vy[bullet]/speed,b.owner[bullet],projectile=true)
     }
 
+    internal fun canDamageEnemy(j:Int):Boolean {
+        val e=enemies
+        val def=Bestiary.of(e.type[j])
+        // A boss cannot be hurt while it walks in, or while the Gyre takes its place, until it starts attacking.
+        if (def.boss && (e.mode[j] == 0 || (e.type[j] == Bestiary.GYRE && e.mode[j] == 1 && e.elite[j] != Elite.TETHERED))) return false
+        // The Core cannot be hurt while it changes form, and the bosses in its bubbles are out of reach.
+        if (e.type[j] == Bestiary.CORE && e.mode[j] == 2) return false
+        if (core.docked(j)) return false
+        if(e.type[j]==Bestiary.RAMPART && RampartCast.beat(e.phaseTicks[j],e.battlePhase[j]) in 1..RampartCast.WARNING)return false
+        return true
+    }
+
     internal fun damageEnemy(j: Int, damage: Float, ux: Float, uy: Float, owner: Int,projectile:Boolean=false,drone:Boolean=false) {
         val e = enemies
         val def = Bestiary.of(e.type[j])
-        // A boss cannot be hurt while it walks in, or while the Gyre takes its place, until it starts attacking.
-        if (def.boss && (e.mode[j] == 0 || (e.type[j] == Bestiary.GYRE && e.mode[j] == 1 && e.elite[j] != Elite.TETHERED))) return
-        // The Core cannot be hurt while it changes form, and the bosses in its bubbles are out of reach.
-        if (e.type[j] == Bestiary.CORE && e.mode[j] == 2) return
-        if (core.docked(j)) return
-        if(e.type[j]==Bestiary.RAMPART && RampartCast.beat(e.phaseTicks[j],e.battlePhase[j]) in 1..RampartCast.WARNING)return
+        if(!canDamageEnemy(j))return
         val shielded = e.type[j] == Bestiary.APIARY && brains.escorts > 0
         val armored = e.elite[j] == Elite.ARMORED
         val chance=if((projectile||drone)&&owner in 0 until playerCount)players.criticalChance(owner) else 0f

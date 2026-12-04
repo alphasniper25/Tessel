@@ -159,9 +159,7 @@ class DroneWing {
     }
     private fun eligible(w:World,j:Int):Boolean {
         val e=w.enemies;val type=e.type[j]
-        if(e.hp[j]<=0 || w.core.docked(j)) return false
-        if(Bestiary.of(type).boss && (e.mode[j]==0 || (type==Bestiary.GYRE && e.mode[j]==1 && e.elite[j]!=Elite.TETHERED))) return false
-        return type!=Bestiary.CORE || (e.mode[j]!=2 && w.core.hazards.hidden==0)
+        return e.hp[j]>0f && w.canDamageEnemy(j) && (type!=Bestiary.CORE || w.core.hazards.hidden==0)
     }
     private fun touches(w:World,j:Int,i:Int):Boolean{if(!eligible(w,j))return false;val e=w.enemies;val r=radius[i]+Bestiary.of(e.type[j]).radius;val dx=e.x[j]-x[i];val dy=e.y[j]-y[i];return dx*dx+dy*dy<r*r}
     /** Rank threats once per owner, then assign reachable intercepts in deadline order. */

@@ -5,6 +5,30 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class DronePenetrationTest {
+    @Test fun droneWaitsOutRampartShieldWithoutSpendingDurability() {
+        val w=World(seed=80)
+        w.spawning=false
+        w.practice=true
+        w.players.evolution[0]=TankEvolution.OVERSEER
+        val idle=Array(MAX_PLAYERS){PlayerInput()}
+        repeat(17){w.step(idle)}
+        val d=w.droneWing
+        val j=w.spawnEnemy(Bestiary.RAMPART,d.x[0],d.y[0])
+        val e=w.enemies
+        e.mode[j]=2
+        e.battlePhase[j]=2
+        e.phaseTicks[j]=135
+        val hull=e.hp[j]
+        val durability=d.hp[0]
+        d.step(w,idle)
+        assertEquals(hull,e.hp[j],0f)
+        assertEquals(durability,d.hp[0])
+        e.phaseTicks[j]=181
+        d.step(w,idle)
+        assertTrue(e.hp[j]<hull)
+        assertEquals(durability-1,d.hp[0])
+    }
+
     @Test fun singlePhysicalContactHitsDistinctEnemiesAndCostsOneDurability(){
         for(rank in 0..1){
             val w=World(seed=80);w.spawning=false;w.practice=true

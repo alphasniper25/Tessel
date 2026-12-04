@@ -8,6 +8,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BossTest {
+    @Test fun pendulumPushLeavesHorizontalEscapeLanesOpen() {
+        val r=PendulumWave.radius(.90f)
+        assertEquals(0f,PendulumWave.displacement(.70f,0f,r),0f)
+        assertEquals(0f,PendulumWave.displacement(.90f,r,0f),0f)
+        assertEquals(0f,PendulumWave.displacement(.90f,-r,0f),0f)
+        assertTrue(PendulumWave.displacement(.90f,0f,r)>0f)
+        assertTrue(PendulumWave.displacement(.90f,0f,-r)>0f)
+        assertEquals(0f,PendulumWave.displacement(.90f,0f,r+30f),0f)
+    }
+
     private val idle = Array(MAX_PLAYERS) { PlayerInput() }
 
     private fun World.hold(ticks: Int) = repeat(ticks) {
