@@ -237,7 +237,7 @@ class CoreFight(private val w: World) {
         val pl = w.players
         for (p in 0 until w.playerCount) {
             if (!pl.alive(p)) continue
-            val mask = pl.perks[p] and (1 shl Perks.SIPHON).inv() and dev.david.tessel.core.content.SkillTree.MASK.inv()
+            val mask = pl.perks[p] and (1 shl Perks.FINAL_FORM).inv() and (1 shl Perks.SIPHON).inv() and dev.david.tessel.core.content.SkillTree.MASK.inv()
             if (mask == 0) continue
             var pick = w.rng.int(0, Integer.bitCount(mask) - 1)
             var perk = 0

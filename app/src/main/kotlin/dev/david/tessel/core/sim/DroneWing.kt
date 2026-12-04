@@ -46,7 +46,7 @@ class DroneWing {
             val base=p*LIMIT;val px=pl.x[p];val py=pl.y[p]
             val bodyRadius=pl.droneRadius(p)
             val velocity=(pl.bulletSpeed(p)/(Balance.BULLET_SPEED*f.velocity)).coerceIn(1f,3f)
-            val cruise=s.speed*(1f+(velocity-1f)*B.Tanks.DroneControl.velocityShare)
+            val cruise=s.speed*(if(pl.has(p,Perks.FINAL_FORM))B.Global.Evolution.finalFormHandling else 1f)*(1f+(velocity-1f)*B.Tanks.DroneControl.velocityShare)
             val speed=maxOf(cruise,pl.moveSpeed(p)*B.Tanks.DroneControl.escortSpeedRatio)*
                 (if(pl.activeKind(p,TechniqueKind.WING_SURGE)) B.Abilities.Curves.wingSpeedMultiplier else 1f)
             val fleet=f==TankEvolution.MOTHERSHIP

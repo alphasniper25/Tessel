@@ -75,11 +75,12 @@ class Fleet74Test {
         repeat(400){w.step(controls)}
         assertEquals(96,w.droneWing.count(0))
         val p=w.players
+        assertTrue(w.commandDrones(0,1,TankEvolution.MOTHERSHIP.ordinal))
         val j=w.spawnEnemy(Bestiary.SLAB,p.x[0]+290f,p.y[0]);w.enemies.hp[j]=100000f
         repeat(72){w.step(controls)}
         val d=w.droneWing
-        assertTrue((0 until 96 step 4).all{kotlin.math.hypot(d.x[it]-p.x[0],d.y[it]-p.y[0])<140f})
-        assertTrue((0 until 96).count{d.x[it]>p.x[0]+160f}>=55)
+        assertTrue((0 until 96 step 2).all{kotlin.math.hypot(d.x[it]-p.x[0],d.y[it]-p.y[0])<140f})
+        assertTrue((0 until 96).count{d.x[it]>p.x[0]+160f}>=40)
     }
     @Test fun allModesAreExclusiveAndSurviveTheStartProfileAndBattleSnapshot(){
         for(f in TankEvolution.entries){

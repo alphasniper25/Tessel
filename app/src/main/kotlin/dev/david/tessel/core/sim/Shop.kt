@@ -55,6 +55,12 @@ class Shop {
     private fun offerPerks(w: World, p: Int, force:Boolean=false) {
         offers[p].fill(-1)
         if (!force && offerEvolution(w,p)) return
+        val frame=w.players.evolution[p]
+        if(!force && w.devBoss<0 && w.stage>=B.Global.Evolution.finalFormStage && w.stage%Bestiary.BOSS_EVERY==0 &&
+            TankEvolution.options(frame,w.stage).isEmpty() && !w.players.has(p,Perks.FINAL_FORM)){
+            offers[p][0]=Perks.FINAL_FORM
+            return
+        }
         if (!force && w.stage % Bestiary.BOSS_EVERY != 0 && w.devBoss < 0) return
         var n = 0
         val free = IntArray(Perks.count)
@@ -115,13 +121,16 @@ class Shop {
             pl.maxHp[p]+=hpGain; if(pl.hp[p]>0) pl.hp[p]=min(pl.maxHp[p],pl.hp[p]+hpGain)
             pl.evolution[p]=next; pl.techniqueActive[p]=0; pl.techniqueCooldown[p]=0; pl.shieldCooldown[p]=0; pl.lastEvolutionStage[p]=w.stage
             offers[p].fill(-1)
-            if(!offerEvolution(w,p)) restock(w,p)
+            if(!offerEvolution(w,p)){
+                if(w.stage>=B.Global.Evolution.finalFormStage && TankEvolution.options(next,w.stage).isEmpty() && !pl.has(p,Perks.FINAL_FORM))offers[p][0]=Perks.FINAL_FORM
+                restock(w,p)
+            }
             return true
         }
         val k = offers.getOrNull(p)?.getOrNull(slot) ?: return false
         if (k < 0 || w.players.has(p,k)) return false
         val pl = w.players
-        if (k !in Perks.bossCards) return false
+        if (k !in Perks.bossCards && k!=Perks.FINAL_FORM) return false
         pl.perks[p] = pl.perks[p] or (1 shl k)
         if (k == Perks.THICK_SKIN) {
             pl.maxHp[p] += 2

@@ -232,7 +232,10 @@
       "tierTwo": 15,
       "tierThree": 25,
       "tierFour": 35,
-      "secretStage": 35
+      "secretStage": 35,
+      "finalFormStage": 45,
+      "finalFormPower": 1.22,
+      "finalFormHandling": 1.12
     }
   },
   "tanks": {

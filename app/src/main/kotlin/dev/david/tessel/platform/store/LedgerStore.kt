@@ -47,6 +47,7 @@ class LedgerStore(private val file: File) {
     fun purchaseWallet():java.util.UUID?=synchronized(lock){
         ledger.purchaseWallet ?: if(confirmed{it.openPurchaseWallet()})ledger.purchaseWallet else null
     }
+    fun applyPremium(wallet:java.util.UUID,seconds:Int)=confirmed{it.applyPremium(wallet,seconds)}
     fun applyPurchaseTotals(wallet:java.util.UUID,coins:Long,gems:Long)=confirmed{it.applyPurchaseTotals(wallet,coins,gems)}
 
     fun migrateGarage(mask:Int)=synchronized(lock){if(ledger.migrateGarage(mask))publish()}

@@ -221,6 +221,13 @@ class RunFlowTest {
         assertEquals(Mode.OVER,game.mode.value)
         assertTrue(!game.ledger!!.state.value.campaign.consumed(choice.run,1))
         game.decideContinue(choice,true)
+        waitFor("both ready prompts"){game.decision.value?.readyPhase==true && guest.decision.value?.readyPhase==true}
+        assertFalse(game.ledger!!.state.value.campaign.consumed(choice.run,0))
+        game.decideContinue(choice,true) // stale ad callback
+        guest.decideContinue(guest.decision.value!!,true)
+        waitFor("guest ready"){guest.decision.value?.waiting==true}
+        assertEquals(Mode.OVER,game.mode.value)
+        game.decideContinue(game.decision.value!!,true)
         waitFor("both revived"){game.mode.value==Mode.PLAYING && guest.mode.value==Mode.PLAYING}
         val book=game.ledger!!.state.value.campaign
         assertTrue(book.consumed(choice.run,0) && book.consumed(choice.run,1))
@@ -313,6 +320,11 @@ class RunFlowTest {
         game.pause()
         waitFor("pause") { game.mode.value == Mode.PAUSED }
         game.saveForLater()
+        assertEquals(Mode.PAUSED,game.mode.value)
+        game.resume()
+        combatEvent{it.devOpenShop();it.events.add(dev.david.tessel.core.sim.Events.SHOP_OPEN,it.stage)}
+        waitFor("shop"){game.mode.value==Mode.SHOP}
+        game.saveForLater()
         waitFor("home") { game.mode.value == Mode.HOME }
         assertEquals(1, saves.saves.value.size)
 
@@ -328,7 +340,7 @@ class RunFlowTest {
         assertEquals(listOf(1), saves.saves.value.map { it.slot })
 
         game.continueRun(1)
-        waitFor("the continued run") { game.mode.value == Mode.PLAYING }
+        waitFor("the continued shop") { game.mode.value == Mode.SHOP }
     }
 
     @Test
@@ -337,8 +349,8 @@ class RunFlowTest {
             game.startRun(Difficulty.NORMAL)
             waitFor("run $i") { game.mode.value == Mode.PLAYING }
             waitFor("slot $i") { saves.saves.value.size == i }
-            game.pause()
-            waitFor("pause") { game.mode.value == Mode.PAUSED }
+            combatEvent{it.devOpenShop();it.events.add(dev.david.tessel.core.sim.Events.SHOP_OPEN,it.stage)}
+            waitFor("shop"){game.mode.value==Mode.SHOP}
             game.saveForLater()
             waitFor("home") { game.mode.value == Mode.HOME }
         }

@@ -191,6 +191,12 @@ internal fun WorkshopStore(settings:dev.david.tessel.platform.store.Settings,led
                     SmallButton("Gems",{gems=true},Modifier.width(64.dp),active=gems)
                     FitText(payment.message,12f,c.ink2,Modifier.weight(1f),maxLines=2)
                 }
+                payment.premiumPrice?.let{price->
+                    Row(Modifier.fillMaxWidth().depotPanel().padding(5.dp),verticalAlignment=Alignment.CenterVertically){
+                        FitText("Premium · Double campaign Gold and two Dusk liveries. Renews monthly until canceled.",12f,c.ink2,Modifier.weight(1f),maxLines=3)
+                        SmallButton(if(payment.premiumActive)"Active" else "$price / month",{onPay(dev.david.tessel.platform.billing.PREMIUM_PRODUCT)},enabled=!payment.busy && !payment.premiumActive)
+                    }
+                }
                 if(adState!=null){
                     val completed=rules.shopAdDailyLimit-remaining
                     val reward=DepotCatalog.shopAdReward(gems,completed)

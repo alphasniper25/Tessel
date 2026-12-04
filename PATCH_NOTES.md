@@ -8,6 +8,8 @@
 - Mothership is a Basic special at stage 35. Dreadnought follows Overlord. Playing a frame in a ranked campaign unlocks its research for free. The tank tree displays the current branch.
 - All existing bosses have phase-specific openings. Lancer telegraphs charges, Lattice leaves a crossfire when it blinks, and Rampart shields itself while four floor marks count down to outward volleys. The Core's tracking beam gives a visible warning on Impossible. Rammer-family tanks phase through enemy bullets, leaving them in play for teammates.
 - Co-op requires a separate Ready tap from everyone after all rewarded continues finish. Nearby teammate revives take 2–5 seconds, depending on difficulty and stage. Ranked stage entry spends the previous checkpoint. Use Save & Exit in the shop.
+- Stage 45 unlocks a final specialization for each terminal hull. Broadside gains piercing and firing speed, Cyclone gains firing and movement speed, Longbow gains projectile speed and damage, Siege Engine fires heavier piercing shells, Fleet Admiral gains drone impact and cruising speed, and Juggernaut gains impact and movement speed. The choice stays with the current hull for that run.
+- Premium support is gated on a configured Google Play monthly listing and a subscription verification service. A verified lease doubles earned campaign Gold and grants two Dusk liveries. The default test install has no paid subscription checkout.
 - The workshop adds 230 Dusk color editions. New finishes share their source geometry, retain their colors in multiplayer, and use the same one-byte-per-slot network budget. Co-op requires wire 37 on every phone. Existing inventories and saves have readers for previous formats.
 
 ## Alpha 18.36 · Build 84

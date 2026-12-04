@@ -382,14 +382,15 @@ class MenuPatchInteractionTest{
         ui.onNodeWithText("004176").assertIsDisplayed()
     }
 
-    @Test fun fleetCombatOffersOnlyPauseAndItsEquippedAbility(){
+    @Test fun fleetCombatOffersThreeOrdersAndItsEquippedAbility(){
         var taps=0
         ui.setContent { TesselTheme {
             BattleControls(emptyMap(),TankEvolution.MOTHERSHIP,
                 dev.david.tessel.platform.game.GameSurfaceView.TechniqueView(rank=1),
                 true,{},{taps++})
         } }
-        ui.onAllNodes(hasClickAction()).assertCountEquals(2)
+        ui.onAllNodes(hasClickAction()).assertCountEquals(5)
+        for(order in listOf("Attack","Guard","Focus"))ui.onNodeWithContentDescription(order).assertIsDisplayed()
         ui.onNodeWithContentDescription("Pause").assertIsDisplayed()
         ui.onNodeWithContentDescription(Techniques.of(TankEvolution.MOTHERSHIP).name).performTouchInput{click()}
         assertEquals(1,taps)

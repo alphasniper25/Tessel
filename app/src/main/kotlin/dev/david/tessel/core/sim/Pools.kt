@@ -8,6 +8,7 @@ import dev.david.tessel.core.content.Balance
 import dev.david.tessel.core.content.CharacterDef
 import dev.david.tessel.core.content.Elite
 import dev.david.tessel.core.content.PassiveExpansion
+import dev.david.tessel.core.content.SpecializationFamily
 import dev.david.tessel.core.content.Perks
 import dev.david.tessel.core.content.Upgrades
 import dev.david.tessel.core.content.UpgradeStat
@@ -171,9 +172,18 @@ class PlayerState {
 
     fun selectedMode(p:Int) = if(expansionProfiles[p].hasTank(evolution[p])) Techniques.mode(evolution[p],expansionProfiles[p].modeIndex(evolution[p])) else null
 
+    private fun finalFamily(p:Int)=if(has(p,Perks.FINAL_FORM))PassiveExpansion.family(evolution[p]) else null
+    private fun finalMove(p:Int)=when(finalFamily(p)){
+        SpecializationFamily.BASIC,SpecializationFamily.RAPID,SpecializationFamily.MELEE->B.Global.Evolution.finalFormHandling
+        else->1f
+    }
     fun damage(p: Int): Float {
         var d = scaled(p, UpgradeStat.DAMAGE, Balance.BULLET_DAMAGE) * character[p].damageScale * (1f + upgradeDelta(p,UpgradeStat.DAMAGE_BONUS))
         if (has(p, Perks.HEAVY_ROUNDS)) d *= B.Tanks.Perks.heavyRoundsDamage
+        when(finalFamily(p)){
+            SpecializationFamily.BASIC,SpecializationFamily.CANNON,SpecializationFamily.PRECISION,SpecializationFamily.DRONE -> d*=B.Global.Evolution.finalFormPower
+            else -> Unit
+        }
         d *= lastStandFactor(p)
         if (surge[p] > 0) d *= Elite.SURGE_DAMAGE
         return d * (selectedMode(p)?.damage ?: 1f) * evolution[p].damage * skillFactor(p,SkillBonus.DAMAGE) * expansionFactor(p,ExpansionEffect.POWER) * techniqueMultiplier(p,TechniqueBoost.POWER) * if(evolution[p].drones) 1f + upgradeDelta(p,UpgradeStat.DRONE_POWER) else 1f
@@ -184,17 +194,21 @@ class PlayerState {
         if (has(p, Perks.OVERCLOCK) && sinceHit[p] >= OVERCLOCK_TICKS) r *= B.Tanks.Perks.overclockRate
         if (has(p, Perks.HEAVY_ROUNDS)) r *= B.Tanks.Perks.heavyRoundsFire
         if (surge[p] > 0) r *= Elite.SURGE_FIRE
+        when(finalFamily(p)){
+            SpecializationFamily.RAPID,SpecializationFamily.MULTIBARREL -> r*=B.Global.Evolution.finalFormPower
+            else -> Unit
+        }
         return r * (selectedMode(p)?.rate ?: 1f) * evolution[p].rate * skillFactor(p,SkillBonus.FIRE_RATE) * expansionFactor(p,ExpansionEffect.TEMPO) * signatureFactor(p,SignatureEffect.FIRING) * techniqueMultiplier(p,TechniqueBoost.TEMPO)
     }
     fun volley(p: Int) = if (evolution[p] == TankEvolution.BASIC) 1 + upgradeDelta(p,UpgradeStat.VOLLEY).toInt() else evolution[p].barrels
-    fun bulletSpeed(p: Int) = scaled(p, UpgradeStat.VELOCITY, Balance.BULLET_SPEED) * evolution[p].velocity * (1f + B.Shop.PassivePrices.bulletSpeedPerRank * runLayers[p].sideRank(RunLayers.VELOCITY))
-    fun pierce(p: Int) = evolution[p].extraPierce + upgradeDelta(p,UpgradeStat.PIERCE).toInt() + if (has(p, Perks.HEAVY_ROUNDS)) 1 else 0
+    fun bulletSpeed(p: Int) = (if(finalFamily(p)==SpecializationFamily.PRECISION)B.Global.Evolution.finalFormHandling else 1f) * scaled(p, UpgradeStat.VELOCITY, Balance.BULLET_SPEED) * evolution[p].velocity * (1f + B.Shop.PassivePrices.bulletSpeedPerRank * runLayers[p].sideRank(RunLayers.VELOCITY))
+    fun pierce(p: Int) = (if(finalFamily(p)==SpecializationFamily.CANNON || finalFamily(p)==SpecializationFamily.MULTIBARREL)1 else 0) + evolution[p].extraPierce + upgradeDelta(p,UpgradeStat.PIERCE).toInt() + if (has(p, Perks.HEAVY_ROUNDS)) 1 else 0
     private fun fitting(p:Int)=expansionProfiles[p].fittingFactor(evolution[p])
     fun pulseReach(p:Int)=technique(p).pulseReach(techniqueRank(p).coerceAtLeast(1))*fitting(p)
     fun range(p: Int) = (selectedMode(p)?.range ?: 1f) * scaled(p, UpgradeStat.RANGE, Balance.BULLET_RANGE) * evolution[p].reach * skillFactor(p,SkillBonus.RANGE) * signatureFactor(p,SignatureEffect.RANGE) * techniqueMultiplier(p,TechniqueBoost.RANGE) * signatureFactor(p,SignatureEffect.FIRING) * (if(PassiveExpansion.signature(evolution[p])==SignatureEffect.CALIBER)fitting(p) else 1f)
-    fun moveSpeed(p: Int) = techniqueMultiplier(p,TechniqueBoost.MOVEMENT) * (selectedMode(p)?.movement ?: 1f) * scaled(p, UpgradeStat.SPEED, Balance.PLAYER_SPEED) * character[p].speedScale * evolution[p].move * (1f + upgradeDelta(p,UpgradeStat.SPEED_BONUS)) * skillFactor(p,SkillBonus.SPEED) * expansionFactor(p,ExpansionEffect.MOBILITY) * signatureFactor(p,SignatureEffect.RAM_POWER) * if (has(p, Perks.QUICK_FEET)) B.Tanks.Perks.quickFeetMove else 1f
+    fun moveSpeed(p: Int) = finalMove(p) * techniqueMultiplier(p,TechniqueBoost.MOVEMENT) * (selectedMode(p)?.movement ?: 1f) * scaled(p, UpgradeStat.SPEED, Balance.PLAYER_SPEED) * character[p].speedScale * evolution[p].move * (1f + upgradeDelta(p,UpgradeStat.SPEED_BONUS)) * skillFactor(p,SkillBonus.SPEED) * expansionFactor(p,ExpansionEffect.MOBILITY) * signatureFactor(p,SignatureEffect.RAM_POWER) * if (has(p, Perks.QUICK_FEET)) B.Tanks.Perks.quickFeetMove else 1f
     private fun lastStandFactor(p:Int)=if(has(p,Perks.LAST_STAND) && hp[p] in 1..2) B.Tanks.Perks.lastStandDamage else 1f
-    fun ramDamage(p: Int) = if(!evolution[p].melee)0f else techniqueMultiplier(p,TechniqueBoost.RAM) * (selectedMode(p)?.ram ?: 1f) * (character[p].ramBase + upgradeDelta(p,UpgradeStat.RAM) + evolution[p].ram * (1f + upgradeDelta(p,UpgradeStat.DAMAGE) + B.Tanks.Combat.ramStatShare * upgradeDelta(p,UpgradeStat.RAM))) * skillFactor(p,SkillBonus.DAMAGE) * expansionFactor(p,ExpansionEffect.POWER) * signatureFactor(p,SignatureEffect.RAM_POWER) * lastStandFactor(p)
+    fun ramDamage(p: Int) = if(!evolution[p].melee)0f else (if(has(p,Perks.FINAL_FORM))B.Global.Evolution.finalFormPower else 1f) * techniqueMultiplier(p,TechniqueBoost.RAM) * (selectedMode(p)?.ram ?: 1f) * (character[p].ramBase + upgradeDelta(p,UpgradeStat.RAM) + evolution[p].ram * (1f + upgradeDelta(p,UpgradeStat.DAMAGE) + B.Tanks.Combat.ramStatShare * upgradeDelta(p,UpgradeStat.RAM))) * skillFactor(p,SkillBonus.DAMAGE) * expansionFactor(p,ExpansionEffect.POWER) * signatureFactor(p,SignatureEffect.RAM_POWER) * lastStandFactor(p)
     val regenProgress=IntArray(MAX_PLAYERS)
     fun damagePerSecond(p:Int) = damage(p) * volley(p) * fireRate(p) * (1f + criticalChance(p) * (criticalMultiplier(p)-1f))
     fun criticalChance(p:Int)=if(evolution[p].melee)0f else ((if(evolution[p].precisionCrit)B.Tanks.Combat.precisionCritChance else B.Tanks.Combat.critChance)+expansionProfiles[p].critTraining / 100f+upgradeDelta(p,UpgradeStat.CRIT_CHANCE)).coerceAtMost(B.Tanks.Combat.maxCritChance)

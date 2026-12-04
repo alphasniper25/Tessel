@@ -1,5 +1,6 @@
 """TESSEL staging account service. Run behind TLS with the loopback-only launcher."""
 import purchases
+import subscriptions
 import hashlib
 import hmac
 import json
@@ -45,8 +46,9 @@ def google_claims(token,audience):
         raise Problem(503,"Google verification unavailable") from exc
 
 class Accounts:
-    def __init__(self,path,audience,verify=google_claims,clock=time.time,play_package="",play_lookup=purchases.lookup):
+    def __init__(self,path,audience,verify=google_claims,clock=time.time,play_package="",play_lookup=purchases.lookup,premium=False):
         if not audience: raise ValueError("Server OAuth audience is required")
+        self.premium=premium
         self.play_package,self.play_lookup=play_package,play_lookup
         self.path,self.audience,self.verify,self.clock=path,audience,verify,clock
         with closing(self.connect()) as db:
@@ -102,6 +104,9 @@ class Accounts:
                     db.execute("INSERT OR REPLACE INTO public_room VALUES(?,?,?,?)",(code,digest(lease),seats,now+60))
                 db.commit()
                 return {"ok":True}
+        if action=="subscription":
+            self.throttle("subscription:"+address,60)
+            return subscriptions.verify(body,self.play_package,self.premium,self.clock(),Problem)
         if action=="purchase":
             self.throttle("purchase:"+address,90)
             return purchases.process(self.connect,body,self.play_package,self.play_lookup,Problem)
@@ -221,5 +226,5 @@ class Accounts:
         return [data]
 
 def create_app():
-    return Accounts(os.environ["TESSEL_ACCOUNT_DB"],os.environ["TESSEL_GOOGLE_AUDIENCE"],play_package=os.getenv("TESSEL_PLAY_PACKAGE",""))
+    return Accounts(os.environ["TESSEL_ACCOUNT_DB"],os.environ["TESSEL_GOOGLE_AUDIENCE"],play_package=os.getenv("TESSEL_PLAY_PACKAGE",""),premium=os.getenv("TESSEL_PLAY_PREMIUM_ENABLED")=="1")
 

@@ -758,12 +758,25 @@ class Ledger {
         researchSkills=researchSkills or dev.david.tessel.core.content.SkillGraph.bit(id)
         return true
     }
+    // A verified, bounded session lease. Re-opening the app requires a fresh Play check.
+    internal var premiumDeadline:Long?=null
+    fun premiumActive()=premiumDeadline?.let{it-System.nanoTime()>0L}==true
+    internal fun applyPremium(wallet:java.util.UUID,seconds:Int):Boolean{
+        if(wallet!=purchaseWallet || seconds !in 0..3600)return false
+        premiumDeadline=if(seconds>0)System.nanoTime()+seconds*1_000_000_000L else null
+        if(seconds>0){
+            // Two permanent welcome liveries: Dusk Scout Darts and Dusk Nova Spokes.
+            campaign.ownEffect(420);campaign.ownEffect(439)
+        }
+        return true
+    }
     fun campaignGold(e:RunEntry):Int {
         val base=dev.david.tessel.core.content.ResearchProgress.reward(e.stage,e.bosses,e.won,e.left)
         val factor=B.Economy.DifficultyRewards[e.difficulty.ordinal].accountMultiplier /
             B.Economy.DifficultyRewards[Difficulty.NORMAL.ordinal].accountMultiplier
         val amount=kotlin.math.round(base*factor*e.teamRewardPercent/100.0).toInt()
-        return GeneralProgress.reward(amount,effectiveRank(GeneralTrack.FORTUNE))
+        val gold=GeneralProgress.reward(amount,effectiveRank(GeneralTrack.FORTUNE))
+        return if(premiumActive())(gold.toLong()*2).coerceAtMost(Int.MAX_VALUE.toLong()).toInt() else gold
     }
 
     fun campaignGems(e:RunEntry):Int {
@@ -841,6 +854,7 @@ class Ledger {
 
     fun copy(includeHistory:Boolean=true): Ledger {
         val c = Ledger()
+        c.premiumDeadline=premiumDeadline
         c.campaign=campaign.copy()
         c.purchaseWallet=purchaseWallet;c.creditedCoins=creditedCoins;c.creditedGems=creditedGems
         usedTankUpgrades.copyInto(c.usedTankUpgrades)

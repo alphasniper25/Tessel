@@ -46,6 +46,24 @@ enum class TankEvolution(
     DREADNOUGHT("Dreadnought", "Eight elite drones and rapid replacement", 23, 4, B.Tanks.Frames.DREADNOUGHT, drones=true, lateral=2.6f),
     TEMPEST("Tempest", "Secret: eight high-output fan barrels and rapid repair", 0, 4, B.Tanks.Frames.TEMPEST, lateral=.36f, secret=true);
 
+    val finalFormName get()=when(PassiveExpansion.family(this)){
+        SpecializationFamily.BASIC -> "Vanguard Prime"
+        SpecializationFamily.MULTIBARREL -> "Broadside"
+        SpecializationFamily.RAPID -> "Cyclone"
+        SpecializationFamily.PRECISION -> "Longbow"
+        SpecializationFamily.CANNON -> "Siege Engine"
+        SpecializationFamily.DRONE -> "Fleet Admiral"
+        SpecializationFamily.MELEE -> "Juggernaut"
+    }
+    val finalFormDescription get()=when(PassiveExpansion.family(this)){
+        SpecializationFamily.MULTIBARREL -> "Faster volleys and one extra layer of piercing."
+        SpecializationFamily.RAPID -> "Faster firing and movement."
+        SpecializationFamily.PRECISION -> "Faster projectiles with increased damage."
+        SpecializationFamily.CANNON -> "Heavier shells pierce one more target."
+        SpecializationFamily.DRONE -> "Higher drone impact and faster fleet cruising."
+        SpecializationFamily.MELEE -> "Higher ram impact and faster movement."
+        SpecializationFamily.BASIC -> "Higher shell damage and faster movement."
+    }
     val barrels = tuning.barrels
     val damage = tuning.damage
     val rate = tuning.rate

@@ -1864,7 +1864,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             )
         }
         val perkOffers = (0 until TankEvolution.REWARD_SLOTS).mapNotNull { k ->
-            s.rewardOffer(me, k).takeIf { it >= 0 }?.let { PerkOffer(k, TankEvolution.rewardName(it), TankEvolution.rewardDetail(it), TankEvolution.fromReward(it), SkillTree.isNode(it), it) }
+            s.rewardOffer(me, k).takeIf { it >= 0 }?.let { PerkOffer(k, if(it==Perks.FINAL_FORM)pl.evolution[me].finalFormName else TankEvolution.rewardName(it), if(it==Perks.FINAL_FORM)pl.evolution[me].finalFormDescription else TankEvolution.rewardDetail(it), TankEvolution.fromReward(it), SkillTree.isNode(it), it) }
         }
         val ready = host?.ready ?: 0
         publishedReady = ready
@@ -1966,7 +1966,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             )
         }
         val perkOffers = (0 until TankEvolution.REWARD_SLOTS).mapNotNull { k ->
-            s.perkOffer[k].takeIf { it >= 0 }?.let { PerkOffer(k, TankEvolution.rewardName(it), TankEvolution.rewardDetail(it), TankEvolution.fromReward(it), SkillTree.isNode(it), it) }
+            s.perkOffer[k].takeIf { it >= 0 }?.let { PerkOffer(k, if(it==Perks.FINAL_FORM)s.evolution[me].finalFormName else TankEvolution.rewardName(it), if(it==Perks.FINAL_FORM)s.evolution[me].finalFormDescription else TankEvolution.rewardDetail(it), TankEvolution.fromReward(it), SkillTree.isNode(it), it) }
         }
         shopFlow.value = ShopView(
             stage = s.stage,

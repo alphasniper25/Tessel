@@ -143,18 +143,17 @@ class RemindersAndDevTest {
     }
 
     @Test
-    fun theBreakCardCanSaveAndQuit() {
+    fun breakExplainsShopSavingAndResumes() {
         launch(seen = true)
         game.startRun(Difficulty.NORMAL)
         waitForMode(Mode.PLAYING)
         game.breakNow()
         waitForMode(Mode.PAUSED)
         settle()
-        compose.onNodeWithText("Save and Quit").performClick()
-        waitForMode(Mode.HOME)
-        val until = System.currentTimeMillis() + 3_000
-        while (saves.saves.value.isEmpty() && System.currentTimeMillis() < until) Thread.sleep(10)
-        assertEquals(1, saves.saves.value.size)
+        compose.onNodeWithText("Save and exit from the shop between stages.").assertIsDisplayed()
+        compose.onNodeWithText("Keep Playing").performClick()
+        waitForMode(Mode.PLAYING)
+
     }
 
     private fun openSettings() {
@@ -242,7 +241,7 @@ class RemindersAndDevTest {
     }
 
     @Test
-    fun twoRunsSavedThroughThePauseMenuBothStay() {
+    fun twoRunsSavedAtTheShopBothStay() {
         launch(seen = true)
         repeat(2) { n ->
             settle(1000)
@@ -256,9 +255,15 @@ class RemindersAndDevTest {
             compose.onNodeWithContentDescription("Pause").performClick()
             waitForMode(Mode.PAUSED)
             settle()
-            compose.onNodeWithText("Save and Quit").performClick()
-            settle()
-            compose.onAllNodesWithText("Save and Quit").onLast().performClick()
+            compose.onNodeWithText("Save and exit from the shop between stages.").assertIsDisplayed()
+            compose.onNodeWithText("Resume").performClick()
+            waitForMode(Mode.PLAYING)
+            val cls=GameSurfaceView::class.java
+            val worker=cls.getDeclaredField("handler").apply{isAccessible=true}.get(game) as android.os.Handler
+            val world=cls.getDeclaredField("world").apply{isAccessible=true}.get(game) as dev.david.tessel.core.sim.World
+            worker.post{world.devOpenShop();cls.getDeclaredMethod("handleShop").apply{isAccessible=true}.invoke(game)}
+            waitForMode(Mode.SHOP)
+            game.saveForLater()
             waitForMode(Mode.HOME)
             settle()
             val until = System.currentTimeMillis() + 3_000

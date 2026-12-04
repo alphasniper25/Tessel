@@ -12,7 +12,7 @@ class TankMasteryTest{
         for(frame in TankEvolution.entries){
             val l=Ledger();l.setTestWallet(true,true)
             val tally=Tally();tally.discover(frame);l.merge(tally)
-            l.prepareAncestors(frame);assertTrue(l.unlockTank(frame))
+            l.prepareAncestors(frame);assertTrue(l.ownsTank(frame))
             repeat(TankMastery.RINGS-1){l.earnTankPrestige(frame)}
             assertEquals(3,TankMastery.roots(frame).size)
             for(effect in TankMastery.effects){

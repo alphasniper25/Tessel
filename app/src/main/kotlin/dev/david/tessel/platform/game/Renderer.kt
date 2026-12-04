@@ -514,6 +514,11 @@ class Renderer(private val density: Float, palette: Palette) {
         val pl = w.players
         val x = view.screenX(lerp(pl.prevX[p], pl.x[p], blend))
         val y = view.screenY(lerp(pl.prevY[p], pl.y[p], blend))
+        if(pl.has(p,dev.david.tessel.core.content.Perks.FINAL_FORM)){
+            val badge=Balance.PLAYER_RADIUS*view.scale
+            fill.color=palette.coin
+            for(k in -1..1)canvas.drawCircle(x+k*badge*.30f,y+badge*(1.15f-.16f*kotlin.math.abs(k)),badge*.10f,fill)
+        }
         val hurt = pl.hurt[p] > 0
         val kind=pl.technique(p).kind
         val active=pl.techniqueActive[p]

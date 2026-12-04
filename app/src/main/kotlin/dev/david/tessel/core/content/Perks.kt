@@ -29,6 +29,7 @@ object Perks {
     const val POINT_DEFENSE = 19
     const val PIT_STOP = 20
     const val SECOND_LOOK = 21
+    const val FINAL_FORM = 22
     val bossCards=(0..HAGGLER).toList()+(PIT_STOP..SECOND_LOOK).toList()
 
     private val defs = arrayOf(
@@ -54,6 +55,7 @@ object Perks {
         PerkDef("Point Defense", "Each shot can cancel one weaker enemy shot. Ram and drone tanks instead intercept a shot at the hull every ${B.Tanks.Perks.pointDefenseSeconds}s."),
         PerkDef("Pit Stop", "Recover ${B.Tanks.Perks.pitStopHeal} HP when leaving each stage shop."),
         PerkDef("Second Look", "Your first paid reroll each stage costs ${B.Tanks.Perks.firstRerollPercent}% of its usual price."),
+        PerkDef("Final form", "A permanent specialization for this campaign."),
     )
 
     val count get() = defs.size

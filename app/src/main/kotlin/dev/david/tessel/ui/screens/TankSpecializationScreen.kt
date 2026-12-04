@@ -142,6 +142,7 @@ internal fun TankSpecializationScreen(ledger:Ledger,onUnlock:(TankEvolution)->Bo
                         verticalArrangement=Arrangement.spacedBy(5.dp)){
                         if(next!=null)FitText("To ${target?.label} · next ${next.label}",13f,c.accent,Modifier.fillMaxWidth())
                         if(parent!=null)FitText("Evolved from ${parent.label}",12f,c.ink2,Modifier.fillMaxWidth())
+                        if(TankEvolution.options(f,45).isEmpty())FitText("Stage 45 · "+f.finalFormName+" · "+f.finalFormDescription,12f,c.ink2,Modifier.fillMaxWidth(),maxLines=3)
                         val ability=Techniques.of(f)
                         val selected=kit.ability.takeIf{ledger.abilityUnlocked(f,it)} ?: 0
                         if(opened==0){

@@ -151,7 +151,7 @@ class ScreenshotsProgression{
         l.grantTestCurrency(1_000_000,100_000)
         for(sector in SkillSector.entries)for(i in listOf(0,1,3,6,8))check(l.buyResearch(sector.ordinal*9+i))
         val tally=dev.david.tessel.core.stats.Tally()
-        tally.discover(TankEvolution.TWIN);l.merge(tally)
+        tally.discoverFinalBasic(TankEvolution.BASIC,35);l.merge(tally)
         var state by mutableStateOf(l.copy())
         var tanks by mutableStateOf(false)
         compose.setContent{TesselTheme{
@@ -195,14 +195,14 @@ class ScreenshotsProgression{
         val l=dev.david.tessel.core.stats.Ledger()
         l.setTestWallet(true,true)
         val frame=TankEvolution.BASIC
-        l.prepareAncestors(frame);check(l.unlockTank(frame))
+        l.prepareAncestors(frame);check(l.ownsTank(frame))
         val gate=TankMastery.id(frame,ExpansionEffect.POWER,1,true)
         check(l.buyTankResearch(frame,gate))
         repeat(8){check(l.buyTankResearch(frame,TankMastery.id(frame,ExpansionEffect.POWER,it+1)))}
         for(rank in 2..24)check(l.buyTankResearch(frame,Techniques.rankId(frame,rank)))
         val tally=dev.david.tessel.core.stats.Tally()
         tally.discover(TankEvolution.OVERSEER);l.merge(tally)
-        l.prepareAncestors(TankEvolution.OVERSEER);check(l.unlockTank(TankEvolution.OVERSEER))
+        l.prepareAncestors(TankEvolution.OVERSEER);check(l.ownsTank(TankEvolution.OVERSEER))
         check(l.expansionProfile.techniqueRank(TankEvolution.OVERSEER)==1)
         var state by mutableStateOf(l.copy())
         compose.setContent{TesselTheme{

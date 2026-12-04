@@ -929,6 +929,24 @@
               "minimum": 1,
               "maximum": 50,
               "description": "Secret branch stage for Basic."
+            },
+            "finalFormStage": {
+              "type": "integer",
+              "minimum": 35,
+              "maximum": 49,
+              "description": "Cleared stage offering each terminal tank its final specialization."
+            },
+            "finalFormPower": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 2,
+              "description": "Damage, impact or rate multiplier for the relevant final form."
+            },
+            "finalFormHandling": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 2,
+              "description": "Mobility or projectile speed multiplier for the relevant final form."
             }
           },
           "required": [
@@ -936,7 +954,10 @@
             "tierTwo",
             "tierThree",
             "tierFour",
-            "secretStage"
+            "secretStage",
+            "finalFormStage",
+            "finalFormPower",
+            "finalFormHandling"
           ],
           "additionalProperties": false
         }

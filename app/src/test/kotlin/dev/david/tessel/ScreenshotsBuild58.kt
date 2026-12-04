@@ -38,7 +38,7 @@ open class ScreenshotsBuild58 {
         for(frame in TankEvolution.entries.filter{it.tier==1}){
             compose.onNodeWithContentDescription("Inspect ${frame.label}").assertIsDisplayed()
         }
-        compose.onNodeWithContentDescription("Inspect Prism Railgun").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Inspect Prism Railgun").assertIsDisplayed()
         capture("four-starters")
         compose.onNodeWithContentDescription("Inspect Rammer").performClick()
         compose.onNodeWithText("Unlock Rammer",substring=true).performScrollTo().performClick()
@@ -121,7 +121,7 @@ open class ScreenshotsBuild58 {
             setTestWallet(false,true);check(buyTankCore())
             for(f in TankEvolution.entries){
                 merge(dev.david.tessel.core.stats.Tally().apply{discover(f)})
-                check(unlockTank(f))
+                check(ownsTank(f))
             }
             setTestWallet(false,false)
         }
@@ -150,7 +150,7 @@ open class ScreenshotsBuild58 {
     }
     @Test fun tankPrestigeOpensTheNextVisibleRing(){
         val f=TankEvolution.BASIC
-        val l=Ledger().apply{grantTestCurrency(0,1000);check(buyTankCore());check(unlockTank(f))}
+        val l=Ledger().apply{grantTestCurrency(0,1000);check(buyTankCore());check(ownsTank(f))}
         var state by mutableStateOf(l.copy())
         compose.setContent{TesselTheme{TankSpecializationScreen(state,{false},{_,_->false},{},
             onPrestige={frame,expected->l.prestige(frame,expected).also{state=l.copy()}})}}
@@ -211,7 +211,7 @@ open class ScreenshotsBuild58 {
     }
 
     @Test fun playerTasks(){
-        val l=Ledger().apply{grantTestCurrency(5000,500);migrateGarage(0);merge(dev.david.tessel.core.stats.Tally().apply{discover(TankEvolution.TWIN)})}
+        val l=Ledger().apply{grantTestCurrency(5000,500);migrateGarage(0)}
         var state by mutableStateOf(l.copy())
         fun update(ok:Boolean):Boolean{check(ok);state=l.copy();return ok}
         var kits by mutableStateOf(emptyMap<TankEvolution,TankLoadout>())

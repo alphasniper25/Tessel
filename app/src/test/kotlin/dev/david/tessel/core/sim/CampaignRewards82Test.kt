@@ -47,6 +47,38 @@ class CampaignRewards82Test {
         }
     }
 
+    @Test fun verifiedPremiumDoublesOnlyEarnedGoldAndLapsesOnRestart(){
+        val l=Ledger()
+        assertTrue(l.openPurchaseWallet())
+        val id=l.purchaseWallet!!
+        val base=l.campaignGold(result(3))
+        val gems=l.campaignGems(result(3))
+        assertFalse(l.applyPremium(java.util.UUID.randomUUID(),3600))
+        assertTrue(l.applyPremium(id,3600))
+        assertEquals(2*base,l.campaignGold(result(3)))
+        assertEquals(gems,l.campaignGems(result(3)))
+        l.record(result(3))
+        val after=Ledger.read(l.write())!!
+        assertEquals(2*base,after.gold)
+        assertFalse(after.premiumActive())
+        assertTrue(after.campaign.ownsEffect(420) && after.campaign.ownsEffect(439))
+        assertTrue(l.applyPremium(id,0))
+        assertEquals(base,l.campaignGold(result(3)))
+    }
+
+    @Test fun terminalHullsCanTakeOneFinalFormAndRestoreIt(){
+        for(frame in TankEvolution.entries.filter{TankEvolution.options(it,45).isEmpty()}){
+            val w=World(85);w.skipTo(45);w.devSetFrame(frame);w.devOpenShop()
+            val p=w.players
+            val before=p.damage(0)+p.moveSpeed(0)+p.ramDamage(0)+p.fireRate(0)+p.droneImpact(0)
+            assertTrue(frame.label,w.shop.pickReward(w,0,Perks.FINAL_FORM))
+            assertTrue(before<p.damage(0)+p.moveSpeed(0)+p.ramDamage(0)+p.fireRate(0)+p.droneImpact(0))
+            assertFalse(w.shop.pickReward(w,0,Perks.FINAL_FORM))
+            val restored=World(1);restored.restore(Checkpoint.read(w.capture().write())!!,2L){true}
+            assertTrue(restored.players.has(0,Perks.FINAL_FORM))
+        }
+    }
+
     @Test fun duskFinishesRoundTripThroughLedgerAndWire(){
         val l=Ledger()
         assertEquals(460,Workshop.items.size)

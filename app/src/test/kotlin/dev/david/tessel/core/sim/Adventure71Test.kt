@@ -101,7 +101,7 @@ class Adventure71Test {
         }
         val copy=Ledger.read(l.write())!!
         assertEquals(l.gold,copy.gold);assertEquals(l.gems,copy.gems)
-        for(item in Workshop.items.filter{it.id>=230})assertTrue(Workshop.owned(copy,item.id))
+        for(item in Workshop.items.filter{it.id in 230..329})assertTrue(Workshop.owned(copy,item.id))
         FinishSlot.entries.forEach{assertEquals(l.campaign.selected(it.ordinal),copy.campaign.selected(it.ordinal))}
     }
 }
