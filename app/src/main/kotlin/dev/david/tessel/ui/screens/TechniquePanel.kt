@@ -50,7 +50,7 @@ internal fun TechniquePanel(ledger:Ledger,sector:Int,onBuy:(String)->Unit,onBack
                 for((i,id)in ids.withIndex())content(id,i,Modifier.weight(1f).fillMaxWidth())
             }
         }
-        FitText("Gems come from campaign victories. Each frame has independent skill ranks.",12f,c.ink2,Modifier.fillMaxWidth())
+        FitText("Earn Gems from bosses and campaign victories. Each frame has independent skill ranks.",12f,c.ink2,Modifier.fillMaxWidth())
     }
 }
 

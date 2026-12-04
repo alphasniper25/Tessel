@@ -248,6 +248,29 @@ class RunFlowTest {
         assertTrue(!game.ledger!!.state.value.campaign.consumed(choice.run,1))
     }
 
+    @Test fun finishingTogetherCreditsHostAndGuestWithTheSameCampaignPayout() {
+        val guest=startTeam()
+        combatEvent { world ->
+            world.skipTo(50)
+            world.bossesDown=10
+            world.win()
+        }
+        waitFor("host and guest victory rewards") {
+            game.summary.value?.tankXp!=null && guest.summary.value?.tankXp!=null
+        }
+        for ((phone,file) in listOf(game to "ledger.dat", guest to "guest-ledger.dat")) {
+            val result=requireNotNull(phone.summary.value)
+            val account=LedgerStore(File(dir,file)).state.value
+            assertTrue(result.won)
+            assertEquals(312,result.researchEarned)
+            assertEquals(12,result.gemsEarned)
+            assertEquals(20,result.tankXp!!.earned)
+            assertEquals(result.researchEarned,account.gold)
+            assertEquals(result.gemsEarned,account.gems)
+            assertEquals(1,account.totals.runs)
+        }
+    }
+
     @Test fun beatingTheCoreShowsTheSavedXpForTheFinalEvolution(){
         game.startRun(Difficulty.NORMAL)
         waitFor("ranked campaign"){game.mode.value==Mode.PLAYING}

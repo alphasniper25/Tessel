@@ -439,7 +439,8 @@ fun UpgradeWorkspace(shop:ShopView,vibrate:Boolean,onBuy:(Int)->Unit,onHeal:()->
         BoxWithConstraints(Modifier.fillMaxWidth()){
             val wide=maxWidth>=610.dp
             val summary:@Composable RowScope.()->Unit={
-                SmallButton("Exit",{exit=true},Modifier.width(51.dp))
+                if (shop.coop && !shop.devPreview) SmallButton("Save co-op run",{exit=true},Modifier.width(100.dp))
+                else SmallButton("Exit",{exit=true},Modifier.width(51.dp))
                 Column(Modifier.weight(1f)){
                     FitText(if(shop.devPreview)"TEST · Stage ${shop.stage}" else "Stage ${shop.stage} cleared",16f,c.ink,Modifier.fillMaxWidth(),true)
                     if(xpNotice.isNotEmpty())FitText(xpNotice,11f,c.accent,Modifier.fillMaxWidth())
