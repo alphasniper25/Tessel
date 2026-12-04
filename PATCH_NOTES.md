@@ -7,6 +7,12 @@
 - Impossible direct hits start at 75% of base damage, rounded down with a one-HP minimum. After stage 10 they gradually gain up to nine damage by stage 50. Each hit is capped at 22% of maximum hull, rounded down, with a minimum of one HP. Armored frames get their projectile reduction before this calculation. Burn and poison still tick for one HP.
 - At the end of Impossible, ordinary enemies have roughly 16% more health and bosses have roughly 6% more than in Build 82. Mobile enemies can reconsider a dodge every three ticks and anticipate shots up to 0.56 seconds ahead.
 
+### Three-player playtest
+
+A maxed three-player bot crew played both builds on 36 matching Impossible seeds. The median stage reached rose from 23.5 to 48. One crew reached stage 50 in Build 82 and none won. In Build 83, 15 reached stage 50 and two won. Twelve seeds informed tuning. The other 24 tested the chosen settings and produced one win. The results describe these bots and starting loadouts. [Paired campaign results](development/balance/campaign/build83-three-player-impossible.csv)
+
+The Android renderer draws three max-Caliber tanks firing 136 projectiles in a stage 16 test scene. The shots and flashes together change less than 8% of its pixels. A simulated host and guest check that locally fired shots and the other player's shots both retain their travel direction and segment length. All 613 executed Android regression tests passed, with five skipped. The balance, relay and native graphics checks also passed. Physical three-phone testing is still pending. [Stage 16 firing preview](docs/progression/build83-three-player-volley.png) · [Build 83 validation](https://github.com/alphasniper25/Tessel/actions/runs/47375149633)
+
 ## Alpha 18.34 · Build 82 source update
 
 - [x] Remove permanent player-color circles in co-op. Shields, status effects and downed-player indicators still show when needed.
