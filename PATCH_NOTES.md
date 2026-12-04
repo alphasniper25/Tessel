@@ -8,6 +8,10 @@
 - [x] Make developer **Buy all** complete the final research cycle after prestige 3 for the passive tree and all 33 tanks, including levels, specialist abilities and shop ownership.
 - [x] Speed up permanent upgrades. On Normal, each cleared stage earns 3 Gold, each defeated boss earns 5 Gold, and victory adds 50 Gold before bonuses. A full Normal clear with ten bosses and no Fortune pays 250 Gold and 7 Gems solo, or 312 Gold and 12 Gems per co-op player. Each eligible stage earns tank XP faster, and victory awards 16 finishing tank XP solo or 20 in co-op. Partial runs also pay boss Gems at settlement, one per two bosses solo or one per boss in co-op.
 
+### Verification
+
+The Android regression suite passed 612 tests, with five optional checks skipped. A simulated host and guest each received 312 Gold, 12 Gems and 20 finishing tank XP after a Normal victory. Both balances survived reopening the local ledgers. The short-landscape solo test selected Rapid, read its live stats and launched the run. The compact lobby test covered host and guest previews, the saved-runs button and an eight-player roster. Balance validation, relay tests and native graphics checks also passed. Physical two-phone playtesting is still pending. [Build 82 validation](https://github.com/alphasniper25/Tessel/actions/runs/47362991099)
+
 ## Alpha 18.33 · Build 81
 
 - Hulls, stripes, trim and fittings now rotate around the same chassis center. The turret tracks aim separately. The hangar, garage and shop use a single preview drawing path.
