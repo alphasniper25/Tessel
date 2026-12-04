@@ -1,4 +1,4 @@
-Current Android playtests and [consolidated TESSEL patch notes](https://github.com/alphasniper25/Tessel/blob/test/alpha18.33-cosmetic-alignment/PATCH_NOTES.md) are on the playtest branch. This checkout preserves the earlier Alpha 9 baseline.
+The [latest TESSEL source and consolidated patch notes](https://github.com/alphasniper25/Tessel/blob/test/alpha18.34-progression-and-lobby/PATCH_NOTES.md) cover Build 82. The latest installable Android playtest is Build 81. This checkout preserves the earlier Alpha 9 baseline.
 
 > **Fork development:** V1.1.0-alpha.9 — Arsenal beta candidate. See [changelog](development/CHANGELOG-1.1.0-alpha.9.md), [evolution guide](development/EVOLUTION_GUIDE.md), and [headless beta harness](development/SIMULATION_GUIDE.md). Historical upstream documentation below is retained for attribution and may describe older gameplay.
 
