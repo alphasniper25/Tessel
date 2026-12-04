@@ -7,6 +7,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.nativeCanvas
@@ -14,6 +15,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import dev.david.tessel.core.content.*
 import dev.david.tessel.core.stats.Ledger
+import dev.david.tessel.platform.game.WorkshopPortrait
 import dev.david.tessel.platform.game.TankArt
 import dev.david.tessel.platform.store.Settings
 import dev.david.tessel.ui.components.*
@@ -23,10 +25,11 @@ import dev.david.tessel.ui.theme.*
 fun TankPreview(character: CharacterDef, look: TankLook, modifier: Modifier = Modifier, evolution: TankEvolution = TankEvolution.BASIC, projectileRadius:Float=TankWeaponGeometry.baseRadius(evolution),paintOverride:Int?=null,overlaySkin:Boolean=false) {
     val colors = Theme.colors
     val art = remember { TankArt() }
-    val radiusFactor=remember(evolution,projectileRadius){minOf(if(evolution==TankEvolution.BASIC) .30f else .20f, .42f/(TankWeaponGeometry.mounts(evolution,projectileRadius=projectileRadius).maxOfOrNull{kotlin.math.hypot(it.tipX,it.tipY)+it.tipWidth*.5f}?:1f).coerceAtLeast(1f))}
-    Canvas(modifier) {
-        art.draw(drawContext.canvas.nativeCanvas, size.width * .46f, size.height * .5f,
-            minOf(size.width,size.height)*radiusFactor, .8f, -.6f, character, look,
+    val bounds = remember(evolution,projectileRadius) { EvolutionPreviewGeometry.bounds(evolution,projectileRadius) }
+    Canvas(modifier.clipToBounds()) {
+        val pose = bounds.fit(size.width,size.height)
+        if (pose.radius <= 0f) return@Canvas
+        art.draw(drawContext.canvas.nativeCanvas, pose.x, pose.y, pose.radius, pose.aimX, pose.aimY, character, look,
             if (colors.dark) dev.david.tessel.design.mix(colors.ink.toArgb(), colors.ground.toArgb(), .16f) else colors.ink.toArgb(),
             if (colors.dark) colors.ink.toArgb() else dev.david.tessel.design.mix(colors.ink.toArgb(), colors.ground.toArgb(), .32f), colors.ground.toArgb(), evolution=evolution,projectileRadius=projectileRadius,paintOverride=paintOverride,overlaySkin=overlaySkin)
     }
@@ -50,67 +53,39 @@ fun CharacterPreview(character: CharacterDef, look: TankLook, difficulty: Diffic
 internal fun WorkshopPreview(settings:Settings,ledger:Ledger,id:Int?,modifier:Modifier,animated:Boolean=true){
     val legacy=id?.let{GarageCatalog.items.getOrNull(it)}
     val look=if(legacy!=null)settings.tankLook.equip(legacy.id,ledger.cosmeticOwned or (1 shl legacy.id)) else settings.tankLook
-    val art=remember{dev.david.tessel.platform.game.FinishArt()}
-    val finishes=remember(id,ledger){
-        IntArray(FinishSlot.entries.size){slot->
-            if(id==null)ledger.campaign.selected(slot) else Workshop.item(id)?.takeIf{it.slot.ordinal==slot}?.let{it.id-Workshop.FIRST}?:-1
+    val portrait = remember { WorkshopPortrait() }
+    val colors = Theme.colors
+    val body = if (colors.dark) dev.david.tessel.design.mix(colors.ink.toArgb(),colors.ground.toArgb(),.16f) else colors.ink.toArgb()
+    val facet = if (colors.dark) colors.ink.toArgb() else dev.david.tessel.design.mix(colors.ink.toArgb(),colors.ground.toArgb(),.32f)
+    val ground = colors.ground.toArgb()
+    val finishes = remember(id,ledger) {
+        IntArray(FinishSlot.entries.size) { slot ->
+            if (id == null) ledger.campaign.selected(slot)
+            else Workshop.item(id)?.takeIf { it.slot.ordinal == slot }?.let { it.id-Workshop.FIRST } ?: -1
         }
     }
-    val bodyScale=remember{minOf(.30f,.42f/(TankWeaponGeometry.mounts(TankEvolution.BASIC).maxOfOrNull{kotlin.math.hypot(it.tipX,it.tipY)+it.tipWidth*.5f}?:1f).coerceAtLeast(1f))}
-    val phase=remember(id){mutableFloatStateOf(.04f)}
-    LaunchedEffect(finishes,animated,settings.effectsQuality){
-        if(animated && settings.effectsQuality!=dev.david.tessel.platform.store.EffectsQuality.LOW && (3..7).any{finishes[it]>=0})
-            while(true){kotlinx.coroutines.delay(60);phase.floatValue=(phase.floatValue+.055f)%1f}
+    val canAnimate = animated && settings.effectsQuality != dev.david.tessel.platform.store.EffectsQuality.LOW &&
+        (FinishSlot.TRAIL.ordinal..FinishSlot.DRONE.ordinal).any { finishes[it] >= 0 }
+    val phase = remember(finishes,canAnimate) { mutableFloatStateOf(WorkshopPortrait.samplePhase(finishes)) }
+    LaunchedEffect(finishes,canAnimate) {
+        if (canAnimate) {
+            val start = withFrameMillis { it }
+            while (true) {
+                withFrameMillis { phase.floatValue = ((it-start) % 1600L) / 1600f }
+                kotlinx.coroutines.delay(32)
+            }
+        }
     }
-    Box(modifier,contentAlignment=Alignment.Center){
-        Canvas(Modifier.fillMaxSize()){
-            val trail=finishes[FinishSlot.TRAIL.ordinal]
-            if(trail>=0){
-                val r=size.minDimension*.20f
-                for(i in 5 downTo 0){val d=(i+phase.floatValue)*r*.58f
-                    art.mark(drawContext.canvas.nativeCanvas,trail,size.width*.46f-d*.8f,center.y+d*.6f,r,-36.87f,165-i*24)}
-            }
-        }
-        TankPreview(settings.tankClass,look,Modifier.fillMaxSize(),paintOverride=Workshop.paint(finishes[FinishSlot.PAINT.ordinal]),overlaySkin=finishes[FinishSlot.SKIN.ordinal]>=0)
-        Canvas(Modifier.fillMaxSize()){
-            val scale=bodyScale
-            val r=size.minDimension*scale
-            val x=size.width*.46f;val y=center.y
-            val canvas=drawContext.canvas.nativeCanvas
-            for(slot in FinishSlot.entries){
-                val index=finishes[slot.ordinal]
-                if(index<0)continue
-                when(slot){
-                    FinishSlot.TRAIL,FinishSlot.PAINT->Unit
-                    FinishSlot.CHARM->art.mount(canvas,index,x,y,r,-36.87f)
-                    FinishSlot.TRIM,FinishSlot.SKIN->art.draw(canvas,index,x,y,r)
-                    FinishSlot.MUZZLE->{
-                        val t=if(animated)(phase.floatValue*2f)%1f else .08f
-                        if(t<.40f){
-                            for(m in TankWeaponGeometry.projectileMounts(TankEvolution.BASIC)){
-                                val px=x+r*m.muzzleX(.8f,-.6f);val py=y+r*m.muzzleY(.8f,-.6f)
-                                canvas.save();canvas.rotate(-36.87f+Math.toDegrees(m.angle.toDouble()).toFloat(),px,py)
-                                art.draw(canvas,index,px,py,r*m.tipWidth*2.7f,t/.40f,250-(160*t/.40f).toInt());canvas.restore()
-                            }
-                        }
-                    }
-                    else->{
-                        val t=phase.floatValue
-                        val d=2.05f
-                        val px=x+r*d*.8f;val py=y-r*d*.6f
-                        canvas.save();canvas.rotate(-36.87f,px,py)
-                        art.draw(canvas,index,px,py,r*(.31f+.46f*t),t,235-(95*t).toInt());canvas.restore()
-                    }
-                }
-            }
-        }
+    Canvas(modifier.clipToBounds()) {
+        portrait.draw(drawContext.canvas.nativeCanvas,size.width,size.height,settings.tankClass,look,
+            finishes,body,facet,ground,phase.floatValue)
     }
 }
 @Composable
 internal fun CosmeticTile(settings:Settings, ledger:Ledger, id:Int, modifier:Modifier, action:@Composable ()->Unit){
     val label = Workshop.item(id)?.title ?: GarageCatalog.items[id].label
     Column(modifier.depotPanel().padding(6.dp), horizontalAlignment=Alignment.CenterHorizontally){
-        WorkshopPreview(settings,ledger,id,Modifier.fillMaxWidth().weight(1f).semantics { contentDescription=label })
+        WorkshopPreview(settings,ledger,id,Modifier.fillMaxWidth().weight(1f).semantics { contentDescription=label },animated=false)
         action()
     }
 }
@@ -163,16 +138,5 @@ fun GarageScreen(settings: Settings, ledger: Ledger, onChange: ((Settings) -> Se
                 }}}
             }
         }
-    }
-}
-
-/** Open geometric turntable below the Home tank. Faint facets preserve the silhouette at small sizes. */
-@Composable internal fun HangarPlate(modifier:Modifier){
-    val c=Theme.colors
-    Canvas(modifier){
-        val width=size.minDimension*.82f
-        val height=width*.60f
-        drawOval(c.line,androidx.compose.ui.geometry.Offset(center.x-width/2,center.y-height/2),
-            androidx.compose.ui.geometry.Size(width,height),style=androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
     }
 }

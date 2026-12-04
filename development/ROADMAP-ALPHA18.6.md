@@ -1,6 +1,6 @@
 # TESSEL Alpha.18.6 — phased development roadmap
 
-[Build 57 progression, reward and service update](build57/VERIFICATION.md). Earlier milestones and estimates below retain their original build context.
+[Build 57 progression, reward and service update](https://github.com/alphasniper25/Tessel/blob/473f4ae5e35a138c19ae1d557bf40c7abdfc2429/development/build57/VERIFICATION.md). Earlier milestones and estimates below retain their original build context.
 
 Baseline: Build 53 (cb18bb82c943d299e3e03c3d9ba833dafc1f6d2d). New development branch: test/alpha18.6-stability. Build 54 is reserved for source validation only. No APK until the owner explicitly requests one. All phases retain current saves, purchase IDs, local multiplayer performance, and self-signed HTTPS support wherever compatible.
 
@@ -141,10 +141,10 @@ Verified signed Build 57 source `78d73c75d4fbc0da168b5dbf7c121e4c0ba8d2d3` ([CI]
 
 The source branch implements loss-safe kill and boss receipts, enemy discovery and field-guide counts, optional sample-ad continues and a separate daily Gold placement. Tank research, depot stock, Profile and News now use the revised native screens. The Google account client and separate Ubuntu service are available for staging.
 
-- [Recovery and compatibility](build58/RECOVERY.md)
-- [Tank research evaluation](build58/RESEARCH-UX.md)
-- [Native comparisons](build58/GALLERY.md)
-- [Source validation and remaining device checks](build58/VERIFICATION.md)
+- [Recovery and compatibility](https://github.com/alphasniper25/Tessel/blob/473f4ae5e35a138c19ae1d557bf40c7abdfc2429/development/build58/RECOVERY.md)
+- [Tank research evaluation](https://github.com/alphasniper25/Tessel/blob/473f4ae5e35a138c19ae1d557bf40c7abdfc2429/development/build58/RESEARCH-UX.md)
+- [Native comparisons](https://github.com/alphasniper25/Tessel/blob/473f4ae5e35a138c19ae1d557bf40c7abdfc2429/development/build58/GALLERY.md)
+- [Source validation and remaining device checks](https://github.com/alphasniper25/Tessel/blob/473f4ae5e35a138c19ae1d557bf40c7abdfc2429/development/build58/VERIFICATION.md)
 - [Ubuntu account setup](../accounts/README.md)
 
 The owner selected the radial overview with Find tank available. Physical solo/two-phone ads and configured Google sign-in remain open. Build 57 remains the signed playable baseline.

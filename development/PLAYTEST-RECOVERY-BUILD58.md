@@ -11,7 +11,7 @@ APK packaging passed: https://github.com/alphasniper25/Tessel/actions/runs/46433
 Prior signed Build 56 / preferred account-shop visual reference: `a149e78d7415d1f0f001c3aa52e326c44a95d99f`.
 New documentation/development branch: `test/alpha18.10-playtest-recovery`. Reserve versionCode 58 and versionName 1.1.0-alpha.18.10. Preserve previous source and packaging branches; inspect current branch before work, no force push. Update source-only CI branch trigger when implementing. No APK until separately authorized, no live server changes or production ads without approval.
 
-Read AGENTS.md, development/ROADMAP-ALPHA18.6.md, development/build57/{VERIFICATION,SERVICES,BALANCE,GALLERY}.md, previous PLAYTEST-POLISH-WORK-PLAN.md, current actual files and tests, and previous Build 56 native gallery. User feedback supersedes previous UI acceptance. Test the exact installed debug variant and its normal settings, not solely synthetic test data.
+Read AGENTS.md, development/ROADMAP-ALPHA18.6.md, [Build 57 verification and galleries](https://github.com/alphasniper25/Tessel/tree/473f4ae5e35a138c19ae1d557bf40c7abdfc2429/development/build57), previous PLAYTEST-POLISH-WORK-PLAN.md, current actual files and tests, and previous Build 56 native gallery. User feedback supersedes previous UI acceptance. Test the exact installed debug variant and its normal settings, not solely synthetic test data.
 
 ## 1. Priority 0: make progression and continues actually work
 

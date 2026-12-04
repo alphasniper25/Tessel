@@ -3,7 +3,7 @@ package dev.david.tessel.core.content
 import dev.david.tessel.core.balance.GameBalance.Playtest.Cosmetics
 import dev.david.tessel.core.stats.Ledger
 
-enum class FinishSlot(val title:String){TRIM("Paint trim"),SKIN("Livery"),CHARM("Trinket"),TRAIL("Trail"),MUZZLE("Muzzle"),HIT("Impact"),BREAK("Destruction"),DRONE("Drone launch"),PAINT("Hull color")}
+enum class FinishSlot(val title:String){TRIM("Paint trim"),SKIN("Livery"),CHARM("Trinket"),TRAIL("Trail"),MUZZLE("Muzzle"),HIT("Impact"),BREAK("Destruction"),DRONE("Shot trail"),PAINT("Hull color")}
 data class Finish(val id:Int,val slot:FinishSlot,val variant:Int,val title:String,val pattern:Int=0,val palette:Int=variant)
 data class WorkshopQuote(val id:Int,val currency:DepotCurrency,val price:Int,val window:Long?=null)
 object Workshop{

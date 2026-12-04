@@ -40,7 +40,7 @@ Source-only development from Build 55. The APK baseline is Build 54. Physical-de
 
 ## Validation and handoff
 
-[Verification report](VERIFICATION.md), [native gallery](native-previews.jpg), and [changelog](../CHANGELOG-1.1.0-alpha.18.8.md).
+[Verification report](VERIFICATION.md), [native gallery](native-previews.jpg), and [changelog](https://github.com/alphasniper25/Tessel/blob/473f4ae5e35a138c19ae1d557bf40c7abdfc2429/development/CHANGELOG-1.1.0-alpha.18.8.md).
 
 - [x] Profile and optimize Logbook.
 - [x] Validate graph geometry and future-content support.

@@ -23,6 +23,8 @@ class TankArt {
     private val facetPath = Path()
     private val barrelPath = Path()
     private val cosmeticFacets = IntArray(GarageCatalog.items.size) { i -> dev.david.tessel.design.mix(GarageCatalog.items[i].color, 0xFFFFFFFF.toInt(), .25f) }
+    private val roundX = floatArrayOf(1f, -.5f, -.5f)
+    private val roundY = floatArrayOf(0f, .8660254f, -.8660254f)
     private val vertices = HullVisual.entries.map { shape ->
         val n = if (shape == HullVisual.HEXAGON) 6 else 4
         val start = if (shape == HullVisual.SQUARE) PI/4 else -PI/2
@@ -82,10 +84,12 @@ class TankArt {
                 }
             }
         }
+        c.save()
+        c.rotate(hullHeading ?: Math.toDegrees(atan2(uy,ux).toDouble()).toFloat(), x, y)
         val shape = GarageCatalog.hull(look,character)
         fill.color = body; fill.alpha = alpha
         if (shape==HullVisual.CRAWLER || shape==HullVisual.HOVER || shape==HullVisual.WEDGE) {
-            c.save();c.translate(x,y);c.rotate(hullHeading ?: Math.toDegrees(atan2(uy,ux).toDouble()).toFloat());c.scale(r,r)
+            c.save();c.translate(x,y);c.scale(r,r)
             for(side in SIDES){
                 c.save();c.scale(1f,side)
                 fill.color=body;fill.alpha=alpha
@@ -107,14 +111,14 @@ class TankArt {
             }
             fill.color=facet;fill.alpha=alpha
             c.drawRoundRect(-.72f,-.48f,.64f,.48f,.22f,.22f,fill)
-            fill.color=ground;fill.alpha=alpha;c.drawCircle(.04f,0f,.39f,fill)
-            fill.color=body;fill.alpha=alpha;c.drawCircle(.04f,0f,.29f,fill)
+            fill.color=ground;fill.alpha=alpha;c.drawCircle(0f,0f,.39f,fill)
+            fill.color=body;fill.alpha=alpha;c.drawCircle(0f,0f,.29f,fill)
             c.restore()
         } else if (shape == HullVisual.CIRCLE) {
             c.drawCircle(x,y,r,fill); fill.color=facet; fill.alpha=alpha
-            oval.set(x-r,y-r,x+r,y+r); c.drawArc(oval, ROUND_SPLITS[0], ROUND_SPLITS[1]-ROUND_SPLITS[0], true, fill)
+            oval.set(x-r,y-r,x+r,y+r); c.drawArc(oval, 120f, 120f, true, fill)
             line.color=ground; line.alpha=alpha; line.strokeCap=Paint.Cap.BUTT; line.strokeWidth=r*.08f
-            for (k in 0..2) c.drawLine(x,y,x+SPLIT_COS[k]*r*1.02f,y+SPLIT_SIN[k]*r*1.02f,line)
+            for (k in 0..2) c.drawLine(x,y,x+roundX[k]*r,y+roundY[k]*r,line)
         } else {
             val v = vertices[shape.ordinal]; val n = v.size/2
             hull.reset(); facetPath.reset(); facetPath.moveTo(x,y)
@@ -124,7 +128,7 @@ class TankArt {
             hull.close(); facetPath.close(); c.drawPath(hull,fill); fill.color=facet; fill.alpha=alpha; c.drawPath(facetPath,fill)
         }
         line.color=ground; line.alpha=alpha; line.strokeWidth=r*.10f
-        if(!overlaySkin && GarageCatalog.items[look.skin].pattern==SkinVisual.STRIPE) c.drawLine(x-r*.55f,y+r*.35f,x+r*.55f,y-r*.35f,line)
+        if(!overlaySkin && GarageCatalog.items[look.skin].pattern==SkinVisual.STRIPE) c.drawLine(x-r*.63f,y,x+r*.63f,y,line)
         if(!overlaySkin && GarageCatalog.items[look.skin].pattern==SkinVisual.RING) c.drawCircle(x,y,r*.58f,line)
         if(evolution.secret){
             // Shared angular elite chassis, with a different energy accent for each weapon.
@@ -153,6 +157,7 @@ class TankArt {
             line.strokeWidth=r*.11f;oval.set(x-r*1.35f,y-r*1.35f,x+r*1.35f,y+r*1.35f)
             c.drawArc(oval,-90f,if(shieldCooldown==0) 360f else (360f*(1f-shieldCooldown/(evolution.shieldSeconds*60f))).coerceIn(0f,360f),false,line)
         }
+        c.restore()
         fill.alpha=255; line.alpha=255
     }
 }

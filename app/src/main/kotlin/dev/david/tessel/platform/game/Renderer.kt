@@ -2,6 +2,7 @@ package dev.david.tessel.platform.game
 
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
+import dev.david.tessel.core.content.FinishSlot
 import android.graphics.Canvas
 import android.graphics.DashPathEffect
 import android.graphics.Shader
@@ -41,7 +42,12 @@ class Renderer(private val density: Float, palette: Palette) {
     }
     fun cosmeticEvent(slot:dev.david.tessel.core.content.FinishSlot,x:Float,y:Float,tick:Int,owner:Int,equipped:Int,heading:Float=0f){
         if(reducedFinishes)return
-        val index=if(equipped<0 && slot==dev.david.tessel.core.content.FinishSlot.MUZZLE)FinishArt.STANDARD_FLASH else equipped
+        val index = when {
+            equipped >= 0 -> equipped
+            slot == FinishSlot.HIT -> FinishArt.STANDARD_HIT
+            slot == FinishSlot.MUZZLE -> FinishArt.STANDARD_FLASH
+            else -> return
+        }
         finishBursts[owner].add(index,x,y,tick,heading)
     }
     var showStats = false
@@ -426,12 +432,21 @@ class Renderer(private val density: Float, palette: Palette) {
             val speed = sqrt(b.vx[i] * b.vx[i] + b.vy[i] * b.vy[i])
             // A short streak behind each shot reads as speed without any blur.
             val laser = b.owner[i] in 0 until w.playerCount && w.players.evolution[b.owner[i]].laser
+            val shotOwner = b.owner[i]
+            if (!laser && !reducedFinishes && shotOwner in 0 until w.playerCount && speed > .01f) {
+                val trail = w.players.finishes[shotOwner][FinishSlot.DRONE.ordinal]
+                val radius = b.radius[i] * view.scale
+                if (trail >= 0 && visible(canvas,x,y,radius*6f)) {
+                    finishArt.shotTrail(canvas,trail,x,y,b.vx[i]/speed,b.vy[i]/speed,radius)
+                }
+            }
             if(laser){
                 // Render the actual swept pulse segment, not a long fake tail behind the muzzle.
                 val sx=view.screenX(b.prevX[i]);val sy=view.screenY(b.prevY[i])
                 val ex=view.screenX(b.x[i]);val ey=view.screenY(b.y[i])
                 if(!visible(canvas,x,y,220f*view.scale))continue
-                line.color=palette.zone(4);line.alpha=80;line.strokeWidth=2.3f*b.radius[i]*view.scale
+                val railColor = palette.zone(4)
+                line.color=if(reducedFinishes) railColor else finishArt.trailColor(w.players.finishes[shotOwner][FinishSlot.DRONE.ordinal],railColor);line.alpha=80;line.strokeWidth=2.3f*b.radius[i]*view.scale
                 canvas.drawLine(sx,sy,ex,ey,line)
                 line.alpha=230;line.strokeWidth=1.6f*b.radius[i]*view.scale;canvas.drawLine(sx,sy,ex,ey,line)
                 line.color=palette.ink;line.alpha=255;line.strokeWidth=.65f*b.radius[i]*view.scale;canvas.drawLine(sx,sy,ex,ey,line)
@@ -459,7 +474,8 @@ class Renderer(private val density: Float, palette: Palette) {
         for(p in 0 until w.playerCount){
             val spec=pl.evolution[p].droneSpec ?: continue
             val r=pl.visualBulletRadius(p)*view.scale
-            val paint=dev.david.tessel.core.content.GarageCatalog.items[pl.appearance[p].paint].color
+            val paint=dev.david.tessel.core.content.Workshop.paint(pl.finishes[p][FinishSlot.PAINT.ordinal])
+                ?: dev.david.tessel.core.content.GarageCatalog.items[pl.appearance[p].paint].color
             val body=if(paint==0)playerBody else paint
             val accent=if(w.playerCount>1)teamColors[p%teamColors.size] else playerFacet
             val phase=pl.activeKind(p,TechniqueKind.PHASE_WING)
@@ -539,18 +555,12 @@ class Renderer(private val density: Float, palette: Palette) {
             }
             line.alpha=255
         }
+        val hullHeading = wakes[p].heading ?: Math.toDegrees(kotlin.math.atan2(pl.aimY[p],pl.aimX[p]).toDouble()).toFloat()
+        val opacity = if(active>0 && kind==TechniqueKind.STEALTH)75 else if (pl.invuln[p] > 0 && !hurt) GRACE_ALPHA else 255
         tankArt.draw(canvas, x, y, Balance.PLAYER_RADIUS * view.scale, pl.aimX[p], pl.aimY[p], pl.character[p], pl.appearance[p],
             if (hurt) palette.danger else playerBody, if (hurt) palette.danger else playerFacet, palette.ground, hurt,
-            if(active>0 && kind==TechniqueKind.STEALTH)75 else if (pl.invuln[p] > 0 && !hurt) GRACE_ALPHA else 255, pl.evolution[p], pl.shieldCooldown[p],barrelCount=pl.volley(p),projectileRadius=pl.visualBulletRadius(p),hullHeading=wakes[p].heading,paintOverride=dev.david.tessel.core.content.Workshop.paint(pl.finishes[p][8]),overlaySkin=pl.finishes[p][1]>=0 && !reducedFinishes)
-        val finishes=pl.finishes[p]
-        if(!reducedFinishes){
-            val r=Balance.PLAYER_RADIUS*view.scale
-            for(slot in 0..1){val id=finishes[slot]
-                if(id>=0)finishArt.draw(canvas,id,x,y,r)
-            }
-            val mount=finishes[2]
-            if(mount>=0)finishArt.mount(canvas,mount,x,y,r,wakes[p].heading ?: Math.toDegrees(kotlin.math.atan2(pl.aimY[p],pl.aimX[p]).toDouble()).toFloat())
-        }
+            opacity, pl.evolution[p], pl.shieldCooldown[p],barrelCount=pl.volley(p),projectileRadius=pl.visualBulletRadius(p),hullHeading=hullHeading,paintOverride=dev.david.tessel.core.content.Workshop.paint(pl.finishes[p][8]),overlaySkin=pl.finishes[p][1]>=0 && !reducedFinishes)
+        if (!reducedFinishes) finishArt.body(canvas,pl.finishes[p],x,y,Balance.PLAYER_RADIUS*view.scale,hullHeading,opacity)
     }
 
     private fun drawHealth(canvas: Canvas, w: World, p: Int, blend: Float, view: Viewport, self: Boolean) {

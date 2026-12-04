@@ -20,4 +20,4 @@ Baseline specification `9d47234`. Last signed Build 56 source `a149e78`. The che
 
 **Physical validation outstanding.** Real ad inventory/consent surfaces, two-phone Nearby and TLS lifecycle reliability, OS share targets and on-device FPS need hardware. Production rewarded verification and authenticated social services require separately approved configuration and deployment.
 
-[Verification and source checkpoints](../build57/VERIFICATION.md) · [Native gallery](../build57/GALLERY.md) · [Current source-only CI](https://github.com/alphasniper25/Tessel/actions/workflows/source-test.yml?query=branch%3Atest%2Falpha18.9-playtest-polish)
+[Verification and source checkpoints](https://github.com/alphasniper25/Tessel/blob/473f4ae5e35a138c19ae1d557bf40c7abdfc2429/development/build57/VERIFICATION.md) · [Native gallery](https://github.com/alphasniper25/Tessel/blob/473f4ae5e35a138c19ae1d557bf40c7abdfc2429/development/build57/GALLERY.md) · [Current source-only CI](https://github.com/alphasniper25/Tessel/actions/workflows/source-test.yml?query=branch%3Atest%2Falpha18.9-playtest-polish)

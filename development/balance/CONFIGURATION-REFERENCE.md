@@ -1,6 +1,6 @@
 # TESSEL balance reference
 
-[Build 57 progression, reward and service update](../build57/BALANCE.md). Earlier milestones and estimates below retain their original build context.
+[Build 57 progression, reward and service update](https://github.com/alphasniper25/Tessel/blob/473f4ae5e35a138c19ae1d557bf40c7abdfc2429/development/build57/BALANCE.md). Earlier milestones and estimates below retain their original build context.
 
 The Android app and the headless simulator use the same Kotlin values generated from `app/src/main/assets/balance/data.json`. Edit the asset, then run the following commands from the repository root. A normal Android build runs the generator automatically. Standalone Kotlin users should regenerate before compiling. Python 3.9+ is sufficient for generation.
 
@@ -48,7 +48,7 @@ An asterisk means each named row of the catalog. The inventory lists every concr
 |---|---|---|---|
 | `schemaVersion` | integer | 1 | Balance schema version. |
 
-The current asset uses schema version 2. Daily tasks, repeatable milestones and cosmetic rotation use the active values under `playtest.rewards` and `playtest.cosmetics`. See the [Build 77 tuning notes](../build77/PLAYTEST.md) for the updated campaign and shop curves. Historical tables below show earlier defaults.
+The current asset uses schema version 2. Daily tasks, repeatable milestones and cosmetic rotation use the active values under `playtest.rewards` and `playtest.cosmetics`. See the [Build 77 tuning notes](https://github.com/alphasniper25/Tessel/blob/473f4ae5e35a138c19ae1d557bf40c7abdfc2429/development/build77/PLAYTEST.md) for the updated campaign and shop curves. Historical tables below show earlier defaults.
 
 ### global
 

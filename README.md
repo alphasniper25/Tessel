@@ -1,10 +1,12 @@
-Campaign tuning lives in [data.json](app/src/main/assets/balance/data.json). After editing it, run `python3 tools/balance/generate.py` to validate the values and regenerate the Kotlin used by Android. The [Build 77 playtest](development/build77/PLAYTEST.md) includes the difficulty and economy comparisons.
+# TESSEL
 
-> **Earlier Build 58 handoff** · [Alpha.18.10 / Build 58](development/CHANGELOG-1.1.0-alpha.18.10.md) · [Verification](development/build58/VERIFICATION.md) · [Native gallery](development/build58/GALLERY.md)
+Kirigito Studios feat. PEKEKO. See the [patch notes and earlier builds](PATCH_NOTES.md) for the fork’s current features and testing history.
 
-> **Fork development:** TESSEL Alpha.18.6 — Kirigito Studios feat. PEKEKO. See the [development roadmap](development/ROADMAP-ALPHA18.6.md) and [changelog](development/CHANGELOG-1.1.0-alpha.18.6.md). Build 54 is source-only until authorized. Historical upstream documentation below is retained for attribution and may describe older gameplay.
+Campaign numbers live in [data.json](app/src/main/assets/balance/data.json). Run `python3 tools/balance/generate.py` after edits. The [campaign probes](development/balance/campaign) reproduce the balance measurements.
 
-# Tessel
+## Original game guide
+
+The guide below documents David Steenvoorden’s original game. Later changes are recorded in the patch notes.
 
 A landscape twin-stick shooter for Android. Left thumb moves, right thumb aims and fires. Geometric enemies pour in from the edges, break into pieces when you hit them hard enough, and drop coins you spend between stages. Every fifth stage ends in a boss. Up to eight friends can play on one team, each on their own phone, with no internet and no account.
 
@@ -66,13 +68,11 @@ A Bluetooth or USB controller works alongside the touch sticks. The left stick m
 
 ![The shop between stages](docs/shop.png)
 
-## Install
+## Install the Android playtest
 
-Download the newest `tesselvX.Y.apk` from the [releases page](../../releases) and open it on your phone. Android will ask you to allow installs from your browser or file manager the first time. Tessel needs Android 8 or newer.
+Open the signed TESSEL APK shared with the playtest group. To update an existing installation, open the new APK on the same phone and choose **Update**. The first install may ask you to allow installs from that browser or file manager.
 
-From version 0.3 on, Settings has an Updates section at the bottom. Check for Updates looks at this page and installs a newer version if there is one. That is the only time Tessel uses the internet. In co-op the phones also talk to each other over your local network, but never past it.
-
-All phones in a game need the same version.
+Use the current playtest on each phone when comparing visuals in co-op. The nearby and server lobbies are available from **Play together**.
 
 ## Building it yourself
 

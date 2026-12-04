@@ -10,7 +10,58 @@ import kotlin.math.*
 
 /** Original TESSEL vector motifs, reused at menu and combat scale. All drawing objects are pooled. */
 class FinishArt{
-    companion object{const val STANDARD_FLASH=-2;const val STANDARD_TREAD=-3}
+    companion object {
+        const val STANDARD_FLASH = -2
+        const val STANDARD_TREAD = -3
+        const val STANDARD_HIT = -4
+        const val FLASH_SCALE = .70f
+        fun impactRadius(phase: Float) = 13f + 10f * phase
+    }
+
+    fun body(c: Canvas, finishes: IntArray, x: Float, y: Float, radius: Float, heading: Float, opacity: Int = 255) {
+        c.save()
+        c.rotate(heading, x, y)
+        for (slot in FinishSlot.TRIM.ordinal..FinishSlot.SKIN.ordinal) {
+            val index = finishes[slot]
+            if (index >= 0) draw(c, index, x, y, radius, alpha=220*opacity/255)
+        }
+        c.restore()
+        val charm = finishes[FinishSlot.CHARM.ordinal]
+        if (charm >= 0) mount(c, charm, x, y, radius, heading, opacity)
+    }
+
+    /** Single stroke trailing a projectile. Its head is the projectile's actual position. */
+    fun trailColor(index: Int, fallback: Int): Int {
+        val item = Workshop.items.getOrNull(index) ?: return fallback
+        return if (item.slot == FinishSlot.DRONE) colors[item.palette] else fallback
+    }
+
+    fun shotTrail(c: Canvas, index: Int, x: Float, y: Float, ux: Float, uy: Float, radius: Float) {
+        val item = Workshop.items.getOrNull(index) ?: return
+        if (item.slot != FinishSlot.DRONE) return
+        val length = radius * (5.5f + .5f * item.variant + .22f * item.pattern)
+        pen.color = colors[item.palette]
+        pen.alpha = 180
+        pen.style = Paint.Style.STROKE
+        pen.strokeCap = Paint.Cap.ROUND
+        pen.strokeWidth = radius * .85f
+        c.drawLine(x - ux * length, y - uy * length, x, y, pen)
+    }
+
+    fun impact(c: Canvas, index: Int, x: Float, y: Float, r: Float, phase: Float, alpha: Int) {
+        if (index != STANDARD_HIT) {
+            draw(c, index, x, y, r, phase, alpha)
+            return
+        }
+        pen.color = 0xffffe7ad.toInt()
+        pen.alpha = alpha
+        pen.style = Paint.Style.STROKE
+        pen.strokeWidth = max(1f, r * .12f)
+        val reach = r * (.58f + .38f * phase)
+        for (i in 0 until 4) {
+            c.drawArc(x-reach, y-reach, x+reach, y+reach, i*90f-22f, 44f, false, pen)
+        }
+    }
     fun flash(c:Canvas,x:Float,y:Float,r:Float,alpha:Int){
         pen.color=0xffffd477.toInt();pen.alpha=alpha;pen.style=Paint.Style.FILL
         path.rewind();path.moveTo(x,y);path.lineTo(x+r*.26f,y-r*.27f);path.lineTo(x+r,y);path.lineTo(x+r*.26f,y+r*.27f);path.close()
@@ -19,14 +70,15 @@ class FinishArt{
     private val pen=Paint(Paint.ANTI_ALIAS_FLAG)
     private val path=Path()
     private val colors=intArrayOf(0xffffbc60.toInt(),0xff83d6ff.toInt(),0xff75e3b9.toInt(),0xffd4acff.toInt())
-    fun mount(c:Canvas,index:Int,x:Float,y:Float,r:Float,heading:Float){
+    fun mount(c:Canvas,index:Int,x:Float,y:Float,r:Float,heading:Float,opacity:Int=255){
         val item=Workshop.items.getOrNull(index)?:return
+        fun color(argb:Int){ pen.color=argb; pen.alpha=opacity }
         c.save();c.translate(x,y);c.rotate(heading);c.scale(r,r)
         if(item.id in 270..289){
             val n=item.pattern
             for(side in intArrayOfSides){
                 c.save();c.scale(1f,side)
-                pen.color=Workshop.paintColors[item.palette];pen.style=Paint.Style.FILL
+                color(Workshop.paintColors[item.palette]);pen.style=Paint.Style.FILL
                 for(i in 0 until n){
                     val offset=(i-(n-1)*.5f)*.38f
                     c.save();c.translate(offset,.75f)
@@ -35,22 +87,22 @@ class FinishArt{
                         1->{path.rewind();path.moveTo(-.20f,.30f);path.lineTo(.18f,0f);path.lineTo(-.10f,-.09f);path.close();c.drawPath(path,pen)}
                         2->{pen.strokeWidth=.045f;c.drawLine(0f,0f,-.13f,.32f,pen);c.drawCircle(-.13f,.32f,.09f,pen)}
                         3->{c.drawRect(-.08f,0f,.08f,.30f,pen);c.drawOval(-.16f,.24f,.16f,.37f,pen)}
-                        else->{c.drawOval(-.18f,-.10f,.18f,.24f,pen);pen.color=0xff203344.toInt();c.drawCircle(0f,.10f,.065f,pen);pen.color=Workshop.paintColors[item.palette]}
+                        else->{c.drawOval(-.18f,-.10f,.18f,.24f,pen);color(0xff203344.toInt());c.drawCircle(0f,.10f,.065f,pen);color(Workshop.paintColors[item.palette])}
                     };c.restore()
                 };c.restore()
             }
         }else if(item.id<220){
-            draw(c,index,-.43f,-.5f,.39f)
+            draw(c,index,-.43f,-.5f,.39f,alpha=220*opacity/255)
         }else{
             for(side in intArrayOfSides){
                 c.save();c.scale(1f,side)
-                pen.color=if(item.id>=230)Workshop.paintColors[item.palette] else colors[item.palette];pen.style=Paint.Style.FILL
+                color(if(item.id>=230)Workshop.paintColors[item.palette] else colors[item.palette]);pen.style=Paint.Style.FILL
                 when(item.id){
                     228->{c.drawRoundRect(-.34f,.65f,-.21f,1.11f,.05f,.05f,pen);c.drawOval(-.58f,.91f,.04f,1.20f,pen)}
                     229->{path.rewind();path.moveTo(-.92f,.62f);path.lineTo(.65f,.62f);path.lineTo(.91f,.83f);path.lineTo(.38f,1.07f);path.lineTo(-.84f,1.02f);path.close();c.drawPath(path,pen)
-                        pen.color=0xff29343d.toInt();c.drawRoundRect(-.66f,.78f,.42f,.88f,.04f,.04f,pen)}
+                        color(0xff29343d.toInt());c.drawRoundRect(-.66f,.78f,.42f,.88f,.04f,.04f,pen)}
                     220->{c.drawRoundRect(-.65f,.65f,.54f,1.10f,.20f,.20f,pen)
-                        pen.color=0xff26343b.toInt();c.drawRoundRect(-.41f,.77f,.31f,.96f,.07f,.07f,pen)}
+                        color(0xff26343b.toInt());c.drawRoundRect(-.41f,.77f,.31f,.96f,.07f,.07f,pen)}
                     221->{path.rewind();path.moveTo(.70f,0f);path.lineTo(1.13f,0f);path.lineTo(.79f,1.06f);path.lineTo(.51f,.79f);path.close();c.drawPath(path,pen)}
                     222->{path.rewind();path.moveTo(.03f,.63f);path.lineTo(-1.16f,1.18f);path.lineTo(-.77f,.46f);path.close();c.drawPath(path,pen)}
                 }
@@ -121,7 +173,6 @@ class FinishArt{
             c.restore();return
         }
         if(item.pattern>0 && item.slot.ordinal<=2){
-            c.rotate((item.pattern-1)*11f)
             pen.strokeWidth=.065f
             for(i in 0..item.pattern){
                 val angle=(i*2*Math.PI/(item.pattern+1))
@@ -134,8 +185,20 @@ class FinishArt{
         fun line(a:Float,b:Float,d:Float,e:Float)=c.drawLine(a,b,d,e,pen)
         when(item.slot){
             FinishSlot.PAINT->Unit
-            FinishSlot.TRIM->for(i in 0..3){c.drawArc(-.89f,-.89f,.89f,.89f,i*90f+v*9f,30f+v*10f,false,pen)}
-            FinishSlot.SKIN->for(i in 0..v+1){val y0=-.45f+i*.28f;line(-.57f,y0,.02f,y0+.22f);line(.02f,y0+.22f,.54f,y0-.06f)}
+            FinishSlot.TRIM->for(i in 0..3){c.drawArc(-.89f,-.89f,.89f,.89f,i*90f-(15f+v*5f),30f+v*10f,false,pen)}
+            FinishSlot.SKIN->when(v){
+                0->for(i in 0..1){
+                    val offset=(i-.5f)*.38f
+                    line(offset-.24f,-.42f,offset+.12f,0f)
+                    line(offset+.12f,0f,offset-.24f,.42f)
+                }
+                1->for(side in intArrayOfSides)line(-.53f,side*.21f,.53f,side*.21f)
+                else->for(side in intArrayOfSides){
+                    line(-.54f,side*.31f,-.10f,side*.31f)
+                    line(-.10f,side*.31f,.07f,side*.14f)
+                    line(.07f,side*.14f,.54f,side*.14f)
+                }
+            }
             FinishSlot.CHARM->{c.rotate(phase*35);val n=3+v;path.rewind();for(i in 0 until 2*n){val a=i*Math.PI/n;val d=if(i%2==0).82f else .33f;val xx=cos(a).toFloat()*d;val yy=sin(a).toFloat()*d;if(i==0)path.moveTo(xx,yy)else path.lineTo(xx,yy)};path.close();c.drawPath(path,pen)}
             FinishSlot.TRAIL->for(i in 0..2){val a=(i-1)*.23f;line(-.12f,a,-.95f+v*.13f,-a+v*.07f)}
             FinishSlot.MUZZLE->{
@@ -159,7 +222,7 @@ class FinishArt{
             FinishSlot.BREAK->{pen.style=Paint.Style.FILL
                 for(i in 0..3+v){c.rotate(360f/(4+v));path.rewind();path.moveTo(.45f,-.13f);path.lineTo(.91f,.01f);path.lineTo(.55f,.18f);path.close();c.drawPath(path,pen)}
             }
-            FinishSlot.DRONE->for(i in 0..1+v){val d=.3f+i*.18f;line(-d,-d,d,0f);line(d,0f,-d,d)}
+            FinishSlot.DRONE->shotTrail(c,index,0f,0f,1f,0f,.26f)
         }
         c.restore()
     }
@@ -172,7 +235,8 @@ class CosmeticBursts{
     private val mounted=BooleanArray(n)
     private val widths=FloatArray(n){1f}
     private var next=0
-    fun add(index:Int,x:Float,y:Float,tick:Int,heading:Float=0f){if(index<0 && index!=FinishArt.STANDARD_FLASH)return;val i=next;next=(i+1)%n;xs[i]=x;ys[i]=y;mounted[i]=false;widths[i]=1f;kinds[i]=index;ticks[i]=tick;angles[i]=heading}
+    private var active=0
+    fun add(index:Int,x:Float,y:Float,tick:Int,heading:Float=0f){if(index<0 && index!=FinishArt.STANDARD_FLASH && index!=FinishArt.STANDARD_HIT)return;val i=next;next=(i+1)%n;if(kinds[i]==-1)active++;xs[i]=x;ys[i]=y;mounted[i]=false;widths[i]=1f;kinds[i]=index;ticks[i]=tick;angles[i]=heading}
     fun barrel(index:Int,m:dev.david.tessel.core.content.BarrelMount,tick:Int){
         val i=next
         add(index,m.tipX,m.tipY,tick,Math.toDegrees(m.angle.toDouble()).toFloat())
@@ -180,8 +244,9 @@ class CosmeticBursts{
     }
     fun draw(canvas:Canvas,art:FinishArt,view:Viewport,tick:Int,tankX:Float=0f,tankY:Float=0f,aimX:Float=1f,aimY:Float=0f){
 
+        if(active==0)return
         for(i in 0 until n){if(kinds[i]==-1)continue
-            val age=tick-ticks[i];if(age !in 0..18){kinds[i]=-1;continue}
+            val age=tick-ticks[i];if(age !in 0..18){kinds[i]=-1;active--;continue}
             val barrel=mounted[i]
             val rTank=dev.david.tessel.core.content.Balance.PLAYER_RADIUS
             val x=view.screenX(if(barrel)tankX+(xs[i]*aimX-ys[i]*aimY)*rTank else xs[i])
@@ -191,10 +256,16 @@ class CosmeticBursts{
             val muzzle=kinds[i]==FinishArt.STANDARD_FLASH || Workshop.items.getOrNull(kinds[i])?.slot==FinishSlot.MUZZLE
             if(muzzle){
                 if(age<7){
-                    val r=(12f-age*.9f)*view.scale*widths[i]
+                    val r=(12f-age*.9f)*view.scale*widths[i]*FinishArt.FLASH_SCALE
                     if(kinds[i]==FinishArt.STANDARD_FLASH)art.flash(canvas,x,y,r,240-age*27)
                     else art.draw(canvas,kinds[i],x,y,r,age/7f,250-age*25)
-                }else kinds[i]=-1
+                }else {kinds[i]=-1;active--}
+            }else if(Workshop.items.getOrNull(kinds[i])?.slot==FinishSlot.DRONE){
+                if(age<5)art.shotTrail(canvas,kinds[i],x+age*view.scale,y,1f,0f,(2.3f-age*.25f)*view.scale)
+                else {kinds[i]=-1;active--}
+            }else if(kinds[i]==FinishArt.STANDARD_HIT || Workshop.items.getOrNull(kinds[i])?.slot==FinishSlot.HIT){
+                val phase=age/18f
+                art.impact(canvas,kinds[i],x,y,FinishArt.impactRadius(phase)*view.scale,phase,245-age*11)
             }else art.draw(canvas,kinds[i],x,y,(4f+age*.55f)*view.scale,age/18f,(190-age*9))
             canvas.restore()
         }

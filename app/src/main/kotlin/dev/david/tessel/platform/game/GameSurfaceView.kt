@@ -1506,8 +1506,8 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             val visual=when(ev.kind[i]){
                 Events.SHOT->FinishSlot.MUZZLE
                 Events.ENEMY_HIT->FinishSlot.HIT
-                Events.ENEMY_KILLED->FinishSlot.BREAK
                 Events.DRONE_LAUNCH->FinishSlot.DRONE
+                Events.ENEMY_KILLED->FinishSlot.BREAK
                 else->null
             }
             if(visual!=null){
@@ -1526,6 +1526,11 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
                         val m = mounts[k]
                         renderer.muzzle(m,shown.tick,owner,id)
                     }
+                }else if(visual==FinishSlot.DRONE && id>=0){
+                    val dx=ev.x[i]-shown.players.x[owner]
+                    val dy=ev.y[i]-shown.players.y[owner]
+                    val direction=Math.toDegrees(kotlin.math.atan2(dy,dx).toDouble()).toFloat()
+                    renderer.cosmeticEvent(visual,ev.x[i],ev.y[i],shown.tick,owner,id,direction)
                 }else renderer.cosmeticEvent(visual,ev.x[i],ev.y[i],shown.tick,owner,id)
                 }
             }

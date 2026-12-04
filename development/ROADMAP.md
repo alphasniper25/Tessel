@@ -1,4 +1,4 @@
-> Historical initial brainstorming. Current owner-approved roadmap: CHANGELOG-1.1.0-alpha.2.md.
+> Historical initial brainstorming. Current owner-approved roadmap: [historic release note](https://github.com/alphasniper25/Tessel/blob/473f4ae5e35a138c19ae1d557bf40c7abdfc2429/development/CHANGELOG-1.1.0-alpha.2.md).
 
 # TESSEL — proposed development backlog
 

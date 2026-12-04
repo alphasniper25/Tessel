@@ -1,4 +1,4 @@
-> Historical baseline description, not the current source state. For current status and source-only policy, see CHANGELOG-1.1.0-alpha.1.md and ALPHA_CHECKS.md. Do not follow historical APK build instructions.
+> Historical baseline description, not the current source state. For current status and source-only policy, see [historic release note](https://github.com/alphasniper25/Tessel/blob/473f4ae5e35a138c19ae1d557bf40c7abdfc2429/development/CHANGELOG-1.1.0-alpha.1.md) and ALPHA_CHECKS.md. Do not follow historical APK build instructions.
 
 # TESSEL development baseline — 2026-11-27
 
