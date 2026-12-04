@@ -5,7 +5,7 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
-// Release signing lives outside the repo. Without it, release builds fall back to the debug key.
+// Release signing lives outside the repo. Leave release output unsigned until its owner signs it.
 val signing = Properties().apply {
     val file = rootProject.file("keystore.properties")
     if (file.exists()) file.inputStream().use { load(it) }
@@ -24,8 +24,8 @@ android {
             require(value.all { it.isLetterOrDigit() || it in ":/-._" })
             buildConfigField("String",field,"\"" + value + "\"")
         }
-        versionCode = 83
-        versionName = "1.1.0-alpha.18.35"
+        versionCode = 84
+        versionName = "1.1.0-alpha.18.36"
         resValue("string", "app_name", "Tessel")
     }
 
@@ -50,7 +50,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
-            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release")
         }
     }
 

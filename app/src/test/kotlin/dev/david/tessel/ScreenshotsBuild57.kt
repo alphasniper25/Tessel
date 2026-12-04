@@ -51,7 +51,7 @@ open class ScreenshotsBuild57 {
                 0->HomeScreen(settings,l,{},{},{},{},onGarage={screen=1},onRewards={screen=2})
                 1->GarageScreen(settings,l,{settings=it(settings)},{screen=0},equipFinish={ledger.campaign.equip(0,it-100);l=ledger.copy()})
                 2->RewardsScreen(l,30,0,{ledger.claimDaily(30);l=ledger.copy()},{m,b,x->ledger.claimTask(m,b,30,x);l=ledger.copy()},{screen=0})
-                else->WorkshopStore(settings,l,null,{ms->if(ledger.campaign.acceptWindow(Workshop.window(ms),Workshop.snapshot(ledger)))l=ledger.copy()},{q->ledger.checkout(q,Workshop.window(System.currentTimeMillis()));l=ledger.copy()},{screen=0},clock={windowTime})
+                else->WorkshopStore(settings,l,null,{ms->if(ledger.campaign.acceptWindow(Workshop.window(ms),Workshop.snapshot(ledger)))l=ledger.copy()},{q->ledger.checkout(q,Workshop.window(windowTime)).also{l=ledger.copy()}},{screen=0},clock={windowTime})
             }
         }}
         capture("home");compose.runOnIdle{screen=1}

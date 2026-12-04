@@ -23,6 +23,29 @@ import java.io.File
 import java.nio.file.Files
 
 class StoresTest {
+    @Test
+    fun twoCheckoutsRacingAcrossClockRollbackBuyOnceAndSurviveRestart() {
+        val file=File(dir,"shop-ledger")
+        val store=LedgerStore(file)
+        val workshop=dev.david.tessel.core.content.Workshop
+        val now=4L*3600000*100
+        store.migrateGarage(0)
+        store.grantTestCurrency(20000,1000)
+        assertTrue(store.tickShop(now))
+        val before=store.state.value
+        val quote=workshop.offers(before,workshop.window(now)).first { it.currency==dev.david.tessel.core.content.DepotCurrency.GOLD }
+        val pool=java.util.concurrent.Executors.newFixedThreadPool(4)
+        try {
+            val attempts=(0 until 16).map { pool.submit<Boolean> { store.checkout(quote,now-3600000) } }
+            assertEquals(1,attempts.count { it.get() })
+        } finally { pool.shutdownNow() }
+        val restored=LedgerStore(file).state.value
+        assertTrue(workshop.owned(restored,quote.id))
+        assertEquals(before.gold-quote.price,restored.gold)
+        val stale=workshop.offers(restored,workshop.window(now)).first()
+        assertFalse(store.checkout(stale,now+4L*3600000))
+    }
+
     private lateinit var dir: File
 
     @Before

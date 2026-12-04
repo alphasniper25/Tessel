@@ -30,6 +30,27 @@ class Workshop67Test {
         assertEquals(5,colors.size);assertTrue(colors.any{it.price<Workshop.quote(it.id)!!.price})
     }
 
+    @Test fun everyRotationHasUniqueAffordableQuotesAndNoOwnedItems() {
+        val ledger=Ledger().apply { migrateGarage(0);grantTestCurrency(100000,1000) }
+        val seen=mutableSetOf<Int>()
+        for(window in 0L until 1024L) {
+            ledger.campaign.acceptWindow(window,Workshop.snapshot(ledger))
+            val offers=Workshop.offers(ledger,window)
+            assertEquals(offers.size,offers.map { it.id }.toSet().size)
+            for(quote in offers) {
+                assertFalse(Workshop.owned(ledger,quote.id))
+                assertTrue(quote.price in 1..Workshop.quote(quote.id)!!.price)
+                seen+=quote.id
+            }
+            if(window%7==0L && offers.isNotEmpty()) {
+                val quote=offers[(window%offers.size).toInt()]
+                assertTrue(ledger.checkout(quote,window))
+                assertFalse(ledger.checkout(quote,window))
+            }
+        }
+        assertEquals(Workshop.ids.toSet(),seen)
+    }
+
     @Test fun premiumChassisAndEveryShelfChargeTheirDisplayedPrice(){
         val l=Ledger().apply{migrateGarage(0);grantTestCurrency(20000,1000)}
         for(id in 26..28)assertEquals(DepotCurrency.GEMS,Workshop.quote(id)!!.currency)

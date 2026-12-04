@@ -237,7 +237,7 @@ fun SettingsScreen(
 private fun Updates(updater: Updater, onVersionTap: (() -> Unit)?) {
     val c = Theme.colors
     if (!updater.updatesEnabled) {
-        Group("Updates", footer = "Source-only development. The fork's update channel is not configured.") {
+        Group("About TESSEL") {
             InfoRow("Version", updater.installed, onVersionTap)
         }
         return

@@ -39,6 +39,7 @@ fun HomeScreen(
     onShop: () -> Unit = {},
     onRewards: () -> Unit = {},
     dailyReady:Boolean=false,
+    onWallet:(DepotCurrency)->Unit = { onShop() },
 ) {
     AdaptiveMenu {
     val c=Theme.colors
@@ -69,8 +70,8 @@ fun HomeScreen(
                 FitText("TESSEL",24f,c.ink,Modifier.fillMaxWidth(),true)
                 FitText("Kirigito Studios feat. PEKEKO",10f,c.accent,Modifier.fillMaxWidth())
             }
-            DepotWallet(DepotCurrency.GOLD,ledger.gold,Modifier.widthIn(min=65.dp,max=105.dp),onShop)
-            DepotWallet(DepotCurrency.GEMS,ledger.gems,Modifier.widthIn(min=58.dp,max=85.dp),onShop)
+            DepotWallet(DepotCurrency.GOLD,ledger.gold,Modifier.widthIn(min=65.dp,max=105.dp)){onWallet(DepotCurrency.GOLD)}
+            DepotWallet(DepotCurrency.GEMS,ledger.gems,Modifier.widthIn(min=58.dp,max=85.dp)){onWallet(DepotCurrency.GEMS)}
             ProfileButton(playerName,onProfile)
             DepotAction("Settings",onSettings,Modifier.width(64.dp).height(42.dp))
         }
@@ -121,6 +122,7 @@ fun clock(seconds: Int) = "%d:%02d".format(seconds / 60, seconds % 60)
 
 private data class ReleaseNote(val edition:String,val title:String,val detail:String)
 private val releaseNews=listOf(
+    ReleaseNote("Build 84","Workshop and wallets","See item names and prices, open new finishes in the Garage and tap a wallet to find its rewards."),
     ReleaseNote("Build 83","Caliber and Impossible","Caliber widens barrel sleeves. Shorter flashes and trails leave the arena visible. Impossible enemies deal less damage and dodge earlier in late stages."),
     ReleaseNote("Build 82","Campaign progression and co-op","Preview your starting tank and stats. Find hosted saves in Play together. Bosses pay Gems, campaign wins earn more Gold and XP, and co-op speeds up progression."),
     ReleaseNote("Build 81","Cosmetic alignment","Hull markings and attachments turn together. Shorter muzzle flashes, projectile trails and brighter hits make shots easier to follow."),

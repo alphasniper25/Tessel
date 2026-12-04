@@ -157,6 +157,18 @@ class MenuPatchInteractionTest{
         assertEquals(-1,circleMenu.selected)
     }
 
+    @Test fun gemWalletOpensGemsAndOffersAEarnedRouteWithNoPlayPrices() {
+        var rewards=false
+        ui.setContent { TesselTheme {
+            WorkshopStore(Settings(),Ledger(),null,{},{false},{},initialCurrency=DepotCurrency.GEMS,onRewards={rewards=true})
+        } }
+        ui.onNodeWithText("Defeat bosses and finish campaigns to earn Gems.").assertIsDisplayed()
+        ui.onNodeWithText("Open Rewards").performClick()
+        assertTrue(rewards)
+        ui.onNodeWithText("Gold").performClick()
+        ui.onNodeWithText("Clear stages and defeat bosses to earn Gold.").assertIsDisplayed()
+    }
+
     @Test fun purchasesLeaveBothStoreListsAndCanBeEquippedFromGarage(){
         val ledger=Ledger().apply{migrateGarage(0);grantTestCurrency(20000,1000)}
         val millis=60000L
@@ -169,7 +181,7 @@ class MenuPatchInteractionTest{
         var settings by mutableStateOf(Settings())
         ui.setContent {TesselTheme{
             if(store)WorkshopStore(settings,state,null,{}, {q->
-                assertEquals(id,q.id);check(ledger.checkout(q,window));state=ledger.copy()
+                assertEquals(id,q.id);ledger.checkout(q,window).also{check(it);state=ledger.copy()}
             },{store=false},clock={millis})
             else GarageScreen(settings,state,{settings=it(settings)},{},equipFinish={item->
                 val finish=Workshop.item(item)!!
@@ -180,6 +192,8 @@ class MenuPatchInteractionTest{
         ui.onNodeWithTag("offer-$id").performClick()
         ui.onNodeWithTag("buy-$id").assertIsDisplayed().performClick()
         ui.onNodeWithTag("buy-$id").assertDoesNotExist()
+        ui.onNodeWithText("Added to Garage").assertIsDisplayed()
+        ui.onAllNodesWithText("Buy ·",substring=true).assertCountEquals(0)
         ui.onNodeWithText("Gold & Gems").performClick()
         ui.onNodeWithText("Colors").performClick()
         val catalog=ui.onNodeWithTag("store-list").fetchSemanticsNode().config

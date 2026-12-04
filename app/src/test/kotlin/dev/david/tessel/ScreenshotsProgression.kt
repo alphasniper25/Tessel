@@ -55,10 +55,10 @@ class ScreenshotsProgression{
     }
     @Test fun build73CurrencyShelf(){
         val ledger=dev.david.tessel.core.stats.Ledger()
-        compose.setContent{TesselTheme{WorkshopStore(dev.david.tessel.platform.store.Settings(),ledger,null,{},{},{},
+        compose.setContent{TesselTheme{WorkshopStore(dev.david.tessel.platform.store.Settings(),ledger,null,{},{false},{},
             adState=dev.david.tessel.platform.ads.AdState.READY)}}
         compose.onNodeWithText("Gold & Gems").performClick()
-        compose.onNodeWithText("50 Gold").assertExists()
+        compose.onNodeWithText("Open Rewards").assertExists()
         capture("build73-currency")
     }
     @Test fun build73RunBranches(){
@@ -242,7 +242,7 @@ class ScreenshotsProgression{
         compose.setContent{TesselTheme{
             when(screen){
                 0->HomeScreen(settings,state,{}, {}, {}, {},onShop={screen=1},onRewards={screen=2},dailyReady=true)
-                1->WorkshopStore(settings,state,null,{ms->if(ledger.campaign.acceptWindow(Workshop.window(ms),Workshop.snapshot(ledger)))state=ledger.copy()},{q->if(ledger.checkout(q,Workshop.window(System.currentTimeMillis())))state=ledger.copy()},{screen=0})
+                1->WorkshopStore(settings,state,null,{ms->if(ledger.campaign.acceptWindow(Workshop.window(ms),Workshop.snapshot(ledger)))state=ledger.copy()},{q->ledger.checkout(q,Workshop.window(System.currentTimeMillis())).also{if(it) state=ledger.copy()}},{screen=0})
                 else->RewardsScreen(state,100L,0,{if(ledger.claimDaily(100L))state=ledger.copy()},{_,_,_->},{screen=0})
             }
         }}

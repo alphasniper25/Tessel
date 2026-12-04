@@ -127,6 +127,8 @@ internal fun TesselApp(
     var statsOpen by rememberSaveable { mutableStateOf(false) }
     var cardsOpen by rememberSaveable { mutableStateOf(false) }
     var garageOpen by rememberSaveable { mutableStateOf(false) }
+    var depotCurrency by rememberSaveable { mutableStateOf<dev.david.tessel.core.content.DepotCurrency?>(null) }
+    var garageItem by rememberSaveable { mutableStateOf<Int?>(null) }
     var depotOpen by rememberSaveable { mutableStateOf(false) }
     var rewardTab by rememberSaveable { mutableStateOf(0) }
     var dailyOpen by rememberSaveable { mutableStateOf(false) }
@@ -315,8 +317,9 @@ internal fun TesselApp(
                 onTogether = { game.menuSound();lobby.tutorialRoomRequested=false;lobby.initialPreset=0;lobbyOpen = true },
                 onStats = { game.menuSound();statsOpen = true },
                 onCards = { game.menuSound();cardsOpen = true },
-                onGarage = { game.menuSound();garageOpen = true },
-                onShop = { game.menuSound();depotOpen=true },
+                onGarage = { game.menuSound();garageItem=null;garageOpen = true },
+                onShop = { game.menuSound();depotCurrency=null;depotOpen=true },
+                onWallet = { currency -> game.menuSound();depotCurrency=currency;depotOpen=true },
                 onRewards={game.menuSound();rewardTab=1;dailyOpen=true},
                 dailyReady=ledger.canClaimDaily(today),
                 onTree = { game.menuSound();treeOpen=true },
@@ -406,15 +409,18 @@ internal fun TesselApp(
         }
 
         AnimatedVisibility(visible = garageOpen && mode == Mode.HOME, enter = fadeIn(Springs.ui()), exit = fadeOut(Springs.ui())) {
-            dev.david.tessel.ui.screens.GarageScreen(settings, ledger, store::update, onBack = { garageOpen = false },equipFinish={ledgerStore.equipFinish(it)},resetFinishes={ledgerStore.resetFinishes()})
+            dev.david.tessel.ui.screens.GarageScreen(settings, ledger, store::update, onBack = { garageOpen = false },equipFinish={ledgerStore.equipFinish(it)},resetFinishes={ledgerStore.resetFinishes()},initialItem=garageItem)
         }
 
         if(depotOpen&&mode==Mode.HOME){
             LaunchedEffect(payShop){payShop?.resume()}
             val payment=payShop?.state?.collectAsState()?.value?:dev.david.tessel.platform.billing.PayShelf()
-            dev.david.tessel.ui.screens.WorkshopStore(settings,ledger,null,{ledgerStore.tickShop(it)},{q->
-                if(ledgerStore.checkout(q,System.currentTimeMillis()))game.menuSound()
-            },{depotOpen=false;game.menuSound()},payment=payment,onPay={payShop?.buy(it)},adState=if(dev.david.tessel.BuildConfig.DEBUG)adState else null,onShopAd={currency->
+            dev.david.tessel.ui.screens.WorkshopStore(settings,ledger,null,{ms->kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){ledgerStore.tickShop(ms)}},{q->
+                val bought=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){ledgerStore.checkout(q,System.currentTimeMillis())}
+                if(bought)game.menuSound()
+                bought
+            },{depotOpen=false;game.menuSound()},initialCurrency=depotCurrency,onGarage={item -> depotOpen=false;garageItem=item;garageOpen=true;game.menuSound()},
+                onRewards={depotOpen=false;rewardTab=0;dailyOpen=true;game.menuSound()},payment=payment,onPay={payShop?.buy(it)},adState=if(dev.david.tessel.BuildConfig.DEBUG)adState else null,onShopAd={currency->
                 if(adState==dev.david.tessel.platform.ads.AdState.READY){
                     val token=java.util.UUID.randomUUID().leastSignificantBits
                     val day=System.currentTimeMillis()/86400000L

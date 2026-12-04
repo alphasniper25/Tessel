@@ -1,5 +1,12 @@
 # TESSEL patch notes
 
+## Alpha 18.36 · Build 84
+
+- Tap the Gold or Gem wallet to open its matching shop tab. When Play has no prices, that tab explains how to earn currency and opens Rewards.
+- Cosmetic cards show the finish name, price and discount. The purchase panel shows the amount missing. A completed purchase shows a receipt and opens the new finish in its Garage category.
+- Shop checkout saves off the UI thread, rejects duplicate purchases and keeps the existing shelf usable after a backward clock adjustment. A new rotation invalidates old quotes.
+- Settings displays the installed version. The disabled updater no longer requests permission to install packages. Public release builds require their own signing identity.
+
 ## Alpha 18.35 · Build 83 source update
 
 - Caliber widens a barrel sleeve by up to 30%. Its muzzle stays at its authored distance, including fanned, cycling and converging weapons. The host, guest prediction, combat renderer and tank previews use the same mounts.

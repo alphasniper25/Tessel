@@ -19,6 +19,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import dev.david.tessel.BuildConfig
@@ -115,7 +117,7 @@ internal fun DepotNav(label:String,glyph:DepotGlyph,onClick:()->Unit,modifier:Mo
 @Composable
 internal fun DepotWallet(currency:DepotCurrency,amount:Int,modifier:Modifier=Modifier,onClick:(()->Unit)?=null){
     val color=depotTint(currency);val c=Theme.colors
-    Row(modifier.height(36.dp).depotPanel(c.raised).then(if(onClick!=null)Modifier.clickable(role=Role.Button){onClick()}else Modifier)
+    Row(modifier.height(36.dp).semantics { contentDescription="${currency.label} balance, ${if(amount==Int.MAX_VALUE) "unlimited" else amount.toString()}" }.depotPanel(c.raised).then(if(onClick!=null)Modifier.clickable(role=Role.Button){onClick()}else Modifier)
         .padding(horizontal=6.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
         Glyph(if(currency==DepotCurrency.GOLD)DepotGlyph.GOLD else DepotGlyph.GEM,color,Modifier.size(16.dp))
         FitText(if(amount==Int.MAX_VALUE)"∞" else amount.toString(),15f,color,Modifier.weight(1f,fill=false),true)

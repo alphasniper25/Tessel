@@ -218,7 +218,7 @@ open class ScreenshotsBuild58 {
         var screen by mutableIntStateOf(0)
         compose.setContent{TesselTheme{when(screen){
             0,1->key(screen){TankSpecializationScreen(state,{update(l.checkoutTank(it))},{f,id->update(l.buyTankResearch(f,id))},{},loadouts=kits,onLoadout={f,k->kits=kits+(f to k)},onPassives={},onUpgradeAll={q->update(l.upgradeTankStats(q.frame)==q)},onMastery={f,id->update(l.buyMasteryWithGate(f,id))})}
-            else->WorkshopStore(Settings(),state,null,{ms->if(l.campaign.acceptWindow(Workshop.window(ms),Workshop.snapshot(l)))state=l.copy()},{},{},clock={1000000000L},adState=AdState.OFF)
+            else->WorkshopStore(Settings(),state,null,{ms->if(l.campaign.acceptWindow(Workshop.window(ms),Workshop.snapshot(l)))state=l.copy()},{false},{},clock={1000000000L},adState=AdState.OFF)
         }}}
         capture("radial-overview");compose.onNodeWithContentDescription("Inspect Basic").performClick();compose.onNodeWithText("Unlock Basic",substring=true).performClick()
         compose.onNodeWithContentDescription("Inspect Twin").performClick()

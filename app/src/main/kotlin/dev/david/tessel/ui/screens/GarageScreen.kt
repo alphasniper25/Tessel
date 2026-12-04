@@ -105,9 +105,9 @@ internal fun CosmeticTile(settings:Settings, ledger:Ledger, id:Int, modifier:Mod
 
 @Composable
 fun GarageScreen(settings: Settings, ledger: Ledger, onChange: ((Settings) -> Settings) -> Unit, onBack: () -> Unit,
-    equipFinish:(Int)->Unit={},resetFinishes:()->Unit={}) {
+    equipFinish:(Int)->Unit={},resetFinishes:()->Unit={},initialItem:Int?=null) {
     val c=Theme.colors
-    var category by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(0) }
+    var category by androidx.compose.runtime.saveable.rememberSaveable(initialItem) { mutableIntStateOf(initialItem?.let{Workshop.shelf(it).ordinal+1}?:0) }
     val owned=remember(ledger){GarageCatalog.items.map{it.id}.filter(ledger::ownsCosmetic)+Workshop.items.map{it.id}.filter{Workshop.owned(ledger,it)}}
     val ids=remember(category,owned){if(category==0)owned else owned.filter{Workshop.shelf(it).ordinal+1==category}}
     AdaptiveMenu{
@@ -121,9 +121,21 @@ fun GarageScreen(settings: Settings, ledger: Ledger, onChange: ((Settings) -> Se
                     SmallButton("Default look",{onChange{it.copy(tankLook=TankLook())};resetFinishes()},Modifier.fillMaxWidth())
                 }
                 if(ids.isEmpty())Box(Modifier.weight(.65f).fillMaxHeight(),contentAlignment=Alignment.Center){FitText("No owned items in this category",14f,c.ink2,Modifier.padding(8.dp))}
-                else key(category){LazyVerticalGrid(GridCells.Adaptive(112.dp),Modifier.weight(.65f).fillMaxHeight().testTag("garage-grid"),
+                else key(category){
+                    val sections=remember(ids){ids.groupBy(Workshop::section)}
+                    val initialIndex=remember(sections,initialItem){
+                        var index=0
+                        for(group in sections.values){
+                            val offset=group.indexOf(initialItem)
+                            if(offset>=0) return@remember index+offset+1
+                            index+=group.size+1
+                        }
+                        0
+                    }
+                    val grid=rememberLazyGridState(initialFirstVisibleItemIndex=initialIndex)
+                    LazyVerticalGrid(GridCells.Adaptive(112.dp),Modifier.weight(.65f).fillMaxHeight().testTag("garage-grid"),state=grid,
                     verticalArrangement=Arrangement.spacedBy(5.dp),horizontalArrangement=Arrangement.spacedBy(5.dp)){
-                    for((section,group) in ids.groupBy(Workshop::section)){
+                    for((section,group) in sections){
                         item(key="section-$section",span={androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan)}){
                             FitText(section,14f,c.ink2,Modifier.fillMaxWidth().padding(top=5.dp),true)
                         }

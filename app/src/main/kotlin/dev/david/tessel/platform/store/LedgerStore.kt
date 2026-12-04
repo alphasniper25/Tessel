@@ -160,7 +160,7 @@ class LedgerStore(private val file: File) {
     fun tickShop(millis:Long)=confirmed{it.campaign.acceptWindow(dev.david.tessel.core.content.Workshop.window(millis),dev.david.tessel.core.content.Workshop.snapshot(it))}
     fun checkout(q:dev.david.tessel.core.content.WorkshopQuote,millis:Long)=confirmed{account->
         val workshop=dev.david.tessel.core.content.Workshop
-        val window=workshop.window(millis)
+        val window=maxOf(workshop.window(millis),account.campaign.window)
         q.window==window && account.checkout(q,window)
     }
     fun equipFinish(id:Int)=confirmed{l->

@@ -16,7 +16,7 @@ import java.util.UUID
 import javax.net.ssl.HttpsURLConnection
 
 internal val currencyPacks=DepotCatalog.packs
-internal data class PayShelf(val prices:Map<String,String> = emptyMap(),val message:String="Real-money purchases are unavailable in this beta.",val busy:Boolean=false)
+internal data class PayShelf(val prices:Map<String,String> = emptyMap(),val message:String="Earn Gold and Gems in runs and Rewards.",val busy:Boolean=false)
 
 /** One billing connection for this activity, with outstanding orders recovered on every resume. */
 internal class PlayShop(private val activity:Activity,private val store:LedgerStore) {
