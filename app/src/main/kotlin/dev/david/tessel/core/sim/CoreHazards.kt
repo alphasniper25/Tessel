@@ -9,6 +9,7 @@ import kotlin.math.*
 /** Fixed-size final-boss hazard template. No entity allocation and no client hit guessing. */
 class CoreHazards(private val w: World) {
     val x=FloatArray(CAP);val y=FloatArray(CAP);private val life=IntArray(CAP)
+    private val lastBeamHit=IntArray(MAX_PLAYERS){-TICK_HZ}
     var count=0;private set
     var shield=0f;private set
     private var shieldMax=0f
@@ -20,7 +21,7 @@ class CoreHazards(private val w: World) {
     private var elapsed=0;private var nextBeam=B.Enemies.CoreHazards.initialBeamDelay*TICK_HZ;private var firing=0;private var target=-1;private var form=0;private var waved=false
     val beamActive get()=warning>0 || firing>0 || count>0
     val shieldShare get()=if(shieldMax>0f) (shield/shieldMax).coerceIn(0f,1f) else 0f
-    fun reset(){count=0;shield=0f;shieldMax=0f;quiet=0;hidden=0;warning=0;headX=0f;headY=0f;elapsed=0;nextBeam=B.Enemies.CoreHazards.initialBeamDelay*TICK_HZ;firing=0;target=-1;form=0;waved=false}
+    fun reset(){lastBeamHit.fill(-TICK_HZ);count=0;shield=0f;shieldMax=0f;quiet=0;hidden=0;warning=0;headX=0f;headY=0f;elapsed=0;nextBeam=B.Enemies.CoreHazards.initialBeamDelay*TICK_HZ;firing=0;target=-1;form=0;waved=false}
     fun show(s:Float,h:Int,ww:Int,hx:Float,hy:Float,n:Int,xs:FloatArray,ys:FloatArray){shieldMax=1f;shield=s;hidden=h;warning=ww;headX=hx;headY=hy;count=n;xs.copyInto(x,endIndex=n);ys.copyInto(y,endIndex=n)}
     fun absorb(damage:Float):Float {if(hidden>0)return 0f;quiet=0;val used=min(shield,damage);shield-=used;return damage-used}
     fun tick(i:Int,phase:Int){
@@ -55,9 +56,9 @@ class CoreHazards(private val w: World) {
         var j=0
         while(j<count){if(--life[j]<=0){val k=--count;for(q in j until k){x[q]=x[q+1];y[q]=y[q+1];life[q]=life[q+1]};continue};j++}
         for(a in 0 until w.playerCount){
-            if(!p.alive(a)||p.invuln[a]>0)continue
+            if(!p.alive(a)||p.invuln[a]>0 || w.tick-lastBeamHit[a]<TICK_HZ)continue
             for(k in 0 until count){val dx=p.x[a]-x[k];val dy=p.y[a]-y[k];val r=RADIUS+Balance.PLAYER_RADIUS*.65f
-                if(dx*dx+dy*dy<r*r){w.hurtPlayer(a,Cause.shot(Bestiary.CORE),if(w.difficulty==dev.david.tessel.core.content.Difficulty.EASY)B.Enemies.CoreHazards.easyHit else B.Enemies.CoreHazards.otherHit,allowRam=false);break}}
+                if(dx*dx+dy*dy<r*r){lastBeamHit[a]=w.tick;w.hurtPlayer(a,Cause.shot(Bestiary.CORE),if(w.difficulty==dev.david.tessel.core.content.Difficulty.EASY)B.Enemies.CoreHazards.easyHit else B.Enemies.CoreHazards.otherHit,allowRam=false,fixedDamage=true);break}}
         }
     }
     companion object {const val CAP=24;const val RADIUS=20f}

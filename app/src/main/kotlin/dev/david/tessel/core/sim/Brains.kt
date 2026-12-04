@@ -116,12 +116,13 @@ internal class Brains(private val w: World) {
                 Move.ESCORT -> escort(i, def, target, def.speed * scale)
                 Move.BOSS -> boss(i, def, target, scale, rate)
             }
-            if (smart && w.bullets.count > 0 && !def.boss && def.move != Move.PARK &&
+            val mobileBoss=def.boss && w.stage>=15 && e.mode[i]>0 && e.type[i] in mobileBossTypes && e.elite[i]!=Elite.TETHERED
+            if (smart && w.bullets.count > 0 && (!def.boss || mobileBoss) && def.move != Move.PARK &&
                 (def.move != Move.DASH || e.mode[i] == APPROACH) && inside(i, def.radius)) {
                 evasion.steer(w,i,dvx,dvy,def.radius)
                 if (e.dodgeX[i] != 0f || e.dodgeY[i] != 0f) {
                     val blend = evasion.steering
-                    val speed = def.speed * scale
+                    val speed = def.speed * scale * if(mobileBoss) 1f+w.stage/50f else 1f
                     dvx = dvx * (1f - blend) + e.dodgeX[i] * speed * blend
                     dvy = dvy * (1f - blend) + e.dodgeY[i] * speed * blend
                     val reach = def.radius
@@ -444,6 +445,21 @@ internal class Brains(private val w: World) {
                 blink(i,def.radius)
             }
         }
+        if(e.type[i]==Bestiary.PENDULUM){
+            val beat=if(phase<2)0 else e.phaseTicks[i]%(if(phase==2)330 else 250)
+            e.cue[i]=when(beat){
+                in 81..125 -> .52f+(beat-81)*.24f/44f
+                in 126..168 -> .80f+(beat-126)*.20f/42f
+                else -> e.cue[i]*.48f
+            }
+            if(e.cue[i]>=.79f)for(p in 0 until w.playerCount)if(!w.remote[p] && w.players.alive(p)){
+                val dx=w.players.x[p]-e.x[i];val dy=w.players.y[p]-e.y[i]
+                val push=PendulumWave.displacement(e.cue[i],dx,dy)
+                val r=Balance.PLAYER_RADIUS
+                w.players.x[p]=(w.players.x[p]+dx*push).coerceIn(r,ARENA_W-r)
+                w.players.y[p]=(w.players.y[p]+dy*push).coerceIn(r,ARENA_H-r)
+            }
+        }
         if(e.type[i]==Bestiary.RAMPART){
             val beat=RampartCast.beat(e.phaseTicks[i],phase)
             if(beat in 1..RampartCast.WARNING){
@@ -753,7 +769,15 @@ internal class Brains(private val w: World) {
 
     private fun angleTo(i: Int, p: Int): Float {
         val e = w.enemies
-        return atan2(w.players.y[p] - e.y[i], w.players.x[p] - e.x[i])
+        val players=w.players
+        val dx=players.x[p]-e.x[i];val dy=players.y[p]-e.y[i]
+        if(w.difficulty!=Difficulty.IMPOSSIBLE || w.stage<5)return atan2(dy,dx)
+        // Estimate a short, capped intercept using the pilot’s last accepted movement.
+        val horizon=minOf(.60f,(w.stage-4)*.014f,sqrt(dx*dx+dy*dy)/370f)
+        val cap=players.moveSpeed(p)*TICK_SECONDS
+        val vx=(players.x[p]-players.prevX[p]).coerceIn(-cap,cap)*TICK_HZ
+        val vy=(players.y[p]-players.prevY[p]).coerceIn(-cap,cap)*TICK_HZ
+        return atan2(dy+vy*horizon,dx+vx*horizon)
     }
 
     private fun seconds(s: Float) = max(1, (s * TICK_HZ).toInt())
@@ -774,6 +798,7 @@ internal class Brains(private val w: World) {
     private companion object {
         const val HALF_PI = (PI / 2).toFloat()
         val LATTICE_SPEEDS = B.Enemies.BossPatterns.Lattice.let { floatArrayOf(it.slowSpeed,it.mediumSpeed,it.fastSpeed,it.topSpeed) }
+        private val mobileBossTypes=intArrayOf(Bestiary.HEXARCH,Bestiary.APIARY,Bestiary.PENDULUM,Bestiary.LATTICE,Bestiary.SOWER)
         const val LANCE_HOVER = 1
         const val LANCE_WINDUP = 2
         const val LANCE_CHARGE = 3

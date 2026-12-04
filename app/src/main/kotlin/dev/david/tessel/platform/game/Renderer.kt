@@ -328,6 +328,13 @@ class Renderer(private val density: Float, palette: Palette) {
             val x = view.screenX(lerp(e.prevX[i], e.x[i], blend))
             val y = view.screenY(lerp(e.prevY[i], e.y[i], blend))
             val r = def.radius * view.scale
+            if(type==Bestiary.PENDULUM && e.cue[i]>.5f){
+                val wave=dev.david.tessel.core.sim.PendulumWave.radius(e.cue[i])*view.scale
+                oval.set(x-wave,y-wave,x+wave,y+wave)
+                line.color=palette.danger;line.alpha=if(e.cue[i]<.79f)95 else 215
+                line.strokeWidth=(if(e.cue[i]<.79f)1.3f else 3f)*density
+                canvas.drawArc(oval,30f,120f,false,line);canvas.drawArc(oval,210f,120f,false,line);line.alpha=255
+            }
             if(type==Bestiary.RAMPART && e.cue[i]>.5f){
                 val cast=dev.david.tessel.core.sim.RampartCast
                 line.color=palette.danger;line.strokeWidth=2f*density;line.alpha=200

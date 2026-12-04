@@ -31,3 +31,9 @@ The service accepts POST JSON at `/v1/challenge`, `exchange`, `list`, `lookup`, 
 
 [Android Credential Manager](https://developer.android.com/identity/sign-in/credential-manager-siwg-implementation) · [Google server verification](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token)
 
+
+### TESSEL Premium
+
+The Android shop accepts the Google Play subscription product `tessel_premium` and its auto-renewing monthly base plan `monthly`. The intended US base price is $9.99. The storefront displays the actual localized recurring price from Google Play. Inactive product listings and unconfigured test builds show no purchase button.
+
+Set `TESSEL_PLAY_PREMIUM_ENABLED=1` only for a package with a tested Play listing and developer API access. The service verifies the Play state, plan, wallet and paid-through time on each renewal of the one-hour game benefit. It acknowledges a new subscription through the publisher API. Pending payments, account hold, expiry and revoked access grant no lease. Progress and the two welcome liveries persist. The app rechecks an active purchase on resume and before a lease expires. Reinstall testing must cover restoration of the original wallet, and cancellation must be tested with Google Play license testers before enabling checkout for players.

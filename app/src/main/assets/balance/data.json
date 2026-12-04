@@ -2781,8 +2781,8 @@
       "beamSpeed": 210.0,
       "trailStep": 8,
       "trailLife": 2,
-      "easyHit": 3,
-      "otherHit": 5
+      "easyHit": 1,
+      "otherHit": 1
     },
     "strikeDamage": {
       "easy": 1,
