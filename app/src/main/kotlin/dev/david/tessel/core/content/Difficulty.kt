@@ -41,7 +41,7 @@ enum class Difficulty(
         shotSpeed = B.Global.Difficulties.HARD.shotSpeed, attackRate = B.Global.Difficulties.HARD.attackRate, bonusHp = B.Global.Difficulties.HARD.bonusHp, coinValue = B.Global.Difficulties.HARD.coinValue, score = B.Global.Difficulties.HARD.score,
     ),
     IMPOSSIBLE(
-        "Impossible", "For maxed tanks. Bosses grow tougher and late hits take a share of your maximum hull.",
+        "Impossible", "For maxed tanks. Later enemies have more hull and react sooner to incoming shots.",
         spawn = B.Global.Difficulties.IMPOSSIBLE.spawn, speed = B.Global.Difficulties.IMPOSSIBLE.speed, toughness = B.Global.Difficulties.IMPOSSIBLE.toughness, bossToughness = B.Global.Difficulties.IMPOSSIBLE.bossToughness,
         shotSpeed = B.Global.Difficulties.IMPOSSIBLE.shotSpeed, attackRate = B.Global.Difficulties.IMPOSSIBLE.attackRate, bonusHp = B.Global.Difficulties.IMPOSSIBLE.bonusHp, coinValue = B.Global.Difficulties.IMPOSSIBLE.coinValue, score = B.Global.Difficulties.IMPOSSIBLE.score,
     ),

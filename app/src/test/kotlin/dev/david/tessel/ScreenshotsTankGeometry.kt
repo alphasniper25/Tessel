@@ -146,6 +146,74 @@ class ScreenshotsTankGeometry {
         image.recycle()
     }
 
+    @Test fun crowdedThreePlayerVolleyLeavesTheArenaReadable() {
+        val w=dev.david.tessel.core.sim.World(83)
+        w.reset(3,83,Difficulty.IMPOSSIBLE)
+        w.skipTo(16)
+        w.enemies.clear()
+        val p=w.players
+        val frames=listOf(TankEvolution.FAN,TankEvolution.TEMPEST,TankEvolution.ARTILLERY)
+        val ownersX=floatArrayOf(800f,960f,1120f)
+        val ownersY=floatArrayOf(370f,465f,400f)
+        val trace=Workshop.items.indexOfFirst { it.slot==FinishSlot.DRONE }
+        val flash=Workshop.items.indexOfFirst { it.slot==FinishSlot.MUZZLE }
+        val worldRadius=Balance.PLAYER_RADIUS
+        for ((seat,frame) in frames.withIndex()) {
+            p.x[seat]=ownersX[seat]; p.y[seat]=ownersY[seat]
+            p.prevX[seat]=p.x[seat]; p.prevY[seat]=p.y[seat]
+            val heading=seat*2.15f-.35f
+            p.aimX[seat]=kotlin.math.cos(heading); p.aimY[seat]=kotlin.math.sin(heading)
+            p.evolution[seat]=frame
+            p.levels[seat][Upgrades.CALIBER]=Upgrades.runCap(Upgrades.CALIBER)
+            if(frame.heavyCannon) p.levels[seat][Upgrades.CANNON_PAYLOAD]=Upgrades.runCap(Upgrades.CANNON_PAYLOAD)
+            p.finishes[seat][FinishSlot.DRONE.ordinal]=trace
+        }
+        val art=dev.david.tessel.platform.game.Renderer(1f,dev.david.tessel.design.Palette.Dark)
+        val camera=dev.david.tessel.platform.game.Viewport().apply { follow(1200,555,1.6f,960f,432f) }
+        val stick=dev.david.tessel.platform.input.StickView()
+        val shards=dev.david.tessel.platform.game.Shards()
+        val image=Bitmap.createBitmap(1200,555,Bitmap.Config.ARGB_8888)
+        val canvas=Canvas(image)
+        fun capture()=IntArray(image.width*image.height).also {
+            art.draw(canvas,w,1f,camera,shards,stick,stick,1)
+            image.getPixels(it,0,image.width,0,0,image.width,image.height)
+        }
+        val idle=capture()
+        for (seat in frames.indices) {
+            val mounts=TankWeaponGeometry.projectileMounts(frames[seat],p.volley(seat),p.bulletRadius(seat))
+            for (mount in mounts) art.muzzle(mount,w.tick,seat,flash)
+        }
+        val flashed=capture()
+        val lit=idle.indices.filter { idle[it]!=flashed[it] }
+        check(lit.isNotEmpty())
+        check(lit.all { pixel -> frames.indices.any { seat ->
+            val x=pixel%image.width-camera.screenX(p.x[seat])
+            val y=pixel/image.width-camera.screenY(p.y[seat])
+            x*x+y*y < 3.2f*3.2f*worldRadius*worldRadius*camera.scale*camera.scale
+        } })
+        for (seat in frames.indices) {
+            val radius=p.bulletRadius(seat)
+            val mounts=TankWeaponGeometry.projectileMounts(frames[seat],p.volley(seat),radius)
+            for (shot in 0 until if(seat==1)64 else 36) {
+                val mount=mounts[shot%mounts.size]
+                val ax=p.aimX[seat]; val ay=p.aimY[seat]
+                val ux=mount.directionX(ax,ay); val uy=mount.directionY(ax,ay)
+                val flight=24f+shot/mounts.size*19f
+                val x=p.x[seat]+mount.muzzleX(ax,ay)*worldRadius+ux*flight
+                val y=p.y[seat]+mount.muzzleY(ax,ay)*worldRadius+uy*flight
+                w.bullets.add(100+w.bullets.count,x,y,ux*700f,uy*700f,70,1f,radius,0,seat)
+            }
+        }
+        check(w.bullets.count==136)
+        val fired=capture()
+        val coverage=fired.indices.count { fired[it]!=idle[it] }.toFloat()/fired.size
+        check(coverage in .001f.. .08f) { "136 shots cover ${coverage*100}% of the arena" }
+        val out=File(System.getProperty("shots.dir"),"tank-geometry/stage16-three-player-volley.png")
+        out.parentFile?.mkdirs()
+        out.outputStream().use { image.compress(Bitmap.CompressFormat.PNG,100,it) }
+        image.recycle()
+    }
+
     @Test fun caliberComparison(){
         val out=File(System.getProperty("shots.dir")?:"docs","tank-geometry").apply{mkdirs()}
         val art=TankArt();val paint=Paint(Paint.ANTI_ALIAS_FLAG)
@@ -165,7 +233,9 @@ class ScreenshotsTankGeometry {
                 art.draw(c,x,y,r,1f,0f,CharacterDef.BALANCED,TankLook(),body,facet,bg,evolution=f,projectileRadius=radius)
                 paint.color=facet;paint.textSize=17f;c.drawText(if(j==0)"BASE CALIBER" else "MAX CALIBER",x-55f,y-157f,paint)
                 if(!f.drones&&!f.melee)for(m in TankWeaponGeometry.projectileMounts(f,projectileRadius=radius)){
-                    paint.color=Color.rgb(235,190,115);c.drawCircle(x+r*m.tipX+m.dx*(radius*r/Balance.PLAYER_RADIUS+10f),y+r*m.tipY+m.dy*(radius*r/Balance.PLAYER_RADIUS+10f),radius*r/Balance.PLAYER_RADIUS,paint)
+                    val shot=TankWeaponGeometry.shotArtRadius(f,radius)*r/Balance.PLAYER_RADIUS
+                    paint.color=Color.rgb(235,190,115)
+                    c.drawCircle(x+r*m.tipX+m.dx*(shot+10f),y+r*m.tipY+m.dy*(shot+10f),shot,paint)
                 }
             }
         }

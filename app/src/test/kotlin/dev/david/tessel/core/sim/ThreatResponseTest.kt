@@ -9,7 +9,7 @@ class ThreatResponseTest {
         val w=World(seed=9)
         val ai=ImpossibleEvasion()
         val e=w.enemies
-        val slot=e.add(16,Bestiary.DOT,900f,430f,80f)
+        val slot=e.add(39,Bestiary.DOT,900f,430f,80f)
         val bullet=w.bullets.add(34,750f,430f,450f,0f,100,1f,4f,0,0)
         fun checkAt(stage:Int):Float {
             w.adopt(0,stage,Phase.FIGHT,0,1,Difficulty.IMPOSSIBLE,-1,0f)

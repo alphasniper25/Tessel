@@ -89,7 +89,7 @@ class ScreenshotsCosmeticAlignment {
         }
         val trace = Workshop.items.indexOfFirst { it.slot==FinishSlot.DRONE }
         art.shotTrail(c,trace,50f,50f,0f,-1f,3f)
-        assertTrue(painted().let { it.isNotEmpty() && it.all { p -> p%100 in 47..52 && p/100 >= 48 } && it.any { p -> p/100>62 } })
+        assertTrue(painted().let { it.isNotEmpty() && it.all { p -> p%100 in 47..52 && p/100 >= 48 } && it.any { p -> p/100>54 } && it.all { p -> p/100<62 } })
         for (index in Workshop.items.indices.filter { Workshop.items[it].slot==FinishSlot.HIT } + FinishArt.STANDARD_HIT) {
             val pool=CosmeticBursts()
             pool.add(index,50f,50f,10)

@@ -15,6 +15,7 @@ class FinishArt{
         const val STANDARD_TREAD = -3
         const val STANDARD_HIT = -4
         const val FLASH_SCALE = .70f
+        fun muzzleScale(tipWidth:Float) = (.28f + tipWidth*.65f).coerceIn(.35f,.92f)
         fun impactRadius(phase: Float) = 13f + 10f * phase
     }
 
@@ -39,12 +40,12 @@ class FinishArt{
     fun shotTrail(c: Canvas, index: Int, x: Float, y: Float, ux: Float, uy: Float, radius: Float) {
         val item = Workshop.items.getOrNull(index) ?: return
         if (item.slot != FinishSlot.DRONE) return
-        val length = radius * (5.5f + .5f * item.variant + .22f * item.pattern)
+        val length = radius * (2.1f + .18f * item.variant + .12f * item.pattern)
         pen.color = colors[item.palette]
-        pen.alpha = 180
+        pen.alpha = 155
         pen.style = Paint.Style.STROKE
         pen.strokeCap = Paint.Cap.ROUND
-        pen.strokeWidth = radius * .85f
+        pen.strokeWidth = radius * .62f
         c.drawLine(x - ux * length, y - uy * length, x, y, pen)
     }
 
@@ -240,7 +241,7 @@ class CosmeticBursts{
     fun barrel(index:Int,m:dev.david.tessel.core.content.BarrelMount,tick:Int){
         val i=next
         add(index,m.tipX,m.tipY,tick,Math.toDegrees(m.angle.toDouble()).toFloat())
-        mounted[i]=true;widths[i]=(m.tipWidth*2.7f).coerceIn(.35f,4f)
+        mounted[i]=true;widths[i]=FinishArt.muzzleScale(m.tipWidth)
     }
     fun draw(canvas:Canvas,art:FinishArt,view:Viewport,tick:Int,tankX:Float=0f,tankY:Float=0f,aimX:Float=1f,aimY:Float=0f){
 
@@ -255,10 +256,10 @@ class CosmeticBursts{
             canvas.save();canvas.rotate(heading+angles[i],x,y)
             val muzzle=kinds[i]==FinishArt.STANDARD_FLASH || Workshop.items.getOrNull(kinds[i])?.slot==FinishSlot.MUZZLE
             if(muzzle){
-                if(age<7){
-                    val r=(12f-age*.9f)*view.scale*widths[i]*FinishArt.FLASH_SCALE
+                if(age<5){
+                    val r=(12f-age*1.3f)*view.scale*widths[i]*FinishArt.FLASH_SCALE
                     if(kinds[i]==FinishArt.STANDARD_FLASH)art.flash(canvas,x,y,r,240-age*27)
-                    else art.draw(canvas,kinds[i],x,y,r,age/7f,250-age*25)
+                    else art.draw(canvas,kinds[i],x,y,r,age/5f,250-age*36)
                 }else {kinds[i]=-1;active--}
             }else if(Workshop.items.getOrNull(kinds[i])?.slot==FinishSlot.DRONE){
                 if(age<5)art.shotTrail(canvas,kinds[i],x+age*view.scale,y,1f,0f,(2.3f-age*.25f)*view.scale)

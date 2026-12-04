@@ -121,6 +121,7 @@ fun clock(seconds: Int) = "%d:%02d".format(seconds / 60, seconds % 60)
 
 private data class ReleaseNote(val edition:String,val title:String,val detail:String)
 private val releaseNews=listOf(
+    ReleaseNote("Build 83","Caliber and Impossible","Caliber widens barrel sleeves. Shorter flashes and trails leave the arena visible. Impossible enemies deal less damage and dodge earlier in late stages."),
     ReleaseNote("Build 82","Campaign progression and co-op","Preview your starting tank and stats. Find hosted saves in Play together. Bosses pay Gems, campaign wins earn more Gold and XP, and co-op speeds up progression."),
     ReleaseNote("Build 81","Cosmetic alignment","Hull markings and attachments turn together. Shorter muzzle flashes, projectile trails and brighter hits make shots easier to follow."),
     ReleaseNote("Build 80","First flight","Try a final tank solo or with a crew. Bosses move through three attack phases. Faster starting tanks and training XP shorten the climb."),

@@ -2,7 +2,7 @@
 package dev.david.tessel.core.balance
 
 object GameBalance {
-    const val CHECKSUM = "dd7584cfa7f8797910d35b381ff17af3090eb4163e39eec015cb0bc114c28937"
+    const val CHECKSUM = "c901fe2adfa8bff22a5574f4821bd878b0d55c0871d4fba1a7537f5ce6bf6c5a"
     class DifficultyTuning(
         val spawn: Float,
         val speed: Float,
@@ -233,7 +233,7 @@ object GameBalance {
             const val lateBossEasy: Float = 0.08f
             const val lateBossNormal: Float = 0.37f
             const val lateBossHard: Float = 0.55f
-            const val lateBossImpossible: Float = 10.4f
+            const val lateBossImpossible: Float = 11.1f
             const val lateHullStart: Int = 10
             const val enemyHullPerLateStage: Float = 0.035f
             const val bossHullPerLateStage: Float = 0.018f
@@ -241,8 +241,7 @@ object GameBalance {
             const val introBossHardImpossible: Float = 0.8f
             const val impossibleRampStart: Int = 3
             const val impossibleRampEnd: Int = 24
-            const val impossibleHitHullShare: Float = 0.58f
-            const val impossibleLateEnemyBonus: Float = 3.0f
+            const val impossibleLateEnemyBonus: Float = 3.65f
             const val easyClearRepair: Int = 6
             const val normalClearRepair: Int = 4
             const val hardClearRepair: Int = 3
@@ -250,6 +249,8 @@ object GameBalance {
             const val impossibleLargeTeamFrom: Int = 3
             const val impossibleLargeTeamBossPerSeat: Float = 0.72f
             const val impossibleLargeTeamEnemyPerSeat: Float = 0.3f
+            const val impossibleMaxHitHullShare: Float = 0.22f
+            const val impossibleIncomingDamageScale: Float = 0.75f
         }
         object Difficulties {
             val EASY = DifficultyTuning(0.64f, 0.66f, 0.36f, 0.29f, 0.68f, 0.46f, 4, 1.1f, 0.6f)
@@ -1061,13 +1062,13 @@ object GameBalance {
         }
         object ImpossibleAi {
             const val reactionStartTicks: Int = 13
-            const val reactionEndTicks: Int = 4
+            const val reactionEndTicks: Int = 3
             const val lookaheadStart: Float = 0.15f
-            const val lookaheadEnd: Float = 0.46f
+            const val lookaheadEnd: Float = 0.56f
             const val sightStart: Float = 120.0f
             const val sightEnd: Float = 300.0f
             const val steeringStart: Float = 0.38f
-            const val steeringEnd: Float = 0.95f
+            const val steeringEnd: Float = 0.99f
             const val aimLeadStart: Float = 0.09f
             const val aimLeadEnd: Float = 0.61f
             const val cellSampleLimit: Int = 6

@@ -27,7 +27,7 @@ internal class WorkshopPortrait {
         val rear = if (wake >= 0) 2.60f else hull
         val left = min(-hull,-rear*AX-.22f)
         val bottom = maxOf(hull,-rear*AY+.45f)
-        val flashSize = if (flash >= 0) muzzle.tipWidth*2.7f*FinishArt.FLASH_SCALE else 0f
+        val flashSize = if (flash >= 0) FinishArt.muzzleScale(muzzle.tipWidth)*FinishArt.FLASH_SCALE else 0f
         val flashFront = muzzle.tipX+1.60f*flashSize
         val shotFront = muzzle.tipX+if (shot) 1.55f else 0f
         val shotMargin = if (impact) FinishArt.impactRadius(1f)/Balance.PLAYER_RADIUS*1.12f else .24f
@@ -51,7 +51,7 @@ internal class WorkshopPortrait {
             val t = phase/.13f
             c.save()
             c.rotate(heading,mx,my)
-            finish.draw(c,flash,mx,my,r*muzzle.tipWidth*2.7f*FinishArt.FLASH_SCALE,t,(250-145*t).toInt())
+            finish.draw(c,flash,mx,my,r*FinishArt.muzzleScale(muzzle.tipWidth)*FinishArt.FLASH_SCALE,t,(250-145*t).toInt())
             c.restore()
         }
         val flight = 1.55f*r

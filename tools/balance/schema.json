@@ -626,11 +626,6 @@
               "minimum": 2,
               "maximum": 50
             },
-            "impossibleHitHullShare": {
-              "type": "number",
-              "minimum": 0,
-              "maximum": 1
-            },
             "impossibleLateEnemyBonus": {
               "type": "number",
               "minimum": 0,
@@ -670,6 +665,18 @@
               "type": "number",
               "minimum": 0,
               "maximum": 1
+            },
+            "impossibleMaxHitHullShare": {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 1,
+              "description": "Maximum fraction of full hull lost to a single direct campaign hit, with a minimum of one HP."
+            },
+            "impossibleIncomingDamageScale": {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 1,
+              "description": "Fraction of ordinary or scripted attack damage retained on Impossible before the hull safety cap."
             }
           },
           "required": [
@@ -701,7 +708,6 @@
             "introBossHardImpossible",
             "impossibleRampStart",
             "impossibleRampEnd",
-            "impossibleHitHullShare",
             "impossibleLateEnemyBonus",
             "easyClearRepair",
             "normalClearRepair",
@@ -709,7 +715,9 @@
             "impossibleReviveExtraSeconds",
             "impossibleLargeTeamFrom",
             "impossibleLargeTeamBossPerSeat",
-            "impossibleLargeTeamEnemyPerSeat"
+            "impossibleLargeTeamEnemyPerSeat",
+            "impossibleMaxHitHullShare",
+            "impossibleIncomingDamageScale"
           ],
           "additionalProperties": false
         },

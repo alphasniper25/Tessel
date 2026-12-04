@@ -10,6 +10,8 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
+import dev.david.tessel.core.content.TankEvolution
+import dev.david.tessel.core.content.TankWeaponGeometry
 import dev.david.tessel.core.content.TechniqueKind
 import dev.david.tessel.core.content.Balance
 import dev.david.tessel.core.content.droneSpec
@@ -429,41 +431,39 @@ class Renderer(private val density: Float, palette: Palette) {
         for (i in 0 until b.count) {
             val x = view.screenX(lerp(b.prevX[i], b.x[i], blend))
             val y = view.screenY(lerp(b.prevY[i], b.y[i], blend))
-            val speed = sqrt(b.vx[i] * b.vx[i] + b.vy[i] * b.vy[i])
-            // A short streak behind each shot reads as speed without any blur.
-            val laser = b.owner[i] in 0 until w.playerCount && w.players.evolution[b.owner[i]].laser
-            val shotOwner = b.owner[i]
-            if (!laser && !reducedFinishes && shotOwner in 0 until w.playerCount && speed > .01f) {
-                val trail = w.players.finishes[shotOwner][FinishSlot.DRONE.ordinal]
-                val radius = b.radius[i] * view.scale
-                if (trail >= 0 && visible(canvas,x,y,radius*6f)) {
-                    finishArt.shotTrail(canvas,trail,x,y,b.vx[i]/speed,b.vy[i]/speed,radius)
-                }
-            }
-            if(laser){
-                // Render the actual swept pulse segment, not a long fake tail behind the muzzle.
+            val owner = b.owner[i]
+            val validOwner = owner in 0 until w.playerCount
+            val frame = if (validOwner) w.players.evolution[owner] else TankEvolution.BASIC
+            val r = TankWeaponGeometry.shotArtRadius(frame,b.radius[i]) * view.scale
+            val trail = if (validOwner && !reducedFinishes) w.players.finishes[owner][FinishSlot.DRONE.ordinal] else -1
+            if (frame.laser) {
                 val sx=view.screenX(b.prevX[i]);val sy=view.screenY(b.prevY[i])
                 val ex=view.screenX(b.x[i]);val ey=view.screenY(b.y[i])
-                if(!visible(canvas,x,y,220f*view.scale))continue
-                val railColor = palette.zone(4)
-                line.color=if(reducedFinishes) railColor else finishArt.trailColor(w.players.finishes[shotOwner][FinishSlot.DRONE.ordinal],railColor);line.alpha=80;line.strokeWidth=2.3f*b.radius[i]*view.scale
-                canvas.drawLine(sx,sy,ex,ey,line)
-                line.alpha=230;line.strokeWidth=1.6f*b.radius[i]*view.scale;canvas.drawLine(sx,sy,ex,ey,line)
-                line.color=palette.ink;line.alpha=255;line.strokeWidth=.65f*b.radius[i]*view.scale;canvas.drawLine(sx,sy,ex,ey,line)
-            }else if(b.owner[i] in 0 until w.playerCount && w.players.evolution[b.owner[i]].heavyCannon){
-                // Heavy rounds are physical shells, not fast-shot streaks.
-                val r=b.radius[i]*view.scale
-                if(!visible(canvas,x,y,r*1.3f))continue
-                fill.color=palette.ink;fill.alpha=255;canvas.drawCircle(x,y,r,fill)
-                fill.color=palette.zone(2);canvas.drawCircle(x,y,r*.72f,fill)
-                fill.color=palette.ink;canvas.drawCircle(x,y,r*.24f,fill)
-            }else{
-                line.color=palette.ink;line.alpha=255
-                val length=STREAK*view.scale
-                if(!visible(canvas,x,y,length+b.radius[i]*view.scale))continue
-                val tail=length/speed.coerceAtLeast(.01f)
-                line.strokeWidth=b.radius[i]*2f*view.scale
-                canvas.drawLine(x-b.vx[i]*tail,y-b.vy[i]*tail,x,y,line)
+                if (max(sx,ex)<-2*r || minOf(sx,ex)>canvas.width+2*r ||
+                    max(sy,ey)<-2*r || minOf(sy,ey)>canvas.height+2*r) continue
+                line.color=finishArt.trailColor(trail,palette.zone(4))
+                line.alpha=95;line.strokeWidth=2.3f*r;canvas.drawLine(sx,sy,ex,ey,line)
+                line.alpha=215;line.strokeWidth=1.35f*r;canvas.drawLine(sx,sy,ex,ey,line)
+                line.color=palette.ink;line.alpha=245;line.strokeWidth=.5f*r;canvas.drawLine(sx,sy,ex,ey,line)
+                continue
+            }
+            if (!visible(canvas,x,y,max(6f*view.scale,4f*r))) continue
+            if (trail >= 0 || !frame.heavyCannon) {
+                val speed=sqrt(b.vx[i]*b.vx[i]+b.vy[i]*b.vy[i])
+                if (speed>.01f) {
+                    val ux=b.vx[i]/speed
+                    val uy=b.vy[i]/speed
+                    if (trail>=0) finishArt.shotTrail(canvas,trail,x,y,ux,uy,r)
+                    else {
+                        val tail=minOf(STREAK*view.scale,r*1.6f)
+                        line.color=palette.ink;line.alpha=145;line.strokeWidth=r
+                        canvas.drawLine(x-ux*tail,y-uy*tail,x,y,line)
+                    }
+                }
+            }
+            fill.color=palette.ink;fill.alpha=245;canvas.drawCircle(x,y,r,fill)
+            if (frame.heavyCannon) {
+                fill.color=palette.zone(2);canvas.drawCircle(x,y,r*.68f,fill)
             }
         }
     }

@@ -1492,7 +1492,7 @@ class World(seed: Long = 1L) {
             }
             val late=CampaignScaling.damage(stage,difficulty,by in 0 until Bestiary.size && Bestiary.of(by).boss)
             val ordinaryDamage = if(loss>0) loss else (base+late-if(Cause.isShot(cause)) pl.evolution[p].projectileArmor else 0).coerceAtLeast(1)
-            val amount = if (duel.on) ordinaryDamage else maxOf(ordinaryDamage, CampaignScaling.minimumHit(stage,difficulty,pl.maxHp[p]))
+            val amount = if (duel.on) ordinaryDamage else CampaignScaling.incomingHit(difficulty,pl.maxHp[p],ordinaryDamage)
             if(by in 0 until Bestiary.size && !duel.on) when(Bestiary.of(by).status) {
                 StatusEffect.BURN, StatusEffect.POISON -> if(pl.poisonTicks[p]==0) {pl.poisonTicks[p]=(if(Bestiary.of(by).status==StatusEffect.BURN)B.Enemies.Status.burnSeconds else B.Enemies.Status.poisonSeconds)*TICK_HZ;pl.poisonSource[p]=by}
                 StatusEffect.FREEZE -> pl.stun[p]=max(pl.stun[p], (TICK_HZ*B.Enemies.Status.freezeSeconds).toInt())

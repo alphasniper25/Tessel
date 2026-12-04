@@ -76,60 +76,33 @@ object TankWeaponGeometry {
         override fun removeEldestEntry(eldest:MutableMap.MutableEntry<Long,List<BarrelMount>>?)=size>256
     }}
     private fun raw(frame:TankEvolution,volley:Int)=if(frame==TankEvolution.BASIC)legacyBasic[volley.coerceIn(1,9)-1] else templates[frame.ordinal]
-    /** Hull-local scalable mounts. Width includes the projectile plus a wall;
-     * multi-barrel turrets use a shared hull-mounted transverse yoke. */
-    fun mounts(frame:TankEvolution,volley:Int=frame.barrels,projectileRadius:Float=baseRadius(frame)):List<BarrelMount>{
-        val base=raw(frame,volley)
-        if(frame.drones||frame.melee)return base
-        val radius=projectileRadius.takeIf{it.isFinite()&&it>0f}?:baseRadius(frame)
-        val n=base.size
-        val key=(frame.ordinal.toLong() shl 40) or (n.toLong() shl 32) or (radius.toBits().toLong() and 0xffffffffL)
-        val c=cache.get()
-        return c.getOrPut(key){
-            val diameter=2f*radius/Balance.PLAYER_RADIUS
-            val minimum=diameter*1.10f
-            val widths=base.map{max(it.width,minimum)}
-            val tips=base.map{max(it.tipWidth,minimum)}
-            val growth=(radius/baseRadius(frame)-1f).coerceAtLeast(0f)
-            if(parallelFrame(frame)){
-                val step=max(base.zipWithNext().maxOfOrNull{(a,b)->abs(b.rootY-a.rootY)}?:0f,
-                    max(widths.maxOrNull()?:minimum,tips.maxOrNull()?:minimum)+.10f)
-                base.mapIndexed{k,m->
-                    val tip=m.length+.22f*growth
-                    // Outer Focus barrels point toward one common aim point.
-                    // Enlarge the root spacing slightly to keep the muzzles distinct.
-                    val y=(k-(n-1)*.5f)*step*(if(frame==TankEvolution.FOCUS)1.22f else 1f)
-                    val a=if(frame==TankEvolution.FOCUS)atan2(-y,FOCUS_DISTANCE-m.rootX) else 0f
-                    BarrelMount(m.rootX,y,a,tip,widths[k],tips[k])
-                }
-            }else if(n>1){
-                // Fanned/radial mounts are rooted in the hull. Extend their
-                // tips as caliber grows so neighboring muzzle faces stay apart.
-                val step=abs(base[1].angle-base[0].angle)
-                val clearance=(tips.maxOrNull()?:minimum)+.08f
-                val reach=clearance/(2f*sin(step*.5f).coerceAtLeast(.10f))
-                base.mapIndexed{k,m->
-                    val root=hypot(m.rootX,m.rootY)
-                    // Tempest has symmetric stepped banks rather than eight
-                    // uniformly extended barrels. Neighboring shells still
-                    // have room at their muzzles even at maximum caliber.
-                    val distance=if(frame==TankEvolution.TEMPEST){
-                        val bank=min(k,n-1-k)
-                        val short=max(m.length+root+.14f*growth,clearance/(2f*sin(step).coerceAtLeast(.10f))+.10f)
-                        when{
-                            bank==n/2-1->reach
-                            bank%2==0->short
-                            else->max(short+clearance+.06f,reach*.74f)
-                        }
-                    }else reach
-                    val length=max(m.length+.22f*growth,distance-root)
-                    BarrelMount(m.rootX,m.rootY,m.angle,length,widths[k],tips[k])
-                }
-            }else base.mapIndexed{k,m->
-                val length=if(frame.heavyCannon)max(m.length+.30f*growth,tips[k]*.90f) else m.length+.30f*growth
-                BarrelMount(m.rootX,m.rootY,m.angle,length,widths[k],tips[k])
+    /** Barrel reach and spacing belong to the chassis. Caliber only thickens the sleeve. */
+    fun mounts(frame:TankEvolution,volley:Int=frame.barrels,projectileRadius:Float=baseRadius(frame)):List<BarrelMount> {
+        val base = raw(frame,volley)
+        if (frame.drones || frame.melee) return base
+        val native = baseRadius(frame)
+        val radius = projectileRadius.takeIf { it.isFinite() && it > 0f } ?: native
+        val widthScale = (1f + .2f * (radius/native - 1f)).coerceIn(1f,1.30f)
+        if (widthScale == 1f && frame != TankEvolution.FOCUS) return base
+        val key = (frame.ordinal.toLong() shl 40) or (base.size.toLong() shl 32) or widthScale.toBits().toLong()
+        return cache.get().getOrPut(key) {
+            base.map { mount ->
+                val angle = if (frame == TankEvolution.FOCUS) atan2(-mount.rootY,FOCUS_DISTANCE-mount.rootX) else mount.angle
+                mount.copy(angle=angle,width=mount.width*widthScale,tipWidth=mount.tipWidth*widthScale)
             }
         }
+    }
+
+    /** Radius of the bright projectile core in world units. Collision keeps the full upgraded radius. */
+    fun shotArtRadius(frame:TankEvolution,physicalRadius:Float):Float {
+        val native = baseRadius(frame)
+        val radius = physicalRadius.takeIf { it.isFinite() && it > 0f } ?: native
+        val limit = when {
+            frame.laser -> .64f
+            frame.heavyCannon -> .54f
+            else -> .35f
+        } * Balance.PLAYER_RADIUS
+        return (min(radius,native)*.70f + max(0f,radius-native)*.22f).coerceAtMost(limit)
     }
     fun projectileMounts(frame:TankEvolution,volley:Int=frame.barrels,projectileRadius:Float=baseRadius(frame)):List<BarrelMount> =
         if(frame.drones||frame.melee)none else mounts(frame,volley,projectileRadius)

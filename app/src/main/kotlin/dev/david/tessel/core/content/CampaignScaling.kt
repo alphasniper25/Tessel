@@ -30,9 +30,13 @@ object CampaignScaling {
     fun enemyPressure(stage:Int,difficulty:Difficulty) =
         1f + impossiblePressure(stage,difficulty) * B.Global.Campaign.impossibleLateEnemyBonus
 
-    /** Only an accepted damaging attack gets this floor. Avoidance, shields and revives still work. */
-    fun minimumHit(stage:Int,difficulty:Difficulty,hull:Int) =
-        (hull * B.Global.Campaign.impossibleHitHullShare * impossiblePressure(stage,difficulty)).toInt()
+    fun incomingHit(difficulty:Difficulty,hull:Int,damage:Int):Int {
+        if (difficulty != Difficulty.IMPOSSIBLE) return damage
+        val rules = B.Global.Campaign
+        val scaled = (damage * rules.impossibleIncomingDamageScale).toInt()
+        val limit = (hull * rules.impossibleMaxHitHullShare).toInt()
+        return minOf(scaled,limit).coerceAtLeast(1)
+    }
 
     fun largeTeamHull(stage:Int,difficulty:Difficulty,seats:Int,boss:Boolean):Float {
         val c = B.Global.Campaign

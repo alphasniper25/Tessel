@@ -32,11 +32,7 @@ private fun account(level: String): Account {
         check(ledger.ownsTank(TankEvolution.TWIN))
     } else if (level == "max") {
         ledger.buyEverything()
-        repeat(ledger.prestigeLimit(null)) { cycle ->
-            check(ledger.prestige(null,cycle))
-            ledger.buyEverything()
-        }
-        ledger.maxTankTree()
+        check(ledger.generalPrestige == ledger.prestigeLimit(null))
     }
     return Account(ledger.researchSkills, ledger.runGates, (0..3).map { ability ->
         ledger.equippedProfile(TankEvolution.entries.associateWith {
@@ -50,13 +46,14 @@ fun main(args: Array<String>) {
     val pool = Executors.newFixedThreadPool(args.getOrNull(1)?.toInt() ?: 3)
     val stress = args.getOrNull(2) == "endgame"
     val firstSeed = args.getOrNull(3)?.toLong() ?: if (stress) 77900L else 77500L
+    val fixedSeats = args.getOrNull(4)?.toInt()?.also { require(it in 1..MAX_PLAYERS) }
     val jobs = mutableListOf<java.util.concurrent.Future<*>>()
     println("difficulty,account,seed,seats,skill,stage,outcome,ticks,frame,purchases,firstBuys,wallet,lastTenBuys,passives,complete39,complete49,earned")
     for (level in if (stress) listOf("max") else listOf("fresh","partial","max")) {
         val account = account(level)
         for (d in if (stress) listOf(Difficulty.IMPOSSIBLE) else Difficulty.entries) for (i in 0 until seeds) jobs.add(pool.submit {
             val seed = firstSeed + i
-            val n = if (stress) listOf(1,2,4,8)[i%4] else if (level == "max" && d == Difficulty.IMPOSSIBLE && i % 8 == 7) 4 else 1 + i % 2
+            val n = fixedSeats ?: if (stress) listOf(1,2,4,8)[i%4] else if (level == "max" && d == Difficulty.IMPOSSIBLE && i % 8 == 7) 4 else 1 + i % 2
             val skill = if (stress) 2 else i % 3
             val rng = Rng(seed)
             val w = World(seed)

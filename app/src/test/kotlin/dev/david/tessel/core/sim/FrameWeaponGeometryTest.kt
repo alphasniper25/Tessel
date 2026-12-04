@@ -75,7 +75,7 @@ class FrameWeaponGeometryTest {
         assertEquals(TankEvolution.MINIGUN.ordinal,TankEvolution.GATLING.parent)
         assertEquals(TankEvolution.TRIPLET.ordinal,TankEvolution.FOCUS.parent)
     }
-    @Test fun maximumCaliberHasAdequateBoresAndConnectedMounts(){
+    @Test fun caliberWidensSleevesWithoutMovingMuzzlesOrExpandingTheHull(){
         for(f in TankEvolution.entries.filter{!it.melee&&!it.drones}){
             val p=PlayerState().apply{reset(1);evolution[0]=f}
             val base=TankWeaponGeometry.projectileMounts(f)
@@ -84,7 +84,11 @@ class FrameWeaponGeometryTest {
             val radius=p.bulletRadius(0)
             val m=TankWeaponGeometry.projectileMounts(f,p.volley(0),radius)
             for(k in m.indices){
-                assertTrue(f.label,m[k].tipWidth*Balance.PLAYER_RADIUS>=radius*2f)
+                assertEquals(base[k].length,m[k].length,0f)
+                assertEquals(base[k].tipX,m[k].tipX,.0001f)
+                assertEquals(base[k].tipY,m[k].tipY,.0001f)
+                assertTrue(m[k].tipWidth<=base[k].tipWidth*1.301f)
+                assertTrue(TankWeaponGeometry.shotArtRadius(f,radius)<=Balance.PLAYER_RADIUS*.64f)
                 assertTrue(f.label,m[k].tipWidth>base[k].tipWidth)
                 assertTrue(f.label,abs(m[k].rootX)<.65f)
                 assertEquals(1f,hypot(m[k].dx,m[k].dy),.0001f)

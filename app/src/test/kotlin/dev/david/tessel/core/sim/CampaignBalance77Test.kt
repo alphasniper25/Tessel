@@ -5,25 +5,33 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class CampaignBalance77Test {
-    @Test fun impossiblePressureUsesRealHullAndAppliesToScriptedBossHits() {
-        for (difficulty in Difficulty.entries) {
+    @Test fun ordinaryAndScriptedHitsUseTheSameCapOnEveryCrewSize() {
+        for (difficulty in Difficulty.entries) for (seats in listOf(1,3,8)) {
             val w = World(7)
-            w.reset(1,7,difficulty)
+            w.reset(seats,7,difficulty)
             w.skipTo(40)
-            w.players.maxHp[0]=100
-            w.players.hp[0]=100
-            w.hurtPlayer(0,Cause.shot(Bestiary.CORE),3,allowRam=false)
-            assertEquals(if(difficulty==Difficulty.IMPOSSIBLE)42 else 97,w.players.hp[0])
+            val seat=seats-1
+            w.players.maxHp[seat]=100
+            w.players.hp[seat]=100
+            w.hurtPlayer(seat,Cause.shot(Bestiary.CORE),3,allowRam=false)
+            assertEquals(if(difficulty==Difficulty.IMPOSSIBLE)98 else 97,w.players.hp[seat])
             assertEquals(if(difficulty==Difficulty.IMPOSSIBLE)540 else 150,w.reviveTicks())
+            w.players.maxHp[seat]=10
+            w.players.hp[seat]=10
+            w.hurtPlayer(seat,Cause.touch(Bestiary.CORE),1000)
+            assertEquals(if(difficulty==Difficulty.IMPOSSIBLE)8 else 0,w.players.hp[seat])
         }
-        assertEquals(0,CampaignScaling.minimumHit(1,Difficulty.IMPOSSIBLE,100))
     }
 
-    @Test fun pressureGrowsThroughTheCampaignWithoutReversing() {
-        val floors=(1..50).map{CampaignScaling.minimumHit(it,Difficulty.IMPOSSIBLE,120)}
-        assertTrue(floors.zipWithNext().all { (before,after) -> after>=before })
-        for (mode in Difficulty.entries.filter{it!=Difficulty.IMPOSSIBLE})
-            assertTrue((1..50).all { CampaignScaling.minimumHit(it,mode,120)==0 })
+    @Test fun impossibleHitsRespectBothBaseDamageAndHullLimit() {
+        for (hull in listOf(7,10,37,100,180)) for (damage in 1..16) {
+            val hit=CampaignScaling.incomingHit(Difficulty.IMPOSSIBLE,hull,damage)
+            assertTrue(hit in 1..maxOf(1,(hull*.22f).toInt()))
+            assertTrue(hit<=damage)
+            for (mode in Difficulty.entries.filter{it!=Difficulty.IMPOSSIBLE})
+                assertEquals(damage,CampaignScaling.incomingHit(mode,hull,damage))
+        }
+        assertEquals(1,CampaignScaling.incomingHit(Difficulty.IMPOSSIBLE,100,2))
     }
 
     @Test fun accountWalletAndShopCoinRewardsHaveIndependentMultipliers() {
