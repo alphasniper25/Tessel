@@ -6,15 +6,15 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ResearchProgressTest{
-    private fun run(left:Boolean=false,difficulty:Difficulty=Difficulty.NORMAL)=RunEntry(1L,difficulty,11,300,100,50,1000,2,1,-1,left,100,100,0,0,0,1,false)
+    private fun run(left:Boolean=false,difficulty:Difficulty=Difficulty.NORMAL,stage:Int=11,bosses:Int=2)=RunEntry(1L,difficulty,stage,300,100,50,1000,bosses,1,-1,left,100,100,0,0,0,1,false)
     @Test fun accountCurrencyIsEarnedSpentAndSaved(){
         val l=Ledger()
         l.record(run(true));assertEquals(0,l.researchCores)
-        l.record(run());assertEquals(30,l.researchCores);assertEquals(10,l.researchStage)
+        l.record(run(stage=5,bosses=0));assertEquals(12,l.researchCores);assertEquals(4,l.researchStage)
         val cost=ResearchProgress.price(0L,0)
-        assertTrue(cost>30)
+        assertTrue(cost>12)
         assertFalse(l.buyResearch(0));l.record(run())
-        assertTrue(l.buyResearch(0));assertEquals(60-cost,l.researchCores)
+        assertTrue(l.buyResearch(0));assertEquals(52-cost,l.researchCores);assertEquals(10,l.researchStage)
         assertFalse(l.buyResearch(0));assertFalse(l.buyResearch(8))
         val saved=Ledger.read(l.write())!!
         assertEquals(l.researchSkills,saved.researchSkills);assertEquals(l.researchCores,saved.researchCores)

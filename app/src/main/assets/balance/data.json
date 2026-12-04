@@ -2874,10 +2874,11 @@
       }
     },
     "accountGold": {
-      "perStage": 2,
+      "perStage": 3,
       "perBoss": 5,
       "bossLimit": 10,
-      "victory": 25
+      "victory": 50,
+      "coopBonusPercent": 25
     },
     "daily": {
       "DAY_1": {
@@ -2940,6 +2941,10 @@
       "ITEM_23": 80,
       "ITEM_24": 85,
       "ITEM_25": 85
+    },
+    "bossGems": {
+      "soloBossesPerGem": 2,
+      "coopBossesPerGem": 1
     }
   },
   "organic": {
@@ -3012,11 +3017,11 @@
       "level8": 98,
       "level9": 124,
       "level10": 154,
-      "ticksPerPoint": 135,
+      "ticksPerPoint": 108,
       "minActiveTicks": 90,
       "tierBonusPercent": 25,
       "defeatFinish": 2,
-      "victoryFinish": 8,
+      "victoryFinish": 16,
       "maxPerStage": 48,
       "gemsPerMissingXp": 1
     },

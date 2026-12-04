@@ -28,6 +28,9 @@ import java.nio.BufferUnderflowException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
+internal val RunEntry.teamRewardPercent: Int
+    get() = 100 + if (players > 1 && !left && (stage > 1 || won)) B.Economy.AccountGold.coopBonusPercent else 0
+
 /** One finished run, as this phone's player had it. */
 class RunEntry(
     /** Wall clock when it ended, in milliseconds. */
@@ -278,7 +281,10 @@ class Ledger {
                 repeatRanks[track.ordinal]=maxOf(rank(track),cycleRanks)
                 repeatGates[track.ordinal]=maxOf(gates(track),B.Organic.generalCycleLayers)
             }
-            changed+=fillTankTree(false)
+            // The final prestige cycle stays fully trained, including on an existing save.
+            changed += prestigeLimit(null) - generalPrestige
+            generalPrestige = prestigeLimit(null)
+            changed += fillTankTree()
             return changed
         } finally {setTestWallet(previousGold,previousGems)}
     }
@@ -287,15 +293,13 @@ class Ledger {
         val gold=infiniteGold
         val gems=infiniteGems
         setTestWallet(true,true)
-        return try { fillTankTree(true) } finally { setTestWallet(gold,gems) }
+        return try { fillTankTree() } finally { setTestWallet(gold,gems) }
     }
-    private fun fillTankTree(maxPrestige:Boolean):Int {
+    private fun fillTankTree():Int {
         var changed=0
-        if(maxPrestige){
-            val mask=(1L shl TankEvolution.entries.size)-1
-            changed+=java.lang.Long.bitCount(mask and discoveredTanks.inv())
-            discoveredTanks=discoveredTanks or mask
-        }
+        val mask=(1L shl TankEvolution.entries.size)-1
+        changed+=java.lang.Long.bitCount(mask and discoveredTanks.inv())
+        discoveredTanks=discoveredTanks or mask
         if(buyTankCore())changed++
         val all=expansions.toMutableSet()
         for(sector in 1 until PassiveExpansion.sectorCount){
@@ -319,11 +323,15 @@ class Ledger {
         changed+=all.size-expansions.size
         expansions=all
         for(frame in TankEvolution.entries){
-            if(maxPrestige){
-                changed+=B.Organic.prestigeCap-level(frame)
-                framePrestige[frame.ordinal]=B.Organic.prestigeCap
-            }
+            changed+=prestigeLimit(frame)-level(frame)
+            framePrestige[frame.ordinal]=prestigeLimit(frame)
             changed+=completeTankLevels(frame)
+            for (choice in 1 until Techniques.unlockLevels.size) {
+                if (!abilityUnlocked(frame,choice)) {
+                    campaign.unlockAbility(frame,choice)
+                    changed++
+                }
+            }
         }
         for(link in OrganicResearch.bridges)if(buyBridge(link.id))changed++
         return changed
@@ -748,8 +756,15 @@ class Ledger {
         val base=dev.david.tessel.core.content.ResearchProgress.reward(e.stage,e.bosses,e.won,e.left)
         val factor=B.Economy.DifficultyRewards[e.difficulty.ordinal].accountMultiplier /
             B.Economy.DifficultyRewards[Difficulty.NORMAL.ordinal].accountMultiplier
-        val amount=kotlin.math.round(base*factor).toInt()
+        val amount=kotlin.math.round(base*factor*e.teamRewardPercent/100.0).toInt()
         return GeneralProgress.reward(amount,effectiveRank(GeneralTrack.FORTUNE))
+    }
+
+    fun campaignGems(e:RunEntry):Int {
+        if (e.left) return 0
+        val perGem = if (e.players > 1) B.Economy.BossGems.coopBossesPerGem else B.Economy.BossGems.soloBossesPerGem
+        val bosses = e.bosses.coerceIn(0,B.Economy.AccountGold.bossLimit)
+        return bosses/perGem + PassiveExpansion.reward(e.difficulty,e.stage,e.won,false)
     }
 
     private fun awardResearch(e:RunEntry){
@@ -787,7 +802,7 @@ class Ledger {
         while (runs.size > MAX_RUNS) runs.removeAt(runs.size - 1)
         totals.add(e)
         awardResearch(e)
-        gemBalance=(gemBalance+PassiveExpansion.reward(e.difficulty,e.stage,e.won,e.left)).coerceAtMost(PassiveExpansion.MAX_GEMS)
+        gemBalance=(gemBalance+campaignGems(e)).coerceAtMost(PassiveExpansion.MAX_GEMS)
         if (e.players > 1 || e.left) return false
         val old = best[e.difficulty.ordinal]
         if (old != null && old.score >= e.score) return false

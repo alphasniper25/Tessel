@@ -154,9 +154,10 @@ class CampaignBook {
     fun completed(run:UUID)=entries[run]?.let{it.flags and 1!=0}==true
     fun markEnded(run:UUID):Boolean {val e=entries[run]?:return false;if(e.flags and 1!=0)return false;e.flags=e.flags or 1;return true}
     /** Executes inside the same ledger transaction as the result and completed flag. */
-    fun finish(run:UUID,frame:TankEvolution?,won:Boolean):TankXpAward? {
+    fun finish(run:UUID,frame:TankEvolution?,won:Boolean,rewardPercent:Int=100):TankXpAward? {
         if(!markEnded(run) || frame==null || unranked(run))return null
-        return addTankXp(frame,if(won)Rules.Xp.victoryFinish else Rules.Xp.defeatFinish)
+        val base=if(won)Rules.Xp.victoryFinish else Rules.Xp.defeatFinish
+        return addTankXp(frame,(base*rewardPercent+50)/100)
     }
     private fun addTankXp(frame:TankEvolution,amount:Int):TankXpAward {
         val before=experience(frame)

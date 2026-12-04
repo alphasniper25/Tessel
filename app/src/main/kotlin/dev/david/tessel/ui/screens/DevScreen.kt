@@ -162,11 +162,11 @@ fun DevScreen(
                                 scope.launch {
                                     try {
                                         val n=withContext(Dispatchers.IO){if(tanks)onMaxTanks?.invoke() ?: 0 else onCatalog(buy)}
-                                        status=if(n==0)"No changes saved" else if(buy)"$n unlocks saved" else "$n entries discovered"
+                                        status=when { n<0->"Changes could not be saved"; n==0->"Already complete"; buy->"$n unlocks saved"; else->"$n entries discovered" }
                                     }finally{busy=false}
                                 }
                             }
-                            ActionLine("Buy all","Own all cosmetics and upgrades. Bring every tank to level 10.",!busy){apply(true)}
+                            ActionLine("Buy all","Max all shop items, abilities, tank levels and research. Prestige the passive tree and every tank to the cap.",!busy){apply(true)}
                             if(onMaxTanks!=null)ActionLine("Max tank tree","Unlock all 33 tanks, prestige tiers, stat ranks, abilities and drone commands.",!busy){apply(true,true)}
                             ActionLine("Discover all","Reveal every tank, enemy, perk and upgrade in the Logbook.",!busy){apply(false)}
 

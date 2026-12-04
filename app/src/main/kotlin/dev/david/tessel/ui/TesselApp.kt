@@ -293,7 +293,7 @@ internal fun TesselApp(
                     SecondaryButton("Leave Game", abandonCoop, tint = c.danger)
                     if (lost?.host == true) {
                         // Saved with everyone in it, so the missing player has their seat next time.
-                        if(!training) SecondaryButton("Multiplayer Pause", game::saveForLater)
+                        if(!training) SecondaryButton("Save co-op run", game::saveForLater)
                         PrimaryButton("Play On Without Them", {
                             lobby.continueWithout()
                             game.resume()
@@ -349,6 +349,8 @@ internal fun TesselApp(
                 },
                 onDelete = game::discardSave,
                 initialCharacter = settings.tankClass,
+                ledger = ledger,
+                loadouts = settings.tankLoadouts,
                 look = settings.tankLook,
                 onBack = { playOpen=false;game.menuSound() },
                 onNewCharacter = { character ->
@@ -373,6 +375,7 @@ internal fun TesselApp(
                 lobby = lobby,
                 state = lobbyState,
                 saved = saved,
+                ledger = ledger,
                 settings = settings,
                 onChange = store::update,
                 onBack = {

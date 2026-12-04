@@ -2,7 +2,7 @@
 package dev.david.tessel.core.balance
 
 object GameBalance {
-    const val CHECKSUM = "5d13e4982ee62a5a102b3661816cee8d580012035bb960ac8524cfb032a5e880"
+    const val CHECKSUM = "dd7584cfa7f8797910d35b381ff17af3090eb4163e39eec015cb0bc114c28937"
     class DifficultyTuning(
         val spawn: Float,
         val speed: Float,
@@ -1104,10 +1104,11 @@ object GameBalance {
             operator fun get(id: Int) = rows[id]
         }
         object AccountGold {
-            const val perStage: Int = 2
+            const val perStage: Int = 3
             const val perBoss: Int = 5
             const val bossLimit: Int = 10
-            const val victory: Int = 25
+            const val victory: Int = 50
+            const val coopBonusPercent: Int = 25
         }
         object Daily {
             val DAY_1 = DailyReward(100, 0)
@@ -1154,6 +1155,10 @@ object GameBalance {
             const val ITEM_23: Int = 80
             const val ITEM_24: Int = 85
             const val ITEM_25: Int = 85
+        }
+        object BossGems {
+            const val soloBossesPerGem: Int = 2
+            const val coopBossesPerGem: Int = 1
         }
     }
     object Organic {
@@ -1203,11 +1208,11 @@ object GameBalance {
             const val level8: Int = 98
             const val level9: Int = 124
             const val level10: Int = 154
-            const val ticksPerPoint: Int = 135
+            const val ticksPerPoint: Int = 108
             const val minActiveTicks: Int = 90
             const val tierBonusPercent: Int = 25
             const val defeatFinish: Int = 2
-            const val victoryFinish: Int = 8
+            const val victoryFinish: Int = 16
             const val gemsPerMissingXp: Int = 1
             const val maxPerStage: Int = 48
         }

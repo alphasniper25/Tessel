@@ -463,7 +463,7 @@ fun UpgradeWorkspace(shop:ShopView,vibrate:Boolean,onBuy:(Int)->Unit,onHeal:()->
                     Spacer(Modifier.height(12.dp))
                     Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                         SecondaryButton("Cancel",{exit=false})
-                        PrimaryButton(if(shop.devPreview)"Exit trial" else "Save & Exit",onSave)
+                        PrimaryButton(if(shop.devPreview)"Exit trial" else if(shop.coop)"Save co-op run" else "Save & Exit",onSave)
                     }
                 }
                 pending && tab==0->RewardChoices(shop){feedback();onPerk(it)}

@@ -5235,13 +5235,20 @@
               "minimum": 0,
               "maximum": 100000,
               "description": "Extra victory Gold."
+            },
+            "coopBonusPercent": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100,
+              "description": "Additional percent of earned Gold and tank XP for co-op campaigns."
             }
           },
           "required": [
             "perStage",
             "perBoss",
             "bossLimit",
-            "victory"
+            "victory",
+            "coopBonusPercent"
           ],
           "additionalProperties": false
         },
@@ -5502,6 +5509,28 @@
             "ITEM_25"
           ],
           "additionalProperties": false
+        },
+        "bossGems": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "soloBossesPerGem": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10,
+              "description": "Boss defeats per permanent Gem at campaign settlement."
+            },
+            "coopBossesPerGem": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10,
+              "description": "Boss defeats per permanent Gem at campaign settlement."
+            }
+          },
+          "required": [
+            "soloBossesPerGem",
+            "coopBossesPerGem"
+          ]
         }
       },
       "required": [
@@ -5517,7 +5546,8 @@
         "accountGold",
         "daily",
         "cosmeticGems",
-        "cosmeticCosts"
+        "cosmeticCosts",
+        "bossGems"
       ],
       "additionalProperties": false
     },

@@ -8,8 +8,8 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PassiveExpansionTest{
-    private fun run(d:Difficulty=Difficulty.NORMAL,stage:Int=50,won:Boolean=true,left:Boolean=false,players:Int=1)=RunEntry(
-        endedAt=1,difficulty=d,stage=stage,seconds=1400,score=100,kills=100,coins=1000,bosses=10,players=players,killedBy=-1,left=left,
+    private fun run(d:Difficulty=Difficulty.NORMAL,stage:Int=50,won:Boolean=true,left:Boolean=false,players:Int=1,bosses:Int=10)=RunEntry(
+        endedAt=1,difficulty=d,stage=stage,seconds=1400,score=100,kills=100,coins=1000,bosses=bosses,players=players,killedBy=-1,left=left,
         damage=1000,shots=100,hitsTaken=0,downed=0,revives=0,upgrades=10,won=won)
     private fun richLedger(victories:Int=40):Ledger=Ledger().also{l->repeat(victories){l.record(run(Difficulty.IMPOSSIBLE))};listOf(0,1,3,6,8).forEach{assertTrue(l.buyResearch(it))}}
     private fun ownedTree(frame:TankEvolution):Set<String>{
@@ -22,11 +22,11 @@ class PassiveExpansionTest{
         return owned
     }
 
-    @Test fun gemsRequireVictoryAndUnlockConnectedNodes(){
+    @Test fun bossProgressAndVictoryPayGemsAndUnlockConnectedNodes(){
         val l=Ledger()
-        l.record(run(won=false));l.record(run(stage=49));l.record(run(left=true));l.recordDuel(true)
-        assertEquals(0,l.gems)
-        l.record(run(Difficulty.IMPOSSIBLE));assertEquals(4,l.gems)
+        l.record(run(stage=11,won=false,bosses=2));l.record(run(left=true));l.recordDuel(true)
+        assertEquals(1,l.gems)
+        l.record(run(Difficulty.IMPOSSIBLE));assertEquals(10,l.gems)
         val root=PassiveExpansion.root(0);val family=PassiveExpansion.root(PassiveExpansion.familyId(TankEvolution.OVERLORD))
         assertFalse(l.buyExpansion(root))
         assertTrue(l.buyResearch(0))

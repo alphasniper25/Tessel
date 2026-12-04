@@ -33,7 +33,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import dev.david.tessel.core.content.Difficulty
-import dev.david.tessel.core.content.Balance
+import dev.david.tessel.core.stats.Ledger
+import dev.david.tessel.core.content.TankEvolution
+import dev.david.tessel.core.content.TankLoadout
 import dev.david.tessel.ui.components.BackButton
 import dev.david.tessel.ui.components.Divider
 import dev.david.tessel.core.content.CharacterDef
@@ -65,6 +67,8 @@ fun PlayPanel(
     initialCharacter: CharacterDef = CharacterDef.BALANCED,
     look: dev.david.tessel.core.content.TankLook = dev.david.tessel.core.content.TankLook(),
     onBack: (() -> Unit)? = null,
+    ledger:Ledger?=null,
+    loadouts:Map<TankEvolution,TankLoadout> = emptyMap(),
 ) {
     val c = Theme.colors
     val full = saves.size >= SoloSaves.SLOTS
@@ -90,14 +94,7 @@ fun PlayPanel(
                     Spacer(Modifier.height(2.dp))
                     Text("Starting tank",Type.footnote,c.ink2)
                     Segmented(CharacterDef.entries.map{it.label},selected,{selected=it})
-                    Row(Modifier.fillMaxWidth().background(c.surface,RoundedCornerShape(8.dp)).padding(horizontal=8.dp,vertical=4.dp),
-                        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                        TankPreview(frame,look,Modifier.size(40.dp))
-                        Column(Modifier.weight(1f)){
-                            Text("HP ${(Balance.PLAYER_HP+difficulty.bonusHp+frame.extraHp).coerceAtLeast(1)}  ·  DMG ${(frame.damageScale*100).toInt()}%",Type.footnote.merge(Type.numbers),c.ink)
-                            Text("Speed ${(frame.speedScale*100).toInt()}%  ·  Fire ${(frame.fireScale*100).toInt()}%",Type.footnote.merge(Type.numbers),c.ink2)
-                        }
-                    }
+                    CharacterPreview(frame,look,difficulty,ledger=ledger,loadouts=loadouts)
                     Text(frame.description,Type.footnote,c.ink2)
                 }
             }

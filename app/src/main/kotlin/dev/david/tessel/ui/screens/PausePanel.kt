@@ -69,7 +69,8 @@ fun PausePanel(
                         SecondaryButton("Leave Tutorial", onLeave, Modifier.fillMaxWidth())
                     } else {
                         if (!duel) {
-                            SecondaryButton(if (coop) "Multiplayer Pause" else "Save and Quit", { asking = Asking.SAVE }, Modifier.fillMaxWidth())
+                            if (coop) PrimaryButton("Save co-op run", { asking = Asking.SAVE }, Modifier.fillMaxWidth())
+                            else SecondaryButton("Save and Quit", { asking = Asking.SAVE }, Modifier.fillMaxWidth())
                             Spacer(Modifier.height(Space.x3))
                         }
                         SecondaryButton(if (coop) "Leave Game" else "Leave Run", { asking = Asking.LEAVE }, Modifier.fillMaxWidth(), tint = c.danger)
@@ -77,7 +78,7 @@ fun PausePanel(
                 }
                 Asking.SAVE -> Confirm(
                     question = if (coop) "Save and stop for everyone?" else "Save this run and quit?",
-                    detail = stats?.let { picksUp(it.stage) } ?: "",
+                    detail = listOfNotNull(stats?.let { picksUp(it.stage) }, if(coop) "Find it on the host’s phone in Play together → Saved co-op runs." else null).joinToString(" "),
                     action = if (coop) "Save and Stop" else "Save and Quit",
                     danger = false,
                     onCancel = { asking = Asking.NOTHING },
@@ -92,7 +93,7 @@ fun PausePanel(
                     detail = when {
                         !coop -> "The run is not kept. Save and Quit keeps it for later."
                         duel && host -> "The duel ends for everyone."
-                        host -> "The game ends for everyone and is not saved. Multiplayer Pause keeps it."
+                        host -> "The game ends for everyone and is not saved. Use Save co-op run to keep it."
                         else -> "The others carry on without you."
                     },
                     action = "Leave",

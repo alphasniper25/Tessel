@@ -47,7 +47,7 @@ import dev.david.tessel.ui.theme.*
             if(tab==0){
                 FitText("Hosted on this phone · ${runs.size} / ${Rooms.slots} slots",14f,c.ink2,Modifier.fillMaxWidth())
                 val shown=runs.filter { r->r.name.contains(query,true)||r.checkpoint.names.any{it.isNotBlank()&&it.contains(query,true)} }
-                if(shown.isEmpty())FitText("No matching saved runs",18f,c.ink,Modifier.fillMaxWidth())
+                if(shown.isEmpty())FitText(if(runs.isEmpty())"Co-op runs saved by this host appear here" else "No matching saved runs",18f,c.ink,Modifier.fillMaxWidth())
                 for(r in shown){
                     val id=r.id.toString();val cp=r.checkpoint
                     Column(Modifier.fillMaxWidth().depotPanel().padding(8.dp)){
@@ -56,7 +56,7 @@ import dev.david.tessel.ui.theme.*
                         FitText("$checkpoint · ${cp.difficulty.label} · ${r.transport} · "+cp.names.filter{it.isNotBlank()}.joinToString(),13f,c.ink2,Modifier.fillMaxWidth())
                         if(editing==id)CrewField("Run name",entry){entry=it}
                         Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){
-                            DepotAction("Continue · "+if(online)"Online" else "Local",{continueRun(cp)},Modifier.weight(1f).height(32.dp),enabled=ready)
+                            DepotAction("Continue · "+if(online)"Online" else "Local",{continueRun(cp)},Modifier.weight(1f).height(40.dp),enabled=ready,primary=true)
                             DepotAction(if(editing==id)"Save name" else "Rename",{
                                 if(editing==id){if(!store.rename(r.id,entry))note="Could not save name";editing=""}else{entry=r.name;editing=id}
                             },Modifier.weight(1f).height(32.dp))

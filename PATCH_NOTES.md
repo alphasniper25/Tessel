@@ -1,5 +1,13 @@
 # TESSEL patch notes
 
+## Alpha 18.34 · Build 82 source update
+
+- [x] Remove permanent player-color circles in co-op. Shields, status effects and downed-player indicators still show when needed.
+- [x] Show the selected starting tank with its equipped appearance, HP, per-shot damage, movement speed and firing rate in solo and co-op setup. Values use the campaign difficulty and the player's research.
+- [x] Put **Saved co-op runs** and the hosted save count at the top of **Play together**. The host can save from pause or between stages and find the **Continue** action in that list.
+- [x] Make developer **Buy all** complete the final research cycle after prestige 3 for the passive tree and all 33 tanks, including levels, specialist abilities and shop ownership.
+- [x] Speed up permanent upgrades. On Normal, each cleared stage earns 3 Gold, each defeated boss earns 5 Gold, and victory adds 50 Gold before bonuses. A full Normal clear with ten bosses and no Fortune pays 250 Gold and 7 Gems solo, or 312 Gold and 12 Gems per co-op player. Each eligible stage earns tank XP faster, and victory awards 16 finishing tank XP solo or 20 in co-op. Partial runs also pay boss Gems at settlement, one per two bosses solo or one per boss in co-op.
+
 ## Alpha 18.33 · Build 81
 
 - Hulls, stripes, trim and fittings now rotate around the same chassis center. The turret tracks aim separately. The hangar, garage and shop use a single preview drawing path.

@@ -3,6 +3,20 @@ package dev.david.tessel.core.sim
 import dev.david.tessel.core.content.*
 import java.util.Locale
 
+/** Opening campaign stats, evaluated with the same class and research as a fresh combat seat. */
+data class StartingTankStats(val hp:Int,val damage:Float,val speed:Float,val fireRate:Float,val bulletRadius:Float) {
+    companion object {
+        fun forClass(character:CharacterDef,difficulty:Difficulty,core:Long,profile:ExpansionProfile):StartingTankStats {
+            val p=PlayerState()
+            p.reset(1,difficulty.bonusHp)
+            p.chooseCharacter(0,character,difficulty.bonusHp)
+            p.seedResearch(0,core)
+            p.expansionProfiles[0]=profile
+            return StartingTankStats(p.maxHp[0],p.damage(0),p.moveSpeed(0),p.fireRate(0),p.bulletRadius(0))
+        }
+    }
+}
+
 /** Read-only technical sheet derived from the same frame and baseline player
  * formulas used in combat. No ledger, World, networking or saves involved. */
 data class ArsenalStat(val label:String,val value:String)

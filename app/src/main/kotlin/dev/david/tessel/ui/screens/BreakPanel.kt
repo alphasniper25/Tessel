@@ -42,7 +42,7 @@ fun BreakPanel(
             Text("Time for a Break", Type.title2, c.ink)
             Spacer(Modifier.height(Space.x1))
             val detail = if (coop) {
-                "A phone in the team reached its break reminder, so the game is paused for everyone. Saving keeps the run for another day."
+                "A phone in the team reached its break reminder, so the game is paused for everyone. Find saved runs on the host’s phone in Play together → Saved co-op runs."
             } else {
                 val spent = if (minutes > 0) "about $minutes minutes" else "a while"
                 "You have been playing for $spent. The game is paused, and saving keeps the run for another day."
@@ -52,7 +52,7 @@ fun BreakPanel(
             if (duel) {
                 PrimaryButton("Keep Playing", onKeepPlaying, Modifier.fillMaxWidth())
             } else {
-                PrimaryButton(if (coop) "Multiplayer Pause" else "Save and Quit", onSave, Modifier.fillMaxWidth())
+                PrimaryButton(if (coop) "Save co-op run" else "Save and Quit", onSave, Modifier.fillMaxWidth())
                 Spacer(Modifier.height(Space.x3))
                 SecondaryButton("Keep Playing", onKeepPlaying, Modifier.fillMaxWidth())
             }

@@ -3,6 +3,7 @@ package dev.david.tessel.ui.screens
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings as AndroidSettings
+import dev.david.tessel.core.stats.Ledger
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import dev.david.tessel.platform.net.RoomBrowser
@@ -96,13 +97,14 @@ import kotlinx.coroutines.delay
 /** Combined P01/P02: the same connection hub for local and TLS relay sessions. */
 @Composable
 internal fun LobbyScreen(lobby:CoopLobby,state:LobbyState,saved:Checkpoint?,settings:Settings,onBack:()->Unit,
-    onChange:((Settings)->Settings)->Unit={},directory:RoomBrowser=remember{RoomDirectory()},serverProbe:((Boolean,String)->Unit)->Unit={result->RelayTransport.probe(DefaultRelay.URL,false,DefaultRelay.PIN,result)}){
+    onChange:((Settings)->Settings)->Unit={},ledger:Ledger?=null,directory:RoomBrowser=remember{RoomDirectory()},serverProbe:((Boolean,String)->Unit)->Unit={result->RelayTransport.probe(DefaultRelay.URL,false,DefaultRelay.PIN,result)}){
     AdaptiveMenu{
-        UnifiedMultiplayerHub(lobby,state,saved,settings,onBack,onChange,directory,serverProbe)
+        UnifiedMultiplayerHub(lobby,state,saved,settings,onBack,onChange,directory,serverProbe,ledger)
     }
 }
 @Composable
-private fun UnifiedMultiplayerHub(lobby:CoopLobby,state:LobbyState,saved:Checkpoint?,settings:Settings,onBack:()->Unit,onChange:((Settings)->Settings)->Unit,directory:RoomBrowser,serverProbe:((Boolean,String)->Unit)->Unit){
+private fun UnifiedMultiplayerHub(lobby:CoopLobby,state:LobbyState,saved:Checkpoint?,settings:Settings,onBack:()->Unit,onChange:((Settings)->Settings)->Unit,directory:RoomBrowser,serverProbe:((Boolean,String)->Unit)->Unit,ledger:Ledger?){
+    val hostedRuns by lobby.save.runs.collectAsState()
     val c=Theme.colors;val context=LocalContext.current
     var online by rememberSaveable{mutableStateOf(lobby.isRelay||state is LobbyState.Idle)}
     var library by rememberSaveable{mutableStateOf(false)}
@@ -235,13 +237,13 @@ private fun UnifiedMultiplayerHub(lobby:CoopLobby,state:LobbyState,saved:Checkpo
         Row(Modifier.fillMaxWidth().height(46.dp).depotPanel().padding(horizontal=5.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
             DepotAction("Home",onBack,Modifier.width(75.dp).height(38.dp))
             FitText(if(inPrep)"MATCH PREPARATION" else "PLAY TOGETHER",23f,c.ink,Modifier.weight(1f),true)
-            if (!inPrep) DepotAction("Runs & friends",{library=true},Modifier.width(100.dp).height(36.dp))
+            if (!inPrep) DepotAction("Saved co-op runs (${hostedRuns.size})",{library=true},Modifier.width(150.dp).height(42.dp).testTag("hosted-saves"),primary=true)
             if (online && state is LobbyState.Hosting && state.code.isNotBlank()) DepotAction("Share code",lobby::shareRoom,Modifier.width(98.dp).height(36.dp))
             FitText(if(online)"ONLINE / TLS" else "LOCAL MULTIPLAYER",12f,if(online)c.ink2 else c.accent,Modifier.widthIn(max=140.dp),true)
         }
         if(inPrep){
             if(online && state is LobbyState.Hosting)FitText(if(listed)"Room listed in search" else "Waiting for directory · direct invites work",12f,c.ink2,Modifier.fillMaxWidth())
-            if(state is LobbyState.Hosting || state is LobbyState.Joined) RoomPreparation(lobby,state)
+            if(state is LobbyState.Hosting || state is LobbyState.Joined) RoomPreparation(lobby,state,settings,ledger)
             else Column(Modifier.weight(1f).fillMaxWidth().depotPanel().padding(8.dp)){
                 Stage(lobby,state)
             }
@@ -422,7 +424,7 @@ private fun readyLabel(status: LobbyStatus?, index: Int, role: String?): String 
 }
 
 @Composable
-private fun RoomPreparation(lobby:CoopLobby,state:LobbyState){
+private fun RoomPreparation(lobby:CoopLobby,state:LobbyState,settings:Settings,ledger:Ledger?){
     val host=state as? LobbyState.Hosting
     val guest=state as? LobbyState.Joined
     val resume=host?.resume
@@ -449,6 +451,8 @@ private fun RoomPreparation(lobby:CoopLobby,state:LobbyState){
                 })
             }
             if(!localRoom && host!=null)FitText(if(host.accessPin.isNotEmpty())"Private · six-digit entry code" else "Public · anyone can join",12f,c.ink2)
+            if(choice!=null && resume==null && status?.training!=true)
+                CharacterPreview(choice.character,settings.tankLook,difficulty,compact=true,ledger=ledger,loadouts=settings.tankLoadouts)
             FitText("Players · $ready / ${names.size} ready",14f,c.ink,Modifier.fillMaxWidth(),true)
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(3.dp)){
                 names.forEachIndexed{i,name->
@@ -460,21 +464,22 @@ private fun RoomPreparation(lobby:CoopLobby,state:LobbyState){
             }
         }
         Column(Modifier.weight(.57f).fillMaxHeight().depotPanel().padding(8.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
-            if(host!=null && resume==null)
-                Segmented(listOf("Campaign","Tutorial"),if(status?.training==true)1 else 0,{lobby.chooseTraining(it==1)})
-            if(status?.training==true){
-                FitText("Training boss · loaned loadout",16f,c.ink,Modifier.fillMaxWidth(),true)
-                if(choice!=null)Segmented(dev.david.tessel.core.tutorial.Showcase.entries.map{it.frame.label},choice.preset,lobby::choosePreset)
-            } else {
-            FitText(if(resume!=null)"Saved run · Stage ${resume.stage}" else "Campaign difficulty",16f,c.ink,Modifier.fillMaxWidth(),true)
-            if(host!=null && resume==null)Segmented(Difficulty.entries.map{it.label},difficulty.ordinal,{lobby.setRoomDifficulty(Difficulty.entries[it])})
-            else FitText(difficulty.label,15f,c.accent)
-            if(choice!=null && resume==null){
-                FitText("Your tank class",14f,c.ink,Modifier.fillMaxWidth(),true)
-                Segmented(CharacterDef.entries.map{it.label},choice.character.ordinal,{lobby.chooseCharacter(CharacterDef.fromId(it))})
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                if(host!=null && resume==null)
+                    Segmented(listOf("Campaign","Tutorial"),if(status?.training==true)1 else 0,{lobby.chooseTraining(it==1)})
+                if(status?.training==true){
+                    FitText("Training boss · loaned loadout",16f,c.ink,Modifier.fillMaxWidth(),true)
+                    if(choice!=null)Segmented(dev.david.tessel.core.tutorial.Showcase.entries.map{it.frame.label},choice.preset,lobby::choosePreset)
+                } else {
+                FitText(if(resume!=null)"Saved run · Stage ${resume.stage}" else "Campaign difficulty",16f,c.ink,Modifier.fillMaxWidth(),true)
+                if(host!=null && resume==null)Segmented(Difficulty.entries.map{it.label},difficulty.ordinal,{lobby.setRoomDifficulty(Difficulty.entries[it])})
+                else FitText(difficulty.label,15f,c.accent)
+                if(choice!=null && resume==null){
+                    FitText("Your tank class",14f,c.ink,Modifier.fillMaxWidth(),true)
+                    Segmented(CharacterDef.entries.map{it.label},choice.character.ordinal,{lobby.chooseCharacter(CharacterDef.fromId(it))})
+                }
+                }
             }
-            }
-            Spacer(Modifier.weight(1f))
             FitText(when{choice==null->"Synchronizing lobby…";names.size<2->"Waiting for a second player";guest!=null->"The host starts when everyone is ready";else->"Everyone must be ready to start"},12f,c.ink2,Modifier.fillMaxWidth(),maxLines=2)
             Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){
                 DepotAction(if(choice?.ready==true)"Not ready" else "Ready",{choice?.let{lobby.setReady(!it.ready)}},Modifier.weight(1f).height(38.dp),enabled=choice!=null)

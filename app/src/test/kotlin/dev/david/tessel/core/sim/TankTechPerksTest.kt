@@ -79,8 +79,12 @@ class TankTechPerksTest {
         assertFalse(Wire.currentLobbyRules(Wire.lobbySync().copyOf(4)))
     }
 
-    @Test fun prestigeAddsPermanentPowerEvenWhenEveryGemUpgradeIsOwned(){
-        val l=Ledger().apply{buyEverything()}
+    @Test fun prestigeAddsPermanentPowerAndPreservesOwnedFittings(){
+        val l=Ledger().apply {
+            setTestWallet(true,true)
+            completeCycle(basic)
+        }
+        val initialFitting=TankFitting.rank(basic,l.expansions)
         var profile=l.expansionProfile
         val sibling=profile.factor(TankEvolution.TWIN,ExpansionEffect.POWER)
         for(cycle in 1..B.Organic.prestigeCap){
@@ -96,7 +100,7 @@ class TankTechPerksTest {
             assertEquals(sibling,next.factor(TankEvolution.TWIN,ExpansionEffect.POWER),0f)
             assertEquals(1,CampaignBook.level(l.campaign.experience(basic)))
             assertEquals(cycle,l.level(basic))
-            assertEquals(TankMastery.MAX_RANK,TankFitting.rank(basic,l.expansions))
+            assertEquals(initialFitting,TankFitting.rank(basic,l.expansions))
             profile=next
         }
         assertEquals(profile,Ledger.read(l.write())!!.expansionProfile)

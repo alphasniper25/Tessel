@@ -26,6 +26,19 @@ import org.robolectric.annotation.Config
 class MenuPatchInteractionTest{
     @get:Rule val ui=createAndroidComposeRule<ComponentActivity>()
 
+    @Test fun soloClassSelectionUpdatesThePreviewAndStartsThatClass() {
+        var started:CharacterDef? = null
+        ui.setContent { TesselTheme {
+            PlayPanel(emptyList(),Difficulty.NORMAL,0,{}, {}, {}, {},onNewCharacter={started=it})
+        } }
+        ui.onNodeWithContentDescription("Balanced starting tank").assertIsDisplayed()
+        ui.onNodeWithText("Striker").performClick()
+        ui.onNodeWithContentDescription("Striker starting tank").assertIsDisplayed()
+        ui.onNodeWithText("shots/s",substring=true).assertIsDisplayed()
+        ui.onNodeWithText("New Run").performClick()
+        ui.runOnIdle { assertEquals(CharacterDef.STRIKER,started) }
+    }
+
     @Test fun progressResetExecutesOnlyAfterConfirmation() {
         val calls = java.util.concurrent.atomic.AtomicInteger()
         ui.setContent { TesselTheme {
@@ -292,17 +305,22 @@ class MenuPatchInteractionTest{
         val game=dev.david.tessel.platform.game.GameSurfaceView(ui.activity)
         val lobby=dev.david.tessel.platform.net.CoopLobby(ui.activity,game)
         val names=(1..7).map{"Player $it"}
-        val ready=dev.david.tessel.core.net.LobbyStatus(1,0,List(8){dev.david.tessel.core.net.LobbyChoice(ready=true)})
+        val ready=dev.david.tessel.core.net.LobbyStatus(1,0,List(8){dev.david.tessel.core.net.LobbyChoice(character=if(it==1)CharacterDef.VANGUARD else CharacterDef.STRIKER,ready=true)})
         var state by mutableStateOf<dev.david.tessel.platform.net.LobbyState>(dev.david.tessel.platform.net.LobbyState.Idle)
         ui.setContent{TesselTheme{LobbyScreen(lobby,state,null,dev.david.tessel.platform.store.Settings(),{},serverProbe={it(false,"Offline fixture")})}}
+        ui.onNodeWithText("Saved co-op runs (0)").assertIsDisplayed().performClick()
+        ui.onNodeWithText("Hosted on this phone",substring=true).assertIsDisplayed()
+        ui.onNodeWithText("Lobby").performClick()
         ui.onNodeWithText("CREATE ROOM").assertIsDisplayed()
         ui.onNodeWithText("JOIN ROOM").assertIsDisplayed()
         ui.onNodeWithTag("room-code-field").assertIsDisplayed()
         ui.runOnIdle{state=dev.david.tessel.platform.net.LobbyState.Hosting("ABC234",names,readiness=ready)}
+        ui.onNodeWithContentDescription("Striker starting tank").assertIsDisplayed()
         ui.onNodeWithText("Start").assertIsDisplayed().assertIsEnabled()
         ui.onNodeWithText("Not ready").assertIsDisplayed()
         ui.onNodeWithText("Impossible").assertIsDisplayed()
         ui.runOnIdle{state=dev.david.tessel.platform.net.LobbyState.Joined("Host","ABC234",listOf("Host")+names,ready.copy(self=1))}
+        ui.onNodeWithContentDescription("Vanguard starting tank").assertIsDisplayed()
         ui.onNodeWithText("Not ready").assertIsDisplayed().assertIsEnabled()
         ui.onNodeWithText("Start").assertDoesNotExist()
     }

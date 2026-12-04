@@ -320,7 +320,7 @@ class Screenshots {
             page = k
             compose.mainClock.advanceTimeBy(1500)
             if (k == 2) {
-                compose.onNodeWithText("Multiplayer Pause").performClick()
+                compose.onNodeWithText("Save co-op run").performClick()
                 compose.mainClock.advanceTimeBy(500)
             }
             compose.waitForIdle()

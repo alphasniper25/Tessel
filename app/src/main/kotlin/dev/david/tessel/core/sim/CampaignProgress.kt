@@ -34,7 +34,9 @@ class CampaignProgress {
         val f=TankEvolution.entries.getOrNull(frame[p])?:return null
         val participated=active[p]>=Xp.minActiveTicks || w.players.kills[p]>kills[p] || w.players.dealt[p]>damage[p] || w.players.revived[p]>revives[p]
         if(!participated)return null
-        val points=if(!cleared)0 else ((active[p].toLong()*(100+f.tier*Xp.tierBonusPercent))/(100*Xp.ticksPerPoint)).toInt().coerceIn(1,Xp.maxPerStage)
+        val percent = if (w.playerCount>1) 100+dev.david.tessel.core.balance.GameBalance.Economy.AccountGold.coopBonusPercent else 100
+        val points = if (cleared) (active[p].toLong()*(100+f.tier*Xp.tierBonusPercent)*percent /
+            (10_000L*Xp.ticksPerPoint)).toInt().coerceIn(1,Xp.maxPerStage) else 0
         return StageReceipt(id,stage,f,points,(w.players.kills[p]-kills[p]).coerceIn(0,10000),(w.bossesDown-bosses).coerceIn(0,32),cleared)
     }
 }

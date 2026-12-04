@@ -1,6 +1,7 @@
 package dev.david.tessel.platform.store
 
 import dev.david.tessel.core.stats.Ledger
+import dev.david.tessel.core.stats.teamRewardPercent
 import dev.david.tessel.core.stats.RunEntry
 import dev.david.tessel.core.content.TankEvolution
 import dev.david.tessel.core.stats.TankXpAward
@@ -110,7 +111,7 @@ class LedgerStore(private val file: File) {
             }
             if(!next.campaign.open(id))return@confirmed false
             val tank=finalFrame?.takeUnless{entry.left || next.infiniteGold || next.infiniteGems}
-            xp=next.campaign.finish(id,tank,entry.won)
+            xp=next.campaign.finish(id,tank,entry.won,entry.teamRewardPercent)
             if(!next.campaign.unranked(id)){
                 best=next.record(entry)
                 if(tally!=null)next.merge(tally)
@@ -138,13 +139,14 @@ class LedgerStore(private val file: File) {
     }
     fun maxTankTree():Int = modifyDeveloperCatalog { it.maxTankTree() }
     private fun modifyDeveloperCatalog(change:(Ledger)->Int):Int {
-        var count=0
+        // A negative result distinguishes a refused/failed write from an already complete catalogue.
+        var count=-1
         val saved=confirmed {
             if(!accountAtHome || !dev.david.tessel.BuildConfig.DEBUG || !developerUnlocked)return@confirmed false
             count=change(it)
             count>0
         }
-        return if(saved)count else 0
+        return if(saved || count==0)count else -1
     }
     fun reserveShopAd(day:Long,token:Long,gems:Boolean=false)=confirmed{
         dev.david.tessel.BuildConfig.DEBUG && !it.infiniteGold && !it.infiniteGems &&

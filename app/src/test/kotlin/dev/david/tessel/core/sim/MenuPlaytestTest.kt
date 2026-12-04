@@ -43,9 +43,11 @@ class MenuPlaytestTest {
         assertTrue(Workshop.ids.all{Workshop.owned(r,it)})
         assertTrue(OrganicResearch.bridges.all(r::ownsBridge))
         assertEquals(0,r.coreRemaining+r.ranksRemaining+r.gatesRemaining)
+        assertEquals(r.prestigeLimit(null),r.generalPrestige)
         for(f in TankEvolution.entries){
             assertEquals(10,dev.david.tessel.core.stats.CampaignBook.level(r.campaign.experience(f)))
-            assertEquals(0,r.level(f))
+            assertEquals(r.prestigeLimit(f),r.level(f))
+            assertTrue(Techniques.unlockLevels.indices.all { r.abilityUnlocked(f,it) })
             assertTrue(r.ownsTank(f));assertEquals(Techniques.MAX_RANK,Techniques.rank(f,r.expansions))
             assertTrue(TankMastery.effects.all{r.masteryRank(f,it)==TankMastery.MAX_RANK})
         }

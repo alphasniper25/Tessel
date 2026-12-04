@@ -1335,7 +1335,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         val by = Cause.type(run.killedBy)
         val entry=entryOf(run,left=false)
         val research=ledger?.state?.value?.campaignGold(entry) ?: 0
-        val gems=if(ledger!=null)PassiveExpansion.reward(run.difficulty,run.stage,run.won,false)else 0
+        val gems=ledger?.state?.value?.campaignGems(entry) ?: 0
         val frame=if(playingAs==Role.CLIENT)client?.latest?.evolution?.get(me) else world.players.evolution[me]
         val resultStore=ledger
         val best=if(id!=null && resultStore!=null){

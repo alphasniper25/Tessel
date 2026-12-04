@@ -1,7 +1,7 @@
-name: TESSEL Alpha.18.33 Build 81 validation
+name: TESSEL Alpha.18.34 Build 82 source validation
 on:
   push:
-    branches: [test/alpha18.33-cosmetic-alignment]
+    branches: [test/alpha18.34-progression-and-lobby]
 concurrency:
   group: alpha18-progression-${{ github.ref }}
   cancel-in-progress: true
@@ -56,19 +56,10 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: TESSEL-alpha18.33-android-regression
+          name: TESSEL-alpha18.34-android-regression
           path: app/build/test-results/testDebugUnitTest/
           if-no-files-found: ignore
           retention-days: 7
-      - name: Assemble requested Android playtest build
-        run: ./gradlew --no-daemon :app:assembleDebug
-      - uses: actions/upload-artifact@v4
-        with:
-          name: TESSEL-build81-signing-input
-          path: app/build/outputs/apk/debug/app-debug.apk
-          retention-days: 1
-          if-no-files-found: error
-
 
   tank-screenshots:
     runs-on: ubuntu-latest
@@ -90,7 +81,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: TESSEL-alpha18.33-native-previews
+          name: TESSEL-alpha18.34-native-previews
           path: |
             docs/tank-geometry/*.png
             docs/progression/*.png

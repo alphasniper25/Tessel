@@ -22,29 +22,42 @@ import dev.david.tessel.ui.components.*
 import dev.david.tessel.ui.theme.*
 
 @Composable
-fun TankPreview(character: CharacterDef, look: TankLook, modifier: Modifier = Modifier, evolution: TankEvolution = TankEvolution.BASIC, projectileRadius:Float=TankWeaponGeometry.baseRadius(evolution),paintOverride:Int?=null,overlaySkin:Boolean=false) {
+fun TankPreview(character: CharacterDef, look: TankLook, modifier: Modifier = Modifier, evolution: TankEvolution = TankEvolution.BASIC, projectileRadius:Float=TankWeaponGeometry.baseRadius(evolution),paintOverride:Int?=null,overlaySkin:Boolean=false, finishes:IntArray?=null) {
     val colors = Theme.colors
     val art = remember { TankArt() }
+    val finishArt = remember { dev.david.tessel.platform.game.FinishArt() }
     val bounds = remember(evolution,projectileRadius) { EvolutionPreviewGeometry.bounds(evolution,projectileRadius) }
     Canvas(modifier.clipToBounds()) {
         val pose = bounds.fit(size.width,size.height)
         if (pose.radius <= 0f) return@Canvas
-        art.draw(drawContext.canvas.nativeCanvas, pose.x, pose.y, pose.radius, pose.aimX, pose.aimY, character, look,
+        val radius = if ((finishes?.get(FinishSlot.CHARM.ordinal) ?: -1)>=0) pose.radius*.80f else pose.radius
+        art.draw(drawContext.canvas.nativeCanvas, pose.x, pose.y, radius, pose.aimX, pose.aimY, character, look,
             if (colors.dark) dev.david.tessel.design.mix(colors.ink.toArgb(), colors.ground.toArgb(), .16f) else colors.ink.toArgb(),
             if (colors.dark) colors.ink.toArgb() else dev.david.tessel.design.mix(colors.ink.toArgb(), colors.ground.toArgb(), .32f), colors.ground.toArgb(), evolution=evolution,projectileRadius=projectileRadius,paintOverride=paintOverride,overlaySkin=overlaySkin)
+        if (finishes!=null) finishArt.body(drawContext.canvas.nativeCanvas,finishes,pose.x,pose.y,radius,-90f)
     }
 }
 
 @Composable
-fun CharacterPreview(character: CharacterDef, look: TankLook, difficulty: Difficulty, modifier: Modifier = Modifier, compact: Boolean = false) {
-    val c = Theme.colors
-    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        TankPreview(character, look, Modifier.size(if (compact) 48.dp else 66.dp))
-        Column(Modifier.weight(1f)) {
-            Text(character.label, Type.headline, c.ink)
-            Text("HP ${(Balance.PLAYER_HP + difficulty.bonusHp + character.extraHp).coerceAtLeast(1)}  ·  Damage ${(character.damageScale*100).toInt()}%", Type.footnote, c.ink)
-            Text("Speed ${(character.speedScale*100).toInt()}%  ·  Fire ${(character.fireScale*100).toInt()}%", Type.footnote, c.ink)
-            if (!compact) Text(character.description, Type.footnote, c.ink2)
+fun CharacterPreview(character:CharacterDef,look:TankLook,difficulty:Difficulty,modifier:Modifier=Modifier,
+                     compact:Boolean=false,ledger:Ledger?=null,loadouts:Map<TankEvolution,TankLoadout> = emptyMap()) {
+    val c=Theme.colors
+    val profile=remember(ledger,loadouts){ledger?.equippedProfile(loadouts) ?: ExpansionProfile.EMPTY}
+    val stats=remember(character,difficulty,ledger?.researchSkills,profile) {
+        dev.david.tessel.core.sim.StartingTankStats.forClass(character,difficulty,ledger?.researchSkills ?: 0L,profile)
+    }
+    val finishes=remember(ledger){ledger?.campaign?.let{book->IntArray(FinishSlot.entries.size){book.selected(it)}}}
+    fun number(value:Float)=String.format(java.util.Locale.US,"%.2f",value).trimEnd('0').trimEnd('.')
+    Row(modifier.fillMaxWidth().testTag("starting-tank-card").depotPanel().padding(6.dp),
+        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+        TankPreview(character,look,Modifier.size(if(compact) 58.dp else 72.dp)
+            .semantics{contentDescription="${character.label} starting tank"},
+            projectileRadius=stats.bulletRadius,paintOverride=finishes?.let{Workshop.paint(it[FinishSlot.PAINT.ordinal])},
+            overlaySkin=(finishes?.get(FinishSlot.SKIN.ordinal) ?: -1)>=0,finishes=finishes)
+        Column(Modifier.weight(1f)){
+            Text(character.label,Type.headline,c.ink)
+            Text("HP ${stats.hp}  ·  Damage ${number(stats.damage)}",Type.footnote.merge(Type.numbers),c.ink)
+            Text("Speed ${number(stats.speed)} u/s  ·  ${number(stats.fireRate)} shots/s",Type.footnote.merge(Type.numbers),c.ink2)
         }
     }
 }

@@ -570,10 +570,6 @@ class Renderer(private val density: Float, palette: Palette) {
         if (rawX !in 0f..canvas.width.toFloat() || centerY !in 0f..canvas.height.toFloat()) return
         val x = rawX
         val r = Balance.PLAYER_RADIUS * view.scale
-        if (w.playerCount > 1) {
-            line.color = teamColors[p % teamColors.size]; line.strokeWidth = 2f*density; line.alpha = 255
-            canvas.drawCircle(rawX, centerY, r + 3f*density, line)
-        }
         if(pl.poisonTicks[p]>0 || pl.stun[p]>0){line.color=if(pl.stun[p]>0) 0xFF8EB5FF.toInt() else 0xFF76CF8A.toInt();line.strokeWidth=2f*density;canvas.drawCircle(rawX,centerY,r+7f*density,line)}
         // Flip below the hull when there is no space above, not a detached screen-fixed bar.
         val droneHull = pl.evolution[p].drones
