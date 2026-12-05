@@ -505,8 +505,8 @@ class Renderer(private val density: Float, palette: Palette) {
                     line.color=0xFF81EBC8.toInt();line.strokeWidth=density;line.alpha=155
                     canvas.drawCircle(x,y,r*1.25f,line);line.alpha=255
                 }
-                droneArt.draw(canvas,x,y,r,d.angle[i],pl.evolution[p],body,accent,palette.ground,
-                    (d.hp[i].toFloat()/spec.hp).coerceIn(0f,1f),d.visualPulse[i]/12f)
+                droneArt.draw(canvas,x,y,r,d.angle[i],body,accent,
+                    d.hp[i].toFloat()/spec.hp,d.visualPulse[i]/12f,i==d.manualLeader[p])
             }
         }
     }

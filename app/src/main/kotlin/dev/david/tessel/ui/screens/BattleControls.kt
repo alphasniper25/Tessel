@@ -162,7 +162,10 @@ internal fun BattleControls(layout:Map<BattleButton,ButtonPlacement>,frame:TankE
     BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout).padding(4.dp)){
         PlacedButton(BattleButton.PAUSE,layout){shape->RoundAction("Pause",pause,shape=shape,pauseIcon=true)}
         if(showActions && frame.drones)for((index,button) in droneButtons.withIndex()){
-            PlacedButton(button,layout){shape->RoundAction(button.title,{command(index)},tech.droneCommand==index,shape)}
+            val manual = index == 2 && tech.droneCommand == dev.david.tessel.core.content.Techniques.MANUAL_COMMAND
+            val label = if (manual) "Lead" else button.title
+            PlacedButton(button,layout){shape->RoundAction(label,{command(index)},tech.droneCommand==index || manual,shape,
+                description=if(manual)"Manual drones. Aim to steer. Tap to guard." else if(index==2)"Guard. Tap again to steer drones." else label)}
         }
         if(showActions && tech.rank>0)PlacedButton(BattleButton.ABILITY,layout){shape->
             TechniqueControl(frame,tech.active,tech.cooldown,tech.choice,Modifier.fillMaxSize(),shape,tech.blocked,ability)

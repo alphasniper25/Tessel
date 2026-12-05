@@ -56,10 +56,10 @@ class Fleet74Test {
     }
     @Test fun swarmReservesAndPhaseWingExpireWithoutLeavingExtraProtection(){
         val swarm=world(TankEvolution.SWARM)
-        repeat(350){swarm.step(controls)}
-        assertEquals(8,swarm.droneWing.count(0));assertTrue(swarm.activateTechnique(0))
-        repeat(50){swarm.step(controls)};assertEquals(16,swarm.droneWing.count(0))
-        swarm.players.techniqueActive[0]=1;swarm.step(controls);assertEquals(8,swarm.droneWing.count(0))
+        repeat(24 * swarm.players.droneReplacementTicks(0) + 1){swarm.step(controls)}
+        assertEquals(24,swarm.droneWing.count(0));assertTrue(swarm.activateTechnique(0))
+        repeat(50){swarm.step(controls)};assertEquals(48,swarm.droneWing.count(0))
+        swarm.players.techniqueActive[0]=1;swarm.step(controls);assertEquals(24,swarm.droneWing.count(0))
         val elite=world(TankEvolution.DREADNOUGHT)
         assertTrue(elite.activateTechnique(0));elite.step(controls)
         val wing=elite.droneWing

@@ -155,7 +155,7 @@ class ExpansionProfile private constructor(private val counts:List<Int>, private
         else -> 0
     }
     fun withDroneCommand(frame:TankEvolution, command:Int):ExpansionProfile {
-        require(frame.drones && command in 0..2)
+        require(frame.drones && command in 0..Techniques.MANUAL_COMMAND)
         if(droneCommand(frame)==command)return this
         val updated=loadFlags.toMutableList()
         updated[frame.ordinal]=(updated[frame.ordinal] and 15) or (command shl 4)
@@ -276,7 +276,7 @@ class ExpansionProfile private constructor(private val counts:List<Int>, private
             }.toMutableList()
             if(includeCommands) for(frame in droneFrames){
                 val command=buf.get().toInt()
-                require(command in 0..2)
+                require(command in 0..Techniques.MANUAL_COMMAND)
                 flags[frame.ordinal]=flags[frame.ordinal] or (command shl 4)
             }
             require(counts.take(BASE_BYTES).withIndex().all{(i,n)->n<=PassiveExpansion.statCountLimit(i/ExpansionEffect.entries.size,ExpansionEffect.entries[i%ExpansionEffect.entries.size])})

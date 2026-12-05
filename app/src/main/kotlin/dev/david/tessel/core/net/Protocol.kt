@@ -250,6 +250,8 @@ object Protocol {
 
     // One bitmap per occupied group of eight slots. Every packet is self-contained.
     private const val DRONE_GROUPS=254
+    // Pulses last at most 12 ticks. Reserve the next nibble value for the lead triangle.
+    private const val LEAD_DRONE = 13
 
     internal fun writeDrones(buf:ByteBuffer,wing:DroneWing,players:Int){
         val start=buf.position()
@@ -267,7 +269,7 @@ object Protocol {
                 if(mask and (1 shl bit)==0)continue
                 val i=base+bit
                 val hp=wing.hp[i]
-                val pulse=wing.visualPulse[i].coerceIn(0,12)
+                val pulse=if (wing.manualLeader[i / DroneWing.LIMIT] == i) LEAD_DRONE else wing.visualPulse[i].coerceIn(0,12)
                 buf.put(((minOf(hp,15) shl 4) or pulse).toByte())
                 if(hp>=15)buf.put(hp.toByte())
                 Wire.putPos(buf,wing.x[i])
@@ -280,6 +282,7 @@ object Protocol {
 
     private fun readDrones(buf:ByteBuffer,s:Snapshot){
         s.liveDrones=0
+        s.droneLeader.fill(-1)
         s.droneHp.fill(0)
         s.dronePulse.fill(0)
         val header=buf.get().toInt() and 255
@@ -300,7 +303,12 @@ object Protocol {
                     val state=buf.get().toInt() and 255
                     val hp=state ushr 4
                     s.droneHp[i]=(if(hp==15)buf.get().toInt() and 255 else hp).also{require(it in 1..150)}
-                    s.dronePulse[i]=(state and 15).also{require(it<=12)}
+                    val pulse = state and 15
+                    if (pulse == LEAD_DRONE) {
+                        val owner = i / DroneWing.LIMIT
+                        require(s.droneLeader[owner] < 0)
+                        s.droneLeader[owner] = i
+                    } else s.dronePulse[i] = pulse.also { require(it <= 12) }
                     s.droneX[i]=Wire.getPos(buf)
                     s.droneY[i]=Wire.getPos(buf)
                     s.droneAngle[i]=buf.get()/ANGLE_SCALE
@@ -395,7 +403,7 @@ object Protocol {
             val f = buf.get().toInt()
             s.hurt[p] = f and 1 != 0
             s.invuln[p] = f and 2 != 0
-            s.droneCommand[p]=(f ushr 4 and 3).also{require(it<=2)}
+            s.droneCommand[p]=f ushr 4 and 3
             s.tankMode[p]=(f ushr 2 and 3).also{require(it<=2)}
             s.revive[p] = (buf.get().toInt() and 0xFF) / 255f
             s.coins[p] = buf.int

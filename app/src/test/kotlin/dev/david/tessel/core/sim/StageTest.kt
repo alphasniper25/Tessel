@@ -105,13 +105,14 @@ class StageTest {
 
     @Test
     fun enemiesToughenAfterTheFirstZone() {
-        assertEquals(Difficulty.NORMAL.toughness, world.enemyHpScale(), 0f)
+        val openingScale = 1.5f * Difficulty.NORMAL.toughness
+        assertEquals(openingScale, world.enemyHpScale(), .00001f)
         repeat(3) {
             stepUntil(STAGE_TICKS * 2) { world.phase == Phase.SHOP }
             world.nextStage()
         }
         assertEquals(4, world.stage)
-        assertTrue(world.enemyHpScale() > Difficulty.NORMAL.toughness)
+        assertTrue(world.enemyHpScale() > openingScale)
     }
 
     @Test

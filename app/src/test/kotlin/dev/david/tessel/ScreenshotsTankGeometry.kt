@@ -104,9 +104,9 @@ class ScreenshotsTankGeometry {
         for((i,f) in frames.withIndex()){
             val y=90f+i*180f
             c.drawText(f.label,20f,y,paint)
-            art.draw(c,350f,y,42f,0f,f,body,facet,bg,1f,0f)
-            art.draw(c,580f,y,42f,-.5f,f,body,facet,bg,.5f,.75f)
-            art.draw(c,820f,y,55f,.5f,f,body,facet,bg,1f,1f)
+            art.draw(c,350f,y,42f,0f,body,facet,1f,0f,false)
+            art.draw(c,580f,y,42f,-.5f,body,facet,.5f,.75f,false)
+            art.draw(c,820f,y,55f,.5f,body,facet,1f,1f,true)
         }
         File(out,"drone-art-and-effects.png").outputStream().use{image.compress(Bitmap.CompressFormat.PNG,100,it)}
         image.recycle()
@@ -126,7 +126,7 @@ class ScreenshotsTankGeometry {
             c.drawText(f.label,20f,y,paint)
             val check=Bitmap.createBitmap(128,128,Bitmap.Config.ARGB_8888)
             val cc=Canvas(check);cc.drawColor(bg)
-            art.draw(cc,64f,64f,42f,0f,f,blue,blueLight,bg,1f,0f)
+            art.draw(cc,64f,64f,42f,0f,blue,blueLight,1f,0f,false)
             // Forward point and two rear shoulders have colored body pixels;
             // both empty spaces outside the triangle stay background.
             org.junit.Assert.assertNotEquals(f.label,bg,check.getPixel(94,64))
@@ -136,10 +136,10 @@ class ScreenshotsTankGeometry {
             org.junit.Assert.assertEquals(f.label,bg,check.getPixel(91,42))
             c.drawBitmap(check,250f,y-64f,null)
             check.recycle()
-            art.draw(c,450f,y,42f,-.75f,f,orange,orangeLight,bg,.55f,.5f)
+            art.draw(c,450f,y,42f,-.75f,orange,orangeLight,.55f,.5f,false)
             for((j,r) in listOf(8f,12f,16f).withIndex()){
-                art.draw(c,610f+j*130f,y-22f,r,0f,f,blue,blueLight,bg,1f,0f)
-                art.draw(c,610f+j*130f,y+22f,r,.9f,f,orange,orangeLight,bg,.5f,.65f)
+                art.draw(c,610f+j*130f,y-22f,r,0f,blue,blueLight,1f,0f,false)
+                art.draw(c,610f+j*130f,y+22f,r,.9f,orange,orangeLight,.5f,.65f,false)
             }
         }
         File(out,"triangular-drones-combat-scale.png").outputStream().use{image.compress(Bitmap.CompressFormat.PNG,100,it)}

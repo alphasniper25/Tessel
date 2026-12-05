@@ -22,7 +22,7 @@ enum class TankEvolution(
     MINIGUN("Minigun", "High sustained fire", 2, 2, B.Tanks.Frames.MINIGUN, length=1.5f),
     DESTROYER("Destroyer", "Heavy slow-moving shells; no projectile knockback", 2, 2, B.Tanks.Frames.DESTROYER, length=1.1f),
     ASSASSIN("Assassin", "Precision and long penetration", 3, 2, B.Tanks.Frames.ASSASSIN, length=2.3f),
-    OVERSEER("Overseer", "4 drones; all attack nearby enemies; aim to focus", 3, 2, B.Tanks.Frames.OVERSEER, drones=true, lateral=1.9f),
+    OVERSEER("Overseer", "8 drones. Tap Guard twice to steer with the aim stick", 3, 2, B.Tanks.Frames.OVERSEER, drones=true, lateral=1.9f),
     SMASHER("Smasher", "Fast shielded contact attacks", 4, 2, B.Tanks.Frames.SMASHER),
     FORTRESS("Fortress", "Regeneration and impact defense", 4, 2, B.Tanks.Frames.FORTRESS),
     FOCUS("Focus", "Three barrels converge on a single point ahead of the tank", 5, 3, B.Tanks.Frames.FOCUS),
@@ -35,15 +35,15 @@ enum class TankEvolution(
     ARTILLERY("Artillery", "Twin parallel slow cannons; no knockback", 8, 3, B.Tanks.Frames.ARTILLERY),
     RANGER("Ranger", "Extreme-range precise fire", 9, 3, B.Tanks.Frames.RANGER, length=2.5f),
     MARKSMAN("Marksman", "Faster precision shots", 9, 3, B.Tanks.Frames.MARKSMAN, length=2f),
-    OVERLORD("Overlord", "6 durable drones; slower replacement", 10, 3, B.Tanks.Frames.OVERLORD, drones=true, lateral=1.7f),
-    SWARM("Swarm", "8 light drones; fast replacement, fragile hull", 10, 3, B.Tanks.Frames.SWARM, drones=true, lateral=1.85f),
+    OVERLORD("Overlord", "16 heavy drones. Higher damage per hit, slower replacement", 10, 3, B.Tanks.Frames.OVERLORD, drones=true, lateral=1.7f),
+    SWARM("Swarm", "24 light drones. Lower impact, faster replacement", 10, 3, B.Tanks.Frames.SWARM, drones=true, lateral=1.85f),
     SPIKE("Spike", "Powerful impacts", 11, 3, B.Tanks.Frames.SPIKE),
     BLITZ("Blitz", "Quick shield recharge", 11, 3, B.Tanks.Frames.BLITZ),
     LANDMINE("Landmine", "Heavy impact, strong recovery", 12, 3, B.Tanks.Frames.LANDMINE),
     GUARDIAN("Guardian", "Rapid recovery, reliable shield", 12, 3, B.Tanks.Frames.GUARDIAN),
     MOTHERSHIP("Mothership", "24 launch bays, four miniature drones each. Command the fleet in Attack, Focus or Guard", 0, 4, B.Tanks.Frames.MOTHERSHIP, drones=true, lateral=2.2f, secret=true),
     PRISM("Prism Railgun", "Secret: rapid piercing rail pulses and enhanced repair", 0, 4, B.Tanks.Frames.PRISM, length=2.6f, secret=true, laser=true),
-    DREADNOUGHT("Dreadnought", "Eight elite drones and rapid replacement", 23, 4, B.Tanks.Frames.DREADNOUGHT, drones=true, lateral=2.6f),
+    DREADNOUGHT("Dreadnought", "16 elite heavy drones with reinforced hulls", 23, 4, B.Tanks.Frames.DREADNOUGHT, drones=true, lateral=2.6f),
     TEMPEST("Tempest", "Secret: eight high-output fan barrels and rapid repair", 0, 4, B.Tanks.Frames.TEMPEST, lateral=.36f, secret=true);
 
     val finalFormName get()=when(PassiveExpansion.family(this)){

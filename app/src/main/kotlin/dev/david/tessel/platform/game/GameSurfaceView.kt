@@ -602,6 +602,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         if (!cheat && slot < 0) return
         dropCoop()
         devRun = withDev
+        if (withDev) lastDevScenario = scenario
         applyDev()
         world.reset(players = 1, seed = SystemClock.elapsedRealtimeNanos(), difficulty = difficulty)
         world.players.chooseCharacter(0, character, difficulty.bonusHp)
@@ -611,20 +612,26 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         beginTracked()
         if (cheat) {
             world.players.techniquePreview[0]=true
-            lastDevScenario=scenario
-            if (dev.startStage > 1) world.skipTo(dev.startStage.coerceIn(1,50))
-            world.players.coins[0] = dev.startCoins
-            world.bringDevBoss()
-            world.devUpgrades(dev.upgrades)
-            world.devPerks(dev.perks.filter{it in Perks.bossCards}.toSet())
-            world.devSetFrame(scenario.frame)
-            world.devSetSkillMask(scenario.skillMask)
-            if(scenario.hp>=0)world.players.hp[0]=scenario.hp.coerceIn(1,world.players.maxHp[0])
+            if (scenario.bossStage > 0) {
+                world.startBossRehearsal(scenario.bossStage, scenario.everyShop)
+            } else {
+                if (dev.startStage > 1) world.skipTo(dev.startStage.coerceIn(1,50))
+                world.players.coins[0] = dev.startCoins
+                world.bringDevBoss()
+                world.devUpgrades(dev.upgrades)
+                world.devPerks(dev.perks.filter{it in Perks.bossCards}.toSet())
+                world.devSetFrame(scenario.frame)
+                world.devSetSkillMask(scenario.skillMask)
+                if(scenario.hp>=0)world.players.hp[0]=scenario.hp.coerceIn(1,world.players.maxHp[0])
+            }
         }
         soloSlot = slot
         markCheating(cheat)
         freshRun()
-        if(cheat&&shopPreview){
+        if (cheat && scenario.bossStage > 0) {
+            publishShop()
+            enter(Mode.SHOP)
+        } else if(cheat&&shopPreview){
             world.devOpenShop();world.shop.devStock(world,scenario.stock);world.shop.devReward(world,scenario.reward)
             publishShop();enter(Mode.SHOP)
         }
@@ -699,7 +706,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
      */
     private fun applyDev(live: Boolean = false) {
         val solo = playingAs == Role.SOLO && practice == null && devRun
-        val d = if (solo) dev else Dev()
+        val d = if (solo && lastDevScenario.bossStage == 0) dev else Dev()
         world.invincible = d.invincible
         if (practice == null) world.spawning = !d.noSpawns
         gameSpeed = d.speed
@@ -959,7 +966,13 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         when (playingAs) {
             Role.SOLO -> {
                 if (world.shop.perkPending(HOST_PLAYER)) return@onGameThread
-                world.nextStage()
+                if (world.rehearsalBossStage > 0) {
+                    world.advanceBossRehearsal()
+                    if (world.phase == Phase.SHOP) {
+                        publishShop()
+                        return@onGameThread
+                    }
+                } else world.nextStage()
                 restartClock()
                 enter(Mode.PLAYING)
             }
@@ -1889,7 +1902,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             skillNodes = pl.skillMask(me),
             runLayers = pl.runLayers[me],
             freeRefreshesLeft = s.freeRefreshesLeft(world,me),
-            devPreview=canEditDev(),debugLevels=if(canEditDev())pl.levels[me].toList() else emptyList(),frame=pl.evolution[me],
+            rehearsalBossStage=world.rehearsalBossStage,devPreview=canEditDev(),debugLevels=if(canEditDev())pl.levels[me].toList() else emptyList(),frame=pl.evolution[me],
             ability=s.abilityData(world,me),character=pl.character[me],look=pl.appearance[me],
         )
     }

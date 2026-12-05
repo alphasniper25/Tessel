@@ -1,5 +1,13 @@
 # TESSEL patch notes
 
+## Alpha 18.38 · Build 86 playtest
+
+- Developer Options → Boss practice offers encounters 1–10 at their actual campaign stages 5–50. Milestone shops stop at each prior boss reward and the last pre-fight shop. Every shop lets you build one stage at a time. Both use the campaign shop, growth and reward rules plus estimated pickup income. Practice ends when the selected encounter is won and never writes ranked rewards or saves.
+- Overseer fields eight scouts. Overlord fields 16 heavy drones, Swarm fields 24 lighter drones with faster replacement, and Dreadnought fields 16 reinforced drones. Swarm Hatch temporarily doubles its wing. Mothership retains 24 bays of four. Friendly drones use smaller equilateral triangles.
+- Tap Guard once to defend and again for Lead. Hold the aim stick to steer the bright lead triangle and its formation. Release the stick to regroup, or tap Guard, Attack or Focus to change orders.
+- Ordinary enemies, elite enemies, summons and all boss forms have 50% more health on every campaign difficulty. Direct damage uses its existing curve and the five-HP cap on Impossible.
+- Co-op peers must both run Build 86 (game wire 38). Existing campaign checkpoints remain readable.
+
 ## Alpha 18.37 · Build 85 test candidate
 
 - Impossible hits top out at 5 HP. The smaller-hull protection still applies. Impossible bosses gain 100% base health. Easy gains 15%, Normal 35% and Hard 65%.

@@ -194,6 +194,61 @@ class World(seed: Long = 1L) {
         shop.open(this)
     }
 
+    var rehearsalBossStage = 0
+        private set
+    private var rehearseEveryShop = false
+
+    /** Skip only combat. Each omitted stage still pays its estimated pickups and the real
+     * clear reward, grants its hull growth, and rolls the campaign shop and boss choices. */
+    fun startBossRehearsal(target: Int, everyShop: Boolean) {
+        require(playerCount == 1 && stage == 1 && phase == Phase.FIGHT && !duel.on)
+        Bestiary.campaignBoss(target)
+        rehearsalBossStage = target
+        rehearseEveryShop = everyShop
+        prepareRehearsalShops()
+    }
+
+    private fun prepareRehearsalShops() {
+        while (stage < rehearsalBossStage && phase == Phase.FIGHT) {
+            val bossStage = stage % Bestiary.BOSS_EVERY == 0
+            var drops = 0f
+            val kills: Int
+            if (bossStage) {
+                val boss = Bestiary.of(Bestiary.campaignBoss(stage))
+                kills = if (stage == CampaignScaling.TWIN_STAGE) 2 else 1
+                drops = kills * boss.coins * boss.coinChance
+                bossesDown += kills
+            } else {
+                // Approximate a cleared wave from its midpoint spawn mix and threat budget.
+                val seconds = Balance.STAGE_SECONDS.toFloat()
+                var weight = 0f
+                var cost = 0f
+                for (id in 0 until Bestiary.size) {
+                    val chance = director.weight(id, stage, seconds / 2)
+                    val enemy = Bestiary.of(id)
+                    weight += chance
+                    cost += chance * enemy.cost
+                    drops += chance * enemy.coins * enemy.coinChance
+                }
+                val budget = director.ratePerSecond(stage, .5f) * seconds * difficulty.spawn
+                kills = if (cost > 0) (budget * weight / cost).roundToInt() else 0
+                drops = if (weight > 0) kills * drops / weight else 0f
+            }
+            players.kills[0] += kills
+            creditSeat(0, (drops * coinBase * (1f + players.wealth(0)) * difficulty.coinValue).roundToInt())
+            openShop()
+            if (rehearseEveryShop || bossStage || stage + 1 == rehearsalBossStage) return
+            nextStage()
+            events.clear()
+        }
+    }
+
+    fun advanceBossRehearsal() {
+        if (rehearsalBossStage == 0 || phase != Phase.SHOP || shop.perkPending(0)) return
+        nextStage()
+        prepareRehearsalShops()
+    }
+
     fun devFinish(won:Boolean){
         require(playerCount==1&&!duel.on)
         enemies.clear();hostile.clear();bullets.clear();coins.clear();droneWing.clear()
@@ -288,6 +343,7 @@ class World(seed: Long = 1L) {
     fun reset(players: Int = 1, seed: Long = rng.nextLong(), difficulty: Difficulty = this.difficulty) {
         rng.seed(seed)
         critRng.seed(seed xor 0x43524954L)
+        rehearsalBossStage = 0
         showcase = false
         practice = false
         this.difficulty = difficulty
@@ -325,7 +381,10 @@ class World(seed: Long = 1L) {
         if(p !in 0 until playerCount || command !in 0..2 || duel.on || !players.alive(p) || phase !in listOf(Phase.FIGHT,Phase.CLEAR))return false
         val frame=players.evolution[p]
         if(!frame.drones || frame.ordinal!=expectedFrame)return false
-        players.expansionProfiles[p]=players.expansionProfiles[p].withDroneCommand(frame,command)
+        val profile = players.expansionProfiles[p]
+        val next = if (command == 2 && profile.droneCommand(frame) == 2)
+            dev.david.tessel.core.content.Techniques.MANUAL_COMMAND else command
+        players.expansionProfiles[p] = profile.withDroneCommand(frame, next)
         return true
     }
 
@@ -475,7 +534,7 @@ class World(seed: Long = 1L) {
                 else {
                     // No enemy remains (including split children). Start the invisible cleanup delay.
                     if(clearTicks==0){for(i in 0 until hostile.count)events.add(Events.HOSTILE_GONE,hostile.id[i]);hostile.clear()}
-                    if(++clearTicks>=CLEAR_TICKS){if(showcase && isBossStage())win() else openShop()}
+                    if(++clearTicks>=CLEAR_TICKS){if((showcase && isBossStage()) || stage == rehearsalBossStage)win() else openShop()}
                 }
             }
         }
@@ -811,14 +870,14 @@ class World(seed: Long = 1L) {
         return difficulty.speed * byStage * (1f + Balance.ENEMY_SPEED_IN_STAGE * stageProgress())
     }
 
-    fun enemyHpScale() = difficulty.toughness *
+    fun enemyHpScale() = B.Global.Campaign.enemyHealthMultiplier * difficulty.toughness *
         (1f + Balance.ENEMY_HP_PER_STAGE * max(0, stage - Balance.ENEMY_HP_FROM_STAGE + 1)) * (1f + B.Global.Campaign.enemyHullPerLateStage * max(0,stage-B.Global.Campaign.lateHullStart)) *
         (1f + Balance.HP_PER_PLAYER * (presentCount() - 1)) * CampaignScaling.enemyHullFactor(stage) * CampaignScaling.enemyPressure(stage,difficulty) *
         CampaignScaling.largeTeamHull(stage,difficulty,presentCount(),boss=false)
 
     fun bossHpScale(): Float {
         val round = (stage / Bestiary.BOSS_EVERY - 1).coerceAtLeast(0) / Bestiary.bossOrder.size
-        return difficulty.bossToughness * (if(stage==Bestiary.BOSS_EVERY && (difficulty==Difficulty.EASY || difficulty==Difficulty.NORMAL)) B.Global.Campaign.introBossEasyNormal else if(stage==Bestiary.BOSS_EVERY) B.Global.Campaign.introBossHardImpossible else 1f) *
+        return B.Global.Campaign.enemyHealthMultiplier * difficulty.bossToughness * (if(stage==Bestiary.BOSS_EVERY && (difficulty==Difficulty.EASY || difficulty==Difficulty.NORMAL)) B.Global.Campaign.introBossEasyNormal else if(stage==Bestiary.BOSS_EVERY) B.Global.Campaign.introBossHardImpossible else 1f) *
             (1f + Balance.BOSS_HP_PER_PLAYER * (presentCount() - 1)) *
             (if(stage==CoreRules.STAGE) CoreRules.FINAL_ROUND_SCALE else 1f + Balance.BOSS_HP_PER_ROUND * round) * (1f + B.Global.Campaign.bossHullPerLateStage * max(0,stage-B.Global.Campaign.lateHullStart)) * CampaignScaling.bossHullFactor(stage) * CampaignScaling.lateBossHealth(stage, difficulty) *
             CampaignScaling.largeTeamHull(stage,difficulty,presentCount(),boss=true)
@@ -874,12 +933,7 @@ class World(seed: Long = 1L) {
             }
             findBoss();return
         }
-        val round = (stage / Bestiary.BOSS_EVERY - 1).coerceAtLeast(0)
-        val type = when {
-            devBoss >= 0 -> devBoss
-            stage == CoreRules.STAGE -> Bestiary.CORE
-            else -> Bestiary.bossOrder[round % Bestiary.bossOrder.size]
-        }
+        val type = if (devBoss >= 0) devBoss else Bestiary.campaignBoss(stage)
         val r = Bestiary.of(type).radius
         val twin = devBoss<0 && stage==CampaignScaling.TWIN_STAGE
         val i = spawnEnemy(type, ARENA_W / 2f - if(twin) 235f else 0f, -r - 8f)

@@ -12,4 +12,6 @@ data class DevScenario(
     val stock:List<Int> = listOf(-1,-1,-1),
     val reward:DevReward=DevReward.AUTO,
     val character:CharacterDef=CharacterDef.BALANCED,
+    val bossStage:Int=0,
+    val everyShop:Boolean=false,
 )

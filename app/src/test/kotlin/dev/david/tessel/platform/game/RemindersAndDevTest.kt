@@ -165,6 +165,25 @@ class RemindersAndDevTest {
         settle()
     }
 
+    @Test fun developerCanSelectTheFinalBossAndOpenItsFirstPreparationShop() {
+        launch(seen=true)
+        openSettings()
+        compose.onNodeWithText("Developer mode").performScrollTo().performClick()
+        settle()
+        compose.onNodeWithText("Developer Options").performScrollTo().performClick()
+        settle()
+        compose.onNodeWithText("Boss 1 · Hexarch · Stage 5").performScrollTo().performClick()
+        compose.onNodeWithText("10 · Core · 50").performScrollTo().performClick()
+        compose.onNodeWithText("Prepare for Core").performScrollTo().performClick()
+        waitForMode(Mode.SHOP)
+        settle()
+        assertTrue(game.sandbox.value)
+        assertEquals(50,game.shop.value?.rehearsalBossStage)
+        assertEquals(5,game.shop.value?.stage)
+        assertTrue(game.shop.value!!.coins > 0)
+        assertTrue(game.shop.value!!.perkOffers.isNotEmpty())
+    }
+
     @Test fun oldShopPreferenceCannotReopenClassicCards(){
         launch(seen=true)
         store.update{it.copy(devUnlocked=true,abilityTreeShop=false)}

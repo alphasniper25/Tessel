@@ -442,7 +442,7 @@ fun UpgradeWorkspace(shop:ShopView,vibrate:Boolean,onBuy:(Int)->Unit,onHeal:()->
                 if (shop.coop && !shop.devPreview) SmallButton("Save co-op run",{exit=true},Modifier.width(100.dp))
                 else SmallButton("Exit",{exit=true},Modifier.width(51.dp))
                 Column(Modifier.weight(1f)){
-                    FitText(if(shop.devPreview)"TEST · Stage ${shop.stage}" else "Stage ${shop.stage} cleared",16f,c.ink,Modifier.fillMaxWidth(),true)
+                    FitText(if(shop.rehearsalBossStage>0)"Prep ${shop.stage} · Boss ${shop.rehearsalBossStage}" else if(shop.devPreview)"TEST · Stage ${shop.stage}" else "Stage ${shop.stage} cleared",16f,c.ink,Modifier.fillMaxWidth(),true)
                     if(xpNotice.isNotEmpty())FitText(xpNotice,11f,c.accent,Modifier.fillMaxWidth())
                     FitText("${shop.hp}/${shop.maxHp} HP"+if(shop.coop)" · ${shop.readyCount}/${shop.teamSize} ready" else "",12f,c.ink2,Modifier.fillMaxWidth())
                 }
@@ -484,7 +484,7 @@ fun UpgradeWorkspace(shop:ShopView,vibrate:Boolean,onBuy:(Int)->Unit,onHeal:()->
                 val finished=shop.ability?.let{data->data.ranks.indices.none{data.caps[it]>data.ranks[it]}}==true
                 SmallButton(if(allLocked)"Unlock an offer" else if(finished)"All ranks complete" else if(shop.rerollPrice==0)"Reroll · FREE (${shop.freeRefreshesLeft})" else "Reroll · ${shop.rerollPrice}",{feedback();onReroll()},Modifier.weight(1f),shop.canReroll&&!shop.selfReady&&!exit)
             }
-            SmallButton(if(shop.selfReady)"Not Ready" else if(shop.coop)"Ready" else "Next Stage",{feedback();onNext()},Modifier.weight(.95f),(!pending||shop.selfReady)&&!exit,active=true)
+            SmallButton(if(shop.selfReady)"Not Ready" else if(shop.coop)"Ready" else if(shop.rehearsalBossStage==shop.stage+1)"Fight boss" else if(shop.rehearsalBossStage>0)"Next shop" else "Next Stage",{feedback();onNext()},Modifier.weight(.95f),(!pending||shop.selfReady)&&!exit,active=true)
         }
     }
 }

@@ -10,7 +10,7 @@ class DroneAggressionTest {
             val w=World(seed=71L);w.spawning=false;w.practice=true;w.devSetFrame(frame)
             val p=w.players
             val idle=Array(MAX_PLAYERS){PlayerInput()}
-            repeat(480){w.step(idle)}
+            repeat(maxOf(480,frame.droneSpec!!.cap * w.players.droneReplacementTicks(0) + 1)){w.step(idle)}
             val cap=frame.droneSpec!!.cap
             assertEquals(cap,w.droneWing.count(0))
             val d=w.droneWing

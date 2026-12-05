@@ -12,6 +12,7 @@ import dev.david.tessel.core.sim.SHOP_SLOTS
 class Snapshot {
     var campaign:CampaignMessage?=null
     var encounters:EncounterReport?=null
+    val droneLeader=IntArray(MAX_PLAYERS) { -1 }
     val droneHp=IntArray(dev.david.tessel.core.sim.DroneWing.CAPACITY)
     val liveDroneSlots=IntArray(droneHp.size)
     var liveDrones=0

@@ -70,7 +70,7 @@ class CampaignEconomyTest {
             assertTrue(frame.label,base.isFinite()&&base>0f)
             assertTrue(frame.label,improved.isFinite()&&improved>=base)
             assertTrue(frame.label,p.moveSpeed(0).isFinite()&&p.moveSpeed(0)>0f)
-            if(frame.drones)assertTrue(frame.droneSpec!!.cap<=if(frame==TankEvolution.MOTHERSHIP)96 else 8)
+            if(frame.drones)assertTrue(frame.droneSpec!!.cap<=if(frame==TankEvolution.MOTHERSHIP)96 else 24)
         }
     }
 }

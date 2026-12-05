@@ -4,7 +4,7 @@ import kotlin.math.*
 import dev.david.tessel.core.balance.GameBalance as B
 /** Fixed owner/slot pool. Simulation and damage are host-authoritative. */
 class DroneWing {
-    companion object { const val LIMIT=96;const val CAPACITY=MAX_PLAYERS*LIMIT;const val RADIUS=8f }
+    companion object { const val LIMIT=96;const val CAPACITY=MAX_PLAYERS*LIMIT;const val RADIUS=B.Tanks.DroneControl.wingRadius }
     val hp=IntArray(CAPACITY);val x=FloatArray(CAPACITY);val y=FloatArray(CAPACITY)
     private val radius=FloatArray(CAPACITY){RADIUS}
     private val hitSlots=IntArray(5)
@@ -29,8 +29,13 @@ class DroneWing {
     private val threatSlots=IntArray(B.Tanks.DroneControl.guardCandidateCount)
     private val threatTimes=FloatArray(threatSlots.size)
     private val frames=IntArray(MAX_PLAYERS){-1};private val target=IntArray(CAPACITY){-1}
+    val manualLeader = IntArray(MAX_PLAYERS) { -1 }
+    fun firstLiving(p: Int): Int {
+        for (i in p * LIMIT until (p + 1) * LIMIT) if (hp[i] > 0) return i
+        return -1
+    }
     fun count(p:Int):Int{var n=0;for(i in p*LIMIT until (p+1)*LIMIT)if(hp[i]>0)n++;return n}
-    fun clearOwner(p:Int){for(i in p*LIMIT until (p+1)*LIMIT){hp[i]=0;guarding[i]=false;radius[i]=RADIUS;target[i]=-1;targetSlot[i]=-1;contact[i]=0;visualPulse[i]=0};nextSpawn[p]=0;frames[p]=-1}
+    fun clearOwner(p:Int){manualLeader[p]=-1;for(i in p*LIMIT until (p+1)*LIMIT){hp[i]=0;guarding[i]=false;radius[i]=RADIUS;target[i]=-1;targetSlot[i]=-1;contact[i]=0;visualPulse[i]=0};nextSpawn[p]=0;frames[p]=-1}
     fun clear(){for(p in 0 until MAX_PLAYERS)clearOwner(p);anyLiving=false;intercepted.fill(Int.MIN_VALUE)}
     fun interceptedRecently(id:Int,tick:Int):Boolean {val whenHit=intercepted[id and 65535];return whenHit!=Int.MIN_VALUE && tick-whenHit in 0..(8*TICK_HZ)}
     fun markIntercepted(id:Int,tick:Int){intercepted[id and 65535]=tick}
@@ -56,7 +61,9 @@ class DroneWing {
             if(f==TankEvolution.SWARM && cap==s.cap)for(k in cap until cap*2)hp[base+k]=0
             for(k in 0 until cap)radius[base+k]=bodyRadius
             val spacing=(bodyRadius*2f+4f)*(bodyRadius*2f+4f)
-            val mode=pl.droneMode(p,pl.expansionProfiles[p].droneCommand(f))
+            val order = pl.expansionProfiles[p].droneCommand(f)
+            val manual = order == Techniques.MANUAL_COMMAND
+            val mode = if (manual) order else pl.droneMode(p,order)
             val reach=if(mode==2 && !fleet)min(pl.droneCommandRange(p),B.Tanks.DroneControl.guardRange) else pl.droneCommandRange(p)
             val live=count(p)
             val needsReplacement=live<cap
@@ -76,14 +83,24 @@ class DroneWing {
                 w.events.add(Events.DRONE_LAUNCH,p,x[i],y[i])
                 nextSpawn[p]=replacementTicks;if(++launched>=batch)break
             }}
+            val previousLeader = manualLeader[p]
+            val leader = when {
+                !manual -> -1
+                previousLeader in base until base + cap && hp[previousLeader] > 0 -> previousLeader
+                else -> firstLiving(p)
+            }
+            manualLeader[p] = leader
+            val input = inputs[p]
+            val steering = manual && pl.stun[p] == 0 && input.fire &&
+                input.aimX * input.aimX + input.aimY * input.aimY > .0001f
             var attackTarget=-1
             var best=reach*reach
-            if(mode!=2 && pl.stun[p]==0)for(j in 0 until e.count){
+            if(!manual && mode!=2 && pl.stun[p]==0)for(j in 0 until e.count){
                 if(!eligible(w,j))continue
                 val dx=e.x[j]-px;val dy=e.y[j]-py;val ds=dx*dx+dy*dy
                 if(ds<best){best=ds;attackTarget=j}
             }
-            val guardLimit=if(phased[p] || pl.stun[p]>0 || mode==0)0 else threatSlots.size
+            val guardLimit=if(manual || phased[p] || pl.stun[p]>0 || mode==0)0 else threatSlots.size
             if(guardLimit==0 || w.hostile.count==0) guarding.fill(false,base,base+cap)
             else if((w.tick+p)%B.Tanks.DroneControl.guardPlanTicks==0)
                 planBlocks(w,p,s,cap,mode,speed,guardLimit)
@@ -96,7 +113,24 @@ class DroneWing {
                 val a=(if(fleet)sector/24f+(k%4)*.009f else k.toFloat()/cap)*2f*PI.toFloat()+w.tick*TICK_SECONDS*.85f
                 val orbitX=cos(a);val orbitY=sin(a)
                 var tx=px+orbitX*s.orbit;var ty=py+orbitY*s.orbit
-                if(guarding[i]){
+                if (manual) {
+                    target[i] = -1
+                    targetSlot[i] = -1
+                    if (steering && leader >= 0) {
+                        if (i == leader) {
+                            tx = px + pl.aimX[p] * reach
+                            ty = py + pl.aimY[p] * reach
+                        } else {
+                            // A compact trailing formation with deterministic slots, including fleet reserves.
+                            val rank = (i - leader + cap) % cap
+                            val row = sqrt(rank.toFloat()).toInt()
+                            val lane = rank - row * row - row
+                            val gap = bodyRadius * 2.2f + 2f
+                            tx = x[leader] - (pl.aimX[p] * row + pl.aimY[p] * lane) * gap
+                            ty = y[leader] - (pl.aimY[p] * row - pl.aimX[p] * lane) * gap
+                        }
+                    }
+                } else if(guarding[i]){
                     tx=guardX[i];ty=guardY[i];target[i]=-1;targetSlot[i]=-1
                 }else if(wingTarget>=0){
                     val ex=e.x[wingTarget];val ey=e.y[wingTarget]

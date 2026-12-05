@@ -53,11 +53,11 @@ data class ArsenalFrameStats(val primary:List<ArsenalStat>,val secondary:List<Ar
                         ArsenalStat("Drone capacity","${drone.cap} units"),
                         ArsenalStat("Drone health","${drone.hp} HP each"),
                         ArsenalStat("Command range","${f(p.droneCommandRange(0))} u"),
-                        ArsenalStat("Drone speed","${f(drone.speed)} u/s"),
+                        ArsenalStat("Base drone speed","${f(drone.speed)} u/s"),
                         ArsenalStat("Drone diameter","${f(p.droneRadius(0)*2f)} u"),
                         ArsenalStat("Targets per attack",p.droneTargets(0).toString()),
                         ArsenalStat("Defense",if(p.selectedMode(0)==TankMode.SCREEN)"Two interceptions per drone HP" else "One interception per drone HP"),
-                        ArsenalStat("Control",if(frame==TankEvolution.MOTHERSHIP)"24 bays × 4 units. Focus splits the fleet." else "Attack, Focus and Guard")
+                        ArsenalStat("Control",if(frame==TankEvolution.MOTHERSHIP)"24 bays × 4 units. Focus splits the fleet. Tap Guard twice to steer." else "Attack, Focus or Guard. Tap Guard again to steer.")
                     )
                     if(frame==TankEvolution.MOTHERSHIP)"Launches and replaces up to four drones together" else "Replaces lost drones one at a time"
                 }

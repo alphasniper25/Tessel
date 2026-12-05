@@ -415,6 +415,7 @@ class ClientSession(val me: Int, private var players: Int, private val send: (By
 
         val wing=v.droneWing
         to.droneHp.copyInto(wing.hp)
+        to.droneLeader.copyInto(wing.manualLeader)
         for(slot in 0 until to.liveDrones){
             val i=to.liveDroneSlots[slot]
             val tracked=from.droneHp[i]>0

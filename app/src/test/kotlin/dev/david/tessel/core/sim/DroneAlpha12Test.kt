@@ -9,7 +9,7 @@ class DroneAlpha12Test {
         for(frame in TankEvolution.entries.filter{it.drones}) {
             val w=World(seed=24L);w.spawning=false;w.practice=true;w.players.evolution[0]=frame
             val inputs=Array(MAX_PLAYERS){PlayerInput()}
-            repeat(480){w.step(inputs)}
+            repeat(maxOf(480,frame.droneSpec!!.cap * w.players.droneReplacementTicks(0) + 1)){w.step(inputs)}
             assertEquals(frame.label,frame.droneSpec!!.cap,w.droneWing.count(0))
             assertEquals(0,w.bullets.count)
             val j=w.spawnEnemy(Bestiary.SLAB,w.players.x[0]+110f,w.players.y[0])

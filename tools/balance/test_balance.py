@@ -38,7 +38,7 @@ class ConfigurationTests(unittest.TestCase):
             ("enemies.types.SLAB.coinChance", 1.1), ("enemies.types.DOT.cost", 0),
             ("enemies.types.TICK.every", 0), ("enemies.phases.lowerHealthShare", .8),
             ("economy.clearBands.STAGE_15.through", 50), ("tanks.frames.BASIC.barrels", 0),
-            ("tanks.drones.SWARM.cap", 9), ("global.base.softCapPerPlayer", 50),
+            ("tanks.drones.SWARM.cap", 25), ("global.base.softCapPerPlayer", 50),
             ("global.base.playerHp", 1), ("global.base.playerSpeed", float("nan")),
             ("global.evolution.tierTwo", 14), ("global.base.playerHp", 95),
             ("playtest.xp.level9", 154), ("playtest.rooms.slots", 0), ("playtest.continues.hpPercent", 150),

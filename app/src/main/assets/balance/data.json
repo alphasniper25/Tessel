@@ -109,7 +109,8 @@
       "impossibleMaxHitHullShare": 0.22,
       "impossibleIncomingDamageScale": 0.75,
       "impossibleLateHitBonus": 9,
-      "impossibleHitCap": 5
+      "impossibleHitCap": 5,
+      "enemyHealthMultiplier": 1.5
     },
     "difficulties": {
       "EASY": {
@@ -672,34 +673,34 @@
     },
     "drones": {
       "OVERSEER": {
-        "cap": 4,
+        "cap": 8,
         "hp": 7,
-        "respawn": 0.78,
+        "respawn": 0.66,
         "speed": 285.0,
         "reach": 340.0,
         "orbit": 65.0,
         "contact": 0.52,
-        "impact": 4.745
+        "impact": 3.8
       },
       "OVERLORD": {
-        "cap": 6,
+        "cap": 16,
         "hp": 10,
-        "respawn": 0.83,
+        "respawn": 0.72,
         "speed": 305.0,
         "reach": 355.0,
         "orbit": 78.0,
         "contact": 0.46,
-        "impact": 5.85
+        "impact": 7.2
       },
       "SWARM": {
-        "cap": 8,
+        "cap": 24,
         "hp": 5,
-        "respawn": 0.62,
+        "respawn": 0.4,
         "speed": 365.0,
         "reach": 335.0,
         "orbit": 90.0,
         "contact": 0.42,
-        "impact": 7.15
+        "impact": 3.35
       },
       "MOTHERSHIP": {
         "cap": 96,
@@ -712,7 +713,7 @@
         "impact": 1.5
       },
       "DREADNOUGHT": {
-        "cap": 8,
+        "cap": 16,
         "hp": 14,
         "respawn": 0.44,
         "speed": 375.0,
@@ -778,7 +779,8 @@
       "guardPlanTicks": 4,
       "guardCandidateCount": 4,
       "velocityShare": 0.35,
-      "escortSpeedRatio": 1.22
+      "escortSpeedRatio": 1.22,
+      "wingRadius": 5.75
     }
   },
   "abilities": {

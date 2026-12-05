@@ -235,6 +235,13 @@ object Bestiary {
 
     const val BOSS_EVERY = 5
 
+    fun campaignBoss(stage: Int): Int {
+        require(stage in BOSS_EVERY..CoreRules.STAGE && stage % BOSS_EVERY == 0)
+        return if (stage == CoreRules.STAGE) CORE else bossOrder[(stage / BOSS_EVERY - 1) % bossOrder.size]
+    }
+    fun encounterName(stage: Int): String = if (stage == CampaignScaling.TWIN_STAGE)
+        "${of(campaignBoss(stage)).name} twins" else of(campaignBoss(stage)).name
+
     val size get() = defs.size
 
     /** Largest body the director sends; bosses are checked separately. */

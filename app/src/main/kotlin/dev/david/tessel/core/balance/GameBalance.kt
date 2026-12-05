@@ -2,7 +2,7 @@
 package dev.david.tessel.core.balance
 
 object GameBalance {
-    const val CHECKSUM = "7c3ec71a85ee7823aed115d73dc0a9f87b592f4f3aeeb57bd4224eb2876748d0"
+    const val CHECKSUM = "4f0836520c05481d17102ae4d0025605d2214748369000220073bcb810a30a4b"
     class DifficultyTuning(
         val spawn: Float,
         val speed: Float,
@@ -253,6 +253,7 @@ object GameBalance {
             const val impossibleIncomingDamageScale: Float = 0.75f
             const val impossibleLateHitBonus: Int = 9
             const val impossibleHitCap: Int = 5
+            const val enemyHealthMultiplier: Float = 1.5f
         }
         object Difficulties {
             val EASY = DifficultyTuning(0.64f, 0.66f, 0.36f, 0.3335f, 0.68f, 0.46f, 4, 1.1f, 0.6f)
@@ -347,11 +348,11 @@ object GameBalance {
             operator fun get(id: Int) = rows[id]
         }
         object Drones {
-            val OVERSEER = DroneTuning(4, 7, 0.78f, 285.0f, 340.0f, 65.0f, 0.52f, 4.745f)
-            val OVERLORD = DroneTuning(6, 10, 0.83f, 305.0f, 355.0f, 78.0f, 0.46f, 5.85f)
-            val SWARM = DroneTuning(8, 5, 0.62f, 365.0f, 335.0f, 90.0f, 0.42f, 7.15f)
+            val OVERSEER = DroneTuning(8, 7, 0.66f, 285.0f, 340.0f, 65.0f, 0.52f, 3.8f)
+            val OVERLORD = DroneTuning(16, 10, 0.72f, 305.0f, 355.0f, 78.0f, 0.46f, 7.2f)
+            val SWARM = DroneTuning(24, 5, 0.4f, 365.0f, 335.0f, 90.0f, 0.42f, 3.35f)
             val MOTHERSHIP = DroneTuning(96, 8, 0.21f, 335.0f, 410.0f, 98.0f, 0.52f, 1.5f)
-            val DREADNOUGHT = DroneTuning(8, 14, 0.44f, 375.0f, 465.0f, 106.0f, 0.35f, 8.58f)
+            val DREADNOUGHT = DroneTuning(16, 14, 0.44f, 375.0f, 465.0f, 106.0f, 0.35f, 8.58f)
             private val rows = arrayOf(
                 OVERSEER, OVERLORD, SWARM, MOTHERSHIP, DREADNOUGHT,
             )
@@ -414,6 +415,7 @@ object GameBalance {
             const val guardCandidateCount: Int = 4
             const val velocityShare: Float = 0.35f
             const val escortSpeedRatio: Float = 1.22f
+            const val wingRadius: Float = 5.75f
         }
     }
     object Abilities {

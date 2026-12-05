@@ -108,6 +108,7 @@ object Techniques{
     const val FOCUS=2
     const val GUARD=4
     const val ALL_MODES=7
+    const val MANUAL_COMMAND=3
     val droneSector get()=1+SpecializationFamily.DRONE.ordinal
     private val defs = TankEvolution.entries.map { frame ->
         val entry = B.Abilities.Frames[frame.ordinal]

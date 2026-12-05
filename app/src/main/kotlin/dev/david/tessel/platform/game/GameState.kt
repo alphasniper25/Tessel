@@ -71,6 +71,7 @@ class ShopView(
     val character:dev.david.tessel.core.content.CharacterDef=dev.david.tessel.core.content.CharacterDef.BALANCED,
     val look:dev.david.tessel.core.content.TankLook=dev.david.tessel.core.content.TankLook(),
     val runLayers:dev.david.tessel.core.content.RunLayers=dev.david.tessel.core.content.RunLayers.EMPTY,
+    val rehearsalBossStage:Int=0,
 )
 
 /** One player's column in the run's statistics. */

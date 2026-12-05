@@ -39,6 +39,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import dev.david.tessel.core.content.CoreRules
 import dev.david.tessel.core.content.Bestiary
 import dev.david.tessel.core.content.Perks
 import dev.david.tessel.core.content.Upgrades
@@ -149,6 +150,37 @@ fun DevScreen(
                 Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(top = Space.x2),
                 verticalArrangement = Arrangement.spacedBy(Space.x6),
             ) {
+                if (!inRun || sandbox) {
+                    var bossNumber by rememberSaveable { mutableStateOf(1) }
+                    var everyShop by rememberSaveable { mutableStateOf(false) }
+                    var choosingBoss by rememberSaveable { mutableStateOf(false) }
+                    val bossStage = bossNumber * Bestiary.BOSS_EVERY
+                    Group("Boss practice", footer = "Solo practice uses campaign rules and estimated run coins. Pick your build before the fight. Your profile and saves are kept separate.") {
+                        Column(Modifier.fillMaxWidth().padding(Space.x3), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            SecondaryButton("Boss $bossNumber · ${Bestiary.encounterName(bossStage)} · Stage $bossStage", { choosingBoss = !choosingBoss }, Modifier.fillMaxWidth())
+                            if (choosingBoss) {
+                                val encounters = 1..(CoreRules.STAGE / Bestiary.BOSS_EVERY)
+                                for (pair in encounters.chunked(2)) {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                                        for (n in pair) {
+                                            val stage = n * Bestiary.BOSS_EVERY
+                                            SecondaryButton("$n · ${Bestiary.encounterName(stage)} · $stage", {
+                                                bossNumber = n
+                                                choosingBoss = false
+                                            }, Modifier.weight(1f), tint=if (n == bossNumber) c.accent else c.ink)
+                                        }
+                                    }
+                                }
+                            }
+                            Segmented(Difficulty.entries.map { it.label }, difficulty.ordinal, { difficulty=Difficulty.entries[it] })
+                            Segmented(CharacterDef.entries.map { it.label }, character.ordinal, { character=CharacterDef.entries[it] })
+                            Segmented(listOf("Milestone shops", "Every shop"), if (everyShop) 1 else 0, { everyShop = it == 1 })
+                            PrimaryButton("Prepare for ${Bestiary.encounterName(bossStage)}", {
+                                onStartRun(difficulty, DevScenario(character=character, bossStage=bossStage, everyShop=everyShop))
+                            }, Modifier.fillMaxWidth())
+                        }
+                    }
+                }
                 if(!inRun){
                     Group("Test wallet",footer="Debug only. Unlimited spending does not change the stored balances. Unlocks purchased during testing stay on this test account. Turn off to restore normal balances."){
                         val scope=rememberCoroutineScope()

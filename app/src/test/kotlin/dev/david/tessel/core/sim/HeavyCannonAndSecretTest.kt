@@ -29,6 +29,6 @@ class HeavyCannonAndSecretTest {
             assertEquals(hp+6,w.players.maxHp[0]);assertEquals(8,w.players.regenSeconds(0))
         }
         assertEquals(11f,TankEvolution.PRISM.damage,.001f)
-        assertEquals(8,TankEvolution.DREADNOUGHT.droneSpec!!.cap)
+        assertEquals(16,TankEvolution.DREADNOUGHT.droneSpec!!.cap)
     }
 }
