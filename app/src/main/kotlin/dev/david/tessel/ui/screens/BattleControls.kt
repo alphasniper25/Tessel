@@ -140,7 +140,7 @@ private fun PauseGlyph(shape:Shape,color:Color) {
 }
 
 @Composable
-private fun RoundAction(label:String, action:()->Unit,selected:Boolean=false,shape:Shape=CircleShape,doubleTap:(()->Unit)?=null,description:String?=null,compact:String=label.take(1),pauseIcon:Boolean=false){
+private fun RoundAction(label:String, action:()->Unit,selected:Boolean=false,shape:Shape=CircleShape,doubleTap:(()->Unit)?=null,description:String?=null,compact:String=label.take(1),pauseIcon:Boolean=false,hint:String?=null){
     val c=Theme.colors
     val tap by rememberUpdatedState(action)
     val twice by rememberUpdatedState(doubleTap)
@@ -149,7 +149,7 @@ private fun RoundAction(label:String, action:()->Unit,selected:Boolean=false,sha
     }.semantics { onClick { tap();true } }
     Box(Modifier.fillMaxSize().clip(shape).background(c.ground.copy(alpha=.78f))
         .border(if(selected)2.dp else 1.dp,if(selected)c.coin else c.accent,shape).then(input)
-        .semantics{contentDescription=description ?: label}, contentAlignment=Alignment.Center){
+        .semantics{contentDescription=description ?: label; if(hint!=null)stateDescription=hint}, contentAlignment=Alignment.Center){
         if(pauseIcon) PauseGlyph(shape,c.ink) else BattleActionLabel(label,compact,shape,c.ink)
     }
 }
@@ -165,7 +165,7 @@ internal fun BattleControls(layout:Map<BattleButton,ButtonPlacement>,frame:TankE
             val manual = index == 2 && tech.droneCommand == dev.david.tessel.core.content.Techniques.MANUAL_COMMAND
             val label = if (manual) "Lead" else button.title
             PlacedButton(button,layout){shape->RoundAction(label,{command(index)},tech.droneCommand==index || manual,shape,
-                description=if(manual)"Manual drones. Aim to steer. Tap to guard." else if(index==2)"Guard. Tap again to steer drones." else label)}
+                hint=if(manual)"Aim to steer. Tap to guard." else if(index==2)"Tap again to steer drones." else null)}
         }
         if(showActions && tech.rank>0)PlacedButton(BattleButton.ABILITY,layout){shape->
             TechniqueControl(frame,tech.active,tech.cooldown,tech.choice,Modifier.fillMaxSize(),shape,tech.blocked,ability)

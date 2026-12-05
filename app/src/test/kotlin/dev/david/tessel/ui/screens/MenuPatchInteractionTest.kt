@@ -384,13 +384,24 @@ class MenuPatchInteractionTest{
 
     @Test fun fleetCombatOffersThreeOrdersAndItsEquippedAbility(){
         var taps=0
+        val world=dev.david.tessel.core.sim.World(seed=86)
+        val frame=TankEvolution.MOTHERSHIP
+        world.devSetFrame(frame)
+        var order by mutableStateOf(0)
         ui.setContent { TesselTheme {
-            BattleControls(emptyMap(),TankEvolution.MOTHERSHIP,
-                dev.david.tessel.platform.game.GameSurfaceView.TechniqueView(rank=1),
-                true,{},{taps++})
+            BattleControls(emptyMap(),frame,
+                dev.david.tessel.platform.game.GameSurfaceView.TechniqueView(rank=1,droneCommand=order),
+                true,{},{taps++},{ button ->
+                    check(world.commandDrones(0,button,frame.ordinal))
+                    order=world.players.expansionProfiles[0].droneCommand(frame)
+                })
         } }
         ui.onAllNodes(hasClickAction()).assertCountEquals(5)
-        for(order in listOf("Attack","Guard","Focus"))ui.onNodeWithContentDescription(order).assertIsDisplayed()
+        for(label in listOf("Attack","Guard","Focus"))ui.onNodeWithContentDescription(label).assertIsDisplayed()
+        ui.onNodeWithContentDescription("Guard").performClick()
+        ui.onNodeWithContentDescription("Guard").performClick()
+        ui.onNodeWithContentDescription("Lead").assertIsDisplayed().performClick()
+        ui.onNodeWithContentDescription("Guard").assertIsDisplayed()
         ui.onNodeWithContentDescription("Pause").assertIsDisplayed()
         ui.onNodeWithContentDescription(Techniques.of(TankEvolution.MOTHERSHIP).name).performTouchInput{click()}
         assertEquals(1,taps)
