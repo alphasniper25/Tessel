@@ -23,7 +23,7 @@ internal fun TechniquePanel(ledger:Ledger,sector:Int,onBuy:(String)->Unit,onBack
         Column(Modifier.fillMaxSize().background(c.ground).padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
             SmallButton("Back",onBack)
             FitText("Drone orders",20f,c.ink,Modifier.fillMaxWidth(),true)
-            FitText("Attack sends the fleet after the nearest enemy in range. Focus keeps half the fleet with you. Guard brings every drone back to intercept incoming shots.",15f,c.ink2,Modifier.fillMaxWidth(),maxLines=6)
+            FitText("Attack sends the fleet after the nearest enemy in range. Focus keeps half the fleet with you. Guard recalls all drones. Tap Guard again, then aim to steer the leader. Release aim to regroup.",15f,c.ink2,Modifier.fillMaxWidth(),maxLines=6)
             FitText("Move each order button in Settings · Battle layout.",13f,c.accent,Modifier.fillMaxWidth())
         }
         return

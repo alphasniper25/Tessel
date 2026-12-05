@@ -91,7 +91,7 @@ data class TechniqueDef(val name:String,val kind:TechniqueKind,val seconds:Int,v
             TechniqueKind.RAIL_BURST->"Rail pulses cut a lane ${B.Abilities.Curves.railWidthMultiplier}× their normal width for ${duration(rank)}s."
             TechniqueKind.SHOCKWAVE->"Blast enemies outward within ${reach.toInt()} units and deflect incoming shots. Bosses resist the push."
             TechniqueKind.PHASE_WING->"Drones phase through hostile shots and take no contact wear for ${duration(rank)}s. Shots can continue toward the hull."
-            TechniqueKind.SWARM_BROOD->"Launch a reserve wing of eight drones for ${duration(rank)}s. Survivors return when the window ends."
+            TechniqueKind.SWARM_BROOD->"Launch a reserve wing of ${B.Tanks.Drones.SWARM.cap} drones for ${duration(rank)}s. Survivors return when the window ends."
             TechniqueKind.RAPID_FIRE->"+$bonus% firing rate for ${duration(rank)}s."
             TechniqueKind.FIELD_REPAIR->"Instantly restores ${repairPercent(rank).toInt()}% of maximum hull, rounded up."
             TechniqueKind.DRIVE_SURGE->"+$bonus% movement speed for ${duration(rank)}s."

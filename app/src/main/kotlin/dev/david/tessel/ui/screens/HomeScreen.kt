@@ -122,6 +122,7 @@ fun clock(seconds: Int) = "%d:%02d".format(seconds / 60, seconds % 60)
 
 private data class ReleaseNote(val edition:String,val title:String,val detail:String)
 private val releaseNews=listOf(
+    ReleaseNote("Build 86","Boss practice and drone steering","Enemy health increased by 50%. Overseer, Overlord and Swarm field larger wings. Tap Guard again, then aim to steer a lead drone."),
     ReleaseNote("Build 84","Workshop and wallets","See item names and prices, open new finishes in the Garage and tap a wallet to find its rewards."),
     ReleaseNote("Build 83","Caliber and Impossible","Caliber widens barrel sleeves. Shorter flashes and trails leave the arena visible. Impossible enemies deal less damage and dodge earlier in late stages."),
     ReleaseNote("Build 82","Campaign progression and co-op","Preview your starting tank and stats. Find hosted saves in Play together. Bosses pay Gems, campaign wins earn more Gold and XP, and co-op speeds up progression."),

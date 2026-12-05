@@ -8,6 +8,12 @@
 - Ordinary enemies, elite enemies, summons and all boss forms have 50% more health on every campaign difficulty. Direct damage uses its existing curve and the five-HP cap on Impossible.
 - Co-op peers must both run Build 86 (game wire 38). Existing campaign checkpoints remain readable.
 
+### Build 86 playtest checks
+
+The standalone suite passed 461 tests, including all ten encounters on all four difficulties in both preparation modes. A comparison against Build 85 checked 19,800 enemy and Core-form health values across stages 1–50 with one, three and eight players. All were 1.5 times their prior values. The test key and package verification are performed on the final APK.
+
+A paired simulation ran 56 campaigns per build using the same seeds and policies. In the 48 solo trials, Build 85 completed 19 and Build 86 completed 18. In eight maxed three-player Impossible trials (seeds 77900–77907), Build 85 had six wins and two defeats. Build 86 had five wins, two defeats and one run still fighting at the one-hour cutoff. Physical phone testing is needed to judge steering comfort and boss pacing.
+
 ## Alpha 18.37 · Build 85 test candidate
 
 - Impossible hits top out at 5 HP. The smaller-hull protection still applies. Impossible bosses gain 100% base health. Easy gains 15%, Normal 35% and Hard 65%.

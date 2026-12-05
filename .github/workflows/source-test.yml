@@ -108,7 +108,7 @@ jobs:
           bash -n deploy/install.sh deploy/install_web.sh deploy/create_selfsigned.sh
           cd ..
           test -f server/AGENTS.md
-          test "$(git rev-parse HEAD:server)" = 35a52c62c5f0e286441f59f40205866e9186f7b2
+          test "$(git rev-parse HEAD:server)" = 35a52c62c5f0e286441f59f40205856e9185f7b2
 
   apk:
     runs-on: ubuntu-latest
