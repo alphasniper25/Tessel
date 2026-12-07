@@ -69,6 +69,19 @@ class Encounter87Test {
         repeat(200){m.step(w)};assertEquals(0,m.life.sum())
     }
 
+    @Test fun guestLaserContactMustBeOnAnActivePanelAndCostsOneHull(){
+        val w=World(seed=87);w.reset(2,87);w.spawning=false
+        val p=w.players
+        val field=w.encounters.field
+        field.configure(Bestiary.GYRE,3,17,100)
+        p.hp[1]=10;p.maxHp[1]=10;p.invuln[1]=0
+        p.x[1]=ARENA_W/12;p.y[1]=ARENA_H/6
+        w.remoteHurt(1,EncounterField.REMOTE_LASER_CONTACT);assertEquals(10,p.hp[1])
+        p.x[1]=(field.ax[0]+field.bx[0])*.5f;p.y[1]=(field.ay[0]+field.by[0])*.5f
+        w.remoteHurt(1,EncounterField.REMOTE_LASER_CONTACT);assertEquals(9,p.hp[1])
+        w.remoteHurt(1,EncounterField.REMOTE_LASER_CONTACT);assertEquals(9,p.hp[1])
+    }
+
     @Test fun snapCarriesTheSameWallsLandingAndMissile(){
         val w=fight(Bestiary.GYRE);w.damageEnemy(0,10f,0f,0f,0)
         repeat(Rules.warningTicks+2){w.step(idle)}

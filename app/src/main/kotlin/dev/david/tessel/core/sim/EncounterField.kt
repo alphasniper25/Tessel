@@ -8,6 +8,7 @@ import kotlin.math.*
 /** Randomized 6-by-3 maze. A spanning tree joins every room before any barriers
  * are emitted. Moving sections retract inside their original footprint. */
 class EncounterField {
+    companion object { const val REMOTE_LASER_CONTACT=Int.MIN_VALUE }
     val ax=FloatArray(40); val ay=FloatArray(40)
     val bx=FloatArray(40); val by=FloatArray(40)
     var count=0; private set

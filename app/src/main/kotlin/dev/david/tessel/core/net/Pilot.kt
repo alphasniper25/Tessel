@@ -154,6 +154,9 @@ class Pilot {
                         val speed = sqrt(shots.vx[i] * shots.vx[i] + shots.vy[i] * shots.vy[i]).coerceAtLeast(0.001f)
                         reports.hit(e.id[j] and 0xFFFF, shots.vx[i] / speed, shots.vy[i] / speed)
                     }
+                    if(e.signal[j]==dev.david.tessel.core.sim.EncounterDirector.RUSH || e.signal[j]==dev.david.tessel.core.sim.EncounterDirector.MIRROR){
+                        shots.life[i]=0;break
+                    }
                     if (shots.pierce[i] > 0) {
                         shots.pierce[i]--
                     } else {

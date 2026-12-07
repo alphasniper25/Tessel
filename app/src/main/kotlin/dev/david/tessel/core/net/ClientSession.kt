@@ -258,7 +258,14 @@ class ClientSession(val me: Int, private var players: Int, private val send: (By
         val oldX=pilot.x;val oldY=pilot.y
         if (pilot.step(input, s, me)) view.events.add(Events.SHOT, me, pilot.x, pilot.y, pilot.aimX, pilot.aimY, ref = pilot.lastFiredBarrel + 1)
         val panel=view.encounters.field.contact(oldX,oldY,pilot.x,pilot.y,Balance.PLAYER_RADIUS)
-        if(panel>=0)pilot.place(view.encounters.field.safeX(panel,oldX,pilot.x,Balance.PLAYER_RADIUS),view.encounters.field.safeY(panel,oldY,pilot.y,Balance.PLAYER_RADIUS))
+        if(panel>=0){
+            val field=view.encounters.field
+            pilot.place(field.safeX(panel,oldX,pilot.x,Balance.PLAYER_RADIUS),field.safeY(panel,oldY,pilot.y,Balance.PLAYER_RADIUS))
+            if(field.harmful && s.hp[me]>0 && localInvuln==0 && !s.invuln[me]){
+                reports.hurt(dev.david.tessel.core.sim.EncounterField.REMOTE_LASER_CONTACT)
+                hurt()
+            }
+        }
         bumpIntoOthers(s)
         val before = reports.hits
         collisions.rebuild(view.enemies)

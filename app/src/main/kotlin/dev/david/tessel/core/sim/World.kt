@@ -819,6 +819,13 @@ class World(seed: Long = 1L) {
     /** Player [p]'s phone saw them get hit, by the enemy shot whose id ends in [shot16], or by touch when it is -1. */
     fun remoteHurt(p: Int, shot16: Int) {
         if (phase != Phase.FIGHT && phase != Phase.CLEAR) return
+        if(shot16==EncounterField.REMOTE_LASER_CONTACT){
+            val field=encounters.field
+            val x=players.x[p];val y=players.y[p]
+            if(players.alive(p) && players.invuln[p]==0 && field.harmful && field.contact(x,y,x,y,Balance.PLAYER_RADIUS+10f)>=0)
+                hurtPlayer(p,Cause.shot(Bestiary.GYRE),1,allowRam=false,fixedDamage=true)
+            return
+        }
         var cause = Cause.NONE
         if (shot16 >= 0) {
             // Drone pilots' hostile-shot collisions are decided by the same host as the wing.

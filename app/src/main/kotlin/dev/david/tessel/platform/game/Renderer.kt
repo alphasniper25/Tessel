@@ -369,6 +369,13 @@ class Renderer(private val density: Float, palette: Palette) {
                 oval.set(x-ring,y-ring,x+ring,y+ring)
                 for(k in 0 until n)canvas.drawArc(oval,k*360f/n+8f,if(signal==Tell.EXPOSED)18f else 44f,false,line)
                 if(signal==Tell.RUSH){
+                    if(e.battlePhase[i]>=2){
+                        val warn=r*1.9f
+                        oval.set(x-warn,y-warn,x+warn,y+warn)
+                        line.alpha=100
+                        canvas.drawArc(oval,30f,120f,false,line);canvas.drawArc(oval,210f,120f,false,line)
+                        line.alpha=220
+                    }
                     for(side in -1..1 step 2){
                         val dx=cos(a);val dy=sin(a)
                         canvas.drawLine(x-dy*r*.58f*side,y+dx*r*.58f*side,x-dx*r*2-dy*r*.58f*side,y-dy*r*2+dx*r*.58f*side,line)
