@@ -172,8 +172,20 @@ object Protocol {
             val armor = if (e.elite[i] == Elite.ARMORED) 1f / Elite.ARMOR else 1f
             val hp = if (Bestiary.of(e.type[i]).boss) UNKNOWN_HP else (e.hp[i] * armor * HP_SCALE).toInt().coerceIn(1, UNKNOWN_HP - 1)
             buf.putShort(hp.toShort())
+            if(Bestiary.of(e.type[i]).boss){
+                buf.put(e.signal[i].toByte());buf.put(e.battlePhase[i].toByte());buf.put(e.pattern[i].toByte())
+                val age=if(e.signal[i]==dev.david.tessel.core.sim.EncounterDirector.MAZE)e.timer[i] else e.phaseTicks[i]
+                buf.putInt(age);Wire.putPos(buf,e.markX[i]);Wire.putPos(buf,e.markY[i])
+                buf.put((if(e.signal[i]==dev.david.tessel.core.sim.EncounterDirector.PLATES)(255*w.encounters.shieldFraction(i)).toInt() else 0).toByte())
+            }
+            if(e.type[i]==Bestiary.SLAB || e.type[i]==Bestiary.DRONE)buf.put((if(e.signal[i]!=0 || e.pattern[i]!=0)1 else 0).toByte())
         }
 
+        val missiles=w.encounters.missiles
+        for(i in missiles.life.indices){
+            buf.put(missiles.life[i].toByte())
+            if(missiles.life[i]>0){Wire.putPos(buf,missiles.x[i]);Wire.putPos(buf,missiles.y[i]);buf.putFloat(missiles.heading[i])}
+        }
         // Enemy shots fired since the last snapshot: where, how fast, and how many ticks ago.
         buf.putShort(born.count.toShort())
         for (i in 0 until born.count) {
@@ -342,6 +354,8 @@ object Protocol {
     }
 
     fun readSnapshot(buf: ByteBuffer, s: Snapshot) {
+        // Inflated packets start at the body. Raw and archived packets retain their four-byte header.
+        val encounterWire=buf.position()==0 || (buf.get(2).toInt() and 255)>=39
         s.campaign=null
         s.encounters=null
         s.echo.seq = buf.int
@@ -449,9 +463,22 @@ object Protocol {
             s.enemyAngle[i] = buf.get() / ANGLE_SCALE
             val hp = buf.short.toInt() and 0xFFFF
             s.enemyHp[i] = if (hp == UNKNOWN_HP) Float.POSITIVE_INFINITY else hp / HP_SCALE
+            val type=s.enemyType[i]
+            s.bossSignal[i]=0
+            if(encounterWire && Bestiary.of(type).boss){
+                s.bossSignal[i]=buf.get().toInt();s.encounterPhase[i]=buf.get().toInt();s.encounterSeed[i]=buf.get().toInt() and 255
+                s.encounterAge[i]=buf.int;s.markX[i]=Wire.getPos(buf);s.markY[i]=Wire.getPos(buf)
+                s.shieldAmount[i]=(buf.get().toInt() and 255)/255f
+            }
+            if(encounterWire && (type==Bestiary.SLAB || type==Bestiary.DRONE) && buf.get().toInt()!=0)s.bossSignal[i]=dev.david.tessel.core.sim.EncounterDirector.BROOD
             s.enemyIndex.put(s.enemyId[i], i)
         }
 
+        s.missiles.life.fill(0)
+        if(encounterWire)for(i in s.missiles.life.indices){
+            s.missiles.life[i]=buf.get().toInt() and 255
+            if(s.missiles.life[i]>0){s.missiles.x[i]=Wire.getPos(buf);s.missiles.y[i]=Wire.getPos(buf);s.missiles.heading[i]=buf.float}
+        }
         s.bornCount = buf.short.toInt().coerceIn(0, SNAPSHOT_SHOTS)
         for (i in 0 until s.bornCount) {
             s.bornId[i] = buf.short.toInt() and 0xFFFF

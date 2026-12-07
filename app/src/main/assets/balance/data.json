@@ -2817,6 +2817,21 @@
       "aimLeadEnd": 0.61,
       "cellSampleLimit": 6,
       "clearance": 6.0
+    },
+    "encounters": {
+      "gunnerSpeedMultiplier": 3.0,
+      "aimLeadSeconds": 0.24,
+      "warningTicks": 48,
+      "recoveryTicks": 114,
+      "reflectionInterval": 14,
+      "mazeHalfGap": 103.0,
+      "mazeShift": 48.0,
+      "waveBase": 4,
+      "waveFinal": 14,
+      "missileSpeed": 220.0,
+      "missileTurn": 1.05,
+      "shieldLayerShare": 0.035,
+      "coreObjectiveTicks": 240
     }
   },
   "economy": {

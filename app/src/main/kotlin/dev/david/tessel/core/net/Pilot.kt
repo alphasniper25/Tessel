@@ -137,6 +137,7 @@ class Pilot {
                 val ay = shots.prevY[i]
                 val sx = shots.x[i] - ax
                 val sy = shots.y[i] - ay
+                if(view.encounters.field.contact(ax,ay,shots.x[i],shots.y[i],shots.radius[i])>=0){shots.life[i]=0;continue}
                 val len2 = (sx * sx + sy * sy).coerceAtLeast(0.0001f)
                 val n = candidates?.query(ax, ay, shots.x[i], shots.y[i], shots.radius[i]) ?: e.count
                 for (k in 0 until n) {

@@ -157,15 +157,15 @@ class CoreFightTest {
     }
 
     @Test
-    fun configuredNumberGoOutAtOnceAndTheRestWait() {
+    fun firstEchoFightsAloneAndSevenWait() {
         val w = fight()
         toSecondForm(w)
         run(w, 6 * TICK_HZ)
         val e = w.enemies
         val out = tethered(w).count { !w.core.docked(it) }
-        assertEquals(CoreRules.SENT_OUT, out)
+        assertEquals(1, out)
         assertEquals(8, tethered(w).size)
-        assertEquals(8-CoreRules.SENT_OUT, tethered(w).count { w.core.docked(it) })
+        assertEquals(7, tethered(w).count { w.core.docked(it) })
         assertTrue(e.count >= 9)
     }
 

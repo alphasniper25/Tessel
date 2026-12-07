@@ -189,7 +189,7 @@ class World(seed: Long = 1L) {
     fun devOpenShop(){
         require(playerCount==1&&!duel.on)
         enemies.clear();hostile.clear();bullets.clear();coins.clear();droneWing.clear()
-        boss=-1;bossDue=-1;shownBossType=-1;core.reset();events.clear()
+        boss=-1;bossDue=-1;shownBossType=-1;core.reset();encounters.clear();events.clear()
         phase=Phase.SHOP
         shop.open(this)
     }
@@ -252,7 +252,7 @@ class World(seed: Long = 1L) {
     fun devFinish(won:Boolean){
         require(playerCount==1&&!duel.on)
         enemies.clear();hostile.clear();bullets.clear();coins.clear();droneWing.clear()
-        boss=-1;bossDue=-1;shownBossType=-1;core.reset();events.clear()
+        boss=-1;bossDue=-1;shownBossType=-1;core.reset();encounters.clear();events.clear()
         victory=won
         if(won)stage=50 else players.hp[0]=0
         phase=Phase.OVER
@@ -299,6 +299,7 @@ class World(seed: Long = 1L) {
     private val bump = Bump()
     private val assistedInputs=Array(MAX_PLAYERS){PlayerInput()}
     val duel = Duel()
+    val encounters = EncounterDirector(this)
     val core = CoreFight(this)
 
     /** The run was won: the Core and its eight bosses are down. */
@@ -370,7 +371,7 @@ class World(seed: Long = 1L) {
         shownBossType = -1
         remote.fill(false)
         duel.clear()
-        core.reset()
+        core.reset();encounters.clear()
         victory = false
         nextBarrel.fill(0)
         director.startStage()
@@ -461,6 +462,7 @@ class World(seed: Long = 1L) {
             if(e.hp[j]<=0f||core.docked(j))continue
             val type=e.type[j]
             if(type==Bestiary.CORE&&(e.mode[j]==2||core.hazards.hidden>0))continue
+            if(e.signal[j]==EncounterDirector.RUSH || e.signal[j]==EncounterDirector.MIRROR || (type==Bestiary.APIARY && e.signal[j]==EncounterDirector.BROOD) || encounters.field.contact(px,py,e.x[j],e.y[j],0f)>=0)continue
             if(!replica&&Bestiary.of(type).boss&&(e.mode[j]==0||(type==Bestiary.GYRE&&e.mode[j]==1&&e.elite[j]!=Elite.TETHERED)))continue
             val dx=e.x[j]-px;val dy=e.y[j]-py;val ds=dx*dx+dy*dy
             if(ds<best&&ds>.001f){best=ds;target=j}
@@ -501,7 +503,10 @@ class World(seed: Long = 1L) {
         }
         bumpPlayers()
         if (bossDue > 0 && --bossDue == 0) bringBoss()
+        encounters.field.clear()
         brains.think()
+        encounters.field.constrain(this)
+        encounters.missiles.step(this)
         core.tick()
         grid.clear()
         for (i in 0 until enemies.count) if (!Bestiary.of(enemies.type[i]).boss) grid.insert(i, enemies.x[i], enemies.y[i])
@@ -792,6 +797,7 @@ class World(seed: Long = 1L) {
         val e = enemies
         for (j in 0 until e.count) {
             if (e.id[j] and 0xFFFF != id16 || e.hp[j] <= 0f) continue
+            if(encounters.field.contact(players.x[p],players.y[p],e.x[j],e.y[j],0f)>=0)return
             damageEnemy(j, players.damage(p), ux, uy, p,projectile=true)
             return
         }
@@ -1273,6 +1279,9 @@ class World(seed: Long = 1L) {
             val sx = stepX / parts
             val sy = stepY / parts
             for (s in 0 until parts) {
+                if(encounters.field.contact(b.x[i],b.y[i],b.x[i]+sx,b.y[i]+sy,b.radius[i])>=0){
+                    b.life[i]=0; break
+                }
                 b.x[i] += sx
                 b.y[i] += sy
                 if (b.x[i] < -BULLET_MARGIN || b.x[i] > ARENA_W + BULLET_MARGIN ||
@@ -1289,6 +1298,7 @@ class World(seed: Long = 1L) {
                 if (j < 0) continue
                 b.recordHit(i,enemies.id[j])
                 if (b.damage[i] > 0f) hitEnemy(j, i)
+                if(enemies.signal[j]==EncounterDirector.RUSH || enemies.signal[j]==EncounterDirector.MIRROR){b.life[i]=0;break}
                 if (b.pierce[i] > 0) {
                     b.pierce[i]--
                 } else {
@@ -1313,20 +1323,30 @@ class World(seed: Long = 1L) {
         // The Core cannot be hurt while it changes form, and the bosses in its bubbles are out of reach.
         if (e.type[j] == Bestiary.CORE && e.mode[j] == 2) return false
         if (core.docked(j)) return false
-        if(e.type[j]==Bestiary.RAMPART && RampartCast.beat(e.phaseTicks[j],e.battlePhase[j]) in 1..RampartCast.WARNING)return false
+        if(e.signal[j]==EncounterDirector.RUSH || e.signal[j]==EncounterDirector.MIRROR || e.type[j]==Bestiary.LANCER && e.signal[j]==EncounterDirector.AIM) return false
+        if(e.type[j]==Bestiary.APIARY && e.signal[j]==EncounterDirector.BROOD && encounters.guards(j)>0) return false
+        if(e.signal[j]==0 && e.type[j]==Bestiary.RAMPART && RampartCast.beat(e.phaseTicks[j],e.battlePhase[j]) in 1..RampartCast.WARNING)return false
         return true
     }
 
     internal fun damageEnemy(j: Int, damage: Float, ux: Float, uy: Float, owner: Int,projectile:Boolean=false,drone:Boolean=false) {
         val e = enemies
         val def = Bestiary.of(e.type[j])
-        if(!canDamageEnemy(j))return
-        val shielded = e.type[j] == Bestiary.APIARY && brains.escorts > 0
+        if(!canDamageEnemy(j)){
+            if(projectile && (e.signal[j]==EncounterDirector.RUSH && e.battlePhase[j]==1 || e.signal[j]==EncounterDirector.MIRROR) && tick>=e.reflectAt[j]){
+                val angle=atan2(-uy,-ux)
+                val r=def.radius+Balance.HOSTILE_RADIUS
+                spawnHostile(e.x[j]+cos(angle)*r,e.y[j]+sin(angle)*r,angle,200f,e.type[j])
+                e.reflectAt[j]=tick+B.Enemies.Encounters.reflectionInterval
+            }
+            return
+        }
+        val shielded = e.signal[j]==0 && e.type[j] == Bestiary.APIARY && brains.escorts > 0
         val armored = e.elite[j] == Elite.ARMORED
         val chance=if((projectile||drone)&&owner in 0 until playerCount)players.criticalChance(owner) else 0f
         val crit=if(chance>0f&&critRng.nextFloat()<chance)players.criticalMultiplier(owner) else 1f
         val raw = damage * crit * (if (shielded) SHIELDED_DAMAGE else 1f) * (if (armored) Elite.ARMOR else 1f)
-        val incoming=if(e.type[j]==Bestiary.CORE) core.hazards.absorb(raw) else raw
+        val incoming=if(e.type[j]==Bestiary.CORE) core.hazards.absorb(raw) else if(e.signal[j]==EncounterDirector.PLATES) encounters.absorbPlate(j,raw) else raw
         val dealt=if(def.boss) bossPhaseDamage(j,incoming) else incoming
         if(dealt<=0f)return
         // Overkill does not count: a huge shot into a nearly dead enemy dealt what it had left.
@@ -1376,7 +1396,8 @@ class World(seed: Long = 1L) {
         val elite = e.elite[j] in 1 until Elite.COUNT
         players.points[owner] += Scoring.kill(e.type[j]) * (if (elite) 3 else 1)
         if (elite && rng.nextFloat() < Elite.SURGE_CHANCE) players.surge[owner] = Elite.SURGE_SECONDS * TICK_HZ
-        val drops = (if (def.coinChance >= 1f || rng.nextFloat() < def.coinChance) def.coins else 0) * (if (elite) 2 else 1)
+        val broodBonus=if(e.type[j]==Bestiary.DRONE && e.pattern[j]!=0) 2 else 0
+        val drops = broodBonus + (if (def.coinChance >= 1f || rng.nextFloat() < def.coinChance) def.coins else 0) * (if (elite) 2 else 1)
         val fling = if (def.boss) 260f else 150f
         repeat(drops) {
             val a = rng.range(0f, TWO_PI)
@@ -1423,6 +1444,9 @@ class World(seed: Long = 1L) {
         for (i in 0 until h.count) {
             h.life[i] -= 1
             if (h.life[i] <= 0) continue
+            if(encounters.field.contact(h.x[i],h.y[i],h.x[i]+h.vx[i]*TICK_SECONDS,h.y[i]+h.vy[i]*TICK_SECONDS,h.radius[i])>=0){
+                h.life[i]=0;events.add(Events.HOSTILE_GONE,h.id[i]);continue
+            }
             h.x[i] += h.vx[i] * TICK_SECONDS
             h.y[i] += h.vy[i] * TICK_SECONDS
             if (h.x[i] < -BULLET_MARGIN || h.x[i] > ARENA_W + BULLET_MARGIN ||
@@ -1512,6 +1536,7 @@ class World(seed: Long = 1L) {
                 if (dx * dx + dy * dy < reach * reach) {
                     touched = true
                     touchType = e.type[b]
+                    if(e.signal[b]==EncounterDirector.RUSH)continue
                     // A boss does not budge; the player is pushed out instead.
                     val d = sqrt(dx * dx + dy * dy).coerceAtLeast(0.001f)
                     pl.x[p] = (e.x[b] - dx / d * reach).coerceIn(r, ARENA_W - r)

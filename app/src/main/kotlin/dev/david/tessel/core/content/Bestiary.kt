@@ -179,36 +179,36 @@ object Bestiary {
         ),
         EnemyDef(
             B.Enemies.Types.HEXARCH, "Hexarch", Shape.HEXAGON, radius = 46f, hue = 182, tone = -1,
-            move = Move.BOSS, spin = 0.35f, boss = true, blurb = "Rings of shots with a gap in each. Find the gap.",
+            move = Move.BOSS, spin = 0.35f, boss = true, blurb = "Changes firing lanes and leads its volleys. Sidestep after the sights lock.",
         ),
         EnemyDef(
             B.Enemies.Types.LANCER, "Lancer", Shape.DART, radius = 40f, hue = 286, tone = -1,
-            move = Move.BOSS, faces = true, boss = true, blurb = "Watch the line. It charges along it.",
+            move = Move.BOSS, faces = true, boss = true, blurb = "Bait its reflective charge, dodge sideways and fire while it vents.",
         ),
         EnemyDef(
             B.Enemies.Types.APIARY, "Apiary", Shape.OCTAGON, radius = 50f, hue = 326, tone = -1,
             move = Move.BOSS, spin = 0.25f, child = DRONE, boss = true,
-            blurb = "Shrugs off shots while its drones fly. Clear them first.",
+            blurb = "Clear its marked brood to break the shield and expose the hive.",
         ),
         EnemyDef(
-            B.Enemies.Types.GYRE, "Gyre", Shape.STAR, radius = 48f, hue = 212, tone = -1,
-            move = Move.BOSS, boss = true, blurb = "Spirals that change direction. Keep moving with them.",
+            B.Enemies.Types.GYRE, "Maze Runner", Shape.STAR, radius = 48f, hue = 212, tone = -1,
+            move = Move.BOSS, boss = true, blurb = "Hit it to start the maze. Cross the gaps and reach its new perch.",
         ),
         EnemyDef(
             B.Enemies.Types.RAMPART, "Rampart", Shape.SQUARE, radius = 48f, hue = 104, tone = -1,
-            move = Move.BOSS, boss = true, blurb = "Sends walls of shots across the arena. Find the gap.",
+            move = Move.BOSS, boss = true, blurb = "Break its shield plates. Leave marked impact sites and turn across its seekers.",
         ),
         EnemyDef(
             B.Enemies.Types.PENDULUM, "Pendulum", Shape.DIAMOND, radius = 38f, hue = 172, tone = -1,
             move = Move.BOSS, boss = true, blurb = "Swings round the arena and fires as it passes. Stage 30 brings a twin pair.",
         ),
         EnemyDef(
-            B.Enemies.Types.LATTICE, "Lattice", Shape.CROSS, radius = 46f, hue = 237, tone = -1,
-            move = Move.BOSS, boss = true, spin = 0.2f, blurb = "Streams of shots along a plus, then a cross. Stand between the lines.",
+            B.Enemies.Types.LATTICE, "Slipstream", Shape.CROSS, radius = 46f, hue = 237, tone = -1,
+            move = Move.BOSS, boss = true, spin = 0.2f, blurb = "A mirrored shell precedes a blink. Aim at the marked landing point.",
         ),
         EnemyDef(
-            B.Enemies.Types.SOWER, "Sower", Shape.PENTAGON, radius = 42f, hue = 112, tone = -1,
-            move = Move.BOSS, boss = true, spin = 0.3f, blurb = "Leaves slow shots behind it and bursts them outward.",
+            B.Enemies.Types.SOWER, "Controller", Shape.PENTAGON, radius = 42f, hue = 112, tone = -1,
+            move = Move.BOSS, boss = true, spin = 0.3f, blurb = "Moving gates split the firing lanes. Cross an opening before its burst.",
         ),
         EnemyDef(
             B.Enemies.Types.CORE, "Core", Shape.CIRCLE, radius = 58f, hue = 268, tone = -1,
@@ -239,7 +239,7 @@ object Bestiary {
         require(stage in BOSS_EVERY..CoreRules.STAGE && stage % BOSS_EVERY == 0)
         return if (stage == CoreRules.STAGE) CORE else bossOrder[(stage / BOSS_EVERY - 1) % bossOrder.size]
     }
-    fun encounterName(stage: Int): String = if (stage == CampaignScaling.TWIN_STAGE)
+    fun encounterName(stage: Int): String = if (stage == 45) "Crown Battery" else if (stage == CampaignScaling.TWIN_STAGE)
         "${of(campaignBoss(stage)).name} twins" else of(campaignBoss(stage)).name
 
     val size get() = defs.size

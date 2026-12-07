@@ -5168,6 +5168,92 @@
             "clearance"
           ],
           "additionalProperties": false
+        },
+        "encounters": {
+          "type": "object",
+          "properties": {
+            "gunnerSpeedMultiplier": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 5
+            },
+            "aimLeadSeconds": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 0.6
+            },
+            "warningTicks": {
+              "type": "integer",
+              "minimum": 30,
+              "maximum": 120
+            },
+            "recoveryTicks": {
+              "type": "integer",
+              "minimum": 60,
+              "maximum": 240
+            },
+            "reflectionInterval": {
+              "type": "integer",
+              "minimum": 6,
+              "maximum": 60
+            },
+            "mazeHalfGap": {
+              "type": "number",
+              "minimum": 80,
+              "maximum": 140
+            },
+            "mazeShift": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 60
+            },
+            "waveBase": {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 8
+            },
+            "waveFinal": {
+              "type": "integer",
+              "minimum": 8,
+              "maximum": 20
+            },
+            "missileSpeed": {
+              "type": "number",
+              "minimum": 90,
+              "maximum": 400
+            },
+            "missileTurn": {
+              "type": "number",
+              "minimum": 0.2,
+              "maximum": 2
+            },
+            "shieldLayerShare": {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 0.08
+            },
+            "coreObjectiveTicks": {
+              "type": "integer",
+              "minimum": 90,
+              "maximum": 480
+            }
+          },
+          "required": [
+            "gunnerSpeedMultiplier",
+            "aimLeadSeconds",
+            "warningTicks",
+            "recoveryTicks",
+            "reflectionInterval",
+            "mazeHalfGap",
+            "mazeShift",
+            "waveBase",
+            "waveFinal",
+            "missileSpeed",
+            "missileTurn",
+            "shieldLayerShare",
+            "coreObjectiveTicks"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
@@ -5180,7 +5266,8 @@
         "strikeDamage",
         "status",
         "movement",
-        "impossibleAi"
+        "impossibleAi",
+        "encounters"
       ],
       "additionalProperties": false
     },

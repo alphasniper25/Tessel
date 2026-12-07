@@ -367,13 +367,15 @@ class CoreFight(private val w: World) {
             }
         }
         var tries = 0
-        while (out < CoreRules.SENT_OUT && tries < SLOTS) {
+        val deployed = if(!coreAlive) CoreRules.SENT_OUT else (1 + (SLOTS-alive)/2).coerceAtMost(CoreRules.SENT_OUT)
+        while (out < deployed && tries < SLOTS) {
             val k = (cursor + tries++) % SLOTS
             if (slotState[k] != DOCKED) continue
             val i = indexOf(slotId[k])
             if (i < 0) continue
             if (coreAlive && e.hp[i] / e.maxHp[i] < CoreRules.READY_AT) continue
             slotState[k] = OUT
+            if(coreAlive){hazards.openAfterRelay()}
             e.mode[i] = 1
             e.modeTicks[i] = 0
             out++

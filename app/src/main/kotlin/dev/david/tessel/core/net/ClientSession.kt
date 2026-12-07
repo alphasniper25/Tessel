@@ -1,5 +1,6 @@
 package dev.david.tessel.core.net
 
+import dev.david.tessel.core.sim.EncounterDirector
 import dev.david.tessel.core.sim.MAX_PLAYERS
 
 import dev.david.tessel.core.content.Balance
@@ -254,7 +255,10 @@ class ClientSession(val me: Int, private var players: Int, private val send: (By
             pilot.place(DuelSpawn.x(rank, n), DuelSpawn.y(rank, n))
         }
         steps++
+        val oldX=pilot.x;val oldY=pilot.y
         if (pilot.step(input, s, me)) view.events.add(Events.SHOT, me, pilot.x, pilot.y, pilot.aimX, pilot.aimY, ref = pilot.lastFiredBarrel + 1)
+        val panel=view.encounters.field.contact(oldX,oldY,pilot.x,pilot.y,Balance.PLAYER_RADIUS)
+        if(panel>=0)pilot.place(view.encounters.field.safeX(panel,oldX,pilot.x,Balance.PLAYER_RADIUS),view.encounters.field.safeY(panel,oldY,pilot.y,Balance.PLAYER_RADIUS))
         bumpIntoOthers(s)
         val before = reports.hits
         collisions.rebuild(view.enemies)
@@ -395,7 +399,7 @@ class ClientSession(val me: Int, private var players: Int, private val send: (By
             if (j >= 0 && from !== to) {
                 val dx=x-from.enemyX[j]
                 val dy=y-from.enemyY[j]
-                val blink=to.enemyType[i]==Bestiary.LATTICE && dx*dx+dy*dy>120f*120f
+                val blink=(to.enemyType[i]==Bestiary.LATTICE || to.enemyType[i]==Bestiary.GYRE) && dx*dx+dy*dy>120f*120f
                 if(!blink){
                     x=from.enemyX[j]+dx*t
                     y=from.enemyY[j]+dy*t
@@ -410,9 +414,20 @@ class ClientSession(val me: Int, private var players: Int, private val send: (By
                 e.angle[k] = angle
                 e.cue[k] = to.enemyCue[i]
                 e.elite[k] = to.enemyElite[i]
+                e.signal[k]=to.bossSignal[i];e.battlePhase[k]=to.encounterPhase[i];e.pattern[k]=to.encounterSeed[i];e.phaseTicks[k]=to.encounterAge[i]
+                e.markX[k]=to.markX[i];e.markY[k]=to.markY[i];e.reserve[k]=to.shieldAmount[i]
             }
         }
 
+        v.encounters.field.clear()
+        for(i in 0 until e.count){
+            val s=e.signal[i]
+            if(s==EncounterDirector.PLATES) v.encounters.field.fortify(e.x[i],e.y[i],e.battlePhase[i],e.phaseTicks[i])
+            if(s==EncounterDirector.GATES || s==EncounterDirector.MAZE)
+                v.encounters.field.configure(e.type[i],e.battlePhase[i],e.pattern[i],e.phaseTicks[i])
+        }
+        val missiles=v.encounters.missiles
+        to.missiles.life.copyInto(missiles.life);to.missiles.x.copyInto(missiles.x);to.missiles.y.copyInto(missiles.y);to.missiles.heading.copyInto(missiles.heading)
         val wing=v.droneWing
         to.droneHp.copyInto(wing.hp)
         to.droneLeader.copyInto(wing.manualLeader)
@@ -592,11 +607,12 @@ class ClientSession(val me: Int, private var players: Int, private val send: (By
         for (j in 0 until e.count) {
             val def = Bestiary.of(e.type[j])
             if (!def.boss || inBubble(j) || (e.type[j]==Bestiary.CORE && view.core.hazards.hidden>0)) continue
-            if(e.type[j]==Bestiary.PENDULUM && e.cue[j]>=.79f){
+            if((e.type[j]==Bestiary.PENDULUM || e.signal[j]==EncounterDirector.IMPACT) && e.cue[j]>=.79f){
                 val dx=pilot.x-e.x[j];val dy=pilot.y-e.y[j]
                 val push=dev.david.tessel.core.sim.PendulumWave.displacement(e.cue[j],dx,dy)
                 if(push>0f)pilot.place((pilot.x+dx*push).coerceIn(r,ARENA_W-r),(pilot.y+dy*push).coerceIn(r,ARENA_H-r))
             }
+            if(e.signal[j]==EncounterDirector.RUSH)continue
             val reach = def.radius + r
             val dx = pilot.x - e.x[j]
             val dy = pilot.y - e.y[j]

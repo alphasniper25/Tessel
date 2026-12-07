@@ -2,7 +2,7 @@
 package dev.david.tessel.core.balance
 
 object GameBalance {
-    const val CHECKSUM = "4f0836520c05481d17102ae4d0025605d2214748369000220073bcb810a30a4b"
+    const val CHECKSUM = "034f90591744722c2139c3bf275c612df074d477cac8380ebe19f3c339b61403"
     class DifficultyTuning(
         val spawn: Float,
         val speed: Float,
@@ -1085,6 +1085,21 @@ object GameBalance {
             const val aimLeadEnd: Float = 0.61f
             const val cellSampleLimit: Int = 6
             const val clearance: Float = 6.0f
+        }
+        object Encounters {
+            const val gunnerSpeedMultiplier: Float = 3.0f
+            const val aimLeadSeconds: Float = 0.24f
+            const val warningTicks: Int = 48
+            const val recoveryTicks: Int = 114
+            const val reflectionInterval: Int = 14
+            const val mazeHalfGap: Float = 103.0f
+            const val mazeShift: Float = 48.0f
+            const val waveBase: Int = 4
+            const val waveFinal: Int = 14
+            const val missileSpeed: Float = 220.0f
+            const val missileTurn: Float = 1.05f
+            const val shieldLayerShare: Float = 0.035f
+            const val coreObjectiveTicks: Int = 240
         }
     }
     object Economy {

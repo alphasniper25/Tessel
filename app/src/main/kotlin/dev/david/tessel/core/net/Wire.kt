@@ -9,7 +9,7 @@ import java.nio.ByteOrder
  * layout below changes; mismatched phones then refuse each other politely.
  */
 object Wire {
-    const val VERSION = 38 // manual fleet order in the battle snapshot
+    const val VERSION = 39 // boss tells, field layout and guided missiles
 
     const val HELLO = 1
     const val START = 2

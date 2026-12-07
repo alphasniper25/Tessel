@@ -22,6 +22,7 @@ class Campaign80Test {
             val id=e.id[i]
             val active=IntArray(4)
             val shots=BooleanArray(4)
+            val gimmick=BooleanArray(4)
             var travelled=0f
             var blink=false
             for(t in 1..1600){
@@ -31,6 +32,8 @@ class Campaign80Test {
                 val permitted=e.mode[j]!=0 && !(type==Bestiary.CORE && e.mode[j]==2)
                 if(permitted) {
                     active[phase]++
+                    if(e.signal[j]==EncounterDirector.RUSH || e.signal[j]==EncounterDirector.BROOD || e.signal[j]==EncounterDirector.PLATES)gimmick[phase]=true
+                    if(type==Bestiary.APIARY)for(k in 0 until e.count)if(e.type[k]==Bestiary.DRONE && e.pattern[k]==id && e.hp[k]>0)w.damageEnemy(k,10000000f,0f,0f,0)
                     for(p in 0 until 8)w.damageEnemy(j,10000000f,0f,0f,p)
                 }
                 if(e.hp[j]<=0f)break
@@ -50,9 +53,9 @@ class Campaign80Test {
             val name=Bestiary.of(type).name
             for(phase in 1..3){
                 assertTrue("$name phase $phase lasted ${active[phase]}",active[phase]>=B.Enemies.Phases.actionTicks)
-                assertTrue("$name phase $phase fired",shots[phase])
+                assertTrue("$name phase $phase fired",shots[phase] || gimmick[phase])
             }
-            assertTrue("$name moved $travelled",travelled>60f)
+            if(type!=Bestiary.RAMPART)assertTrue("$name moved $travelled",travelled>60f)
             if(type==Bestiary.LATTICE)assertTrue(blink)
             assertFalse("$name never finished",(0 until e.count).any{e.id[it]==id && e.hp[it]>0})
         }

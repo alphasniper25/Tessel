@@ -311,7 +311,7 @@ class Hud(private val density: Float, fontScale: Float) {
         when {
             boss >= 0 -> {
                 val phase=w.bossPhase()
-                buf.clear().put("Stage ").put(w.stage).put(" · ").put(Bestiary.of(boss).name).put(" · ").put(phase).put("/3")
+                buf.clear().put("Stage ").put(w.stage).put(" · ").put(if(w.stage==45 && boss==Bestiary.HEXARCH) Bestiary.encounterName(45) else Bestiary.of(boss).name).put(" · ").put(phase).put("/3")
                 fittedBuffer(canvas,cx,baseline,stageLabel,centerWidth)
             }
             w.phase == Phase.CLEAR -> fitted(canvas,"Clear the arena",cx,baseline,stageLabel,centerWidth)

@@ -475,6 +475,12 @@ class EnemyPool(private val capacity: Int) {
     val mode = IntArray(capacity)
     val modeTicks = IntArray(capacity)
     val battlePhase = IntArray(capacity)
+    val signal = IntArray(capacity)
+    val pattern = IntArray(capacity)
+    val reserve = FloatArray(capacity)
+    val markX = FloatArray(capacity)
+    val markY = FloatArray(capacity)
+    val reflectAt = IntArray(capacity)
     val phaseTicks = IntArray(capacity)
 
     /** Free per-routine value: orbit direction, spiral angle, children released. */
@@ -512,6 +518,12 @@ class EnemyPool(private val capacity: Int) {
         mode[i] = 0
         modeTicks[i] = 0
         battlePhase[i] = 1
+        signal[i] = 0
+        pattern[i] = 0
+        reserve[i] = 0f
+        markX[i] = 0f
+        markY[i] = 0f
+        reflectAt[i] = 0
         phaseTicks[i] = 0
         aux[i] = 0f
         cue[i] = 0f
@@ -553,6 +565,12 @@ class EnemyPool(private val capacity: Int) {
         mode[i] = mode[last]
         modeTicks[i] = modeTicks[last]
         battlePhase[i] = battlePhase[last]
+        signal[i] = signal[last]
+        pattern[i] = pattern[last]
+        reserve[i] = reserve[last]
+        markX[i] = markX[last]
+        markY[i] = markY[last]
+        reflectAt[i] = reflectAt[last]
         phaseTicks[i] = phaseTicks[last]
         aux[i] = aux[last]
         cue[i] = cue[last]

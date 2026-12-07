@@ -127,7 +127,7 @@ internal class Brains(private val w: World) {
                 Move.ESCORT -> escort(i, def, target, def.speed * scale)
                 Move.BOSS -> boss(i, def, target, scale, rate)
             }
-            val mobileBoss=def.boss && w.stage>=15 && e.mode[i]>0 && e.type[i] in mobileBossTypes && e.elite[i]!=Elite.TETHERED
+            val mobileBoss=def.boss && e.signal[i]==0 && w.stage>=15 && e.mode[i]>0 && e.type[i] in mobileBossTypes && e.elite[i]!=Elite.TETHERED
             if (smart && w.bullets.count > 0 && (!def.boss || mobileBoss) && def.move != Move.PARK &&
                 (def.move != Move.DASH || e.mode[i] == APPROACH) && inside(i, def.radius)) {
                 evasion.steer(w,i,dvx,dvy,def.radius)
@@ -157,7 +157,7 @@ internal class Brains(private val w: World) {
             val locked = def.move == Move.DASH && e.mode[i] != APPROACH
             if (def.faces && !locked && def.move != Move.BOSS && target >= 0) {
                 e.angle[i] = turn(e.angle[i], angleTo(i, target), TURN)
-            } else if (def.spin != 0f) {
+            } else if (def.spin != 0f && e.signal[i]==0) {
                 e.angle[i] = wrap(e.angle[i] + def.spin * TICK_SECONDS)
             }
 
@@ -391,11 +391,11 @@ internal class Brains(private val w: World) {
         val e = w.enemies
         if (e.mode[i] == 0) {
             dvy = B.Enemies.Phases.entrySpeed
-            if (e.y[i] >= BOSS_ENTRY_Y) enter(i, 1)
+            if (e.y[i] >= BOSS_ENTRY_Y) enter(i, if(e.type[i]==Bestiary.GYRE && e.elite[i]!=Elite.TETHERED) 2 else 1)
             return
         }
         e.modeTicks[i]++
-        if(e.type[i]==Bestiary.GYRE && e.mode[i]==1){
+        if(e.type[i]==Bestiary.GYRE && e.mode[i]==1 && e.elite[i]==Elite.TETHERED){
             gyre(i,def,target,scale,rate,1)
             return
         }
@@ -406,6 +406,7 @@ internal class Brains(private val w: World) {
         val phase = e.battlePhase[i]
         if (e.phaseTicks[i] < Int.MAX_VALUE) e.phaseTicks[i]++
         if (e.phaseTicks[i]==1) e.timer[i] = minOf(e.timer[i],TELL_TICKS)
+        if(w.encounters.think(i,target,scale)) return
         // Each phase has a readable opening even when a team reaches its damage gate immediately.
         if (e.phaseTicks[i]==TELL_TICKS && target>=0) {
             val aim=angleTo(i,target)
@@ -468,7 +469,7 @@ internal class Brains(private val w: World) {
             }
         }
         if(e.type[i]==Bestiary.PENDULUM){
-            val beat=if(phase<2)0 else e.phaseTicks[i]%(if(phase==2)330 else 250)
+            val beat=if(phase<2)0 else (e.phaseTicks[i]+(if(w.stage==30 && e.id[i]%2==0)130 else 0))%(if(phase==2)330 else 250)
             e.cue[i]=when(beat){
                 in 81..125 -> .52f+(beat-81)*.24f/44f
                 in 126..168 -> .80f+(beat-126)*.20f/42f

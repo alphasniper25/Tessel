@@ -1,5 +1,9 @@
 # TESSEL patch notes
 
+## Alpha 18.39 · Build 87 boss playtest
+
+All ten campaign encounters have a three-phase playtest card. Stage 20 introduces a connected seed-based maze with projectile-blocking walls, stage 35 shows its blink destination, and stage 45 now fields the Crown Battery. Lancer reflects shots during its opening rush, Apiary opens when its brood falls, and Rampart has breakable shield plates, targeted bombardments and guided missiles. Core guards shorten its hidden sequence. See the [living boss tracker](development/BOSS-PLAYTEST.md) for all ten fights, controls and phone checks. Build 87 uses game wire 39 and all co-op phones must update together.
+
 ## Alpha 18.38 · Build 86 playtest
 
 - Developer Options → Boss practice offers encounters 1–10 at their actual campaign stages 5–50. Milestone shops stop at each prior boss reward and the last pre-fight shop. Every shop lets you build one stage at a time. Both use the campaign shop, growth and reward rules plus estimated pickup income. Practice ends when the selected encounter is won and never writes ranked rewards or saves.

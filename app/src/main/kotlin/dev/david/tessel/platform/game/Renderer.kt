@@ -16,6 +16,8 @@ import dev.david.tessel.core.content.TechniqueKind
 import dev.david.tessel.core.content.Balance
 import dev.david.tessel.core.content.droneSpec
 import dev.david.tessel.core.content.CoreRules
+import dev.david.tessel.core.sim.EncounterDirector as Tell
+import dev.david.tessel.core.balance.GameBalance.Enemies.Encounters as Rules
 import dev.david.tessel.core.sim.CoreFight
 import dev.david.tessel.core.sim.ARENA_H
 import dev.david.tessel.core.sim.ARENA_W
@@ -127,10 +129,11 @@ class Renderer(private val density: Float, palette: Palette) {
             }
         }
 
+        drawEncounterField(canvas,w,view)
         drawStrike(canvas, w, view)
         drawCoreTrail(canvas,w,view)
         drawCoins(canvas, w, blend, view)
-        if(w.difficulty!=dev.david.tessel.core.content.Difficulty.IMPOSSIBLE)drawLines(canvas, w, blend, view)
+        drawLines(canvas, w, blend, view)
         drawBubbles(canvas, w, blend, view)
         drawEnemies(canvas, w, blend, view)
         shards.draw(canvas, view, fill)
@@ -318,6 +321,86 @@ class Renderer(private val density: Float, palette: Palette) {
         }
     }
 
+    private fun drawEncounterField(canvas:Canvas,w:World,view:Viewport) {
+        val field=w.encounters.field
+        for(k in 0 until field.count){
+            val x1=view.screenX(field.ax[k]);val x2=view.screenX(field.bx[k])
+            val y1=view.screenY(field.ay[k]);val y2=view.screenY(field.by[k])
+            line.color=if(field.harmful) palette.danger else palette.ink
+            line.alpha=if(field.armed) 170 else 75
+            line.strokeWidth=if(field.armed)8f*view.scale else density
+            canvas.drawLine(x1,y1,x2,y2,line)
+            val cap=5f*view.scale
+            canvas.drawCircle(x1,y1,cap,line);canvas.drawCircle(x2,y2,cap,line)
+            if(field.harmful){line.strokeWidth=density;line.color=palette.ink;canvas.drawLine(x1,y1,x2,y2,line)}
+        }
+        line.alpha=255
+        val missiles=w.encounters.missiles
+        for(i in missiles.life.indices)if(missiles.life[i]>0){
+            val x=view.screenX(missiles.x[i]);val y=view.screenY(missiles.y[i])
+            val dx=cos(missiles.heading[i])*view.scale;val dy=sin(missiles.heading[i])*view.scale
+            line.color=palette.danger;line.strokeWidth=2.5f*density
+            canvas.drawLine(x+9*dx,y+9*dy,x-9*dx+5*dy,y-9*dy-5*dx,line)
+            canvas.drawLine(x+9*dx,y+9*dy,x-9*dx-5*dy,y-9*dy+5*dx,line)
+            line.alpha=120;canvas.drawLine(x,y,x-26*dx,y-26*dy,line);line.alpha=255
+        }
+    }
+
+    private fun drawBossTell(canvas:Canvas,w:World,i:Int,x:Float,y:Float,r:Float,view:Viewport){
+        val e=w.enemies;val signal=e.signal[i]
+        if(signal==0)return
+        val cue=e.cue[i];val a=e.angle[i]
+        line.color=palette.danger;line.strokeWidth=2f*density;line.alpha=225
+        when(signal){
+            Tell.AIM,Tell.CROSS,Tell.GATES -> if(cue>0){
+                val reach=(if(e.type[i]==Bestiary.LANCER)900f else 380f)*view.scale
+                val count=if(signal==Tell.CROSS)6 else 1
+                for(k in 0 until count){
+                    val angle=if(count==1)a else a+(k%3-1)*.23f+if(k>=3)PI.toFloat() else 0f
+                    val dx=cos(angle);val dy=sin(angle)
+                    line.alpha=90;canvas.drawLine(x+dx*r,y+dy*r,x+dx*reach,y+dy*reach,line)
+                    line.alpha=210;canvas.drawLine(x+dx*r,y+dy*r,x+dx*(r+(reach-r)*cue),y+dy*(r+(reach-r)*cue),line)
+                }
+            }
+            Tell.MIRROR,Tell.RUSH,Tell.EXPOSED,Tell.BROOD -> {
+                val n=if(signal==Tell.EXPOSED) 3 else 6
+                line.color=if(signal==Tell.EXPOSED)palette.ink else if(signal==Tell.BROOD)palette.coin else palette.danger
+                val ring=r*(if(signal==Tell.EXPOSED)1.18f else 1.36f)
+                oval.set(x-ring,y-ring,x+ring,y+ring)
+                for(k in 0 until n)canvas.drawArc(oval,k*360f/n+8f,if(signal==Tell.EXPOSED)18f else 44f,false,line)
+                if(signal==Tell.RUSH){
+                    for(side in -1..1 step 2){
+                        val dx=cos(a);val dy=sin(a)
+                        canvas.drawLine(x-dy*r*.58f*side,y+dx*r*.58f*side,x-dx*r*2-dy*r*.58f*side,y-dy*r*2+dx*r*.58f*side,line)
+                    }
+                }
+            }
+            Tell.PLATES -> {
+                val share=if(e.maxHp[i].isInfinite())e.reserve[i] else w.encounters.shieldFraction(i)
+                val n=e.battlePhase[i].coerceIn(1,3)
+                for(k in 0 until n){
+                    val ring=r*(1.12f+.15f*k)
+                    oval.set(x-ring,y-ring,x+ring,y+ring)
+                    line.color=palette.ink;canvas.drawArc(oval,-90f,360f*(share*n-k).coerceIn(0f,1f),false,line)
+                }
+                if(cue>0){
+                    line.color=palette.danger
+                    val mx=view.screenX(e.markX[i]);val my=view.screenY(e.markY[i]);val radius=(65f+8*n)*view.scale
+                    canvas.drawCircle(mx,my,radius,line);canvas.drawCircle(mx,my,radius*(1.4f-.4f*cue),line)
+                    canvas.drawLine(mx-6*density,my,mx+6*density,my,line);canvas.drawLine(mx,my-6*density,mx,my+6*density,line)
+                }
+            }
+            Tell.LANDING,Tell.MAZE -> {
+                if(signal==Tell.LANDING || !w.encounters.field.armed){
+                    val mx=view.screenX(e.markX[i]);val my=view.screenY(e.markY[i])
+                    line.color=palette.ink;oval.set(mx-r,my-r,mx+r,my+r)
+                    for(k in 0..3)canvas.drawArc(oval,k*90f+15f,48f,false,line)
+                }
+            }
+        }
+        line.alpha=255
+    }
+
     private fun drawEnemies(canvas: Canvas, w: World, blend: Float, view: Viewport) {
         val e = w.enemies
         var drones = 0
@@ -328,14 +411,15 @@ class Renderer(private val density: Float, palette: Palette) {
             val x = view.screenX(lerp(e.prevX[i], e.x[i], blend))
             val y = view.screenY(lerp(e.prevY[i], e.y[i], blend))
             val r = def.radius * view.scale
-            if(type==Bestiary.PENDULUM && e.cue[i]>.5f){
+            drawBossTell(canvas,w,i,x,y,r,view)
+            if((type==Bestiary.PENDULUM || e.signal[i]==Tell.IMPACT) && e.cue[i]>.5f){
                 val wave=dev.david.tessel.core.sim.PendulumWave.radius(e.cue[i])*view.scale
                 oval.set(x-wave,y-wave,x+wave,y+wave)
                 line.color=palette.danger;line.alpha=if(e.cue[i]<.79f)95 else 215
                 line.strokeWidth=(if(e.cue[i]<.79f)1.3f else 3f)*density
                 canvas.drawArc(oval,30f,120f,false,line);canvas.drawArc(oval,210f,120f,false,line);line.alpha=255
             }
-            if(type==Bestiary.RAMPART && e.cue[i]>.5f){
+            if(type==Bestiary.RAMPART && e.signal[i]==0 && e.cue[i]>.5f){
                 val cast=dev.david.tessel.core.sim.RampartCast
                 line.color=palette.danger;line.strokeWidth=2f*density;line.alpha=200
                 for(port in 0 until cast.PORTS){
@@ -387,7 +471,7 @@ class Renderer(private val density: Float, palette: Palette) {
             }
             if(type==Bestiary.CORE && w.core.hazards.shieldShare>0f){line.color=palette.ink;line.strokeWidth=3f*density;oval.set(x-r*1.35f,y-r*1.35f,x+r*1.35f,y+r*1.35f);canvas.drawArc(oval,-90f,360f*w.core.hazards.shieldShare,false,line)}
             // The Apiary's shield while its drones fly.
-            if (type == Bestiary.APIARY && drones > 0) {
+            if (type == Bestiary.APIARY && (e.signal[i]==Tell.BROOD || e.signal[i]==0 && drones>0)) {
                 line.strokeCap = Paint.Cap.BUTT
                 line.color = body
                 line.alpha = SHIELD_ALPHA
@@ -405,7 +489,7 @@ class Renderer(private val density: Float, palette: Palette) {
         for (i in 0 until e.count) {
             val type = e.type[i]
             val cue = e.cue[i]
-            if (cue <= 0f || !charges(type)) continue
+            if (cue <= 0f || !charges(type) || e.signal[i]!=0 || !Bestiary.of(type).boss && w.difficulty==dev.david.tessel.core.content.Difficulty.IMPOSSIBLE) continue
             val x = view.screenX(lerp(e.prevX[i], e.x[i], blend))
             val y = view.screenY(lerp(e.prevY[i], e.y[i], blend))
             val reach = (if (type == Bestiary.LANCER) ARENA_REACH else DASH_REACH) * view.scale

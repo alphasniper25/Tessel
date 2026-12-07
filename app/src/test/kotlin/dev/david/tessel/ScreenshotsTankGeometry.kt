@@ -17,6 +17,27 @@ import java.io.File
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk=[35])
 class ScreenshotsTankGeometry {
+    @Test fun build87BossTellsUseTheLiveSimulation(){
+        val output=File(System.getProperty("shots.dir")?:"docs","tank-geometry").apply{mkdirs()}
+        val stick=dev.david.tessel.platform.input.StickView()
+        val renderer=dev.david.tessel.platform.game.Renderer(1f,dev.david.tessel.design.Palette.Dark)
+        val idle=Array(dev.david.tessel.core.sim.MAX_PLAYERS){dev.david.tessel.core.sim.PlayerInput()}
+        for(stage in 5..50 step 5){
+            val w=dev.david.tessel.core.sim.World(87)
+            w.invincible=true;w.skipTo(stage)
+            repeat(180){w.step(idle)}
+            val boss=w.boss
+            check(boss>=0)
+            if(stage!=50){w.enemies.battlePhase[boss]=3;w.enemies.phaseTicks[boss]=0;w.enemies.hp[boss]=w.enemies.maxHp[boss]*.25f}
+            repeat(if(stage==20)96 else if(stage==10)63 else 30){w.step(idle)}
+            val image=Bitmap.createBitmap(1120,504,Bitmap.Config.ARGB_8888)
+            val camera=dev.david.tessel.platform.game.Viewport().apply{fit(image.width,image.height)}
+            renderer.draw(Canvas(image),w,1f,camera,dev.david.tessel.platform.game.Shards(),stick,stick,0,true)
+            File(output,"boss-87-stage-%02d.png".format(stage)).outputStream().use{image.compress(Bitmap.CompressFormat.PNG,100,it)}
+            image.recycle()
+        }
+    }
+
     @Test fun build74MothershipFleet(){
         val w=dev.david.tessel.core.sim.World(74)
         w.spawning=false;w.devSetFrame(TankEvolution.MOTHERSHIP)

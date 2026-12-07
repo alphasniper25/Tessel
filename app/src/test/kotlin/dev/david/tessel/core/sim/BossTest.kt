@@ -95,7 +95,7 @@ class BossTest {
     }
 
     @Test
-    fun theApiaryShrugsOffShotsWhileItsDronesFly() {
+    fun theApiaryBlocksShotsWhileItsBroodFlies() {
         val w = bossAt(15)
         w.hold(TICK_HZ * 4)
         var drones = 0
@@ -113,14 +113,18 @@ class BossTest {
         w.step(aim)
         w.hold(15)
         val lost = before - w.enemies.hp[b]
-        assertTrue("took $lost", lost > 0f && lost < Balance.BULLET_DAMAGE * 0.5f)
+        assertTrue("took $lost", lost == 0f)
     }
 
     @Test
     fun bossesKeepToTheArena() {
         for (stage in intArrayOf(5, 10, 15, 20)) {
             val w = bossAt(stage)
-            w.hold(TICK_HZ * 40)
+            var attacked=false
+            repeat(TICK_HZ*40){
+                w.hold(1)
+                attacked=attacked || w.hostile.count>0 || w.enemies.count>1 || w.boss>=0 && w.enemies.signal[w.boss]==EncounterDirector.RUSH
+            }
             val b = w.boss
             assertTrue("stage $stage lost its boss", b >= 0)
             val r = Bestiary.of(w.enemies.type[b]).radius
@@ -128,7 +132,7 @@ class BossTest {
             val slack = 15f
             assertTrue(w.enemies.x[b] >= r - slack && w.enemies.x[b] <= ARENA_W - r + slack)
             assertTrue(w.enemies.y[b] >= r - slack && w.enemies.y[b] <= ARENA_H - r + slack)
-            assertTrue("stage $stage boss never shot", w.hostile.count > 0 || w.enemies.count > 1)
+            assertTrue("stage $stage boss never shot", attacked)
         }
     }
 
