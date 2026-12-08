@@ -2,7 +2,7 @@
 package dev.david.tessel.core.balance
 
 object GameBalance {
-    const val CHECKSUM = "034f90591744722c2139c3bf275c612df074d477cac8380ebe19f3c339b61403"
+    const val CHECKSUM = "1f2087f29913f6d0cfb097172e6823b8707661c6395c8f78cc7a9337dae7cb9e"
     class DifficultyTuning(
         val spawn: Float,
         val speed: Float,
@@ -230,10 +230,10 @@ object GameBalance {
             const val bossDamageStage: Int = 25
             const val bossRampStart: Int = 15
             const val bossRampEnd: Int = 50
-            const val lateBossEasy: Float = 0.08f
+            const val lateBossEasy: Float = 0.14f
             const val lateBossNormal: Float = 0.37f
-            const val lateBossHard: Float = 0.55f
-            const val lateBossImpossible: Float = 11.1f
+            const val lateBossHard: Float = 0.42f
+            const val lateBossImpossible: Float = 0.55f
             const val lateHullStart: Int = 10
             const val enemyHullPerLateStage: Float = 0.035f
             const val bossHullPerLateStage: Float = 0.018f
@@ -247,7 +247,7 @@ object GameBalance {
             const val hardClearRepair: Int = 3
             const val impossibleReviveExtraSeconds: Float = 2.0f
             const val impossibleLargeTeamFrom: Int = 3
-            const val impossibleLargeTeamBossPerSeat: Float = 0.72f
+            const val impossibleLargeTeamBossPerSeat: Float = 0.12f
             const val impossibleLargeTeamEnemyPerSeat: Float = 0.3f
             const val impossibleMaxHitHullShare: Float = 0.22f
             const val impossibleIncomingDamageScale: Float = 0.75f
@@ -256,10 +256,10 @@ object GameBalance {
             const val enemyHealthMultiplier: Float = 1.5f
         }
         object Difficulties {
-            val EASY = DifficultyTuning(0.64f, 0.66f, 0.36f, 0.3335f, 0.68f, 0.46f, 4, 1.1f, 0.6f)
+            val EASY = DifficultyTuning(0.64f, 0.66f, 0.36f, 0.58f, 0.68f, 0.46f, 4, 1.1f, 0.6f)
             val NORMAL = DifficultyTuning(0.69f, 0.85f, 0.65f, 0.756f, 0.87f, 0.72f, 3, 1.18f, 1.0f)
-            val HARD = DifficultyTuning(0.81f, 0.91f, 0.79f, 1.188f, 0.94f, 0.84f, 1, 1.26f, 1.5f)
-            val IMPOSSIBLE = DifficultyTuning(1.6f, 1.38f, 2.5f, 12.8f, 1.61f, 2.24f, -2, 1.38f, 2.2f)
+            val HARD = DifficultyTuning(0.81f, 0.91f, 0.79f, 0.98f, 0.94f, 0.84f, 1, 1.26f, 1.5f)
+            val IMPOSSIBLE = DifficultyTuning(1.6f, 1.38f, 2.5f, 1.2f, 1.61f, 2.24f, -2, 1.38f, 2.2f)
             private val rows = arrayOf(
                 EASY, NORMAL, HARD, IMPOSSIBLE,
             )
@@ -918,7 +918,7 @@ object GameBalance {
             const val reinforcementSpawns: Float = 0.22f
             const val finalRoundScale: Float = 1.35f
             const val hpSecond: Float = 900.0f
-            const val escortHp: Float = 0.3f
+            const val escortHp: Float = 0.18f
             const val warnSeconds: Float = 2.2f
             const val hitSeconds: Float = 0.4f
             const val stunSeconds: Float = 1.5f
@@ -1040,7 +1040,7 @@ object GameBalance {
         }
         object CoreHazards {
             const val initialBeamDelay: Int = 4
-            const val shieldHullShare: Float = 0.1f
+            const val shieldHullShare: Float = 0.05f
             const val shieldQuietSeconds: Int = 5
             const val shieldRefillSeconds: Int = 12
             const val reinforcementHullShare: Float = 0.5f
@@ -1095,10 +1095,10 @@ object GameBalance {
             const val mazeHalfGap: Float = 103.0f
             const val mazeShift: Float = 48.0f
             const val waveBase: Int = 4
-            const val waveFinal: Int = 14
+            const val waveFinal: Int = 8
             const val missileSpeed: Float = 220.0f
             const val missileTurn: Float = 1.05f
-            const val shieldLayerShare: Float = 0.035f
+            const val shieldLayerShare: Float = 0.02f
             const val coreObjectiveTicks: Int = 240
         }
     }

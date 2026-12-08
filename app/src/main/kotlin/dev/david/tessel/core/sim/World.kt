@@ -776,7 +776,7 @@ class World(seed: Long = 1L) {
 
     /** An enemy shot leaving [x], [y] at [angle], fired by an enemy of type [source]. */
     internal fun spawnHostile(x: Float, y: Float, angle: Float, speed: Float, source: Int = -1) {
-        val s = speed * hostileSpeedScale()
+        val s = speed * (if(source>=0 && source<Bestiary.size && Bestiary.of(source).boss) hostileSpeedScale().coerceAtMost(1.75f) else hostileSpeedScale())
         val id = nextId++
         val vx = cos(angle) * s
         val vy = sin(angle) * s

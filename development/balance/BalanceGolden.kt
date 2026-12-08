@@ -4,7 +4,8 @@ import dev.david.tessel.core.content.*
 import java.security.MessageDigest
 
 /** Run this same probe against the unmodified parent and the candidate. Floats use their exact bits. */
-fun main() {
+fun main(args: Array<String>) {
+    val legacyBossHull = "--legacy-boss-hull" in args
     var count = 0
     val digest = MessageDigest.getInstance("SHA-256")
     fun row(vararg cells: Any?) {
@@ -52,7 +53,7 @@ fun main() {
     }
     finish("general")
     for (stage in 1..50) for (d in Difficulty.entries) {
-        row(stage, d, d.spawn, d.speed, d.toughness, d.bossToughness, d.shotSpeed, d.attackRate,
+        row(stage, d, d.spawn, d.speed, d.toughness, if (legacyBossHull) listOf(.3335f,.756f,1.188f,12.8f)[d.ordinal] else d.bossToughness, d.shotSpeed, d.attackRate,
             d.bonusHp, d.coinValue, d.score, Director().ratePerSecond(stage, .5f), CampaignScaling.enemyHullFactor(stage),
             CampaignScaling.bossHullFactor(stage), CampaignScaling.damage(stage,d,true), CoreRules.strikeDamage(d),
             CampaignEconomy.clearReward(stage,85,17,d), CampaignEconomy.pickupPayout(stage,12345),

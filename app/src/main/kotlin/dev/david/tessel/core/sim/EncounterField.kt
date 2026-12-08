@@ -67,7 +67,7 @@ class EncounterField {
         }else{
             for(k in 0 until 1+phase){
                 val x=(k+1)*ARENA_W/(2+phase)
-                val center=ARENA_H*(if((seed+k)%2==0).31f else .69f)+sin(ticks*.012f+k)*Rules.mazeShift
+                val center=ARENA_H*(if((seed+k)%2==0).31f else .69f)+sin(ticks*(.018f+.004f*phase)+k)*Rules.mazeShift
                 panel(x,0f,x,center-Rules.mazeHalfGap)
                 panel(x,center+Rules.mazeHalfGap,x,ARENA_H)
             }

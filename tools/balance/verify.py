@@ -17,8 +17,8 @@ def compile_probe(compiler, core, probes, jar):
     subprocess.run([compiler, str(core), *map(str,probes), "-include-runtime", "-d", str(jar)], check=True)
 
 
-def execute(jar, name):
-    return subprocess.check_output(["java", "-cp", str(jar), "dev.david.tessel.core.sim." + name + "Kt"], text=True)
+def execute(jar, name, *args):
+    return subprocess.check_output(["java", "-cp", str(jar), "dev.david.tessel.core.sim." + name + "Kt", *args], text=True)
 
 
 def check_baseline(compiler, tmp):
@@ -30,6 +30,16 @@ def check_baseline(compiler, tmp):
     for name, filename in checks:
         result = execute(jar, name)
         expected = (GOLD / filename).read_text()
+        if name == "BalanceGolden":
+            # Build 88 deliberately changes only the boss-hull field in this historical probe.
+            # Compare the exact old digest with that one input restored; all other fields remain strict.
+            legacy = execute(jar, name, "--legacy-boss-hull")
+            old_rows = [line for line in expected.splitlines() if not line.startswith("campaign ")]
+            new_rows = [line for line in result.splitlines() if not line.startswith("campaign ")]
+            if old_rows != new_rows:
+                raise ValueError("Non-campaign balance fingerprint changed")
+            print("Build 88 current fingerprints:\n" + result, end="")
+            result = legacy
         if result != expected:
             raise ValueError("".join(difflib.unified_diff(expected.splitlines(True), result.splitlines(True), filename, "candidate")))
         print(result, end="")

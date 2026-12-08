@@ -390,7 +390,7 @@ internal class Brains(private val w: World) {
     private fun boss(i: Int, def: EnemyDef, target: Int, scale: Float, rate: Float) {
         val e = w.enemies
         if (e.mode[i] == 0) {
-            dvy = B.Enemies.Phases.entrySpeed
+            dvy = B.Enemies.Phases.entrySpeed * 1.35f
             if (e.y[i] >= BOSS_ENTRY_Y) enter(i, if(e.type[i]==Bestiary.GYRE && e.elite[i]!=Elite.TETHERED) 2 else 1)
             return
         }
@@ -525,8 +525,8 @@ internal class Brains(private val w: World) {
     private fun core(i: Int, def: EnemyDef, target: Int, scale: Float, rate: Float) {
         val e = w.enemies
         when (e.mode[i]) {
-            1 -> chase(i, target, def.speed * scale)
-            else -> seek(i, ARENA_W / 2f, ARENA_H / 2f, def.speed * 2f)
+            1 -> chase(i, target, def.speed * scale * 2.1f)
+            else -> seek(i, ARENA_W / 2f, ARENA_H / 2f, def.speed * 2.5f)
         }
         w.core.think(i, rate)
     }

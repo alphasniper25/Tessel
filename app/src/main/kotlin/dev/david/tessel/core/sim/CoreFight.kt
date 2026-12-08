@@ -186,18 +186,23 @@ class CoreFight(private val w: World) {
 
     // ---- Strikes ----
 
+    private fun strikeWarningTicks():Int {
+        val pace=BossCombatTempo.of(w.difficulty)
+        return secs(CoreRules.WARN_SECONDS*pace.warning/BossCombatTempo.NORMAL.warning)
+    }
+
     private fun strikes(speed: Float, slower: Float) {
         when (strike) {
             STRIKE_NONE -> {
                 if (--gapTicks <= 0) {
                     strike = STRIKE_WARN
-                    strikeTicks = secs(CoreRules.WARN_SECONDS)
+                    strikeTicks = strikeWarningTicks()
                     strikeParity = strikeParity xor 1
                     warnShare = 0f
                 }
             }
             STRIKE_WARN -> {
-                val total = secs(CoreRules.WARN_SECONDS)
+                val total = strikeWarningTicks()
                 warnShare = 1f - strikeTicks / total.toFloat()
                 if (--strikeTicks <= 0) {
                     strike = STRIKE_HIT
