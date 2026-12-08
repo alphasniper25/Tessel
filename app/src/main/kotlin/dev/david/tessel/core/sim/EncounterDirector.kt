@@ -207,22 +207,30 @@ class EncounterDirector(private val w: World) {
 
     private fun destination(i:Int,t:Int,far:Boolean) {
         val radius=Bestiary.of(e.type[i]).radius+18f
-        var best=-1f
-        // Maze destinations are room centers, so a marked landing cannot lie inside a panel.
-        for(k in 0 until if(far)18 else 8){
+        var best=-Float.MAX_VALUE
+        // At maze creation, assess the upcoming armed geometry. Candidate room centers
+        // and interior offsets are safe from panel overlap and allow useful firing lanes.
+        for(k in 0 until (if(far)90 else 8)){
             val a=k*PI.toFloat()/4+e.id[i]*.32f
-            val x=if(far) (k%6+.5f)*ARENA_W/6 else (e.x[i]+cos(a)*270).coerceIn(radius,ARENA_W-radius)
-            val y=if(far) (k/6+.5f)*ARENA_H/3 else (e.y[i]+sin(a)*270).coerceIn(radius,ARENA_H-radius)
+            val room=k%18
+            val offset=k/18
+            val x=if(far) (room%6+.5f)*ARENA_W/6+when(offset){1->70f;2->-70f;else->0f} else (e.x[i]+cos(a)*270).coerceIn(radius,ARENA_W-radius)
+            val y=if(far) (room/6+.5f)*ARENA_H/3+when(offset){3->60f;4->-60f;else->0f} else (e.y[i]+sin(a)*270).coerceIn(radius,ARENA_H-radius)
             val travel=hypot(x-e.x[i],y-e.y[i])
-            if(travel<if(far)260f else 140f)continue
+            if(travel<140f || x !in radius..ARENA_W-radius || y !in radius..ARENA_H-radius)continue
+            if(far && field.contact(x,y,x,y,radius)>=0)continue
             var safe=Float.MAX_VALUE
             for(j in 0 until w.playerCount)if(p.alive(j))safe=min(safe,hypot(x-p.x[j],y-p.y[j]))
             if(safe<radius+Balance.PLAYER_RADIUS+35f)continue
-            val score=if(far)min(safe,600f)+min(travel,700f)*.35f else 1000f-abs(safe-320f)
+            val score=if(far){
+                val sight=field.contact(x,y,p.x[t],p.y[t],Balance.HOSTILE_RADIUS)<0
+                (if(sight)1500f else 0f)-abs(hypot(x-p.x[t],y-p.y[t])-300f)+min(travel,700f)*.16f
+            }else 1000f-abs(safe-320f)
             if(score>best){best=score;e.markX[i]=x;e.markY[i]=y}
         }
-        if(best<0f){e.markX[i]=e.x[i];e.markY[i]=e.y[i]}
+        if(best==-Float.MAX_VALUE){e.markX[i]=e.x[i];e.markY[i]=e.y[i]}
     }
+
     private fun teleport(i:Int){
         val keepOut=Bestiary.of(e.type[i]).radius+Balance.PLAYER_RADIUS+12f
         for(j in 0 until w.playerCount)if(p.alive(j) && hypot(p.x[j]-e.markX[i],p.y[j]-e.markY[i])<keepOut)return
@@ -231,7 +239,9 @@ class EncounterDirector(private val w: World) {
     private fun maze(i:Int,t:Int,phase:Int) {
         val cycle=Rules.warningTicks+recover()*2+70-phase*9
         if(e.phaseTicks[i]==1 || e.timer[i]>=cycle){
-            e.pattern[i]=w.rng.int(1,250);e.timer[i]=0;destination(i,t,true)
+            e.pattern[i]=w.rng.int(1,250);e.timer[i]=0
+            field.configure(Bestiary.GYRE,phase,e.pattern[i],Rules.warningTicks)
+            destination(i,t,true)
         }
         val age=++e.timer[i]
         field.configure(Bestiary.GYRE,phase,e.pattern[i],age)

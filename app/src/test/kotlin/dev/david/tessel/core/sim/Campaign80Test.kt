@@ -38,10 +38,10 @@ class Campaign80Test {
                 }
                 if(e.hp[j]<=0f)break
                 w.events.clear()
-                val next=w.hostile.count
                 w.step(idle)
                 if(e.id[j]!=id)break
-                if(w.hostile.count>next)shots[e.battlePhase[j]]=true
+                // A projectile can hit a wall or a pilot and disappear in its spawn tick.
+                if(w.events.has(Events.HOSTILE_SPAWN))shots[e.battlePhase[j]]=true
                 val displacement=hypot(e.x[j]-x,e.y[j]-y)
                 if(e.mode[j]!=0){
                     val r=Bestiary.of(type).radius

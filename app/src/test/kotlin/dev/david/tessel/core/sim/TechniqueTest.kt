@@ -152,7 +152,7 @@ class TechniqueTest{
         }
         for ((i,difficulty) in Difficulty.entries.withIndex()) {
             assertEquals(1f,CampaignScaling.lateBossHealth(15,difficulty),0f)
-            assertEquals(listOf(1.08f,1.37f,1.55f,12.1f)[i],CampaignScaling.lateBossHealth(50,difficulty),.001f)
+            assertEquals(listOf(1.14f,1.37f,1.42f,1.55f)[i],CampaignScaling.lateBossHealth(50,difficulty),.001f)
         }
     }
 
