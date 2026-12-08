@@ -22,6 +22,11 @@ class DroneWing {
 
     private val intercepted=IntArray(65536){Int.MIN_VALUE}
     private val targetSlot=IntArray(CAPACITY){-1}
+    // Scratch arrays are reused for one owner at a time; no per-tick allocations.
+    private val attackCandidates=IntArray(MAX_ENEMIES)
+    private val attackEligible=BooleanArray(MAX_ENEMIES)
+    private val attackLoad=IntArray(MAX_ENEMIES)
+    private val ownerDistance=FloatArray(MAX_ENEMIES)
     private val bossSlots=IntArray(MAX_ENEMIES)
     private val guarding=BooleanArray(CAPACITY)
     private val guardX=FloatArray(CAPACITY)
@@ -35,6 +40,8 @@ class DroneWing {
         return -1
     }
     fun count(p:Int):Int{var n=0;for(i in p*LIMIT until (p+1)*LIMIT)if(hp[i]>0)n++;return n}
+    /** Stable entity ID, not the mutable compact-pool index. Useful for host-side diagnostics. */
+    internal fun assignedEnemyId(slot:Int):Int = if(hp[slot]>0)target[slot] else -1
     fun clearOwner(p:Int){manualLeader[p]=-1;for(i in p*LIMIT until (p+1)*LIMIT){hp[i]=0;guarding[i]=false;radius[i]=RADIUS;target[i]=-1;targetSlot[i]=-1;contact[i]=0;visualPulse[i]=0};nextSpawn[p]=0;frames[p]=-1}
     fun clear(){for(p in 0 until MAX_PLAYERS)clearOwner(p);anyLiving=false;intercepted.fill(Int.MIN_VALUE)}
     fun interceptedRecently(id:Int,tick:Int):Boolean {val whenHit=intercepted[id and 65535];return whenHit!=Int.MIN_VALUE && tick-whenHit in 0..(8*TICK_HZ)}
@@ -79,7 +86,7 @@ class DroneWing {
                 val dx=mount.directionX(ax,ay);val dy=mount.directionY(ax,ay)
                 x[i]=(px+mount.muzzleX(ax,ay)*Balance.PLAYER_RADIUS+dx*bodyRadius*.45f).coerceIn(bodyRadius,ARENA_W-bodyRadius)
                 y[i]=(py+mount.muzzleY(ax,ay)*Balance.PLAYER_RADIUS+dy*bodyRadius*.45f).coerceIn(bodyRadius,ARENA_H-bodyRadius)
-                prevX[i]=x[i];prevY[i]=y[i];angle[i]=atan2(dy,dx);hp[i]=s.hp;guarding[i]=false;halfDamage[i]=false;contact[i]=15;target[i]=-1;visualPulse[i]=12
+                prevX[i]=x[i];prevY[i]=y[i];angle[i]=atan2(dy,dx);hp[i]=s.hp;guarding[i]=false;halfDamage[i]=false;contact[i]=15;target[i]=-1;targetSlot[i]=-1;visualPulse[i]=12
                 w.events.add(Events.DRONE_LAUNCH,p,x[i],y[i])
                 nextSpawn[p]=replacementTicks;if(++launched>=batch)break
             }}
@@ -93,23 +100,18 @@ class DroneWing {
             val input = inputs[p]
             val steering = manual && pl.stun[p] == 0 && input.fire &&
                 input.aimX * input.aimX + input.aimY * input.aimY > .0001f
-            var attackTarget=-1
-            var best=reach*reach
-            if(!manual && mode!=2 && pl.stun[p]==0)for(j in 0 until e.count){
-                if(!eligible(w,j))continue
-                val dx=e.x[j]-px;val dy=e.y[j]-py;val ds=dx*dx+dy*dy
-                if(ds<best){best=ds;attackTarget=j}
-            }
             val guardLimit=if(manual || phased[p] || pl.stun[p]>0 || mode==0)0 else threatSlots.size
             if(guardLimit==0 || w.hostile.count==0) guarding.fill(false,base,base+cap)
             else if((w.tick+p)%B.Tanks.DroneControl.guardPlanTicks==0)
                 planBlocks(w,p,s,cap,mode,speed,guardLimit)
+            planAttacks(w,p,cap,mode,manual,reach)
             val hitLimit=pl.droneTargets(p)
             for(k in 0 until cap){val i=base+k;if(hp[i]<=0)continue
                 anyLiving=true;prevX[i]=x[i];prevY[i]=y[i];if(contact[i]>0)contact[i]--;if(visualPulse[i]>0)visualPulse[i]--
-                val escort=mode==2 || mode==1 && k%2==0
                 val sector=if(fleet)k/4 else 0
-                val wingTarget=if(escort)-1 else attackTarget
+                val assigned=targetSlot[i]
+                // Another drone may have killed this target earlier in the same tick.
+                val wingTarget=if(assigned in 0 until e.count && e.id[assigned]==target[i] && eligible(w,assigned))assigned else -1
                 val a=(if(fleet)sector/24f+(k%4)*.009f else k.toFloat()/cap)*2f*PI.toFloat()+w.tick*TICK_SECONDS*.85f
                 val orbitX=cos(a);val orbitY=sin(a)
                 var tx=px+orbitX*s.orbit;var ty=py+orbitY*s.orbit
@@ -148,7 +150,7 @@ class DroneWing {
                 }else{
                     target[i]=-1;targetSlot[i]=-1
                 }
-                val ox=x[i]-px;val oy=y[i]-py;if(ox*ox+oy*oy>(reach+85f)*(reach+85f)){tx=px;ty=py;target[i]=-1}
+                val ox=x[i]-px;val oy=y[i]-py;if(ox*ox+oy*oy>(reach+85f)*(reach+85f)){tx=px;ty=py;target[i]=-1;targetSlot[i]=-1}
                 var dx=tx.coerceIn(bodyRadius,ARENA_W-bodyRadius)-x[i];var dy=ty.coerceIn(bodyRadius,ARENA_H-bodyRadius)-y[i]
                 val bank=if(fleet)base+(k/4)*4 else base
                 for(q in bank until if(fleet)bank+4 else base+cap){if(q==i||hp[q]<=0)continue;val sx=x[i]-x[q];val sy=y[i]-y[q];val ds=sx*sx+sy*sy;if(ds in .01f..spacing){dx+=sx*(spacing-ds)/ds.coerceAtLeast(16f);dy+=sy*(spacing-ds)/ds.coerceAtLeast(16f)}}
@@ -191,6 +193,86 @@ class DroneWing {
             }
         }
     }
+    /**
+     * Automatic swarm tactics: cover distinct reachable targets before reinforcing
+     * an already assigned target. Distance and a small commitment bonus select
+     * the best target at the same load, so nearby drones form natural squads.
+     * Full redistribution every eight ticks; dead/out-of-range targets are
+     * replaced immediately. Pool compaction is resolved by stable enemy ID.
+     * Manual formation and the existing Focus/Guard defensive allocation stay intact.
+     */
+    private fun planAttacks(w:World,p:Int,cap:Int,mode:Int,manual:Boolean,reach:Float) {
+        val base=p*LIMIT
+        val pl=w.players
+        val e=w.enemies
+        if(manual || mode==2 || pl.stun[p]>0){
+            target.fill(-1,base,base+cap);targetSlot.fill(-1,base,base+cap)
+            return
+        }
+        val px=pl.x[p];val py=pl.y[p]
+        val reach2=reach*reach
+        val leash2=(reach+85f)*(reach+85f)
+        attackEligible.fill(false,0,e.count)
+        attackLoad.fill(0,0,e.count)
+        var candidates=0
+        for(j in 0 until e.count){
+            if(!eligible(w,j))continue
+            val dx=e.x[j]-px;val dy=e.y[j]-py
+            val d2=dx*dx+dy*dy
+            if(d2>=reach2)continue
+            attackCandidates[candidates++]=j
+            attackEligible[j]=true;ownerDistance[j]=d2
+        }
+        if(candidates==0){
+            target.fill(-1,base,base+cap);targetSlot.fill(-1,base,base+cap)
+            return
+        }
+        val rebalance=(w.tick+p)%8==0
+        // Count existing valid commitments first. Ineligible guard/escort slots
+        // never reserve an enemy, nor do drones outside their command leash.
+        for(k in 0 until cap){
+            val i=base+k
+            val dx=x[i]-px;val dy=y[i]-py
+            if(hp[i]<=0 || guarding[i] || mode==1 && k%2==0 || dx*dx+dy*dy>leash2){
+                target[i]=-1;targetSlot[i]=-1
+                continue
+            }
+            if(rebalance){targetSlot[i]=-1;continue}
+            var j=targetSlot[i]
+            if(j !in 0 until e.count || !attackEligible[j] || e.id[j]!=target[i]){
+                j=-1
+                if(target[i]>=0)for(n in 0 until candidates){
+                    val candidate=attackCandidates[n]
+                    if(e.id[candidate]==target[i]){j=candidate;break}
+                }
+            }
+            targetSlot[i]=j
+            if(j>=0)attackLoad[j]++ else target[i]=-1
+        }
+        for(k in 0 until cap){
+            val i=base+k
+            if(hp[i]<=0 || guarding[i] || mode==1 && k%2==0 || targetSlot[i]>=0)continue
+            val ox=x[i]-px;val oy=y[i]-py
+            if(ox*ox+oy*oy>leash2)continue
+            var best=-1
+            var load=Int.MAX_VALUE
+            var score=Float.POSITIVE_INFINITY
+            for(n in 0 until candidates){
+                val j=attackCandidates[n]
+                val count=attackLoad[j]
+                if(count>load)continue
+                val dx=e.x[j]-x[i];val dy=e.y[j]-y[i]
+                val cost=dx*dx+dy*dy+.2f*ownerDistance[j]-(if(target[i]==e.id[j])4225f else 0f)
+                if(count<load || cost<score){
+                    load=count;score=cost;best=j
+                }
+            }
+            if(best>=0){
+                targetSlot[i]=best;target[i]=e.id[best];attackLoad[best]++
+            }
+        }
+    }
+
     private fun eligible(w:World,j:Int):Boolean {
         val e=w.enemies;val type=e.type[j]
         return e.hp[j]>0f && w.canDamageEnemy(j) && (type!=Bestiary.CORE || w.core.hazards.hidden==0)

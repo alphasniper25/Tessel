@@ -325,8 +325,11 @@ class World(seed: Long = 1L) {
     private val rawStagePickups = LongArray(MAX_PLAYERS)
     private val stageKills = IntArray(MAX_PLAYERS)
     private var cleanupStarted=0
-    val cleanupPursuit get()=phase==Phase.CLEAR && tick-cleanupStarted>=B.Enemies.Movement.cleanupPursuitSeconds*TICK_HZ &&
-        enemies.count<=B.Enemies.Movement.cleanupPursuitCount
+    // The last few bodies engage immediately. Even a larger remaining crowd
+    // must stop its wandering/retreat patterns once the cleanup grace expires.
+    val cleanupPursuit get()=phase==Phase.CLEAR &&
+        (enemies.count<=B.Enemies.Movement.cleanupPursuitCount ||
+         tick-cleanupStarted>=B.Enemies.Movement.cleanupPursuitSeconds*TICK_HZ)
     private var clearTicks = 0
     val clearSecondsLeft get()=if(phase==Phase.CLEAR && clearTicks in 1 until CLEAR_TICKS)
         (CLEAR_TICKS-clearTicks+TICK_HZ-1)/TICK_HZ else 0

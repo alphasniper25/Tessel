@@ -112,12 +112,24 @@ internal class Brains(private val w: World) {
             val scale = baseScale * w.devSpeed[e.type[i]] * (if (e.elite[i] == Elite.FAST) Elite.SPEED else 1f)
             shooter = e.type[i]
             if (e.flash[i] > 0) e.flash[i]--
+            val pursuing = !def.boss && w.phase==Phase.CLEAR &&
+                (cleanup || e.type[i]==Bestiary.DRIFTER)
+            // Recover a stranded body before choosing its approach direction.
+            if(pursuing && !inside(i,def.radius)){
+                keepIn(i,def.radius)
+                e.prevX[i]=e.x[i];e.prevY[i]=e.y[i]
+            }
             val target = w.nearestPlayer(e.x[i], e.y[i],visibleOnly=true)
             dvx = 0f
             dvy = 0f
             // A boss borrowed by the Core may be in its bubble, or flying back to it.
             if (e.elite[i] == Elite.TETHERED && w.core.tend(i)) continue
-            if(cleanup && !def.boss) chase(i,target,def.speed*scale) else when (def.move) {
+            if(pursuing){
+                // If every pilot is cloaked, approach a living pilot for cleanup
+                // without granting the shooting AI a visible target.
+                val approach=if(target>=0)target else w.nearestPlayer(e.x[i],e.y[i])
+                chase(i,approach,maxOf(165f,def.speed*scale))
+            } else when (def.move) {
                 Move.CHASE -> chase(i, target, def.speed * scale)
                 Move.BOUNCE -> bounce(i, def, def.speed * scale)
                 Move.HOVER -> hover(i, def, target, def.speed * scale)
@@ -128,7 +140,7 @@ internal class Brains(private val w: World) {
                 Move.BOSS -> boss(i, def, target, scale, rate)
             }
             val mobileBoss=def.boss && e.signal[i]==0 && w.stage>=15 && e.mode[i]>0 && e.type[i] in mobileBossTypes && e.elite[i]!=Elite.TETHERED
-            if (smart && w.bullets.count > 0 && (!def.boss || mobileBoss) && def.move != Move.PARK &&
+            if (smart && !pursuing && w.bullets.count > 0 && (!def.boss || mobileBoss) && def.move != Move.PARK &&
                 (def.move != Move.DASH || e.mode[i] == APPROACH) && inside(i, def.radius)) {
                 evasion.steer(w,i,dvx,dvy,def.radius)
                 if (e.dodgeX[i] != 0f || e.dodgeY[i] != 0f) {
