@@ -46,6 +46,7 @@ class MenuPatchInteractionTest{
                 { _, _, _ -> }, {}, {}, onResetProgress={ calls.incrementAndGet(); true }, onBack={})
         } }
         fun tap(label:String) { ui.onNodeWithText(label).performScrollTo().performClick() }
+        tap("Advanced developer tools")
         tap("Reset progression")
         tap("Cancel")
         assertEquals(0, calls.get())
