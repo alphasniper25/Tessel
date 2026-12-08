@@ -24,6 +24,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -200,6 +201,8 @@ class RemindersAndDevTest {
         assertTrue(store.settings.value.devUnlocked)
         compose.onNodeWithText("Developer Options").performScrollTo().performClick()
         settle()
+        compose.onNodeWithText("Advanced developer tools").performScrollTo().performClick()
+        settle()
         compose.onNodeWithText("Open Shop Preview").assertExists()
     }
 
@@ -209,6 +212,8 @@ class RemindersAndDevTest {
         store.update { it.copy(devUnlocked = true, dev = Dev(off = setOf(0, 1), boss = 17, startStage = 12, invincible = true)) }
         openSettings()
         compose.onNodeWithText("Developer Options").performScrollTo().performClick()
+        settle()
+        compose.onNodeWithText("Advanced developer tools").performScrollTo().performClick()
         settle()
         compose.onNodeWithText("Reset Developer Settings").performScrollTo().performClick()
         settle()
@@ -297,6 +302,8 @@ class RemindersAndDevTest {
         compose.onNodeWithContentDescription("Player profile").performClick()
         settle()
         compose.onNodeWithText("Developer Options").performScrollTo().performClick()
+        settle()
+        compose.onNodeWithText("Advanced developer tools").performScrollTo().performClick()
         settle()
         compose.onNodeWithText("Try a Run With These").assertExists()
     }
