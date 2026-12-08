@@ -98,8 +98,18 @@ class EncounterDirector(private val w: World) {
         val dx=p.x[t]-e.x[i];val dy=p.y[t]-e.y[i]
         val distance=hypot(dx,dy)
         val a=atan2(dy,dx)
-        val angle=a+side*when{distance>430f->.65f;distance<220f->2.45f;else->1.57f}
-        maneuver(i,angle,speed,avoidPanels)
+        val phase=e.battlePhase[i]
+        // A periodic close-pressure surge in later phases changes footwork, not HP or damage.
+        val rage=phase>=2 && (e.phaseTicks[i]/180)%3==2
+        val desired=tempo.preferredRange(phase,rage)
+        val minimum=Bestiary.of(e.type[i]).radius+Balance.PLAYER_RADIUS+26f
+        val angle=a+side*when{
+            distance>desired+42f -> .30f+.07f*(3-tempo.ordinal)
+            distance<minimum -> 2.45f
+            distance<desired-60f -> if(tempo.ordinal>=2 || rage)1.65f else 2.05f
+            else -> 1.35f
+        }
+        maneuver(i,angle,speed*(if(rage)1.12f else 1f),avoidPanels)
     }
 
     private fun fan(i:Int,angle:Float,count:Int,spread:Float,speed:Float) {
@@ -113,7 +123,7 @@ class EncounterDirector(private val w: World) {
     private fun gunner(i:Int,t:Int,scale:Float,phase:Int,battery:Boolean) {
         val warn=warning()
         val burst=if(phase==1)0 else if(phase==2)10 else 20
-        val period=warn+burst+recover()+(if(battery)8 else 0)
+        val period=warn+burst+tempo.pressureRecovery(phase)+(if(battery)8 else 0)
         val age=e.phaseTicks[i]-1
         val beat=age%period
         val side=if((age/period+e.id[i])%2==0)1 else -1
@@ -132,7 +142,7 @@ class EncounterDirector(private val w: World) {
     }
 
     private fun rammer(i:Int,t:Int,phase:Int) {
-        val warn=warning()
+        val warn=tempo.lancerWarning()
         val run=45+phase*6
         val impact=if(phase>=2)24 else 0
         val restTicks=impact+recover()+20
@@ -140,12 +150,12 @@ class EncounterDirector(private val w: World) {
         val beat=e.timer[i]++%(warn+run+restTicks)
         when {
             beat<warn -> {
-                if(beat<warn/2)lock(i,t,Rules.aimLeadSeconds*tempo.lead*(1f+.18f*phase))
+                if(beat<(if(tempo.ordinal>=2)warn*3/4 else warn/2))lock(i,t,Rules.aimLeadSeconds*tempo.lead*(1f+.18f*phase))
                 e.signal[i]=AIM;e.cue[i]=(beat+1f)/warn
             }
             beat<warn+run -> {
                 e.signal[i]=RUSH;e.cue[i]=0f
-                step(i,e.angle[i],((520f+80f*phase)*tempo.motion).coerceAtMost(860f))
+                step(i,e.angle[i],tempo.lancerSpeed(phase))
                 val r=Bestiary.of(Bestiary.LANCER).radius
                 if(e.x[i]<=r || e.x[i]>=ARENA_W-r || e.y[i]<=r || e.y[i]>=ARENA_H-r)e.timer[i]=warn+run
             }
@@ -166,13 +176,13 @@ class EncounterDirector(private val w: World) {
                 // Get off the wall after the punish window; do not loop into zero-length charges.
                 if(rest>=impact+recover()/2){
                     val toward=atan2(ARENA_H*.5f-e.y[i],ARENA_W*.5f-e.x[i])
-                    maneuver(i,toward,135f*tempo.motion)
+                    maneuver(i,toward,135f*tempo.motion*(if(tempo.ordinal==3)1.35f else 1f))
                 }
             }
         }
     }
 
-    /** The count is scoped to this hive. Each phase pays for one finite brood. */
+    /** The live count is scoped to this hive, including surviving drones from earlier phases. */
     fun guards(i:Int):Int {
         var count=0
         for(j in 0 until e.count) if(e.hp[j]>0 && e.type[j]==Bestiary.DRONE && e.pattern[j]==e.id[i]) count++
@@ -181,28 +191,39 @@ class EncounterDirector(private val w: World) {
     private fun brood(i:Int,t:Int,phase:Int) {
         val age=e.phaseTicks[i]
         val warn=warning()
-        val period=warn+recover()+16
+        val period=tempo.broodVolleyTicks(phase)
         val beat=(age-1)%period
         val side=if(((age-1)/period)%2==0)1 else -1
         flank(i,t,(105f+phase*14f)*tempo.motion,side)
-        if(age==warn){
-            val count=when(phase){1->Rules.waveBase;2->(Rules.waveBase+Rules.waveFinal)/2;else->Rules.waveFinal}
-            // Only one brood per phase, with bounded hull even if Impossible waves are heavily scaled.
+        if(age==1)e.reserve[i]=1f
+        val live=guards(i)
+        // Unlimited replenishment over time, but bounded concurrent entities and shots.
+        // Repeated waves cannot reset the original six-second shield window.
+        if(age>=warn && (age-warn)%tempo.broodSummonTicks(phase)==0){
+            val count=minOf(tempo.broodWave(phase),
+                (tempo.broodLimit(phase)-live).coerceAtLeast(0),
+                (MAX_ENEMIES-20-e.count).coerceAtLeast(0))
             for(k in 0 until count){
-                val angle=k*2f*PI.toFloat()/count
+                val angle=k*2f*PI.toFloat()/count+age*.018f
                 val j=w.spawnEnemy(Bestiary.DRONE,(e.x[i]+cos(angle)*92).coerceIn(14f,ARENA_W-14),(e.y[i]+sin(angle)*92).coerceIn(14f,ARENA_H-14))
                 if(j>=0){
                     e.pattern[j]=e.id[i];e.signal[j]=BROOD
+                    e.battlePhase[j]=phase
+                    // Stagger the initial volley rather than putting the whole swarm on one tick.
+                    e.timer[j]=12+(k*7)%tempo.broodDroneVolleyTicks(phase)
                     val cap=6f+phase*3f+w.stage*.18f
                     e.hp[j]=min(e.hp[j],cap);e.maxHp[j]=e.hp[j]
                 }
             }
         }
-        val guarded=age<warn || (age<warn+6*TICK_HZ && guards(i)>0)
+        val remaining=guards(i)
+        if(age>warn && (remaining==0 || age>=warn+6*TICK_HZ))e.reserve[i]=0f
+        val guarded=age<warn || (e.reserve[i]>0f && remaining>0)
         e.signal[i]=if(guarded)BROOD else EXPOSED
-        if(beat<warn/2)lock(i,t,.22f*tempo.lead)
-        e.cue[i]=if(beat<warn)(beat+1f)/warn else 0f
-        if(beat==warn)fan(i,e.angle[i],phase*2-1,.24f,195f)
+        val aimTicks=minOf(warn,period-12)
+        if(beat<aimTicks/2)lock(i,t,.22f*tempo.lead)
+        e.cue[i]=if(beat<aimTicks)(beat+1f)/aimTicks else 0f
+        if(beat==aimTicks)fan(i,e.angle[i],phase*2+1+tempo.ordinal,.21f,195f)
     }
 
     private fun destination(i:Int,t:Int,far:Boolean) {
@@ -222,10 +243,11 @@ class EncounterDirector(private val w: World) {
             var safe=Float.MAX_VALUE
             for(j in 0 until w.playerCount)if(p.alive(j))safe=min(safe,hypot(x-p.x[j],y-p.y[j]))
             if(safe<radius+Balance.PLAYER_RADIUS+35f)continue
+            val desired=tempo.preferredRange(e.battlePhase[i])
             val score=if(far){
                 val sight=field.contact(x,y,p.x[t],p.y[t],Balance.HOSTILE_RADIUS)<0
-                (if(sight)1500f else 0f)-abs(hypot(x-p.x[t],y-p.y[t])-300f)+min(travel,700f)*.16f
-            }else 1000f-abs(safe-320f)
+                (if(sight)1500f else 0f)-abs(hypot(x-p.x[t],y-p.y[t])-desired)+min(travel,700f)*.12f
+            }else 1000f-abs(hypot(x-p.x[t],y-p.y[t])-desired)
             if(score>best){best=score;e.markX[i]=x;e.markY[i]=y}
         }
         if(best==-Float.MAX_VALUE){e.markX[i]=e.x[i];e.markY[i]=e.y[i]}
@@ -263,7 +285,7 @@ class EncounterDirector(private val w: World) {
     private fun artillery(i:Int,t:Int,phase:Int){
         if(e.phaseTicks[i]==1)e.reserve[i]=capacity(i,phase)
         val warn=warning()
-        val period=warn+recover()+30
+        val period=warn+tempo.pressureRecovery(phase)+30
         val beat=(e.phaseTicks[i]-1)%period
         if(beat==0){
             val lead=.18f*tempo.lead*TICK_HZ
@@ -328,7 +350,7 @@ class EncounterDirector(private val w: World) {
         if(age==1)e.pattern[i]=w.rng.int(1,250)
         field.configure(Bestiary.SOWER,phase,e.pattern[i],age)
         val warn=warning()
-        val period=warn+recover()+18
+        val period=warn+tempo.pressureRecovery(phase)+18
         val beat=(age-1)%period
         val side=if((age/period)%2==0)1 else -1
         if(beat<warn/2 || beat>warn+10)flank(i,t,(135f+20f*phase)*tempo.motion,side,true)
@@ -341,7 +363,7 @@ class EncounterDirector(private val w: World) {
 
     private fun slipstream(i:Int,t:Int,phase:Int){
         val warn=warning()
-        val period=warn+recover()+48-phase*5
+        val period=warn+tempo.pressureRecovery(phase)+48-phase*5
         val beat=(e.phaseTicks[i]-1)%period
         if(beat==0)destination(i,t,false)
         // The entire landing warning is readable and damageable; no arbitrary mirror immunity.

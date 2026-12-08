@@ -353,6 +353,14 @@ class Renderer(private val density: Float, palette: Palette) {
         line.color=palette.danger;line.strokeWidth=2f*density;line.alpha=225
         when(signal){
             Tell.AIM,Tell.CROSS,Tell.GATES -> if(cue>0){
+                // Higher difficulties keep a short body windup, but hide Lancer's exact path.
+                if(e.type[i]==Bestiary.LANCER && w.difficulty!=dev.david.tessel.core.content.Difficulty.EASY){
+                    line.alpha=95+(cue*125f).toInt()
+                    line.strokeWidth=(1.5f+cue*2f)*density
+                    canvas.drawCircle(x,y,r*(1.08f+.16f*cue),line)
+                    line.alpha=255
+                    return
+                }
                 val reach=(if(e.type[i]==Bestiary.LANCER)900f else 380f)*view.scale
                 val count=if(signal==Tell.CROSS)6 else 1
                 for(k in 0 until count){
@@ -461,7 +469,7 @@ class Renderer(private val density: Float, palette: Palette) {
             }
             // About to fire: a core that swells in the danger colour.
             val cue = e.cue[i]
-            if (cue > 0f && !charges(type)) {
+            if (cue > 0f && (!charges(type) || type==Bestiary.LANCER && e.signal[i]==0 && w.difficulty!=dev.david.tessel.core.content.Difficulty.EASY)) {
                 fill.color = palette.danger
                 canvas.drawCircle(x, y, r * (0.2f + 0.25f * cue), fill)
             }
@@ -496,7 +504,8 @@ class Renderer(private val density: Float, palette: Palette) {
         for (i in 0 until e.count) {
             val type = e.type[i]
             val cue = e.cue[i]
-            if (cue <= 0f || !charges(type) || e.signal[i]!=0 || !Bestiary.of(type).boss && w.difficulty==dev.david.tessel.core.content.Difficulty.IMPOSSIBLE) continue
+            if (cue <= 0f || !charges(type) || e.signal[i]!=0 || !Bestiary.of(type).boss && w.difficulty==dev.david.tessel.core.content.Difficulty.IMPOSSIBLE ||
+                type==Bestiary.LANCER && w.difficulty!=dev.david.tessel.core.content.Difficulty.EASY) continue
             val x = view.screenX(lerp(e.prevX[i], e.x[i], blend))
             val y = view.screenY(lerp(e.prevY[i], e.y[i], blend))
             val reach = (if (type == Bestiary.LANCER) ARENA_REACH else DASH_REACH) * view.scale

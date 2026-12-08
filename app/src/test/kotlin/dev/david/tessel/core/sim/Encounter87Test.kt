@@ -47,14 +47,14 @@ class Encounter87Test {
         w.damageEnemy(0,20f,1f,0f,0,projectile=true);assertTrue(e.hp[0]<before)
     }
 
-    @Test fun finiteBroodPaysOutAndFirstClearOpensTheHive(){
+    @Test fun openingBroodPaysOutAndFirstClearOpensTheHive(){
         val w=fight(Bestiary.APIARY);val e=w.enemies
         repeat(Rules.warningTicks){w.step(idle)}
-        assertEquals(Rules.waveBase,w.encounters.guards(0))
+        assertEquals(BossCombatTempo.NORMAL.broodWave(1),w.encounters.guards(0))
         val before=e.hp[0];w.damageEnemy(0,15f,1f,0f,0);assertEquals(before,e.hp[0],0f)
         for(i in 1 until e.count)if(e.pattern[i]==e.id[0])w.damageEnemy(i,1e6f,1f,0f,0)
         w.damageEnemy(0,15f,1f,0f,0);assertTrue(e.hp[0]<before)
-        assertTrue(w.coins.count>=Rules.waveBase*2)
+        assertTrue(w.coins.count>=BossCombatTempo.NORMAL.broodWave(1)*2)
     }
 
     @Test fun platesAbsorbActualDamageAndGuidedMissilesTurnAndExpire(){

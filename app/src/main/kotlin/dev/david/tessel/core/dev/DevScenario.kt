@@ -14,4 +14,5 @@ data class DevScenario(
     val character:CharacterDef=CharacterDef.BALANCED,
     val bossStage:Int=0,
     val everyShop:Boolean=false,
+    val randomBossBuild:Boolean=false,
 )

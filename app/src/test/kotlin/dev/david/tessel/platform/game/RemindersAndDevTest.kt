@@ -165,7 +165,7 @@ class RemindersAndDevTest {
         settle()
     }
 
-    @Test fun developerCanSelectTheFinalBossAndOpenItsFirstPreparationShop() {
+    @Test fun developerCanSelectTheFinalBossAndStartDirectlyWithARandomBuild() {
         launch(seen=true)
         openSettings()
         compose.onNodeWithText("Developer mode").performScrollTo().performClick()
@@ -174,14 +174,11 @@ class RemindersAndDevTest {
         settle()
         compose.onNodeWithText("Boss 1 · Hexarch · Stage 5").performScrollTo().performClick()
         compose.onNodeWithText("10 · Core · 50").performScrollTo().performClick()
-        compose.onNodeWithText("Prepare for Core").performScrollTo().performClick()
-        waitForMode(Mode.SHOP)
+        compose.onNodeWithText("Fight Core · Random build").performScrollTo().performClick()
+        waitForMode(Mode.PLAYING)
         settle()
         assertTrue(game.sandbox.value)
-        assertEquals(50,game.shop.value?.rehearsalBossStage)
-        assertEquals(5,game.shop.value?.stage)
-        assertTrue(game.shop.value!!.coins > 0)
-        assertTrue(game.shop.value!!.perkOffers.isNotEmpty())
+        assertNull(game.shop.value)
     }
 
     @Test fun oldShopPreferenceCannotReopenClassicCards(){

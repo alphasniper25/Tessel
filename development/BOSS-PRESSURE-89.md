@@ -1,0 +1,10 @@
+# Build 89 / alpha.18.42 — combat feedback and instant boss practice
+
+Base: Build 88 plus passed source-only drone/cleanup update 15bb63ff6f9cceea2b7b3b22a21355cdfa883533. User explicitly authorizes one new APK for this iteration. No public release, no server deployment. The Pendulum Twins encounter function, its timing, hull and attacks are unchanged.
+
+- Lancer: exact charge path shown on Easy only; non-Easy retains a body warning. Faster charge on Hard/Impossible and 15% less Impossible hull for Stage 10. Normal timing and immunity/reflection rules retained.
+- Apiary: repeated replenishment until killed, increasing wave size and summoning/volley rates by difficulty and phase. Opening shield still clears when the brood dies or at six seconds; replenishment cannot re-arm it. Drone shots and fire frequency increase. Max 48 living brood drones, 600 shared hostile-projectile pool with 48 slots reserved for other attacks.
+- Other mobile bosses: smaller preferred fighting distance as difficulty and phase increase; intermittent pressure surges in later phases. The maze remains traversable, teleport candidates retain safety and sight checks, Core's first form pursues faster but the final set piece stays intact. No damage boost.
+- Boss practice: select encounter and difficulty, fight immediately. Random build uses the real stage-clear income estimate and all prior shop/evolution/perk choices, buys combat-focused cards and reachable graph nodes with the available coins, no artificial max stats or economy cards. Starter techniques only; no max ability preview or account research grants. Old advanced developer tools remain behind a collapsed button. Same seed reproduces a loadout; new runs randomize. This is an estimate of a successful run, not a measured average human build or guaranteed optimal loadout.
+- Existing auto drone squad targeting and cleanup pursuit included.
+- Verification: full Android regression, balance, native screenshots and frozen relay are mandatory before APK assembly. Owner-side permanent signing only after artifact retrieval. No APK published to GitHub releases.

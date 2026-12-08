@@ -613,7 +613,8 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         if (cheat) {
             world.players.techniquePreview[0]=true
             if (scenario.bossStage > 0) {
-                world.startBossRehearsal(scenario.bossStage, scenario.everyShop)
+                if(scenario.randomBossBuild)world.startRandomBossRehearsal(scenario.bossStage)
+                else world.startBossRehearsal(scenario.bossStage, scenario.everyShop)
             } else {
                 if (dev.startStage > 1) world.skipTo(dev.startStage.coerceIn(1,50))
                 world.players.coins[0] = dev.startCoins
@@ -628,7 +629,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         soloSlot = slot
         markCheating(cheat)
         freshRun()
-        if (cheat && scenario.bossStage > 0) {
+        if (cheat && scenario.bossStage > 0 && world.phase==Phase.SHOP) {
             publishShop()
             enter(Mode.SHOP)
         } else if(cheat&&shopPreview){

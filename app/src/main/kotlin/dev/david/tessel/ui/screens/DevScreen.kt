@@ -123,6 +123,7 @@ fun DevScreen(
     var skillMask by remember { mutableStateOf(0L) }
     var health by remember { mutableStateOf("") }
     var stock by remember { mutableStateOf(listOf(-1,-1,-1)) }
+    var advanced by rememberSaveable { mutableStateOf(false) }
     androidx.compose.runtime.LaunchedEffect(frame){stock=stock.map{raw->if(CardCode.item(raw)>=0&&!Upgrades.offered(CardCode.item(raw),frame))-1 else raw}}
     fun scenario()=DevScenario(frame,skillMask,health.toIntOrNull()?:-1,stock,DevReward.NONE,character)
 
@@ -136,12 +137,7 @@ fun DevScreen(
             BackButton(backLabel, onBack, Modifier.align(Alignment.CenterStart))
             Text("Developer Options", Type.headline, c.ink, Modifier.align(Alignment.Center))
         }
-        if(!inRun||sandbox){
-            Row(Modifier.fillMaxWidth().padding(horizontal=Space.x4,vertical=4.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                PrimaryButton("Open Shop Preview",{onStartShop(difficulty,scenario())},Modifier.weight(1f))
-                SecondaryButton("Try a Run With These",{onStartRun(difficulty,scenario())},Modifier.weight(1f))
-            }
-        }else Text("Leave the normal run to start a developer sandbox.",Type.footnote,c.ink2,Modifier.padding(horizontal=Space.x4))
+        if(inRun&&!sandbox)Text("Leave the normal run to start a developer sandbox.",Type.footnote,c.ink2,Modifier.padding(horizontal=Space.x4))
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Space.x6),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -152,10 +148,9 @@ fun DevScreen(
             ) {
                 if (!inRun || sandbox) {
                     var bossNumber by rememberSaveable { mutableStateOf(1) }
-                    var everyShop by rememberSaveable { mutableStateOf(false) }
                     var choosingBoss by rememberSaveable { mutableStateOf(false) }
                     val bossStage = bossNumber * Bestiary.BOSS_EVERY
-                    Group("Boss practice", footer = "Solo practice uses campaign rules and estimated run coins. Pick your build before the fight. Your profile and saves are kept separate.") {
+                    Group("Boss practice", footer = "Instant solo fight. A fresh, random combat build uses estimated earnings, actual earlier shop offers, evolution choices and perks. No saved progress or account rewards.") {
                         Column(Modifier.fillMaxWidth().padding(Space.x3), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             SecondaryButton("Boss $bossNumber · ${Bestiary.encounterName(bossStage)} · Stage $bossStage", { choosingBoss = !choosingBoss }, Modifier.fillMaxWidth())
                             if (choosingBoss) {
@@ -173,12 +168,18 @@ fun DevScreen(
                                 }
                             }
                             Segmented(Difficulty.entries.map { it.label }, difficulty.ordinal, { difficulty=Difficulty.entries[it] })
-                            Segmented(CharacterDef.entries.map { it.label }, character.ordinal, { character=CharacterDef.entries[it] })
-                            Segmented(listOf("Milestone shops", "Every shop"), if (everyShop) 1 else 0, { everyShop = it == 1 })
-                            PrimaryButton("Prepare for ${Bestiary.encounterName(bossStage)}", {
-                                onStartRun(difficulty, DevScenario(character=character, bossStage=bossStage, everyShop=everyShop))
+                            PrimaryButton("Fight ${Bestiary.encounterName(bossStage)} · Random build", {
+                                onStartRun(difficulty, DevScenario(bossStage=bossStage, randomBossBuild=true))
                             }, Modifier.fillMaxWidth())
                         }
+                    }
+                }
+                SecondaryButton(if(advanced)"Hide advanced developer tools" else "Advanced developer tools", {advanced=!advanced}, Modifier.fillMaxWidth())
+                if(advanced){
+                if(!inRun||sandbox){
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                        PrimaryButton("Open Shop Preview",{onStartShop(difficulty,scenario())},Modifier.weight(1f))
+                        SecondaryButton("Try a Run With These",{onStartRun(difficulty,scenario())},Modifier.weight(1f))
                     }
                 }
                 if(!inRun){
@@ -430,6 +431,7 @@ fun DevScreen(
                         SecondaryButton("Reset Developer Settings", { change { Dev() };frame=TankEvolution.BASIC;skillMask=0L;health="";stock=listOf(-1,-1,-1) }, Modifier.weight(1f), tint = c.danger)
                         SecondaryButton("Turn off", { onChange { it.copy(devUnlocked = false, dev = Dev()) }; onBack() }, Modifier.width(96.dp))
                     }
+                }
                 }
                 Spacer(Modifier.height(Space.x4))
             }

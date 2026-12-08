@@ -349,6 +349,21 @@ internal class Brains(private val w: World) {
 
     private fun attack(i: Int, def: EnemyDef, target: Int, rate: Float) {
         val e = w.enemies
+        if (e.type[i]==Bestiary.DRONE && e.signal[i]==EncounterDirector.BROOD && e.pattern[i]!=0){
+            if(target<0 || !inside(i,0f)){e.cue[i]=0f;return}
+            val pace=BossCombatTempo.of(w.difficulty)
+            val phase=e.battlePhase[i].coerceIn(1,3)
+            if(e.timer[i]>0)e.timer[i]--
+            e.cue[i]=if(e.timer[i]<18)1f-e.timer[i]/18f else 0f
+            if(e.timer[i]>0)return
+            e.timer[i]=(pace.broodDroneVolleyTicks(phase)*w.rng.range(.88f,1.12f)).toInt().coerceAtLeast(22)
+            e.cue[i]=0f
+            // Leave room for the queen and other emitters in the fixed hostile pool.
+            val n=pace.broodDroneShots(phase)
+            if(w.hostile.count+n<=MAX_HOSTILE-48)
+                fan(e.x[i],e.y[i],shotAim(i,target,def.shotSpeed),n,.18f,def.shotSpeed,def.radius)
+            return
+        }
         if (target < 0 || !inside(i, 0f) || def.move == Move.PARK && e.mode[i] == 0) {
             e.cue[i] = 0f
             return
@@ -537,7 +552,7 @@ internal class Brains(private val w: World) {
     private fun core(i: Int, def: EnemyDef, target: Int, scale: Float, rate: Float) {
         val e = w.enemies
         when (e.mode[i]) {
-            1 -> chase(i, target, def.speed * scale * 2.1f)
+            1 -> chase(i, target, def.speed * scale * (2.1f+.20f*w.difficulty.ordinal+.18f*(e.battlePhase[i]-1)))
             else -> seek(i, ARENA_W / 2f, ARENA_H / 2f, def.speed * 2.5f)
         }
         w.core.think(i, rate)

@@ -208,6 +208,20 @@ class World(seed: Long = 1L) {
         prepareRehearsalShops()
     }
 
+    /** Automated, budget-limited stage preparation; deliberately never used in normal runs. */
+    fun startRandomBossRehearsal(target:Int) {
+        players.techniquePreview[0]=false
+        players.campaignAbilities=true
+        val planner=BossPracticeBuild(this,target)
+        startBossRehearsal(target,true)
+        while(phase==Phase.SHOP && stage<target){
+            planner.buyForCurrentShop()
+            advanceBossRehearsal()
+        }
+        players.hp[0]=players.maxHp[0]
+        events.clear()
+    }
+
     private fun prepareRehearsalShops() {
         while (stage < rehearsalBossStage && phase == Phase.FIGHT) {
             val bossStage = stage % Bestiary.BOSS_EVERY == 0
@@ -220,7 +234,7 @@ class World(seed: Long = 1L) {
                 bossesDown += kills
             } else {
                 // Approximate a cleared wave from its midpoint spawn mix and threat budget.
-                val seconds = Balance.STAGE_SECONDS.toFloat()
+                val seconds = stageDurationTicks.toFloat()/TICK_HZ
                 var weight = 0f
                 var cost = 0f
                 for (id in 0 until Bestiary.size) {
@@ -771,7 +785,8 @@ class World(seed: Long = 1L) {
 
     fun spawnEnemy(type: Int, x: Float, y: Float): Int {
         val def = Bestiary.of(type)
-        val hp = (if (def.boss) def.hp * bossHpScale() else def.hp * enemyHpScale()) * devHealth[type]
+        val lancerHull=if(type==Bestiary.LANCER && stage==10 && difficulty==Difficulty.IMPOSSIBLE) .85f else 1f
+        val hp = (if (def.boss) def.hp * bossHpScale() else def.hp * enemyHpScale()) * devHealth[type] * lancerHull
         val i = enemies.add(nextId++, type, x, y, hp)
         if (i >= 0) { brains.prepare(i);onEncounter?.invoke(type,stage) }
         return i
