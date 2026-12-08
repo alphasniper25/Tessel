@@ -4,6 +4,7 @@ import dev.david.tessel.core.balance.GameBalance as B
 
 import dev.david.tessel.core.content.Bestiary
 import dev.david.tessel.core.content.Balance
+import dev.david.tessel.core.content.Difficulty
 import kotlin.math.*
 
 /** Fixed-size final-boss hazard template. No entity allocation and no client hit guessing. */
@@ -39,7 +40,18 @@ class CoreHazards(private val w: World) {
         }
         if(!waved && e.hp[i]<e.maxHp[i]*B.Enemies.CoreHazards.reinforcementHullShare){
             waved=true;hidden=B.Enemies.Encounters.coreObjectiveTicks;warning=0;firing=0;count=0
-            repeat(10){k->val a=k*2f*PI.toFloat()/10;val sx=(ARENA_W/2+cos(a)*(ARENA_W*.43f));val sy=(ARENA_H/2+sin(a)*(ARENA_H*.40f));val j=w.spawnEnemy(if(k<3)Bestiary.SLAB else Bestiary.PIP,sx,sy);if(k<3 && j>=0){guards[k]=e.id[j];e.signal[j]=EncounterDirector.BROOD}}
+            val extras=when(w.difficulty){Difficulty.EASY,Difficulty.NORMAL->3;Difficulty.HARD->5;Difficulty.IMPOSSIBLE->7}
+            repeat(3+extras){k->
+                val a=if(k<3)k*2f*PI.toFloat()/3 else (k-3+.5f)*2f*PI.toFloat()/extras
+                val sx=ARENA_W/2+cos(a)*(ARENA_W*.43f)
+                val sy=ARENA_H/2+sin(a)*(ARENA_H*.40f)
+                val j=w.spawnEnemy(if(k<3)Bestiary.SLAB else Bestiary.PIP,sx,sy)
+                if(k<3 && j>=0){
+                    guards[k]=e.id[j];e.signal[j]=EncounterDirector.BROOD
+                    // Guard targets are a timing objective, not another Impossible-health boss.
+                    e.hp[j]=min(e.hp[j],24f+w.stage*.8f);e.maxHp[j]=e.hp[j]
+                }
+            }
         }
         if(nextBeam>0)nextBeam--
         if(hidden==0 && !beamActive && w.core.strike==CoreFight.STRIKE_NONE && nextBeam==0){
@@ -55,7 +67,13 @@ class CoreHazards(private val w: World) {
         if(firing>0 && hidden==0){
             firing--
             if(target in 0 until w.playerCount && p.alive(target) && !p.activeKind(target,dev.david.tessel.core.content.TechniqueKind.STEALTH)){
-                val dx=p.x[target]-headX;val dy=p.y[target]-headY;val d=sqrt(dx*dx+dy*dy).coerceAtLeast(.01f);val v=min(d,B.Enemies.CoreHazards.beamSpeed*TICK_SECONDS)
+                val lead=when(w.difficulty){Difficulty.HARD->.12f;Difficulty.IMPOSSIBLE->.24f;else->0f}*TICK_HZ
+                val cap=p.moveSpeed(target)*TICK_SECONDS
+                val tx=(p.x[target]+(p.x[target]-p.prevX[target]).coerceIn(-cap,cap)*lead).coerceIn(0f,ARENA_W)
+                val ty=(p.y[target]+(p.y[target]-p.prevY[target]).coerceIn(-cap,cap)*lead).coerceIn(0f,ARENA_H)
+                val dx=tx-headX;val dy=ty-headY
+                val d=sqrt(dx*dx+dy*dy).coerceAtLeast(.01f)
+                val v=min(d,B.Enemies.CoreHazards.beamSpeed*TICK_SECONDS)
                 headX+=dx/d*v;headY+=dy/d*v
             }
             if(firing%B.Enemies.CoreHazards.trailStep==0 && count<CAP){x[count]=headX;y[count]=headY;life[count]=B.Enemies.CoreHazards.trailLife*TICK_HZ;count++}

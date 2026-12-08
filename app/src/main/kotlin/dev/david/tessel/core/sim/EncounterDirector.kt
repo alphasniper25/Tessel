@@ -208,15 +208,17 @@ class EncounterDirector(private val w: World) {
     private fun destination(i:Int,t:Int,far:Boolean) {
         val radius=Bestiary.of(e.type[i]).radius+18f
         var best=-1f
-        for(k in 0 until 8){
+        // Maze destinations are room centers, so a marked landing cannot lie inside a panel.
+        for(k in 0 until if(far)18 else 8){
             val a=k*PI.toFloat()/4+e.id[i]*.32f
-            val x=if(far) (if(p.x[t]<ARENA_W*.5f)ARENA_W-125f else 125f) else (e.x[i]+cos(a)*270).coerceIn(radius,ARENA_W-radius)
-            val y=if(far) ARENA_H*(.18f+.09f*k) else (e.y[i]+sin(a)*270).coerceIn(radius,ARENA_H-radius)
-            if(!far && hypot(x-e.x[i],y-e.y[i])<140f)continue
+            val x=if(far) (k%6+.5f)*ARENA_W/6 else (e.x[i]+cos(a)*270).coerceIn(radius,ARENA_W-radius)
+            val y=if(far) (k/6+.5f)*ARENA_H/3 else (e.y[i]+sin(a)*270).coerceIn(radius,ARENA_H-radius)
+            val travel=hypot(x-e.x[i],y-e.y[i])
+            if(travel<if(far)260f else 140f)continue
             var safe=Float.MAX_VALUE
             for(j in 0 until w.playerCount)if(p.alive(j))safe=min(safe,hypot(x-p.x[j],y-p.y[j]))
             if(safe<radius+Balance.PLAYER_RADIUS+35f)continue
-            val score=if(far)safe else 1000f-abs(safe-320f)
+            val score=if(far)min(safe,600f)+min(travel,700f)*.35f else 1000f-abs(safe-320f)
             if(score>best){best=score;e.markX[i]=x;e.markY[i]=y}
         }
         if(best<0f){e.markX[i]=e.x[i];e.markY[i]=e.y[i]}
@@ -296,6 +298,19 @@ class EncounterDirector(private val w: World) {
         e.cue[i]=if(beat<warn)(beat+1f)/warn else 0f
         if(beat==warn)fan(i,e.angle[i],if(phase==1)3 else 5,.24f,230f)
         if(phase==3 && beat==warn+10)fan(i,e.angle[i]+(if(e.pattern[i]==0).38f else -.38f),3,.25f,205f)
+        // Alternating recovery pulses have the same horizontal safe lanes on host and guest.
+        val pulse=beat-warn-12
+        if(phase>=2 && ((age+period-offset)/period)%2==0 && pulse in 0..27){
+            e.signal[i]=IMPACT
+            e.cue[i]=if(pulse<12).52f+.25f*pulse/12 else .8f+.2f*(pulse-12)/15
+            if(e.cue[i]>=.79f)for(j in 0 until w.playerCount)if(p.alive(j)&&!w.remote[j]){
+                val dx=p.x[j]-e.x[i];val dy=p.y[j]-e.y[i]
+                val push=PendulumWave.displacement(e.cue[i],dx,dy)
+                val r=Balance.PLAYER_RADIUS
+                p.x[j]=(p.x[j]+dx*push).coerceIn(r,ARENA_W-r)
+                p.y[j]=(p.y[j]+dy*push).coerceIn(r,ARENA_H-r)
+            }
+        }
     }
 
     private fun controller(i:Int,t:Int,phase:Int){

@@ -419,7 +419,7 @@ class Renderer(private val density: Float, palette: Palette) {
             val y = view.screenY(lerp(e.prevY[i], e.y[i], blend))
             val r = def.radius * view.scale
             drawBossTell(canvas,w,i,x,y,r,view)
-            if((type==Bestiary.PENDULUM || e.signal[i]==Tell.IMPACT) && e.cue[i]>.5f){
+            if((type==Bestiary.PENDULUM && e.signal[i]==0 || e.signal[i]==Tell.IMPACT) && e.cue[i]>.5f){
                 val wave=dev.david.tessel.core.sim.PendulumWave.radius(e.cue[i])*view.scale
                 oval.set(x-wave,y-wave,x+wave,y+wave)
                 line.color=palette.danger;line.alpha=if(e.cue[i]<.79f)95 else 215

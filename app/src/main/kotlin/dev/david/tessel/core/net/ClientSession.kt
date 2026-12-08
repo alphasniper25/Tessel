@@ -614,7 +614,7 @@ class ClientSession(val me: Int, private var players: Int, private val send: (By
         for (j in 0 until e.count) {
             val def = Bestiary.of(e.type[j])
             if (!def.boss || inBubble(j) || (e.type[j]==Bestiary.CORE && view.core.hazards.hidden>0)) continue
-            if((e.type[j]==Bestiary.PENDULUM || e.signal[j]==EncounterDirector.IMPACT) && e.cue[j]>=.79f){
+            if((e.type[j]==Bestiary.PENDULUM && e.signal[j]==0 || e.signal[j]==EncounterDirector.IMPACT) && e.cue[j]>=.79f){
                 val dx=pilot.x-e.x[j];val dy=pilot.y-e.y[j]
                 val push=dev.david.tessel.core.sim.PendulumWave.displacement(e.cue[j],dx,dy)
                 if(push>0f)pilot.place((pilot.x+dx*push).coerceIn(r,ARENA_W-r),(pilot.y+dy*push).coerceIn(r,ARENA_H-r))

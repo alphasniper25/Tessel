@@ -1,5 +1,7 @@
 package dev.david.tessel.core.sim
 
+import dev.david.tessel.core.content.Difficulty
+
 import dev.david.tessel.core.content.Bestiary
 import dev.david.tessel.core.content.CoreRules
 import dev.david.tessel.core.content.Elite
@@ -197,7 +199,13 @@ class CoreFight(private val w: World) {
                 if (--gapTicks <= 0) {
                     strike = STRIKE_WARN
                     strikeTicks = strikeWarningTicks()
-                    strikeParity = strikeParity xor 1
+                    // Experienced modes threaten the occupied checkerboard parity, locked at the warning.
+                    if(w.difficulty.ordinal>=Difficulty.HARD.ordinal){
+                        var occupied=0
+                        for(j in 0 until w.playerCount)if(w.players.alive(j))
+                            occupied+=if(cellParity(w.players.x[j],w.players.y[j])==0)-1 else 1
+                        strikeParity=when{occupied<0->0;occupied>0->1;else->strikeParity xor 1}
+                    }else strikeParity=strikeParity xor 1
                     warnShare = 0f
                 }
             }

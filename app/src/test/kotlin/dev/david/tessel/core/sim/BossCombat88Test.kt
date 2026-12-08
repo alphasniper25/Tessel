@@ -60,6 +60,20 @@ class BossCombat88Test {
         assertTrue("maze cycles: $warnings",warnings>=3)
     }
 
+    @Test fun lancerIsVulnerableWhileAimingButNotWhileCharging() {
+        val w=World(seed=88);w.spawning=false;w.invincible=true
+        val i=w.spawnEnemy(Bestiary.LANCER,ARENA_W*.5f,ARENA_H*.3f);w.enemies.mode[i]=1
+        val e=w.enemies
+        w.step(idle)
+        assertEquals(EncounterDirector.AIM,e.signal[i])
+        val hp=e.hp[i]
+        w.damageEnemy(i,5f,1f,0f,0)
+        assertTrue(e.hp[i]<hp)
+        repeat(BossCombatTempo.NORMAL.warning){w.step(idle)}
+        assertEquals(EncounterDirector.RUSH,e.signal[i])
+        assertFalse(w.canDamageEnemy(i))
+    }
+
     @Test fun slipstreamIsVulnerableDuringItsLandingWarning() {
         val w=World(seed=88);w.spawning=false;w.invincible=true
         val i=w.spawnEnemy(Bestiary.LATTICE,ARENA_W*.5f,ARENA_H*.3f);w.enemies.mode[i]=1

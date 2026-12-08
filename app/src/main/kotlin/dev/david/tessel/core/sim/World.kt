@@ -1330,7 +1330,7 @@ class World(seed: Long = 1L) {
         // The Core cannot be hurt while it changes form, and the bosses in its bubbles are out of reach.
         if (e.type[j] == Bestiary.CORE && e.mode[j] == 2) return false
         if (core.docked(j)) return false
-        if(e.signal[j]==EncounterDirector.RUSH || e.signal[j]==EncounterDirector.MIRROR || e.type[j]==Bestiary.LANCER && e.signal[j]==EncounterDirector.AIM) return false
+        if(e.signal[j]==EncounterDirector.RUSH || e.signal[j]==EncounterDirector.MIRROR) return false
         if(e.type[j]==Bestiary.APIARY && e.signal[j]==EncounterDirector.BROOD && encounters.guards(j)>0) return false
         if(e.signal[j]==0 && e.type[j]==Bestiary.RAMPART && RampartCast.beat(e.phaseTicks[j],e.battlePhase[j]) in 1..RampartCast.WARNING)return false
         return true

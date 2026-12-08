@@ -11,15 +11,15 @@ Artillery shield share .035 -> .02 per layer; Hive final brood 14 -> 8 and escor
 
 ## Mechanical changes
 - Hexarch: faster flank/reposition including wall escape, predictive aim, bracketed follow-ups, clear punish windows.
-- Lancer: short readable aim lock, wall-stopped charge, phase-one reflection preserved, later impact pulses and side bursts, repositions out of corners.
+- Lancer: short readable aim lock, wall-stopped charge, phase-one reflection preserved only while charging (windup vulnerable), later impact pulses and side bursts, repositions out of corners.
 - Apiary: active flanking, finite capped guards, bounded shield and predictive volleys; no indefinite immunity.
 - Maze Runner: repeated warned relocations and legal movement through live panels, rather than one teleport and camping.
 - Rampart: predictive mortar mark, relocating artillery, finite lighter plates, guided missiles in later phases.
-- Pendulum Twins: independent staggered telegraphs and counter-orbits; each twin can be eliminated, no extra shots from a dead twin.
+- Pendulum Twins: independent staggered telegraphs, opposite starting sides, alternating safe-lane recovery pulses; each twin can be eliminated, no extra shots from a dead twin.
 - Slipstream: readable vulnerable landing tell; bounded later-phase sidesteps, no mirror immunity.
 - Controller: moving gaps, tactical panel-aware movement and angled shots.
 - Crown Battery: same shooter core, simultaneous front/rear spreads with sweeping follow-ups.
-- Core: quicker first-form pursuit and shorter higher-difficulty grid warning; keep perk theft, beam, guard objective and relay echoes but reduce echo/shield hull.
+- Core: quicker first-form pursuit, higher-difficulty grid warnings select occupied parity and lock it, beam anticipates movement; three spread-out capped-hull guards and difficulty-dependent extras. Keep perk theft, beam, guard objective and relay echoes but reduce echo/shield hull.
 
 Difficulty controls timing via BossCombatTempo: warning 56/48/38/32 ticks; recovery 58/46/36/28 ticks. Timings are initial tuning, not measured player win rates. Existing three-phase HP gates preserved.
 
