@@ -261,6 +261,7 @@ private fun GearPicker(
                 }
             }
             BoxWithConstraints(Modifier.weight(.41f).fillMaxHeight().r4Panel().padding(8.dp)) {
+                val detailsHeight = maxHeight * .3f
                 Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     val tank = draft ?: inventory.snapshot()
                     FitText(item?.title ?: "Current loadout", 17f, item?.let { arsenalRarityTint(it.rarity) } ?: c.ink,
@@ -269,7 +270,7 @@ private fun GearPicker(
                         settings.tankClass, settings.tankLook, ledger)
                     FitText("Tap to preview · Double tap to equip", 12f, c.accent, Modifier.fillMaxWidth(), maxLines = 2)
                     Column(
-                        Modifier.heightIn(max = maxHeight * .3f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                        Modifier.heightIn(max = detailsHeight).fillMaxWidth().verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(3.dp),
                     ) {
                         if (item != null && draft != null) {
