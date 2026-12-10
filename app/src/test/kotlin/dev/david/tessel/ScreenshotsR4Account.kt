@@ -100,6 +100,29 @@ abstract class R4AccountScreenshotCases {
         capture("shop-gems")
     }
 
+    @Test fun shopGearConfirmation() {
+        val f = R4AccountFixture(folder.root)
+        ui.setContent { TesselTheme {
+            R4ShopScreen(f.store, f.wallet.state.value, f.day, {}, initialTab = R4ShopTab.Gear, clock = { f.now })
+        } }
+        val shelf = rootBitmap()
+        val offer = f.store.marketView(f.now).offers.first()
+        ui.onNodeWithTag("r4-offer-${offer.productId}").performClick()
+        ui.onNodeWithTag("r4-buy-gear").assertIsDisplayed()
+        ui.onAllNodesWithText("Innate passive bonuses").assertCountEquals(2)
+        val confirmation = ui.runOnIdle {
+            val window = checkNotNull(ShadowDialog.getLatestDialog()?.window)
+            val decor = window.decorView
+            checkNotNull(shelf.copy(Bitmap.Config.ARGB_8888, true)).apply {
+                val target = Canvas(this)
+                target.drawARGB((window.attributes.dimAmount * 255).toInt(), 0, 0, 0)
+                target.translate((width - decor.width) / 2f, (height - decor.height) / 2f)
+                decor.draw(target)
+            }
+        }
+        save("shop-gear-confirmation", confirmation)
+    }
+
     @Test fun shopShowsIndependentInfiniteWallets() {
         val now = 16L * 86_400_000
         val wallet = LedgerStore(File(folder.root, "ledger.dat"))

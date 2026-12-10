@@ -152,7 +152,8 @@ class ArsenalStore private constructor(
         if (account == null || offer.sold || !offer.canFit) return null
         val current = marketAt(inventory.value, nowMillis)
         val rotation = requireNotNull(current.marketRotation)
-        if (offer !in ArsenalMarket.view(current, rotation, nowMillis).offers) return null
+        val view = ArsenalMarket.view(current, rotation, nowMillis)
+        if (offer !in view.offers && offer !in view.featured) return null
         val item = ArsenalMarket.item(offer, current.nextId)
         val next = current.copy(
             items = current.items + (item.id to item),

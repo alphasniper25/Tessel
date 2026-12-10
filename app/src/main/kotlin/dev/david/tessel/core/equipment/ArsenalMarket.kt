@@ -40,6 +40,7 @@ data class ArsenalRefreshQuote internal constructor(
 @ConsistentCopyVisibility
 data class ArsenalMarketView internal constructor(
     val offers: List<ArsenalMarketOffer>,
+    val featured: List<ArsenalMarketOffer>,
     val crates: List<ArsenalCrateOffer>,
     val refresh: ArsenalRefreshQuote,
 )
@@ -52,13 +53,15 @@ internal data class ArsenalGearRotation(
     val remainingMillis: Long,
 ) {
     init {
-        require(generation in 0 until Long.MAX_VALUE && soldMask ushr ArsenalMarket.OFFERS == 0 &&
+        require(generation in 0 until Long.MAX_VALUE && soldMask ushr ArsenalMarket.TOTAL_OFFERS == 0 &&
             elapsedAtMillis >= 0 && remainingMillis in 1..ArsenalMarket.ROTATION_MILLIS)
     }
 }
 
 internal object ArsenalMarket {
     const val OFFERS = 8
+    private const val FEATURED_OFFERS = 4
+    const val TOTAL_OFFERS = OFFERS + FEATURED_OFFERS
     const val ROTATION_MILLIS = 4 * 60 * 60 * 1000L
     private const val DAY_MILLIS = 24 * 60 * 60 * 1000L
     private const val REFRESH_GEMS = 5
@@ -69,6 +72,8 @@ internal object ArsenalMarket {
     private const val PRICE_BASE = 100
     private const val PRICE_PER_GRADE = 50
     private const val SHOP_SEED = 0x54455353454C3224L
+    private const val FEATURED_SEED = 0x54455353454C4645L
+    private const val PALETTE_SEED = 0x54455353454C434CL
     private const val CRATE_SEED = 0x54455353454C3234L
     private val normalOdds = ArsenalRarity.entries.associateWith { it.dailyOdds }
 
@@ -110,13 +115,26 @@ internal object ArsenalMarket {
             val extra = if (baseSlot == null) remaining[random.int(0, remaining.lastIndex)] else null
             val grade = ArsenalRarity.entries[1 + random.int(0, 2)]
             val roll = ArsenalCatalog.generate(index + 1L, random.nextLong(), baseSlot ?: extra?.slot, grade)
-            val item = if (extra != null) roll.copy(archetype = extra) else roll
+            val palette = Rng(seed xor PALETTE_SEED).int(0, ArsenalPalette.SIZE - 1)
+            val item = roll.copy(archetype = extra ?: roll.archetype, paletteId = palette)
             remaining.remove(item.archetype)
             ArsenalMarketOffer(index, item.title, PRICE_BASE + PRICE_PER_GRADE * grade.id, item,
                 rotation.soldMask and (1 shl index) != 0, inventory.canAddItem, rotation.generation)
         }
+        val featuredRng = Rng(rotation.generation xor FEATURED_SEED)
+        val palette = Rng(rotation.generation xor PALETTE_SEED).int(0, ArsenalPalette.SIZE - 1)
+        val featuredSlots = ArsenalSlot.base.toMutableList()
+        val featured = List(FEATURED_OFFERS) { index ->
+            val productId = OFFERS + index
+            val slot = featuredSlots.removeAt(featuredRng.int(0, featuredSlots.lastIndex))
+            val grade = ArsenalRarity.entries[1 + featuredRng.int(0, 2)]
+            val item = ArsenalCatalog.generate(productId + 1L, featuredRng.nextLong(), slot, grade)
+                .copy(paletteId = palette)
+            ArsenalMarketOffer(productId, item.title, PRICE_BASE + PRICE_PER_GRADE * grade.id, item,
+                rotation.soldMask and (1 shl productId) != 0, inventory.canAddItem, rotation.generation)
+        }
         val expiry = wallMillis.coerceIn(0, Long.MAX_VALUE - rotation.remainingMillis) + rotation.remainingMillis
-        return ArsenalMarketView(gear, crateOffers(inventory), ArsenalRefreshQuote(REFRESH_GEMS, expiry, rotation.generation))
+        return ArsenalMarketView(gear, featured, crateOffers(inventory), ArsenalRefreshQuote(REFRESH_GEMS, expiry, rotation.generation))
     }
 
     fun refresh(rotation: ArsenalGearRotation, quote: ArsenalRefreshQuote): ArsenalGearRotation? {

@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -84,12 +85,12 @@ internal fun R4GearCard(
 }
 
 @Composable
-internal fun R4ItemDetails(item: ArsenalItem) {
+internal fun R4ItemDetails(item: ArsenalItem, iconSize: Dp = 39.dp, showPassiveHeading: Boolean = false) {
     val c = Theme.colors
     val tint = arsenalRarityTint(item.rarity)
     FitText(item.slot.title.uppercase(), 12f, c.ink2, Modifier.fillMaxWidth(), true)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        R4GearIcon(item, Modifier.size(39.dp))
+        R4GearIcon(item, Modifier.size(iconSize))
         Column(Modifier.weight(1f)) {
             FitText(item.title, 20f, tint, Modifier.fillMaxWidth(), true, maxLines = 2)
             FitText("${item.rarity.title} equipment", 13f, c.ink2, Modifier.fillMaxWidth())
@@ -100,6 +101,7 @@ internal fun R4ItemDetails(item: ArsenalItem) {
         FitText("Visual equipment", 16f, c.accent, Modifier.fillMaxWidth())
         return
     }
+    if (showPassiveHeading) FitText("Innate passive bonuses", 13f, c.ink, Modifier.fillMaxWidth(), bold = true)
     FitText("+${item.percent}% ${item.archetype.stat.title}", 16f, c.accent, Modifier.fillMaxWidth(), maxLines = 2)
     val affinity = item.archetype.affinity
     FitText(

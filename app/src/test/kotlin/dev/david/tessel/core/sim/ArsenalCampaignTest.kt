@@ -165,6 +165,19 @@ class ArsenalCampaignTest {
         assertEquals(100_000, world.players.coins[0])
     }
 
+    @Test fun purchasedPaletteSurvivesAResumedRunAlongsideLegacyItems() {
+        val world = World(seed = 7)
+        val body = ArsenalItem(1, ArsenalArchetype.LAMINATE_ARMOR, ArsenalRarity.MYTHIC, 9, paletteId = 3)
+        val barrel = ArsenalItem(2, ArsenalArchetype.CALIBRATED_BARREL, ArsenalRarity.RARE, 5)
+        val equipped = ArsenalLoadout(listOf(body, barrel))
+        world.players.applySoloArsenal(equipped, newRun = true, progress = ArsenalRunProgress.EMPTY)
+        val bytes = world.capture().write()
+        assertEquals(4.toByte(), bytes[2])
+        val checkpoint = requireNotNull(Checkpoint.read(bytes))
+        assertEquals(equipped, checkpoint.soloArsenal)
+        assertArrayEquals(bytes, checkpoint.write())
+    }
+
     @Test fun extraModuleTrainingAndExistingBaseTrainingSurviveTheWiderSoloSnapshot() {
         val world = World(seed = 7)
         val body = ArsenalItem(1, ArsenalArchetype.LAMINATE_ARMOR, ArsenalRarity.MYTHIC, 9)

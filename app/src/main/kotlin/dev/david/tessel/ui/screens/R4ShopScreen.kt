@@ -15,10 +15,12 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import dev.david.tessel.core.content.DepotCurrency
+import dev.david.tessel.core.content.TankEvolution
 import dev.david.tessel.core.equipment.ArsenalCrateOffer
 import dev.david.tessel.core.equipment.ArsenalItem
 import dev.david.tessel.core.equipment.ArsenalMarketOffer
 import dev.david.tessel.core.equipment.ArsenalRefreshQuote
+import dev.david.tessel.core.equipment.ArsenalRunProgress
 import dev.david.tessel.core.stats.Ledger
 import dev.david.tessel.platform.store.ArsenalStore
 import dev.david.tessel.ui.components.Segmented
@@ -44,12 +46,14 @@ internal fun R4ShopScreen(
     initialTab: R4ShopTab = R4ShopTab.Featured, canEarnRewards: Boolean = true,
     clock: () -> Long = System::currentTimeMillis,
     purchasesEnabled: Boolean = true,
+    frame: TankEvolution = TankEvolution.BASIC,
 ) {
     val c = Theme.colors
     val inventory by store.state.collectAsState()
     val txn = rememberR4Transactions()
     var tab by rememberSaveable(initialTab) { mutableStateOf(initialTab) }
     var dialog by remember { mutableStateOf<ShopDialog?>(null) }
+    var purchased by remember { mutableStateOf<String?>(null) }
     val timed = tab == R4ShopTab.Featured || tab == R4ShopTab.Gear || dialog is ShopDialog.Refresh || dialog is ShopDialog.Gear
     val now by produceState(clock(), timed) {
         value = clock()
@@ -64,6 +68,13 @@ internal fun R4ShopScreen(
     fun received(items: List<ArsenalItem>?) {
         if (items.isNullOrEmpty()) txn.message = "Purchase could not be completed. Review the current offer and balance."
         else dialog = ShopDialog.Receipt(items)
+    }
+
+    LaunchedEffect(purchased) {
+        if (purchased != null) {
+            delay(3_000)
+            purchased = null
+        }
     }
 
     R4Account("Shop", ledger, onBack, "r4-shop", txn.busy) {
@@ -97,14 +108,14 @@ internal fun R4ShopScreen(
                         }, Modifier.fillMaxWidth().height(40.dp).testTag("r4-daily-crate"),
                             primary = true, enabled = !txn.busy && canClaimDaily && inventory.canClaimDailyCrate(day))
                     }
-                    for (offer in market.offers.take(4)) {
+                    for (offer in market.featured) {
                         ShopGearCard(offer, txn.busy, vertical = true, modifier = Modifier.weight(1f).fillMaxHeight()) {
                             dialog = ShopDialog.Gear(offer)
                         }
                     }
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    FitText("Featured gear shares the current rotation", 13f, c.ink2, Modifier.weight(1f))
+                    FitText("Featured gear shares a matching palette", 13f, c.ink2, Modifier.weight(1f))
                     DepotAction("Browse crates", { tab = R4ShopTab.Crates }, Modifier.width(145.dp).height(38.dp))
                 }
             }
@@ -131,7 +142,7 @@ internal fun R4ShopScreen(
                     Modifier.fillMaxWidth().height(44.dp).r4Panel().padding(horizontal = 7.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    FitText("Refresh all eight offers", 13f, c.ink2, Modifier.weight(1f), maxLines = 2)
+                    FitText("Refresh both gear shelves", 13f, c.ink2, Modifier.weight(1f), maxLines = 2)
                     Column {
                         FitText("NEXT ROTATION", 10f, c.ink2, bold = true)
                         val seconds = ((market.refresh.expiresAtMillis - now + 999) / 1000).coerceAtLeast(0)
@@ -177,6 +188,9 @@ internal fun R4ShopScreen(
             R4ShopTab.Gold, R4ShopTab.Gems ->
                 CurrencyShelf(if (tab == R4ShopTab.Gold) DepotCurrency.GOLD else DepotCurrency.GEMS, Modifier.weight(1f))
         }
+        purchased?.let {
+            FitText(it, 13f, c.accent, Modifier.fillMaxWidth().testTag("r4-gear-purchased"))
+        }
         R4Message(txn.message)
     }
 
@@ -189,18 +203,41 @@ internal fun R4ShopScreen(
         }
     }
     when (val selected = dialog) {
-        is ShopDialog.Gear -> R4Modal("Confirm equipment purchase", close) {
-            selected.offer.preview?.let { R4ItemDetails(it) }
+        is ShopDialog.Gear -> R4Modal("Confirm equipment purchase", close, wide = true) {
+            val offer = selected.offer
+            val item = offer.preview
+            if (item != null) {
+                val preset = inventory.presets[inventory.activePreset]
+                val equipped = preset[item.slot]?.let(inventory.items::get)
+                Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    PurchaseGearInspector("OFFER", item, frame, Modifier.weight(1f), offer.gold)
+                    if (equipped != null) {
+                        PurchaseGearInspector("EQUIPPED · ${preset.name}", equipped, frame, Modifier.weight(1f))
+                    } else {
+                        val note = if (item.slot in inventory.availableSlots()) "This slot is empty in ${preset.name}."
+                            else "Equip a higher-rarity body to use this slot."
+                        FitText(note, 13f, c.ink2, Modifier.weight(1f).r4Panel().padding(8.dp), maxLines = 3)
+                    }
+                }
+            }
             val issue = when {
-                selected.offer.sold || selected.offer !in market.offers -> "This offer is no longer available."
-                !selected.offer.canFit -> "Inventory has too little space."
-                else -> cannotBuy(selected.offer.gold, DepotCurrency.GOLD)
+                offer.sold || (offer !in market.offers && offer !in market.featured) -> "This offer is no longer available."
+                !offer.canFit -> "Inventory has too little space."
+                else -> cannotBuy(offer.gold, DepotCurrency.GOLD)
             }
             R4Message(issue.orEmpty())
             R4Message(txn.message)
-            DepotAction("Buy · ${selected.offer.gold} Gold", {
-                txn.run({ store.checkoutGear(selected.offer, clock()) }) { item -> received(item?.let { listOf(it) }) }
-            }, Modifier.fillMaxWidth().height(40.dp).testTag("r4-buy-gear"), !txn.busy && issue == null, true, DepotCurrency.GOLD)
+            DepotAction("Buy · ${offer.gold} Gold", {
+                txn.run({ store.checkoutGear(offer, clock()) }) { bought ->
+                    if (bought == null) {
+                        txn.message = "Purchase could not be completed. Review the current offer and balance."
+                    } else {
+                        dialog = null
+                        purchased = "Purchased ${bought.title}"
+                    }
+                }
+            }, Modifier.fillMaxWidth().height(40.dp).testTag("r4-buy-gear"),
+                !txn.busy && issue == null, true, DepotCurrency.GOLD)
         }
         is ShopDialog.Crates -> R4Modal("Confirm crate purchase", close) {
             val offer = selected.offer
@@ -215,8 +252,8 @@ internal fun R4ShopScreen(
                 txn.run({ store.buyCrates(offer) }, ::received)
             }, Modifier.fillMaxWidth().height(40.dp).testTag("r4-buy-crates"), !txn.busy && issue == null, true, offer.currency)
         }
-        is ShopDialog.Refresh -> R4Modal("Refresh all eight offers", close) {
-            FitText("The entire gear rotation will change.", 14f, c.ink2, Modifier.fillMaxWidth())
+        is ShopDialog.Refresh -> R4Modal("Refresh both gear shelves", close) {
+            FitText("Featured and regular gear will rotate together.", 14f, c.ink2, Modifier.fillMaxWidth())
             val issue = if (market.refresh.generation != selected.quote.generation || market.refresh.gems != selected.quote.gems)
                 "This rotation changed. Review the new offers."
                 else cannotBuy(selected.quote.gems, DepotCurrency.GEMS)
@@ -242,6 +279,28 @@ internal fun R4ShopScreen(
             market.crates.firstOrNull()?.let { ArsenalOdds(it.odds) }
         }
         null -> Unit
+    }
+}
+
+@Composable
+private fun PurchaseGearInspector(
+    heading: String, item: ArsenalItem, frame: TankEvolution, modifier: Modifier, gold: Int? = null,
+) {
+    val c = Theme.colors
+    Column(
+        modifier.fillMaxHeight().r4Panel().verticalScroll(rememberScrollState()).padding(8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        FitText(heading, 12f, c.ink2, Modifier.fillMaxWidth(), bold = true, maxLines = 2)
+        R4ItemDetails(item, iconSize = 52.dp, showPassiveHeading = true)
+        if (item.archetype.hasTraining) {
+            FitText("In-run ability · Tune ${item.title}", 13f, c.ink, Modifier.fillMaxWidth(), bold = true, maxLines = 2)
+            FitText(ArsenalRunProgress.trainingEffect(item, frame), 13f, c.ink2, Modifier.fillMaxWidth(), maxLines = 3)
+        } else {
+            FitText("No stat modifiers, passive bonuses, or in-run abilities.", 13f, c.ink2,
+                Modifier.fillMaxWidth(), maxLines = 2)
+        }
+        if (gold != null) R4Price(gold, DepotCurrency.GOLD)
     }
 }
 
@@ -275,7 +334,7 @@ private fun ShopGearCard(offer: ArsenalMarketOffer, busy: Boolean, vertical: Boo
                 FitText(detail, 11f, c.ink2, Modifier.fillMaxWidth())
             }
         }
-        DepotAction(if (offer.sold) "Sold" else "${offer.gold} Gold", inspect,
+        DepotAction(if (offer.sold) "Purchased" else "${offer.gold} Gold", inspect,
             Modifier.fillMaxWidth().height(36.dp).testTag("r4-offer-${offer.productId}"),
             enabled = !busy && !offer.sold, currency = DepotCurrency.GOLD.takeUnless { offer.sold })
     }

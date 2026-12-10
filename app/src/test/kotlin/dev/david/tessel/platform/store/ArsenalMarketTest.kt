@@ -97,6 +97,37 @@ class ArsenalMarketTest {
         assertNull(reloaded.checkoutGear(view.offers.last(), clock.wall))
     }
 
+    @Test fun featuredStockSharesOnePaletteAndKeepsItsOwnSoldStateAndPurchasedColors() {
+        accountFile.writeBytes(Ledger().apply { grantTestCurrency(2000, 10) }.write())
+        val clock = Clock()
+        val ledger = LedgerStore(accountFile)
+        val store = bindStore(ledger, clock)
+        val view = store.marketView(clock.wall)
+        val featured = view.featured
+        assertEquals(4, featured.size)
+        assertEquals(4, featured.map { it.preview?.slot }.toSet().size)
+        val palette = featured.map { requireNotNull(it.preview?.paletteId) }.distinct().single()
+        assertTrue(view.offers.map { it.preview?.paletteId }.toSet().size > 1)
+        assertEquals(12, (view.offers + featured).map { it.productId }.toSet().size)
+
+        val first = requireNotNull(store.checkoutGear(featured.first(), clock.wall))
+        val last = requireNotNull(store.checkoutGear(featured.last(), clock.wall))
+        val reopened = bindStore(LedgerStore(accountFile), clock)
+        val after = reopened.marketView(clock.wall)
+        assertEquals(listOf(featured.first().productId, featured.last().productId),
+            after.featured.filter { it.sold }.map { it.productId })
+        assertTrue(after.offers.none { it.sold })
+        assertEquals(palette, reopened.state.value.items.getValue(first.id).paletteId)
+        assertEquals(palette, reopened.state.value.items.getValue(last.id).paletteId)
+        assertNull(reopened.checkoutGear(featured.first(), clock.wall))
+
+        clock.advance(ArsenalMarket.ROTATION_MILLIS)
+        val rotated = reopened.marketView(clock.wall)
+        assertTrue(rotated.featured.none { it.sold })
+        assertEquals(1, rotated.featured.map { it.preview?.paletteId }.toSet().size)
+        assertNull(reopened.checkoutGear(featured[1], clock.wall))
+    }
+
     @Test fun refreshCostsGemsPreservesOtherEntitlementsAndRejectsDuplicateOrExpiredQuotes() {
         accountFile.writeBytes(Ledger().apply { grantTestCurrency(1000, 10) }.write())
         val clock = Clock()

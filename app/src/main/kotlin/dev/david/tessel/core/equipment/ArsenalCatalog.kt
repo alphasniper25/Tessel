@@ -119,12 +119,14 @@ data class ArsenalItem(
     val archetype: ArsenalArchetype,
     val rarity: ArsenalRarity,
     val percent: Int,
+    val paletteId: Int? = null,
 ) {
     val slot: ArsenalSlot get() = archetype.slot
     val title: String get() = archetype.title
 
     init {
         require(id > 0 && percent in rarity.rollRange)
+        require(paletteId == null || paletteId in 0 until ArsenalPalette.SIZE)
     }
 
     fun bonus(stat: ArsenalStat, frame: TankEvolution): Int {

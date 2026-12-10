@@ -142,16 +142,6 @@ class ArsenalRunProgress private constructor(
     }
 
     private fun quoteEquipment(item: ArsenalItem, frame: TankEvolution, stage: Int, coins: Int): ArsenalRunQuote {
-        val effect = item.archetype.stat
-        val affinity = item.archetype.affinity
-        val main = when (effect) {
-            ArsenalStat.HULL -> "+2 maximum HP"
-            else -> "+$TRAINING_PERCENT% ${effect.title.lowercase()}"
-        }
-        val extra = affinity?.let {
-            val state = if (it.matches(frame)) "" else " (inactive)"
-            " · +$TRAINING_PERCENT% ${it.stat.title.lowercase()} on ${it.title}$state"
-        }.orEmpty()
         val price = CampaignEconomy.skillPrice(350, stage).coerceAtLeast(1)
         val trained = trained(item.slot)
         val blocked = when {
@@ -161,7 +151,7 @@ class ArsenalRunProgress private constructor(
         }
         val next = ArsenalRunProgress(ranks, equipment or (1 shl item.slot.id), passives)
         return ArsenalRunQuote(
-            -(EQUIPMENT_START + item.slot.id), "Tune ${item.title}", main + extra, price,
+            -(EQUIPMENT_START + item.slot.id), "Tune ${item.title}", trainingEffect(item, frame), price,
             if (trained) "Trained" else item.slot.title, blocked, next, if (effect == ArsenalStat.HULL) 2 else 0, acquired = trained,
             rank = if(trained) 1 else 0, cap = 1,
         )
@@ -226,6 +216,20 @@ class ArsenalRunProgress private constructor(
         private const val RANK_STRIDE = ArsenalRank.CAP + 1
         private const val EQUIPMENT_START = 64
         private const val PASSIVE_START = 80
+
+        internal fun trainingEffect(item: ArsenalItem, frame: TankEvolution): String {
+            val effect = item.archetype.stat
+            val affinity = item.archetype.affinity
+            val main = when (effect) {
+                ArsenalStat.HULL -> "+2 maximum HP"
+                else -> "+$TRAINING_PERCENT% ${effect.title.lowercase()}"
+            }
+            val extra = affinity?.let {
+                val state = if (it.matches(frame)) "" else " (inactive)"
+                " · +$TRAINING_PERCENT% ${it.stat.title.lowercase()} on ${it.title}$state"
+            }.orEmpty()
+            return main + extra
+        }
 
         internal fun read(buffer: ByteBuffer, loadout: ArsenalLoadout, expanded: Boolean = false): ArsenalRunProgress {
             val ranks = buffer.int

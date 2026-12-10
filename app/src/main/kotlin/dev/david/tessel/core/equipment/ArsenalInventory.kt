@@ -17,12 +17,13 @@ data class ArsenalLoadout internal constructor(val items: List<ArsenalItem>) {
     fun availableSlots(): List<ArsenalSlot> =
         ArsenalSlot.available(items.firstOrNull { it.slot == ArsenalSlot.BODY }?.rarity)
 
-    internal val bytes: Int get() = 1 + items.size * ITEM_BYTES
+    internal fun bytes(withPalette: Boolean): Int = 1 + items.size * (ITEM_BYTES + if (withPalette) 1 else 0)
 
-    internal fun write(buffer: ByteBuffer) {
+    internal fun write(buffer: ByteBuffer, withPalette: Boolean) {
         buffer.put(items.size.toByte())
         for (item in items) {
             buffer.putLong(item.id).put(item.archetype.id.toByte()).put(item.rarity.id.toByte()).put(item.percent.toByte())
+            if (withPalette) buffer.put((item.paletteId ?: -1).toByte())
         }
     }
 
@@ -34,11 +35,12 @@ data class ArsenalLoadout internal constructor(val items: List<ArsenalItem>) {
             buffer: ByteBuffer,
             allowEmpty: Boolean = false,
             allowExtras: Boolean = false,
+            withPalette: Boolean = false,
         ): ArsenalLoadout {
             val count = buffer.get().toInt()
             if (allowEmpty && count == 0) return EMPTY
             val known = if (allowExtras) ArsenalSlot.entries else ArsenalSlot.base
-            require(count in 1..known.size && buffer.remaining() >= count * ITEM_BYTES)
+            require(count in 1..known.size && buffer.remaining() >= count * (ITEM_BYTES + if (withPalette) 1 else 0))
             val items = List(count) {
                 val id = buffer.long
                 val archetype = buffer.get().toInt()
@@ -50,6 +52,7 @@ data class ArsenalLoadout internal constructor(val items: List<ArsenalItem>) {
                     type,
                     requireNotNull(ArsenalRarity.entries.firstOrNull { it.id == rarity }),
                     buffer.get().toInt(),
+                    if (withPalette) buffer.get().toInt().takeUnless { it == -1 } else null,
                 )
             }
             require(items.distinctBy { it.slot }.size == count && items.distinctBy { it.id }.size == count)

@@ -87,7 +87,7 @@ class R4AccountInteractionTest {
         assertEquals(quote.output, fixture.store.state.value.items[quote.output.id])
     }
 
-    @Test fun gearRemainsSoldAcrossShopTabsAndCurrencyShelvesStayDisabled() {
+    @Test fun gearReturnsDirectlyToShopAndRemainsPurchasedAcrossTabs() {
         val fixture = R4AccountFixture(folder.root)
         val quotes = fixture.store.marketView(fixture.now)
         val offer = quotes.offers.first()
@@ -100,11 +100,18 @@ class R4AccountInteractionTest {
         }
         for (listed in quotes.offers) ui.onNodeWithTag("r4-offer-${listed.productId}").assertIsDisplayed()
         ui.onNodeWithTag("r4-offer-${offer.productId}").performClick()
+        ui.onNodeWithText("CONFIRM EQUIPMENT PURCHASE").assertIsDisplayed()
+        ui.onAllNodesWithText("Innate passive bonuses").assertCountEquals(2)
+        ui.onNodeWithText("EQUIPPED", substring = true).assertExists()
         ui.onNodeWithTag("r4-buy-gear").performClick()
         ui.waitUntil(5_000) { fixture.store.marketView(fixture.now).offers.first().sold }
         assertEquals(funds - offer.gold, fixture.wallet.state.value.gold)
-        ui.onNodeWithText("Close").performClick()
+        ui.onNodeWithText("Added to Inventory", ignoreCase = true).assertDoesNotExist()
+        ui.onNodeWithTag("r4-buy-gear").assertDoesNotExist()
+        ui.onNodeWithTag("r4-offer-${offer.productId}").assertIsNotEnabled()
         ui.onNodeWithText("Featured").performClick()
+        ui.onNodeWithTag("r4-offer-${quotes.featured.first().productId}").assertIsEnabled()
+        ui.onNodeWithText("Gear offers").performClick()
         ui.onNodeWithTag("r4-offer-${offer.productId}").assertIsNotEnabled()
         ui.onNodeWithText("Crates").performClick()
         ui.onNodeWithText("View contents & odds").performClick()
@@ -133,10 +140,11 @@ class R4AccountInteractionTest {
         ui.onNodeWithContentDescription("Gold balance, unlimited").assertIsDisplayed()
         ui.onNodeWithContentDescription("Gems balance, 0").assertIsDisplayed()
         ui.onNodeWithTag("r4-daily-crate").assertIsNotEnabled()
-        ui.onNodeWithTag("r4-offer-0").performClick()
+        val featured = store.marketView(now).featured.first()
+        ui.onNodeWithTag("r4-offer-${featured.productId}").performClick()
         ui.onNodeWithTag("r4-buy-gear").assertIsEnabled().performClick()
         ui.waitUntil(5_000) { store.state.value.items.size == 1 }
-        ui.onNodeWithText("Close").performClick()
+        ui.onNodeWithTag("r4-offer-${featured.productId}").assertIsNotEnabled()
         ui.onNodeWithText("Crates").performClick()
         ui.onNodeWithTag("r4-crate-103").performClick()
         ui.onNodeWithTag("r4-buy-crates").assertIsNotEnabled()
