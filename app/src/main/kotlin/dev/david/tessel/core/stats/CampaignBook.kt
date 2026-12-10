@@ -2,6 +2,7 @@ package dev.david.tessel.core.stats
 
 import dev.david.tessel.core.balance.GameBalance.Playtest as Rules
 import dev.david.tessel.core.content.TankEvolution
+import dev.david.tessel.core.content.Techniques
 import java.nio.ByteBuffer
 import java.util.UUID
 
@@ -54,18 +55,18 @@ class CampaignBook {
     }
     private val xp=IntArray(FRAMES)
     private val flightStages=IntArray(FRAMES)
-    private val purchasedAbilities=IntArray(FRAMES)
+    private val abilityEntitlements=IntArray(FRAMES)
     fun stagesWith(f:TankEvolution)=flightStages[f.ordinal]
-    fun boughtAbility(f:TankEvolution,choice:Int)=purchasedAbilities[f.ordinal] and (1 shl choice)!=0
-    internal fun unlockAbility(f:TankEvolution,choice:Int){purchasedAbilities[f.ordinal]=purchasedAbilities[f.ordinal] or (1 shl choice)}
-    val hasAbilityProgress get()=flightStages.any{it>0} || purchasedAbilities.any{it!=0}
+    fun ownsAbility(f:TankEvolution,choice:Int)=abilityEntitlements[f.ordinal] and (1 shl choice)!=0
+    internal fun unlockAbility(f:TankEvolution,choice:Int){abilityEntitlements[f.ordinal]=abilityEntitlements[f.ordinal] or (1 shl choice)}
+    val hasAbilityProgress get()=flightStages.any{it>0} || abilityEntitlements.any{it!=0}
     fun writeAbilityProgress(b:ByteBuffer){
-        for(i in flightStages.indices)b.put(flightStages[i].toByte()).put(purchasedAbilities[i].toByte())
+        for(i in flightStages.indices)b.put(flightStages[i].toByte()).put(abilityEntitlements[i].toByte())
     }
     fun readAbilityProgress(b:ByteBuffer){
         for(i in flightStages.indices){
             flightStages[i]=(b.get().toInt() and 255).also{require(it<=8)}
-            purchasedAbilities[i]=(b.get().toInt() and 255).also{require(it and 14==it)}
+            abilityEntitlements[i]=(b.get().toInt() and 255).also{require(it and 14==it)}
         }
     }
     private val total=LongArray(3)
@@ -91,7 +92,7 @@ class CampaignBook {
     internal fun resetTankProgress() {
         xp.fill(0)
         flightStages.fill(0)
-        purchasedAbilities.fill(0)
+        abilityEntitlements.fill(0)
     }
     fun resetXp(f:TankEvolution){xp[f.ordinal]=0}
     var featuredOwned=0L; private set
@@ -218,7 +219,13 @@ class CampaignBook {
         if(receipt.cleared){
             e.stage=receipt.stage
             val i=receipt.frame.ordinal
-            if(receipt.xp>0)flightStages[i]=(flightStages[i]+1).coerceAtMost(8)
+            if (receipt.xp > 0) {
+                val clears = (flightStages[i] + 1).coerceAtMost(8)
+                flightStages[i] = clears
+                for ((choice, mission) in Techniques.abilityMissions.withIndex()) {
+                    if (mission.completed(clears, receipt.stage, e.kills, e.bosses)) unlockAbility(receipt.frame, choice)
+                }
+            }
         }
         addTankXp(receipt.frame,receipt.xp)
         advanceDay(period)
@@ -318,5 +325,5 @@ class CampaignBook {
             equipped[slot]=index
         }
     }
-    fun copy()=CampaignBook().also{val b=ByteBuffer.allocate(BYTES+33+EDITION_BYTES);write(b);writeCollection(b);writeEditions(b);b.flip();it.read(b,12);it.readCollection(b);it.readEditions(b);flightStages.copyInto(it.flightStages);purchasedAbilities.copyInto(it.purchasedAbilities)}
+    fun copy()=CampaignBook().also{val b=ByteBuffer.allocate(BYTES+33+EDITION_BYTES);write(b);writeCollection(b);writeEditions(b);b.flip();it.read(b,12);it.readCollection(b);it.readEditions(b);flightStages.copyInto(it.flightStages);abilityEntitlements.copyInto(it.abilityEntitlements)}
 }

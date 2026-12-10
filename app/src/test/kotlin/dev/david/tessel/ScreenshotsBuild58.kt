@@ -194,9 +194,8 @@ open class ScreenshotsBuild58 {
         compose.onNodeWithText("3 / 8 XP · Prestige 0").assertIsDisplayed()
         capture("tank-level-core")
         compose.onNodeWithText("Stat ranks").performClick()
-        compose.onNodeWithTag("buy-tank-stat-0").performScrollTo()
         compose.onNodeWithText("Level 2").assertIsDisplayed()
-        compose.onNodeWithTag("buy-tank-stat-0").performScrollTo().performClick()
+        compose.onNodeWithTag("buy-tank-stat-0").assertIsDisplayed().performClick()
         Assert.assertEquals(before-4,l.gems)
         Assert.assertEquals(1,l.masteryRank(f,ExpansionEffect.POWER))
         capture("tank-level-stat")
@@ -212,7 +211,7 @@ open class ScreenshotsBuild58 {
         var kits by mutableStateOf(emptyMap<TankEvolution,TankLoadout>())
         var screen by mutableIntStateOf(0)
         compose.setContent{TesselTheme{when(screen){
-            0,1->key(screen){TankSpecializationScreen(state,{update(l.checkoutTank(it))},{f,id->update(l.buyTankResearch(f,id))},{},loadouts=kits,onLoadout={f,k->kits=kits+(f to k)},onPassives={},onUpgradeAll={q->update(l.upgradeTankStats(q.frame)==q)},onMastery={f,id->update(l.buyMasteryWithGate(f,id))})}
+            0,1->key(screen){TankSpecializationScreen(state,{update(l.checkoutTank(it))},{f,id->update(l.buyTankResearch(f,id))},{},loadouts=kits,onLoadout={f,k->kits=kits+(f to k)},onPassives={},onUpgradeAll={q->update(l.upgradeTankStats(q.frame)==q)},onMastery={f,id->update(l.buyMasteryWithGate(f,id))},onBuyAbility={f,choice->update(l.buyAbility(f,choice))})}
             else->WorkshopStore(Settings(),state,null,{ms->if(l.campaign.acceptWindow(Workshop.window(ms),Workshop.snapshot(l)))state=l.copy()},{false},{},clock={1000000000L},adState=AdState.OFF)
         }}}
         capture("radial-overview")
@@ -227,7 +226,9 @@ open class ScreenshotsBuild58 {
         compose.onNodeWithTag("buy-tank-stat-0").performClick()
         capture("twin-next-rank")
         compose.onNodeWithText("Abilities").performClick()
-        compose.onNodeWithText("Alternating fire").performScrollTo().performClick()
+        compose.onNodeWithTag("tank-ability-2").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("tank-ability-mission").assertIsDisplayed()
+        compose.onNodeWithTag("unlock-tank-ability").assertIsDisplayed()
         capture("twin-ability")
         compose.onNodeWithTag("upgrade-all").performClick()
         compose.waitUntil(20000) { compose.onAllNodesWithText("Buy ranks").fetchSemanticsNodes().isNotEmpty() }

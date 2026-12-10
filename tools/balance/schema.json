@@ -2510,11 +2510,6 @@
             "SPECIALIST"
           ]
         },
-        "specialistGemStages": {
-          "type": "integer",
-          "minimum": 0,
-          "maximum": 50
-        },
         "modes": {
           "type": "object",
           "properties": {
@@ -2719,7 +2714,6 @@
         "aimRangeFactor",
         "specialists",
         "unlocks",
-        "specialistGemStages",
         "modes"
       ],
       "additionalProperties": false
@@ -7326,6 +7320,15 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 10
+        },
+        "mission": {
+          "type": "string",
+          "enum": ["NONE", "CLEAR_STAGES", "STAGE_KILLS", "CLEAR_BOSS"]
+        },
+        "missionTarget": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
         }
       },
       "additionalProperties": false,
@@ -7333,7 +7336,9 @@
         "earlyLevel",
         "clearStages",
         "gems",
-        "freeLevel"
+        "freeLevel",
+        "mission",
+        "missionTarget"
       ]
     }
   }

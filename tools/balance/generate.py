@@ -224,6 +224,12 @@ def check_relationships(data, schema):
             "permanent.originalPrices", "passive quote would overflow")
 
     tanks, abilities = data["tanks"], data["abilities"]
+    mission_targets = {"NONE": (0, 0), "CLEAR_STAGES": (1, 8), "STAGE_KILLS": (1, 10000), "CLEAR_BOSS": (1, 50)}
+    for key, unlock in abilities["unlocks"].items():
+        mission = unlock["mission"]
+        minimum, maximum = mission_targets[mission]
+        require((mission == "NONE") == (key == "DEFAULT") and minimum <= unlock["missionTarget"] <= maximum,
+                f"abilities.unlocks.{key}", "mission target must fit the current campaign receipt and save bounds")
     counts = schema["properties"]["tanks"]["properties"]["frames"]["x-geometryCounts"]
     for key, frame in tanks["frames"].items():
         require(frame["barrels"] == counts[key], f"tanks.frames.{key}.barrels", "must match authored mounts")

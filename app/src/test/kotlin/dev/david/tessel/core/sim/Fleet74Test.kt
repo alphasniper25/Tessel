@@ -98,22 +98,60 @@ class Fleet74Test {
             }
         }
     }
-    @Test fun paidLevelsCannotBuySpecialistUntilThisTankHasClearedThreeStages(){
-        val f=TankEvolution.BASIC
-        val l=Ledger().apply{grantTestCurrency(0,10000);check(checkoutTank(f))}
-        repeat(8){assertTrue(l.buyTankLevel(l.tankLevelQuote(f)!!))}
-        assertFalse(l.abilityUnlocked(f,3));assertFalse(l.buyAbility(f,3))
-        val id=UUID(74,1);l.campaign.begin(id)
-        fun play(stage:Int,frame:TankEvolution=f){assertTrue(l.campaign.award(StageReceipt(id,stage,frame,2,1,0),0))}
-        play(1,TankEvolution.TWIN)
-        for(i in 2..4)play(i)
-        assertFalse(l.abilityUnlocked(f,3));val wallet=l.gems
-        val paid=Ledger.read(l.write())!!
-        assertTrue(paid.buyAbility(f,3));assertFalse(paid.buyAbility(f,3));assertEquals(wallet-12,paid.gems)
-        assertTrue(Ledger.read(paid.write())!!.abilityUnlocked(f,3))
-        for(i in 5..9)play(i)
-        assertTrue(l.abilityUnlocked(f,3));assertEquals(wallet,l.gems)
+    @Test fun gemsUnlockAnOwnedTanksSpecialistWithoutWaitingForAMission() {
+        val frame = TankEvolution.BASIC
+        val ledger = Ledger().apply { grantTestCurrency(0, 1000); check(checkoutTank(frame)) }
+        val wallet = ledger.gems
+        assertFalse(ledger.abilityUnlocked(frame, 3))
+        assertFalse(ledger.buyAbility(TankEvolution.TWIN, 3))
+        assertFalse(ledger.buyAbility(frame, -1))
+        assertTrue(ledger.buyAbility(frame, 3))
+        assertFalse(ledger.buyAbility(frame, 3))
+        assertEquals(wallet - Techniques.unlockGems[3], ledger.gems)
+        val restored = Ledger.read(ledger.write())!!
+        assertTrue(restored.abilityUnlocked(frame, 3))
+        assertEquals(3, restored.equippedProfile(mapOf(frame to TankLoadout(ability = 3))).choice(frame))
     }
+
+    @Test fun missionRewardsAreGrantedToTheRightFrameAndSurviveReload() {
+        val frame = TankEvolution.BASIC
+        val other = TankEvolution.TWIN
+        val ledger = Ledger().apply {
+            grantTestCurrency(0, 1000)
+            check(checkoutTank(frame))
+            check(checkoutTank(other))
+        }
+        val wallet = ledger.gems
+        val stageKillTarget = Techniques.abilityMissions[2].target
+        val bossStage = Techniques.abilityMissions[3].target
+        val run = UUID(74, 1)
+        assertTrue(ledger.campaign.begin(run))
+        fun award(stage: Int, tank: TankEvolution = frame, kills: Int = 0, bosses: Int = 0) =
+            ledger.campaign.award(StageReceipt(run, stage, tank, 1, kills, bosses), 0)
+
+        assertTrue(award(1, kills = stageKillTarget - 1))
+        assertFalse(ledger.abilityUnlocked(frame, 1))
+        assertFalse(ledger.abilityUnlocked(frame, 2))
+        assertTrue(award(2, other, kills = stageKillTarget))
+        assertTrue(ledger.abilityUnlocked(other, 2))
+        assertFalse(ledger.abilityUnlocked(frame, 2))
+        assertTrue(award(3))
+        assertTrue(ledger.abilityUnlocked(frame, 1))
+        assertTrue(award(bossStage - 1, bosses = 1))
+        assertFalse(ledger.abilityUnlocked(frame, 3))
+
+        assertTrue(ledger.campaign.award(StageReceipt(run, bossStage, frame, 0, stageKillTarget, 1, cleared = false), 0))
+        assertFalse(ledger.abilityUnlocked(frame, 2))
+        assertFalse(ledger.abilityUnlocked(frame, 3))
+        assertTrue(award(bossStage, kills = stageKillTarget, bosses = 1))
+        assertFalse(award(bossStage, kills = stageKillTarget, bosses = 1))
+
+        val restored = Ledger.read(ledger.write())!!
+        assertEquals(wallet, restored.gems)
+        assertTrue((1..3).all { restored.abilityUnlocked(frame, it) })
+        assertFalse(restored.abilityUnlocked(other, 3))
+    }
+
     @Test fun equippingPurchasedRepairRearmsAnUnequippedCore() {
         val frame = TankEvolution.BASIC
         val ledger = Ledger().apply {

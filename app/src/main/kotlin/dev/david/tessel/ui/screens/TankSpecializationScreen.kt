@@ -11,14 +11,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import dev.david.tessel.core.content.*
 import dev.david.tessel.core.equipment.ArsenalLoadout
 import dev.david.tessel.core.sim.ArsenalFrameStats
@@ -212,28 +213,34 @@ private fun TankTrainingStats(
     onPrestige: (() -> Unit)?, modifier: Modifier,
 ) {
     val c = Theme.colors
-    Column(modifier.depotPanel().padding(8.dp)) {
+    val details = remember(sheet) { sheet.secondary.filter { it.label != "Unlock" }.chunked(2) }
+    var page by rememberSaveable { mutableIntStateOf(0) }
+    Column(modifier.depotPanel().padding(8.dp).testTag("tank-training-stats"),
+        verticalArrangement = Arrangement.spacedBy(4.dp)) {
         TankLevelHeader(frame, ledger, opened, onBulk, onLevelUp, onPrestige)
-        Column(
-            Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(top = 4.dp)
-                .testTag("tank-training-stats"),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                R4TankPreview(frame, equipment, Modifier.weight(.48f).height(112.dp).testTag("selected-tank-preview"),
-                    character, look, ledger)
-                Column(Modifier.weight(.52f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    FitText("Tank stats", 16f, c.accent, Modifier.fillMaxWidth(), true)
-                    for (stat in sheet.primary) TankTrainingStat(if (stat.label == "Base HP") "Maximum HP" else stat.label, stat.value)
-                }
+        Row(Modifier.fillMaxWidth().weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            R4TankPreview(frame, equipment, Modifier.weight(.46f).fillMaxHeight().testTag("selected-tank-preview"),
+                character, look, ledger)
+            Column(Modifier.weight(.54f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                FitText("Tank stats", 15f, c.accent, Modifier.fillMaxWidth(), true)
+                for (stat in sheet.primary) TankTrainingStat(if (stat.label == "Base HP") "Maximum HP" else stat.label, stat.value)
             }
-            for (stat in sheet.secondary) {
-                if (stat.label != "Unlock") TankTrainingStat(stat.label, stat.value)
+        }
+        val ranks = TankMastery.effects.sumOf { ledger.masteryRank(frame, it) } + TankFitting.rank(frame, ledger.expansions)
+        if (opened > 0) {
+            val cap = TankMastery.MAX_RANK * (TankMastery.effects.size + 1)
+            FitText("Mastery · $ranks / $cap trained ranks", 12f, c.accent, Modifier.fillMaxWidth())
+        }
+        if (ledger.infiniteGems || ledger.infiniteGold) {
+            FitText("Turn off the unlimited wallet to earn XP in runs.", 12f, c.ink2, Modifier.fillMaxWidth())
+        }
+        Row(Modifier.fillMaxWidth().height(54.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                for (stat in details[page]) TankTrainingStat(stat.label, stat.value)
             }
-            FitText(sheet.limitation, 12f, c.ink2, Modifier.fillMaxWidth(), maxLines = 2)
-            if (ledger.infiniteGems || ledger.infiniteGold) {
-                FitText("Turn off the unlimited wallet to earn XP in runs.", 12f, c.ink2, Modifier.fillMaxWidth())
-            }
+            SmallButton("Stats ${page + 1}/${details.size}", { page = (page + 1) % details.size },
+                Modifier.width(72.dp).height(36.dp).testTag("tank-next-stats"))
         }
     }
 }
@@ -254,16 +261,21 @@ private fun TankTrainingActions(
     var tier by rememberSaveable { mutableIntStateOf(1) }
     val canTrain = onTrain != null && ledger.freeTankUpgrades(frame) > 0
     Column(modifier.depotPanel().padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        if (opened > 0) Segmented(listOf("Abilities", "Stat ranks"), page, { page = it })
+        if (opened > 0) {
+            val tabs = if (frame.drones && onLoadout != null) listOf("Abilities", "Stat ranks", "Drone orders")
+                else listOf("Abilities", "Stat ranks")
+            Segmented(tabs, page.coerceIn(tabs.indices), { page = it }, Modifier.height(36.dp))
+        }
         key(page) {
             Column(
-                Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(top = 3.dp)
-                    .testTag("tank-training-actions"),
+                Modifier.fillMaxWidth().weight(1f).padding(top = 3.dp).testTag("tank-training-actions"),
                 verticalArrangement = Arrangement.spacedBy(5.dp),
             ) {
                 when {
                     opened == 0 -> LockedTank(frame, ledger, onUnlock)
-                    page == 0 -> TankAbilities(frame, ledger, context, canTrain, onBuy, onLoadout, onBuyAbility, onTrain)
+                    page == 0 -> TankAbilities(frame, ledger, context, canTrain, onBuy, onLoadout, onBuyAbility, onTrain,
+                        Modifier.weight(1f))
+                    page == 2 && onLoadout != null -> TankDroneOrders(frame, context, onLoadout)
                     else -> TankRankRows(frame, ledger, context, sheet, opened, tier, { tier = it }, canTrain,
                         onBuy, onTrain, onMastery)
                 }
@@ -296,69 +308,85 @@ private fun LockedTank(frame: TankEvolution, ledger: Ledger, onUnlock: (TankEvol
 
 @Composable
 private fun TankAbilities(
-    f: TankEvolution, ledger: Ledger, context: TankTrainingContext, canTrain: Boolean,
+    frame: TankEvolution, ledger: Ledger, context: TankTrainingContext, canTrain: Boolean,
     onBuy: (TankEvolution, String) -> Boolean, onLoadout: ((TankEvolution, TankLoadout) -> Unit)?,
     onBuyAbility: ((TankEvolution, Int) -> Boolean)?, onTrain: ((TankEvolution, String) -> Boolean)?,
+    modifier: Modifier,
 ) {
     val c = Theme.colors
-    val kit = context.loadouts[f] ?: TankLoadout.DEFAULT
-    val selected = kit.ability.takeIf { ledger.abilityUnlocked(f, it) } ?: 0
-    val rank=Techniques.rank(f,ledger.expansions)
-    FitText("Active ability · Rank $rank",17f,c.accent,Modifier.fillMaxWidth(),true)
-    FitText("Tap your ability in battle when ready · Point Defense is passive",12f,c.ink2,Modifier.fillMaxWidth())
-    var inspected by rememberSaveable{mutableIntStateOf(selected)}
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
-        for((index,level) in Techniques.unlockLevels.withIndex()){
-            val unlocked=ledger.abilityUnlocked(f,index)
-            val equipped=unlocked && selected==index && kit.equipped(TankLoadout.ABILITY)
-            Column(Modifier.weight(1f).depotPanel(if(inspected==index)c.accent.copy(alpha=.15f) else c.raised)
-                .clickable{
-                    inspected=index
-                    if(unlocked && !equipped){
-                        onLoadout?.invoke(f,kit.equipAbility(index))
-                    }
-                }.padding(5.dp)){
-                FitText(Techniques.of(f,index).name,13f,c.ink,Modifier.fillMaxWidth(),true,maxLines=2)
-                FitText(if(!unlocked)"Level $level" else if(equipped)"Equipped" else "Available",12f,if(equipped)c.accent else c.ink2,Modifier.fillMaxWidth())
+    val kit = context.loadouts[frame] ?: TankLoadout.DEFAULT
+    val selected = kit.ability.takeIf { ledger.abilityUnlocked(frame, it) } ?: 0
+    var inspected by rememberSaveable { mutableIntStateOf(selected) }
+    val rank = Techniques.rank(frame, ledger.expansions)
+    val unlocked = ledger.abilityUnlocked(frame, inspected)
+    val equipped = unlocked && selected == inspected && kit.equipped(TankLoadout.ABILITY)
+    val option = Techniques.of(frame, inspected)
+    val reach = option.pulseReach(rank) * remember(ledger, context) { context.profile(ledger).fittingFactor(frame) }
+    val mission = Techniques.abilityMissions[inspected]
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        FitText("Active ability · Rank $rank", 17f, c.accent, Modifier.fillMaxWidth(), true)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            for (choice in Techniques.abilityMissions.indices) {
+                val owned = ledger.abilityUnlocked(frame, choice)
+                val active = owned && selected == choice && kit.equipped(TankLoadout.ABILITY)
+                Column(
+                    Modifier.weight(1f).heightIn(min = 45.dp).testTag("tank-ability-$choice")
+                        .depotPanel(if (inspected == choice) c.accent.copy(alpha = .15f) else c.raised)
+                        .clickable(role = Role.Button) { inspected = choice }
+                        .semantics { this.selected = inspected == choice }.padding(5.dp),
+                ) {
+                    FitText(Techniques.of(frame, choice).name, 12f, c.ink, Modifier.fillMaxWidth(), true, maxLines = 2)
+                    FitText(if (active) "Equipped" else if (owned) "Available" else "Locked", 11f,
+                        if (active) c.accent else c.ink2, Modifier.fillMaxWidth())
+                }
+            }
+        }
+        Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            FitText(option.description(rank, reach), 13f, c.ink, Modifier.fillMaxWidth(), maxLines = 4)
+            if (!unlocked) {
+                FitText(mission.requirement(frame, ledger.campaign.stagesWith(frame)), 12f, c.accent,
+                    Modifier.fillMaxWidth().testTag("tank-ability-mission"), maxLines = 2)
+            } else {
+                FitText("Point Defense intercepts bullets passively.", 12f, c.ink2, Modifier.fillMaxWidth())
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            if (!unlocked && onBuyAbility != null) {
+                val cost = Techniques.unlockGems[inspected]
+                DepotAction("Unlock · $cost Gems", {
+                    if (onBuyAbility(frame, inspected)) onLoadout?.invoke(frame, kit.equipAbility(inspected))
+                }, Modifier.weight(1f).height(38.dp).testTag("unlock-tank-ability"),
+                    enabled = ledger.canBuyAbility(frame, inspected), primary = true, currency = DepotCurrency.GEMS)
+            } else if (unlocked && onLoadout != null) {
+                DepotAction(if (equipped) "Unequip ability" else "Equip ability", {
+                    val updated = if (equipped) kit.toggle(TankLoadout.ABILITY) else kit.equipAbility(inspected)
+                    onLoadout(frame, updated)
+                }, Modifier.weight(1f).height(38.dp).testTag("equip-tank-ability"), primary = !equipped)
+            }
+            if (rank < Techniques.MAX_RANK) {
+                val id = Techniques.rankId(frame, rank + 1)
+                val free = canTrain && ledger.canTrainTankAbility(frame, id)
+                SmallButton(
+                    if (free) "Use free upgrade" else "Rank up · ${ledger.tankResearchPrice(id)} Gems",
+                    { if (free) onTrain?.invoke(frame, id) else onBuy(frame, id) },
+                    Modifier.weight(1f).height(38.dp).testTag("upgrade-tank-ability"),
+                    enabled = free || ledger.canBuyTankResearch(frame, id), active = true, hold = true,
+                )
             }
         }
     }
-    val option=Techniques.of(f,inspected)
-    val reach=option.pulseReach(rank)*remember(ledger,context){context.profile(ledger).fittingFactor(f)}
-    FitText(option.description(rank,reach),13f,c.ink,Modifier.fillMaxWidth(),maxLines=4)
-    if(!ledger.abilityUnlocked(f,inspected)){
-        val played=ledger.campaign.stagesWith(f)
-        val hint=if(inspected==3)"Level ${Techniques.unlockLevels[inspected]} · Clear ${Techniques.taskStages[inspected]} stages with this tank, or spend ${Techniques.unlockGems[inspected]} gems after ${dev.david.tessel.core.balance.GameBalance.Abilities.specialistGemStages} clears."
-            else "Free at level ${Techniques.unlockLevels[inspected]}. At level ${Techniques.earlyLevels[inspected]}, clear ${Techniques.taskStages[inspected]} stages or use gems."
-        FitText("$hint  Stages: $played/${Techniques.taskStages[inspected]}",12f,c.ink2,Modifier.fillMaxWidth(),maxLines=3)
-        if(onBuyAbility!=null)GemAction("Unlock ${option.name}",Techniques.unlockGems[inspected],ledger.canBuyAbility(f,inspected)){
-            if(onBuyAbility(f,inspected))onLoadout?.invoke(f,kit.equipAbility(inspected))
-        }
-    }
-    if (rank < Techniques.MAX_RANK) {
-        val id = Techniques.rankId(f, rank + 1)
-        val free = canTrain && ledger.canTrainTankAbility(f, id)
-        SmallButton(
-            if (free) "Use free upgrade" else "Upgrade · ${ledger.tankResearchPrice(id)} Gems",
-            { if (free) onTrain?.invoke(f, id) else onBuy(f, id) },
-            Modifier.fillMaxWidth().testTag("upgrade-tank-ability"),
-            enabled = free || ledger.canBuyTankResearch(f, id), active = true, hold = true,
-        )
-    }
-    if(onLoadout!=null){
-        if(inspected==selected)SmallButton(if(kit.equipped(TankLoadout.ABILITY))"Unequip ability" else "Equip ability",
-            {onLoadout(f,kit.toggle(TankLoadout.ABILITY))},Modifier.fillMaxWidth())
-        FitText("Tank mode · Choose one for your next run",13f,c.ink2,Modifier.fillMaxWidth())
-        val modes=(0..2).map{Techniques.mode(f,it)}
-        val index=kit.modeIndex(f)
-        Segmented(modes.map{it.title},index,{onLoadout(f,kit.withMode(it))})
-        FitText(modes[index].description,12f,c.ink2,Modifier.fillMaxWidth(),maxLines=2)
-    }
-    if(f.drones && onLoadout!=null){
-        FitText("Starting drone order · change it during combat",13f,c.ink2,Modifier.fillMaxWidth())
-        Segmented(listOf("Attack","Focus","Guard"),kit.droneMode,{onLoadout(f,kit.copy(droneMode=it))})
-        FitText("Attack targets the closest enemy. Guard surrounds your tank. Focus sends half to attack.",12f,c.ink2,Modifier.fillMaxWidth())
-    }
+}
+
+@Composable
+private fun TankDroneOrders(
+    frame: TankEvolution, context: TankTrainingContext, onLoadout: (TankEvolution, TankLoadout) -> Unit,
+) {
+    val kit = context.loadouts[frame] ?: TankLoadout.DEFAULT
+    val c = Theme.colors
+    FitText("Starting drone order", 16f, c.accent, Modifier.fillMaxWidth(), true)
+    Segmented(listOf("Attack", "Focus", "Guard"), kit.droneMode, { onLoadout(frame, kit.copy(droneMode = it)) })
+    FitText("Attack targets the closest enemy. Guard surrounds your tank. Focus sends half to attack. You can change orders during combat.",
+        12f, c.ink2, Modifier.fillMaxWidth(), maxLines = 4)
 }
 
 @Composable
@@ -368,7 +396,7 @@ private fun TankRankRows(
     onTrain: ((TankEvolution, String) -> Boolean)?, onMastery: ((TankEvolution, String) -> Boolean)?,
 ) {
     val c = Theme.colors
-    Segmented((1..TankMastery.RINGS).map { "Tier $it" }, tier - 1, { onTier(it + 1) })
+    Segmented((1..TankMastery.RINGS).map { "Tier $it" }, tier - 1, { onTier(it + 1) }, Modifier.height(36.dp))
     if (tier > opened) {
         val requirement = "Tier $tier opens at prestige ${tier - 1}."
         val hint = if (ledger.prestigeEligible(frame)) requirement
@@ -379,41 +407,52 @@ private fun TankRankRows(
         val stats = trainingStatValues(frame, sheet)
         (0..TankMastery.effects.size).map { path -> tankQuote(frame, ledger, context, stats, opened, tier, path) }
     }
-    for ((path, quote) in quotes.withIndex()) {
-        val fitting = path == TankMastery.effects.size
-        val id = quote.id
-        val price = quote.price
-        val after = quote.next
-        Row(
-            Modifier.fillMaxWidth().depotPanel(c.raised).padding(6.dp).testTag("tank-rank-$path"),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Column(Modifier.weight(1f)) {
-                FitText(quote.label, 14f, c.ink, Modifier.fillMaxWidth(), true)
-                val value = if (after != null && after != quote.current) "${quote.current} → $after" else quote.current
-                FitText("Rank ${quote.rank} · $value", 12f, c.ink2, Modifier.fillMaxWidth(), maxLines = 2)
-            }
-            if (id != null && price != null && after != null) {
-                SmallButton(
-                    if (canTrain) "Use free upgrade" else "$price Gems",
-                    {
-                        if (canTrain) onTrain?.invoke(frame, id)
-                        else if (fitting) onBuy(frame, id)
-                        else onMastery?.invoke(frame, id)
-                    },
-                    Modifier.width(if (canTrain) 100.dp else 82.dp).testTag("buy-tank-stat-$path"),
-                    enabled = canTrain || (fitting || onMastery != null) && ledger.canSpendAccount(DepotCurrency.GEMS, price),
-                    active = true, hold = true,
-                )
-            } else {
-                val status = when {
-                    quote.rank >= TankMastery.lastRank(tier) -> "Tier complete"
-                    tier > opened -> "Locked"
-                    quote.rank < TankMastery.firstRank(tier) - 1 -> "Finish tier ${tier - 1}"
-                    else -> "Unavailable"
+    for (row in quotes.withIndex().chunked(2)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            for ((path, quote) in row) {
+                RankTrainingCard(
+                    quote, opened, tier, canTrain, onMastery != null || path == TankMastery.effects.size,
+                    ledger, path, Modifier.weight(1f),
+                ) { id ->
+                    if (canTrain) onTrain?.invoke(frame, id)
+                    else if (path == TankMastery.effects.size) onBuy(frame, id)
+                    else onMastery?.invoke(frame, id)
                 }
-                FitText(status, 12f, c.ink2, Modifier.width(82.dp), maxLines = 2)
             }
+        }
+    }
+}
+
+@Composable
+private fun RankTrainingCard(
+    quote: TankQuote, opened: Int, tier: Int, canTrain: Boolean, hasPaidAction: Boolean,
+    ledger: Ledger, path: Int, modifier: Modifier, onBuy: (String) -> Unit,
+) {
+    val c = Theme.colors
+    val id = quote.id
+    val price = quote.price
+    val after = quote.next
+    Column(modifier.depotPanel(c.raised).padding(5.dp).testTag("tank-rank-$path"),
+        verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        FitText(quote.label, 14f, c.ink, Modifier.fillMaxWidth(), true)
+        val value = if (after != null && after != quote.current) "${quote.current} → $after" else quote.current
+        FitText("Rank ${quote.rank} · $value", 12f, c.ink2, Modifier.fillMaxWidth())
+        if (id != null && price != null && after != null) {
+            SmallButton(
+                if (canTrain) "Use free upgrade" else "$price Gems",
+                { onBuy(id) },
+                Modifier.fillMaxWidth().height(34.dp).testTag("buy-tank-stat-$path"),
+                enabled = canTrain || hasPaidAction && ledger.canSpendAccount(DepotCurrency.GEMS, price),
+                active = true, hold = true,
+            )
+        } else {
+            val status = when {
+                quote.rank >= TankMastery.lastRank(tier) -> "Tier complete"
+                tier > opened -> "Locked"
+                quote.rank < TankMastery.firstRank(tier) - 1 -> "Finish tier ${tier - 1}"
+                else -> "Unavailable"
+            }
+            FitText(status, 12f, c.ink2, Modifier.fillMaxWidth())
         }
     }
 }

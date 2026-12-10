@@ -254,7 +254,7 @@ class ScreenshotsProgression{
         }}
         compose.onNodeWithTag("r4-tank-BASIC").assertIsSelected()
         compose.onNodeWithText("Tank training").performClick()
-        compose.onNodeWithText("Level 4").assertIsDisplayed()
+        compose.onNodeWithTag("tank-ability-1").assertIsDisplayed()
         capture("build70-core-abilities")
         compose.runOnIdle{tab=1}
         compose.onNodeWithText("Muzzles").performClick()

@@ -2,7 +2,7 @@
 package dev.david.tessel.core.balance
 
 object GameBalance {
-    const val CHECKSUM = "903f32cb68b92b76eca237cc782dcb5d1891b19c99232822bf978b293e245e1b"
+    const val CHECKSUM = "7fb538ef47f4366899eae049110e024fb809bd6b35977d68f0a754ba733e438d"
     class DifficultyTuning(
         val spawn: Float,
         val speed: Float,
@@ -141,6 +141,8 @@ object GameBalance {
         val clearStages: Int,
         val gems: Int,
         val freeLevel: Int,
+        val mission: String,
+        val missionTarget: Int,
     )
     const val schemaVersion: Int = 2
     object Arsenal {
@@ -610,16 +612,15 @@ object GameBalance {
             }
         }
         object Unlocks {
-            val DEFAULT = AbilityUnlock(1, 0, 0, 1)
-            val REPAIR = AbilityUnlock(2, 2, 4, 4)
-            val DRIVE = AbilityUnlock(4, 5, 8, 7)
-            val SPECIALIST = AbilityUnlock(9, 8, 12, 9)
+            val DEFAULT = AbilityUnlock(1, 0, 0, 1, "NONE", 0)
+            val REPAIR = AbilityUnlock(2, 2, 4, 4, "CLEAR_STAGES", 2)
+            val DRIVE = AbilityUnlock(4, 5, 8, 7, "STAGE_KILLS", 24)
+            val SPECIALIST = AbilityUnlock(9, 8, 12, 9, "CLEAR_BOSS", 20)
             private val rows = arrayOf(
                 DEFAULT, REPAIR, DRIVE, SPECIALIST,
             )
             operator fun get(id: Int) = rows[id]
         }
-        const val specialistGemStages: Int = 3
         object Modes {
             object Streamline {
                 const val damage: Float = 1.15f

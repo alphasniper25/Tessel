@@ -76,8 +76,8 @@ data class TechniqueDef(val name:String,val kind:TechniqueKind,val seconds:Int,v
             TechniqueKind.AUTO_AIM->"${duration(rank)}s aim assist; manual aim takes priority. +$bonus% "+when(boost){
                 TechniqueBoost.TEMPO->"firing rate";TechniqueBoost.RANGE->"projectile range";else->"shot damage"
             }+" while active."
-            TechniqueKind.BARREL_CYCLE -> "+$bonus% shot damage for ${duration(rank)}s in the selected mode."
-            TechniqueKind.STREAMLINE -> "+$bonus% firing rate for ${duration(rank)}s in the selected mode."
+            TechniqueKind.BARREL_CYCLE -> "+$bonus% shot damage for ${duration(rank)}s while active."
+            TechniqueKind.STREAMLINE -> "+$bonus% firing rate for ${duration(rank)}s while active."
             TechniqueKind.OVERCHARGE -> "+$bonus% shot damage for ${duration(rank)}s."
             TechniqueKind.PULSE->"Pulse: ${(pulseStrength(rank)*100).toInt()}% ram impact within ${reach.toInt()} units. Pushes regular enemies."+if(deflects)" Returns up to ${B.Abilities.Curves.deflectLimit} incoming shots." else ""
             TechniqueKind.SPECIALIST -> "+$bonus% ${when(boost){
@@ -100,6 +100,25 @@ data class TechniqueDef(val name:String,val kind:TechniqueKind,val seconds:Int,v
         return "$text ${recovery(rank)}s recovery after use."
     }
 }
+
+internal enum class TankAbilityMissionKind { NONE, CLEAR_STAGES, STAGE_KILLS, CLEAR_BOSS }
+
+internal data class TankAbilityMission(val kind: TankAbilityMissionKind, val target: Int) {
+    fun completed(clears: Int, stage: Int = 0, kills: Int = 0, bosses: Int = 0): Boolean = when (kind) {
+        TankAbilityMissionKind.NONE -> false
+        TankAbilityMissionKind.CLEAR_STAGES -> clears >= target
+        TankAbilityMissionKind.STAGE_KILLS -> kills >= target
+        TankAbilityMissionKind.CLEAR_BOSS -> bosses > 0 && stage >= target
+    }
+
+    fun requirement(frame: TankEvolution, clears: Int): String = when (kind) {
+        TankAbilityMissionKind.NONE -> "Included with this tank."
+        TankAbilityMissionKind.CLEAR_STAGES -> "Clear $target stages as ${frame.label} (${clears.coerceAtMost(target)}/$target)."
+        TankAbilityMissionKind.STAGE_KILLS -> "Clear a stage as ${frame.label} after defeating $target enemies in it."
+        TankAbilityMissionKind.CLEAR_BOSS -> "Clear a boss stage from stage $target onward as ${frame.label}."
+    }
+}
+
 data class TechniquePurchase(val id:String,val sector:Int,val title:String,val price:Int,val parent:String)
 object Techniques{
     const val MAX_RANK=B.Abilities.rankLimit
@@ -162,6 +181,9 @@ object Techniques{
         }
     }
     private val unlocks = (0..3).map { B.Abilities.Unlocks[it] }
+    internal val abilityMissions = unlocks.map {
+        TankAbilityMission(TankAbilityMissionKind.valueOf(it.mission), it.missionTarget)
+    }
     val earlyLevels = unlocks.map { it.earlyLevel }
     val taskStages = unlocks.map { it.clearStages }
     val unlockGems = unlocks.map { it.gems }

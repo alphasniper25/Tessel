@@ -59,6 +59,7 @@ class MenuPatchInteractionTest{
         ui.onNodeWithTag("developer-unlock-tanks").assertDoesNotExist()
         ui.onNodeWithTag("developer-mode-status").performClick()
         val unlock = ui.onNodeWithTag("developer-unlock-tanks")
+        ui.onNodeWithText("Account").performClick()
         unlock.assertIsDisplayed()
         assertEquals(0, calls.get())
         unlock.performClick()
@@ -80,7 +81,7 @@ class MenuPatchInteractionTest{
                 { _, _, _ -> }, {}, {}, onResetProgress={ calls.incrementAndGet(); true }, onBack={})
         } }
         fun tap(label:String) { ui.onNodeWithText(label).performScrollTo().performClick() }
-        tap("Advanced developer tools")
+        tap("Account")
         tap("Reset progression")
         tap("Cancel")
         assertEquals(0, calls.get())
@@ -269,49 +270,52 @@ class MenuPatchInteractionTest{
         Workshop.item(id)?.let{assertEquals(-1,ledger.campaign.selected(it.slot.ordinal))}
     }
 
-    @Test fun tankResearchAppliesRanksAndLetsThePlayerToggleOnlyTheAbility(){
-        val f=TankEvolution.BASIC
-        val ledger=Ledger().apply{grantTestCurrency(0,1000);check(buyTankCore());check(unlockTank(f))}
+    @Test
+    @Config(qualifiers="w740dp-h320dp-land-night-240dpi")
+    fun tankTrainingShowsMissionCostsAndEquipsOwnedAbilitiesOnTheCompactScreen() {
+        val frame = TankEvolution.BASIC
+        val ledger = Ledger().apply { grantTestCurrency(0, 1000); check(checkoutTank(frame)) }
         var state by mutableStateOf(ledger.copy())
-        var kits by mutableStateOf(emptyMap<TankEvolution,TankLoadout>())
-        ui.setContent {TesselTheme{TankSpecializationScreen(state,{false},{tank,id->
-            ledger.buyTankResearch(tank,id).also{state=ledger.copy()}
-        },{},loadouts=kits,onLoadout={frame,kit->kits=kits+(frame to kit)},
-        onMastery={frame,id->ledger.buyMasteryWithGate(frame,id).also{state=ledger.copy()}})}}
-        ui.onNodeWithTag("tank-training-stats").assertDoesNotExist()
-        ui.onNodeWithText("Buy rank",substring=true).assertDoesNotExist()
-        val wallet=ledger.gems
+        var kits by mutableStateOf(mapOf(frame to TankLoadout(alternate = true)))
+        ui.setContent { TesselTheme {
+            TankSpecializationScreen(state, { false }, { tank, id ->
+                ledger.buyTankResearch(tank, id).also { state = ledger.copy() }
+            }, {}, loadouts = kits, onLoadout = { tank, kit -> kits = kits + (tank to kit) },
+                onMastery = { tank, id -> ledger.buyMasteryWithGate(tank, id).also { state = ledger.copy() } },
+                onBuyAbility = { tank, choice -> ledger.buyAbility(tank, choice).also { state = ledger.copy() } })
+        } }
+        val before = ledger.gems
         ui.onNodeWithText("Tank training").performClick()
-        ui.onNodeWithText(Techniques.of(f).name).assertExists()
-        ui.onNodeWithText("Level 4").assertIsDisplayed()
-        ui.onNodeWithText("Level 7").assertIsDisplayed().performClick()
-        ui.onNodeWithText("Free at level 7.",substring=true).assertExists()
-        ui.runOnIdle{assertEquals(0,kits[f]?.ability ?: 0)}
-        ui.onNodeWithText(Techniques.of(f).name).performClick()
-        ui.onNodeWithText("Bullet damage").assertDoesNotExist()
-        ui.onNodeWithText("Long shot").performScrollTo().performClick()
-        ui.runOnIdle{assertTrue(kits[f]?.alternate==true)}
-        ui.onNodeWithText("Unequip ability").performScrollTo().performClick()
-        ui.runOnIdle{assertTrue(kits[f]?.alternate==true)}
-        ui.onNodeWithText("Equip ability").performClick()
-        ui.onNodeWithText(Techniques.mode(f,2).title).performScrollTo().performClick()
-        ui.runOnIdle{
-            assertEquals(2,ledger.equippedProfile(kits).modeIndex(f))
-            assertFalse(kits.getValue(f).alternate)
+        ui.onNodeWithText("Tank mode", substring = true).assertDoesNotExist()
+        ui.onNodeWithTag("tank-training-actions").assertIsDisplayed()
+        ui.onNodeWithTag("selected-tank-preview").assertIsDisplayed()
+        ui.onNodeWithTag("tank-next-stats").assertIsDisplayed().performClick()
+        ui.onNodeWithTag("tank-ability-2").assertIsDisplayed().performClick()
+        ui.onNodeWithTag("tank-ability-mission").assertTextContains(Techniques.abilityMissions[2].requirement(frame, 0))
+        ui.onNodeWithTag("unlock-tank-ability").assertIsDisplayed().assertIsEnabled().performClick()
+        ui.runOnIdle {
+            assertEquals(2, ledger.equippedProfile(kits).choice(frame))
+            assertEquals(before - Techniques.unlockGems[2], ledger.gems)
         }
+        ui.onNodeWithTag("tank-ability-0").performClick()
+        ui.onNodeWithTag("equip-tank-ability").assertTextContains("Equip ability").performClick()
+        ui.runOnIdle {
+            assertEquals(0, ledger.equippedProfile(kits).choice(frame))
+            assertTrue(kits.getValue(frame).alternate)
+        }
+        ui.onNodeWithTag("equip-tank-ability").assertTextContains("Unequip ability").performClick()
+        ui.runOnIdle { assertFalse(kits.getValue(frame).equipped(TankLoadout.ABILITY)) }
         ui.onNodeWithText("Stat ranks").performClick()
-        ui.onNodeWithText("Bullet damage").assertExists()
-        ui.onNodeWithTag("tank-rank-1").assertExists()
-        ui.onNodeWithTag("tank-rank-3").assertExists()
-        val price=ledger.masteryPrice(f,TankMastery.id(f,ExpansionEffect.POWER,1))!!
-        ui.onNodeWithTag("buy-tank-stat-0").performClick()
-        ui.runOnIdle{assertEquals(wallet-price,ledger.gems);assertEquals(1,ledger.masteryRank(f,ExpansionEffect.POWER))}
-        ui.onNodeWithText("Unequip stat").assertDoesNotExist()
-        ui.onNodeWithText("Equip stat").assertDoesNotExist()
-        ui.onNodeWithTag("buy-tank-stat-3").performScrollTo().performClick()
-        ui.runOnIdle{assertEquals(1,TankFitting.rank(f,ledger.expansions))}
-        ui.onNodeWithText("Other upgrades").assertDoesNotExist()
-        ui.onNodeWithText("Shared family").assertDoesNotExist()
+        for (path in 0..3) ui.onNodeWithTag("tank-rank-$path").assertIsDisplayed()
+        val wallet = ledger.gems
+        val price = ledger.masteryPrice(frame, TankMastery.id(frame, ExpansionEffect.POWER, 1))!!
+        ui.onNodeWithTag("buy-tank-stat-0").assertIsDisplayed().performClick()
+        ui.runOnIdle {
+            assertEquals(wallet - price, ledger.gems)
+            assertEquals(1, ledger.masteryRank(frame, ExpansionEffect.POWER))
+        }
+        ui.onNodeWithTag("buy-tank-stat-3").assertIsDisplayed().performClick()
+        ui.runOnIdle { assertEquals(1, TankFitting.rank(frame, ledger.expansions)) }
     }
 
     @Test fun trainingRetainsTheSearchedFrameAndShowsStatsAndAbilitiesDirectly() {

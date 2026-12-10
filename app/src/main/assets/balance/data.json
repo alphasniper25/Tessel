@@ -1180,28 +1180,35 @@
         "earlyLevel": 1,
         "clearStages": 0,
         "gems": 0,
-        "freeLevel": 1
+        "freeLevel": 1,
+        "mission": "NONE",
+        "missionTarget": 0
       },
       "REPAIR": {
         "earlyLevel": 2,
         "clearStages": 2,
         "gems": 4,
-        "freeLevel": 4
+        "freeLevel": 4,
+        "mission": "CLEAR_STAGES",
+        "missionTarget": 2
       },
       "DRIVE": {
         "earlyLevel": 4,
         "clearStages": 5,
         "gems": 8,
-        "freeLevel": 7
+        "freeLevel": 7,
+        "mission": "STAGE_KILLS",
+        "missionTarget": 24
       },
       "SPECIALIST": {
         "earlyLevel": 9,
         "clearStages": 8,
         "gems": 12,
-        "freeLevel": 9
+        "freeLevel": 9,
+        "mission": "CLEAR_BOSS",
+        "missionTarget": 20
       }
     },
-    "specialistGemStages": 3,
     "modes": {
       "streamline": {
         "damage": 1.15,

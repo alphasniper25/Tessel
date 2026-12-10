@@ -542,17 +542,21 @@ class Ledger {
     fun rank(track:GeneralTrack)=repeatRanks[track.ordinal]
     fun gates(track:GeneralTrack)=repeatGates[track.ordinal]
     private fun abilityLevel(f:TankEvolution)=if(level(f)>0)10 else CampaignBook.level(campaign.experience(f))
-    fun abilityUnlocked(f:TankEvolution,choice:Int):Boolean {
-        if(choice !in Techniques.unlockLevels.indices || !ownsTank(f))return false
-        if(choice==0 || campaign.boughtAbility(f,choice))return true
-        val tankLevel=abilityLevel(f)
-        val played=campaign.stagesWith(f)
-        if(choice==3)return tankLevel>=Techniques.unlockLevels[choice] && played>=Techniques.taskStages[choice]
-        return tankLevel>=Techniques.unlockLevels[choice] || tankLevel>=Techniques.earlyLevels[choice] && played>=Techniques.taskStages[choice]
+    fun abilityUnlocked(f: TankEvolution, choice: Int): Boolean {
+        val mission = Techniques.abilityMissions.getOrNull(choice) ?: return false
+        if (!ownsTank(f)) return false
+        if (choice == 0 || campaign.ownsAbility(f, choice)) return true
+        val clears = campaign.stagesWith(f)
+        if (mission.completed(clears)) return true
+        // Honor old level and flight-stage unlocks without changing existing save data.
+        val tankLevel = abilityLevel(f)
+        val flightGoal = clears >= Techniques.taskStages[choice]
+        val freeLevel = tankLevel >= Techniques.unlockLevels[choice]
+        return if (choice == 3) freeLevel && flightGoal
+            else freeLevel || tankLevel >= Techniques.earlyLevels[choice] && flightGoal
     }
-    fun canBuyAbility(f:TankEvolution,choice:Int):Boolean =
-        choice in 1..3 && ownsTank(f) && !abilityUnlocked(f,choice) && abilityLevel(f)>=Techniques.earlyLevels[choice] &&
-            (choice!=3 || campaign.stagesWith(f)>=B.Abilities.specialistGemStages) &&
+    fun canBuyAbility(f: TankEvolution, choice: Int): Boolean =
+        choice in 1 until Techniques.unlockGems.size && ownsTank(f) && !abilityUnlocked(f, choice) &&
             canSpendAccount(DepotCurrency.GEMS, Techniques.unlockGems[choice])
     fun buyAbility(f:TankEvolution,choice:Int):Boolean {
         if(!canBuyAbility(f,choice) || !spendAccount(gems = Techniques.unlockGems[choice]))return false
