@@ -89,7 +89,7 @@ private val COINS = listOf(0, 500, 5_000, 50_000)
 /**
  * Developer options. Everything that changes the game applies to solo runs
  * only, so a team never plays with it, and a run that used any of it is kept
- * out of the saves, the history and the logbook.
+ * out of saves and account progression.
  */
 @Composable
 fun DevScreen(
@@ -114,7 +114,7 @@ fun DevScreen(
     backLabel:String="Settings",
     sandbox:Boolean=false,
     onCheckUpdates: (() -> Unit)? = null,
-    onArsenalDev: (() -> Unit)? = null,
+    equipmentLab: Boolean = false,
     onBack: () -> Unit,
     arsenalLedger: Ledger? = null,
 ) {
@@ -130,9 +130,9 @@ fun DevScreen(
     var skillMask by remember { mutableStateOf(0L) }
     var health by remember { mutableStateOf("") }
     var stock by remember { mutableStateOf(listOf(-1,-1,-1)) }
-    var advanced by rememberSaveable { mutableStateOf(false) }
+    var section by rememberSaveable { mutableStateOf(0) }
+    var confirmSettingsReset by rememberSaveable { mutableStateOf(false) }
     fun setDeveloperEnabled(enabled: Boolean) {
-        if (!enabled) advanced = false
         onChange { current ->
             if (enabled) current.copy(devUnlocked = true)
             else current.copy(devUnlocked = false, dev = Dev())
@@ -140,23 +140,6 @@ fun DevScreen(
     }
     androidx.compose.runtime.LaunchedEffect(frame){stock=stock.map{raw->if(CardCode.item(raw)>=0&&!Upgrades.offered(CardCode.item(raw),frame))-1 else raw}}
     fun scenario()=DevScenario(frame,skillMask,health.toIntOrNull()?:-1,stock,DevReward.NONE,character)
-
-    if(!settings.devUnlocked || (arsenalLedger!=null && !inRun && !advanced)) {
-        R4DeveloperPanel(
-            arsenalLedger,difficulty,{difficulty=it},onStartRun,onBack,
-            onDisable={setDeveloperEnabled(false)},
-            onLab=onArsenalDev,
-            onPreview={ route ->
-                context.startActivity(android.content.Intent().setClassName(context,"dev.david.tessel.PreviewActivity")
-                    .putExtra("tessel_preview",route))
-            },
-            onFrameTime={onChange { it.copy(showStats=!it.showStats) }},
-            showStats=settings.showStats,onUpdates=onCheckUpdates,onAdvanced={advanced=true},
-            enabled=settings.devUnlocked,onEnable={setDeveloperEnabled(true)},backLabel=backLabel,
-            onMaxTanks=onMaxTanks.takeUnless{inRun},playtestProfile=playtestProfile,
-        )
-        return
-    }
 
     Column(
         Modifier
@@ -167,35 +150,64 @@ fun DevScreen(
         Box(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = Space.x4)) {
             BackButton(backLabel, onBack, Modifier.align(Alignment.CenterStart))
             Text("Developer Options", Type.headline, c.ink, Modifier.align(Alignment.Center))
-            DepotAction("DEV ON", { setDeveloperEnabled(false) },
+            DepotAction(if (settings.devUnlocked) "DEV ON" else "DEV OFF", { setDeveloperEnabled(!settings.devUnlocked) },
                 Modifier.align(Alignment.CenterEnd).width(78.dp).height(40.dp).testTag("developer-mode-status"),
-                primary = true)
+                primary = settings.devUnlocked)
+        }
+        if (!settings.devUnlocked) {
+            Text("Turn developer mode on to access sandbox tools.", Type.body, c.ink2, Modifier.padding(Space.x4))
+            return@Column
         }
         if(inRun&&!sandbox)Text("Leave the normal run to start a developer sandbox.",Type.footnote,c.ink2,Modifier.padding(horizontal=Space.x4))
+        Segmented(listOf("Combat", "Account", "Equipment lab", "Diagnostics"), section, { section = it },
+            Modifier.fillMaxWidth().padding(horizontal = Space.x4))
+        if (section == 2 && equipmentLab) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = Space.x4), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                for ((label, route) in listOf("Equipment" to "equipment", "Fusion" to "fusion",
+                    "Shop" to "market", "Challenges" to "challenges", "In-game upgrades" to "upgrades")) {
+                    DepotAction(label, {
+                        context.startActivity(android.content.Intent().setClassName(context,"dev.david.tessel.PreviewActivity")
+                            .putExtra("tessel_preview",route))
+                    }, Modifier.weight(1f).height(36.dp))
+                }
+            }
+            Box(Modifier.weight(1f)) {
+                ArsenalLab(settings.showStats, { enabled -> onChange { it.copy(showStats = enabled) } })
+            }
+            return@Column
+        }
+        val scroll = androidx.compose.runtime.key(section) { rememberScrollState() }
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Space.x6),
+            Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = Space.x4),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(
-                Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(top = Space.x2),
-                verticalArrangement = Arrangement.spacedBy(Space.x6),
+                Modifier.widthIn(max = 800.dp).fillMaxWidth().padding(top = Space.x2),
+                verticalArrangement = Arrangement.spacedBy(Space.x3),
             ) {
-                if (onMaxTanks != null && !inRun) {
+                if (section == 1 && onSwitchProfile != null) {
+                    DepotAction(if (playtestProfile) "Return to main profile" else "Progression bypass · Open playtest",
+                        onSwitchProfile, Modifier.fillMaxWidth().height(40.dp), primary = playtestProfile)
+                    Text("The playtest profile has separate equipment, balances, progression and saves.", Type.footnote, c.ink2)
+                }
+                if (section == 1 && onMaxTanks != null && !inRun) {
                     DeveloperTankUnlock(onMaxTanks, if (playtestProfile) "playtest profile" else "main profile",
                         Modifier.fillMaxWidth().height(40.dp))
                 }
-                if (!inRun || sandbox) {
-                    BossPracticeControls(difficulty, { difficulty = it }, onStartRun)
-                }
-                SecondaryButton(if(advanced)"Hide advanced developer tools" else "Advanced developer tools", {advanced=!advanced}, Modifier.fillMaxWidth())
-                if(advanced){
-                if(!inRun||sandbox){
+                if(section == 0 && (!inRun||sandbox)){
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                         PrimaryButton("Open Shop Preview",{onStartShop(difficulty,scenario())},Modifier.weight(1f))
                         SecondaryButton("Try a Run With These",{onStartRun(difficulty,scenario())},Modifier.weight(1f))
                     }
+                    BossPracticeControls(difficulty, { difficulty = it }, onStartRun, grid = arsenalLedger != null)
                 }
-                if(!inRun){
+                if(section == 1 && !inRun){
+                    if (arsenalLedger != null) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            DepotWallet(DepotCurrency.GOLD, arsenalLedger)
+                            DepotWallet(DepotCurrency.GEMS, arsenalLedger)
+                        }
+                    }
                     Group("Test wallet",footer="Debug only. Unlimited spending does not change the stored balances. Unlocks purchased during testing stay on this test account. Turn off to restore normal balances."){
                         val scope=rememberCoroutineScope()
                         var busy by remember{mutableStateOf(false)}
@@ -218,8 +230,6 @@ fun DevScreen(
                         }
                         ToggleRow("Infinite Gold",dev.infiniteGold,{v->change{it.copy(infiniteGold=v)}})
                         ToggleRow("Infinite Gems",dev.infiniteGems,{v->change{it.copy(infiniteGems=v)}})
-                        if(onSwitchProfile!=null)ActionLine(if(playtestProfile)"Return to main profile" else "Open playtest profile",
-                            "Independent wallet, research and saves. Switch back here at any time.",!busy,onSwitchProfile)
                         if (onResetProgress != null) {
                             if (!confirming) {
                                 ActionLine("Reset progression","Restart player XP, tank research and the passive skill tree.",!busy) {
@@ -253,6 +263,7 @@ fun DevScreen(
                             Text("Turn off both infinite wallet switches to earn XP in a new run.",Type.footnote,c.ink2)
                     }
                 }
+                if (section == 0) {
                 if(liveShop?.devPreview==true){
                     Group("Live shop state",footer="Updates the currently open test shop, without restarting it."){
                         var coins by remember(liveShop.coins){mutableStateOf(liveShop.coins.toString())}
@@ -400,6 +411,8 @@ fun DevScreen(
                 Group("Enemies and bosses"){
                     DevEnemyOptions(settings,onChange)
                 }
+                }
+                if (section == 3) {
                 Group("Screen & feedback tests"){
                     if(!inRun||sandbox){
                         Row(Modifier.padding(Space.x3),horizontalArrangement=Arrangement.spacedBy(5.dp)){
@@ -424,11 +437,14 @@ fun DevScreen(
                         Text("Audio and vibration respect your current settings.",Type.caption,c.ink2)
                     }
                 }
+                DepotAction(if(settings.showStats) "FPS / frame time · ON" else "FPS / frame time",
+                    { onChange { it.copy(showStats = !it.showStats) } }, Modifier.fillMaxWidth().height(40.dp))
+                }
+                if (section == 2) {
+                    Text("Return Home to use disposable equipment previews.", Type.footnote, c.ink2)
+                }
+                if (section == 3) {
                 Group("Tools", footer = exported) {
-                    if (onArsenalDev != null) {
-                        ActionLine("Arsenal Test Tools", "Open the separate test equipment inventory.") { onArsenalDev() }
-                        Divider()
-                    }
                     if (onCheckUpdates != null) {
                         ActionLine("Check for Updates", "Check the selected GitHub release channel.") { onCheckUpdates() }
                         Divider()
@@ -445,91 +461,27 @@ fun DevScreen(
                         onChange { it.copy(tutorialSeen = false) }
                     }
                 }
-
-                Group("Reset", footer = "Reset puts every option above back to normal.") {
-                    Column(Modifier.padding(Space.x3)) {
-                        SecondaryButton("Reset Developer Settings", { change { Dev() };frame=TankEvolution.BASIC;skillMask=0L;health="";stock=listOf(-1,-1,-1) }, Modifier.fillMaxWidth(), tint = c.danger)
-                    }
                 }
+
+                if (section == 1) Group("Reset", footer = "Restore developer settings to their defaults.") {
+                    Column(Modifier.padding(Space.x3)) {
+                        SecondaryButton("Reset Developer Settings", { confirmSettingsReset = true }, Modifier.fillMaxWidth(), tint = c.danger)
+                    }
                 }
                 Spacer(Modifier.height(Space.x4))
             }
         }
     }
-}
-
-@Composable
-internal fun R4DeveloperPanel(
-    ledger:Ledger?,
-    difficulty:Difficulty,
-    onDifficulty:(Difficulty)->Unit,
-    onStartRun:(Difficulty,DevScenario)->Unit,
-    onBack:()->Unit,
-    onDisable:()->Unit,
-    onLab:(()->Unit)?,
-    onPreview:(String)->Unit,
-    onFrameTime:()->Unit,
-    showStats:Boolean,
-    onUpdates:(()->Unit)?,
-    onAdvanced:()->Unit,
-    enabled:Boolean = true,
-    onEnable:()->Unit = {},
-    backLabel:String = "Home",
-    onMaxTanks:(()->Int)? = null,
-    playtestProfile:Boolean = false,
-) {
-    val c=Theme.colors
-    AdaptiveMenu {
-        Column(Modifier.fillMaxSize().background(c.ground).windowInsetsPadding(WindowInsets.displayCutout).padding(8.dp),
-            verticalArrangement=Arrangement.spacedBy(5.dp)) {
-            Row(Modifier.fillMaxWidth().height(40.dp),horizontalArrangement=Arrangement.spacedBy(5.dp),
-                verticalAlignment=Alignment.CenterVertically) {
-                DepotAction(backLabel,onBack,Modifier.width(75.dp).fillMaxHeight())
-                FitText("Developer Options",20f,c.ink,Modifier.weight(1f),true)
-                DepotAction(if(enabled) "DEV ON" else "DEV OFF",if(enabled) onDisable else onEnable,
-                    Modifier.width(76.dp).fillMaxHeight().testTag("developer-mode-status"),primary=enabled)
-                if(ledger!=null) {
-                    DepotWallet(DepotCurrency.GOLD,ledger)
-                    DepotWallet(DepotCurrency.GEMS,ledger)
-                }
-            }
-            if(!enabled) {
-                Column(Modifier.fillMaxWidth().depotPanel().padding(10.dp)) {
-                    Text("Turn developer mode on to access sandbox tools.",Type.body,c.ink2)
-                }
-                return@AdaptiveMenu
-            }
-            Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                Column(Modifier.weight(.60f).fillMaxHeight().depotPanel().verticalScroll(rememberScrollState()).padding(8.dp),
-                    verticalArrangement=Arrangement.spacedBy(7.dp)) {
-                    BossPracticeControls(difficulty,onDifficulty,onStartRun,grid=true)
-                    DepotAction("Advanced developer tools",onAdvanced,Modifier.fillMaxWidth().height(40.dp))
-                }
-                Column(Modifier.weight(.40f).fillMaxHeight().depotPanel().verticalScroll(rememberScrollState()).padding(8.dp),
-                    verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                    FitText("Tools",18f,c.ink,Modifier.fillMaxWidth(),true)
-                    if (onMaxTanks != null) {
-                        DeveloperTankUnlock(onMaxTanks, if (playtestProfile) "playtest profile" else "main profile",
-                            Modifier.fillMaxWidth().height(40.dp))
-                    }
-                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-                        DepotAction("Equipment",{onPreview("equipment")},Modifier.weight(1f).height(40.dp))
-                        if(onLab!=null) DepotAction("Generator",onLab,Modifier.weight(1f).height(40.dp))
-                    }
-                    for(routes in listOf(
-                        listOf("Fusion" to "fusion","Shop & crates" to "market"),
-                        listOf("Challenges" to "challenges","In-game upgrades" to "upgrades"),
-                    )) {
-                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-                            for((label,route) in routes) {
-                                DepotAction(label,{onPreview(route)},Modifier.weight(1f).height(40.dp))
-                            }
-                        }
-                    }
-                    DepotAction(if(showStats)"FPS / frame time · ON" else "FPS / frame time",onFrameTime,
-                        Modifier.fillMaxWidth().height(40.dp))
-                    if(onUpdates!=null) DepotAction("Check for updates",onUpdates,Modifier.fillMaxWidth().height(40.dp))
-                }
+    if (confirmSettingsReset) Dialog(onDismissRequest = { confirmSettingsReset = false }) {
+        Column(Modifier.depotPanel().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Restore developer settings?", Type.headline, c.ink)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SmallButton("Cancel", { confirmSettingsReset = false })
+                SmallButton("Reset settings", {
+                    change { Dev() }
+                    frame=TankEvolution.BASIC;skillMask=0L;health="";stock=listOf(-1,-1,-1)
+                    confirmSettingsReset = false
+                }, active = true)
             }
         }
     }

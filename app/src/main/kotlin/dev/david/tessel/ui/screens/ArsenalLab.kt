@@ -28,7 +28,7 @@ import dev.david.tessel.ui.theme.Theme
 
 /** Every operation uses disposable local values, with no ledger or inventory access. */
 @Composable
-internal fun ArsenalLab(showStats: Boolean, onShowStats: (Boolean) -> Unit, onBack: () -> Unit) {
+internal fun ArsenalLab(showStats: Boolean, onShowStats: (Boolean) -> Unit, onBack: (() -> Unit)? = null) {
     val c = Theme.colors
     var toolTab by rememberSaveable { mutableIntStateOf(0) }
     var slot by rememberSaveable { mutableStateOf(ArsenalSlot.ENGINE) }
@@ -59,9 +59,9 @@ internal fun ArsenalLab(showStats: Boolean, onShowStats: (Boolean) -> Unit, onBa
         crateOdds = odds
     }
 
-    BackHandler(onBack = onBack)
+    if (onBack != null) BackHandler(onBack = onBack)
     AdaptiveMenu {
-        Column(Modifier.fillMaxSize().background(c.ground).menuBackGesture(onBack)
+        Column(Modifier.fillMaxSize().background(c.ground).then(if (onBack != null) Modifier.menuBackGesture(onBack) else Modifier)
             .padding(8.dp).testTag("arsenal-lab"),
             verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(
@@ -69,8 +69,10 @@ internal fun ArsenalLab(showStats: Boolean, onShowStats: (Boolean) -> Unit, onBa
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                DepotAction("Back", onBack, Modifier.width(72.dp).fillMaxHeight())
-                FitText("Arsenal Lab", 20f, c.ink, Modifier.weight(.42f), true)
+                if (onBack != null) {
+                    DepotAction("Back", onBack, Modifier.width(72.dp).fillMaxHeight())
+                    FitText("Arsenal Lab", 20f, c.ink, Modifier.weight(.42f), true)
+                }
                 Segmented(listOf("Generate", "Simulate"), toolTab, { toolTab = it }, Modifier.weight(.58f))
                 SmallButton("Frame-time overlay", { onShowStats(!showStats) },
                     Modifier.width(128.dp).semantics { stateDescription = if (showStats) "On" else "Off" }, active = showStats)
@@ -79,6 +81,12 @@ internal fun ArsenalLab(showStats: Boolean, onShowStats: (Boolean) -> Unit, onBa
                 Column(Modifier.weight(1f).fillMaxHeight().depotPanel().verticalScroll(rememberScrollState()).padding(8.dp),
                     verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     if (toolTab == 0) {
+                        DepotAction("Randomize loadout", {
+                            val body = roll(1, ArsenalSlot.BODY)
+                            show("Randomized loadout", ArsenalSlot.available(body.rarity).map {
+                                if (it == ArsenalSlot.BODY) body else roll(it.ordinal + 2L, it)
+                            })
+                        }, Modifier.fillMaxWidth().height(40.dp))
                         FitText("Equipment slot", 14f, c.ink2, Modifier.fillMaxWidth(), true)
                         ArsenalLabChoices(ArsenalSlot.entries.map { it.title }, slot.ordinal) { slot = ArsenalSlot.entries[it] }
                         FitText("Rarity", 14f, c.ink2, Modifier.fillMaxWidth(), true)

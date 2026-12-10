@@ -6,6 +6,7 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.platform.ComposeView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -79,13 +80,22 @@ class MainActivity : ComponentActivity() {
         // nothing that can be touched, touches fall through to the game view
         // untouched, with no translation between toolkits.
         val menus = ComposeView(this).apply {
-            setContent { TesselTheme { TesselApp(game, lobby, store, ledger, saves, updater, onStart, payShop,playtest,{
-                if(BuildConfig.DEBUG && game.mode.value==Mode.HOME && store.settings.value.devUnlocked){
-                    profiles.edit().putBoolean("playtest",!playtest).apply()
-                    lobby.leave()
-                    recreate()
+            setContent {
+                TesselTheme(theme = store.settings.collectAsState().value.menuTheme) {
+                    TesselApp(game, lobby, store, ledger, saves, updater, onStart, payShop, playtest, {
+                        if (BuildConfig.DEBUG && game.mode.value == Mode.HOME && store.settings.value.devUnlocked) {
+                            if (!playtest) {
+                                dev.david.tessel.platform.store.LocalProfile(this@MainActivity, true).settings.update { current ->
+                                    current.copy(devUnlocked = true, dev = current.dev.copy(infiniteGold = true, infiniteGems = true))
+                                }
+                            }
+                            profiles.edit().putBoolean("playtest", !playtest).apply()
+                            lobby.leave()
+                            recreate()
+                        }
+                    }, arsenal = arsenal)
                 }
-            }, arsenal = arsenal) } }
+            }
         }
         setContentView(
             FrameLayout(this).apply {

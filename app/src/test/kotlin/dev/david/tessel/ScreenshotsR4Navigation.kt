@@ -26,7 +26,7 @@ import dev.david.tessel.platform.game.ShopView
 import dev.david.tessel.platform.store.Settings
 import dev.david.tessel.ui.screens.HomeScreen
 import dev.david.tessel.ui.screens.PlayPanel
-import dev.david.tessel.ui.screens.R4DeveloperPanel
+import dev.david.tessel.ui.screens.DevScreen
 import dev.david.tessel.ui.screens.R4TankPreview
 import dev.david.tessel.ui.screens.TankSpecializationScreen
 import dev.david.tessel.ui.screens.UpgradeWorkspace
@@ -93,15 +93,15 @@ class ScreenshotsR4Navigation {
     }
 
     private fun homeAndDeveloper(size:String) {
-        var dev by mutableStateOf(true)
+        var settings by mutableStateOf(Settings(devUnlocked=true))
         var menu by mutableStateOf(false)
         var difficulty by mutableStateOf(Difficulty.NORMAL)
         var scenario:DevScenario?=null
         ui.setContent { TesselTheme {
-            if(menu) R4DeveloperPanel(
-                ledger,difficulty,{difficulty=it},{_,test->scenario=test},{menu=false},
-                {dev=false},{},{},{},false,{}, {}, enabled=dev,onEnable={dev=true},onMaxTanks={1},
-            ) else HomeScreen(Settings(devUnlocked=dev),ledger,{},{},{},{},
+            if(menu) DevScreen(settings,"test",false,{settings=it(settings)},{},{},
+                {chosen,test->difficulty=chosen;scenario=test},{_,_->},{_,_,_->},{},{},
+                onMaxTanks={1},backLabel="Home",equipmentLab=true,onBack={menu=false},arsenalLedger=ledger,
+            ) else HomeScreen(settings,ledger,{},{},{},{},
                 onArsenal={},activeEquipment=loadout,onDeveloper={menu=true})
         } }
         ui.onNodeWithTag("home-dev-status").assertTextEquals("DEV ON")
@@ -109,8 +109,13 @@ class ScreenshotsR4Navigation {
         capture("$size-home")
         ui.onNodeWithTag("home-dev-status").performClick()
         ui.onNodeWithText("10 · Core").assertIsDisplayed()
-        ui.onNodeWithTag("developer-unlock-tanks").assertIsDisplayed()
         capture("$size-developer")
+        ui.onNodeWithText("Account").performClick()
+        ui.onNodeWithTag("developer-unlock-tanks").assertIsDisplayed()
+        capture("$size-developer-account")
+        ui.onNodeWithText("Equipment lab").performClick()
+        ui.onNodeWithTag("arsenal-lab").assertIsDisplayed()
+        capture("$size-developer-lab")
         ui.onNodeWithTag("developer-mode-status").performClick()
         ui.onNodeWithTag("developer-mode-status").assertTextEquals("DEV OFF")
         ui.onNodeWithText("10 · Core").assertDoesNotExist()
@@ -122,8 +127,9 @@ class ScreenshotsR4Navigation {
         ui.onNodeWithTag("home-dev-status").performClick()
         ui.onNodeWithTag("developer-mode-status").assertTextEquals("DEV OFF").performClick()
         ui.onNodeWithTag("developer-mode-status").assertTextEquals("DEV ON")
-        ui.onNodeWithText("10 · Core").performClick()
-        ui.onNodeWithText("Impossible").performClick()
+        ui.onNodeWithText("Combat").performClick()
+        ui.onNodeWithText("10 · Core").performScrollTo().performClick()
+        ui.onNodeWithText("Impossible").performScrollTo().performClick()
         ui.onNodeWithText("Fight Core · Random build").performScrollTo().performClick()
         assertEquals(Difficulty.IMPOSSIBLE,difficulty)
         assertEquals(50,scenario?.bossStage)

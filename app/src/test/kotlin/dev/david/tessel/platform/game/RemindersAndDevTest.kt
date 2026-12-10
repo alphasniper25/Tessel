@@ -13,6 +13,7 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import dev.david.tessel.core.content.Difficulty
+import dev.david.tessel.core.content.TankEvolution
 import dev.david.tessel.platform.net.CoopLobby
 import dev.david.tessel.platform.store.Dev
 import dev.david.tessel.platform.store.LedgerStore
@@ -45,20 +46,40 @@ class RemindersAndDevTest {
     private lateinit var game: GameSurfaceView
     private lateinit var saves: SoloSaves
     private lateinit var store: SettingsStore
+    private lateinit var ledger: LedgerStore
 
-    private fun launch(seen: Boolean) {
+    private fun launch(seen: Boolean, playtest: Boolean = false) {
         dir = Files.createTempDirectory("tessel-reminders").toFile()
         game = GameSurfaceView(compose.activity)
         saves = SoloSaves(dir)
         game.saves = saves
-        val ledger = LedgerStore(File(dir, "ledger.dat"))
+        ledger = LedgerStore(File(dir, if (playtest) "playtest.dat" else "ledger.dat"))
         game.ledger = ledger
         val lobby = CoopLobby(compose.activity, game)
         store = SettingsStore(compose.activity)
-        store.update { it.copy(tutorialSeen = seen) }
+        store.update {
+            it.copy(tutorialSeen = seen, devUnlocked = playtest,
+                dev = if (playtest) Dev(infiniteGold = true, infiniteGems = true) else it.dev)
+        }
         val updater = Updater(compose.activity.application)
-        compose.setContent { TesselTheme { TesselApp(game, lobby, store, ledger, saves, updater, null) } }
+        compose.setContent { TesselTheme { TesselApp(game, lobby, store, ledger, saves, updater, null,
+            playtestProfile = playtest) } }
         if(seen){settle();compose.onNodeWithTag("h11-home").assertExists()}
+    }
+
+    @Test
+    fun playtestUnlocksAllFramesWithoutTouchingTheRegularLedger() {
+        launch(seen = true, playtest = true)
+        compose.waitUntil(5_000) {
+            val saved = ledger.state.value
+            saved.infiniteGold && saved.infiniteGems && TankEvolution.entries.all(saved::ownsTank)
+        }
+        assertEquals(0, ledger.state.value.gold)
+        assertEquals(0, ledger.state.value.gems)
+        val main = LedgerStore(File(dir, "ledger.dat")).state.value
+        assertFalse(main.infiniteGold)
+        assertFalse(main.infiniteGems)
+        assertFalse(main.ownsTank(TankEvolution.PRISM))
     }
 
     @After
@@ -205,9 +226,7 @@ class RemindersAndDevTest {
         assertTrue(store.settings.value.devUnlocked)
         compose.onNodeWithText("Developer Options").performScrollTo().performClick()
         settle()
-        compose.onNodeWithText("Advanced developer tools").performScrollTo().performClick()
-        settle()
-        compose.onNodeWithText("Open Shop Preview").assertExists()
+        compose.onNodeWithText("Open Shop Preview").assertIsDisplayed()
     }
 
     @Test fun homeDeveloperStatusAlwaysOpensTheSamePageAndOnlyThatPageTogglesIt() {
@@ -225,7 +244,8 @@ class RemindersAndDevTest {
         pageStatus.performClick()
         settle()
         pageStatus.assertTextEquals("DEV ON")
-        compose.onNodeWithText("Advanced developer tools").assertExists()
+        compose.onNodeWithText("Advanced developer tools").assertDoesNotExist()
+        compose.onNodeWithText("Equipment lab").assertIsDisplayed()
         assertTrue(SettingsStore(compose.activity).settings.value.devUnlocked)
 
         store.update { it.copy(dev = Dev(startStage = 12, infiniteGold = true)) }
@@ -250,9 +270,10 @@ class RemindersAndDevTest {
         openSettings()
         compose.onNodeWithText("Developer Options").performScrollTo().performClick()
         settle()
-        compose.onNodeWithText("Advanced developer tools").performScrollTo().performClick()
+        compose.onNodeWithText("Account").performClick()
         settle()
         compose.onNodeWithText("Reset Developer Settings").performScrollTo().performClick()
+        compose.onNodeWithText("Reset settings").performClick()
         settle()
         assertEquals(Dev(), store.settings.value.dev)
         assertTrue("still unlocked", store.settings.value.devUnlocked)
@@ -339,8 +360,6 @@ class RemindersAndDevTest {
         compose.onNodeWithContentDescription("Player profile").performClick()
         settle()
         compose.onNodeWithText("Developer Options").performScrollTo().performClick()
-        settle()
-        compose.onNodeWithText("Advanced developer tools").performScrollTo().performClick()
         settle()
         compose.onNodeWithText("Try a Run With These").assertExists()
     }
