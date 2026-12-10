@@ -161,7 +161,7 @@ private fun PreviewArsenal(route: PreviewRoute, fixture: ArsenalInventory, close
         fusion -> R4FusionScreen(store,ledger,if(route==PreviewRoute.FUSION) close else ({fusion=false}))
         route==PreviewRoute.EQUIPMENT -> R4EquipmentScreen(store,ledger,TankEvolution.BASIC,{fusion=true},close)
         route==PreviewRoute.MARKET -> R4ShopScreen(store,ledger,PREVIEW_DAY,close,R4ShopTab.Gear,
-            canEarnRewards=false,clock={PREVIEW_DAY*86_400_000L+3_600_000L})
+            canEarnRewards=false,clock={PREVIEW_DAY*86_400_000L+3_600_000L},purchasesEnabled=false)
         route==PreviewRoute.CHALLENGES -> R4ChallengesScreen(store,ledger,PREVIEW_DAY,close,canEarnRewards=false)
         else -> error("No account preview for ${route.slug}")
     }

@@ -182,7 +182,9 @@ class PlayDialogTest {
         val order=listOf("Progression","Rewards","News","Logbook","Shop")
         val bounds=order.map{compose.onNodeWithText(it).getUnclippedBoundsInRoot()}
         for(i in 0 until bounds.lastIndex)assertTrue("${order[i]} before ${order[i+1]}",bounds[i].bottom<=bounds[i+1].top)
-        compose.onNodeWithText("Settings").performClick()
+        compose.onNodeWithContentDescription("Player profile").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Settings").performScrollTo().performClick()
         compose.waitForIdle()
         compose.onNodeWithText("Kirigito Studios feat. PEKEKO").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Special thanks to David Steenvoorden for the original idea and prototype.").assertExists()

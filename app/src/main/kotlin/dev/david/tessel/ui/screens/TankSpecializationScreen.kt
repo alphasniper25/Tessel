@@ -130,8 +130,8 @@ internal fun TankSpecializationScreen(ledger:Ledger,onUnlock:(TankEvolution)->Bo
                     try{kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){onMaxTree()}}finally{adminBusy=false}
                 }}
             },Modifier.width(90.dp).testTag("max-tank-tree"),enabled=!adminBusy)
-            if(overview) DepotWallet(DepotCurrency.GOLD,ledger.gold)
-            DepotWallet(DepotCurrency.GEMS,ledger.gems)
+            if(overview) DepotWallet(DepotCurrency.GOLD,ledger)
+            DepotWallet(DepotCurrency.GEMS,ledger)
             if(!overview) DepotAction("Find tank",{finding=true},Modifier.width(78.dp).fillMaxHeight())
             if(onPassives!=null && backLabel!="Passives")DepotAction("Passives",onPassives,Modifier.width(80.dp).fillMaxHeight())
         }
@@ -261,7 +261,7 @@ internal fun TankSpecializationScreen(ledger:Ledger,onUnlock:(TankEvolution)->Bo
                                     if(id!=null && price!=null)SmallButton(if(canTrain)"Use free upgrade" else "$price Gems",
                                         {if(canTrain)onTrain?.invoke(f,id) else if(stat==3)onBuy(f,id) else onMastery?.invoke(f,id)},
                                         Modifier.width(if(canTrain)89.dp else 75.dp).testTag("buy-tank-stat-$stat"),
-                                        enabled=quote.next!=null && (canTrain || (stat==3 || onMastery!=null) && ledger.gems>=price),active=true,hold=true)
+                                        enabled=quote.next!=null && (canTrain || (stat==3 || onMastery!=null) && ledger.canSpendAccount(DepotCurrency.GEMS,price)),active=true,hold=true)
                                     else FitText(if(previousTier)"Finish tier ${ring-1}" else if(complete)"Tier complete" else if(quote.capped)"At stat cap" else if(opened<TankMastery.RINGS)"Prestige for more" else "Max rank",12f,c.ink2,Modifier.width(75.dp),maxLines=2)
                                 }
                             }
@@ -340,8 +340,9 @@ private fun TankLevelHeader(frame:TankEvolution,ledger:Ledger,opened:Int,tankCla
             }
             if(quote!=null && onLevelUp!=null){
                 val unit=if(quote.gems==1)"Gem" else "Gems"
+                val affordable=ledger.canSpendAccount(DepotCurrency.GEMS,quote.gems)
                 SmallButton("Level up · ${quote.gems} $unit",{onLevelUp(quote)},
-                    Modifier.width(134.dp).testTag("tank-level-up"),enabled=ledger.gems>=quote.gems,active=ledger.gems>=quote.gems,hold=true)
+                    Modifier.width(134.dp).testTag("tank-level-up"),enabled=affordable,active=affordable,hold=true)
             }else if(onPrestige!=null && ledger.prestigeEligible(frame))
                 SmallButton(if(opened<TankMastery.RINGS)"Prestige · opens tier ${opened+1}" else "Prestige",onPrestige,Modifier.width(116.dp))
         }

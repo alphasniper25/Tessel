@@ -65,8 +65,7 @@ internal fun R4FusionScreen(store: ArsenalStore, ledger: Ledger, onBack: () -> U
     fun unavailable(ready: ArsenalFusionQuote?): String? = when {
         ready == null && selected.size < 2 -> "Select two eligible items."
         ready == null -> "One of these materials is unavailable."
-        ledger.infiniteGold || ledger.infiniteGems -> "Fusion is unavailable with a test wallet."
-        ledger.gold < ready.gold -> "Need ${ready.gold - ledger.gold} more Gold."
+        !ledger.canSpendAccount(DepotCurrency.GOLD, ready.gold) -> "Need ${ready.gold - ledger.gold} more Gold."
         else -> null
     }
 

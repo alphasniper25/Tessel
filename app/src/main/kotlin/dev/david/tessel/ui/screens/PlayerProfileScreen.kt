@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.david.tessel.core.content.AccountProgress
+import dev.david.tessel.core.content.DepotCurrency
 import dev.david.tessel.core.content.GarageCatalog
 import dev.david.tessel.core.stats.Ledger
 import dev.david.tessel.ui.components.*
@@ -98,7 +99,7 @@ fun PlayerProfileScreen(initialName:String,ledger:Ledger,onName:(String)->Unit,o
                 SecondaryButton("Settings",onSettings,Modifier.fillMaxWidth())
                 if(onDeveloper!=null)SecondaryButton("Developer Options",onDeveloper,Modifier.fillMaxWidth())
                 SecondaryButton("Statistics",onStats,Modifier.fillMaxWidth())
-                Text("${ledger.gold} Gold · ${ledger.gems} Gems",Type.footnote,c.ink2)
+                Text("${ledger.walletBalanceLabel(DepotCurrency.GOLD)} Gold · ${ledger.walletBalanceLabel(DepotCurrency.GEMS)} Gems",Type.footnote,c.ink2)
             }
         }
     }

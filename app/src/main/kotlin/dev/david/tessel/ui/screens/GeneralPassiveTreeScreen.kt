@@ -114,8 +114,8 @@ private fun GeneralPassiveContent(ledger:Ledger,onGold:(Int)->Unit,onLayer:(Gene
             SmallButton("Home",onBack,Modifier.width(64.dp))
             FitText("PASSIVE TREE",20f,c.ink,Modifier.weight(1f),true)
             FitText("${SkillGraph.count(mask)} / 60 core · ${ranks.sum()} repeat ranks",12f,c.ink2,Modifier.weight(1f))
-            DepotWallet(DepotCurrency.GOLD,ledger.gold,Modifier.width(100.dp))
-            DepotWallet(DepotCurrency.GEMS,ledger.gems,Modifier.width(75.dp))
+            DepotWallet(DepotCurrency.GOLD,ledger,Modifier.width(100.dp))
+            DepotWallet(DepotCurrency.GEMS,ledger,Modifier.width(75.dp))
         }
         Row(Modifier.fillMaxWidth().height(38.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
             SmallButton("−",{zoom=(zoom*.75f).coerceAtLeast(.00005f);clamp(viewport.width.toFloat(),viewport.height.toFloat())},Modifier.width(39.dp))

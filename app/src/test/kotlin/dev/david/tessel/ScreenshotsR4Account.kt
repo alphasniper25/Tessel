@@ -3,16 +3,21 @@ package dev.david.tessel
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import dev.david.tessel.core.content.TankEvolution
+import dev.david.tessel.platform.store.ArsenalStore
+import dev.david.tessel.platform.store.LedgerStore
 import dev.david.tessel.ui.screens.R4AccountFixture
 import dev.david.tessel.ui.screens.R4ChallengesScreen
 import dev.david.tessel.ui.screens.R4EquipmentScreen
 import dev.david.tessel.ui.screens.R4FusionScreen
 import dev.david.tessel.ui.screens.R4GarageScreen
 import dev.david.tessel.ui.screens.R4ShopScreen
+import dev.david.tessel.ui.screens.R4ShopTab
 import dev.david.tessel.ui.theme.TesselTheme
 import org.junit.Rule
 import org.junit.Test
@@ -93,6 +98,27 @@ abstract class R4AccountScreenshotCases {
         capture("shop-gold")
         ui.onNodeWithText("Gems").performClick()
         capture("shop-gems")
+    }
+
+    @Test fun shopShowsIndependentInfiniteWallets() {
+        val now = 16L * 86_400_000
+        val wallet = LedgerStore(File(folder.root, "ledger.dat"))
+        val store = ArsenalStore(File(folder.root, "arsenal.dat"), wallet, { now }, { 0L })
+        wallet.setTestWallet(gold = true, gems = false)
+        ui.setContent {
+            val ledger by wallet.state.collectAsState()
+            TesselTheme {
+                R4ShopScreen(store, ledger, 16, {}, initialTab = R4ShopTab.Gear,
+                    canEarnRewards = false, clock = { now })
+            }
+        }
+        ui.onNodeWithContentDescription("Gold balance, unlimited").assertIsDisplayed()
+        ui.onNodeWithContentDescription("Gems balance, 0").assertIsDisplayed()
+        capture("shop-infinite-gold")
+        ui.runOnIdle { wallet.setTestWallet(gold = false, gems = true) }
+        ui.onNodeWithContentDescription("Gold balance, 0").assertIsDisplayed()
+        ui.onNodeWithContentDescription("Gems balance, unlimited").assertIsDisplayed()
+        capture("shop-infinite-gems")
     }
 
     @Test fun emptyAndSelectedFusion() {

@@ -160,7 +160,7 @@ private class BalanceLab(private val seed: Long, private val garage: Boolean) {
         val offer = crates[index % crates.size]
         val gold = if (offer.currency == DepotCurrency.GOLD) offer.price else 0
         val gems = if (offer.currency == DepotCurrency.GEMS) offer.price else 0
-        check(ledger.spendArsenal(gold, gems))
+        check(ledger.spendAccount(gold, gems))
         val firstId = index.toLong() * 32 + 1
         val items = List(offer.quantity) { ArsenalMarket.crateItem(firstId + it) }
         val materials = if (items.size >= 2) items.take(2) else items + ArsenalMarket.crateItem(firstId + 16)
@@ -172,8 +172,8 @@ private class BalanceLab(private val seed: Long, private val garage: Boolean) {
         val bound = inventory.copy(presets = listOf(ArsenalPreset("Other", mapOf(materials[0].slot to materials[0].id))))
         check(bound.fusionQuote(materials.map { it.id }) == null)
         val emptyWallet = Ledger()
-        check(!emptyWallet.spendArsenal(2_000, 100))
-        val fused = ledger.spendArsenal(quote.gold, 0)
+        check(!emptyWallet.spendAccount(2_000, 100))
+        val fused = ledger.spendAccount(gold = quote.gold)
         val roll = rng.int(1, 100)
         return listOf(index, offer.currency.name, offer.quantity, offer.price, quote.gold, fused,
             quote.output.rarity.name, ledger.gold, ledger.gems, roll, items.joinToString("|") { it.rarity.name },

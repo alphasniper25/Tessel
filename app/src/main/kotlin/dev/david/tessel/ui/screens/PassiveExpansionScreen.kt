@@ -157,7 +157,7 @@ fun PassiveExpansionScreen(ledger:Ledger,onBuy:(String)->Unit,onBack:()->Unit){
                 FitText(if(focus==null)"PERMANENT PASSIVES · SPECIALIZATIONS" else PassiveExpansion.sectors[n.sector].title.uppercase()+" · BRANCH",18f,c.ink,Modifier.fillMaxWidth(),true)
                 FitText("${owned.size} expansions owned · earned through campaign victories",12f,c.ink2,Modifier.fillMaxWidth())
             }
-            FitText("◇ ${ledger.gems} gems",18f,c.coin,bold=true)
+            FitText("◇ ${ledger.walletBalanceLabel(DepotCurrency.GEMS)} gems",18f,c.coin,bold=true)
         }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()){
             val inspector:@Composable (Modifier)->Unit={mod->

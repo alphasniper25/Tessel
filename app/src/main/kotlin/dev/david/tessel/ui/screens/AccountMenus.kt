@@ -30,7 +30,7 @@ internal fun AccountHeader(title:String,ledger:Ledger,back:()->Unit){
     Row(Modifier.fillMaxWidth().height(42.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
         DepotAction("Home",back,Modifier.width(70.dp).fillMaxHeight())
         FitText(title.uppercase(),22f,c.ink,Modifier.weight(1f),true)
-        DepotWallet(DepotCurrency.GOLD,ledger.gold);DepotWallet(DepotCurrency.GEMS,ledger.gems)
+        DepotWallet(DepotCurrency.GOLD,ledger);DepotWallet(DepotCurrency.GEMS,ledger)
     }
 }
 
@@ -285,10 +285,11 @@ internal fun WorkshopStore(settings:dev.david.tessel.platform.store.Settings,led
                             DepotAction("View in Garage",{onGarage(itemId)},Modifier.fillMaxWidth().height(44.dp),primary=true)
                         } else if(quote!=null) {
                             val balance=if(quote.currency==DepotCurrency.GOLD) ledger.gold else ledger.gems
+                            val affordable=ledger.canSpendAccount(quote.currency,quote.price)
                             error?.let { FitText(it,12f,c.ink2,Modifier.fillMaxWidth(),maxLines=2) }
                             val label=when {
                                 buying -> "Buying…"
-                                balance<quote.price -> "Need ${quote.price-balance} more ${quote.currency.label}"
+                                !affordable -> "Need ${quote.price-balance} more ${quote.currency.label}"
                                 else -> "Buy · ${quote.price} ${quote.currency.label}"
                             }
                             DepotAction(label,{
@@ -303,7 +304,7 @@ internal fun WorkshopStore(settings:dev.david.tessel.platform.store.Settings,led
                                     }
                                 }
                             },Modifier.fillMaxWidth().height(44.dp).testTag("buy-$itemId"),
-                                enabled=!buying && balance>=quote.price && current<=window,currency=quote.currency)
+                                enabled=!buying && affordable && current<=window,currency=quote.currency)
                         }
                     }
                     Column(Modifier.weight(.61f).fillMaxHeight()){

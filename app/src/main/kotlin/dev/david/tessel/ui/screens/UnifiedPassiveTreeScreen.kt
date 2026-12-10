@@ -99,8 +99,8 @@ private fun UnifiedPassiveContent(ledger:Ledger,onGold:(Int)->Unit,onGem:(String
             SmallButton("Home",onBack,Modifier.width(63.dp))
             FitText("PASSIVE TREE",20f,c.ink,Modifier.weight(1f),true)
             FitText("${SkillGraph.count(mask)} / 60 core · ${owned.size} gem nodes",12f,c.ink2,Modifier.weight(1f))
-            DepotWallet(DepotCurrency.GOLD,ledger.gold,Modifier.width(100.dp))
-            DepotWallet(DepotCurrency.GEMS,ledger.gems,Modifier.width(78.dp))
+            DepotWallet(DepotCurrency.GOLD,ledger,Modifier.width(100.dp))
+            DepotWallet(DepotCurrency.GEMS,ledger,Modifier.width(78.dp))
         }
         Row(Modifier.fillMaxWidth().height(38.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
             SmallButton("−",{changeZoom(.75f)},Modifier.width(39.dp))

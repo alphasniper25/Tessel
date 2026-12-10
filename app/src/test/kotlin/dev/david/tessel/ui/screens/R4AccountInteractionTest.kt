@@ -7,6 +7,10 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import dev.david.tessel.core.content.TankEvolution
+import dev.david.tessel.core.equipment.ArsenalCatalog
+import dev.david.tessel.core.equipment.ArsenalInventory
+import dev.david.tessel.core.equipment.ArsenalSlot
+import dev.david.tessel.platform.store.ArsenalStore
 import dev.david.tessel.platform.store.LedgerStore
 import dev.david.tessel.ui.theme.TesselTheme
 import org.junit.Assert.assertEquals
@@ -17,6 +21,7 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w640dp-h360dp-land-night-240dpi")
@@ -109,5 +114,78 @@ class R4AccountInteractionTest {
         for (index in 0..5) ui.onNodeWithTag("r4-gold-$index").assertIsNotEnabled()
         ui.onNodeWithText("Gems").performClick()
         for (index in 0..5) ui.onNodeWithTag("r4-gems-$index").assertIsNotEnabled()
+    }
+
+    @Test fun shopAllowsOnlyTheMatchingInfiniteCurrencyAndRestoresNormalPrices() {
+        val ledgerFile = File(folder.root, "ledger.dat")
+        val wallet = LedgerStore(ledgerFile)
+        val now = 16L * 86_400_000
+        val store = ArsenalStore(File(folder.root, "arsenal.dat"), wallet, { now }, { 0L })
+        wallet.setTestWallet(gold = true, gems = false)
+        ui.setContent {
+            val ledger by wallet.state.collectAsState()
+            TesselTheme {
+                R4ShopScreen(store, ledger, 16, {}, canEarnRewards = false,
+                    clock = { now })
+            }
+        }
+
+        ui.onNodeWithContentDescription("Gold balance, unlimited").assertIsDisplayed()
+        ui.onNodeWithContentDescription("Gems balance, 0").assertIsDisplayed()
+        ui.onNodeWithTag("r4-daily-crate").assertIsNotEnabled()
+        ui.onNodeWithTag("r4-offer-0").performClick()
+        ui.onNodeWithTag("r4-buy-gear").assertIsEnabled().performClick()
+        ui.waitUntil(5_000) { store.state.value.items.size == 1 }
+        ui.onNodeWithText("Close").performClick()
+        ui.onNodeWithText("Crates").performClick()
+        ui.onNodeWithTag("r4-crate-103").performClick()
+        ui.onNodeWithTag("r4-buy-crates").assertIsNotEnabled()
+
+        ui.runOnIdle { wallet.setTestWallet(gold = false, gems = true) }
+        ui.onNodeWithTag("r4-buy-crates").assertIsEnabled().performClick()
+        ui.waitUntil(5_000) { store.state.value.items.size == 11 }
+        ui.onNodeWithText("Close").performClick()
+        ui.onNodeWithContentDescription("Gems balance, unlimited").assertIsDisplayed()
+        ui.onNodeWithContentDescription("Gold balance, 0").assertIsDisplayed()
+        ui.onNodeWithTag("r4-crate-101").performClick()
+        ui.onNodeWithTag("r4-buy-crates").assertIsNotEnabled()
+        ui.onNodeWithText("Close").performClick()
+        ui.onNodeWithText("Gear offers").performClick()
+        ui.onNodeWithTag("r4-refresh").performClick()
+        ui.onNodeWithTag("r4-confirm-refresh").assertIsEnabled()
+
+        ui.runOnIdle { wallet.setTestWallet(gold = false, gems = false) }
+        ui.onNodeWithTag("r4-confirm-refresh").assertIsNotEnabled()
+        assertEquals(0, wallet.state.value.gold)
+        assertEquals(0, wallet.state.value.gems)
+        val reloaded = LedgerStore(ledgerFile).state.value
+        assertEquals(0, reloaded.gold)
+        assertEquals(0, reloaded.gems)
+        assertEquals(11, reloaded.arsenalInventory?.items?.size)
+    }
+
+    @Test fun fusionWithInfiniteGoldConsumesOnlyTheMaterials() {
+        val ledgerFile = File(folder.root, "ledger.dat")
+        val wallet = LedgerStore(ledgerFile)
+        val materials = listOf(
+            ArsenalCatalog.generate(1, 21, ArsenalSlot.ENGINE),
+            ArsenalCatalog.generate(2, 22, ArsenalSlot.BARREL),
+        )
+        check(wallet.adoptArsenal(ArsenalInventory(items = materials.associateBy { it.id }, nextId = 3)))
+        val store = ArsenalStore(File(folder.root, "arsenal.dat"), wallet)
+        ui.setContent {
+            val ledger by wallet.state.collectAsState()
+            TesselTheme { R4FusionScreen(store, ledger, {}) }
+        }
+        for (item in materials) ui.onNodeWithTag("r4-material-${item.id}").performClick()
+        ui.onNodeWithTag("r4-fuse").assertIsNotEnabled()
+        ui.runOnIdle { wallet.setTestWallet(gold = true, gems = false) }
+        ui.onNodeWithTag("r4-fuse").assertIsEnabled().performClick()
+        ui.onNodeWithTag("r4-confirm-fuse").assertIsEnabled().performClick()
+        ui.waitUntil(5_000) { store.state.value.items.keys == setOf(3L) }
+        val reloaded = LedgerStore(ledgerFile).state.value
+        assertEquals(0, reloaded.gold)
+        assertEquals(0, reloaded.gems)
+        assertEquals(setOf(3L), reloaded.arsenalInventory?.items?.keys)
     }
 }

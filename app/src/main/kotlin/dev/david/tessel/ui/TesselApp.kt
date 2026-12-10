@@ -458,7 +458,7 @@ internal fun TesselApp(
 
         if(depotOpen && mode==Mode.HOME && arsenal?.available==true){
             R4ShopScreen(arsenal,ledger,today,onBack={depotOpen=false;game.menuSound()},
-                initialTab=shopTab,canEarnRewards=!ledger.infiniteGems&&!ledger.infiniteGold,purchasesEnabled=true)
+                initialTab=shopTab)
         }
         if(depotOpen&&mode==Mode.HOME&&arsenal==null){
             LaunchedEffect(payShop){payShop?.resume()}
@@ -482,7 +482,6 @@ internal fun TesselApp(
         }
         if(dailyOpen && mode==Mode.HOME && arsenal?.available==true){
             R4ChallengesScreen(arsenal,ledger,today,onBack={dailyOpen=false;game.menuSound()},
-                canEarnRewards=!ledger.infiniteGems&&!ledger.infiniteGold,
                 onClaimDailyTask={ metric ->
                     ledgerStore.claimTask(metric,false,today,ledger.campaign.claimIndex(metric,false)).also {
                         if(it) game.menuSound()

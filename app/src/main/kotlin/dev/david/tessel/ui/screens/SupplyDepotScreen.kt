@@ -125,11 +125,26 @@ internal fun DepotNav(label:String,glyph:DepotGlyph,onClick:()->Unit,modifier:Mo
 }
 @Composable
 internal fun DepotWallet(currency:DepotCurrency,amount:Int,modifier:Modifier=Modifier,onClick:(()->Unit)?=null){
+    DepotWallet(currency,if(amount==Int.MAX_VALUE) "∞" else amount.toString(),modifier,onClick)
+}
+
+internal fun Ledger.walletBalanceLabel(currency: DepotCurrency): String = when(currency) {
+    DepotCurrency.GOLD -> if(infiniteGold) "∞" else gold.toString()
+    DepotCurrency.GEMS -> if(infiniteGems) "∞" else gems.toString()
+}
+
+@Composable
+internal fun DepotWallet(currency:DepotCurrency,ledger:Ledger,modifier:Modifier=Modifier,onClick:(()->Unit)?=null){
+    DepotWallet(currency,ledger.walletBalanceLabel(currency),modifier,onClick)
+}
+
+@Composable
+private fun DepotWallet(currency:DepotCurrency,label:String,modifier:Modifier,onClick:(()->Unit)?){
     val color=depotTint(currency);val c=Theme.colors
-    Row(modifier.height(36.dp).semantics { contentDescription="${currency.label} balance, ${if(amount==Int.MAX_VALUE) "unlimited" else amount.toString()}" }.depotPanel(c.raised).then(if(onClick!=null)Modifier.clickable(role=Role.Button){onClick()}else Modifier)
+    Row(modifier.height(36.dp).semantics { contentDescription="${currency.label} balance, ${if(label=="∞") "unlimited" else label}" }.depotPanel(c.raised).then(if(onClick!=null)Modifier.clickable(role=Role.Button){onClick()}else Modifier)
         .padding(horizontal=6.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
         Glyph(if(currency==DepotCurrency.GOLD)DepotGlyph.GOLD else DepotGlyph.GEM,color,Modifier.size(16.dp))
-        FitText(if(amount==Int.MAX_VALUE)"∞" else amount.toString(),15f,color,Modifier.weight(1f,fill=false),true)
+        FitText(label,15f,color,Modifier.weight(1f,fill=false),true)
     }
 }
 @Composable
@@ -146,8 +161,8 @@ internal fun DailySupplyContent(ledger:Ledger,day:Long,onClaim:()->Unit,onBack:(
         if(withHeader)Row(Modifier.fillMaxWidth().height(44.dp).depotPanel().padding(horizontal=6.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
             DepotAction("Home",onBack,Modifier.width(76.dp).height(36.dp))
             FitText("DAILY SUPPLY DROP",23f,c.ink,Modifier.weight(1f),true)
-            DepotWallet(DepotCurrency.GOLD,ledger.gold,Modifier.width(90.dp))
-            DepotWallet(DepotCurrency.GEMS,ledger.gems,Modifier.width(70.dp))
+            DepotWallet(DepotCurrency.GOLD,ledger,Modifier.width(90.dp))
+            DepotWallet(DepotCurrency.GEMS,ledger,Modifier.width(70.dp))
         }
         Column(Modifier.weight(1f).fillMaxWidth().depotPanel().padding(9.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
             FitText("Welcome back",20f,c.ink,Modifier.fillMaxWidth(),true)

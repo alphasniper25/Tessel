@@ -38,7 +38,7 @@ internal fun TechniquePanel(ledger:Ledger,sector:Int,onBuy:(String)->Unit,onBack
                 FitText(def.name,19f,c.ink,Modifier.fillMaxWidth(),true)
                 FitText(frame.label,12f,c.ink2,Modifier.fillMaxWidth())
             }
-            FitText("◇ ${ledger.gems} gems",18f,c.coin,bold=true)
+            FitText("◇ ${ledger.walletBalanceLabel(DepotCurrency.GEMS)} gems",18f,c.coin,bold=true)
         }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()){
             val content:@Composable (String,Int,Modifier)->Unit={id,i,mod->

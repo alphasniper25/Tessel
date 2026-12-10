@@ -36,6 +36,6 @@ class ArsenalChallengeProgress private constructor(
         val EMPTY = ArsenalChallengeProgress(Totals(), true)
 
         fun fromLedger(ledger: Ledger): ArsenalChallengeProgress =
-            ArsenalChallengeProgress(ledger.totals.copy(), !ledger.infiniteGold && !ledger.infiniteGems)
+            ArsenalChallengeProgress(ledger.totals.copy(), ledger.canEarnAccountRewards)
     }
 }

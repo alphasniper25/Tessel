@@ -43,6 +43,7 @@ internal fun R4ShopScreen(
     store: ArsenalStore, ledger: Ledger, day: Long, onBack: () -> Unit,
     initialTab: R4ShopTab = R4ShopTab.Featured, canEarnRewards: Boolean = true,
     clock: () -> Long = System::currentTimeMillis,
+    purchasesEnabled: Boolean = true,
 ) {
     val c = Theme.colors
     val inventory by store.state.collectAsState()
@@ -58,7 +59,7 @@ internal fun R4ShopScreen(
         }
     }
     val market = remember(inventory, now, tab) { store.marketView(now) }
-    val enablePurchase = canEarnRewards && !ledger.infiniteGold && !ledger.infiniteGems
+    val canClaimDaily = canEarnRewards && ledger.canEarnAccountRewards
     val close = { if (!txn.busy) { dialog = null; txn.message = "" } }
     fun received(items: List<ArsenalItem>?) {
         if (items.isNullOrEmpty()) txn.message = "Purchase could not be completed. Review the current offer and balance."
@@ -88,13 +89,13 @@ internal fun R4ShopScreen(
                         val label = when {
                             day <= inventory.lastDailyCrate -> "Claimed today"
                             !inventory.canAddItem -> "Inventory full"
-                            !enablePurchase -> "Claim unavailable"
+                            !canClaimDaily -> "Claim unavailable"
                             else -> "Claim free"
                         }
                         DepotAction(label, {
                             txn.run({ store.claimDailyCrate(day) }) { item -> received(item?.let { listOf(it) }) }
                         }, Modifier.fillMaxWidth().height(40.dp).testTag("r4-daily-crate"),
-                            primary = true, enabled = !txn.busy && enablePurchase && inventory.canClaimDailyCrate(day))
+                            primary = true, enabled = !txn.busy && canClaimDaily && inventory.canClaimDailyCrate(day))
                     }
                     for (offer in market.offers.take(4)) {
                         ShopGearCard(offer, txn.busy, vertical = true, modifier = Modifier.weight(1f).fillMaxHeight()) {
@@ -138,7 +139,7 @@ internal fun R4ShopScreen(
                             16f, c.ink, bold = true)
                     }
                     DepotAction("Refresh · ${market.refresh.gems} Gems", { dialog = ShopDialog.Refresh(market.refresh) },
-                        Modifier.width(135.dp).height(36.dp).testTag("r4-refresh"), !txn.busy && enablePurchase,
+                        Modifier.width(135.dp).height(36.dp).testTag("r4-refresh"), !txn.busy && purchasesEnabled,
                         currency = DepotCurrency.GEMS)
                 }
             }
@@ -179,13 +180,11 @@ internal fun R4ShopScreen(
         R4Message(txn.message)
     }
 
-    fun cannotBuy(amount: Int, currency: DepotCurrency, quantity: Int): String? {
+    fun cannotBuy(amount: Int, currency: DepotCurrency): String? {
         val balance = if (currency == DepotCurrency.GOLD) ledger.gold else ledger.gems
         return when {
-            !enablePurchase -> "Unavailable with a test wallet."
-            quantity > 0 && inventory.items.size + quantity > dev.david.tessel.core.equipment.ArsenalInventory.MAX_ITEMS ->
-                "Inventory has too little space."
-            balance < amount -> "Need ${amount - balance} more ${currency.label}."
+            !purchasesEnabled -> "Purchases are unavailable in this preview."
+            !ledger.canSpendAccount(currency, amount) -> "Need ${amount - balance} more ${currency.label}."
             else -> null
         }
     }
@@ -195,7 +194,7 @@ internal fun R4ShopScreen(
             val issue = when {
                 selected.offer.sold || selected.offer !in market.offers -> "This offer is no longer available."
                 !selected.offer.canFit -> "Inventory has too little space."
-                else -> cannotBuy(selected.offer.gold, DepotCurrency.GOLD, 1)
+                else -> cannotBuy(selected.offer.gold, DepotCurrency.GOLD)
             }
             R4Message(issue.orEmpty())
             R4Message(txn.message)
@@ -209,7 +208,7 @@ internal fun R4ShopScreen(
             if (offer.discountPercent > 0) FitText("Save ${offer.discountPercent}% · ${offer.singlePrice * offer.quantity} ${offer.currency.label} separately",
                 13f, c.accent, Modifier.fillMaxWidth(), maxLines = 2)
             ArsenalOdds(offer.odds)
-            val issue = if (!offer.canFit) "Inventory has too little space." else cannotBuy(offer.price, offer.currency, offer.quantity)
+            val issue = if (!offer.canFit) "Inventory has too little space." else cannotBuy(offer.price, offer.currency)
             R4Message(issue.orEmpty())
             R4Message(txn.message)
             DepotAction("Buy · ${offer.price} ${offer.currency.label}", {
@@ -220,7 +219,7 @@ internal fun R4ShopScreen(
             FitText("The entire gear rotation will change.", 14f, c.ink2, Modifier.fillMaxWidth())
             val issue = if (market.refresh.generation != selected.quote.generation || market.refresh.gems != selected.quote.gems)
                 "This rotation changed. Review the new offers."
-                else cannotBuy(selected.quote.gems, DepotCurrency.GEMS, 0)
+                else cannotBuy(selected.quote.gems, DepotCurrency.GEMS)
             R4Message(issue.orEmpty())
             R4Message(txn.message)
             DepotAction("Refresh · ${selected.quote.gems} Gems", {

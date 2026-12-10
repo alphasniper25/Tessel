@@ -47,7 +47,7 @@ internal fun R4ChallengesScreen(
     val progress = remember(ledger) { ArsenalChallengeProgress.fromLedger(ledger) }
     val txn = rememberR4Transactions()
     var category by rememberSaveable { mutableStateOf(ChallengeCategory.Campaign) }
-    val enabled = canEarnRewards && !ledger.infiniteGems && !ledger.infiniteGold
+    val enabled = canEarnRewards && ledger.canEarnAccountRewards
     R4Account("Challenges", ledger, onBack, "r4-challenges", txn.busy) {
         Segmented(ChallengeCategory.entries.map { it.label }, category.ordinal, {
             txn.message = ""
