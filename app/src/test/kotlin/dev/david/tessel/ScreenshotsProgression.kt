@@ -350,13 +350,17 @@ class ScreenshotsProgression{
         capture("08-upgrade-inspector")
         compose.onNodeWithText("×").performClick()
         compose.onNodeWithTag("upgrade-overview").assertDoesNotExist()
-        compose.onNodeWithText("+").performClick();compose.onNodeWithText("+").performClick()
+        listOf("+","−","Fit").forEach { compose.onNodeWithText(it).assertDoesNotExist() }
         compose.onNodeWithTag("upgrade-map").performTouchInput{
+            pinch(Offset(width*.4f,height*.5f), Offset(width*.6f,height*.5f),
+                Offset(width*.3f,height*.5f), Offset(width*.7f,height*.5f))
             swipe(Offset(width*.5f,height*.5f),Offset(width*.58f,height*.38f),400)
         }
         compose.onNodeWithTag("upgrade-overview").assertDoesNotExist()
         capture("09-zoom-and-pan-no-overview")
-        compose.onNodeWithText("Fit").performClick()
+        val reset = compose.onNodeWithTag("upgrade-map").fetchSemanticsNode().config[SemanticsActions.CustomActions]
+            .single { it.label == "Reset map view" }
+        compose.runOnIdle { check(reset.action()) }
         compose.onNodeWithTag("upgrade-map").performTouchInput{
             val cam=UpgradeMapCamera()
             click(Offset(cam.sx(target.x,width.toFloat(),height.toFloat(),graph),cam.sy(target.y,width.toFloat(),height.toFloat(),graph)))

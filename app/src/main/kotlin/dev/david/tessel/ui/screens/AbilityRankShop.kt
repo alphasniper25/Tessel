@@ -250,18 +250,15 @@ private fun UpgradeCanvas(shop:ShopView,map:UpgradeNetwork,camera:UpgradeMapCame
         previous=data.ranks.copyOf()
         if(acquired.isNotEmpty()){pulse.snapTo(1f);pulse.animateTo(0f,tween(650))}
     }
-    Column(modifier.clip(RoundedCornerShape(10.dp)).background(c.surface)){
+    Column(modifier){
         Row(Modifier.fillMaxWidth().padding(4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
-            fun zoom(f:Float){val w=viewport.width.toFloat();val h=viewport.height.toFloat();moveCamera(liveCam.gesture(w,h,liveMap,w/2,h/2,0f,0f,f))}
-            SmallButton("−",{zoom(.75f)},Modifier.width(42.dp))
-            SmallButton("+",{zoom(1.33f)},Modifier.width(42.dp))
-            SmallButton("Fit",{moveCamera(UpgradeMapCamera())},Modifier.width(48.dp))
             if(offers.isNotEmpty())SmallButton("Offers",{
                 val available=offers.values.sortedBy{it.slot}
                 val next=available[(available.indexOfFirst{it.upgradeId==selected}+1)%available.size]
                 if (next.upgradeId in map.ids) liveInspect(next.upgradeId)
             },Modifier.width(60.dp))
-            FitText("${(camera.zoom*100).roundToInt()}% · ${shop.frame.label}",12f,c.ink2,Modifier.weight(1f))
+            FitText("${(camera.zoom*100).roundToInt()}% · ${shop.frame.label}",12f,c.ink2,
+                Modifier.weight(1f).testTag("upgrade-map-scale").semantics(mergeDescendants=true){})
             val availability=when {
                 offers.isNotEmpty() -> "${offers.values.count{it.affordable}} affordable · ${offers.size}/3 offers"
                 data.ranks.indices.none{data.caps[it]>data.ranks[it]} -> "All upgrade ranks owned"
@@ -275,7 +272,8 @@ private fun UpgradeCanvas(shop:ShopView,map:UpgradeNetwork,camera:UpgradeMapCame
             viewport=next
         }.testTag("upgrade-map")
             .semantics{contentDescription="Upgrade map for ${shop.frame.label}. ${map.nodes.size} ranks. Drag and pinch to zoom."
-                customActions=map.lanes.map{lane->CustomAccessibilityAction("Inspect "+Upgrades.cardName(lane.id,shop.frame)){liveInspect(lane.id);true}}}
+                customActions=listOf(CustomAccessibilityAction("Reset map view"){moveCamera(UpgradeMapCamera());true}) +
+                    map.lanes.map{lane->CustomAccessibilityAction("Inspect "+Upgrades.cardName(lane.id,shop.frame)){liveInspect(lane.id);true}}}
             .pointerInput(Unit){detectTransformGestures{centroid,pan,z,_->moveCamera(liveCam.gesture(size.width.toFloat(),size.height.toFloat(),liveMap,centroid.x,centroid.y,pan.x,pan.y,z))}}
             .pointerInput(Unit){detectTapGestures{at->liveInspect(liveCam.hit(liveMap,size.width.toFloat(),size.height.toFloat(),at.x,at.y,10.dp.toPx())?:-1)}}){
             val w=size.width;val h=size.height;val scale=camera.scale(w,h,map)
@@ -353,10 +351,10 @@ private fun UpgradeCanvas(shop:ShopView,map:UpgradeNetwork,camera:UpgradeMapCame
             drawCircle(c.ground,hr,hub);drawCircle(c.accent,hr,hub,style=Stroke(1.6.dp.toPx()))
             art.draw(drawContext.canvas.nativeCanvas,hub.x,hub.y,hr*.42f,.8f,-.6f,shop.character,shop.look,c.ink.toArgb(),c.accentFacet.toArgb(),c.ground.toArgb(),evolution=shop.frame,projectileRadius=data.metrics[TankMetric.SIZE.ordinal].takeIf{it.isFinite()}?.div(2f)?:TankWeaponGeometry.baseRadius(shop.frame))
         }
-        }
-        Row(Modifier.fillMaxWidth().padding(horizontal=7.dp,vertical=3.dp),horizontalArrangement=Arrangement.SpaceBetween){
+        Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal=7.dp,vertical=3.dp),horizontalArrangement=Arrangement.SpaceBetween){
             FitText("${map.ids.sumOf{data.ranks[it]}} owned · ${map.nodes.size} ranks",11f,c.ink2)
             FitText("Drag · Pinch · Filled: owned · Glow: offer",11f,c.ink3)
+        }
         }
     }
 }

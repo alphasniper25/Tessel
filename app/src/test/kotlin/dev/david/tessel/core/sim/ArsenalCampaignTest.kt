@@ -128,6 +128,25 @@ class ArsenalCampaignTest {
         assertEquals(pilot.rankPowerBonus[0][Upgrades.DAMAGE], restored.rankPowerBonus[0][Upgrades.DAMAGE])
     }
 
+    @Test fun generatedOffersCanStillReachLegendaryWithOneRankLeft() {
+        val world = World(seed = 113)
+        val pilot = world.players
+        val shop = world.shop
+        val id = Upgrades.DAMAGE
+        for (upgrade in 0 until Upgrades.count) pilot.levels[0][upgrade] = Upgrades.runCap(upgrade)
+        pilot.levels[0][id] -= 1
+        pilot.coins[0] = 100_000_000
+        world.devOpenShop()
+        val seen = mutableSetOf<CardRarity>()
+        repeat(256) {
+            assertEquals(id, shop.item(0, 0))
+            assertEquals(1, shop.levelsBought(world, 0, 0))
+            seen += shop.rarity(0, 0)
+            assertTrue(shop.reroll(world, 0))
+        }
+        assertEquals(CardRarity.entries.toSet(), seen)
+    }
+
     @Test fun legacyPurchasesSurviveRepeatedResumesWithoutNewChargesOrDoubleBenefits() {
         val world = World(seed = 7)
         val pilot = world.players

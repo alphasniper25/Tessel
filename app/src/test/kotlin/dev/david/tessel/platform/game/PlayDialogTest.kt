@@ -17,6 +17,9 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pinch
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.click
@@ -262,8 +265,14 @@ class PlayDialogTest {
         compose.onNodeWithTag("upgrade-map").assertIsDisplayed()
         val shop=game.shop.value!!
         val offer=shop.offers.first{!it.empty && !it.maxed}
-        compose.onNodeWithText("+").performClick()
-        compose.onNodeWithText("133% ·",substring=true).assertIsDisplayed()
+        val scale = compose.onNodeWithTag("upgrade-map-scale")
+        val originalZoom = scale.fetchSemanticsNode().config[SemanticsProperties.Text].single().text
+        compose.onNodeWithTag("upgrade-map").performTouchInput {
+            pinch(Offset(width*.4f,height*.5f), Offset(width*.6f,height*.5f),
+                Offset(width*.3f,height*.5f), Offset(width*.7f,height*.5f))
+        }
+        val zoomed = scale.fetchSemanticsNode().config[SemanticsProperties.Text].single().text
+        check(zoomed != originalZoom)
         compose.onNodeWithText("Offers").performClick()
         compose.onNodeWithText("Lock").performClick()
         compose.waitUntil(5000){game.shop.value!!.offers[offer.slot].locked}
@@ -282,7 +291,7 @@ class PlayDialogTest {
         compose.onNodeWithText("Stats").performClick()
         compose.onNodeWithText("Upgrade Tree").performClick()
         compose.onNodeWithTag("upgrade-inspector").assertIsDisplayed()
-        compose.onNodeWithText("133% ·",substring=true).assertIsDisplayed()
+        scale.assertTextEquals(zoomed)
         compose.onNodeWithText("Next Stage").performClick()
         waitForMode(Mode.PLAYING)
     }
