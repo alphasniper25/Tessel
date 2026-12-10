@@ -38,7 +38,7 @@ internal fun ArsenalLab(showStats: Boolean, onShowStats: (Boolean) -> Unit, onBa
     var fusion by remember { mutableStateOf(false) }
     var warning by remember { mutableStateOf("") }
     var crateOdds by remember { mutableStateOf<Map<ArsenalRarity, Int>>(emptyMap()) }
-    val paidCrates = remember { ArsenalMarket.offers(ArsenalInventory(), 0).filter { it.odds.isNotEmpty() } }
+    val normalCrate = remember { ArsenalMarket.crateOffers(ArsenalInventory()).first() }
 
     fun roll(id: Long, category: ArsenalSlot? = null, grade: ArsenalRarity? = null) =
         ArsenalCatalog.generate(id, ++seed, category, grade)
@@ -90,8 +90,8 @@ internal fun ArsenalLab(showStats: Boolean, onShowStats: (Boolean) -> Unit, onBa
                         }
                     } else {
                         DepotAction("Test mixed fusion", {
-                            val materials = listOf(roll(1, slot, rarity), roll(2), roll(3))
-                            val scratch = ArsenalInventory(items = materials.associateBy { it.id }, nextId = 4)
+                            val materials = listOf(roll(1, slot, rarity), roll(2))
+                            val scratch = ArsenalInventory(items = materials.associateBy { it.id }, nextId = 3)
                             val result = checkNotNull(scratch.fusionQuote(materials.map { it.id }))
                             show("Fusion preview", listOf(result.output) + materials, isFusion = true,
                                 note = if (result.consumesHigherRarity) "A material is rarer than the result." else "")
@@ -99,15 +99,9 @@ internal fun ArsenalLab(showStats: Boolean, onShowStats: (Boolean) -> Unit, onBa
                         DepotAction("Preview daily crate", {
                             show("Daily crate preview", listOf(roll(1)), odds = arsenalDailyOdds)
                         }, Modifier.fillMaxWidth().height(40.dp))
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            for (crate in paidCrates) {
-                                DepotAction("Preview ${crate.title}", {
-                                    val offer = ArsenalMarket.offers(ArsenalInventory(), ++seed).first { it.productId == crate.productId }
-                                    val item = ArsenalMarket.item(offer, offer.nextId)
-                                    show("${offer.title} preview", listOf(item), odds = offer.odds)
-                                }, Modifier.weight(1f).height(40.dp))
-                            }
-                        }
+                        DepotAction("Preview normal crate", {
+                            show("Normal crate preview", listOf(ArsenalMarket.crateItem(++seed)), odds = normalCrate.odds)
+                        }, Modifier.fillMaxWidth().height(40.dp))
                         FitText("Challenge reward", 14f, c.ink2, Modifier.fillMaxWidth(), true)
                         for (entry in ArsenalChallenge.entries) {
                             DepotAction(entry.title, {

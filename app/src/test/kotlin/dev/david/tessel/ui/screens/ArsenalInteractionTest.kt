@@ -26,12 +26,16 @@ class ArsenalInteractionTest {
 
     @Test fun fusionKeepsAnItemEquippedInAnotherPreset() {
         val file = File(folder.root, "arsenal.bin")
-        val store = ArsenalStore(file)
-        val items = (13L..16L).map { store.claimDailyCrate(it)!! }
+        val ledgerFile = File(folder.root, "ledger.dat")
+        val wallet = LedgerStore(ledgerFile)
+        val store = ArsenalStore(file, wallet)
+        val items = (14L..16L).map { store.claimDailyCrate(it)!! }
         val equipped = items.first()
         val materials = items.drop(1)
-        val result = store.fusionQuote(materials.map { it.id })!!.output
-        ui.setContent { TesselTheme { ArsenalScreen(store, 16, {}) } }
+        val quote = store.fusionQuote(materials.map { it.id })!!
+        val result = quote.output
+        wallet.grantTestCurrency(quote.gold, 0)
+        ui.setContent { TesselTheme { ArsenalScreen(store, 16, {}, gold = wallet.state.value.gold) } }
 
         ui.onNodeWithText("Preset 2").performClick()
         ui.waitUntil(5_000) { store.state.value.activePreset == 1 }
@@ -50,7 +54,7 @@ class ArsenalInteractionTest {
         ui.onNodeWithText("Review fusion").performScrollTo().performClick()
         ui.onNodeWithText("Fuse items").performScrollTo().performClick()
         ui.waitUntil(5_000) { result.id in store.state.value.items }
-        val updated = ArsenalStore(file).state.value
+        val updated = ArsenalStore(file, LedgerStore(ledgerFile)).state.value
         assertEquals(setOf(equipped.id, result.id), updated.items.keys)
         assertEquals(equipped.id, updated.presets[1][equipped.slot])
     }
@@ -120,7 +124,7 @@ class ArsenalInteractionTest {
         ui.onNodeWithText("Material 1").performScrollTo().assertIsDisplayed()
         ui.onNodeWithText("Preview daily crate").performScrollTo().performClick()
         ui.onNodeWithText("Daily crate preview").performScrollTo().assertIsDisplayed()
-        ui.onNodeWithText("Preview Elite crate").performScrollTo().performClick()
-        ui.onNodeWithText("Elite crate preview").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("Preview normal crate").performScrollTo().performClick()
+        ui.onNodeWithText("Normal crate preview").performScrollTo().assertIsDisplayed()
     }
 }

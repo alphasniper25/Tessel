@@ -260,7 +260,7 @@ internal fun ArsenalScreen(
                                 ArsenalTile(item, item.id in inventory.favorites, active, !busy) {
                                     if (!fusion) inspectedId = item.id
                                     else if (active) materials = materials.filter { it != item.id }.toLongArray()
-                                    else if (materials.size < 3) materials += item.id
+                                    else if (materials.size < 2) materials += item.id
                                 }
                             }
                         }
@@ -272,16 +272,18 @@ internal fun ArsenalScreen(
                     verticalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
                     if (fusion) {
-                        FitText("Materials · ${selectedMaterials.size} / 3", 16f, colors.ink, Modifier.fillMaxWidth(), true)
+                        FitText("Materials · ${selectedMaterials.size} / 2", 16f, colors.ink, Modifier.fillMaxWidth(), true)
                         for (item in selectedMaterials) {
                             DepotAction("Remove ${item.title}", { materials = materials.filter { it != item.id }.toLongArray() },
                                 Modifier.fillMaxWidth().height(36.dp), enabled = !busy)
                         }
                         if (quote != null) {
                             FitText("Result · ${quote.output.rarity.title} ${quote.output.title}", 15f, colors.accent, Modifier.fillMaxWidth(), true, maxLines = 2)
-                            DepotAction("Review fusion", { confirmation = quote }, Modifier.fillMaxWidth().height(40.dp), enabled = !busy, primary = true)
+                            R4Price(quote.gold, DepotCurrency.GOLD)
+                            DepotAction("Review fusion", { confirmation = quote }, Modifier.fillMaxWidth().height(40.dp),
+                                enabled = !busy && canEarnRewards && gold >= quote.gold, primary = true)
                         } else {
-                            FitText("Choose three eligible items to preview the result.", 13f, colors.ink2, Modifier.fillMaxWidth(), maxLines = 2)
+                            FitText("Choose two eligible items to preview the result.", 13f, colors.ink2, Modifier.fillMaxWidth(), maxLines = 2)
                         }
                     } else if (inspected != null) {
                         val equippedId = preset[inspected.slot]
@@ -371,7 +373,7 @@ internal fun ArsenalScreen(
     confirmation?.let { confirmed ->
         ArsenalModal("Confirm fusion", { if (!busy) confirmation = null }) {
             ArsenalItemDetails(confirmed.output)
-            FitText("Consumes the three selected items.", 14f, colors.ink, Modifier.fillMaxWidth())
+            FitText("Consumes the two selected items and ${confirmed.gold} Gold.", 14f, colors.ink, Modifier.fillMaxWidth(), maxLines = 2)
             if (confirmed.consumesHigherRarity) {
                 FitText("A selected item is rarer than the result.", 13f, colors.coin, Modifier.fillMaxWidth(), maxLines = 2)
             }
@@ -385,7 +387,8 @@ internal fun ArsenalScreen(
                     tab = ArsenalTab.Inventory
                 }
                 confirmation = null
-            } }, Modifier.fillMaxWidth().height(40.dp), enabled = !busy, primary = true)
+            } }, Modifier.fillMaxWidth().height(40.dp), enabled = !busy && quote == confirmed && gold >= confirmed.gold,
+                primary = true, currency = DepotCurrency.GOLD)
         }
     }
 }
