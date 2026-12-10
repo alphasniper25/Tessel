@@ -443,19 +443,19 @@
       "familyWeightBpPerGrade": 550
     },
     "campaign": {
-      "projectileDamage": 0.94,
-      "fireRate": 0.96,
-      "criticalBonus": 0.88,
+      "projectileDamage": 0.92,
+      "fireRate": 0.945,
+      "criticalBonus": 0.85,
       "stackContribution": 0.55,
       "enemyHull": 0.97,
       "bossHull": 0.97,
       "coinPickup": 1.15,
       "bossCoinPickup": 1.2,
-      "clearBase": 1.18,
-      "killBonus": 1.2,
-      "bossClearBase": 12,
+      "clearBase": 1.22,
+      "killBonus": 1.24,
+      "bossClearBase": 14,
       "cardPrice": 0.93,
-      "rerollPrice": 0.83
+      "rerollPrice": 0.8
     },
     "capacity": {
       "rearVents": 1,

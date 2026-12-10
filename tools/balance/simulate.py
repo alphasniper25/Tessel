@@ -103,6 +103,18 @@ def artifact(out, generated, task=None, reference=None):
     if task == "forge":
         main = "ForgeLabKt"
         lab = [ROOT / "development/ForgeLab.kt"]
+        if reference:
+            source_root, commit = historical_core(out, reference)
+            core = source_root / CORE.relative_to(ROOT)
+            palette = source_root / PALETTE.relative_to(ROOT)
+            generated = (core / "balance/GameBalance.kt").read_text(encoding="utf-8")
+            forge_lab = source_root / "development/ForgeLab.kt"
+            if not forge_lab.is_file():
+                source = subprocess.check_output(
+                    ["git", "show", f"{commit}:development/ForgeLab.kt"], cwd=ROOT, encoding="utf-8"
+                )
+                atomic_text(forge_lab, source)
+            lab = [forge_lab]
     if task in ("calibration", "forge-combat"):
         main = "CampaignCalibrationKt"
         lab = [ROOT / "development/CampaignCalibration.kt"]
@@ -479,15 +491,15 @@ def main():
     parser.add_argument("--out", type=Path, default=ROOT.parent / "Builds/Balance")
     parser.add_argument("--mode", choices=("base", "garage"), default="garage")
     parser.add_argument("--against", type=Path)
-    parser.add_argument("--reference", help="Historical Git commit for calibration and enemy role benchmarks")
+    parser.add_argument("--reference", help="Historical Git commit for Forge, calibration and enemy role benchmarks")
     parser.add_argument("--seed", type=int, default=20261210)
     parser.add_argument("--samples", type=int)
     parser.add_argument("--workers", type=int, default=min(4, os.cpu_count() or 1))
     options = parser.parse_args()
     if not 1 <= options.workers <= 8 or options.samples is not None and options.samples < 1:
         parser.error("Use positive sample counts and 1–8 workers.")
-    if options.reference and options.task not in ("calibration", "role-ai", "role-endurance"):
-        parser.error("--reference is only available for calibration and enemy role benchmarks")
+    if options.reference and options.task not in ("forge", "calibration", "role-ai", "role-endurance"):
+        parser.error("--reference is only available for Forge, calibration and enemy role benchmarks")
     options.out = options.out.resolve()
     options.config = options.config.resolve()
     options.out.mkdir(parents=True, exist_ok=True)

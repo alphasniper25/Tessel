@@ -2,7 +2,7 @@
 package dev.david.tessel.core.balance
 
 object GameBalance {
-    const val CHECKSUM = "114de153d0c6ca6c07e84eed13f9e0cdb65d51fa0f7ba5d04fd8a3b6434bafb6"
+    const val CHECKSUM = "ee4ffd37495d2d955d101fdadb26502145af0b510960214074b80fe0ad125dba"
     class EnemyRoleAssignment(
         val role: String,
     )
@@ -285,19 +285,19 @@ object GameBalance {
             const val familyWeightBpPerGrade: Int = 550
         }
         object Campaign {
-            const val projectileDamage: Float = 0.94f
-            const val fireRate: Float = 0.96f
-            const val criticalBonus: Float = 0.88f
+            const val projectileDamage: Float = 0.92f
+            const val fireRate: Float = 0.945f
+            const val criticalBonus: Float = 0.85f
             const val stackContribution: Float = 0.55f
             const val enemyHull: Float = 0.97f
             const val bossHull: Float = 0.97f
             const val coinPickup: Float = 1.15f
             const val bossCoinPickup: Float = 1.2f
-            const val clearBase: Float = 1.18f
-            const val killBonus: Float = 1.2f
-            const val bossClearBase: Int = 12
+            const val clearBase: Float = 1.22f
+            const val killBonus: Float = 1.24f
+            const val bossClearBase: Int = 14
             const val cardPrice: Float = 0.93f
-            const val rerollPrice: Float = 0.83f
+            const val rerollPrice: Float = 0.8f
         }
         object Capacity {
             const val rearVents: Int = 1
