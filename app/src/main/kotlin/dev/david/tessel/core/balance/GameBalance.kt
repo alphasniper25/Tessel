@@ -2,7 +2,7 @@
 package dev.david.tessel.core.balance
 
 object GameBalance {
-    const val CHECKSUM = "62bb1d3209acb5fa3d60d014503785208881ff4cf3364e3ba392e2b0b0b584b9"
+    const val CHECKSUM = "7238a990ade1f9b63e4fa583976dbe573dd9488009178cec1efc3129b8b40bdf"
     class DifficultyTuning(
         val spawn: Float,
         val speed: Float,
@@ -136,6 +136,17 @@ object GameBalance {
         val gems: Int,
         val counts: Int,
     )
+    class ArsenalForgeTuning(
+        val rerollGold: Int,
+        val replaceBp: Int,
+        val lockGems: Int,
+        val durability: Int,
+        val crackBp: Int,
+        val repairGems: Int,
+        val fillGems: Int,
+        val dismantleGold: Int,
+        val dismantleGems: Int,
+    )
     class AbilityUnlock(
         val earlyLevel: Int,
         val clearStages: Int,
@@ -146,6 +157,18 @@ object GameBalance {
     )
     const val schemaVersion: Int = 2
     object Arsenal {
+        object Forge {
+            val COMMON = ArsenalForgeTuning(22, 3800, 1, 3, 2200, 2, 2, 18, 0)
+            val UNCOMMON = ArsenalForgeTuning(30, 4100, 1, 4, 2000, 3, 3, 25, 0)
+            val RARE = ArsenalForgeTuning(45, 4400, 1, 5, 1800, 4, 4, 38, 0)
+            val EPIC = ArsenalForgeTuning(65, 4700, 2, 6, 1600, 5, 5, 55, 0)
+            val LEGENDARY = ArsenalForgeTuning(90, 5000, 2, 7, 1400, 7, 7, 78, 1)
+            val MYTHIC = ArsenalForgeTuning(120, 5300, 3, 8, 1200, 9, 9, 90, 2)
+            private val rows = arrayOf(
+                COMMON, UNCOMMON, RARE, EPIC, LEGENDARY, MYTHIC,
+            )
+            operator fun get(id: Int) = rows[id]
+        }
         object CombatTree {
             const val rareExtraSlots: Int = 1
             const val legendaryExtraSlots: Int = 2

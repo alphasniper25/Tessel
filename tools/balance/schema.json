@@ -10,6 +10,46 @@
     "arsenal": {
       "type": "object",
       "properties": {
+        "forge": {
+          "type": "object",
+          "properties": {
+            "COMMON": {
+              "$ref": "#/$defs/ArsenalForgeTuning"
+            },
+            "UNCOMMON": {
+              "$ref": "#/$defs/ArsenalForgeTuning"
+            },
+            "RARE": {
+              "$ref": "#/$defs/ArsenalForgeTuning"
+            },
+            "EPIC": {
+              "$ref": "#/$defs/ArsenalForgeTuning"
+            },
+            "LEGENDARY": {
+              "$ref": "#/$defs/ArsenalForgeTuning"
+            },
+            "MYTHIC": {
+              "$ref": "#/$defs/ArsenalForgeTuning"
+            }
+          },
+          "required": [
+            "COMMON",
+            "UNCOMMON",
+            "RARE",
+            "EPIC",
+            "LEGENDARY",
+            "MYTHIC"
+          ],
+          "additionalProperties": false,
+          "x-index": [
+            "COMMON",
+            "UNCOMMON",
+            "RARE",
+            "EPIC",
+            "LEGENDARY",
+            "MYTHIC"
+          ]
+        },
         "combatTree": {
           "type": "object",
           "properties": {
@@ -7424,6 +7464,68 @@
           "description": "Exact-frame effect counts"
         }
       }
+    },
+    "ArsenalForgeTuning": {
+      "type": "object",
+      "properties": {
+        "rerollGold": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100000
+        },
+        "replaceBp": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000
+        },
+        "lockGems": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000
+        },
+        "durability": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 255
+        },
+        "crackBp": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "repairGems": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000
+        },
+        "fillGems": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000
+        },
+        "dismantleGold": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 134
+        },
+        "dismantleGems": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 7
+        }
+      },
+      "required": [
+        "rerollGold",
+        "replaceBp",
+        "lockGems",
+        "durability",
+        "crackBp",
+        "repairGems",
+        "fillGems",
+        "dismantleGold",
+        "dismantleGems"
+      ],
+      "additionalProperties": false
     },
     "AbilityUnlock": {
       "type": "object",

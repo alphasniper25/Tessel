@@ -1,6 +1,74 @@
 {
   "schemaVersion": 2,
   "arsenal": {
+    "forge": {
+      "COMMON": {
+        "rerollGold": 22,
+        "replaceBp": 3800,
+        "lockGems": 1,
+        "durability": 3,
+        "crackBp": 2200,
+        "repairGems": 2,
+        "fillGems": 2,
+        "dismantleGold": 18,
+        "dismantleGems": 0
+      },
+      "UNCOMMON": {
+        "rerollGold": 30,
+        "replaceBp": 4100,
+        "lockGems": 1,
+        "durability": 4,
+        "crackBp": 2000,
+        "repairGems": 3,
+        "fillGems": 3,
+        "dismantleGold": 25,
+        "dismantleGems": 0
+      },
+      "RARE": {
+        "rerollGold": 45,
+        "replaceBp": 4400,
+        "lockGems": 1,
+        "durability": 5,
+        "crackBp": 1800,
+        "repairGems": 4,
+        "fillGems": 4,
+        "dismantleGold": 38,
+        "dismantleGems": 0
+      },
+      "EPIC": {
+        "rerollGold": 65,
+        "replaceBp": 4700,
+        "lockGems": 2,
+        "durability": 6,
+        "crackBp": 1600,
+        "repairGems": 5,
+        "fillGems": 5,
+        "dismantleGold": 55,
+        "dismantleGems": 0
+      },
+      "LEGENDARY": {
+        "rerollGold": 90,
+        "replaceBp": 5000,
+        "lockGems": 2,
+        "durability": 7,
+        "crackBp": 1400,
+        "repairGems": 7,
+        "fillGems": 7,
+        "dismantleGold": 78,
+        "dismantleGems": 1
+      },
+      "MYTHIC": {
+        "rerollGold": 120,
+        "replaceBp": 5300,
+        "lockGems": 3,
+        "durability": 8,
+        "crackBp": 1200,
+        "repairGems": 9,
+        "fillGems": 9,
+        "dismantleGold": 90,
+        "dismantleGems": 2
+      }
+    },
     "combatTree": {
       "rareExtraSlots": 1,
       "legendaryExtraSlots": 2,
