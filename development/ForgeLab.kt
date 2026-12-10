@@ -3,19 +3,20 @@ package dev.david.tessel.core.sim
 import dev.david.tessel.core.balance.GameBalance
 import dev.david.tessel.core.content.DepotCurrency
 import dev.david.tessel.core.equipment.*
+import dev.david.tessel.core.equipment.ArsenalStat as GearStat
 import dev.david.tessel.core.rng.Rng
 import java.io.File
 
 private const val ATTEMPT_CAP = 60
 private val targets = mapOf(
-    ArsenalSlot.ENGINE to ArsenalStat.MOVEMENT,
-    ArsenalSlot.BODY to ArsenalStat.RESISTANCE,
-    ArsenalSlot.BARREL to ArsenalStat.FIRE_RATE,
-    ArsenalSlot.TRACKS to ArsenalStat.MAGNET,
-    ArsenalSlot.AMMO to ArsenalStat.CRIT_POWER,
-    ArsenalSlot.MODULE to ArsenalStat.COIN_INCOME,
-    ArsenalSlot.SECONDARY_MODULE to ArsenalStat.EXPERIENCE,
-    ArsenalSlot.ADDITIONAL_MODULE to ArsenalStat.REROLL_DISCOUNT,
+    ArsenalSlot.ENGINE to GearStat.MOVEMENT,
+    ArsenalSlot.BODY to GearStat.RESISTANCE,
+    ArsenalSlot.BARREL to GearStat.FIRE_RATE,
+    ArsenalSlot.TRACKS to GearStat.MAGNET,
+    ArsenalSlot.AMMO to GearStat.CRIT_POWER,
+    ArsenalSlot.MODULE to GearStat.COIN_INCOME,
+    ArsenalSlot.SECONDARY_MODULE to GearStat.EXPERIENCE,
+    ArsenalSlot.ADDITIONAL_MODULE to GearStat.REROLL_DISCOUNT,
 )
 private val scenarios = ArsenalRarity.entries.flatMap { rarity ->
     targets.entries.map { (slot, target) -> Triple(rarity, slot, target) }
