@@ -10,6 +10,176 @@
     "arsenal": {
       "type": "object",
       "properties": {
+        "modifierLimits": {
+          "type": "object",
+          "properties": {
+            "weaponRatePercent": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "droneRatePercent": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "minimumCooldownTicks": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        },
+        "modifierRarities": {
+          "type": "object",
+          "properties": {
+            "COMMON": {
+              "$ref": "#/$defs/EquipmentModifierRarity"
+            },
+            "UNCOMMON": {
+              "$ref": "#/$defs/EquipmentModifierRarity"
+            },
+            "RARE": {
+              "$ref": "#/$defs/EquipmentModifierRarity"
+            },
+            "EPIC": {
+              "$ref": "#/$defs/EquipmentModifierRarity"
+            },
+            "LEGENDARY": {
+              "$ref": "#/$defs/EquipmentModifierRarity"
+            },
+            "MYTHIC": {
+              "$ref": "#/$defs/EquipmentModifierRarity"
+            }
+          },
+          "x-index": [
+            "COMMON",
+            "UNCOMMON",
+            "RARE",
+            "EPIC",
+            "LEGENDARY",
+            "MYTHIC"
+          ]
+        },
+        "modifierStats": {
+          "type": "object",
+          "properties": {
+            "MOVEMENT": {
+              "$ref": "#/$defs/EquipmentModifierTuning"
+            },
+            "HULL": {
+              "$ref": "#/$defs/EquipmentModifierTuning"
+            },
+            "DAMAGE": {
+              "$ref": "#/$defs/EquipmentModifierTuning"
+            },
+            "RELOAD": {
+              "$ref": "#/$defs/EquipmentModifierTuning"
+            },
+            "RANGE": {
+              "$ref": "#/$defs/EquipmentModifierTuning"
+            },
+            "RECOVERY": {
+              "$ref": "#/$defs/EquipmentModifierTuning"
+            },
+            "IMPACT": {
+              "$ref": "#/$defs/EquipmentModifierTuning"
+            },
+            "DRONES": {
+              "$ref": "#/$defs/EquipmentModifierTuning"
+            },
+            "FIRE_RATE": {
+              "$ref": "#/$defs/EquipmentModifierTuning"
+            },
+            "VELOCITY": {
+              "$ref": "#/$defs/EquipmentModifierTuning"
+            },
+            "CALIBER": {
+              "$ref": "#/$defs/EquipmentModifierTuning"
+            },
+            "PIERCE": {
+              "$ref": "#/$defs/EquipmentModifierTuning"
+            },
+            "CRIT_CHANCE": {
+              "$ref": "#/$defs/EquipmentModifierTuning"
+            },
+            "CRIT_POWER": {
+              "$ref": "#/$defs/EquipmentModifierTuning"
+            },
+            "RESISTANCE": {
+              "$ref": "#/$defs/EquipmentModifierTuning"
+            },
+            "MAGNET": {
+              "$ref": "#/$defs/EquipmentModifierTuning"
+            },
+            "PICKUP_EFFICIENCY": {
+              "$ref": "#/$defs/EquipmentModifierTuning"
+            },
+            "COIN_INCOME": {
+              "$ref": "#/$defs/EquipmentModifierTuning"
+            },
+            "SHOP_DISCOUNT": {
+              "$ref": "#/$defs/EquipmentModifierTuning"
+            },
+            "REROLL_DISCOUNT": {
+              "$ref": "#/$defs/EquipmentModifierTuning"
+            },
+            "EXPERIENCE": {
+              "$ref": "#/$defs/EquipmentModifierTuning"
+            },
+            "DRONE_REPLACE": {
+              "$ref": "#/$defs/EquipmentModifierTuning"
+            },
+            "DRONE_RANGE": {
+              "$ref": "#/$defs/EquipmentModifierTuning"
+            },
+            "DRONE_HEALTH": {
+              "$ref": "#/$defs/EquipmentModifierTuning"
+            },
+            "SHIELD_RECHARGE": {
+              "$ref": "#/$defs/EquipmentModifierTuning"
+            },
+            "ABILITY_COOLDOWN": {
+              "$ref": "#/$defs/EquipmentModifierTuning"
+            },
+            "HEAL": {
+              "$ref": "#/$defs/EquipmentModifierTuning"
+            },
+            "UPGRADE_LUCK": {
+              "$ref": "#/$defs/EquipmentModifierTuning"
+            }
+          },
+          "x-index": [
+            "MOVEMENT",
+            "HULL",
+            "DAMAGE",
+            "RELOAD",
+            "RANGE",
+            "RECOVERY",
+            "IMPACT",
+            "DRONES",
+            "FIRE_RATE",
+            "VELOCITY",
+            "CALIBER",
+            "PIERCE",
+            "CRIT_CHANCE",
+            "CRIT_POWER",
+            "RESISTANCE",
+            "MAGNET",
+            "PICKUP_EFFICIENCY",
+            "COIN_INCOME",
+            "SHOP_DISCOUNT",
+            "REROLL_DISCOUNT",
+            "EXPERIENCE",
+            "DRONE_REPLACE",
+            "DRONE_RANGE",
+            "DRONE_HEALTH",
+            "SHIELD_RECHARGE",
+            "ABILITY_COOLDOWN",
+            "HEAL",
+            "UPGRADE_LUCK"
+          ]
+        },
         "forge": {
           "type": "object",
           "properties": {
@@ -6529,6 +6699,76 @@
   "additionalProperties": false,
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {
+    "EquipmentModifierRarity": {
+      "type": "object",
+      "properties": {
+        "capacity": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 6
+        },
+        "strengthPercent": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 300
+        },
+        "fillChancePercent": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        }
+      }
+    },
+    "EquipmentModifierTuning": {
+      "type": "object",
+      "properties": {
+        "minimum": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 30
+        },
+        "maximum": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 30
+        },
+        "cap": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 60
+        },
+        "engine": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "body": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "barrel": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "tracks": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "ammo": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "module": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        }
+      }
+    },
     "DifficultyTuning": {
       "type": "object",
       "properties": {

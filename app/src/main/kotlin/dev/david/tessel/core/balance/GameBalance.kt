@@ -2,7 +2,23 @@
 package dev.david.tessel.core.balance
 
 object GameBalance {
-    const val CHECKSUM = "7238a990ade1f9b63e4fa583976dbe573dd9488009178cec1efc3129b8b40bdf"
+    const val CHECKSUM = "8bece6f79a92a734655150ebef0cf63ab5d171f938098c521c5738f20c3ac3a3"
+    class EquipmentModifierRarity(
+        val capacity: Int,
+        val strengthPercent: Int,
+        val fillChancePercent: Int,
+    )
+    class EquipmentModifierTuning(
+        val minimum: Int,
+        val maximum: Int,
+        val cap: Int,
+        val engine: Int,
+        val body: Int,
+        val barrel: Int,
+        val tracks: Int,
+        val ammo: Int,
+        val module: Int,
+    )
     class DifficultyTuning(
         val spawn: Float,
         val speed: Float,
@@ -157,6 +173,61 @@ object GameBalance {
     )
     const val schemaVersion: Int = 2
     object Arsenal {
+        object ModifierLimits {
+            const val weaponRatePercent: Int = 26
+            const val droneRatePercent: Int = 30
+            const val minimumCooldownTicks: Int = 1
+        }
+        object ModifierRarities {
+            val COMMON = EquipmentModifierRarity(1, 100, 100)
+            val UNCOMMON = EquipmentModifierRarity(2, 112, 76)
+            val RARE = EquipmentModifierRarity(3, 124, 80)
+            val EPIC = EquipmentModifierRarity(4, 138, 85)
+            val LEGENDARY = EquipmentModifierRarity(5, 150, 90)
+            val MYTHIC = EquipmentModifierRarity(6, 165, 94)
+            private val rows = arrayOf(
+                COMMON, UNCOMMON, RARE, EPIC, LEGENDARY, MYTHIC,
+            )
+            operator fun get(id: Int) = rows[id]
+        }
+        object ModifierStats {
+            val MOVEMENT = EquipmentModifierTuning(2, 4, 24, 35, 0, 0, 28, 0, 6)
+            val HULL = EquipmentModifierTuning(2, 5, 30, 0, 28, 0, 12, 0, 8)
+            val DAMAGE = EquipmentModifierTuning(2, 4, 24, 0, 0, 28, 0, 30, 5)
+            val RELOAD = EquipmentModifierTuning(2, 4, 18, 8, 0, 16, 0, 8, 6)
+            val RANGE = EquipmentModifierTuning(3, 5, 28, 0, 0, 14, 0, 8, 5)
+            val RECOVERY = EquipmentModifierTuning(3, 6, 30, 0, 22, 0, 3, 0, 10)
+            val IMPACT = EquipmentModifierTuning(3, 6, 28, 6, 7, 0, 11, 0, 4)
+            val DRONES = EquipmentModifierTuning(3, 5, 24, 0, 0, 5, 0, 0, 7)
+            val FIRE_RATE = EquipmentModifierTuning(2, 4, 18, 4, 0, 17, 0, 7, 4)
+            val VELOCITY = EquipmentModifierTuning(3, 6, 30, 0, 0, 10, 0, 12, 3)
+            val CALIBER = EquipmentModifierTuning(2, 4, 20, 0, 0, 12, 0, 7, 2)
+            val PIERCE = EquipmentModifierTuning(1, 1, 2, 0, 0, 3, 0, 5, 2)
+            val CRIT_CHANCE = EquipmentModifierTuning(1, 2, 10, 0, 0, 8, 0, 9, 2)
+            val CRIT_POWER = EquipmentModifierTuning(2, 5, 28, 0, 0, 6, 0, 10, 2)
+            val RESISTANCE = EquipmentModifierTuning(2, 4, 28, 0, 22, 0, 9, 0, 7)
+            val MAGNET = EquipmentModifierTuning(4, 7, 38, 8, 0, 0, 10, 0, 12)
+            val PICKUP_EFFICIENCY = EquipmentModifierTuning(2, 4, 20, 8, 0, 0, 8, 0, 7)
+            val COIN_INCOME = EquipmentModifierTuning(2, 4, 20, 7, 0, 0, 5, 0, 7)
+            val SHOP_DISCOUNT = EquipmentModifierTuning(1, 3, 15, 0, 0, 0, 0, 0, 7)
+            val REROLL_DISCOUNT = EquipmentModifierTuning(1, 3, 15, 0, 0, 0, 0, 0, 6)
+            val EXPERIENCE = EquipmentModifierTuning(2, 4, 18, 0, 4, 0, 7, 0, 7)
+            val DRONE_REPLACE = EquipmentModifierTuning(2, 5, 20, 6, 0, 0, 0, 0, 8)
+            val DRONE_RANGE = EquipmentModifierTuning(2, 5, 24, 0, 0, 4, 0, 0, 6)
+            val DRONE_HEALTH = EquipmentModifierTuning(4, 8, 35, 0, 7, 0, 0, 0, 7)
+            val SHIELD_RECHARGE = EquipmentModifierTuning(3, 6, 25, 9, 11, 0, 0, 0, 7)
+            val ABILITY_COOLDOWN = EquipmentModifierTuning(2, 5, 20, 7, 4, 0, 0, 0, 10)
+            val HEAL = EquipmentModifierTuning(1, 1, 2, 0, 9, 0, 0, 0, 5)
+            val UPGRADE_LUCK = EquipmentModifierTuning(1, 2, 7, 0, 0, 0, 0, 0, 6)
+            private val rows = arrayOf(
+                MOVEMENT, HULL, DAMAGE, RELOAD, RANGE, RECOVERY,
+                IMPACT, DRONES, FIRE_RATE, VELOCITY, CALIBER, PIERCE,
+                CRIT_CHANCE, CRIT_POWER, RESISTANCE, MAGNET, PICKUP_EFFICIENCY, COIN_INCOME,
+                SHOP_DISCOUNT, REROLL_DISCOUNT, EXPERIENCE, DRONE_REPLACE, DRONE_RANGE, DRONE_HEALTH,
+                SHIELD_RECHARGE, ABILITY_COOLDOWN, HEAL, UPGRADE_LUCK,
+            )
+            operator fun get(id: Int) = rows[id]
+        }
         object Forge {
             val COMMON = ArsenalForgeTuning(22, 3800, 1, 3, 2200, 2, 2, 18, 0)
             val UNCOMMON = ArsenalForgeTuning(30, 4100, 1, 4, 2000, 3, 3, 25, 0)

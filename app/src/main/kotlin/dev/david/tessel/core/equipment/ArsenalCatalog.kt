@@ -56,21 +56,74 @@ enum class ArsenalRarity(val id: Int, val title: String, val dailyOdds: Int) {
 
     /** These bounds also validate stored items. Revisit them with a save reader when tuning existing grades. */
     val rollRange: IntRange get() = (2 + id)..(4 + id)
+    val modifierCapacity: Int get() = Balance.Arsenal.ModifierRarities[id].capacity
+    val forgeDurability: Int get() = Balance.Arsenal.Forge[id].durability
     fun higher(): ArsenalRarity = entries.getOrElse(id + 1) { MYTHIC }
 }
 
-enum class ArsenalStat(val title: String) {
-    MOVEMENT("Movement speed"), HULL("Starting maximum health"), DAMAGE("Damage"),
-    RELOAD("Reload speed"), RANGE("Projectile range"), RECOVERY("Health recovery"),
-    IMPACT("Ram damage"), DRONES("Drone damage")
+enum class ArsenalStat(val id: Int, val title: String, private val unit: String = "%") {
+    MOVEMENT(0, "Movement speed"),
+    HULL(1, "Starting maximum health"),
+    DAMAGE(2, "Damage"),
+    RELOAD(3, "Reload speed"),
+    RANGE(4, "Projectile range"),
+    RECOVERY(5, "Health regeneration"),
+    IMPACT(6, "Ram damage"),
+    DRONES(7, "Drone damage"),
+    FIRE_RATE(8, "Fire rate"),
+    VELOCITY(9, "Projectile speed"),
+    CALIBER(10, "Projectile caliber"),
+    PIERCE(11, "Extra targets pierced", ""),
+    CRIT_CHANCE(12, "Critical chance", " pp"),
+    CRIT_POWER(13, "Critical damage"),
+    RESISTANCE(14, "Damage resistance"),
+    MAGNET(15, "Magnet radius"),
+    PICKUP_EFFICIENCY(16, "Pickup efficiency"),
+    COIN_INCOME(17, "Enemy coin value"),
+    SHOP_DISCOUNT(18, "Upgrade discount"),
+    REROLL_DISCOUNT(19, "Reroll discount"),
+    EXPERIENCE(20, "Tank experience"),
+    DRONE_REPLACE(21, "Drone replacement rate"),
+    DRONE_RANGE(22, "Drone command range"),
+    DRONE_HEALTH(23, "Drone health"),
+    SHIELD_RECHARGE(24, "Shield recharge rate"),
+    ABILITY_COOLDOWN(25, "Ability cooldown reduction"),
+    HEAL(26, "Shop heal amount", " HP"),
+    UPGRADE_LUCK(27, "Upgrade rarity luck", " luck");
+
+    private val tuning get() = Balance.Arsenal.ModifierStats[id]
+    val cap: Int get() = tuning.cap
+
+    fun rollRange(rarity: ArsenalRarity): IntRange {
+        if (tuning.minimum == tuning.maximum) return tuning.minimum..tuning.maximum
+        val strength = Balance.Arsenal.ModifierRarities[rarity.id].strengthPercent
+        return (tuning.minimum * strength / 100).coerceAtLeast(1)..(tuning.maximum * strength / 100)
+    }
+
+    fun formatValue(value: Int): String = "+${value}${unit} ${title}"
+
+    internal fun weight(slot: ArsenalSlot): Int = when (slot.parentCategory) {
+        ArsenalSlot.ENGINE -> tuning.engine
+        ArsenalSlot.BODY -> tuning.body
+        ArsenalSlot.BARREL -> tuning.barrel
+        ArsenalSlot.TRACKS -> tuning.tracks
+        ArsenalSlot.AMMO -> tuning.ammo
+        ArsenalSlot.MODULE -> tuning.module
+        else -> 0
+    }
+
+    companion object {
+        private val byId = entries.associateBy { it.id }
+        fun fromId(id: Int): ArsenalStat? = byId[id]
+    }
 }
 
-enum class ArsenalAffinity(val title: String, val stat: ArsenalStat) {
-    RAPID("Rapid-fire tanks", ArsenalStat.RELOAD),
-    RAMMER("Rammer family", ArsenalStat.IMPACT),
-    PRISM("Prism Railgun", ArsenalStat.RANGE),
-    PRECISION("Precision tanks", ArsenalStat.RANGE),
-    DRONE("Drone tanks", ArsenalStat.DRONES);
+enum class ArsenalAffinity(val id: Int, val title: String, val stat: ArsenalStat) {
+    RAPID(1, "Rapid-fire tanks", ArsenalStat.RELOAD),
+    RAMMER(2, "Rammer family", ArsenalStat.IMPACT),
+    PRISM(3, "Prism Railgun", ArsenalStat.RANGE),
+    PRECISION(4, "Precision tanks", ArsenalStat.RANGE),
+    DRONE(5, "Drone tanks", ArsenalStat.DRONES);
 
     fun matches(frame: TankEvolution): Boolean = when (this) {
         RAPID -> PassiveExpansion.family(frame) == SpecializationFamily.RAPID
@@ -114,39 +167,90 @@ enum class ArsenalArchetype(
     val hasPassive: Boolean get() = gameplay
 }
 
+data class ArsenalModifier(
+    val stat: ArsenalStat,
+    val value: Int,
+    val locked: Boolean = false,
+    val legacyAffinity: ArsenalAffinity? = null,
+) {
+    init { require(value in 1..90) }
+
+    fun bonus(target: ArsenalStat, frame: TankEvolution): Int {
+        val primary = if (stat == target) value else 0
+        return primary + if (legacyAffinity?.stat == target && legacyAffinity.matches(frame)) value else 0
+    }
+}
+
+private fun legacyArsenalModifiers(archetype: ArsenalArchetype, percent: Int): List<ArsenalModifier> =
+    if (archetype.gameplay) listOf(ArsenalModifier(archetype.stat, percent, legacyAffinity = archetype.affinity))
+    else emptyList()
+
 data class ArsenalItem(
     val id: Long,
     val archetype: ArsenalArchetype,
     val rarity: ArsenalRarity,
     val percent: Int,
     val paletteId: Int? = null,
+    val modifiers: List<ArsenalModifier> = legacyArsenalModifiers(archetype, percent),
+    val durability: Int = rarity.forgeDurability,
+    val cracked: Boolean = false,
+    val forgeRevision: Long = 0,
+    val testOnly: Boolean = false,
 ) {
     val slot: ArsenalSlot get() = archetype.slot
     val title: String get() = archetype.title
+    val modifierCapacity: Int get() = if (archetype.gameplay) rarity.modifierCapacity else 0
+    val usesLegacyModifiers: Boolean get() = modifiers == legacyArsenalModifiers(archetype, percent)
 
     init {
         require(id > 0 && percent in rarity.rollRange)
         require(paletteId == null || paletteId in 0 until ArsenalPalette.SIZE)
+        require(durability in 0..255 && (!cracked || durability == 0) && forgeRevision >= 0L)
+        require(modifiers.size <= modifierCapacity)
     }
 
-    fun bonus(stat: ArsenalStat, frame: TankEvolution): Int {
-        if (!archetype.gameplay) return 0
-        val base = if (stat == archetype.stat) percent else 0
-        val affinity = archetype.affinity
-        return base + if (affinity != null && affinity.stat == stat && affinity.matches(frame)) percent else 0
-    }
+    fun bonus(stat: ArsenalStat, frame: TankEvolution): Int = modifiers.sumOf { it.bonus(stat, frame) }
 }
 
 object ArsenalCatalog {
     private val bySlot = ArsenalArchetype.entries.groupBy { it.slot }
 
     /** A seeded roll has no inventory or wallet side effects. IDs come from the receiving inventory. */
-    fun generate(id: Long, seed: Long, slot: ArsenalSlot? = null, rarity: ArsenalRarity? = null): ArsenalItem {
+    fun generate(
+        id: Long, seed: Long, slot: ArsenalSlot? = null, rarity: ArsenalRarity? = null,
+        modifierCount: Int? = null, maxValues: Boolean = false,
+    ): ArsenalItem {
         val rng = Rng(seed)
         val grade = rarity ?: dailyRarity(rng.int(1, 100))
         val pool = if (slot == null) ArsenalArchetype.entries else bySlot.getValue(slot)
         val type = pool[rng.int(0, pool.lastIndex)]
-        return ArsenalItem(id, type, grade, rng.int(grade.rollRange.first, grade.rollRange.last))
+        val legacyValue = rng.int(grade.rollRange.first, grade.rollRange.last)
+        val capacity = if (type.gameplay) grade.modifierCapacity else 0
+        val full = Balance.Arsenal.ModifierRarities[grade.id].fillChancePercent
+        val count = modifierCount?.coerceIn(0, capacity) ?: (0 until capacity).count { it == 0 || rng.int(1, 100) <= full }
+        val rolls = List(count) {
+            val roll = requireNotNull(rollModifier(type.slot, grade, rng))
+            if (maxValues) roll.copy(value = roll.stat.rollRange(grade).last) else roll
+        }
+        return ArsenalItem(id, type, grade, legacyValue, modifiers = rolls)
+    }
+
+    private val modifierPools by lazy {
+        ArsenalSlot.entries.associateWith { slot ->
+            if (bySlot.getValue(slot).none { it.gameplay }) emptyList()
+            else ArsenalStat.entries.filter { it.weight(slot) > 0 }
+        }
+    }
+
+    fun canRollModifier(slot: ArsenalSlot, stat: ArsenalStat): Boolean = stat in modifierPools.getValue(slot)
+
+    fun rollModifier(slot: ArsenalSlot, rarity: ArsenalRarity, rng: Rng): ArsenalModifier? {
+        val pool = modifierPools.getValue(slot)
+        if (pool.isEmpty()) return null
+        var pick = rng.int(1, pool.sumOf { it.weight(slot) })
+        val stat = pool.first { pick -= it.weight(slot); pick <= 0 }
+        val range = stat.rollRange(rarity)
+        return ArsenalModifier(stat, rng.int(range.first, range.last))
     }
 
     internal fun dailyRarity(roll: Int): ArsenalRarity {

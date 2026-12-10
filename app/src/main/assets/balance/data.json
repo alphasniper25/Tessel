@@ -1,6 +1,353 @@
 {
   "schemaVersion": 2,
   "arsenal": {
+    "modifierLimits": {
+      "weaponRatePercent": 26,
+      "droneRatePercent": 30,
+      "minimumCooldownTicks": 1
+    },
+    "modifierRarities": {
+      "COMMON": {
+        "capacity": 1,
+        "strengthPercent": 100,
+        "fillChancePercent": 100
+      },
+      "UNCOMMON": {
+        "capacity": 2,
+        "strengthPercent": 112,
+        "fillChancePercent": 76
+      },
+      "RARE": {
+        "capacity": 3,
+        "strengthPercent": 124,
+        "fillChancePercent": 80
+      },
+      "EPIC": {
+        "capacity": 4,
+        "strengthPercent": 138,
+        "fillChancePercent": 85
+      },
+      "LEGENDARY": {
+        "capacity": 5,
+        "strengthPercent": 150,
+        "fillChancePercent": 90
+      },
+      "MYTHIC": {
+        "capacity": 6,
+        "strengthPercent": 165,
+        "fillChancePercent": 94
+      }
+    },
+    "modifierStats": {
+      "MOVEMENT": {
+        "minimum": 2,
+        "maximum": 4,
+        "cap": 24,
+        "engine": 35,
+        "body": 0,
+        "barrel": 0,
+        "tracks": 28,
+        "ammo": 0,
+        "module": 6
+      },
+      "HULL": {
+        "minimum": 2,
+        "maximum": 5,
+        "cap": 30,
+        "engine": 0,
+        "body": 28,
+        "barrel": 0,
+        "tracks": 12,
+        "ammo": 0,
+        "module": 8
+      },
+      "DAMAGE": {
+        "minimum": 2,
+        "maximum": 4,
+        "cap": 24,
+        "engine": 0,
+        "body": 0,
+        "barrel": 28,
+        "tracks": 0,
+        "ammo": 30,
+        "module": 5
+      },
+      "RELOAD": {
+        "minimum": 2,
+        "maximum": 4,
+        "cap": 18,
+        "engine": 8,
+        "body": 0,
+        "barrel": 16,
+        "tracks": 0,
+        "ammo": 8,
+        "module": 6
+      },
+      "RANGE": {
+        "minimum": 3,
+        "maximum": 5,
+        "cap": 28,
+        "engine": 0,
+        "body": 0,
+        "barrel": 14,
+        "tracks": 0,
+        "ammo": 8,
+        "module": 5
+      },
+      "RECOVERY": {
+        "minimum": 3,
+        "maximum": 6,
+        "cap": 30,
+        "engine": 0,
+        "body": 22,
+        "barrel": 0,
+        "tracks": 3,
+        "ammo": 0,
+        "module": 10
+      },
+      "IMPACT": {
+        "minimum": 3,
+        "maximum": 6,
+        "cap": 28,
+        "engine": 6,
+        "body": 7,
+        "barrel": 0,
+        "tracks": 11,
+        "ammo": 0,
+        "module": 4
+      },
+      "DRONES": {
+        "minimum": 3,
+        "maximum": 5,
+        "cap": 24,
+        "engine": 0,
+        "body": 0,
+        "barrel": 5,
+        "tracks": 0,
+        "ammo": 0,
+        "module": 7
+      },
+      "FIRE_RATE": {
+        "minimum": 2,
+        "maximum": 4,
+        "cap": 18,
+        "engine": 4,
+        "body": 0,
+        "barrel": 17,
+        "tracks": 0,
+        "ammo": 7,
+        "module": 4
+      },
+      "VELOCITY": {
+        "minimum": 3,
+        "maximum": 6,
+        "cap": 30,
+        "engine": 0,
+        "body": 0,
+        "barrel": 10,
+        "tracks": 0,
+        "ammo": 12,
+        "module": 3
+      },
+      "CALIBER": {
+        "minimum": 2,
+        "maximum": 4,
+        "cap": 20,
+        "engine": 0,
+        "body": 0,
+        "barrel": 12,
+        "tracks": 0,
+        "ammo": 7,
+        "module": 2
+      },
+      "PIERCE": {
+        "minimum": 1,
+        "maximum": 1,
+        "cap": 2,
+        "engine": 0,
+        "body": 0,
+        "barrel": 3,
+        "tracks": 0,
+        "ammo": 5,
+        "module": 2
+      },
+      "CRIT_CHANCE": {
+        "minimum": 1,
+        "maximum": 2,
+        "cap": 10,
+        "engine": 0,
+        "body": 0,
+        "barrel": 8,
+        "tracks": 0,
+        "ammo": 9,
+        "module": 2
+      },
+      "CRIT_POWER": {
+        "minimum": 2,
+        "maximum": 5,
+        "cap": 28,
+        "engine": 0,
+        "body": 0,
+        "barrel": 6,
+        "tracks": 0,
+        "ammo": 10,
+        "module": 2
+      },
+      "RESISTANCE": {
+        "minimum": 2,
+        "maximum": 4,
+        "cap": 28,
+        "engine": 0,
+        "body": 22,
+        "barrel": 0,
+        "tracks": 9,
+        "ammo": 0,
+        "module": 7
+      },
+      "MAGNET": {
+        "minimum": 4,
+        "maximum": 7,
+        "cap": 38,
+        "engine": 8,
+        "body": 0,
+        "barrel": 0,
+        "tracks": 10,
+        "ammo": 0,
+        "module": 12
+      },
+      "PICKUP_EFFICIENCY": {
+        "minimum": 2,
+        "maximum": 4,
+        "cap": 20,
+        "engine": 8,
+        "body": 0,
+        "barrel": 0,
+        "tracks": 8,
+        "ammo": 0,
+        "module": 7
+      },
+      "COIN_INCOME": {
+        "minimum": 2,
+        "maximum": 4,
+        "cap": 20,
+        "engine": 7,
+        "body": 0,
+        "barrel": 0,
+        "tracks": 5,
+        "ammo": 0,
+        "module": 7
+      },
+      "SHOP_DISCOUNT": {
+        "minimum": 1,
+        "maximum": 3,
+        "cap": 15,
+        "engine": 0,
+        "body": 0,
+        "barrel": 0,
+        "tracks": 0,
+        "ammo": 0,
+        "module": 7
+      },
+      "REROLL_DISCOUNT": {
+        "minimum": 1,
+        "maximum": 3,
+        "cap": 15,
+        "engine": 0,
+        "body": 0,
+        "barrel": 0,
+        "tracks": 0,
+        "ammo": 0,
+        "module": 6
+      },
+      "EXPERIENCE": {
+        "minimum": 2,
+        "maximum": 4,
+        "cap": 18,
+        "engine": 0,
+        "body": 4,
+        "barrel": 0,
+        "tracks": 7,
+        "ammo": 0,
+        "module": 7
+      },
+      "DRONE_REPLACE": {
+        "minimum": 2,
+        "maximum": 5,
+        "cap": 20,
+        "engine": 6,
+        "body": 0,
+        "barrel": 0,
+        "tracks": 0,
+        "ammo": 0,
+        "module": 8
+      },
+      "DRONE_RANGE": {
+        "minimum": 2,
+        "maximum": 5,
+        "cap": 24,
+        "engine": 0,
+        "body": 0,
+        "barrel": 4,
+        "tracks": 0,
+        "ammo": 0,
+        "module": 6
+      },
+      "DRONE_HEALTH": {
+        "minimum": 4,
+        "maximum": 8,
+        "cap": 35,
+        "engine": 0,
+        "body": 7,
+        "barrel": 0,
+        "tracks": 0,
+        "ammo": 0,
+        "module": 7
+      },
+      "SHIELD_RECHARGE": {
+        "minimum": 3,
+        "maximum": 6,
+        "cap": 25,
+        "engine": 9,
+        "body": 11,
+        "barrel": 0,
+        "tracks": 0,
+        "ammo": 0,
+        "module": 7
+      },
+      "ABILITY_COOLDOWN": {
+        "minimum": 2,
+        "maximum": 5,
+        "cap": 20,
+        "engine": 7,
+        "body": 4,
+        "barrel": 0,
+        "tracks": 0,
+        "ammo": 0,
+        "module": 10
+      },
+      "HEAL": {
+        "minimum": 1,
+        "maximum": 1,
+        "cap": 2,
+        "engine": 0,
+        "body": 9,
+        "barrel": 0,
+        "tracks": 0,
+        "ammo": 0,
+        "module": 5
+      },
+      "UPGRADE_LUCK": {
+        "minimum": 1,
+        "maximum": 2,
+        "cap": 7,
+        "engine": 0,
+        "body": 0,
+        "barrel": 0,
+        "tracks": 0,
+        "ammo": 0,
+        "module": 6
+      }
+    },
     "forge": {
       "COMMON": {
         "rerollGold": 22,

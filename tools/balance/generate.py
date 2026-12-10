@@ -134,6 +134,17 @@ def check_relationships(data, schema):
     odds = [rarity[grade] for grade in ("common", "uncommon", "rare", "epic", "legendary", "mythic")]
     require(sum(odds) == 100 and odds == sorted(odds, reverse=True),
             "arsenal.rarity", "descending rarity probabilities must sum to 100")
+    modifier_rarities = data["arsenal"]["modifierRarities"]
+    modifier_grades = ("COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY", "MYTHIC")
+    for grade, capacity in zip(modifier_grades, range(1, 7)):
+        require(modifier_rarities[grade]["capacity"] == capacity,
+                f"arsenal.modifierRarities.{grade}.capacity", "capacity must match the saved rarity slot count")
+    modifier_stats = data["arsenal"]["modifierStats"]
+    for stat, rule in modifier_stats.items():
+        require(rule["minimum"] <= rule["maximum"], f"arsenal.modifierStats.{stat}", "inverted modifier range")
+    for slot in ("engine", "body", "barrel", "tracks", "ammo", "module"):
+        require(any(rule[slot] > 0 for rule in modifier_stats.values()),
+                f"arsenal.modifierStats.{slot}", "each gameplay category needs a modifier pool")
     ai = data["enemies"]["impossibleAi"]
     require(ai["reactionStartTicks"] >= ai["reactionEndTicks"], "enemies.impossibleAi", "late enemies must react at least as often")
     for field in ("lookahead", "sight", "steering", "aimLead"):
