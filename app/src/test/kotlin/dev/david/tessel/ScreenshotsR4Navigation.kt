@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.dp
 import dev.david.tessel.core.content.Difficulty
 import dev.david.tessel.core.content.FinishSlot
 import dev.david.tessel.core.content.TankEvolution
+import dev.david.tessel.core.content.Upgrades
 import dev.david.tessel.core.content.Workshop
 import dev.david.tessel.core.dev.DevScenario
 import dev.david.tessel.core.equipment.ArsenalCatalog
@@ -21,8 +22,10 @@ import dev.david.tessel.core.equipment.ArsenalLoadout
 import dev.david.tessel.core.equipment.ArsenalRunProgress
 import dev.david.tessel.core.equipment.ArsenalSlot
 import dev.david.tessel.core.sim.World
+import dev.david.tessel.core.sim.SHOP_SLOTS
 import dev.david.tessel.core.stats.Ledger
 import dev.david.tessel.platform.game.ShopView
+import dev.david.tessel.platform.game.ShopOffer
 import dev.david.tessel.platform.store.Settings
 import dev.david.tessel.ui.screens.HomeScreen
 import dev.david.tessel.ui.screens.PlayPanel
@@ -183,8 +186,17 @@ class ScreenshotsR4Navigation {
         pilot.applySoloArsenal(loadout,newRun=true,progress=ArsenalRunProgress.EMPTY)
         world.devOpenShop()
         pilot.coins[0]=2_840
-        val view=ShopView(world.stage,pilot.coins[0],pilot.hp[0],pilot.maxHp[0],emptyList(),0,0,false,0,false,
-            ability=world.shop.abilityData(world,0),arsenal=world.shop.arsenalRunSummary(world,0))
+        val shop=world.shop
+        val offers=(0 until SHOP_SLOTS).mapNotNull { slot ->
+            val id=shop.item(0,slot)
+            if(id<0)null else ShopOffer(slot,Upgrades.of(id).name,"",0,shop.rankCapacity(world,0,id),
+                shop.price(world,0,slot),false,shop.canBuy(world,0,slot),levels=shop.levelsBought(world,0,slot),
+                rarity=shop.rarity(0,slot),upgradeId=id)
+        }
+        check(offers.isNotEmpty())
+        val view=ShopView(world.stage,pilot.coins[0],pilot.hp[0],pilot.maxHp[0],offers,shop.healPrice(world),0,false,
+            shop.rerollPrice(world,0),shop.canReroll(world,0),
+            ability=shop.abilityData(world,0),arsenal=shop.arsenalRunSummary(world,0))
         ui.setContent { TesselTheme {
             UpgradeWorkspace(view,false,{},{},{},{},{},{_,_->},{})
         } }
@@ -192,6 +204,8 @@ class ScreenshotsR4Navigation {
         ui.onNodeWithText("Equipment skills").assertDoesNotExist()
         ui.onNodeWithText("Passives").assertDoesNotExist()
         capture("$size-upgrade-tree")
+        ui.onNodeWithText("Offers").performClick()
+        capture("$size-upgrade-offers")
         ui.onNodeWithText("Stats").performClick()
         ui.onNodeWithText("Movement speed",substring=false).assertIsDisplayed()
         ui.onNodeWithText(" u/s",substring=true).assertIsDisplayed()
