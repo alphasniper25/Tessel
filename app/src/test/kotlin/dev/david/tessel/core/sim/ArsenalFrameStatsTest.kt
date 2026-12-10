@@ -1,6 +1,7 @@
 package dev.david.tessel.core.sim
 
 import dev.david.tessel.core.content.*
+import dev.david.tessel.core.equipment.*
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -36,5 +37,26 @@ class ArsenalFrameStatsTest {
             if(frame.secret)assertEquals("Clear stage 35 as Basic",detail["Unlock"])
             assertTrue(spec.limitation.isNotBlank())
         }
+    }
+
+    @Test fun trainingStatsMatchDifficultyClassAndEquippedGear() {
+        val frame = TankEvolution.OVERSEER
+        val character = CharacterDef.VANGUARD
+        val difficulty = Difficulty.EASY
+        val loadout = ArsenalLoadout(listOf(ArsenalItem(1, ArsenalArchetype.FLEET_MODULE, ArsenalRarity.RARE, 6)))
+        val player = PlayerState().apply {
+            reset(1, difficulty.bonusHp)
+            chooseCharacter(0, character, difficulty.bonusHp)
+            evolution[0] = frame
+            maxHp[0] += frame.hullBonus
+            hp[0] = maxHp[0]
+            applySoloArsenal(loadout, newRun = true)
+        }
+        val stats = ArsenalFrameStats.forFrame(frame, character = character, equipment = loadout, difficulty = difficulty)
+        val primary = stats.primary.associate { it.label to it.value }
+        assertEquals(player.maxHp[0], primary.getValue("Base HP").toInt())
+        assertEquals(player.droneImpact(0), primary.getValue("Drone impact").toFloat(), .011f)
+        assertEquals(player.moveSpeed(0), primary.getValue("Movement").substringBefore(" ").toFloat(), .011f)
+        assertNotEquals(ArsenalFrameStats.forFrame(frame).primary, stats.primary)
     }
 }

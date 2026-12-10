@@ -36,13 +36,15 @@ open class ScreenshotsBuild58 {
         compose.setContent{TesselTheme{TankSpecializationScreen(current,
             {f->l.checkoutTank(f).also{current=l.copy()}},{_,_->false},{})}}
         for(frame in TankEvolution.entries.filter{it.tier==1}){
-            compose.onNodeWithContentDescription("Inspect ${frame.label}").assertIsDisplayed()
+            compose.onNodeWithTag("r4-tank-${frame.name}").assertIsDisplayed()
         }
-        compose.onNodeWithContentDescription("Inspect Prism Railgun").assertIsDisplayed()
+        compose.onNodeWithTag("r4-tank-PRISM").assertIsDisplayed()
         capture("four-starters")
-        compose.onNodeWithContentDescription("Inspect Rammer").performClick()
+        compose.onNodeWithTag("r4-tank-RAMMER").performClick()
+        compose.onNodeWithText("Tank training").performClick()
         compose.onNodeWithText("Unlock Rammer",substring=true).performScrollTo().performClick()
-        compose.onNodeWithContentDescription("Ring 1 · Ram damage").assertExists()
+        compose.onNodeWithText("Stat ranks").performClick()
+        compose.onNodeWithText("Ram damage").assertExists()
         capture("rammer-training")
     }
     @Test fun enemyAndBossAttackPixels(){
@@ -116,7 +118,7 @@ open class ScreenshotsBuild58 {
         image.recycle()
     }
 
-    @Test fun researchFamiliesAndNews(){
+    @Test fun selectedResearchFamilies(){
         val l=Ledger().apply{
             setTestWallet(false,true);check(buyTankCore())
             for(f in TankEvolution.entries){
@@ -125,38 +127,31 @@ open class ScreenshotsBuild58 {
             }
             setTestWallet(false,false)
         }
-        var home by mutableStateOf(false)
-        compose.setContent{TesselTheme{if(home)HomeScreen(Settings(),l,{},{},{},{})
-            else TankSpecializationScreen(l,{false},{_,_->false},{})}}
-        compose.onNodeWithContentDescription("Inspect Basic").assertIsDisplayed()
-        val discs=compose.onAllNodes(hasContentDescription("Inspect ",substring=true) or hasContentDescription("Ring ",substring=true)).fetchSemanticsNodes().map{it.boundsInRoot}
-        Assert.assertTrue(discs.size>5)
-        for(i in discs.indices){
-            val a=discs[i]
-            Assert.assertEquals(a.width,a.height,1.5f)
-            for(b in discs.drop(i+1)){
-                val distance=(a.center-b.center).getDistance()
-                Assert.assertTrue("Touching circles $a and $b",distance>(a.width+b.width)/2)
-            }
-        }
+        compose.setContent { TesselTheme { TankSpecializationScreen(l, { false }, { _, _ -> false }, {}) } }
+        compose.onNodeWithTag("r4-tank-graph").assertIsDisplayed()
         capture("root-neighbors")
-        for(f in listOf(TankEvolution.MACHINE,TankEvolution.MINIGUN,TankEvolution.GATLING,TankEvolution.MINIGUN,TankEvolution.MACHINE,TankEvolution.BASIC,TankEvolution.SNIPER,TankEvolution.OVERSEER)){
-            compose.onNodeWithContentDescription("Inspect ${f.label}").performClick()
-            compose.onNodeWithText(f.label).assertExists()
-            if(f.parent>=0)compose.onNodeWithContentDescription("Inspect ${TankEvolution.fromId(f.parent).label}").assertIsDisplayed()
-            capture("frame-"+f.name.lowercase())
+        for (frame in listOf(TankEvolution.MACHINE, TankEvolution.MINIGUN, TankEvolution.GATLING,
+            TankEvolution.BASIC, TankEvolution.SNIPER, TankEvolution.OVERSEER)) {
+            compose.onNodeWithTag("r4-tank-${frame.name}").performClick()
+            compose.onNodeWithText("Tank training").performClick()
+            compose.onNode(hasTestTag("selected-tank-preview") and hasContentDescription(frame.label)).assertIsDisplayed()
+            compose.onNodeWithTag("r4-tank-graph").assertDoesNotExist()
+            capture("frame-"+frame.name.lowercase())
+            compose.onNodeWithText("Tanks", substring = false).performClick()
+            compose.onNodeWithTag("r4-tank-${frame.name}").assertIsSelected()
         }
-        compose.runOnIdle{home=true};compose.onNodeWithText("News").performClick();capture("news")
     }
+
     @Test fun tankPrestigeOpensTheNextVisibleRing(){
         val f=TankEvolution.BASIC
         val l=Ledger().apply{grantTestCurrency(0,1000);check(buyTankCore());check(unlockTank(f))}
         var state by mutableStateOf(l.copy())
         compose.setContent{TesselTheme{TankSpecializationScreen(state,{false},{_,_->false},{},
             onPrestige={frame,expected->l.prestige(frame,expected).also{state=l.copy()}})}}
+        compose.onNodeWithText("Tank training").performClick()
+        compose.onNodeWithText("Stat ranks").performClick()
         for(target in 2..3){
-            val node=compose.onNodeWithContentDescription("Ring $target · Bullet damage")
-            node.performClick()
+            compose.onNodeWithText("Tier $target").performClick()
             compose.onNodeWithText("Reach level 10 with Basic",substring=true).assertExists()
             capture("ring-$target-locked")
             compose.runOnIdle{
@@ -183,8 +178,8 @@ open class ScreenshotsBuild58 {
         compose.setContent{TesselTheme{TankSpecializationScreen(state,{update(l.checkoutTank(it))},{t,id->update(l.buyTankResearch(t,id))},{},
             onLevelUp={update(l.buyTankLevel(it))},onTrain={t,id->update(l.trainTankRank(t,id))},
             onMastery={t,id->update(l.buyMasteryWithGate(t,id))},onLoadout={_,_->})}}
+        compose.onNodeWithText("Tank training").performClick()
         compose.onNodeWithText("Level 1").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Inspect Basic").performClick()
         compose.onNodeWithText("2 / 6 XP · Prestige 0").assertIsDisplayed()
         compose.onNodeWithText("Bullet damage").assertDoesNotExist()
         val before=l.gems
@@ -198,14 +193,14 @@ open class ScreenshotsBuild58 {
         }
         compose.onNodeWithText("3 / 8 XP · Prestige 0").assertIsDisplayed()
         capture("tank-level-core")
-        compose.onNodeWithContentDescription("Ring 1 · Bullet damage").performClick()
+        compose.onNodeWithText("Stat ranks").performClick()
         compose.onNodeWithTag("buy-tank-stat-0").performScrollTo()
         compose.onNodeWithText("Level 2").assertIsDisplayed()
         compose.onNodeWithTag("buy-tank-stat-0").performScrollTo().performClick()
         Assert.assertEquals(before-4,l.gems)
         Assert.assertEquals(1,l.masteryRank(f,ExpansionEffect.POWER))
         capture("tank-level-stat")
-        compose.onNodeWithContentDescription("Ring 2 · Bullet damage").performClick()
+        compose.onNodeWithText("Tier 2").performClick()
         compose.onNodeWithText("Level 2").assertIsDisplayed()
         compose.onNodeWithText("3 / 8 XP · Prestige 0").assertIsDisplayed()
     }
@@ -220,13 +215,24 @@ open class ScreenshotsBuild58 {
             0,1->key(screen){TankSpecializationScreen(state,{update(l.checkoutTank(it))},{f,id->update(l.buyTankResearch(f,id))},{},loadouts=kits,onLoadout={f,k->kits=kits+(f to k)},onPassives={},onUpgradeAll={q->update(l.upgradeTankStats(q.frame)==q)},onMastery={f,id->update(l.buyMasteryWithGate(f,id))})}
             else->WorkshopStore(Settings(),state,null,{ms->if(l.campaign.acceptWindow(Workshop.window(ms),Workshop.snapshot(l)))state=l.copy()},{false},{},clock={1000000000L},adState=AdState.OFF)
         }}}
-        capture("radial-overview");compose.onNodeWithContentDescription("Inspect Basic").performClick();compose.onNodeWithText("Unlock Basic",substring=true).performClick()
-        compose.onNodeWithContentDescription("Inspect Twin").performClick()
-        compose.onNodeWithContentDescription("Inspect Twin").performClick()
-        compose.onNodeWithText("Unlock Twin",substring=true).performClick();capture("twin-layer")
-        compose.onNodeWithContentDescription("Ring 1 · Bullet damage").performClick()
-        compose.onNodeWithTag("buy-tank-stat-0").performClick();capture("twin-next-rank")
-        compose.onNodeWithContentDescription("Inspect Twin").performClick();compose.onNodeWithText("Alternating fire").performScrollTo().performClick();capture("twin-ability");compose.onNodeWithTag("upgrade-all").performClick();compose.waitUntil(20000){compose.onAllNodesWithText("Buy ranks").fetchSemanticsNodes().isNotEmpty()};capture("upgrade-all");compose.onNodeWithText("Close").performClick()
+        capture("radial-overview")
+        compose.onNodeWithText("Tank training").performClick()
+        compose.onNodeWithText("Unlock Basic", substring = true).performClick()
+        compose.onNodeWithText("Tanks", substring = false).performClick()
+        compose.onNodeWithTag("r4-tank-TWIN").performClick()
+        compose.onNodeWithText("Tank training").performClick()
+        compose.onNodeWithText("Unlock Twin", substring = true).performClick()
+        capture("twin-layer")
+        compose.onNodeWithText("Stat ranks").performClick()
+        compose.onNodeWithTag("buy-tank-stat-0").performClick()
+        capture("twin-next-rank")
+        compose.onNodeWithText("Abilities").performClick()
+        compose.onNodeWithText("Alternating fire").performScrollTo().performClick()
+        capture("twin-ability")
+        compose.onNodeWithTag("upgrade-all").performClick()
+        compose.waitUntil(20000) { compose.onAllNodesWithText("Buy ranks").fetchSemanticsNodes().isNotEmpty() }
+        capture("upgrade-all")
+        compose.onNodeWithText("Close").performClick()
         compose.runOnIdle{screen=1};capture("basic-lineage")
         compose.runOnIdle{screen=2};capture("depot-stock");compose.onNodeWithText("Bodywork").performClick();capture("bodywork-sale")
         compose.onNodeWithText("Gold & Gems").performClick();capture("currency-packs")

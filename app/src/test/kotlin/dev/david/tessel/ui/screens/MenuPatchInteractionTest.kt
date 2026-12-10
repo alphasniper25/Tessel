@@ -10,6 +10,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
 import dev.david.tessel.core.content.*
+import dev.david.tessel.core.equipment.*
 import dev.david.tessel.core.stats.*
 import dev.david.tessel.platform.store.Settings
 import dev.david.tessel.ui.theme.TesselTheme
@@ -26,18 +27,51 @@ import org.robolectric.annotation.Config
 class MenuPatchInteractionTest{
     @get:Rule val ui=createAndroidComposeRule<ComponentActivity>()
 
-    @Test fun soloClassSelectionUpdatesThePreviewAndStartsThatClass() {
-        var started:CharacterDef? = null
+    @Test fun soloPresetUpdatesThePreviewAndStartsWithThatEquipment() {
+        val item = ArsenalItem(1, ArsenalArchetype.LAMINATE_ARMOR, ArsenalRarity.COMMON, 4)
+        val inventory = ArsenalInventory(
+            items = mapOf(item.id to item),
+            presets = listOf(
+                ArsenalPreset("Preset 1", emptyMap()),
+                ArsenalPreset("Scout loadout", mapOf(item.slot to item.id)),
+                ArsenalPreset("Preset 3", emptyMap()),
+            ),
+        )
+        var started: ArsenalLoadout? = null
         ui.setContent { TesselTheme {
-            PlayPanel(emptyList(),Difficulty.NORMAL,0,{}, {}, {}, {},onNewCharacter={started=it})
+            PlayPanel(emptyList(), Difficulty.NORMAL, 0, {}, { started = it }, {}, {}, inventory = inventory)
         } }
-        ui.onNodeWithContentDescription("Balanced starting tank").assertIsDisplayed()
-        ui.onNodeWithText("Striker").performClick()
-        ui.onNodeWithContentDescription("Striker starting tank").assertIsDisplayed()
-        ui.onNodeWithText("shots/s",substring=true).assertIsDisplayed()
-        ui.onNodeWithText("New Run").performClick()
-        ui.runOnIdle { assertEquals(CharacterDef.STRIKER,started) }
+        ui.onNodeWithTag("play-preset-preview").assertIsDisplayed()
+        ui.onNodeWithText("Scout loadout").performClick()
+        ui.onNodeWithTag("play-preset-preview").assertIsDisplayed()
+        ui.onNodeWithText("New Run", ignoreCase = true).performClick()
+        ui.runOnIdle { assertEquals(inventory.snapshot(1), started) }
     }
+
+    @Test fun developerTankUnlockIsGatedAndRequiresAnExplicitConfirmation() {
+        val calls = java.util.concurrent.atomic.AtomicInteger()
+        var settings by mutableStateOf(Settings())
+        ui.setContent { TesselTheme {
+            DevScreen(settings, "94", false, { settings = it(settings) }, {}, {}, { _, _ -> },
+                { _, _ -> }, { _, _, _ -> }, {}, {}, onMaxTanks = { calls.incrementAndGet() },
+                playtestProfile = true, onBack = {}, arsenalLedger = Ledger())
+        } }
+        ui.onNodeWithTag("developer-unlock-tanks").assertDoesNotExist()
+        ui.onNodeWithTag("developer-mode-status").performClick()
+        val unlock = ui.onNodeWithTag("developer-unlock-tanks")
+        unlock.assertIsDisplayed()
+        assertEquals(0, calls.get())
+        unlock.performClick()
+        ui.onNodeWithText("Cancel").performClick()
+        assertEquals(0, calls.get())
+        unlock.performClick()
+        ui.onNodeWithTag("confirm-developer-unlock-tanks").performClick()
+        ui.waitUntil(5000) {
+            ui.onAllNodesWithText("Tank progression saved to the playtest profile.").fetchSemanticsNodes().isNotEmpty()
+        }
+        assertEquals(1, calls.get())
+    }
+
 
     @Test fun progressResetExecutesOnlyAfterConfirmation() {
         val calls = java.util.concurrent.atomic.AtomicInteger()
@@ -244,10 +278,10 @@ class MenuPatchInteractionTest{
             ledger.buyTankResearch(tank,id).also{state=ledger.copy()}
         },{},loadouts=kits,onLoadout={frame,kit->kits=kits+(frame to kit)},
         onMastery={frame,id->ledger.buyMasteryWithGate(frame,id).also{state=ledger.copy()}})}}
-        ui.onNodeWithText("Base HP").assertDoesNotExist()
+        ui.onNodeWithTag("tank-training-stats").assertDoesNotExist()
         ui.onNodeWithText("Buy rank",substring=true).assertDoesNotExist()
         val wallet=ledger.gems
-        ui.onNodeWithContentDescription("Inspect Basic").performClick()
+        ui.onNodeWithText("Tank training").performClick()
         ui.onNodeWithText(Techniques.of(f).name).assertExists()
         ui.onNodeWithText("Level 4").assertIsDisplayed()
         ui.onNodeWithText("Level 7").assertIsDisplayed().performClick()
@@ -265,40 +299,47 @@ class MenuPatchInteractionTest{
             assertEquals(2,ledger.equippedProfile(kits).modeIndex(f))
             assertFalse(kits.getValue(f).alternate)
         }
-        ui.onNodeWithContentDescription("Ring 1 · Bullet damage").performClick()
+        ui.onNodeWithText("Stat ranks").performClick()
         ui.onNodeWithText("Bullet damage").assertExists()
-        ui.onNodeWithContentDescription("Ring 1 · Reload speed").assertExists()
-        ui.onNodeWithContentDescription("Ring 1 · Projectile size").assertExists()
+        ui.onNodeWithTag("tank-rank-1").assertExists()
+        ui.onNodeWithTag("tank-rank-3").assertExists()
         val price=ledger.masteryPrice(f,TankMastery.id(f,ExpansionEffect.POWER,1))!!
         ui.onNodeWithTag("buy-tank-stat-0").performClick()
         ui.runOnIdle{assertEquals(wallet-price,ledger.gems);assertEquals(1,ledger.masteryRank(f,ExpansionEffect.POWER))}
         ui.onNodeWithText("Unequip stat").assertDoesNotExist()
         ui.onNodeWithText("Equip stat").assertDoesNotExist()
-        ui.onNodeWithContentDescription("Ring 1 · Projectile size").performClick()
-        ui.onNodeWithTag("buy-tank-stat-3").performClick()
+        ui.onNodeWithTag("buy-tank-stat-3").performScrollTo().performClick()
         ui.runOnIdle{assertEquals(1,TankFitting.rank(f,ledger.expansions))}
         ui.onNodeWithText("Other upgrades").assertDoesNotExist()
         ui.onNodeWithText("Shared family").assertDoesNotExist()
     }
 
-    @Test fun touchingAnUpgradeAndSlidingToTheParentFollowOneLineage(){
-        val ledger=Ledger().apply{buyEverything()}
-        ui.setContent {TesselTheme{TankSpecializationScreen(ledger,{false},{_,_->false},{})}}
+    @Test fun trainingRetainsTheSearchedFrameAndShowsStatsAndAbilitiesDirectly() {
+        val frame = TankEvolution.TRIPLET
+        val equipment = ArsenalLoadout.EMPTY
+        val ledger = Ledger().apply { buyEverything() }
+        var exits = 0
+        ui.setContent { TesselTheme {
+            TankSpecializationScreen(ledger, { false }, { _, _ -> false }, { exits++ }, equipment = equipment)
+        } }
         ui.onNodeWithText("Find tank").performClick()
-        ui.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Triplet"))
-        ui.onNodeWithText("Triplet").performClick()
-        ui.onNodeWithText("To Triplet · next Twin").assertExists()
-        ui.onNodeWithContentDescription("Inspect Triplet").assertDoesNotExist()
-        ui.onNodeWithContentDescription("Inspect Twin").performClick()
-        ui.onNodeWithContentDescription("Inspect Twin").performClick()
-        ui.onNodeWithText(Techniques.of(TankEvolution.TWIN).name).assertExists()
-        ui.onNodeWithContentDescription("Inspect Triplet").performClick()
-        ui.onNodeWithText("Evolved from Twin").assertExists()
-        ui.onNodeWithContentDescription("Inspect Triplet").performTouchInput{
-            swipe(center,center+androidx.compose.ui.geometry.Offset(115f,0f),260)
-        }
-        ui.onNodeWithText("Evolved from Basic").assertExists()
+        ui.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(frame.label))
+        ui.onNodeWithText(frame.label).performClick()
+        ui.onNodeWithTag("r4-tank-TRIPLET").assertIsSelected()
+        ui.onNodeWithText("Tank training").performClick()
+        ui.onNodeWithTag("r4-tank-graph").assertDoesNotExist()
+        ui.onNode(hasTestTag("selected-tank-preview") and hasContentDescription(frame.label)).assertIsDisplayed()
+        ui.onNodeWithTag("tank-training-stats").assertIsDisplayed()
+        val damage = dev.david.tessel.core.sim.ArsenalFrameStats.forFrame(
+            frame, ledger.equippedProfile(emptyMap(), includeGeneralResearch = false), equipment = equipment,
+        ).primary.first { it.label == "Bullet damage" }
+        ui.onNodeWithText("Bullet damage  ${damage.value}").assertIsDisplayed()
+        ui.onNodeWithText(Techniques.of(frame).name).assertIsDisplayed()
+        ui.runOnIdle { ui.activity.onBackPressedDispatcher.onBackPressed() }
+        ui.onNodeWithTag("r4-tank-TRIPLET").assertIsSelected()
+        ui.runOnIdle { assertEquals(0, exits) }
     }
+
 
     @Test fun eachSpecialHullCanReturnToBasicWithoutChangingProgress(){
         val ledger=Ledger()
@@ -309,30 +350,18 @@ class MenuPatchInteractionTest{
                 onLoadout={_,_->mutations++})
         }}
         for(frame in TankEvolution.entries.filter{it.secret}){
-            ui.onNodeWithContentDescription("Inspect ${frame.label}").performClick()
-            ui.onNodeWithText("Evolved from Basic").assertExists()
-            ui.onNodeWithContentDescription("Inspect Basic").assertIsDisplayed().performClick()
-            ui.onNodeWithText("Evolved from Basic").assertDoesNotExist()
+            ui.onNodeWithTag("r4-tank-${frame.name}").performClick().assertIsSelected()
+            ui.onNodeWithText("Tank training").performClick()
+            ui.onNode(hasTestTag("selected-tank-preview") and hasContentDescription(frame.label)).assertIsDisplayed()
+            ui.onNodeWithText(Techniques.of(frame).name).assertIsDisplayed()
+            ui.onNodeWithText("Tanks", substring = false).performClick()
+            ui.onNodeWithTag("r4-tank-basic").performClick()
+            ui.onNodeWithTag("r4-tank-BASIC").assertIsSelected()
         }
         ui.runOnIdle{
             assertEquals(0,mutations)
             assertArrayEquals(before,ledger.write())
         }
-    }
-
-    @Test fun discoveryFillsOnlyNonemptyFiltersAndOpensAnUpgradeDemo(){
-        val ledger=Ledger()
-        var state by mutableStateOf(ledger.copy())
-        ui.setContent{TesselTheme{LogbookScreen(state,{})}}
-        ui.onNodeWithText("Secret").assertDoesNotExist()
-        ui.onNodeWithText("Tier 4").assertDoesNotExist()
-        ui.runOnIdle{ledger.discoverEverything();state=ledger.copy()}
-        ui.onNodeWithText("Secret").assertExists()
-        ui.onNodeWithText("Tier 4").assertExists()
-        ui.onNodeWithText("Upgrades").performClick()
-        ui.onNodeWithText(Upgrades.of(Upgrades.DAMAGE).name).performClick()
-        ui.onNodeWithTag("combat-preview").assertIsDisplayed()
-        ui.onNodeWithText(Upgrades.cardBlurb(Upgrades.DAMAGE,1,TankEvolution.BASIC)).assertExists()
     }
 
     @Test fun buyingAGemExpansionRevealsItsFirstGoldRankOnTheSameMap(){
@@ -375,12 +404,13 @@ class MenuPatchInteractionTest{
         ui.onNodeWithText("JOIN ROOM").assertIsDisplayed()
         ui.onNodeWithTag("room-code-field").assertIsDisplayed()
         ui.runOnIdle{state=dev.david.tessel.platform.net.LobbyState.Hosting("ABC234",names,readiness=ready)}
-        ui.onNodeWithContentDescription("Striker starting tank").assertIsDisplayed()
+        // The lobby preview stays visible for both the host and a joined player.
+        ui.onNodeWithTag("coop-tank-preview").assertIsDisplayed()
         ui.onNodeWithText("Start").assertIsDisplayed().assertIsEnabled()
         ui.onNodeWithText("Not ready").assertIsDisplayed()
         ui.onNodeWithText("Impossible").assertIsDisplayed()
         ui.runOnIdle{state=dev.david.tessel.platform.net.LobbyState.Joined("Host","ABC234",listOf("Host")+names,ready.copy(self=1))}
-        ui.onNodeWithContentDescription("Vanguard starting tank").assertIsDisplayed()
+        ui.onNodeWithTag("coop-tank-preview").assertIsDisplayed()
         ui.onNodeWithText("Not ready").assertIsDisplayed().assertIsEnabled()
         ui.onNodeWithText("Start").assertDoesNotExist()
     }

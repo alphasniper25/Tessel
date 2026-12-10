@@ -40,6 +40,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import dev.david.tessel.BuildConfig
 import dev.david.tessel.core.content.Perks
 import dev.david.tessel.core.content.Upgrades
@@ -152,6 +153,7 @@ fun DevScreen(
             onFrameTime={onChange { it.copy(showStats=!it.showStats) }},
             showStats=settings.showStats,onUpdates=onCheckUpdates,onAdvanced={advanced=true},
             enabled=settings.devUnlocked,onEnable={setDeveloperEnabled(true)},backLabel=backLabel,
+            onMaxTanks=onMaxTanks.takeUnless{inRun},playtestProfile=playtestProfile,
         )
         return
     }
@@ -178,6 +180,10 @@ fun DevScreen(
                 Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(top = Space.x2),
                 verticalArrangement = Arrangement.spacedBy(Space.x6),
             ) {
+                if (onMaxTanks != null && !inRun) {
+                    DeveloperTankUnlock(onMaxTanks, if (playtestProfile) "playtest profile" else "main profile",
+                        Modifier.fillMaxWidth().height(40.dp))
+                }
                 if (!inRun || sandbox) {
                     BossPracticeControls(difficulty, { difficulty = it }, onStartRun)
                 }
@@ -195,21 +201,20 @@ fun DevScreen(
                         var busy by remember{mutableStateOf(false)}
                         var status by remember{mutableStateOf("")}
                         var confirming by rememberSaveable{mutableStateOf(false)}
-                        if(onCatalog!=null){
-                            fun apply(buy:Boolean,tanks:Boolean=false){
-                                if(busy)return
-                                busy=true
+                        if (onCatalog != null) {
+                            ActionLine("Buy all","Max all shop items, abilities, tank levels and research. Prestige the passive tree and every tank to the cap.",!busy) {
+                                busy = true
                                 scope.launch {
                                     try {
-                                        val n=withContext(Dispatchers.IO){if(tanks)onMaxTanks?.invoke() ?: 0 else onCatalog(buy)}
-                                        status=when { n<0->"Changes could not be saved"; n==0->"Already complete"; buy->"$n unlocks saved"; else->"$n entries discovered" }
-                                    }finally{busy=false}
+                                        val n = withContext(Dispatchers.IO) { onCatalog(true) }
+                                        status = when {
+                                            n < 0 -> "Changes could not be saved"
+                                            n == 0 -> "Already complete"
+                                            else -> "$n unlocks saved"
+                                        }
+                                    } finally { busy = false }
                                 }
                             }
-                            ActionLine("Buy all","Max all shop items, abilities, tank levels and research. Prestige the passive tree and every tank to the cap.",!busy){apply(true)}
-                            if(onMaxTanks!=null)ActionLine("Max tank tree","Unlock all 33 tanks, prestige tiers, stat ranks, abilities and drone commands.",!busy){apply(true,true)}
-                            ActionLine("Discover all","Reveal every tank, enemy, perk and upgrade in the Logbook.",!busy){apply(false)}
-
                         }
                         ToggleRow("Infinite Gold",dev.infiniteGold,{v->change{it.copy(infiniteGold=v)}})
                         ToggleRow("Infinite Gems",dev.infiniteGems,{v->change{it.copy(infiniteGems=v)}})
@@ -470,6 +475,8 @@ internal fun R4DeveloperPanel(
     enabled:Boolean = true,
     onEnable:()->Unit = {},
     backLabel:String = "Home",
+    onMaxTanks:(()->Int)? = null,
+    playtestProfile:Boolean = false,
 ) {
     val c=Theme.colors
     AdaptiveMenu {
@@ -501,6 +508,10 @@ internal fun R4DeveloperPanel(
                 Column(Modifier.weight(.40f).fillMaxHeight().depotPanel().verticalScroll(rememberScrollState()).padding(8.dp),
                     verticalArrangement=Arrangement.spacedBy(4.dp)) {
                     FitText("Tools",18f,c.ink,Modifier.fillMaxWidth(),true)
+                    if (onMaxTanks != null) {
+                        DeveloperTankUnlock(onMaxTanks, if (playtestProfile) "playtest profile" else "main profile",
+                            Modifier.fillMaxWidth().height(40.dp))
+                    }
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
                         DepotAction("Equipment",{onPreview("equipment")},Modifier.weight(1f).height(40.dp))
                         if(onLab!=null) DepotAction("Generator",onLab,Modifier.weight(1f).height(40.dp))
@@ -519,6 +530,55 @@ internal fun R4DeveloperPanel(
                         Modifier.fillMaxWidth().height(40.dp))
                     if(onUpdates!=null) DepotAction("Check for updates",onUpdates,Modifier.fillMaxWidth().height(40.dp))
                 }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun DeveloperTankUnlock(
+    unlock: () -> Int,
+    profileName: String,
+    modifier: Modifier,
+    compact: Boolean = false,
+) {
+    val c = Theme.colors
+    val scope = rememberCoroutineScope()
+    var confirming by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf<String?>(null) }
+    DepotAction(
+        if (compact) "Max tanks" else "Unlock all tanks & abilities",
+        { result = null; confirming = true },
+        modifier.testTag(if (compact) "max-tank-tree" else "developer-unlock-tanks"),
+    )
+    if (confirming) Dialog(onDismissRequest = { if (!busy) confirming = false }) {
+        Column(
+            Modifier.widthIn(max = 380.dp).depotPanel().padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            FitText("Unlock all tanks & abilities", 19f, c.ink, Modifier.fillMaxWidth(), true)
+            val summary = result ?: if (busy) "Saving tank progression…"
+                else "Unlocks all tanks and abilities and maxes levels, prestige and stat ranks on the $profileName." +
+                    if (profileName == "playtest profile") "" else " To keep your main progress separate, switch to the playtest profile first."
+            FitText(summary, 14f, c.ink2, Modifier.fillMaxWidth(), maxLines = 5)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                SmallButton(if (result == null) "Cancel" else "Close", { confirming = false },
+                    Modifier.weight(1f), enabled = !busy)
+                if (result == null) SmallButton("Confirm unlock", {
+                    if (!busy) {
+                        busy = true
+                        scope.launch {
+                            try {
+                                result = when (withContext(Dispatchers.IO) { unlock() }) {
+                                    -1 -> "Tank progression could not be saved. Return Home and try again."
+                                    0 -> "Tank progression is already complete."
+                                    else -> "Tank progression saved to the $profileName."
+                                }
+                            } finally { busy = false }
+                        }
+                    }
+                }, Modifier.weight(1f).testTag("confirm-developer-unlock-tanks"), enabled = !busy, active = true)
             }
         }
     }
