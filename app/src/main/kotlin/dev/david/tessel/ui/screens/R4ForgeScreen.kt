@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import dev.david.tessel.BuildConfig
@@ -72,7 +73,7 @@ internal fun R4ForgeScreen(
         if (grouped) ordered.sortedBy { it.slot.parentCategory.id } else ordered
     }
     val item = listed.firstOrNull { it.id == selected } ?: listed.firstOrNull()
-    val quotes = remember(inventory, item) {
+    val quotes = remember(inventory, item, ledger) {
         if (item == null) emptyMap() else ArsenalForgeAction.entries.mapNotNull { action ->
             store.forgeQuote(item.id, action)?.let { action to it }
         }.toMap()
@@ -85,10 +86,16 @@ internal fun R4ForgeScreen(
                 verticalArrangement = Arrangement.spacedBy(5.dp),
             ) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    SmallButton(if (favorites) "Favorites" else "All equipment", {
-                        favorites = !favorites
+                    SmallButton("Favorites", {
+                        favorites = true
                         grid.requestScrollToItem(0)
-                    }, Modifier.weight(1f).height(36.dp).testTag("forge-favorites"), active = favorites, enabled = !txn.busy)
+                    }, Modifier.weight(.87f).height(36.dp).testTag("forge-favorites")
+                        .semantics { this.selected = favorites }, active = favorites, enabled = !txn.busy)
+                    SmallButton("All", {
+                        favorites = false
+                        grid.requestScrollToItem(0)
+                    }, Modifier.weight(.59f).height(36.dp).testTag("forge-all")
+                        .semantics { this.selected = !favorites }, active = !favorites, enabled = !txn.busy)
                     SmallButton(sort.rarity.label, {
                         sort.cycleRarity()
                         grid.requestScrollToItem(0)
