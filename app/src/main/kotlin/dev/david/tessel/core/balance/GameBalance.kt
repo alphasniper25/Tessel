@@ -2,7 +2,7 @@
 package dev.david.tessel.core.balance
 
 object GameBalance {
-    const val CHECKSUM = "8bece6f79a92a734655150ebef0cf63ab5d171f938098c521c5738f20c3ac3a3"
+    const val CHECKSUM = "f8882c461b5a0f785df10a3f23850c3fd614105f0035b6efd1d58bfae33af3d3"
     class EquipmentModifierRarity(
         val capacity: Int,
         val strengthPercent: Int,
@@ -173,6 +173,14 @@ object GameBalance {
     )
     const val schemaVersion: Int = 2
     object Arsenal {
+        object ImpossibleCampaign {
+            const val projectileDamage: Float = 0.96f
+            const val fireRate: Float = 0.98f
+            const val clearBase: Float = 1.13f
+            const val killBonus: Float = 1.18f
+            const val performanceCap: Float = 1.08f
+            const val cardPrice: Float = 0.94f
+        }
         object ModifierLimits {
             const val weaponRatePercent: Int = 26
             const val droneRatePercent: Int = 30

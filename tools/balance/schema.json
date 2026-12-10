@@ -10,6 +10,41 @@
     "arsenal": {
       "type": "object",
       "properties": {
+        "impossibleCampaign": {
+          "type": "object",
+          "properties": {
+            "projectileDamage": {
+              "type": "number",
+              "minimum": 0.75,
+              "maximum": 1.0
+            },
+            "fireRate": {
+              "type": "number",
+              "minimum": 0.75,
+              "maximum": 1.0
+            },
+            "clearBase": {
+              "type": "number",
+              "minimum": 1.0,
+              "maximum": 1.5
+            },
+            "killBonus": {
+              "type": "number",
+              "minimum": 1.0,
+              "maximum": 1.5
+            },
+            "performanceCap": {
+              "type": "number",
+              "minimum": 1.0,
+              "maximum": 1.5
+            },
+            "cardPrice": {
+              "type": "number",
+              "minimum": 0.75,
+              "maximum": 1.0
+            }
+          }
+        },
         "modifierLimits": {
           "type": "object",
           "properties": {

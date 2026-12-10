@@ -28,10 +28,10 @@ GRADES = ("common", "uncommon", "rare", "epic", "legendary", "mythic")
 COUNTS = {
     "equipment": 110_000, "combat": 10_032, "boss": 240,
     "campaign": 16, "calibration": 528, "pickup": 2_000, "loot": 20_000, "forge": 24_000,
-    "forge-combat": 1_188,
+    "forge-combat": 1_188, "role-ai": 1_584, "role-endurance": 48,
 }
 CHUNK = {"equipment": 10_000, "combat": 836, "boss": 40, "campaign": 4,
-         "pickup": 500, "loot": 2_000, "calibration": 24, "forge": 2_000, "forge-combat": 24}
+         "pickup": 500, "loot": 2_000, "calibration": 24, "forge": 2_000, "forge-combat": 24, "role-ai": 24, "role-endurance": 6}
 
 
 def atomic_text(path, text):
@@ -142,6 +142,41 @@ internal fun calibrationSkill(world: World): Boolean =
         if task == "forge-combat":
             main = "ForgeCombatTuningLabKt"
             lab.append(ROOT / "development/ForgeCombatTuningLab.kt")
+    if task in ("role-ai", "role-endurance"):
+        main = "RoleCampaignLabKt"
+        source_root = ROOT
+        if reference:
+            source_root, _ = historical_core(out, reference)
+            core = source_root / CORE.relative_to(ROOT)
+            palette = source_root / PALETTE.relative_to(ROOT)
+            generated = (core / "balance/GameBalance.kt").read_text(encoding="utf-8")
+        lab = [ROOT / "development/RoleCampaignLab.kt", source_root / "development/HeadlessMonth.kt"]
+        equipped = (core / "equipment/ArsenalCatalog.kt").is_file()
+        if equipped:
+            lab.append(ROOT / "development/RoleEquipment.kt")
+            equipment_adapter = "internal fun roleBuyLegacySkill(world: World) = false"
+        else:
+            equipment_adapter = """internal fun roleEquip(world: World, profile: Int, rng: Rng) = 0
+internal fun roleBuyLegacySkill(world: World) =
+    SkillGraph.nodes.any { world.shop.buySkill(world, 0, it.id) }"""
+        world_source = (core / "sim/World.kt").read_text(encoding="utf-8")
+        if "fun enemyAiMetrics(" in world_source:
+            telemetry_adapter = """internal fun beginRoleMetrics(world: World) { world.enemyAiDiagnosticsEnabled = true }
+internal fun readRoleMetrics(world: World): List<Long> = with(world.enemyAiMetrics()) {
+    listOf(decisions, projectileChecks, dodgeAttempts, dodges, interceptionAttempts, interceptions,
+        hostileShots, hostileHits, tacticalNanos)
+}"""
+        else:
+            telemetry_adapter = """internal fun beginRoleMetrics(world: World) = Unit
+internal fun readRoleMetrics(world: World) = List(9) { -1L }"""
+        adapter_body = ('@file:Suppress("UNUSED_PARAMETER")\npackage dev.david.tessel.core.sim\n'
+                        'import dev.david.tessel.core.content.SkillGraph\n'
+                        'import dev.david.tessel.core.rng.Rng\n\n'
+                        + equipment_adapter + "\n\n" + telemetry_adapter + "\n")
+        adapter_digest = hashlib.sha256(adapter_body.encode()).hexdigest()[:12]
+        adapter = out / f"role-adapter-{adapter_digest}.kt"
+        atomic_text(adapter, adapter_body)
+        lab.append(adapter)
     sources = [p for p in sorted(core.rglob("*.kt")) if p.name != "GameBalance.kt"] + [palette] + lab
     digest = hashlib.sha256(generated.encode())
     for path in sources + [Path(__file__)]:
@@ -201,13 +236,42 @@ def summary(kind, data):
 
     def numeric(field):
         values = sorted(float(row[field]) for row in data
-                        if kind not in ("calibration", "forge-combat") or float(row[field]) >= 0)
+                        if kind not in ("calibration", "forge-combat", "role-ai", "role-endurance") or float(row[field]) >= 0)
         if not values:
             return {"mean": 0.0, "max": 0.0, "p95": 0.0}
         return {"mean": round(statistics.fmean(values), 4), "max": values[-1],
                 "p95": values[math.ceil(0.95 * len(values)) - 1]}
 
-    if kind in ("calibration", "forge-combat"):
+    if kind in ("role-ai", "role-endurance"):
+        def total(field, subset):
+            return sum(max(0.0, float(row[field])) for row in subset)
+
+        def ratio(numerator, denominator, subset):
+            return round(total(numerator, subset) / max(1.0, total(denominator, subset)), 4)
+
+        result.update(
+            frame_difficulty_pairs=len({(row["frame"], row["difficulty"]) for row in data}),
+            drivers=dict(Counter(row["style"] for row in data)),
+            cohorts={
+                f"{difficulty}:{policy}": {
+                    "runs": len(group),
+                    "boss_clears": sum(int(row["boss_ticks"]) >= 0 for row in group),
+                    "victories": sum(row["victory"] == "true" for row in group),
+                    "survival_seconds": round(total("ticks", group) / len(group) / 60, 2),
+                    "hostile_hit_event_rate": ratio("hostile_hit_events", "hostile_spawns", group),
+                    "mean_affordable_at_shops": ratio("affordable", "shops", group),
+                    "surrounded_rate": ratio("surrounded", "formation_samples", group),
+                    "mean_largest_sector_share": ratio("cluster_total", "formation_samples", group),
+                }
+                for difficulty, policy in sorted({(row["difficulty"], row["spending"]) for row in data})
+                if (group := [row for row in data if row["difficulty"] == difficulty and row["spending"] == policy])
+            },
+            native_role_metrics_available=any(int(row["decisions"]) >= 0 for row in data),
+        )
+        fields = ("ticks", "stage", "hits", "hp_lost", "income", "first_coins", "affordable", "buys", "boss_ticks",
+                  "step_mean_ns", "step_p95_ns", "decisions", "projectile_checks", "dodge_attempts", "dodges",
+                  "interception_attempts", "interceptions", "native_hostile_shots", "native_hostile_hits", "tactical_ns")
+    elif kind in ("calibration", "forge-combat"):
         result.update(
             frame_difficulty_pairs=len({(row["frame"], row["difficulty"]) for row in data}),
             loadouts=dict(Counter(row["loadout"] for row in data)),
@@ -290,7 +354,7 @@ def simulate(options, config, generated):
     output.mkdir(parents=True, exist_ok=True)
     if options.task in ("full", "quick"):
         counts = {kind: count for kind, count in COUNTS.items()
-                  if kind not in ("calibration", "forge", "forge-combat")} if options.task == "full" else {
+                  if kind not in ("calibration", "forge", "forge-combat", "role-ai", "role-endurance")} if options.task == "full" else {
             "equipment": 360, "combat": 132, "boss": 40, "campaign": 4, "pickup": 132, "loot": 80,
         }
     elif options.task == "economy":
@@ -415,15 +479,15 @@ def main():
     parser.add_argument("--out", type=Path, default=ROOT.parent / "Builds/Balance")
     parser.add_argument("--mode", choices=("base", "garage"), default="garage")
     parser.add_argument("--against", type=Path)
-    parser.add_argument("--reference", help="Historical Git commit for the calibration task")
+    parser.add_argument("--reference", help="Historical Git commit for calibration and enemy role benchmarks")
     parser.add_argument("--seed", type=int, default=20261210)
     parser.add_argument("--samples", type=int)
     parser.add_argument("--workers", type=int, default=min(4, os.cpu_count() or 1))
     options = parser.parse_args()
     if not 1 <= options.workers <= 8 or options.samples is not None and options.samples < 1:
         parser.error("Use positive sample counts and 1–8 workers.")
-    if options.reference and options.task != "calibration":
-        parser.error("--reference is only available for calibration")
+    if options.reference and options.task not in ("calibration", "role-ai", "role-endurance"):
+        parser.error("--reference is only available for calibration and enemy role benchmarks")
     options.out = options.out.resolve()
     options.config = options.config.resolve()
     options.out.mkdir(parents=True, exist_ok=True)

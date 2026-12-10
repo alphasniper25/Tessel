@@ -6,6 +6,7 @@ import dev.david.tessel.core.content.TankEvolution
 import dev.david.tessel.core.content.droneSpec
 import dev.david.tessel.core.content.Balance
 import dev.david.tessel.core.content.CharacterDef
+import dev.david.tessel.core.content.Difficulty
 import dev.david.tessel.core.content.Elite
 import dev.david.tessel.core.content.PassiveExpansion
 import dev.david.tessel.core.content.SpecializationFamily
@@ -41,7 +42,9 @@ class PlayerState {
         private set
     internal var soloArsenalProgress: ArsenalRunProgress? = null
         private set
+    internal var campaignDifficulty: Difficulty = Difficulty.NORMAL
     internal fun calibratedArsenal(p: Int): Boolean = p == 0 && soloArsenalProgress != null
+    internal fun impossibleArsenal(p: Int): Boolean = calibratedArsenal(p) && campaignDifficulty == Difficulty.IMPOSSIBLE
 
     private var arsenalFactors: Array<FloatArray>? = null
     private val arsenalBonuses = IntArray(SkillBonus.entries.size)
@@ -74,6 +77,7 @@ class PlayerState {
             applySoloArsenal(ArsenalLoadout.EMPTY, newRun = false)
             return
         }
+        campaignDifficulty = source.campaignDifficulty
         soloArsenal = source.soloArsenal
         soloArsenalProgress = source.soloArsenalProgress
         arsenalFactors = source.arsenalFactors
@@ -262,6 +266,7 @@ class PlayerState {
             else -> Unit
         }
         if (calibratedArsenal(p)) d *= B.Arsenal.Campaign.projectileDamage
+        if (impossibleArsenal(p)) d *= B.Arsenal.ImpossibleCampaign.projectileDamage
         d *= lastStandFactor(p)
         if (surge[p] > 0) d *= Elite.SURGE_DAMAGE
         return d * (selectedMode(p)?.damage ?: 1f) * evolution[p].damage * skillFactor(p,SkillBonus.DAMAGE) * expansionFactor(p,ExpansionEffect.POWER) * techniqueMultiplier(p,TechniqueBoost.POWER) * (if(evolution[p].drones) 1f + upgradeDelta(p,UpgradeStat.DRONE_POWER) else 1f) * arsenalFactor(p,ArsenalStat.DAMAGE)
@@ -270,6 +275,7 @@ class PlayerState {
     fun fireRate(p: Int): Float {
         var r = scaled(p, UpgradeStat.FIRE_RATE, Balance.FIRE_RATE) * character[p].fireScale
         if (calibratedArsenal(p)) r *= B.Arsenal.Campaign.fireRate
+        if (impossibleArsenal(p)) r *= B.Arsenal.ImpossibleCampaign.fireRate
         if (has(p, Perks.OVERCLOCK) && sinceHit[p] >= OVERCLOCK_TICKS) r *= B.Tanks.Perks.overclockRate
         if (has(p, Perks.HEAVY_ROUNDS)) r *= B.Tanks.Perks.heavyRoundsFire
         if (surge[p] > 0) r *= Elite.SURGE_FIRE
@@ -329,6 +335,7 @@ class PlayerState {
         val spec=evolution[p].droneSpec?:return 0
         var rate=(1f+upgradeDelta(p,UpgradeStat.FIRE_RATE)+extra)*character[p].fireScale*skillFactor(p,SkillBonus.FIRE_RATE)*expansionFactor(p,ExpansionEffect.TEMPO)*weaponRateFactor(p, drones = true)
         if (calibratedArsenal(p)) rate *= B.Arsenal.Campaign.fireRate
+        if (impossibleArsenal(p)) rate *= B.Arsenal.ImpossibleCampaign.fireRate
         if(has(p,Perks.HEAVY_ROUNDS))rate*=B.Tanks.Perks.heavyRoundsFire
         if(temporary&&has(p,Perks.OVERCLOCK)&&sinceHit[p]>=OVERCLOCK_TICKS)rate*=B.Tanks.Perks.overclockRate
         if(temporary&&surge[p]>0)rate*=Elite.SURGE_FIRE
@@ -383,6 +390,7 @@ class PlayerState {
     fun reset(count: Int, bonusHp: Int = 0) {
         soloArsenal = ArsenalLoadout.EMPTY
         soloArsenalProgress = null
+        campaignDifficulty = Difficulty.NORMAL
         arsenalFactors = null
         arsenalBonuses.fill(0)
         for (i in 0 until MAX_PLAYERS) {

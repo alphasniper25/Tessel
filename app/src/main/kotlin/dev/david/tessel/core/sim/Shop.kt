@@ -320,6 +320,7 @@ class Shop {
         total *= 1.0 - w.players.skill(p,SkillBonus.CARD_DISCOUNT)*.01
         total *= w.players.runLayers[p].discount(GeneralTrack.TRADE)
         if (w.players.calibratedArsenal(p)) total *= B.Arsenal.Campaign.cardPrice
+        if (w.players.impossibleArsenal(p)) total *= B.Arsenal.ImpossibleCampaign.cardPrice
         total *= 1.0 - w.players.arsenalBonus(p, ArsenalStat.SHOP_DISCOUNT) * .01
         return total.roundToInt().coerceAtLeast(1)
     }

@@ -1,6 +1,14 @@
 {
   "schemaVersion": 2,
   "arsenal": {
+    "impossibleCampaign": {
+      "projectileDamage": 0.96,
+      "fireRate": 0.98,
+      "clearBase": 1.13,
+      "killBonus": 1.18,
+      "performanceCap": 1.08,
+      "cardPrice": 0.94
+    },
     "modifierLimits": {
       "weaponRatePercent": 26,
       "droneRatePercent": 30,
