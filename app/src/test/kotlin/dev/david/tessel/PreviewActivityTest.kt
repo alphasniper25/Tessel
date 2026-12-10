@@ -60,13 +60,12 @@ class PreviewActivityTest {
         assertEquals(before, profile.all)
     }
 
-    @Test fun upgradeRouteOpensArsenalTrainingAndPassivesWithATestLoadout() {
+    @Test fun upgradeRouteOpensTheRestoredTreeAndStatsWithATestLoadout() {
         ActivityScenario.launch<PreviewActivity>(intent("upgrades")).use {
             ui.waitUntil(7_000) { ui.onAllNodesWithTag("upgrade-workspace").fetchSemanticsNodes().isNotEmpty() }
-            ui.onNodeWithText("Base skills").assertExists()
+            ui.onNodeWithTag("upgrade-map").assertExists()
             ui.onNodeWithText("Preview · no rewards").assertExists()
-            ui.onNodeWithText("Passives").performClick()
-            ui.onNodeWithTag("arsenal-passives").assertExists()
+            ui.onNodeWithText("Passives").assertDoesNotExist()
             ui.onNodeWithText("Stats").performClick()
             ui.onNodeWithTag("tank-stats-dashboard").assertExists()
         }

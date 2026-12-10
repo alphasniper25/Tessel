@@ -255,7 +255,7 @@ class Screenshots {
                 Box(Modifier.fillMaxSize()) {
                     Image(arena.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
                     Sheet(visible = true, onDismiss = null) {
-                        UpgradeWorkspace(shop,false,{},{},{},{},{},{_,_->},{},{})
+                        UpgradeWorkspace(shop,false,{},{},{},{},{},{_,_->},{})
                     }
                 }
             }

@@ -211,7 +211,7 @@ class RemindersAndDevTest {
         waitForMode(Mode.SHOP);settle()
         compose.onNodeWithTag("upgrade-workspace").assertExists()
         compose.onNodeWithText("Cards").assertDoesNotExist()
-        compose.onNodeWithText("Passives").assertExists()
+        compose.onNodeWithText("Passives").assertDoesNotExist()
         compose.onNodeWithText("Stats").assertExists()
     }
     @Test fun developerModeUsesVisibleToggleWithoutPin(){

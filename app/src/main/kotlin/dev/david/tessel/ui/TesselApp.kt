@@ -265,7 +265,6 @@ internal fun TesselApp(
                 onSettings = { settingsOpen = true },
                 onLeave = { if (tutorial != null) game.leaveRun() else if (coop) abandonCoop() else game.abandonRun() },
                 practice = tutorial != null || training,
-                onTree = if(!duel && tutorial==null) ({ treeOpen=true;game.menuSound() }) else null,
             )
         }
 
@@ -284,7 +283,7 @@ internal fun TesselApp(
         if(mode==Mode.SHOP&&!treeOpen&&!devOpen){
             (shop?:lastShop)?.let{
                 dev.david.tessel.ui.screens.UpgradeWorkspace(it,settings.vibration,game::buy,game::heal,game::reroll,game::nextStage,
-                    game::pickPerk,game::setCardLocked,game::buySkill,if(sandbox)game::leaveRun else game::saveForLater,
+                    game::pickPerk,game::setCardLocked,if(sandbox)game::leaveRun else game::saveForLater,
                     onDev=if(it.devPreview&&settings.devUnlocked)({devOpen=true;game.menuSound()})else null,session=upgradeSession,xpNotice=when{
                         sandbox || eligibility.startsWith("Unranked")->"Test run · no XP"
                         xpNotice.isNotEmpty()->xpNotice
@@ -610,42 +609,21 @@ internal fun TesselApp(
             )
         }
 
-        if(treeOpen && !waitingOnSomeone && (mode==Mode.HOME || mode==Mode.SHOP || mode==Mode.PAUSED)) {
-            val currentShop=shop.takeIf { mode==Mode.SHOP }
-            val run=runStats.takeIf { mode==Mode.PAUSED }
-            val runArsenal=currentShop?.arsenal ?: run?.arsenal
-            val account=mode==Mode.HOME
-            if(account){
-                var tanksOpen by rememberSaveable{mutableStateOf(false)}
-                if(tanksOpen || arsenal!=null)dev.david.tessel.ui.screens.TankSpecializationScreen(ledger,
-                    onUnlock=ledgerStore::checkoutTank,onBuy={frame,id->ledgerStore.buyTankResearch(frame,id)},
-                    loadouts=settings.tankLoadouts,onLoadout={f,l->store.update { old->old.copy(tankLoadouts=old.tankLoadouts+(f to l)) }},
-                    onUpgradeAll=ledgerStore::upgradeTankStats,
-                    onMaxTree=if(dev.david.tessel.BuildConfig.DEBUG && settings.devUnlocked && !lobbyOpen)ledgerStore::maxTankTree else null,
-                    tankClass=settings.tankClass,tankLook=settings.tankLook,
-                    onMastery=ledgerStore::buyMasteryWithGate,
-                    onBuyAbility=ledgerStore::buyAbility,onLevelUp=ledgerStore::buyTankLevel,onTrain=ledgerStore::trainTankRank,
-                    onPrestige=if(!lobbyOpen&&lobbyState==LobbyState.Idle)ledgerStore::prestige else null,
-                    backLabel=if(arsenal!=null)"Home" else "Passives",equipment=activeEquipment,difficulty=settings.difficulty,
-                    onBack={if(arsenal!=null)treeOpen=false else tanksOpen=false;game.menuSound()})
-                else dev.david.tessel.ui.screens.GeneralPassiveTreeScreen(ledger,{id->ledgerStore.buyResearch(id)},{track->ledgerStore.buyLayer(track)},{track->ledgerStore.buyRepeat(track)},{treeOpen=false;game.menuSound()},
-                    onCore=ledgerStore::unlockPassiveCore,bulk=if(dev.david.tessel.BuildConfig.DEBUG&&settings.devUnlocked)({ledgerStore.completeCycle(null)})else null,onTanks={tanksOpen=true;game.menuSound()},onPrestige=if(!lobbyOpen&&lobbyState==LobbyState.Idle)({n->ledgerStore.prestige(null,n)})else null)
-            }
-            else if(runArsenal!=null)dev.david.tessel.ui.screens.ArsenalPassivesScreen(
-                arsenal=runArsenal,coins=currentShop?.coins ?: run?.coinsInHand ?: 0,
-                canSpend=currentShop!=null && !currentShop.selfReady,onSpend=game::buySkill,
-                onBack={treeOpen=false;game.menuSound()},backLabel=if(mode==Mode.SHOP)"Shop" else "Pause")
-            else dev.david.tessel.ui.screens.SkillTreeScreen(
-                clearedStage=if(account)ledger.researchStage else currentShop?.stage ?: ((run?.stage ?: 1)-1).coerceAtLeast(0),
-                mask=if(account)ledger.researchSkills else currentShop?.skillNodes ?: run?.skillNodes ?: 0L,
-                coins=if(account)ledger.gold else currentShop?.coins ?: run?.coinsInHand ?: 0,
-                canSpend=account || (currentShop!=null && !currentShop.selfReady),
-                runLayers=currentShop?.runLayers ?: dev.david.tessel.core.content.RunLayers.EMPTY,
-                onSpend={id->if(account)ledgerStore.buyResearch(id) else game.buySkill(id)},
-                permanent=account,
-                onBack={treeOpen=false;game.menuSound()},
-                backLabel=if(mode==Mode.SHOP)"Shop" else if(mode==Mode.PAUSED)"Pause" else "Home"
-            )
+        if (treeOpen && !waitingOnSomeone && mode == Mode.HOME) {
+            var tanksOpen by rememberSaveable{mutableStateOf(false)}
+            if(tanksOpen || arsenal!=null)dev.david.tessel.ui.screens.TankSpecializationScreen(ledger,
+                onUnlock=ledgerStore::checkoutTank,onBuy={frame,id->ledgerStore.buyTankResearch(frame,id)},
+                loadouts=settings.tankLoadouts,onLoadout={f,l->store.update { old->old.copy(tankLoadouts=old.tankLoadouts+(f to l)) }},
+                onUpgradeAll=ledgerStore::upgradeTankStats,
+                onMaxTree=if(dev.david.tessel.BuildConfig.DEBUG && settings.devUnlocked && !lobbyOpen)ledgerStore::maxTankTree else null,
+                tankClass=settings.tankClass,tankLook=settings.tankLook,
+                onMastery=ledgerStore::buyMasteryWithGate,
+                onBuyAbility=ledgerStore::buyAbility,onLevelUp=ledgerStore::buyTankLevel,onTrain=ledgerStore::trainTankRank,
+                onPrestige=if(!lobbyOpen&&lobbyState==LobbyState.Idle)ledgerStore::prestige else null,
+                backLabel=if(arsenal!=null)"Home" else "Passives",equipment=activeEquipment,difficulty=settings.difficulty,
+                onBack={if(arsenal!=null)treeOpen=false else tanksOpen=false;game.menuSound()})
+            else dev.david.tessel.ui.screens.GeneralPassiveTreeScreen(ledger,{id->ledgerStore.buyResearch(id)},{track->ledgerStore.buyLayer(track)},{track->ledgerStore.buyRepeat(track)},{treeOpen=false;game.menuSound()},
+                onCore=ledgerStore::unlockPassiveCore,bulk=if(dev.david.tessel.BuildConfig.DEBUG&&settings.devUnlocked)({ledgerStore.completeCycle(null)})else null,onTanks={tanksOpen=true;game.menuSound()},onPrestige=if(!lobbyOpen&&lobbyState==LobbyState.Idle)({n->ledgerStore.prestige(null,n)})else null)
         }
         // The partner left, or the link never came back, while the lobby screen was closed.
         val ended = lobbyState as? LobbyState.Ended
@@ -658,7 +636,7 @@ internal fun TesselApp(
         (game.context as? androidx.activity.ComponentActivity)?.let(updater::openPermission)
     }
     BackHandler(enabled=trainingMenu){trainingMenu=false}
-    val treeHandlesBack=treeOpen && lobbyState !is LobbyState.Reconnecting && !held && (mode==Mode.HOME||mode==Mode.SHOP||mode==Mode.PAUSED)
+    val treeHandlesBack=treeOpen && lobbyState !is LobbyState.Reconnecting && !held && mode==Mode.HOME
     val mapHandlesBack=mode==Mode.SHOP&&(shop?:lastShop)!=null&&!devOpen&&!treeOpen&&!settingsOpen&&!held&&lobbyState !is LobbyState.Reconnecting
     BackHandler(enabled = !treeHandlesBack && !mapHandlesBack && (profileOpen || devOpen || arsenalOpen || treeOpen || settingsOpen || lobbyOpen || statsOpen || garageOpen || depotOpen || dailyOpen || playOpen || mode != Mode.HOME)) {
         when {

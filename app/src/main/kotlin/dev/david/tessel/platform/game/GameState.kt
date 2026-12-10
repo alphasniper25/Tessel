@@ -3,7 +3,7 @@ package dev.david.tessel.platform.game
 import dev.david.tessel.core.content.Difficulty
 import dev.david.tessel.core.content.CardRarity
 import dev.david.tessel.core.content.Scoring
-import dev.david.tessel.core.equipment.ArsenalRunShop
+import dev.david.tessel.core.equipment.ArsenalRunSummary
 import dev.david.tessel.core.sim.Cause
 import dev.david.tessel.core.tutorial.TutorialStep
 
@@ -73,7 +73,7 @@ class ShopView(
     val look:dev.david.tessel.core.content.TankLook=dev.david.tessel.core.content.TankLook(),
     val runLayers:dev.david.tessel.core.content.RunLayers=dev.david.tessel.core.content.RunLayers.EMPTY,
     val rehearsalBossStage:Int=0,
-    val arsenal: ArsenalRunShop? = null,
+    val arsenal: ArsenalRunSummary? = null,
 )
 
 /** One player's column in the run's statistics. */
@@ -130,7 +130,7 @@ class RunSummary(
     val researchEarned:Int=0,
     val gemsEarned:Int=0,
     val tankXp:dev.david.tessel.core.stats.TankXpAward?=null,
-    val arsenal: ArsenalRunShop? = null,
+    val arsenal: ArsenalRunSummary? = null,
 ) {
     val you get() = team.firstOrNull { it.you }
 

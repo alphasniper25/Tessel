@@ -40,25 +40,31 @@ class UpgradeNetwork(val branches:List<UpgradeBranch>,val width:Float,val height
         private const val STRETCH=1.24f
         private const val GAP=.115f
         private val order=listOf(CardFamily.GUN,CardFamily.RAM,CardFamily.ECONOMY,CardFamily.MOBILITY,CardFamily.HEALTH)
-        private fun weight(id:Int)=Upgrades.runCap(id).toFloat().pow(.72f)+1.4f
+        private fun weight(capacity:Int)=capacity.toFloat().pow(.72f)+1.4f
         private fun px(r:Float,a:Float)=r*cos(a)*STRETCH
         private fun py(r:Float,a:Float)=r*sin(a)
         private fun point(r:Float,a:Float)=UpgradeMapPoint(px(r,a),py(r,a))
         // Legacy overload: stock, caps and gates never change geometry.
         @Suppress("UNUSED_PARAMETER")
         fun create(frame:TankEvolution,caps:IntArray,offered:Set<Int> = emptySet())=create(frame)
-        fun create(frame:TankEvolution):UpgradeNetwork{
+        fun create(frame:TankEvolution):UpgradeNetwork = build(frame, Upgrades::runCap)
+
+        internal fun createWithEquipment(frame: TankEvolution, opportunityGrades: List<Int>): UpgradeNetwork =
+            if (opportunityGrades.isEmpty()) create(frame)
+            else build(frame) { ArsenalUpgradeOpportunities.capacity(it, opportunityGrades[it]) }
+
+        private fun build(frame: TankEvolution, capacity: (Int) -> Int): UpgradeNetwork {
             val groups=order.mapNotNull{f->
                 val ids=(0 until Upgrades.count).filter{id->
                     Upgrades.family(id,frame)==f&&Upgrades.offered(id,frame)
                 }
                 if(ids.isEmpty())null else f to ids
             }
-            val total=groups.sumOf{g->g.second.sumOf{weight(it).toDouble()}}.toFloat().coerceAtLeast(1f)
+            val total=groups.sumOf{g->g.second.sumOf{weight(capacity(it)).toDouble()}}.toFloat().coerceAtLeast(1f)
             var cursor=-PI.toFloat()*.43f
             val out=mutableListOf<UpgradeBranch>()
             for((family,ids) in groups){
-                val groupWeight=ids.sumOf{weight(it).toDouble()}.toFloat()
+                val groupWeight=ids.sumOf{weight(capacity(it)).toDouble()}.toFloat()
                 val span=(2f*PI.toFloat()-GAP*groups.size)*groupWeight/total
                 val start=cursor+GAP*.5f
                 val middle=start+span*.5f
@@ -66,8 +72,8 @@ class UpgradeNetwork(val branches:List<UpgradeBranch>,val width:Float,val height
                 val joint=point(JUNCTION_RADIUS,middle)
                 val taps=mutableListOf(middle to joint)
                 val lanes=ids.map{id->
-                    val cap=Upgrades.runCap(id)
-                    val width=span*weight(id)/groupWeight
+                    val cap=capacity(id)
+                    val width=span*weight(cap)/groupWeight
                     val mid=angle+width*.5f
                     val nodes=mutableListOf<UpgradeRankNode>()
                     // Each rank center has a margin to its own angular boundaries.

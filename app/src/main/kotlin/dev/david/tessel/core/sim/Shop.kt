@@ -11,8 +11,8 @@ import dev.david.tessel.core.content.Perks
 import dev.david.tessel.core.content.SkillTree
 import dev.david.tessel.core.content.SkillGraph
 import dev.david.tessel.core.content.RunLayers
-import dev.david.tessel.core.equipment.ArsenalRunQuote
-import dev.david.tessel.core.equipment.ArsenalRunShop
+import dev.david.tessel.core.content.ArsenalUpgradeOpportunities
+import dev.david.tessel.core.equipment.ArsenalRunSummary
 import dev.david.tessel.core.content.GeneralTrack
 import dev.david.tessel.core.content.SkillBonus
 import dev.david.tessel.core.content.UpgradeOffers
@@ -146,22 +146,16 @@ class Shop {
     /** Separate, optional coin purchase; never consumes an upgrade card or creates a forced reward. */
     private fun canSpendSkill(w:World,p:Int) =
         w.phase==Phase.SHOP && !w.duel.on && p in 0 until w.playerCount && w.players.present[p]
-    internal fun arsenalRunShop(w: World, p: Int): ArsenalRunShop? {
+    internal fun arsenalRunSummary(w: World, p: Int): ArsenalRunSummary? {
         val pl = w.players
         if (p != 0 || w.playerCount != 1) return null
-        return pl.soloArsenalProgress?.quotes(pl.soloArsenal, pl.evolution[p], w.stage, pl.coins[p])
-    }
-
-    private fun arsenalQuote(w: World, p: Int, id: Int): ArsenalRunQuote? {
-        val pl = w.players
-        if (p != 0 || w.playerCount != 1 || !canSpendSkill(w, p)) return null
-        return pl.soloArsenalProgress?.quote(id, pl.soloArsenal, pl.evolution[p], w.stage, pl.coins[p])
-            ?.takeIf { it.blocked == null }
+        if (pl.soloArsenalProgress == null && pl.soloArsenal.items.isEmpty()) return null
+        return (pl.soloArsenalProgress ?: dev.david.tessel.core.equipment.ArsenalRunProgress.EMPTY)
+            .summary(pl.soloArsenal, pl.evolution[p])
     }
 
     fun canBuySkill(w:World,p:Int,id:Int):Boolean {
-        if (!canSpendSkill(w,p)) return false
-        if (id < 0) return arsenalQuote(w, p, id) != null
+        if (id < 0 || !canSpendSkill(w,p)) return false
         if (w.players.soloArsenalProgress != null) return false
         if (id < SkillGraph.COUNT) return SkillGraph.canBuy(w.players.skillMask(p),id,w.stage,w.players.coins[p])
         if (id >= RunLayers.SIDE_ACTION) {
@@ -178,16 +172,6 @@ class Shop {
             state.rank(track) < state.limit(track) && w.players.coins[p] >= state.price(track,w.stage)
     }
     fun buySkill(w:World,p:Int,id:Int):Boolean {
-        if (id < 0) {
-            val quote = arsenalQuote(w, p, id) ?: return false
-            val pl = w.players
-            pl.coins[p] -= quote.price
-            pl.applySoloArsenal(pl.soloArsenal, newRun = false, progress = quote.updated)
-            pl.maxHp[p] += quote.healthGain
-            if (pl.hp[p] > 0) pl.hp[p] += quote.healthGain
-            for (slot in 0 until SHOP_SLOTS) fitSlot(w, p, slot)
-            return true
-        }
         if(!canBuySkill(w,p,id))return false
         val pl=w.players
         if (id >= RunLayers.SIDE_ACTION) {
@@ -272,7 +256,14 @@ class Shop {
     fun isRare(p: Int, slot: Int) = rarity(p, slot) == CardRarity.RARE
     fun locked(p: Int, slot: Int) = locks[p][slot]
 
-    private fun remainingLevels(w:World,p:Int,u:Int):Int = w.players.usefulCardLevels(p,u,(Upgrades.runCap(u)-w.players.levels[p][u]).coerceAtLeast(0))
+    internal fun opportunityGrade(w: World, p: Int, upgrade: Int): Int =
+        if (p == 0 && w.playerCount == 1) ArsenalUpgradeOpportunities.grade(w.players.soloArsenal, upgrade) else 0
+
+    internal fun rankCapacity(w: World, p: Int, upgrade: Int): Int =
+        ArsenalUpgradeOpportunities.capacity(upgrade, opportunityGrade(w, p, upgrade))
+
+    private fun remainingLevels(w: World, p: Int, upgrade: Int): Int =
+        w.players.usefulCardLevels(p, upgrade, (rankCapacity(w, p, upgrade) - w.players.levels[p][upgrade]).coerceAtLeast(0))
 
     fun reservesOpen(w: World, p: Int): Boolean {
         if (Upgrades.availableAt(Upgrades.RESERVE_POWER,w.stage)) return true
@@ -460,6 +451,8 @@ class Shop {
             else { locks[p][slot] = false; stock[p][slot] = -1; quotes[p][slot] = 0 }
         }
         val character = w.players.character[p]
+        val gear = if (p == 0 && w.playerCount == 1 && w.players.soloArsenal.items.isNotEmpty())
+            IntArray(Upgrades.count) { opportunityGrade(w, p, it) } else null
         for (slot in 0 until SHOP_SLOTS) {
             if (locked(p, slot)) continue
             val available = (0 until Upgrades.count).filter { !used[it] && available(w,p,it) && Upgrades.offered(it,w.players.evolution[p]) && remainingLevels(w,p,it)>0 }
@@ -474,17 +467,26 @@ class Shop {
             }
             // Roll family first: adding more cards to a family does not inflate its odds.
             val families = CardFamily.entries.filter { family -> pool.any { Upgrades.family(it,w.players.evolution[p]) == family } }
-            fun weight(f: CardFamily): Int {
-                val frame=w.players.evolution[p]
-                return character.weight(f) * when { frame.melee && (f==CardFamily.RAM || f==CardFamily.HEALTH) -> 3; !frame.melee && frame.tier>0 && f==CardFamily.GUN -> 2; else -> 1 }
+            fun weight(family: CardFamily): Int {
+                val frame = w.players.evolution[p]
+                val base = character.weight(family) * when {
+                    frame.melee && (family == CardFamily.RAM || family == CardFamily.HEALTH) -> 3
+                    !frame.melee && frame.tier > 0 && family == CardFamily.GUN -> 2
+                    else -> 1
+                }
+                if (gear == null) return base
+                val grade = pool.filter { Upgrades.family(it, frame) == family }.maxOf { gear[it] }
+                return base * (10000 + ArsenalUpgradeOpportunities.familyWeightBoostBp(grade))
             }
-            var ticket = w.rng.int(1, families.sumOf { weight(it) })
-            val family = families.first { ticket -= weight(it); ticket <= 0 }
+            val weights = families.map(::weight)
+            var ticket = w.rng.int(1, weights.sum())
+            val family = families[weights.indexOfFirst { ticket -= it; ticket <= 0 }]
             val candidates = pool.filter { Upgrades.family(it,w.players.evolution[p]) == family }
             val u = candidates[w.rng.int(0, candidates.lastIndex)]
             used[u] = true
             val quality=if(UpgradeOffers.hasQuality(u))CardRarity.roll(w.rng,luck) else tier
-            val boost = w.players.runLayers[p].sideRank(RunLayers.RARITY) * B.Shop.PassivePrices.qualityBoostBpPerRank
+            val boost = w.players.runLayers[p].sideRank(RunLayers.RARITY) * B.Shop.PassivePrices.qualityBoostBpPerRank +
+                ArsenalUpgradeOpportunities.rarityBoostBp(gear?.get(u) ?: 0)
             val boosted = if(boost>0 && quality!=CardRarity.LEGENDARY && w.rng.int(1,10000)<=boost)
                 CardRarity.entries[quality.ordinal+1] else quality
             stock[p][slot] = CardCode.pack(u,offerTier(w,p,u,boosted))

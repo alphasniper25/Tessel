@@ -15,7 +15,8 @@ enum class TankMetric(val label:String,val unit:String){
     MAGNET("Pickup radius","u"), HEAL("Shop heal","HP"), RETALIATION("Retaliation",""), PROJECTILE_SPEED("Bullet speed","u/s"), DRONE_SIZE("Drone diameter","u"), DRONE_TARGETS("Targets / contact","")
 }
 class AbilityShopData(
-    val ranks:IntArray,val caps:IntArray,val metrics:FloatArray,val forecasts:Array<FloatArray>
+    val ranks:IntArray,val caps:IntArray,val metrics:FloatArray,val forecasts:Array<FloatArray>,
+    val opportunityGrades: List<Int> = emptyList(),
 ){
     companion object{
         internal fun values(p:PlayerState,seat:Int):FloatArray{
@@ -48,7 +49,7 @@ class AbilityShopData(
             val reservesOpen=w.shop.reservesOpen(w,seat)
             val caps=IntArray(Upgrades.count){id->
                 if(!Upgrades.offered(id,f)||(!Upgrades.availableAt(id,w.stage)&&!(reservesOpen && id in Upgrades.RESERVE_POWER..Upgrades.RESERVE_DRIVE)&&ranks[id]==0))-1
-                else ranks[id]+pl.usefulCardLevels(seat,id,(Upgrades.runCap(id)-ranks[id]).coerceAtLeast(0))
+                else ranks[id]+pl.usefulCardLevels(seat,id,(w.shop.rankCapacity(w,seat,id)-ranks[id]).coerceAtLeast(0))
             }
 
             scratch.runLayers[0]=pl.runLayers[seat]
@@ -76,7 +77,9 @@ class AbilityShopData(
                 }
                 values(scratch,0)
             }
-            return AbilityShopData(ranks,caps,metrics,forecasts)
+            val grades = if (seat == 0 && w.playerCount == 1 && pl.soloArsenal.items.isNotEmpty())
+                List(Upgrades.count) { w.shop.opportunityGrade(w, seat, it) } else emptyList()
+            return AbilityShopData(ranks,caps,metrics,forecasts,grades)
         }
         fun read(buf:ByteBuffer):AbilityShopData{
             val ranks=IntArray(Upgrades.count){buf.get().toInt() and 255}

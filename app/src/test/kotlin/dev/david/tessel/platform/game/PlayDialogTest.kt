@@ -22,7 +22,6 @@ import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.click
 import androidx.compose.ui.geometry.Offset
 import dev.david.tessel.core.content.SkillGraph
-import dev.david.tessel.ui.screens.SkillMapCamera
 import dev.david.tessel.core.content.Difficulty
 import dev.david.tessel.core.equipment.ArsenalCatalog
 import dev.david.tessel.core.equipment.ArsenalInventory
@@ -62,14 +61,6 @@ class PlayDialogTest {
     private lateinit var saves: SoloSaves
     private lateinit var accountLedger: LedgerStore
     private var arsenal by mutableStateOf<ArsenalStore?>(null)
-    private fun tapSkill(id:Int){
-        val n=SkillGraph.nodes[id]
-        compose.onNodeWithTag("skill-map").performTouchInput {
-            val camera=SkillMapCamera()
-            click(Offset(camera.sx(n.x,width.toFloat(),height.toFloat()),camera.sy(n.y,width.toFloat(),height.toFloat())))
-        }
-        compose.waitForIdle()
-    }
 
     @Before
     fun setUp() {
@@ -216,41 +207,25 @@ class PlayDialogTest {
     }
 
     @Test
-    fun savedStageThreeShopNeverOpensTreeAutomaticallyAndPurchaseCostsCoins(){
+    fun savedStageThreeOpensTheHistoricalUpgradeTreeAndChargesForItsOffers(){
         val cp=Checkpoint(Difficulty.NORMAL,3,3*3900,1,true,0)
-        cp.present[0]=true;cp.hp[0]=10;cp.maxHp[0]=10;cp.coins[0]=200
+        cp.present[0]=true;cp.hp[0]=10;cp.maxHp[0]=10;cp.coins[0]=800
         saves.write(1,cp)
-        compose.mainClock.advanceTimeBy(1000)
         compose.onNodeWithText("Play").performClick()
-        compose.mainClock.advanceTimeBy(1500)
         compose.onNodeWithText("Continue").performClick()
-        waitForMode(Mode.SHOP);compose.mainClock.advanceTimeBy(1000)
-        compose.onNodeWithText("Next Stage").assertIsDisplayed()
-        compose.onNodeWithText("Passives").performClick()
-        compose.mainClock.advanceTimeBy(1000)
-        tapSkill(0)
-        val cost=SkillGraph.nodes[0].price
-        compose.onNodeWithText("Unlock · $cost").performClick()
-        val until=System.currentTimeMillis()+5000
-        while(game.shop.value?.skillNodes!=1L&&System.currentTimeMillis()<until){compose.waitForIdle();Thread.sleep(10)}
-        assertEquals(1L,game.shop.value?.skillNodes)
-        assertEquals(200-cost,game.shop.value?.coins)
-        compose.onNodeWithText("Unlocked").assertIsDisplayed()
-        compose.onNodeWithText("8 / 60 discovered").assertIsDisplayed()
-        compose.onNodeWithText("×").performClick()
-        tapSkill(1)
-        compose.onNodeWithText("Double Refresh").assertIsDisplayed()
-        compose.onNodeWithText("LOCKED · STAGE 7").assertIsDisplayed()
-        compose.onNodeWithText("×").performClick()
-        tapSkill(3)
-        compose.onNodeWithText("Triple Refresh").assertDoesNotExist()
-        compose.onNodeWithText("Skills").performClick()
-        compose.mainClock.advanceTimeBy(1000)
-        compose.onNodeWithText("Next Stage").assertIsDisplayed()
+        waitForMode(Mode.SHOP)
+        compose.onNodeWithTag("upgrade-map").assertIsDisplayed()
+        compose.onNodeWithText("Passives").assertDoesNotExist()
+        val shop = game.shop.value!!
+        val offer = shop.offers.first { !it.empty && !it.maxed }
+        compose.onNodeWithText("Offers").performClick()
+        compose.onNodeWithText("Buy ${offer.price}").performClick()
+        compose.waitUntil(5000) { game.shop.value!!.coins == shop.coins - offer.price }
+        assertEquals(offer.level + offer.levels, game.shop.value!!.ability!!.ranks[offer.upgradeId])
     }
 
     @Test
-    fun savedMachineShopBuysAnExpandedPassiveAndUsesTheFreeReroll(){
+    fun savedMachineShopKeepsItsExpandedRanksAndFreeReroll(){
         val cp=Checkpoint(Difficulty.NORMAL,13,50700,1,true,2)
         cp.present[0]=true;cp.hp[0]=19;cp.maxHp[0]=27;cp.coins[0]=808;cp.stockSaved[0]=true
         cp.skillNodes[0]=SkillGraph.MASK;cp.startingSkillNodes[0]=SkillGraph.MASK
@@ -260,7 +235,8 @@ class PlayDialogTest {
         account.grantTestCurrency(20000,100)
         listOf(45,46,48,51,53).forEach{check(account.buyResearch(it))}
         check(account.buyLayer(track))
-        assertEquals(0,cp.runLayers[0].gates) // Pre-patch campaign, opened using the paid account gate.
+        cp.runLayers[0] = dev.david.tessel.core.content.RunLayers(account.state.value.runGates).next(track)
+        assertEquals(1, cp.runLayers[0].rank(track))
         cp.evolution[0]=dev.david.tessel.core.content.TankEvolution.MACHINE
         val u=dev.david.tessel.core.content.Upgrades
         for(id in 0 until u.count)if(id !in u.RESERVE_POWER..u.RESERVE_DRIVE && u.offered(id,cp.evolution[0]))cp.levels[0][id]=u.runCap(id)
@@ -270,13 +246,9 @@ class PlayDialogTest {
         compose.waitUntil(5000){game.shop.value?.freeRefreshesLeft==0}
         assertEquals(808,game.shop.value!!.coins)
         assertEquals(3,game.shop.value!!.offers.count{!it.empty})
-        compose.onNodeWithText("Passives").performClick()
-        compose.onNodeWithText("Expanded ranks").performClick()
-        val quote = dev.david.tessel.core.content.RunLayers.rankPrice(0,cp.stage)
-        compose.onNodeWithText("Buy rank 1 · $quote coins").performClick()
-        compose.waitUntil(5000){game.shop.value?.runLayers?.rank(track)==1}
-        assertEquals(808-quote,game.shop.value!!.coins)
-        compose.onNodeWithText("Run rank 1 / 8",substring=true).assertIsDisplayed()
+        compose.onNodeWithText("Passives").assertDoesNotExist()
+        assertEquals(1, game.shop.value!!.runLayers.rank(track))
+        assertEquals(808, game.shop.value!!.coins)
     }
 
     @Test
@@ -308,7 +280,7 @@ class PlayDialogTest {
         assertEquals(rolled.coins-offer.price,game.shop.value!!.coins)
         assertEquals(rank+offer.levels,game.shop.value!!.ability!!.ranks[offer.upgradeId])
         compose.onNodeWithText("Stats").performClick()
-        compose.onNodeWithText("Skills").performClick()
+        compose.onNodeWithText("Upgrade Tree").performClick()
         compose.onNodeWithTag("upgrade-inspector").assertIsDisplayed()
         compose.onNodeWithText("133% ·",substring=true).assertIsDisplayed()
         compose.onNodeWithText("Next Stage").performClick()

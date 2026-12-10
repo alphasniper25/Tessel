@@ -946,7 +946,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
 
     fun buySkill(id:Int) = onGameThread {
         if(current!=Mode.SHOP || shopFlow.value?.selfReady==true || (host?.ready ?: 0) and (1 shl HOST_PLAYER)!=0) return@onGameThread
-        if (id < 0 && playingAs != Role.SOLO) return@onGameThread
+        if (id < 0) return@onGameThread
         if(playingAs==Role.CLIENT) { pendingShopSound(Sound.SKILL)
             if(id>=RunLayers.SIDE_ACTION)client?.action(Wire.BUY_RUN_TRACK+7+(id-RunLayers.SIDE_ACTION)%RunLayers.sideParents.size,(id-RunLayers.SIDE_ACTION)/RunLayers.sideParents.size)
             else if(id>=SkillGraph.COUNT)client?.action(Wire.BUY_RUN_TRACK+RunLayers.track(id).ordinal,RunLayers.expectedRank(id))
@@ -1515,7 +1515,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             world.tick / TICK_HZ, world.stage, pl.kills[me], pl.earned[me], world.difficulty, world.presentCount(), world.bossesDown, team,
             score = breakdown.total, breakdown = breakdown, killedBy = pl.killedBy[me],
             perks = perkNames(pl.perks[me]), won = world.victory, skillNodes=pl.skillMask(me), coinsInHand=pl.coins[me],
-            arsenal = world.shop.arsenalRunShop(world, me),
+            arsenal = world.shop.arsenalRunSummary(world, me),
         )
     }
 
@@ -1888,13 +1888,12 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         for (slot in 0 until SHOP_SLOTS) {
             val u = s.item(me, slot)
             if (u < 0) { offers += ShopOffer(slot, "Empty", "Refresh or continue", 0, 0, 0, true, false, empty = true); continue }
-            val def = Upgrades.of(u)
             offers += ShopOffer(
                 slot = slot,
                 name = Upgrades.cardName(u,pl.evolution[me]),
                 blurb = Upgrades.offerBlurb(u,s.levelsBought(world,me,slot),pl.evolution[me],s.rarity(me,slot)),
                 level = pl.levels[me][u],
-                maxLevel = Upgrades.runCap(u),
+                maxLevel = s.rankCapacity(world, me, u),
                 price = s.price(world, me, slot),
                 maxed = s.maxed(world, me, slot),
                 affordable = s.canBuy(world, me, slot),
@@ -1933,7 +1932,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             freeRefreshesLeft = s.freeRefreshesLeft(world,me),
             rehearsalBossStage=world.rehearsalBossStage,devPreview=canEditDev(),debugLevels=if(canEditDev())pl.levels[me].toList() else emptyList(),frame=pl.evolution[me],
             ability=s.abilityData(world,me),character=pl.character[me],look=pl.appearance[me],
-            arsenal = s.arsenalRunShop(world, me),
+            arsenal = s.arsenalRunSummary(world, me),
         )
     }
 
@@ -1992,7 +1991,6 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         for (slot in 0 until SHOP_SLOTS) {
             val u = s.shopItem[slot]
             if (u < 0) { offers += ShopOffer(slot, "Empty", "Refresh or continue", 0, 0, 0, true, false, empty = true); continue }
-            val def = Upgrades.of(u)
             offers += ShopOffer(
                 slot = slot,
                 name = Upgrades.cardName(u,s.evolution[me]),

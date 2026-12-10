@@ -84,7 +84,7 @@ class ScreenshotsProgression{
     }
     @Test fun inspectorShowsSingleRankQualityAndItsActualDamage(){
         val view=sample(TankEvolution.BASIC,43,CardCode.pack(Upgrades.CORE_BREAKER,CardRarity.LEGENDARY))
-        compose.setContent{TesselTheme{UpgradeWorkspace(view,false,{}, {}, {}, {},{}, {_,_->}, {}, {})}}
+        compose.setContent{TesselTheme{UpgradeWorkspace(view,false,{}, {}, {}, {},{}, {_,_->}, {})}}
         val actions=compose.onNodeWithTag("upgrade-map").fetchSemanticsNode().config[SemanticsActions.CustomActions]
         compose.runOnIdle{check(actions.first{it.label=="Inspect Core Breaker"}.action())}
         compose.onNodeWithText("Legendary · 250% strength").assertIsDisplayed()
@@ -298,7 +298,7 @@ class ScreenshotsProgression{
                     ShopView(stage,97,14,15,emptyList(),8,2,false,12,true,coop=true,
                         teamSize=2,perkOffers=offers,frame=choiceFrame)
                 }
-                UpgradeWorkspace(shop,false,{},{},{},{},{picked=it},{_,_->},{},{})
+                UpgradeWorkspace(shop,false,{},{},{},{},{picked=it},{_,_->},{})
             }
         }
         compose.onNodeWithText("Choose your tank evolution").assertExists()
@@ -327,7 +327,7 @@ class ScreenshotsProgression{
                     if(home)SkillTreeScreen(23,SkillGraph.bit(0) or SkillGraph.bit(9),120,true,{}, {},permanent=true)
                     else{
                         val shop=remember(frame,stage){sample(frame,stage)}
-                        UpgradeWorkspace(shop,false,{}, {}, {}, {},{}, {_,_->}, {}, {})
+                        UpgradeWorkspace(shop,false,{}, {}, {}, {},{}, {_,_->}, {})
                     }
                 }
             }
@@ -338,8 +338,7 @@ class ScreenshotsProgression{
         compose.runOnIdle{frame=TankEvolution.RANGER};capture("03-sniper-upgrade-map")
         compose.runOnIdle{frame=TankEvolution.ANNIHILATOR};capture("04-cannon-upgrade-map")
         compose.onNodeWithText("Stats").performClick();capture("05-live-stats")
-        compose.onNodeWithText("Passives").performClick();capture("06-passives-original")
-        compose.onNodeWithText("Skills").performClick();capture("07-upgrade-map-fit")
+        compose.onNodeWithText("Upgrade Tree").performClick();capture("07-upgrade-map-fit")
         val fixture=sample(TankEvolution.ANNIHILATOR)
         val graph=UpgradeNetwork.create(fixture.frame,fixture.ability!!.caps,fixture.offers.map{it.upgradeId}.toSet())
         val target=graph.lanes.first{it.id==Upgrades.DAMAGE}.nodes[fixture.ability.ranks[Upgrades.DAMAGE]]

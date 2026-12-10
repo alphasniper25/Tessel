@@ -4,12 +4,16 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.*
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import dev.david.tessel.core.content.CardCode
+import dev.david.tessel.core.content.CardRarity
+import dev.david.tessel.core.content.Upgrades
 import dev.david.tessel.core.equipment.ArsenalArchetype
 import dev.david.tessel.core.equipment.ArsenalItem
 import dev.david.tessel.core.equipment.ArsenalLoadout
 import dev.david.tessel.core.equipment.ArsenalRarity
 import dev.david.tessel.core.equipment.ArsenalRunProgress
 import dev.david.tessel.core.sim.World
+import dev.david.tessel.platform.game.ShopOffer
 import dev.david.tessel.platform.game.ShopView
 import dev.david.tessel.ui.theme.TesselTheme
 import org.junit.Assert.*
@@ -24,40 +28,50 @@ import org.robolectric.annotation.Config
 class ArsenalRunScreensTest {
     @get:Rule val ui = createAndroidComposeRule<ComponentActivity>()
 
-    @Test fun stageShopTabsExposeActualPurchasesAndActiveEquipment() {
+    @Test fun compactStageShopOpensTheTreeAndBuysARarityOfferWithLiveStats() {
         val world = World(seed = 7)
         val pilot = world.players
-        val barrel = ArsenalItem(1, ArsenalArchetype.RAIL_BARREL, ArsenalRarity.COMMON, 4)
+        val barrel = ArsenalItem(1, ArsenalArchetype.RAIL_BARREL, ArsenalRarity.RARE, 6)
         pilot.applySoloArsenal(ArsenalLoadout(listOf(barrel)), newRun = true, progress = ArsenalRunProgress.EMPTY)
         world.devOpenShop()
+        val shop = world.shop
+        val upgrade = Upgrades.FIRE_RATE
         pilot.coins[0] = 100_000
-        fun view() = ShopView(world.stage, pilot.coins[0], pilot.hp[0], pilot.maxHp[0], emptyList(),
-            0, 0, false, 0, false, ability = world.shop.abilityData(world, 0),
-            arsenal = world.shop.arsenalRunShop(world, 0))
-        var shop by mutableStateOf(view())
-        val training = shop.arsenal!!.equipment.single()
-        val passive = shop.arsenal!!.passives.first()
-        ui.setContent { TesselTheme {
-            UpgradeWorkspace(shop, false, {}, {}, {}, {}, {}, { _, _ -> },
-                onSkill = { action ->
-                    assertTrue(world.shop.buySkill(world, 0, action))
-                    shop = view()
-                }, onSave = {})
-        } }
+        shop.devStock(world, listOf(CardCode.pack(upgrade, CardRarity.LEGENDARY)))
+        val price = shop.price(world, 0, 0)
+        val extra = shop.rankCapacity(world, 0, upgrade) - Upgrades.runCap(upgrade)
 
-        ui.onNodeWithTag("arsenal-buy-${training.action}").assertIsEnabled().performClick()
-        ui.onNodeWithTag("arsenal-buy-${training.action}").assertIsNotEnabled()
-        ui.onNodeWithText("Passives").performClick()
-        ui.onNodeWithTag("arsenal-passive-0").assertIsDisplayed().performClick()
-        ui.onNodeWithTag("arsenal-buy-${passive.action}").assertIsEnabled().performClick()
-        ui.onNodeWithTag("arsenal-buy-${passive.action}").assertIsNotEnabled()
-        assertEquals(100_000 - training.price - passive.price, pilot.coins[0])
+        fun view(): ShopView {
+            val offer = if (shop.item(0, 0) != upgrade) emptyList() else listOf(
+                ShopOffer(0, Upgrades.of(upgrade).name, "", 0, shop.rankCapacity(world, 0, upgrade),
+                    price, false, true, levels = shop.levelsBought(world, 0, 0),
+                    rarity = shop.rarity(0, 0), upgradeId = upgrade),
+            )
+            return ShopView(world.stage, pilot.coins[0], pilot.hp[0], pilot.maxHp[0], offer,
+                0, 0, false, shop.rerollPrice(world, 0), shop.canReroll(world, 0),
+                ability = shop.abilityData(world, 0), arsenal = shop.arsenalRunSummary(world, 0))
+        }
+        var state by mutableStateOf(view())
+        ui.setContent { TesselTheme {
+            UpgradeWorkspace(state, false, onBuy = { slot ->
+                assertTrue(shop.buy(world, 0, slot))
+                state = view()
+            }, onHeal = {}, onReroll = {}, onNext = {}, onPerk = {}, onLock = { _, _ -> }, onSave = {})
+        } }
+        ui.onNodeWithTag("upgrade-map").assertIsDisplayed()
+        ui.onNodeWithText("Passives").assertDoesNotExist()
+        ui.onNodeWithText("Equipment skills").assertDoesNotExist()
+        ui.onNodeWithText("Reroll ·", substring = true).assertIsDisplayed()
+        ui.onNodeWithText("Offers").performClick()
+        ui.onNodeWithText("(+$extra gear)", substring = true).assertIsDisplayed()
+        ui.onNodeWithText("Legendary", substring = true).assertExists()
+        ui.onNodeWithText("Buy $price").assertIsEnabled().performClick()
+        assertEquals(100_000 - price, pilot.coins[0])
 
         ui.onNodeWithText("Stats").performClick()
         ui.onNodeWithText("Prism Railgun bonus inactive", substring = true).assertIsDisplayed()
         ui.onNodeWithTag("tank-stats-dashboard").assertIsDisplayed()
-        ui.onNodeWithText("Skills").performClick()
-        ui.onNodeWithText("Offers").performClick()
-        ui.onNodeWithText("Equipment skills").assertDoesNotExist()
+        ui.onNodeWithText("Upgrade Tree").performClick()
+        ui.onNodeWithTag("upgrade-map").assertIsDisplayed()
     }
 }

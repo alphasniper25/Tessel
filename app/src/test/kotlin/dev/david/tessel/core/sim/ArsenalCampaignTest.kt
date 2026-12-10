@@ -1,5 +1,9 @@
 package dev.david.tessel.core.sim
 
+import dev.david.tessel.core.content.CardCode
+import dev.david.tessel.core.content.CardRarity
+import dev.david.tessel.core.content.Upgrades
+import dev.david.tessel.core.content.UpgradeNetwork
 import dev.david.tessel.core.content.Difficulty
 import dev.david.tessel.core.content.Scoring
 import dev.david.tessel.core.content.SkillBonus
@@ -14,6 +18,8 @@ import dev.david.tessel.core.equipment.ArsenalRarity
 import dev.david.tessel.core.equipment.ArsenalRunProgress
 import dev.david.tessel.core.equipment.ArsenalSlot
 import dev.david.tessel.core.equipment.ArsenalStat
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.util.UUID
 import org.junit.Assert.*
 import org.junit.Test
@@ -66,103 +72,115 @@ class ArsenalCampaignTest {
         assertEquals(ArsenalLoadout.EMPTY, restoredWithoutEquipment.players.soloArsenal)
     }
 
-    @Test fun emptyCustomCampaignHasItsOwnPassiveTreeAndCanBuyBaseRanks() {
+    @Test fun emptyLoadoutKeepsHistoricalOffersAndRejectsRetiredPurchases() {
+        val original = World(seed = 7)
         val world = World(seed = 7)
-        val player = world.players
-        player.applySoloArsenal(ArsenalLoadout.EMPTY, newRun = true, progress = ArsenalRunProgress.EMPTY)
+        world.players.applySoloArsenal(ArsenalLoadout.EMPTY, newRun = true, progress = ArsenalRunProgress.EMPTY)
+        original.devOpenShop()
         world.devOpenShop()
-        player.coins[0] = 100_000
-        val initial = world.shop.arsenalRunShop(world, 0)!!
-        assertEquals(12, initial.passives.size)
-        assertEquals(6, initial.ranks.size)
-        assertTrue(initial.equipment.isEmpty())
-        assertTrue(initial.passives.none { it.acquired })
-        assertEquals(0L, player.skillMask(0))
-        assertFalse(world.shop.buySkill(world, 0, SkillGraph.nodes.first().id))
-        val locked = initial.passives[ArsenalPassive.VELOCITY.ordinal]
-        assertFalse(world.shop.buySkill(world, 0, locked.action))
-
-        val damage = player.damage(0)
-        val damageQuote = initial.ranks[ArsenalRank.DAMAGE.ordinal]
-        assertTrue(world.shop.buySkill(world, 0, damageQuote.action))
-        assertFalse(world.shop.buySkill(world, 0, damageQuote.action))
-        assertEquals(100_000 - damageQuote.price, player.coins[0])
-        assertEquals(damage * 1.03f, player.damage(0), .0001f)
-        val next = world.shop.arsenalRunShop(world, 0)!!.ranks[ArsenalRank.DAMAGE.ordinal]
-        assertTrue(world.shop.buySkill(world, 0, next.action))
-        assertEquals(damage * 1.06f, player.damage(0), .0001f)
-
-        val sight = initial.passives[ArsenalPassive.SIGHTLINE.ordinal]
-        assertTrue(world.shop.buySkill(world, 0, sight.action))
-        assertFalse(world.shop.buySkill(world, 0, sight.action))
-        assertEquals(8, player.skill(0, SkillBonus.RANGE))
-        assertEquals(3, player.bought(0))
-        assertEquals(3, world.shop.arsenalRunShop(world, 0)!!.purchaseCount)
-
-        val checkpoint = world.capture()
-        val checkpointBytes = checkpoint.write()
-        assertEquals(2.toByte(), checkpointBytes[2])
-        val scored = Checkpoint.read(checkpointBytes)!!
-        assertEquals(Scoring.total(scored.difficulty, scored.seconds, scored.stage, scored.bossesDown,
-            scored.points[0], scored.levels[0].sum() + 3, scored.revived[0]), scored.score())
-        val resumed = World(seed = 8)
-        resumed.restore(scored, 8, allowArsenal = true) { true }
-        assertEquals(ArsenalLoadout.EMPTY, resumed.players.soloArsenal)
-        assertEquals(8, resumed.players.skill(0, SkillBonus.RANGE))
-        assertEquals(2, resumed.players.soloArsenalProgress!!.rank(ArsenalRank.DAMAGE))
-        assertTrue(resumed.players.soloArsenalProgress!!.owns(ArsenalPassive.SIGHTLINE))
-    }
-
-    @Test fun equipmentTrainingAvailabilityAndBonusesPersistWithTheOriginalLoadout() {
-        val world = World(seed = 7)
-        val player = world.players
-        player.applySoloArsenal(loadout, newRun = true, progress = ArsenalRunProgress.EMPTY)
-        world.devOpenShop()
-        val quotes = world.shop.arsenalRunShop(world, 0)!!.equipment
-        assertEquals(2, quotes.size)
-        player.coins[0] = 0
-        val barrel = quotes.first { it.title == "Tune Rail Barrel" }
-        assertFalse(world.shop.buySkill(world, 0, barrel.action))
-        player.coins[0] = 100_000
-        val health = player.maxHp[0]
-        assertTrue(world.shop.buySkill(world, 0, barrel.action))
-        assertFalse(world.shop.buySkill(world, 0, barrel.action))
-        assertTrue(world.shop.buySkill(world, 0, quotes.first { it != barrel }.action))
-        assertEquals(health + 2, player.maxHp[0])
-        player.evolution[0] = TankEvolution.PRISM
-        val prismRange = player.range(0)
-
-        val resumed = World(seed = 8)
-        resumed.restore(Checkpoint.read(world.capture().write())!!, 8, allowArsenal = true) { true }
-        assertEquals(loadout, resumed.players.soloArsenal)
-        assertTrue(resumed.players.soloArsenalProgress!!.trained(ArsenalSlot.BARREL))
-        assertEquals(2, resumed.players.bought(0))
-        assertEquals(prismRange, resumed.players.range(0), .0001f)
-        assertEquals(health + 2, resumed.players.maxHp[0])
-        assertFalse(resumed.shop.buySkill(resumed, 0, barrel.action))
-    }
-
-    @Test fun multiplayerAndLegacyCheckpointsDoNotActivateTheNewPurchaseNamespace() {
-        val world = World(seed = 7)
-        val player = world.players
-        player.applySoloArsenal(loadout, newRun = true, progress = ArsenalRunProgress.EMPTY)
-        world.devOpenShop()
-        val action = world.shop.arsenalRunShop(world, 0)!!.ranks.first().action
-        val encoded = world.capture().write()
-        assertNull(Checkpoint.read(encoded.copyOf().also { it[1] = 'X'.code.toByte() }))
-
-        val oldMode = World(seed = 8)
-        oldMode.restore(Checkpoint.read(encoded)!!, 8) { true }
-        oldMode.players.coins[0] = 100_000
-        assertNull(oldMode.players.soloArsenalProgress)
-        assertFalse(oldMode.shop.buySkill(oldMode, 0, action))
-
-        world.reset(2, 8, Difficulty.NORMAL)
-        world.adopt(1, 3, Phase.SHOP, 0, 2, Difficulty.NORMAL, -1, 0f)
+        val shop = world.shop
+        assertEquals((0 until SHOP_SLOTS).map { original.shop.raw(0, it) }, (0 until SHOP_SLOTS).map { shop.raw(0, it) })
         world.players.coins[0] = 100_000
-        assertNull(world.shop.arsenalRunShop(world, 0))
-        assertFalse(world.shop.buySkill(world, 0, action))
-        assertEquals(100_000, world.players.coins[0])
+        val slot = (0 until SHOP_SLOTS).first { shop.canBuy(world, 0, it) }
+        val card = shop.item(0, slot)
+        val price = shop.price(world, 0, slot)
+        val levels = shop.levelsBought(world, 0, slot)
+        assertFalse(shop.buySkill(world, 0, -1))
+        assertFalse(shop.buySkill(world, 0, SkillGraph.nodes.first().id))
+        assertTrue(shop.buy(world, 0, slot))
+        assertEquals(levels, world.players.levels[0][card])
+        assertEquals(100_000 - price, world.players.coins[0])
+    }
+
+    @Test fun gearExpandsOnlyMatchingLanesAndLegendaryKeepsItsStrengthInOneRank() {
+        val world = World(seed = 7)
+        val pilot = world.players
+        val engine = ArsenalItem(1, ArsenalArchetype.PULSE_ENGINE, ArsenalRarity.MYTHIC, 9)
+        val tracks = ArsenalItem(2, ArsenalArchetype.RALLY_TRACKS, ArsenalRarity.LEGENDARY, 8)
+        val ammo = ArsenalItem(3, ArsenalArchetype.DENSE_AMMO, ArsenalRarity.MYTHIC, 9)
+        val body = ArsenalItem(4, ArsenalArchetype.LAMINATE_ARMOR, ArsenalRarity.RARE, 6)
+        val gear = ArsenalLoadout(listOf(engine, tracks, ammo, body))
+        pilot.applySoloArsenal(gear, newRun = true, progress = ArsenalRunProgress.EMPTY)
+        world.devOpenShop()
+        val shop = world.shop
+        val cap = shop.rankCapacity(world, 0, Upgrades.DAMAGE)
+        val speedCap = shop.rankCapacity(world, 0, Upgrades.SPEED)
+        assertTrue(cap > Upgrades.runCap(Upgrades.DAMAGE))
+        assertTrue(speedCap > Upgrades.runCap(Upgrades.SPEED))
+        assertEquals(engine.rarity.id + 1, shop.opportunityGrade(world, 0, Upgrades.SPEED))
+        assertEquals(0, shop.opportunityGrade(world, 0, Upgrades.WEALTH))
+        assertEquals(Upgrades.runCap(Upgrades.WEALTH), shop.rankCapacity(world, 0, Upgrades.WEALTH))
+        assertEquals(0, shop.opportunityGrade(world, 1, Upgrades.DAMAGE))
+        val data = shop.abilityData(world, 0)
+        val map = UpgradeNetwork.createWithEquipment(TankEvolution.BASIC, data.opportunityGrades)
+        assertEquals(speedCap, map.lanes.first { it.id == Upgrades.SPEED }.nodes.size)
+
+        pilot.levels[0][Upgrades.DAMAGE] = cap - 1
+        pilot.coins[0] = 100_000
+        shop.devStock(world, listOf(CardCode.pack(Upgrades.DAMAGE, CardRarity.LEGENDARY)))
+        assertEquals(CardRarity.LEGENDARY, shop.rarity(0, 0))
+        assertEquals(1, shop.levelsBought(world, 0, 0))
+        assertTrue(shop.buy(world, 0, 0))
+        assertEquals(cap, pilot.levels[0][Upgrades.DAMAGE])
+        assertEquals(CardRarity.LEGENDARY.strengthPercent - 100, pilot.rankPowerBonus[0][Upgrades.DAMAGE])
+        val restored = Checkpoint.read(world.capture().write())!!
+        assertEquals(cap, restored.levels[0][Upgrades.DAMAGE])
+        assertEquals(pilot.rankPowerBonus[0][Upgrades.DAMAGE], restored.rankPowerBonus[0][Upgrades.DAMAGE])
+    }
+
+    @Test fun legacyPurchasesSurviveRepeatedResumesWithoutNewChargesOrDoubleBenefits() {
+        val world = World(seed = 7)
+        val pilot = world.players
+        val progress = legacyProgress(loadout,
+            ranks = 2 or (1 shl (4 * ArsenalRank.HULL.ordinal)),
+            trained = listOf(ArsenalSlot.BODY, ArsenalSlot.BARREL),
+            passives = listOf(ArsenalPassive.SIGHTLINE, ArsenalPassive.VELOCITY, ArsenalPassive.RECLAIM),
+        )
+        pilot.applySoloArsenal(loadout, newRun = true, progress = progress)
+        pilot.maxHp[0] += 4 // One previously paid hull rank and one body tune.
+        pilot.hp[0] += 4
+        world.devOpenShop()
+        pilot.coins[0] = 1_850
+        val bytes = world.capture().write()
+        assertEquals(2.toByte(), bytes[2])
+        var snapshot = Checkpoint.read(bytes)!!
+        assertEquals(8, snapshot.soloArsenalProgress!!.purchaseCount)
+        assertEquals(Scoring.total(snapshot.difficulty, snapshot.seconds, snapshot.stage, snapshot.bossesDown,
+            snapshot.points[0], snapshot.levels[0].sum() + 8, snapshot.revived[0]), snapshot.score())
+        repeat(2) { resume ->
+            val restored = World(seed = 8L + resume)
+            restored.restore(snapshot, 8L + resume, allowArsenal = true) { true }
+            val player = restored.players
+            assertEquals(1_850, player.coins[0])
+            assertEquals(pilot.maxHp[0], player.maxHp[0])
+            assertEquals(pilot.damage(0), player.damage(0), .0001f)
+            assertEquals(pilot.bulletSpeed(0), player.bulletSpeed(0), .0001f)
+            assertEquals(8, player.skill(0, SkillBonus.RANGE))
+            assertEquals(1, restored.shop.freeRefreshesLeft(restored, 0))
+            assertFalse(restored.shop.buySkill(restored, 0, -1))
+            assertEquals(1_850, player.coins[0])
+            snapshot = Checkpoint.read(restored.capture().write())!!
+        }
+        val coop = World(seed = 8)
+        coop.restore(snapshot, 8) { true }
+        assertEquals(ArsenalLoadout.EMPTY, coop.players.soloArsenal)
+        assertNull(coop.players.soloArsenalProgress)
+        assertEquals(0, coop.shop.opportunityGrade(coop, 0, Upgrades.DAMAGE))
+        assertFalse(coop.shop.buySkill(coop, 0, -1))
+    }
+
+    private fun legacyProgress(
+        loadout: ArsenalLoadout, ranks: Int = 0, trained: List<ArsenalSlot> = emptyList(),
+        passives: List<ArsenalPassive> = emptyList(), expanded: Boolean = false,
+    ): ArsenalRunProgress {
+        val buffer = ByteBuffer.allocate(ArsenalRunProgress.EXPANDED_BYTES).order(ByteOrder.LITTLE_ENDIAN)
+        val equipment = trained.fold(0) { bits, slot -> bits or (1 shl slot.id) }
+        val passiveBits = passives.fold(0) { bits, passive -> bits or (1 shl passive.ordinal) }
+        buffer.putInt(ranks)
+        if (expanded) buffer.putShort(equipment.toShort()) else buffer.put(equipment.toByte())
+        buffer.putShort(passiveBits.toShort())
+        buffer.flip()
+        return ArsenalRunProgress.read(buffer, loadout, expanded)
     }
 
     @Test fun purchasedPaletteSurvivesAResumedRunAlongsideLegacyItems() {
@@ -185,27 +203,25 @@ class ArsenalCampaignTest {
         val support = ArsenalItem(3, ArsenalArchetype.SUPPORT_MODULE, ArsenalRarity.LEGENDARY, 7)
         val command = ArsenalItem(4, ArsenalArchetype.COMMAND_MODULE, ArsenalRarity.MYTHIC, 8)
         val equipped = ArsenalLoadout(listOf(body, vents, support, command))
-        world.players.applySoloArsenal(equipped, newRun = true, progress = ArsenalRunProgress.EMPTY)
-        world.devOpenShop()
-        world.players.coins[0] = 100_000
-        val shop = world.shop.arsenalRunShop(world, 0)!!
+        val progress = legacyProgress(equipped, trained = listOf(body.slot, support.slot, command.slot), expanded = true)
+        world.players.applySoloArsenal(equipped, newRun = true, progress = progress)
+        world.players.maxHp[0] += 4
+        world.players.hp[0] += 4
         assertEquals(0, equipped.bonus(ArsenalStat.MOVEMENT, TankEvolution.BASIC))
         assertEquals(7, equipped.bonus(ArsenalStat.RECOVERY, TankEvolution.BASIC))
         assertEquals(17, equipped.bonus(ArsenalStat.HULL, TankEvolution.BASIC))
-        assertEquals(setOf(body, support, command).map { "Tune ${it.title}" }.toSet(), shop.equipment.map { it.title }.toSet())
-        for (quote in shop.equipment) assertTrue(world.shop.buySkill(world, 0, quote.action))
         val checkpointBytes = world.capture().write()
         assertEquals(3.toByte(), checkpointBytes[2])
 
         val restored = World(seed = 8)
         restored.restore(Checkpoint.read(checkpointBytes)!!, 8, allowArsenal = true) { true }
         assertEquals(equipped, restored.players.soloArsenal)
-        val progress = restored.players.soloArsenalProgress!!
-        assertTrue(progress.trained(ArsenalSlot.BODY))
-        assertTrue(progress.trained(ArsenalSlot.SECONDARY_MODULE))
-        assertTrue(progress.trained(ArsenalSlot.ADDITIONAL_MODULE))
-        assertFalse(progress.trained(ArsenalSlot.REAR_VENTS))
-        assertEquals(3, progress.purchaseCount)
+        val restoredProgress = restored.players.soloArsenalProgress!!
+        assertTrue(restoredProgress.trained(ArsenalSlot.BODY))
+        assertTrue(restoredProgress.trained(ArsenalSlot.SECONDARY_MODULE))
+        assertTrue(restoredProgress.trained(ArsenalSlot.ADDITIONAL_MODULE))
+        assertFalse(restoredProgress.trained(ArsenalSlot.REAR_VENTS))
+        assertEquals(3, restoredProgress.purchaseCount)
         assertEquals(world.players.maxHp[0], restored.players.maxHp[0])
         assertEquals(world.players.regenIntervalTicks(0), restored.players.regenIntervalTicks(0))
         assertArrayEquals(checkpointBytes, Checkpoint.read(checkpointBytes)!!.write())

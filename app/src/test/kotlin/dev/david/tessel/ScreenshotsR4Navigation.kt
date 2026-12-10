@@ -184,16 +184,14 @@ class ScreenshotsR4Navigation {
         world.devOpenShop()
         pilot.coins[0]=2_840
         val view=ShopView(world.stage,pilot.coins[0],pilot.hp[0],pilot.maxHp[0],emptyList(),0,0,false,0,false,
-            ability=world.shop.abilityData(world,0),arsenal=world.shop.arsenalRunShop(world,0))
+            ability=world.shop.abilityData(world,0),arsenal=world.shop.arsenalRunSummary(world,0))
         ui.setContent { TesselTheme {
-            UpgradeWorkspace(view,false,{},{},{},{},{},{_,_->},{},{})
+            UpgradeWorkspace(view,false,{},{},{},{},{},{_,_->},{})
         } }
-        ui.onNodeWithText("Base skills").assertIsDisplayed()
-        ui.onNodeWithText("Equipment skills").assertIsDisplayed()
-        capture("$size-skills")
-        ui.onNodeWithText("Passives").performClick()
-        ui.onNodeWithTag("arsenal-passives").assertIsDisplayed()
-        capture("$size-passives")
+        ui.onNodeWithTag("upgrade-map").assertIsDisplayed()
+        ui.onNodeWithText("Equipment skills").assertDoesNotExist()
+        ui.onNodeWithText("Passives").assertDoesNotExist()
+        capture("$size-upgrade-tree")
         ui.onNodeWithText("Stats").performClick()
         ui.onNodeWithText("Movement speed",substring=false).assertIsDisplayed()
         ui.onNodeWithText(" u/s",substring=true).assertIsDisplayed()

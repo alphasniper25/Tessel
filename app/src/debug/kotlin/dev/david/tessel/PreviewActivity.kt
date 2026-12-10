@@ -200,7 +200,7 @@ private fun PreviewGame(
         Mode.SHOP -> shop?.let {
             UpgradeWorkspace(
                 it, settings.vibration, game::buy, game::heal, game::reroll, game::nextStage,
-                game::pickPerk, game::setCardLocked, game::buySkill, stop, xpNotice = "Preview · no rewards",
+                game::pickPerk, game::setCardLocked, stop, xpNotice = "Preview · no rewards",
             )
         }
         Mode.PLAYING -> {

@@ -20,7 +20,7 @@ import dev.david.tessel.core.equipment.ArsenalCrateOffer
 import dev.david.tessel.core.equipment.ArsenalItem
 import dev.david.tessel.core.equipment.ArsenalMarketOffer
 import dev.david.tessel.core.equipment.ArsenalRefreshQuote
-import dev.david.tessel.core.equipment.ArsenalRunProgress
+import dev.david.tessel.core.content.ArsenalUpgradeOpportunities
 import dev.david.tessel.core.stats.Ledger
 import dev.david.tessel.platform.store.ArsenalStore
 import dev.david.tessel.ui.components.Segmented
@@ -210,9 +210,9 @@ internal fun R4ShopScreen(
                 val preset = inventory.presets[inventory.activePreset]
                 val equipped = preset[item.slot]?.let(inventory.items::get)
                 Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    PurchaseGearInspector("OFFER", item, frame, Modifier.weight(1f), offer.gold)
+                    PurchaseGearInspector("OFFER", item, Modifier.weight(1f), offer.gold)
                     if (equipped != null) {
-                        PurchaseGearInspector("EQUIPPED · ${preset.name}", equipped, frame, Modifier.weight(1f))
+                        PurchaseGearInspector("EQUIPPED · ${preset.name}", equipped, Modifier.weight(1f))
                     } else {
                         val note = if (item.slot in inventory.availableSlots()) "This slot is empty in ${preset.name}."
                             else "Equip a higher-rarity body to use this slot."
@@ -284,7 +284,7 @@ internal fun R4ShopScreen(
 
 @Composable
 private fun PurchaseGearInspector(
-    heading: String, item: ArsenalItem, frame: TankEvolution, modifier: Modifier, gold: Int? = null,
+    heading: String, item: ArsenalItem, modifier: Modifier, gold: Int? = null,
 ) {
     val c = Theme.colors
     Column(
@@ -293,11 +293,13 @@ private fun PurchaseGearInspector(
     ) {
         FitText(heading, 12f, c.ink2, Modifier.fillMaxWidth(), bold = true, maxLines = 2)
         R4ItemDetails(item, iconSize = 52.dp, showPassiveHeading = true)
-        if (item.archetype.hasTraining) {
-            FitText("In-run ability · Tune ${item.title}", 13f, c.ink, Modifier.fillMaxWidth(), bold = true, maxLines = 2)
-            FitText(ArsenalRunProgress.trainingEffect(item, frame), 13f, c.ink2, Modifier.fillMaxWidth(), maxLines = 3)
+        if (item.archetype.gameplay) {
+            FitText("Upgrade tree · ${ArsenalUpgradeOpportunities.laneLabel(item.slot)}", 13f, c.ink,
+                Modifier.fillMaxWidth(), bold = true, maxLines = 2)
+            FitText("Improves rarity potential in matching lanes. Rare equipment can open more ranks.",
+                13f, c.ink2, Modifier.fillMaxWidth(), maxLines = 3)
         } else {
-            FitText("No stat modifiers, passive bonuses, or in-run abilities.", 13f, c.ink2,
+            FitText("Cosmetic appearance", 13f, c.ink2,
                 Modifier.fillMaxWidth(), maxLines = 2)
         }
         if (gold != null) R4Price(gold, DepotCurrency.GOLD)

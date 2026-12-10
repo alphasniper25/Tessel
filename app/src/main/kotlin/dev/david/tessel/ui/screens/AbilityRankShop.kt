@@ -136,9 +136,8 @@ private fun TankHero(shop:ShopView,modifier:Modifier=Modifier){
             StatCell("Upgrades",bought.toString(),Modifier.weight(1f).fillMaxHeight())
         }
         Spacer(Modifier.height(3.dp))
-        val passives=shop.arsenal?.passives
-        val owned=passives?.count{it.acquired}?:SkillGraph.count(shop.skillNodes)
-        FitText("$owned/${passives?.size?:SkillGraph.COUNT} passives",12f,c.ink2,Modifier.fillMaxWidth())
+        val owned = SkillGraph.count(shop.skillNodes)
+        if (owned > 0) FitText("$owned learned skills", 12f, c.ink2, Modifier.fillMaxWidth())
     }
 }
 @Composable
@@ -260,8 +259,7 @@ private fun UpgradeCanvas(shop:ShopView,map:UpgradeNetwork,camera:UpgradeMapCame
             if(offers.isNotEmpty())SmallButton("Offers",{
                 val available=offers.values.sortedBy{it.slot}
                 val next=available[(available.indexOfFirst{it.upgradeId==selected}+1)%available.size]
-                val node=map.lanes.firstOrNull{it.id==next.upgradeId}?.nodes?.getOrNull(data.ranks[next.upgradeId].coerceAtMost(Upgrades.runCap(next.upgradeId)-1))
-                if(node!=null){liveInspect(next.upgradeId)}
+                if (next.upgradeId in map.ids) liveInspect(next.upgradeId)
             },Modifier.width(60.dp))
             FitText("${(camera.zoom*100).roundToInt()}% · ${shop.frame.label}",12f,c.ink2,Modifier.weight(1f))
             val availability=when {
@@ -317,6 +315,7 @@ private fun UpgradeCanvas(shop:ShopView,map:UpgradeNetwork,camera:UpgradeMapCame
                         drawCircle(col.copy(alpha=when{own||offered&&ready->1f;offered->.75f;n.rank>cap->.26f;else->.58f}),r,at,style=Stroke(if(id==selected||offered)1.6.dp.toPx() else .8.dp.toPx()))
                         if(r>=2.6.dp.toPx())upgradeGlyph(id,at,r*.62f,if(own)c.ground else col.copy(alpha=if(offered).98f else if(cap<0||n.rank>cap).35f else .84f))
                         if(own&&(id to n.rank) in acquired&&pulse.value>0f)drawCircle(tint.copy(alpha=pulse.value*.75f),r*(1.15f+(1f-pulse.value)*.85f),at,style=Stroke(2.dp.toPx()))
+                        if(n.rank>Upgrades.runCap(id))drawCircle(c.accentFacet,.9.dp.toPx(),at+Offset(r*.75f,-r*.75f))
                         if(offered&&offer?.locked==true)drawCircle(c.coin,max(1.5.dp.toPx(),r*.19f),at+Offset(r*.75f,-r*.75f))
                     }
                 }
@@ -367,7 +366,11 @@ private fun UpgradeInspector(shop:ShopView,id:Int,onClose:()->Unit,onBuy:(Int)->
     val c=Theme.colors;val data=shop.ability?:return
     if(id !in 0 until Upgrades.count)return
     val offer=shop.offers.firstOrNull{!it.empty&&it.upgradeId==id}
-    val owned=data.ranks[id];val cap=Upgrades.runCap(id)
+    val owned = data.ranks[id]
+    val gearGrade = data.opportunityGrades.getOrElse(id) { 0 }
+    val cap = ArsenalUpgradeOpportunities.capacity(id, gearGrade)
+    val extra = cap - Upgrades.runCap(id)
+    val capacityLabel = if (extra > 0) "$cap (+$extra gear)" else cap.toString()
     val tint=offer?.let{rarityColor(it.rarity,c.dark)}?:familyColor(Upgrades.family(id,shop.frame),c.dark)
     val canBuy=offer!=null&&offer.affordable&&!offer.maxed&&!shop.selfReady&&shop.perkOffers.isEmpty()
     val changed=if(offer!=null)data.forecasts[offer.slot].let{after->TankMetric.entries.filter{
@@ -384,7 +387,7 @@ private fun UpgradeInspector(shop:ShopView,id:Int,onClose:()->Unit,onBuy:(Int)->
                 }
                 SmallButton("×",onClose,Modifier.width(40.dp))
             }
-            FitText("Rank $owned → ${owned+(offer?.levels?:0)} / $cap",15f,c.ink,Modifier.fillMaxWidth(),true)
+            FitText("Rank $owned → ${owned+(offer?.levels?:0)} / $capacityLabel",15f,c.ink,Modifier.fillMaxWidth(),true)
             Canvas(Modifier.fillMaxWidth().height(12.dp)){
                 val n=cap.coerceAtLeast(1);val gap=2.dp.toPx();val step=min((size.width-gap)/n,13.dp.toPx())
                 val rr=min(step*.35f,size.height*.37f)
@@ -421,9 +424,10 @@ private fun UpgradeInspector(shop:ShopView,id:Int,onClose:()->Unit,onBuy:(Int)->
             }else{
                 FitText(when{
                     data.caps[id]<0 && shop.stage<Upgrades.firstStage(id)->"Unlocks at stage ${Upgrades.firstStage(id)}"
-                    data.caps[id]<0->"Locked · complete its Arsenal mission"
+                    data.caps[id]<0->"Unavailable for this tank"
                     owned>=data.caps[id]->"Maximum effective rank"
-                    else->"Refresh to roll this upgrade."
+                    gearGrade > 0 -> "Matching equipment improves its rarity potential. Reroll for a chance."
+                    else->"Reroll for a chance to find this upgrade."
                 },13f,c.ink2,Modifier.weight(1f).fillMaxWidth(),maxLines=2)
                 FitText("Only the three current offers can be purchased.",11f,c.ink3,Modifier.fillMaxWidth(),maxLines=2)
             }
@@ -433,8 +437,10 @@ private fun UpgradeInspector(shop:ShopView,id:Int,onClose:()->Unit,onBuy:(Int)->
 
 @Composable
 fun AbilityRankShop(shop:ShopView,onBuy:(Int)->Unit,onLock:(Int,Boolean)->Unit,session:UpgradeMapSession=rememberUpgradeMapSession()){
-    if(shop.ability==null)return
-    val map=remember(shop.frame){UpgradeNetwork.create(shop.frame)}
+    val data = shop.ability ?: return
+    val map = remember(shop.frame, data.opportunityGrades) {
+        UpgradeNetwork.createWithEquipment(shop.frame, data.opportunityGrades)
+    }
     LaunchedEffect(shop.frame){session.useFrame(shop.frame)}
     val camera=if(session.frame==shop.frame.ordinal)session.camera else UpgradeMapCamera()
     val selected=if(session.frame==shop.frame.ordinal)session.selected else -1
@@ -477,23 +483,21 @@ private fun RewardChoices(shop:ShopView,onPerk:(Int)->Unit){
     }
 }
 
-/** Full-window alternative to the original card shop. The existing passive
- * screen is embedded unchanged; only its redundant navigation header is hidden. */
+/** The campaign rank map, current offers and stats share one stage-shop workspace. */
 @Composable
 fun UpgradeWorkspace(shop:ShopView,vibrate:Boolean,onBuy:(Int)->Unit,onHeal:()->Unit,onReroll:()->Unit,onNext:()->Unit,
-    onPerk:(Int)->Unit,onLock:(Int,Boolean)->Unit,onSkill:(Int)->Unit,onSave:()->Unit,onDev:(()->Unit)?=null,session:UpgradeMapSession=rememberUpgradeMapSession(),xpNotice:String=""){
+    onPerk:(Int)->Unit,onLock:(Int,Boolean)->Unit,onSave:()->Unit,onDev:(()->Unit)?=null,session:UpgradeMapSession=rememberUpgradeMapSession(),xpNotice:String=""){
     val c=Theme.colors;val view=LocalView.current
     fun feedback(){if(vibrate)view.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)}
     var tab by rememberSaveable{mutableIntStateOf(0)}
-    var offers by rememberSaveable{mutableStateOf(false)}
     var exit by rememberSaveable{mutableStateOf(false)}
     val pending=shop.perkOffers.isNotEmpty()
     val arsenal=shop.arsenal!=null
-    val tabs=listOf(if(pending && !arsenal)"Boss reward" else "Skills","Passives","Stats")
-    BackHandler{if(exit)exit=false else if(tab!=0)tab=0 else if(session.selected>=0)session.selected=-1 else if(offers)offers=false else exit=true}
+    val tabs = listOf(if (pending) "Boss reward" else "Upgrade Tree", "Stats")
+    BackHandler{if(exit)exit=false else if(tab!=0)tab=0 else if(session.selected>=0)session.selected=-1 else exit=true}
     Column(Modifier.fillMaxSize().background(c.ground).windowInsetsPadding(WindowInsets.displayCutout).padding(horizontal=8.dp,vertical=5.dp).testTag("upgrade-workspace"),verticalArrangement=Arrangement.spacedBy(5.dp)){
         BoxWithConstraints(Modifier.fillMaxWidth()){
-            val wide=!arsenal && maxWidth>=610.dp
+            val wide=maxWidth>=610.dp
             val summary:@Composable RowScope.()->Unit={
                 if (shop.coop && !shop.devPreview) SmallButton("Save co-op run",{exit=true},Modifier.width(100.dp))
                 else SmallButton(if(arsenal) "Pause" else "Exit",{exit=true},Modifier.width(if(arsenal) 62.dp else 51.dp))
@@ -524,10 +528,7 @@ fun UpgradeWorkspace(shop:ShopView,vibrate:Boolean,onBuy:(Int)->Unit,onHeal:()->
                     }
                 }
                 pending && tab==0->RewardChoices(shop){feedback();onPerk(it)}
-                tab==1->if(shop.arsenal!=null)ArsenalPassives(shop.arsenal,!shop.selfReady){feedback();onSkill(it)}
-                    else SkillTreeScreen(shop.stage,shop.skillNodes,shop.coins,!shop.selfReady,{feedback();onSkill(it)},{tab=0},"Shop",embedded=true,runLayers=shop.runLayers)
-                tab==2->TankShopStats(shop)
-                shop.arsenal!=null && !offers -> ArsenalTraining(shop.arsenal,!shop.selfReady){feedback();onSkill(it)}
+                tab==1->TankShopStats(shop)
                 else->AbilityRankShop(shop,{feedback();onBuy(it)},{slot,v->feedback();onLock(slot,v)},session)
             }
         }
@@ -537,12 +538,10 @@ fun UpgradeWorkspace(shop:ShopView,vibrate:Boolean,onBuy:(Int)->Unit,onHeal:()->
                 if(skip!=null)SmallButton("Stay Basic",{feedback();onPerk(skip.id)},Modifier.weight(1f),enabled=!shop.selfReady)
                 else FitText("Choose one reward",15f,c.perk,Modifier.weight(1f))
             }else{
-                if(arsenal && tab==0) SmallButton(if(offers) "Training" else "Offers",
-                    {offers=!offers;feedback()},Modifier.weight(.85f),enabled=!exit,active=offers)
                 SmallButton("Heal +${shop.healAmount} · ${shop.healPrice} · ${shop.healsLeft} left",{feedback();onHeal()},Modifier.weight(1.25f),shop.canHeal&&!shop.selfReady&&!exit)
                 val allLocked=shop.offers.size==SHOP_SLOTS && shop.offers.all{it.locked && !it.maxed}
                 val finished=shop.ability?.let{data->data.ranks.indices.none{data.caps[it]>data.ranks[it]}}==true
-                if(!arsenal || (offers && tab==0)) SmallButton(if(allLocked)"Unlock an offer" else if(finished)"All ranks complete" else if(shop.rerollPrice==0)"Reroll · FREE (${shop.freeRefreshesLeft})" else "Reroll · ${shop.rerollPrice}",{feedback();onReroll()},Modifier.weight(1f),shop.canReroll&&!shop.selfReady&&!exit)
+                SmallButton(if(allLocked)"Unlock an offer" else if(finished)"All ranks complete" else if(shop.rerollPrice==0)"Reroll · FREE (${shop.freeRefreshesLeft})" else "Reroll · ${shop.rerollPrice}",{feedback();onReroll()},Modifier.weight(1f),shop.canReroll&&!shop.selfReady&&!exit)
             }
             SmallButton(if(shop.selfReady)"Not Ready" else if(shop.coop)"Ready" else if(shop.rehearsalBossStage==shop.stage+1)"Fight boss" else if(shop.rehearsalBossStage>0)"Next shop" else if(arsenal)"Continue · Stage ${shop.stage+1}" else "Next Stage",{feedback();onNext()},Modifier.weight(.95f),(!pending||shop.selfReady)&&!exit,active=true)
         }
