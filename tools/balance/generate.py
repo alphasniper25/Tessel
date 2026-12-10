@@ -125,6 +125,15 @@ def check_relationships(data, schema):
     def require(condition, path, message):
         if not condition:
             raise ValueError(f"{path}: {message}")
+    capacity = data["arsenal"]["capacity"]
+    tier_order = ("rearVents", "impactEffect", "muzzleEffect", "trackEffect",
+                  "exhaustEffect", "secondaryModule", "additionalModule")
+    tiers = [capacity[slot] for slot in tier_order]
+    require(tiers == sorted(tiers), "arsenal.capacity", "slots must unlock in progression order")
+    rarity = data["arsenal"]["rarity"]
+    odds = [rarity[grade] for grade in ("common", "uncommon", "rare", "epic", "legendary", "mythic")]
+    require(sum(odds) == 100 and odds == sorted(odds, reverse=True),
+            "arsenal.rarity", "descending rarity probabilities must sum to 100")
     ai = data["enemies"]["impossibleAi"]
     require(ai["reactionStartTicks"] >= ai["reactionEndTicks"], "enemies.impossibleAi", "late enemies must react at least as often")
     for field in ("lookahead", "sight", "steering", "aimLead"):

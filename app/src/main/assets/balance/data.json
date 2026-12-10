@@ -1,5 +1,24 @@
 {
   "schemaVersion": 2,
+  "arsenal": {
+    "capacity": {
+      "rearVents": 1,
+      "impactEffect": 2,
+      "muzzleEffect": 3,
+      "trackEffect": 3,
+      "exhaustEffect": 4,
+      "secondaryModule": 4,
+      "additionalModule": 5
+    },
+    "rarity": {
+      "common": 50,
+      "uncommon": 27,
+      "rare": 14,
+      "epic": 6,
+      "legendary": 2,
+      "mythic": 1
+    }
+  },
   "global": {
     "base": {
       "playerSpeed": 250.0,

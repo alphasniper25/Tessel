@@ -7,6 +7,34 @@
       "maximum": 2,
       "const": 2
     },
+    "arsenal": {
+      "type": "object",
+      "properties": {
+        "capacity": {
+          "type": "object",
+          "properties": {
+            "rearVents": {"type": "integer", "minimum": 1, "maximum": 5},
+            "impactEffect": {"type": "integer", "minimum": 1, "maximum": 5},
+            "muzzleEffect": {"type": "integer", "minimum": 1, "maximum": 5},
+            "trackEffect": {"type": "integer", "minimum": 1, "maximum": 5},
+            "exhaustEffect": {"type": "integer", "minimum": 1, "maximum": 5},
+            "secondaryModule": {"type": "integer", "minimum": 1, "maximum": 5},
+            "additionalModule": {"type": "integer", "minimum": 1, "maximum": 5}
+          }
+        },
+        "rarity": {
+          "type": "object",
+          "properties": {
+            "common": {"type": "integer", "minimum": 1, "maximum": 100},
+            "uncommon": {"type": "integer", "minimum": 1, "maximum": 100},
+            "rare": {"type": "integer", "minimum": 1, "maximum": 100},
+            "epic": {"type": "integer", "minimum": 1, "maximum": 100},
+            "legendary": {"type": "integer", "minimum": 1, "maximum": 100},
+            "mythic": {"type": "integer", "minimum": 1, "maximum": 100}
+          }
+        }
+      }
+    },
     "global": {
       "type": "object",
       "properties": {

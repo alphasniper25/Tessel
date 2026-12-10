@@ -2,7 +2,7 @@
 package dev.david.tessel.core.balance
 
 object GameBalance {
-    const val CHECKSUM = "1f2087f29913f6d0cfb097172e6823b8707661c6395c8f78cc7a9337dae7cb9e"
+    const val CHECKSUM = "1024a8722c343c27c44b80aa0f736811e6e7bfaee0cbcf5b626fc57e501ac67f"
     class DifficultyTuning(
         val spawn: Float,
         val speed: Float,
@@ -143,6 +143,25 @@ object GameBalance {
         val freeLevel: Int,
     )
     const val schemaVersion: Int = 2
+    object Arsenal {
+        object Capacity {
+            const val rearVents: Int = 1
+            const val impactEffect: Int = 2
+            const val muzzleEffect: Int = 3
+            const val trackEffect: Int = 3
+            const val exhaustEffect: Int = 4
+            const val secondaryModule: Int = 4
+            const val additionalModule: Int = 5
+        }
+        object Rarity {
+            const val common: Int = 50
+            const val uncommon: Int = 27
+            const val rare: Int = 14
+            const val epic: Int = 6
+            const val legendary: Int = 2
+            const val mythic: Int = 1
+        }
+    }
     object Global {
         object Base {
             const val playerSpeed: Float = 250.0f
