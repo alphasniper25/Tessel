@@ -26,6 +26,7 @@ import dev.david.tessel.core.content.Elite
 import dev.david.tessel.core.content.Move
 import dev.david.tessel.core.content.Shape
 import dev.david.tessel.core.equipment.ArsenalLoadout
+import dev.david.tessel.core.equipment.ArsenalSlot
 import dev.david.tessel.core.sim.World
 import dev.david.tessel.design.Palette
 import dev.david.tessel.design.WHITE
@@ -51,18 +52,21 @@ class Renderer(private val density: Float, palette: Palette) {
             equipped >= 0 -> equipped
             else -> FinishArt.STANDARD_FLASH
         }
-        finishBursts[owner].barrel(selected, m, tick)
+        val tint = if (!reducedFinishes && gear >= 0) renderedGear.swatch(ArsenalSlot.MUZZLE_EFFECT)?.color ?: 0 else 0
+        finishBursts[owner].barrel(selected, m, tick, tint)
     }
     fun cosmeticEvent(slot:dev.david.tessel.core.content.FinishSlot,x:Float,y:Float,tick:Int,owner:Int,equipped:Int,heading:Float=0f){
         if(reducedFinishes)return
+        val useGear = owner == 0 && slot == FinishSlot.HIT && renderedGear.impact >= 0
         val index = when {
-            owner == 0 && slot == FinishSlot.HIT && renderedGear.impact >= 0 -> renderedGear.impact
+            useGear -> renderedGear.impact
             equipped >= 0 -> equipped
             slot == FinishSlot.HIT -> FinishArt.STANDARD_HIT
             slot == FinishSlot.MUZZLE -> FinishArt.STANDARD_FLASH
             else -> return
         }
-        finishBursts[owner].add(index,x,y,tick,heading)
+        val tint = if (useGear) renderedGear.swatch(ArsenalSlot.IMPACT_EFFECT)?.color ?: 0 else 0
+        finishBursts[owner].add(index,x,y,tick,heading,tint)
     }
     var showStats = false
     var gridStep=72f
@@ -155,7 +159,8 @@ class Renderer(private val density: Float, palette: Palette) {
                 val x = view.screenX(wx)
                 val y = view.screenY(wy)
                 val r = Balance.PLAYER_RADIUS * view.scale
-                if (wake != -1) finishArt.mark(canvas, wake, x, y, r, heading, opacity)
+                if (wake != -1) finishArt.mark(canvas, wake, x, y, r, heading, opacity,
+                    tint = gear.swatch(ArsenalSlot.TRACK_EFFECT)?.color ?: 0)
                 gear.exhaust?.let { gearArt.exhaust(canvas, it, x, y, r, heading, opacity) }
             }
         }

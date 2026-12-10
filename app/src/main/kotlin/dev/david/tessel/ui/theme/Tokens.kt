@@ -9,6 +9,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import dev.david.tessel.design.MenuTheme
 import dev.david.tessel.design.Palette
 import dev.david.tessel.design.WHITE
 import dev.david.tessel.design.mix
@@ -31,33 +32,37 @@ class Colors(
     val pill: Color,
     /** Hairlines between rows. */
     val line: Color,
-    /** The zone 1 teal, used only for the mark on the home screen. */
+    /** The foreground accent and its lit facet. Menu colors never set a combat palette. */
     val accent: Color,
     val accentFacet: Color,
+    val primary: Color,
+    val onPrimary: Color,
     /** Cards for perks and for rare upgrades, so they stand out from the plain shop items. */
     val perk: Color,
     val rare: Color,
 )
 
-fun Palette.toColors(): Colors {
-    val zone = zone(1)
+internal fun MenuTheme.toColors(): Colors {
+    val semantic = Palette.Dark
     return Colors(
-        dark = dark,
+        dark = true,
         ground = Color(ground),
         surface = Color(surface),
         raised = Color(raised),
-        ink = Color(ink),
-        ink2 = Color(ink2),
-        ink3 = Color(ink3),
-        danger = Color(danger),
-        coin = Color(coin),
-        track = Color(mix(raised, ink, if (dark) 0.10f else 0.09f)),
-        pill = Color(if (dark) mix(raised, ink, 0.26f) else raised),
-        line = Color(mix(surface, ink, 0.12f)),
-        accent = Color(zone),
-        accentFacet = Color(if (dark) mix(zone, WHITE, 0.32f) else mix(zone, ground, 0.35f)),
-        perk = Color(enemy(205, 0)),
-        rare = Color(enemy(300, 0)),
+        ink = Color(semantic.ink),
+        ink2 = Color(semantic.ink2),
+        ink3 = Color(semantic.ink3),
+        danger = Color(semantic.danger),
+        coin = Color(semantic.coin),
+        track = Color(track),
+        pill = Color(selection),
+        line = Color(line),
+        accent = Color(accentInk),
+        accentFacet = Color(mix(accent, WHITE, .32f)),
+        primary = Color(primary),
+        onPrimary = Color(onPrimary),
+        perk = Color(semantic.enemy(205, 0)),
+        rare = Color(semantic.enemy(300, 0)),
     )
 }
 

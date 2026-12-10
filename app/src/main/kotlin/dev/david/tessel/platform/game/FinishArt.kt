@@ -49,9 +49,9 @@ class FinishArt{
         c.drawLine(x - ux * length, y - uy * length, x, y, pen)
     }
 
-    fun impact(c: Canvas, index: Int, x: Float, y: Float, r: Float, phase: Float, alpha: Int) {
+    fun impact(c: Canvas, index: Int, x: Float, y: Float, r: Float, phase: Float, alpha: Int, tint: Int = 0) {
         if (index != STANDARD_HIT) {
-            draw(c, index, x, y, r, phase, alpha)
+            draw(c, index, x, y, r, phase, alpha, tint = tint)
             return
         }
         pen.color = 0xffffe7ad.toInt()
@@ -115,10 +115,10 @@ class FinishArt{
         c.restore()
     }
     private val intArrayOfSides=floatArrayOf(-1f,1f)
-    fun mark(c:Canvas,index:Int,x:Float,y:Float,r:Float,heading:Float,alpha:Int,lateral:Float=.69f){
+    fun mark(c:Canvas,index:Int,x:Float,y:Float,r:Float,heading:Float,alpha:Int,lateral:Float=.69f,tint:Int=0){
         val item=Workshop.items.getOrNull(index)
         c.save();c.translate(x,y);c.rotate(heading);c.scale(r,r)
-        pen.color=if(index==STANDARD_TREAD)0xff859098.toInt() else item?.let(::swatch)?:colors[0]
+        pen.color = if (tint != 0) tint else if (index == STANDARD_TREAD) 0xff859098.toInt() else item?.let(::swatch) ?: colors[0]
         pen.alpha=if(index==STANDARD_TREAD)alpha/2 else alpha.coerceIn(0,255)
         pen.style=Paint.Style.FILL
         for(side in intArrayOfSides){
@@ -131,11 +131,11 @@ class FinishArt{
         }
         c.restore()
     }
-    fun draw(c:Canvas,index:Int,x:Float,y:Float,r:Float,phase:Float=0f,alpha:Int=220){
+    fun draw(c:Canvas,index:Int,x:Float,y:Float,r:Float,phase:Float=0f,alpha:Int=220,tint:Int=0){
         val item=Workshop.items.getOrNull(index)?:return
         if(r<=0)return
         val v=item.variant
-        pen.color=swatch(item);pen.alpha=alpha.coerceIn(0,255);pen.style=Paint.Style.STROKE;pen.strokeWidth=max(1f,r*.10f);pen.strokeCap=Paint.Cap.ROUND
+        pen.color=if(tint!=0)tint else swatch(item);pen.alpha=alpha.coerceIn(0,255);pen.style=Paint.Style.STROKE;pen.strokeWidth=max(1f,r*.10f);pen.strokeCap=Paint.Cap.ROUND
         c.save();c.translate(x,y);c.scale(r,r);pen.strokeWidth=.095f;pen.strokeJoin=Paint.Join.ROUND
         if(item.templateId>=230){
             val count=item.pattern
@@ -235,6 +235,7 @@ class CosmeticBursts{
     private val n=Cosmetics.maxDecorations
     private val xs=FloatArray(n);private val ys=FloatArray(n);private val kinds=IntArray(n){-1};private val ticks=IntArray(n)
     private val angles=FloatArray(n)
+    private val tints=IntArray(n)
     private val mounted=BooleanArray(n)
     private val widths=FloatArray(n){1f}
     private var next=0
@@ -244,10 +245,23 @@ class CosmeticBursts{
         next = 0
         active = 0
     }
-    fun add(index:Int,x:Float,y:Float,tick:Int,heading:Float=0f){if(index<0 && index!=FinishArt.STANDARD_FLASH && index!=FinishArt.STANDARD_HIT)return;val i=next;next=(i+1)%n;if(kinds[i]==-1)active++;xs[i]=x;ys[i]=y;mounted[i]=false;widths[i]=1f;kinds[i]=index;ticks[i]=tick;angles[i]=heading}
-    fun barrel(index:Int,m:dev.david.tessel.core.content.BarrelMount,tick:Int){
+    fun add(index: Int, x: Float, y: Float, tick: Int, heading: Float = 0f, tint: Int = 0) {
+        if (index < 0 && index != FinishArt.STANDARD_FLASH && index != FinishArt.STANDARD_HIT) return
+        val i = next
+        next = (i + 1) % n
+        if (kinds[i] == -1) active++
+        xs[i] = x
+        ys[i] = y
+        mounted[i] = false
+        widths[i] = 1f
+        kinds[i] = index
+        ticks[i] = tick
+        angles[i] = heading
+        tints[i] = tint
+    }
+    fun barrel(index:Int,m:dev.david.tessel.core.content.BarrelMount,tick:Int,tint:Int=0){
         val i=next
-        add(index,m.tipX,m.tipY,tick,Math.toDegrees(m.angle.toDouble()).toFloat())
+        add(index,m.tipX,m.tipY,tick,Math.toDegrees(m.angle.toDouble()).toFloat(),tint)
         mounted[i]=true;widths[i]=FinishArt.muzzleScale(m.tipWidth)
     }
     fun draw(canvas:Canvas,art:FinishArt,view:Viewport,tick:Int,tankX:Float=0f,tankY:Float=0f,aimX:Float=1f,aimY:Float=0f){
@@ -266,14 +280,14 @@ class CosmeticBursts{
                 if(age<5){
                     val r=(12f-age*1.3f)*view.scale*widths[i]*FinishArt.FLASH_SCALE
                     if(kinds[i]==FinishArt.STANDARD_FLASH)art.flash(canvas,x,y,r,240-age*27)
-                    else art.draw(canvas,kinds[i],x,y,r,age/5f,250-age*36)
+                    else art.draw(canvas,kinds[i],x,y,r,age/5f,250-age*36,tint=tints[i])
                 }else {kinds[i]=-1;active--}
             }else if(Workshop.items.getOrNull(kinds[i])?.slot==FinishSlot.DRONE){
                 if(age<5)art.shotTrail(canvas,kinds[i],x+age*view.scale,y,1f,0f,(2.3f-age*.25f)*view.scale)
                 else {kinds[i]=-1;active--}
             }else if(kinds[i]==FinishArt.STANDARD_HIT || Workshop.items.getOrNull(kinds[i])?.slot==FinishSlot.HIT){
                 val phase=age/18f
-                art.impact(canvas,kinds[i],x,y,FinishArt.impactRadius(phase)*view.scale,phase,245-age*11)
+                art.impact(canvas,kinds[i],x,y,FinishArt.impactRadius(phase)*view.scale,phase,245-age*11,tint=tints[i])
             }else art.draw(canvas,kinds[i],x,y,(4f+age*.55f)*view.scale,age/18f,(190-age*9))
             canvas.restore()
         }

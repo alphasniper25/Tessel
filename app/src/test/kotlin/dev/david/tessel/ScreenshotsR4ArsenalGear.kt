@@ -103,7 +103,7 @@ class ScreenshotsR4ArsenalGear {
         val deck = TankEvolution.TWIN
         val tracks = ArsenalGearAppearance.of(loadout(setOf(ArsenalSlot.TRACKS)))
         val barrel = ArsenalGearAppearance.of(loadout(setOf(ArsenalSlot.BARREL)))
-        val steel = Color.rgb(132, 146, 151)
+        val barrelColor = checkNotNull(barrel.swatch(ArsenalSlot.BARREL)).color
         val headings = (0..7).map { 45f * it } + listOf(11f, -23.5f, 294.2f)
         val pivot = 128.5f
         for (heading in headings) {
@@ -141,7 +141,7 @@ class ScreenshotsR4ArsenalGear {
                     val y = pivot + radius * (mount.muzzleY(aimX, aimY) -
                         mount.directionY(aimX, aimY) * ArsenalGearMounts.BARREL_BACK)
                     val hit = (-1..1).any { dy ->
-                        (-1..1).any { dx -> armed.getPixel(x.roundToInt() + dx, y.roundToInt() + dy) == steel }
+                        (-1..1).any { dx -> armed.getPixel(x.roundToInt() + dx, y.roundToInt() + dy) == barrelColor }
                     }
                     assertTrue("muzzle at $heading/$radius", hit)
                 }

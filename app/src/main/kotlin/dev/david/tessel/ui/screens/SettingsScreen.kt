@@ -1,6 +1,7 @@
 package dev.david.tessel.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -14,10 +15,14 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -25,8 +30,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import dev.david.tessel.design.MenuTheme
 import dev.david.tessel.platform.store.Settings
 import dev.david.tessel.platform.store.PerformancePreset
 import dev.david.tessel.platform.store.FpsLimit
@@ -95,6 +104,9 @@ fun SettingsScreen(
                 Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(top = Space.x2),
                 verticalArrangement = Arrangement.spacedBy(Space.x6),
             ) {
+                Group("Appearance") {
+                    MenuThemePicker(settings.menuTheme, { theme -> onChange { it.copy(menuTheme = theme) } })
+                }
                 Group("Performance") {
                     Column(Modifier.padding(horizontal=Space.x4,vertical=Space.x3),verticalArrangement=Arrangement.spacedBy(Space.x2)){
                         Text("Quick preset",Type.body,c.ink)
@@ -227,6 +239,44 @@ fun SettingsScreen(
                     }
                 }
                 Spacer(Modifier.height(Space.x4))
+            }
+        }
+    }
+}
+
+@Composable
+internal fun MenuThemePicker(selected: MenuTheme, onSelect: (MenuTheme) -> Unit, modifier: Modifier = Modifier) {
+    val c = Theme.colors
+    val shape = RoundedCornerShape(8.dp)
+    Column(
+        modifier.fillMaxWidth().selectableGroup().padding(8.dp).testTag("menu-theme-picker"),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        MenuTheme.entries.chunked(2).forEach { choices ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                choices.forEach { theme ->
+                    val active = theme == selected
+                    val source = remember { MutableInteractionSource() }
+                    Row(
+                        Modifier.weight(1f).heightIn(min = 45.dp).clip(shape)
+                            .background(if (active) c.pill else c.surface)
+                            .border(1.dp, if (active) c.accent else c.line, shape)
+                            .focusRing(source, 8.dp)
+                            .selectable(selected = active, interactionSource = source, indication = null,
+                                role = Role.RadioButton) { onSelect(theme) }
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                            .testTag("menu-theme-${theme.name.lowercase()}"),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Box(Modifier.size(18.dp, 4.dp).clip(shape).background(Color(theme.accent)))
+                            Box(Modifier.size(18.dp, 4.dp).clip(shape).background(Color(theme.primary)))
+                        }
+                        FitText(theme.label, 14f, if (active) c.accent else c.ink, bold = active, maxLines = 2)
+                    }
+                }
+                if (choices.size == 1) Spacer(Modifier.weight(1f))
             }
         }
     }

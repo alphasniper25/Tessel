@@ -92,13 +92,13 @@ internal fun Glyph(g:DepotGlyph,color:Color,modifier:Modifier=Modifier){
 internal fun DepotAction(label:String,onClick:()->Unit,modifier:Modifier=Modifier,enabled:Boolean=true,primary:Boolean=false,currency:DepotCurrency?=null){
     val c=Theme.colors;val src=remember{MutableInteractionSource()}
     Box(modifier.pressScale(src,enabled,8.dp).clip(RoundedCornerShape(8.dp))
-        .background(if(primary&&enabled)c.accent else c.track)
-        .border(1.dp,if(primary&&enabled)c.accent else c.line,RoundedCornerShape(8.dp))
+        .background(if(primary&&enabled)c.primary else c.track)
+        .border(1.dp,if(primary&&enabled)c.primary else c.line,RoundedCornerShape(8.dp))
         .clickable(src,indication=null,enabled=enabled,role=Role.Button,onClick=onClick)
         .padding(horizontal=4.dp,vertical=3.dp),contentAlignment=Alignment.Center){
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
             if(currency!=null)Glyph(if(currency==DepotCurrency.GOLD)DepotGlyph.GOLD else DepotGlyph.GEM,depotTint(currency),Modifier.size(15.dp))
-            FitText(label,14f,if(!enabled)c.ink3 else if(primary)c.ground else currency?.let{depotTint(it)}?:c.ink,bold=true,maxLines=2)
+            FitText(label,14f,if(!enabled)c.ink3 else if(primary)c.onPrimary else currency?.let{depotTint(it)}?:c.ink,bold=true,maxLines=2)
         }
     }
 }

@@ -96,7 +96,7 @@ fun Modifier.pressScale(source: MutableInteractionSource, enabled: Boolean = tru
 @Composable
 fun Modifier.focusRing(source: MutableInteractionSource, corner: Dp = Corner.button): Modifier {
     val focused by source.collectIsFocusedAsState()
-    val ring = Theme.colors.ink
+    val ring = Theme.colors.accent
     return drawWithContent {
         drawContent()
         if (focused) {
@@ -122,12 +122,12 @@ fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
             .pressScale(source, enabled)
             .heightIn(min = 52.dp)
             .clip(RoundedCornerShape(Corner.button))
-            .background(if (enabled) c.ink else c.track)
+            .background(if (enabled) c.primary else c.track)
             .clickable(source, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = Space.x3),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, Type.headline, if (enabled) c.ground else c.ink3, maxLines = 1)
+        Text(text, Type.headline, if (enabled) c.onPrimary else c.ink3, maxLines = 1)
     }
 }
 
@@ -255,7 +255,7 @@ fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, mod
                     Text(
                         label,
                         Type.subhead.copy(fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Medium),
-                        if (chosen) c.ink else c.ink2,
+                        if (chosen) c.accent else c.ink2,
                         maxLines = 1,
                     )
                 }
@@ -296,7 +296,7 @@ fun ToggleRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit, modi
 private fun Switch(checked: Boolean) {
     val c = Theme.colors
     val knob by animateDpAsState(if (checked) 22.dp else 2.dp, Springs.ui(), label = "knob")
-    val track by animateColorAsState(if (checked) c.ink else c.track, Springs.ui(), label = "track")
+    val track by animateColorAsState(if (checked) c.primary else c.track, Springs.ui(), label = "track")
     Box(
         Modifier
             .size(width = 51.dp, height = 31.dp)
@@ -308,7 +308,7 @@ private fun Switch(checked: Boolean) {
                 .offset(x = knob, y = 2.dp)
                 .size(27.dp)
                 .clip(CircleShape)
-                .background(if (checked) c.ground else c.ink2),
+                .background(if (checked) c.onPrimary else c.ink2),
         )
     }
 }
@@ -361,7 +361,7 @@ fun LevelPips(level: Int, max: Int, modifier: Modifier = Modifier) {
                     Modifier
                         .size(width = 44.dp * (level / max.toFloat()), height = 6.dp)
                         .clip(RoundedCornerShape(3.dp))
-                        .background(c.ink),
+                        .background(c.accent),
                 )
             }
             Spacer(Modifier.width(6.dp))
