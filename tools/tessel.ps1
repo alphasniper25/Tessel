@@ -1,12 +1,22 @@
+<#
+.SYNOPSIS
+Runs local TESSEL checks, previews, deployment and release preparation.
+.EXAMPLE
+.\tools\tessel.ps1 Preview -Tests '*ScreenshotsArsenal*'
+.EXAMPLE
+.\tools\tessel.ps1 OpenPreview -Route equipment -Device emulator-5554
+Opens a route on an already installed preview-capable test APK with the debug preview activity.
+#>
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)]
-    [ValidateSet('Fast', 'Validate', 'Debug', 'Deploy', 'Profile', 'SigningCheck', 'Release')]
+    [ValidateSet('Fast', 'Validate', 'Preview', 'OpenPreview', 'Debug', 'Deploy', 'Profile', 'SigningCheck', 'Release')]
     [string]$Task,
     [string]$Python = 'python',
     [string[]]$Tests = @('*MenuPatchInteractionTest*', '*TestReleaseChannelTest*', '*Arsenal*Test*'),
     [switch]$ConfigurationCache,
     [switch]$Screenshots,
+    [string]$OutputRoot,
     [string]$Apk,
     [string]$PreviousApk,
     [string]$KeyStore,
@@ -16,15 +26,24 @@ param(
     [string]$Channel = 'experimental',
     [string]$Notes,
     [string]$Device,
-    [string]$SurfaceLayer
+    [string]$SurfaceLayer,
+    [ValidateSet('equipment', 'fusion', 'market', 'challenges', 'lab', 'upgrades', 'boss')]
+    [string]$Route
 )
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
-$outputs = Join-Path (Split-Path $root) 'Builds'
+$outputs = if ($OutputRoot) {
+    $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputRoot)
+} else {
+    Join-Path (Split-Path $root) 'Builds'
+}
 $wrapper = Join-Path $root 'gradlew.bat'
 $pin = '9fd3c6ade8dfb2b7d9912f0c6f028d810aed8b9fa5914eee594ee992b91fdc19'
 $packageName = 'com.kreatonik.tessel.debug'
+$previewTests = @('*ScreenshotsTankGeometry*', '*ScreenshotsProgression*', '*ScreenshotsArsenal*')
+$runId = '{0}-{1}' -f (Get-Date -Format 'yyyyMMdd-HHmmss'), [guid]::NewGuid().ToString('N')
+$runLogs = Join-Path $outputs "Logs/$Task-$runId"
 
 function Invoke-Checked {
     param([string]$Program, [string[]]$Arguments)
@@ -32,27 +51,69 @@ function Invoke-Checked {
     if ($LASTEXITCODE -ne 0) { throw "$Program exited with code $LASTEXITCODE." }
 }
 
-function Invoke-Validation {
-    Invoke-Checked $pythonExe @('-B', 'tools/check_tessel.py')
-    Invoke-Checked $pythonExe @('-B', 'tools/balance/generate.py', '--check')
-    foreach ($suite in @('tools/balance', 'lobbies', 'server', 'accounts')) {
-        Invoke-Checked $pythonExe @('-B', '-m', 'unittest', 'discover', '-s', $suite)
+function Invoke-Logged {
+    param([string]$Label, [string]$Program, [string[]]$Arguments)
+
+    if (!(Test-Path -LiteralPath $Program -PathType Leaf)) { throw "Required program is missing at $Program." }
+    New-Item -ItemType Directory -Force -Path $runLogs | Out-Null
+    $logName = $Label -replace '[^a-zA-Z0-9-]+', '-'
+    $log = Join-Path $runLogs "$logName.log"
+    $watch = [Diagnostics.Stopwatch]::StartNew()
+    $tail = [Collections.Generic.Queue[string]]::new()
+
+    # Windows PowerShell treats redirected native stderr as non-terminating errors.
+    $PSNativeCommandUseErrorActionPreference = $false
+    $ErrorActionPreference = 'Continue'
+    & $Program @Arguments 2>&1 |
+        ForEach-Object { [string]$_ } |
+        Tee-Object -LiteralPath $log -ErrorAction Stop |
+        ForEach-Object {
+            $tail.Enqueue($_)
+            if ($tail.Count -gt 12) { $null = $tail.Dequeue() }
+        }
+    $code = $LASTEXITCODE
+    $seconds = '{0:F2}' -f $watch.Elapsed.TotalSeconds
+    if ($code -ne 0) {
+        $tail | ForEach-Object { Write-Host $_ }
+        throw "$Label failed after $seconds s (exit $code). See $log"
     }
-    Invoke-Checked $pythonExe @('-B', 'tools/test_frozen_relay.py', 'cmd.exe', '/d', '/c', 'gradlew.bat', 'testDebugUnitTest', '--rerun')
+    Write-Host "$Label passed in $seconds s"
+}
+
+function Invoke-StaticChecks {
+    Invoke-Logged 'Protected sources' $pythonExe @('-B', 'tools/check_tessel.py')
+    Invoke-Logged 'Balance generation' $pythonExe @('-B', 'tools/balance/generate.py', '--check')
+}
+
+function Invoke-Preview {
+    param([string[]]$Patterns, [switch]$UseConfigurationCache)
+
+    $previews = Join-Path $outputs "Previews/$runId"
+    New-Item -ItemType Directory -Force -Path $previews | Out-Null
+    $testArgs = @("--console=plain", "-PtesselShotsDir=$previews", '-Pshots', 'testDebugUnitTest')
+    if ($UseConfigurationCache) { $testArgs = @('--configuration-cache') + $testArgs }
+    foreach ($pattern in $Patterns) { $testArgs += @('--tests', $pattern) }
+    Invoke-Logged 'Native screenshots' $wrapper $testArgs
+    "Native previews: $previews"
+}
+
+function Invoke-Validation {
+    Invoke-StaticChecks
+    foreach ($suite in @('tools/balance', 'lobbies', 'server', 'accounts')) {
+        Invoke-Logged "$suite tests" $pythonExe @('-B', '-m', 'unittest', 'discover', '-s', $suite)
+    }
+    # Run the regression task against this invocation's fresh local relay fixture.
+    Invoke-Logged 'Android regression' $pythonExe @(
+        '-B', 'tools/test_frozen_relay.py', 'cmd.exe', '/d', '/c', 'gradlew.bat',
+        '--console=plain', 'testDebugUnitTest', '--rerun'
+    )
     if ($Screenshots -or $Task -eq 'Release') {
-        $runId = [guid]::NewGuid().ToString('N')
-        $previews = Join-Path $outputs "Previews/$runId"
         $regression = Join-Path $outputs 'Validation'
-        New-Item -ItemType Directory -Force -Path $previews,$regression | Out-Null
+        New-Item -ItemType Directory -Force -Path $regression | Out-Null
         $run = Join-Path $regression $runId
         Copy-Item -LiteralPath 'app/build/test-results/testDebugUnitTest' -Destination $run -Recurse
-        Invoke-Checked $wrapper @(
-            "-PtesselShotsDir=$previews", '-Pshots', 'testDebugUnitTest',
-            '--tests', '*ScreenshotsTankGeometry*', '--tests', '*ScreenshotsProgression*',
-            '--tests', '*ScreenshotsArsenal*'
-        )
         "Regression XML: $run"
-        "Native previews: $previews"
+        Invoke-Preview -Patterns $previewTests
     }
 }
 
@@ -98,7 +159,7 @@ function New-SignedTestRelease {
     $releaseDir = Join-Path $releaseRoot "$Channel-$VersionCode"
     if (Test-Path -LiteralPath $releaseDir) { throw "Release output already exists at $releaseDir." }
     Invoke-Validation
-    Invoke-Checked $wrapper @("-PtesselTestVersionCode=$VersionCode", 'assembleDebug')
+    Invoke-Logged 'Release compilation' $wrapper @('--console=plain', "-PtesselTestVersionCode=$VersionCode", 'assembleDebug')
     $input = Join-Path $root 'app/build/outputs/apk/debug/app-debug.apk'
     New-Item -ItemType Directory -Force -Path $releaseRoot | Out-Null
     $staging = Join-Path $releaseRoot ('.tessel-release-' + [guid]::NewGuid().ToString('N'))
@@ -150,6 +211,7 @@ foreach ($fileParameter in @('Apk', 'PreviousApk', 'KeyStore', 'passwordFile')) 
 $originalPath = $env:PATH
 $originalSdk = $env:ANDROID_HOME
 $originalPython = $env:PYTHON
+$taskTimer = [Diagnostics.Stopwatch]::StartNew()
 Push-Location $root
 try {
     if (-not $env:ANDROID_HOME) {
@@ -160,7 +222,7 @@ try {
     $aapt = Join-Path $buildTools 'aapt.exe'
     $adb = Join-Path $env:ANDROID_HOME 'platform-tools/adb.exe'
     $deviceArgs = if ($Device) { @('-s', $Device) } else { @() }
-    if ($Task -in @('Fast', 'Validate', 'Debug', 'Release')) {
+    if ($Task -in @('Fast', 'Validate', 'Preview', 'Debug', 'Release')) {
         $pythonExe = (Get-Command $Python -CommandType Application | Select-Object -First 1).Source
         $env:PYTHON = $pythonExe
     }
@@ -172,15 +234,25 @@ try {
     }
     switch ($Task) {
         'Fast' {
-            Invoke-Checked $pythonExe @('-B', 'tools/check_tessel.py')
-            Invoke-Checked $pythonExe @('-B', 'tools/balance/generate.py', '--check')
-            $testArgs = @('testDebugUnitTest')
+            Invoke-StaticChecks
+            $testArgs = @('--console=plain', 'testDebugUnitTest')
             if ($ConfigurationCache) { $testArgs = @('--configuration-cache') + $testArgs }
             foreach ($pattern in $Tests) { $testArgs += @('--tests', $pattern) }
-            Invoke-Checked $wrapper $testArgs
+            Invoke-Logged 'Targeted Android tests' $wrapper $testArgs
         }
         'Validate' { Invoke-Validation }
-        'Debug' { Invoke-Checked $wrapper @('assembleDebug') }
+        'Preview' {
+            $patterns = if ($PSBoundParameters.ContainsKey('Tests') -and $Tests.Count) { $Tests } else { $previewTests }
+            Invoke-Preview -Patterns $patterns -UseConfigurationCache:$ConfigurationCache
+        }
+        'OpenPreview' {
+            if (!$Route) { throw 'OpenPreview requires Route and an installed preview-capable TESSEL test app.' }
+            Invoke-Checked $adb ($deviceArgs + @(
+                'shell', 'am', 'start', '-n', "$packageName/dev.david.tessel.PreviewActivity",
+                '--es', 'tessel_preview', $Route
+            ))
+        }
+        'Debug' { Invoke-Logged 'Debug compilation' $wrapper @('--console=plain', 'assembleDebug') }
         'SigningCheck' {
             $previous = Assert-PermanentSigner
             "The local signing alias matches TESSEL build $previous (${packageName})."
@@ -206,4 +278,7 @@ try {
     $env:PATH = $originalPath
     $env:ANDROID_HOME = $originalSdk
     $env:PYTHON = $originalPython
+    if (Test-Path -LiteralPath $runLogs -PathType Container) {
+        Write-Host ('{0} elapsed {1:F2} s. Full logs at {2}' -f $Task, $taskTimer.Elapsed.TotalSeconds, $runLogs)
+    }
 }
