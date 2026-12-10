@@ -26,6 +26,12 @@ android {
         }
         versionCode = 90
         versionName = "1.1.0-alpha.18.43"
+        providers.gradleProperty("tesselTestVersionCode").orNull?.let { approvedCode ->
+            val code = approvedCode.toInt()
+            require(code > 90) { "A TESSEL test release must advance beyond Build 90." }
+            versionCode = code
+            versionName = "1.1.0-arsenal.test.$code"
+        }
         resValue("string", "app_name", "Tessel")
     }
 
@@ -99,7 +105,7 @@ val shots = providers.gradleProperty("shots").isPresent ||
     gradle.startParameter.taskNames.any { it.endsWith("shots") }
 tasks.withType<Test>().configureEach {
     if (!shots) exclude("**/Screenshots*")
-    systemProperty("shots.dir", rootProject.file("docs").absolutePath)
+    systemProperty("shots.dir", rootProject.file(providers.gradleProperty("tesselShotsDir").orElse("docs").get()).absolutePath)
     if (providers.environmentVariable("GITHUB_ACTIONS").orNull == "true") {
         systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")
     }
