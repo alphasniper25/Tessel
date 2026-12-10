@@ -49,3 +49,18 @@ jobs:
               except Exception as exc:
                   print("DIRECTORY FAIL:",path,type(exc).__name__,str(exc),flush=True)
           PY
+
+      - name: Diagnose HTTPS virtual host and health paths
+        if: always()
+        run: |
+          for route in / /health /tessel/health; do
+            echo "HTTP/1.1 GET $route"
+            curl --http1.1 --silent --show-error --connect-timeout 5 --max-time 8 --output /dev/null --write-out 'status=%{http_code} TLS_verify=%{ssl_verify_result}\n' "https://tessel.keko.win$route" || true
+          done
+          echo "HTTP/2 GET /tessel/health (if supported)"
+          curl --http2 --silent --show-error --connect-timeout 5 --max-time 8 --output /dev/null --write-out 'status=%{http_code} TLS_verify=%{ssl_verify_result}\n' "https://tessel.keko.win/tessel/health" || true
+          echo "Check standard WebSocket Upgrade with Host without port"
+          curl --http1.1 --silent --show-error --connect-timeout 5 --max-time 4 --output /dev/null --write-out 'status=%{http_code} TLS_verify=%{ssl_verify_result}\n' \
+            -H 'Host: tessel.keko.win' -H 'Connection: Upgrade' -H 'Upgrade: websocket' \
+            -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' \
+            'https://tessel.keko.win/tessel' || true
