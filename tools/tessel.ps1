@@ -242,6 +242,8 @@ try {
         }
         'Validate' { Invoke-Validation }
         'Preview' {
+            # Gradle's preBuild regenerates this tracked file if the inputs have changed.
+            Invoke-Logged 'Balance generation' $pythonExe @('-B', 'tools/balance/generate.py', '--check')
             $patterns = if ($PSBoundParameters.ContainsKey('Tests') -and $Tests.Count) { $Tests } else { $previewTests }
             Invoke-Preview -Patterns $patterns -UseConfigurationCache:$ConfigurationCache
         }

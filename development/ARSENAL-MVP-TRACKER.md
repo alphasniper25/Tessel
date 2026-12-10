@@ -80,3 +80,23 @@ Install the verified Experimental APK over the existing same-signed TESSEL Test 
 - The [signed APK](https://github.com/alphasniper25/Tessel/releases/download/tessel-test-experimental/TESSEL-test-experimental-91.apk) is 18,919,426 bytes. The local verification checked package, version code 91 and the original certificate. GitHub's published asset digest is `b8fd59990da98891308e99f594b9ec4e0f1dea65e3d07e27968877f2bd3669b7`. The release also includes `SHA256SUMS`, `release.json` and the changelog.
 - The release workflow passed 680 Android tests with 5 skipped, all 25 native screenshot tests, and all 36 offline Python checks. The compatibility checker matched all 70 protected files. The solo and marketplace tests cover old-save import, failed writes, replayed quotes, restored gear and purchase state, and compact landscape navigation.
 - Physical installation and two-phone runs remain unverified. A live newer-build update requires a subsequent Experimental APK. Do not downgrade an account or solo save after it adopts the Arsenal format.
+
+## Development workflow measurements
+
+The workflow keeps global Codex settings, project security controls and Build 91 unchanged. Historic root instructions are in Git history. CURRENT and PROJECT-MAP route tasks to focused specs, six project roles and five repository skills. Two isolated write worktrees were used for this change, with Gradle scheduled separately from the writing work.
+
+| Representative check | Before | After |
+|---|---:|---:|
+| Root instructions | 30,909 bytes | 2,321 bytes, plus 838 bytes for CURRENT |
+| Six agent profiles | 7,514 bytes | 2,926 bytes |
+| Desktop tool-only lookup median, 3 runs | 1.526 s with three sequential shell calls | 0.639 s with one batched shell call |
+| Ephemeral read-only CLI lookup | 18.68 s, 60,119 input tokens, 14,807 uncached | 17.64 s, 73,489 input tokens, 9,361 uncached |
+| Warm targeted Windows launcher, paired on integrated source | 2.85 s and 44 console records | 2.44 s and 4 console records. Gradle subprocess 1.91 s |
+
+The tool and CLI probes both located Gold checkout and run-skill purchase. Desktop timings cover shell and tool round-trips only. CLI timings include app startup, model, tools and response. The second CLI run used a fallback search and different cache coverage, so these runs do not establish that one client is faster or that overall token use fell. Logs are retained under `Builds/Benchmarks`.
+
+The existing balance validator and checksum check completed in 0.16 s, and all four balance tests passed. Keep the validated generator and incremental Kotlin compile. An in-process reload would need a separate configuration model because the engine uses compiled constants. The deployment investigation identified the missing v4 sidecar and device benchmark for explicit incremental install. Keep verified normal ADB install.
+
+The focused Arsenal screenshot run took 15.02 s, including the stale-binding check. The full screenshot run took 31.38 s. Use the filtered mode for local iteration and the full suite at milestones. The new Fast launcher preserves full subprocess output under `Builds/Logs` and prints a short tail on failure. In the isolated preview worktree, all 21 preview and Developer Options tests passed. The seven debug routes offer single-command navigation into disposable state on a compatible installed build. Device startup time remains unmeasured.
+
+The integrated `Validate -Screenshots` run took 103.74 s, including 61.97 s for the frozen-relay Android regression and 31.38 s for native screenshots. It passed 684 Android tests with 5 skipped, 25 screenshot tests, 36 offline Python checks and all 70 protected files. The unchanged Build 91 APK checksum was verified again. Reports for this run are under `Builds/Validation/20261210-175829-54755f1504ca405bbc56969cc7c4dc7d` and full command logs are under the corresponding Validate directory in `Builds/Logs`.

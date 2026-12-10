@@ -23,9 +23,9 @@ Carry forward repeatable compatibility evidence rather than re-auditing unrelate
 
 ## Preview and deployment paths
 
-Host previews use Robolectric and the existing renderer and require no APK build. For an already-installed future test build containing PreviewActivity, `tools/tessel.ps1 OpenPreview -Route market` can open a disposable developer preview. Routes are equipment, fusion, market, challenges, lab, upgrades and boss. Release Build 91 predates that entry point.
+Host previews use Robolectric and the existing renderer and require no APK build. Preview checks the generated balance bindings before Gradle so viewing a screenshot leaves tracked data alone. On a device with a future test build containing PreviewActivity, leave the game at Home before using `tools/tessel.ps1 OpenPreview -Route market`. Launching a preview backgrounds the normal Android activity, so an active run would receive its normal pause event. The separate debug task supports equipment, fusion, market, challenges, lab, upgrades and boss. Release Build 91 predates that entry point.
 
-Keep deployment separate from compilation and previews. An authorized device install can reuse an existing signed APK through Deploy, which verifies the permanent test signer and installs with `adb install -r`. ADB supports optional fast deploy and incremental installation, but incremental installation needs the matching signature sidecar and supported hardware. The test release pipeline intentionally ships one self-contained APK. With no authorized device benchmark, keep the verified normal install path.
+Keep deployment separate from compilation and previews. An authorized device install can reuse an existing signed APK through Deploy, which verifies the permanent test signer and installs with `adb install -r`. ADB supports optional fast deploy and incremental installation. Incremental installation needs the matching signature sidecar and supported hardware. The test release pipeline intentionally ships one self-contained APK. Keep the verified normal install path pending a device benchmark. [Android APK Signature Scheme v4](https://source.android.com/docs/security/features/apksigning/v4)
 
 ## Balance iteration
 
