@@ -2,7 +2,7 @@
 package dev.david.tessel.core.balance
 
 object GameBalance {
-    const val CHECKSUM = "1024a8722c343c27c44b80aa0f736811e6e7bfaee0cbcf5b626fc57e501ac67f"
+    const val CHECKSUM = "903f32cb68b92b76eca237cc782dcb5d1891b19c99232822bf978b293e245e1b"
     class DifficultyTuning(
         val spawn: Float,
         val speed: Float,
@@ -154,9 +154,9 @@ object GameBalance {
             const val additionalModule: Int = 5
         }
         object Rarity {
-            const val common: Int = 50
+            const val common: Int = 49
             const val uncommon: Int = 27
-            const val rare: Int = 14
+            const val rare: Int = 15
             const val epic: Int = 6
             const val legendary: Int = 2
             const val mythic: Int = 1

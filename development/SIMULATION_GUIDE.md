@@ -1,4 +1,27 @@
-# Reproducible synthetic beta harness
+# TESSEL headless balance checks
+
+Use Python 3 and JDK 17+. The launcher reads the master balance JSON, checks it against the project schema, generates matching bindings and verifies their checksum against the JVM. It compiles the production Kotlin core with a local Kotlin CLI or the Kotlin compiler already cached by Gradle. No Android tasks run. The default output is `../Builds/Balance`.
+
+| Check | Command from the repository root |
+|---|---|
+| Quick | `python -B tools/balance/simulate.py quick` |
+| Equipment and modifier stacking | `python -B tools/balance/simulate.py equipment` |
+| All tank and difficulty pairs | `python -B tools/balance/simulate.py combat` |
+| Every boss | `python -B tools/balance/simulate.py boss` |
+| Pickups, crates and fusion | `python -B tools/balance/simulate.py economy` |
+| Selective full campaigns | `python -B tools/balance/simulate.py campaign` |
+| Automated rarity sweep | `python -B tools/balance/simulate.py optimize` |
+| Complete baseline | `python -B tools/balance/simulate.py full --mode base` |
+| Native candidate and comparison | `python -B tools/balance/simulate.py full --config <candidate.json> --against <baseline-report.json>` |
+| Complete release validation | `./tools/tessel.ps1 Validate -Screenshots -Python <accounts-venv-python>` |
+
+Use the same `--seed` for comparisons. `--workers` controls independent JVM processes. The launcher writes stable CSV rows, a JSON report, and Markdown. It resumes completed chunks when repeated with the same configuration, code, seed and sample range. Compile and failed-shard logs stay beside the cache and chunks. The driver alters the master only when the coordinator applies a validated candidate and runs `python -B tools/balance/generate.py`.
+
+Baseline mode builds with the original six slots. Garage mode uses the shared native capacity resolver. Equipment generation, mod rolls, training, mastery, evolutions, damage, penetration, AI, pickup movement, crate rewards, wallet debits and fusion quotes reuse native Kotlin. The account economy probes apply the native prices, rolls, fusion guards and wallet debits to disposable accounts. Android persistence and transaction atomicity are covered by the focused store regressions.
+
+The optimizer screens changes to rarity weights using matched Monte Carlo rolls and holds Legendary and Mythic odds fixed. Candidate data under the output directory is temporary. Compare it in the JVM before promoting it. Each wave is a timed combat sample. Boss rehearsals use native pre-fight preparation with estimated skipped-stage earnings, and campaign pilots are synthetic. Survival at the time limit differs from completion. Device frame timing and player behavior require separate playtests.
+
+## Synthetic beta harness
 
 Run with JDK 17+ and Kotlin CLI from the repository root. No Android APK is needed; production `World.step` runs at 60 ticks/second. No invincibility, developer stats, forced wins, or skipped stages in the campaign harness. The separate smoke test uses fixtures to exercise otherwise rare states.
 

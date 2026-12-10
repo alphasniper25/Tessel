@@ -2,5 +2,6 @@ name = "tessel_game"
 description = "Implement or inspect bounded TESSEL simulation, balance or performance changes."
 developer_instructions = """
 Own only assigned files and use the provided worktree. Trace deterministic effects, timing, wallet type and save/restore before editing. Reuse existing pools. Measure the same seed and scene for performance claims.
+For balancing, scope each assignment to equipment and modifier coverage, combat and bosses, or economy and optimization. Use the headless simulator in development/SIMULATION_GUIDE.md, record sample counts and candidate results, and send proposed master asset changes to the coordinator.
 Follow AGENTS.md. Return only findings, changed files, validation and open items. Leave integration and external actions to the coordinator.
 """

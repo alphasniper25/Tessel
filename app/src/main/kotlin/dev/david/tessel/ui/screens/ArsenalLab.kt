@@ -14,10 +14,12 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import dev.david.tessel.core.content.TankEvolution
 import dev.david.tessel.core.equipment.ArsenalCatalog
 import dev.david.tessel.core.equipment.ArsenalChallenge
 import dev.david.tessel.core.equipment.ArsenalInventory
 import dev.david.tessel.core.equipment.ArsenalItem
+import dev.david.tessel.core.equipment.ArsenalLoadout
 import dev.david.tessel.core.equipment.ArsenalMarket
 import dev.david.tessel.core.equipment.ArsenalRarity
 import dev.david.tessel.core.equipment.ArsenalSlot
@@ -32,7 +34,7 @@ internal fun ArsenalLab(showStats: Boolean, onShowStats: (Boolean) -> Unit, onBa
     var slot by rememberSaveable { mutableStateOf(ArsenalSlot.ENGINE) }
     var rarity by rememberSaveable { mutableStateOf(ArsenalRarity.COMMON) }
     var challenge by rememberSaveable { mutableIntStateOf(0) }
-    var seed by rememberSaveable { mutableLongStateOf(0L) }
+    var seed by rememberSaveable { mutableLongStateOf(System.nanoTime() and 0x7FFF_FFFF_FFFF_FFFFL) }
     var preview by remember { mutableStateOf<List<ArsenalItem>>(emptyList()) }
     var title by remember { mutableStateOf("") }
     var fusion by remember { mutableStateOf(false) }
@@ -84,9 +86,10 @@ internal fun ArsenalLab(showStats: Boolean, onShowStats: (Boolean) -> Unit, onBa
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                             DepotAction("Generate item", { show("Generated item", listOf(roll(1, slot, rarity))) },
                                 Modifier.weight(1f).height(40.dp), primary = true)
-                            DepotAction("Random loadout", {
-                                show("Random loadout", ArsenalSlot.entries.map { roll(it.ordinal + 1L, it) })
-                            }, Modifier.weight(1f).height(40.dp))
+                            DepotAction("Roll six-slot crate", {
+                                show("Six-slot crate", ArsenalSlot.base.map { roll(it.ordinal + 1L, it) },
+                                    odds=normalCrate.odds)
+                            }, Modifier.weight(1f).height(40.dp).testTag("lab-base-crate"))
                         }
                     } else {
                         DepotAction("Test mixed fusion", {
@@ -116,13 +119,27 @@ internal fun ArsenalLab(showStats: Boolean, onShowStats: (Boolean) -> Unit, onBa
                     FitText("Previews use temporary equipment.", 13f, c.ink2, Modifier.fillMaxWidth(), maxLines = 2)
                     if (title.isNotEmpty()) FitText(title, 18f, c.ink, Modifier.fillMaxWidth(), true, maxLines = 2)
                     if (warning.isNotEmpty()) FitText(warning, 13f, c.coin, Modifier.fillMaxWidth(), maxLines = 2)
+                    if (preview.isNotEmpty() && !fusion && toolTab==0) {
+                        val kit=remember(preview) {
+                            val body=preview.firstOrNull { it.slot==ArsenalSlot.BODY }
+                            val variant=ArsenalRarity.entries.firstOrNull { grade ->
+                                preview.all { it.slot in ArsenalSlot.available(grade) }
+                            }
+                            val testBody=if(body==null && preview.any { it.slot !in ArsenalSlot.base } && variant!=null) {
+                                ArsenalCatalog.generate(Long.MAX_VALUE-1,11,ArsenalSlot.BODY,variant)
+                            } else null
+                            ArsenalLoadout(if(testBody==null) preview else preview+testBody)
+                        }
+                        R4TankPreview(TankEvolution.BASIC,kit,Modifier.fillMaxWidth().height(114.dp))
+                    }
                     for ((index, item) in preview.withIndex()) {
                         Row(
-                            Modifier.fillMaxWidth().depotPanel(c.raised).padding(6.dp),
+                            Modifier.fillMaxWidth().depotPanel(c.raised).padding(6.dp)
+                                .testTag("lab-item-${item.slot.name}"),
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Glyph(DepotGlyph.ARSENAL, arsenalRarityTint(item.rarity), Modifier.size(24.dp))
+                            R4GearIcon(item,Modifier.size(24.dp))
                             Column(Modifier.weight(1f)) {
                                 if (fusion) FitText(if (index == 0) "Result" else "Material $index",
                                     12f, c.ink2, Modifier.fillMaxWidth())

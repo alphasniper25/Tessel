@@ -232,7 +232,7 @@ private const val PREVIEW_DAY = 16L
 
 private fun previewInventory(): ArsenalInventory {
     val base = ArsenalInventory()
-    val slots = ArsenalSlot.entries
+    val slots = ArsenalSlot.base
     val items = List(slots.size * 2) { index ->
         val id = index + 1L
         ArsenalCatalog.generate(id, 90 + id, slots[index % slots.size], ArsenalRarity.entries[index % ArsenalRarity.entries.size])

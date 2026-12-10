@@ -6,6 +6,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import dev.david.tessel.core.equipment.ArsenalCatalog
+import dev.david.tessel.core.equipment.ArsenalInventory
+import dev.david.tessel.core.equipment.ArsenalSlot
 import dev.david.tessel.platform.store.ArsenalStore
 import dev.david.tessel.platform.store.LedgerStore
 import dev.david.tessel.ui.theme.TesselTheme
@@ -28,8 +31,11 @@ class ArsenalInteractionTest {
         val file = File(folder.root, "arsenal.bin")
         val ledgerFile = File(folder.root, "ledger.dat")
         val wallet = LedgerStore(ledgerFile)
+        val items=ArsenalSlot.base.take(3).mapIndexed { index,slot ->
+            ArsenalCatalog.generate(index+1L,index+14L,slot)
+        }
+        assertTrue(wallet.adoptArsenal(ArsenalInventory(items=items.associateBy { it.id },nextId=4)))
         val store = ArsenalStore(file, wallet)
-        val items = (14L..16L).map { store.claimDailyCrate(it)!! }
         val equipped = items.first()
         val materials = items.drop(1)
         val quote = store.fusionQuote(materials.map { it.id })!!
@@ -116,6 +122,8 @@ class ArsenalInteractionTest {
         ui.onNodeWithText("Generate item").performScrollTo().performClick()
         ui.onNodeWithText("Generated item").assertIsDisplayed()
         ui.onNodeWithText("Epic · Barrel").assertIsDisplayed()
+        ui.onNodeWithTag("lab-base-crate").performScrollTo().performClick()
+        for(slot in ArsenalSlot.base) ui.onNodeWithTag("lab-item-${slot.name}").assertExists()
         ui.onNodeWithText("Frame-time overlay").performClick()
         assertTrue(stats)
         ui.onNodeWithText("Simulate").performClick()

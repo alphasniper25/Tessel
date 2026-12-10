@@ -44,7 +44,7 @@ import java.io.File
 class ScreenshotsR4Navigation {
     @get:Rule val ui=createAndroidComposeRule<ComponentActivity>()
     private val ledger=Ledger().apply { grantTestCurrency(12_450,340) }
-    private val loadout=ArsenalLoadout(ArsenalSlot.entries.map { slot ->
+    private val loadout=ArsenalLoadout(ArsenalSlot.base.map { slot ->
         ArsenalCatalog.generate(slot.ordinal+1L,100L+slot.ordinal,slot)
     })
 

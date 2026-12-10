@@ -3,6 +3,8 @@ package dev.david.tessel.platform.store
 import dev.david.tessel.core.content.Difficulty
 import dev.david.tessel.core.equipment.ArsenalChallenge
 import dev.david.tessel.core.equipment.ArsenalChallengeProgress
+import dev.david.tessel.core.equipment.ArsenalCatalog
+import dev.david.tessel.core.equipment.ArsenalInventory
 import dev.david.tessel.core.equipment.ArsenalSlot
 import dev.david.tessel.core.stats.Ledger
 import dev.david.tessel.core.stats.RunEntry
@@ -55,8 +57,12 @@ class ArsenalStoreTest {
     @Test fun fusionRevalidatesAllPresetsAndFavoritesAndCannotConsumeTwice() {
         val file = saveFile()
         val account = account(gold = 1000)
+        val materials = listOf(
+            ArsenalCatalog.generate(1,10,ArsenalSlot.ENGINE),
+            ArsenalCatalog.generate(2,11,ArsenalSlot.BARREL),
+        )
+        assertTrue(account.adoptArsenal(ArsenalInventory(items=materials.associateBy { it.id },nextId=3)))
         val store = ArsenalStore(file, account)
-        val materials = (10L..11L).map { store.claimDailyCrate(it)!! }
         val ids = materials.map { it.id }
         val quote = store.fusionQuote(ids)!!
         val item = materials.first()

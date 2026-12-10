@@ -2,5 +2,6 @@ name = "tessel_qa"
 description = "Design or run scoped TESSEL regression and integration checks."
 developer_instructions = """
 Use the assigned test slot and worktree. Cover success, failure and a relevant boundary. Report exact commands, counts and device gaps. Link full output instead of pasting it.
+For simulation validation, check the selected master checksum, repeat paired seeds, compare native Kotlin fixtures and inspect capacity, currency, fusion and save boundaries.
 Follow AGENTS.md. Return only findings, changed files, validation and open items. Leave integration and external actions to the coordinator.
 """

@@ -1,0 +1,321 @@
+#!/usr/bin/env python3
+"""Compile and run the production TESSEL core without Gradle tasks, Android or an APK."""
+
+import argparse
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+import csv
+import hashlib
+import json
+import math
+import os
+from pathlib import Path
+import random
+import re
+import shutil
+import statistics
+import subprocess
+import tempfile
+import time
+
+from generate import ASSET, ROOT, SCHEMA, config_checksum, generate, load
+
+CORE = ROOT / "app/src/main/kotlin/dev/david/tessel/core"
+LAB = (ROOT / "development/HeadlessMonth.kt", ROOT / "development/BalanceLab.kt")
+GRADES = ("common", "uncommon", "rare", "epic", "legendary", "mythic")
+COUNTS = {
+    "equipment": 110_000, "combat": 10_032, "boss": 240,
+    "campaign": 16, "pickup": 2_000, "loot": 20_000,
+}
+CHUNK = {"equipment": 10_000, "combat": 836, "boss": 40, "campaign": 4,
+         "pickup": 500, "loot": 2_000}
+
+
+def atomic_text(path, text):
+    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", newline="\n", dir=path.parent, delete=False) as file:
+        temp = Path(file.name)
+        file.write(text)
+    os.replace(temp, path)
+
+
+def executable(name):
+    home = os.environ.get("JAVA_HOME")
+    if home:
+        command = Path(home) / "bin" / (name + (".exe" if os.name == "nt" else ""))
+        if command.exists():
+            return str(command)
+    command = shutil.which(name)
+    if not command:
+        raise SystemExit(f"{name} is required. Set JAVA_HOME to JDK 17+.")
+    return command
+
+
+def kotlin_compiler():
+    cli = shutil.which("kotlinc")
+    if cli:
+        return [cli, "-include-runtime"], ()
+    version = re.search(r'^kotlin\s*=\s*"([^"]+)"', (ROOT / "gradle/libs.versions.toml").read_text(), re.M)[1]
+    cache = Path(os.environ.get("GRADLE_USER_HOME", Path.home() / ".gradle")) / "caches/modules-2/files-2.1"
+
+    def jar(group, artifact, revision):
+        jars = sorted((cache / group / artifact / revision).glob(f"*/{artifact}-{revision}.jar"))
+        if not jars:
+            raise SystemExit(f"{artifact} {revision} is not cached. Install Kotlin CLI or populate TESSEL's Gradle dependencies.")
+        return str(jars[0])
+
+    compiler = jar("org.jetbrains.kotlin", "kotlin-compiler-embeddable", version)
+    stdlib = jar("org.jetbrains.kotlin", "kotlin-stdlib", version)
+    classpath = os.pathsep.join([
+        compiler, stdlib,
+        jar("org.jetbrains.kotlin", "kotlin-script-runtime", version),
+        jar("org.jetbrains.kotlin", "kotlin-reflect", "1.6.10"),
+        jar("org.jetbrains.kotlin", "kotlin-daemon-embeddable", version),
+        jar("org.jetbrains.kotlinx", "kotlinx-coroutines-core-jvm", "1.8.0"),
+        jar("org.jetbrains", "annotations", "13.0"),
+    ])
+    return ([executable("java"), "-Xmx1200m", "-cp", classpath,
+             "org.jetbrains.kotlin.cli.jvm.K2JVMCompiler", "-no-stdlib", "-no-reflect", "-classpath", stdlib],
+            (stdlib,))
+
+
+def artifact(out, generated):
+    sources = [p for p in sorted(CORE.rglob("*.kt")) if p.name != "GameBalance.kt"] + list(LAB)
+    digest = hashlib.sha256(generated.encode())
+    for path in sources + [Path(__file__)]:
+        digest.update(path.relative_to(ROOT).as_posix().encode())
+        digest.update(path.read_bytes())
+    fingerprint = digest.hexdigest()
+    cached = out / "compiler-cache" / fingerprint
+    cached.mkdir(parents=True, exist_ok=True)
+    config = cached / "GameBalance.kt"
+    jar = cached / "lab.jar"
+    compiler, runtime = kotlin_compiler()
+    if not jar.exists():
+        atomic_text(config, generated)
+        args = cached / "kotlin.args"
+        temporary_jar = cached / "compiling.jar"
+        # Kotlin's argument file avoids Windows' process command length limit.
+        atomic_text(args, "\n".join(f'"{str(p).replace(os.sep, "/")}"' for p in sources + [config]) + "\n")
+        command = [*compiler, "-jvm-target", "17", "-d", str(temporary_jar), f"@{args}"]
+        log = cached / "compile.log"
+        with log.open("w", encoding="utf-8") as file:
+            result = subprocess.run(command, cwd=ROOT, stdout=file, stderr=subprocess.STDOUT, check=False)
+        if result.returncode:
+            raise SystemExit(f"Standalone Kotlin compile failed. See {log}")
+        os.replace(temporary_jar, jar)
+    return fingerprint, [executable("java"), "-Xmx330m", "-cp", os.pathsep.join((str(jar), *runtime)),
+                         "dev.david.tessel.core.sim.BalanceLabKt"]
+
+
+def rows(path):
+    with path.open(newline="", encoding="utf-8") as stream:
+        yield from csv.DictReader(stream)
+
+
+def make_shard(entry):
+    command, kind, mode, seed, start, end, folder = entry
+    target = folder / f"{start:07d}-{end:07d}.csv"
+    if target.exists() and sum(1 for _ in rows(target)) == end - start:
+        return target, True
+    # Each invocation uses a separate temporary file. Completed shards are immutable and can resume.
+    with tempfile.NamedTemporaryFile(dir=folder, suffix=".partial", delete=False) as file:
+        placeholder = Path(file.name)
+    try:
+        log = target.with_suffix(".log")
+        with log.open("w", encoding="utf-8") as error:
+            result = subprocess.run([*command, kind, mode, str(seed), str(start), str(end), str(placeholder)],
+                                    cwd=ROOT, stdout=error, stderr=subprocess.STDOUT, check=False)
+        if result.returncode or sum(1 for _ in rows(placeholder)) != end - start:
+            raise RuntimeError(f"{kind} cases {start} through {end - 1} failed. See {log}")
+        os.replace(placeholder, target)
+        return target, False
+    finally:
+        placeholder.unlink(missing_ok=True)
+
+
+def summary(kind, data):
+    result = {"samples": len(data)}
+
+    def numeric(field):
+        values = sorted(float(row[field]) for row in data)
+        return {"mean": round(statistics.fmean(values), 4), "max": values[-1],
+                "p95": values[math.ceil(0.95 * len(values)) - 1]}
+
+    if kind == "equipment":
+        result.update(body_capacity=dict(sorted(Counter((f"{row['body']}:{row['slots']}" for row in data)).items())),
+                      nonempty_builds=sum(int(row["slots"]) > 0 for row in data),
+                      frames=len({row["frame"] for row in data}),
+                      extremes={stat: max(data, key=lambda row: float(row[stat]))
+                                for stat in ("damage_pct", "movement_pct", "recovery_pct", "hull_pct")})
+        fields = ("damage_pct", "movement_pct", "recovery_pct", "hull_pct", "gun_dps",
+                  "ram_impact", "drone_impact", "hp", "movement", "regen_ticks", "pierce")
+    elif kind == "loot":
+        rarity = Counter(grade for row in data for grade in row["rarities"].split("|"))
+        slots = Counter(slot for row in data for slot in row["slots"].split("|"))
+        result.update(crate_items=sum(rarity.values()), rarity=dict(rarity), slots=dict(slots),
+                      fusion_completed=sum(row["fused"] == "true" for row in data),
+                      protection_checks=len(data) * 3, insufficient_wallet_checks=len(data))
+        fields = ("price", "fusion_price")
+    elif kind == "pickup":
+        result["pickup_count"] = sum(int(row["paid"]) > 0 for row in data)
+        fields = ("paid", "ticks", "magnet")
+    else:
+        stages = sorted({int(row["start_stage"]) for row in data})
+        result.update(frame_difficulty_pairs=len({(row["initial_frame"], row["difficulty"]) for row in data}),
+                      target_stages=stages,
+                      clears=sum(int(row["bosses"]) > 0 for row in data),
+                      victories=sum(row["victory"] == "true" for row in data),
+                      alive=sum(row["alive"] == "true" for row in data))
+        if kind == "boss":
+            result["boss_stage_results"] = {
+                stage: {"samples": sum(int(row["start_stage"]) == stage for row in data),
+                        "cleared": sum(int(row["start_stage"]) == stage and int(row["bosses"]) > 0 for row in data)}
+                for stage in stages
+            }
+        fields = ("dealt", "hits", "coins", "kills", "end_stage", "max_hp", "hp", "training_buys")
+    result["metrics"] = {field: numeric(field) for field in fields}
+    return result
+
+
+def simulate(options, config, generated):
+    started = time.monotonic()
+    fingerprint, command = artifact(options.out, generated)
+    compile_seconds = time.monotonic() - started
+    observed = subprocess.check_output([*command, "checksum", options.mode, "0", "0", "0"], text=True).strip()
+    if observed != config_checksum(config):
+        raise RuntimeError("The JVM balance checksum differs from the requested master's checksum.")
+    name = f"{options.mode}-{options.seed}-{fingerprint[:12]}-{options.task}"
+    output = options.out / name
+    output.mkdir(parents=True, exist_ok=True)
+    if options.task in ("full", "quick"):
+        counts = COUNTS if options.task == "full" else {
+            "equipment": 360, "combat": 132, "boss": 40, "campaign": 4, "pickup": 132, "loot": 80,
+        }
+    elif options.task == "economy":
+        counts = {kind: options.samples or COUNTS[kind] for kind in ("pickup", "loot")}
+    else:
+        counts = {options.task: options.samples or COUNTS[options.task]}
+    results = {}
+    with ThreadPoolExecutor(max_workers=options.workers) as workers:
+        for kind, count in counts.items():
+            phase = time.monotonic()
+            shard_folder = output / "checkpoints" / kind
+            shard_folder.mkdir(parents=True, exist_ok=True)
+            jobs = ((command, kind, options.mode, options.seed, start, min(start + CHUNK[kind], count), shard_folder)
+                    for start in range(0, count, CHUNK[kind]))
+            shards = list(workers.map(make_shard, jobs))
+            samples = [row for shard, _ in shards for row in rows(shard)]
+            report_csv = output / f"{kind}.csv"
+            csv_temp = report_csv.with_suffix(".partial")
+            with csv_temp.open("w", newline="", encoding="utf-8") as stream:
+                writer = csv.DictWriter(stream, fieldnames=samples[0].keys())
+                writer.writeheader()
+                writer.writerows(samples)
+            os.replace(csv_temp, report_csv)
+            results[kind] = summary(kind, samples)
+            results[kind].update(seconds=round(time.monotonic() - phase, 2),
+                                 cached_shards=sum(cached for _, cached in shards), shards=len(shards))
+            print(f"{kind}: {count:,} scenarios in {results[kind]['seconds']:.2f} s", flush=True)
+    report = {"configuration": str(options.config), "config_checksum": observed, "source_fingerprint": fingerprint,
+              "mode": options.mode, "seed": options.seed, "workers": options.workers,
+              "compile_or_cache_seconds": round(compile_seconds, 2), "results": results}
+    if options.against:
+        baseline = load(options.against)
+        if baseline["seed"] != options.seed:
+            raise ValueError("Comparative runs must use the same seed.")
+        report["comparison"] = {
+            kind: {metric: round(value["mean"] - baseline["results"][kind]["metrics"][metric]["mean"], 4)
+                   for metric, value in result["metrics"].items()}
+            for kind, result in results.items()
+            if kind in baseline["results"] and result["samples"] == baseline["results"][kind]["samples"]
+        }
+    atomic_text(output / "report.json", json.dumps(report, indent=2) + "\n")
+    notes = ["# TESSEL balance simulation", "",
+             f"Mode `{options.mode}`, seed `{options.seed}`, {options.workers} workers.",
+             f"Balance checksum `{observed}`.",
+             f"Native Kotlin preparation took {compile_seconds:.2f} seconds.", "",
+             "| Suite | Samples | Wall seconds | Cached shards |",
+             "|---|---:|---:|---:|"]
+    notes.extend(f"| {kind} | {value['samples']:,} | {value['seconds']:.2f} | {value['cached_shards']} |"
+                 for kind, value in results.items())
+    if report.get("comparison"):
+        notes += ["", "## Mean change versus the paired baseline", "", "| Suite | Metric | Delta |", "|---|---|---:|"]
+        for kind, metrics in report["comparison"].items():
+            notes.extend(f"| {kind} | {metric} | {value:+.4f} |" for metric, value in metrics.items())
+    notes += ["", "Combat uses the native 60 Hz simulation. Wave and boss scenarios have time caps.",
+              "Boss rehearsal estimates earlier stage income using the existing planner. Campaign pilots are synthetic.",
+              "The baseline mode limits equipment builds to the original six slots. This experiment measures game behavior on the JVM."]
+    atomic_text(output / "report.md", "\n".join(notes) + "\n")
+    print(output / "report.md")
+
+
+def optimize(options, config):
+    """Matched Monte Carlo screen for crate-only changes. Native shortlist validation uses --config."""
+    origin = [config["arsenal"]["rarity"][grade] for grade in GRADES]
+    count = options.samples or 200_000
+    rng = random.Random(options.seed)
+    roll_histogram = Counter(rng.randrange(1, 101) for _ in range(count))
+    candidates = []
+    for rare_shift in range(4):
+        for epic_shift in range(3):
+            odds = origin.copy()
+            odds[0] -= rare_shift + epic_shift
+            odds[2] += rare_shift
+            odds[3] += epic_shift
+            if odds != sorted(odds, reverse=True):
+                continue
+            cumulative = 0
+            totals = []
+            for weight in odds:
+                totals.append(sum(roll_histogram[n] for n in range(cumulative + 1, cumulative + weight + 1)))
+                cumulative += weight
+            expected_grade = sum(i * value for i, value in enumerate(totals)) / count
+            # Favor wider access to additional slots while limiting modifier inflation and holding top-tier chances.
+            if expected_grade > .88:
+                continue
+            candidates.append({"odds": dict(zip(GRADES, odds)), "rare_or_better": sum(totals[2:]) / count,
+                               "epic_or_better": sum(totals[3:]) / count, "mean_grade": expected_grade})
+    candidates.sort(key=lambda item: (-item["rare_or_better"], item["mean_grade"]))
+    if not candidates:
+        raise ValueError("No candidate passed the mean-grade guardrail.")
+    output = options.out / f"optimization-{options.seed}-{config_checksum(config)[:12]}"
+    output.mkdir(parents=True, exist_ok=True)
+    atomic_text(output / "sweep.json", json.dumps({"samples_per_candidate": count, "candidates": candidates}, indent=2) + "\n")
+    with (output / "sweep.csv").open("w", newline="") as stream:
+        writer = csv.writer(stream)
+        writer.writerow((*GRADES, "rare_or_better", "epic_or_better", "mean_grade"))
+        for candidate in candidates:
+            writer.writerow((*candidate["odds"].values(), candidate["rare_or_better"], candidate["epic_or_better"],
+                             candidate["mean_grade"]))
+    config["arsenal"]["rarity"] = candidates[0]["odds"]
+    generate(config, load(SCHEMA))
+    atomic_text(output / "candidate.json", json.dumps(config, indent=2, ensure_ascii=False) + "\n")
+    print(f"Screened {len(candidates)} candidates with {count:,} matched draws each. Shortlist: {output / 'candidate.json'}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("task", choices=("quick", "full", "economy", "optimize", *COUNTS))
+    parser.add_argument("--config", type=Path, default=ASSET)
+    parser.add_argument("--out", type=Path, default=ROOT.parent / "Builds/Balance")
+    parser.add_argument("--mode", choices=("base", "garage"), default="garage")
+    parser.add_argument("--against", type=Path)
+    parser.add_argument("--seed", type=int, default=20261210)
+    parser.add_argument("--samples", type=int)
+    parser.add_argument("--workers", type=int, default=min(4, os.cpu_count() or 1))
+    options = parser.parse_args()
+    if not 1 <= options.workers <= 8 or options.samples is not None and options.samples < 1:
+        parser.error("Use positive sample counts and 1–8 workers.")
+    options.out = options.out.resolve()
+    options.config = options.config.resolve()
+    options.out.mkdir(parents=True, exist_ok=True)
+    config = load(options.config)
+    generated = generate(config, load(SCHEMA))
+    if options.task == "optimize":
+        optimize(options, config)
+    else:
+        simulate(options, config, generated)
+
+
+if __name__ == "__main__":
+    main()
