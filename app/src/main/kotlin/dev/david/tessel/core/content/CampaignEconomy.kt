@@ -49,10 +49,11 @@ object CampaignEconomy {
         val b=band(stage);val scale=priceScale(stage)
         val multiplier=B.Economy.DifficultyRewards[difficulty.ordinal].clearMultiplier
         val tuning = B.Arsenal.Campaign
-        val base = if (arsenal) b.base * tuning.clearBase + if (boss) tuning.bossClearBase else 0 else b.base
+        val base = if (arsenal) b.base * tuning.clearBase.toDouble() else b.base.toDouble()
+        val bossReward = if (arsenal && boss) tuning.bossClearBase else 0
         val perKill = b.killBonus * if (arsenal) tuning.killBonus else 1f
         val extra = collected.coerceAtLeast(0) * b.pickupShare + kills.coerceAtLeast(0) * perKill * scale
-        return ((base.toDouble() * scale + extra.coerceAtMost(b.bonusCap * scale)) * multiplier).roundToInt().coerceAtLeast(1)
+        return (((base + bossReward) * scale + extra.coerceAtMost(b.bonusCap * scale)) * multiplier).roundToInt().coerceAtLeast(1)
     }
     // Each seat receives full pickup value up to a generous wave allowance.
     // Extra pickups still pay, but the marginal rate gradually falls from stage 10.

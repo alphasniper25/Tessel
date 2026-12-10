@@ -793,10 +793,7 @@ class World(seed: Long = 1L) {
     fun spawnEnemy(type: Int, x: Float, y: Float): Int {
         val def = Bestiary.of(type)
         val lancerHull=if(type==Bestiary.LANCER && stage==10 && difficulty==Difficulty.IMPOSSIBLE) .85f else 1f
-        val soloHull = if (players.calibratedArsenal(0)) {
-            if (def.boss) B.Arsenal.Campaign.bossHull else B.Arsenal.Campaign.enemyHull
-        } else 1f
-        val hp = (if (def.boss) def.hp * bossHpScale() else def.hp * enemyHpScale()) * devHealth[type] * lancerHull * soloHull
+        val hp = (if (def.boss) def.hp * bossHpScale() else def.hp * enemyHpScale()) * devHealth[type] * lancerHull
         val i = enemies.add(nextId++, type, x, y, hp)
         if (i >= 0) { brains.prepare(i);onEncounter?.invoke(type,stage) }
         return i
@@ -914,14 +911,16 @@ class World(seed: Long = 1L) {
     fun enemyHpScale() = B.Global.Campaign.enemyHealthMultiplier * difficulty.toughness *
         (1f + Balance.ENEMY_HP_PER_STAGE * max(0, stage - Balance.ENEMY_HP_FROM_STAGE + 1)) * (1f + B.Global.Campaign.enemyHullPerLateStage * max(0,stage-B.Global.Campaign.lateHullStart)) *
         (1f + Balance.HP_PER_PLAYER * (presentCount() - 1)) * CampaignScaling.enemyHullFactor(stage) * CampaignScaling.enemyPressure(stage,difficulty) *
-        CampaignScaling.largeTeamHull(stage,difficulty,presentCount(),boss=false)
+        CampaignScaling.largeTeamHull(stage,difficulty,presentCount(),boss=false) *
+        (if (players.calibratedArsenal(0)) B.Arsenal.Campaign.enemyHull else 1f)
 
     fun bossHpScale(): Float {
         val round = (stage / Bestiary.BOSS_EVERY - 1).coerceAtLeast(0) / Bestiary.bossOrder.size
         return B.Global.Campaign.enemyHealthMultiplier * difficulty.bossToughness * (if(stage==Bestiary.BOSS_EVERY && (difficulty==Difficulty.EASY || difficulty==Difficulty.NORMAL)) B.Global.Campaign.introBossEasyNormal else if(stage==Bestiary.BOSS_EVERY) B.Global.Campaign.introBossHardImpossible else 1f) *
             (1f + Balance.BOSS_HP_PER_PLAYER * (presentCount() - 1)) *
             (if(stage==CoreRules.STAGE) CoreRules.FINAL_ROUND_SCALE else 1f + Balance.BOSS_HP_PER_ROUND * round) * (1f + B.Global.Campaign.bossHullPerLateStage * max(0,stage-B.Global.Campaign.lateHullStart)) * CampaignScaling.bossHullFactor(stage) * CampaignScaling.lateBossHealth(stage, difficulty) *
-            CampaignScaling.largeTeamHull(stage,difficulty,presentCount(),boss=true)
+            CampaignScaling.largeTeamHull(stage,difficulty,presentCount(),boss=true) *
+            (if (players.calibratedArsenal(0)) B.Arsenal.Campaign.bossHull else 1f)
     }
 
     /** Enemies attack more often as stages go by. */

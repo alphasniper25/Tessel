@@ -102,28 +102,39 @@ def artifact(out, generated, task=None, reference=None):
     if task == "calibration":
         main = "CampaignCalibrationKt"
         lab = [ROOT / "development/CampaignCalibration.kt"]
+        source_root = ROOT
         if reference:
-            historical, _ = historical_core(out, reference)
-            core = historical / CORE.relative_to(ROOT)
-            palette = historical / PALETTE.relative_to(ROOT)
+            source_root, _ = historical_core(out, reference)
+            core = source_root / CORE.relative_to(ROOT)
+            palette = source_root / PALETTE.relative_to(ROOT)
             generated = (core / "balance/GameBalance.kt").read_text(encoding="utf-8")
-            adapter = historical / "LegacyCalibration.kt"
-            atomic_text(adapter, """package dev.david.tessel.core.sim
+        lab.append(source_root / "development/HeadlessMonth.kt")
 
-import dev.david.tessel.core.content.SkillGraph
+        # Compile the same paired pilot against the checkout's actual purchase API.
+        if not (core / "equipment/ArsenalCatalog.kt").is_file():
+            adapter_body = """import dev.david.tessel.core.content.SkillGraph
 import dev.david.tessel.core.rng.Rng
 
-@Suppress("UNUSED_PARAMETER")
 internal fun calibrationEquip(world: World, build: Int, rng: Rng): Int = 0
 
 internal fun calibrationSkill(world: World): Boolean =
     SkillGraph.nodes.any { world.shop.buySkill(world, 0, it.id) }
-""")
-            if (core / "equipment/ArsenalCatalog.kt").is_file():
-                adapter = ROOT / "development/CalibrationEquipment.kt"
-            lab += [historical / "development/HeadlessMonth.kt", adapter]
+"""
         else:
-            lab += [LAB[0], ROOT / "development/CalibrationEquipment.kt"]
+            lab.append(ROOT / "development/CalibrationEquipment.kt")
+            shop = (core / "sim/Shop.kt").read_text(encoding="utf-8")
+            if "fun arsenalRunShop(" in shop:
+                adapter_body = """internal fun calibrationSkill(world: World): Boolean {
+    val current = world.shop.arsenalRunShop(world, 0) ?: return false
+    return current.ranks.any { it.blocked == null && world.shop.buySkill(world, 0, it.action) }
+}
+"""
+            else:
+                adapter_body = "internal fun calibrationSkill(world: World): Boolean = false\n"
+        adapter_digest = hashlib.sha256(adapter_body.encode()).hexdigest()[:12]
+        adapter = out / f"calibration-adapter-{adapter_digest}.kt"
+        atomic_text(adapter, '@file:Suppress("UNUSED_PARAMETER")\npackage dev.david.tessel.core.sim\n\n' + adapter_body)
+        lab.append(adapter)
     sources = [p for p in sorted(core.rglob("*.kt")) if p.name != "GameBalance.kt"] + [palette] + lab
     digest = hashlib.sha256(generated.encode())
     for path in sources + [Path(__file__)]:

@@ -1,6 +1,5 @@
 package dev.david.tessel.core.sim
 
-import dev.david.tessel.core.content.SkillGraph
 import dev.david.tessel.core.equipment.*
 import dev.david.tessel.core.rng.Rng
 
@@ -19,10 +18,4 @@ internal fun calibrationEquip(world: World, build: Int, rng: Rng): Int {
     }
     world.players.applySoloArsenal(ArsenalLoadout(items), newRun = true, progress = ArsenalRunProgress.EMPTY)
     return items.size
-}
-
-internal fun calibrationSkill(world: World): Boolean {
-    val current = world.shop.arsenalRunShop(world, 0)
-    if (current != null) return current.ranks.any { it.blocked == null && world.shop.buySkill(world, 0, it.action) }
-    return SkillGraph.nodes.any { world.shop.buySkill(world, 0, it.id) }
 }
