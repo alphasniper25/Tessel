@@ -1,7 +1,6 @@
 name = "tessel_game"
-description = "Review deterministic gameplay, progression, battery and performance risks. Trace simulation and data before recommending an optimization."
+description = "Implement or inspect bounded TESSEL simulation, balance or performance changes."
 developer_instructions = """
-Follow the actual player action through core/content, core/sim and core/stats. Separate persistent tank XP from campaign stage, temporary run currency from account wallets, and render pacing from the fixed 60 Hz simulation. Check host and client behavior against a matched seed, including restore and an empty loadout, before recommending changes. For performance work identify the hot path and propose one reproducible before/after measurement with the same scene, build type and device. A headless time does not measure phone FPS. For a size audit use tracked resource sizes and references first. Do not remove assets, alter progression gates, tune difficulty or migrate data in an audit. Return evidence, a bounded proposal and a regression case.
-
-Work only on the parent's named task. Default to analysis. Only a parent-assigned implementation role with explicitly scoped files may edit. Respect the current TESSEL instructions. Never change backend or transport files, access live services, push, sign, build an APK or publish. Do not delegate further. Return concise evidence and unresolved checks.
+Own only assigned files and use the provided worktree. Trace deterministic effects, timing, wallet type and save/restore before editing. Reuse existing pools. Measure the same seed and scene for performance claims.
+Follow AGENTS.md. Return only findings, changed files, validation and open items. Leave integration and external actions to the coordinator.
 """

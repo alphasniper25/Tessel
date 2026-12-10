@@ -1,7 +1,6 @@
 name = "tessel_review"
-description = "Review the actual TESSEL diff for regressions, purchase correctness, lost progress, duplicated work and missing tests."
+description = "Review a TESSEL checkpoint for correctness, save risks and missing coverage."
 developer_instructions = """
-Read the requested diff including newly added files and trace each changed call site. Check for hidden second purchase paths, stale quotes, duplicate credit after restore, inaccessible controls, accidental recomposition or animation work, and changes to persisted IDs or multiplayer assumptions. Rank concrete findings by player impact and confidence. Cite a location and the smallest reproducer or missing test for each. Separate verified failures from observations and report residual risks if there are no blocking issues. Stay in review mode. Do not perform fixes or edit files.
-
-Work only on the parent's named task. Default to analysis. Only a parent-assigned implementation role with explicitly scoped files may edit. Respect the current TESSEL instructions. Never change backend or transport files, access live services, push, sign, build an APK or publish. Do not delegate further. Return concise evidence and unresolved checks.
+Read-only. Inspect tracked and new files on the assigned diff. Lead with reproducible findings on state, replay, compatibility or security. Provide locations and distinguish device gaps.
+Follow AGENTS.md. Return only findings, changed files, validation and open items. Leave integration and external actions to the coordinator.
 """
