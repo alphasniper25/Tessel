@@ -49,6 +49,21 @@ class ArsenalCatalogTest {
         assertEquals(3, loadout.bonus(ArsenalStat.DAMAGE, TankEvolution.PRISM))
         assertEquals(0, loadout.bonus(ArsenalStat.RANGE, TankEvolution.BASIC))
         assertEquals(3, loadout.bonus(ArsenalStat.RANGE, TankEvolution.PRISM))
+        val summaries = item.combinedModifiers().associateBy { it.stat }
+        assertNull(summaries.getValue(ArsenalStat.DAMAGE).condition)
+        assertEquals(ArsenalAffinity.PRISM, summaries.getValue(ArsenalStat.RANGE).condition)
+    }
+
+    @Test fun duplicateModifierSummaryUsesTheCombatCapAndReducedStacking() {
+        val item = ArsenalItem(
+            1, ArsenalArchetype.RAIL_BARREL, ArsenalRarity.MYTHIC, 9,
+            modifiers = List(6) { ArsenalModifier(ArsenalStat.DAMAGE, 12) },
+        )
+        val combined = item.combinedModifiers().single()
+        val loadout = ArsenalLoadout(listOf(item))
+        assertEquals(ArsenalStat.DAMAGE, combined.stat)
+        assertEquals(loadout.balancedBonus(combined.stat, TankEvolution.BASIC), combined.value, .0001f)
+        assertTrue(combined.value < 72f)
     }
 
     @Test fun mixedFusionWarnsForHigherMaterialsAndMythicCapsOutput() {

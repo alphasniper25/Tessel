@@ -1,5 +1,6 @@
 package dev.david.tessel.core.sim
 import dev.david.tessel.core.content.*
+import dev.david.tessel.core.equipment.ArsenalStat
 import kotlin.math.*
 import dev.david.tessel.core.balance.GameBalance as B
 /** Fixed owner/slot pool. Simulation and damage are host-authoritative. */
@@ -60,7 +61,8 @@ class DroneWing {
             val velocity=(pl.bulletSpeed(p)/(Balance.BULLET_SPEED*f.velocity)).coerceIn(1f,3f)
             val cruise=s.speed*(if(pl.has(p,Perks.FINAL_FORM))B.Global.Evolution.finalFormHandling else 1f)*(1f+(velocity-1f)*B.Tanks.DroneControl.velocityShare)
             val speed=maxOf(cruise,pl.moveSpeed(p)*B.Tanks.DroneControl.escortSpeedRatio)*
-                (if(pl.activeKind(p,TechniqueKind.WING_SURGE)) B.Abilities.Curves.wingSpeedMultiplier else 1f)
+                (if(pl.activeKind(p,TechniqueKind.WING_SURGE)) B.Abilities.Curves.wingSpeedMultiplier else 1f) *
+                pl.arsenalFactor(p, ArsenalStat.DRONE_SPEED)
             val fleet=f==TankEvolution.MOTHERSHIP
             val cap=pl.droneCapacity(p)
             screen[p]=pl.selectedMode(p)==TankMode.SCREEN

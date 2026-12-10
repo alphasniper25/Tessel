@@ -182,6 +182,9 @@
             },
             "UPGRADE_LUCK": {
               "$ref": "#/$defs/EquipmentModifierTuning"
+            },
+            "DRONE_SPEED": {
+              "$ref": "#/$defs/EquipmentModifierTuning"
             }
           },
           "x-index": [
@@ -212,7 +215,8 @@
             "SHIELD_RECHARGE",
             "ABILITY_COOLDOWN",
             "HEAL",
-            "UPGRADE_LUCK"
+            "UPGRADE_LUCK",
+            "DRONE_SPEED"
           ]
         },
         "forge": {
@@ -8271,10 +8275,10 @@
           "minimum": 1,
           "maximum": 1000
         },
-        "fillGems": {
+        "fillBp": {
           "type": "integer",
           "minimum": 1,
-          "maximum": 1000
+          "maximum": 10000
         },
         "dismantleGold": {
           "type": "integer",
@@ -8294,7 +8298,7 @@
         "durability",
         "crackBp",
         "repairGems",
-        "fillGems",
+        "fillBp",
         "dismantleGold",
         "dismantleGems"
       ],

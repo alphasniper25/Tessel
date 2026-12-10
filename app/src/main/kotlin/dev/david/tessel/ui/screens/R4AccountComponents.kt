@@ -21,6 +21,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import dev.david.tessel.core.content.DepotCurrency
 import dev.david.tessel.core.equipment.ArsenalItem
+import dev.david.tessel.core.equipment.combinedModifiers
 import dev.david.tessel.core.stats.Ledger
 import dev.david.tessel.ui.theme.Theme
 import kotlinx.coroutines.CoroutineScope
@@ -88,9 +89,10 @@ internal fun R4GearCard(
 
 internal fun ArsenalItem.modifierSummary(): String {
     if (!archetype.gameplay) return "Visual equipment"
-    val first = modifiers.firstOrNull() ?: return "No modifiers"
-    val more = if (modifiers.size > 1) " · +${modifiers.size - 1} more" else ""
-    return first.stat.formatValue(first.value) + more
+    val combined = combinedModifiers()
+    val first = combined.firstOrNull() ?: return "No modifiers"
+    val more = if (combined.size > 1) " · +${combined.size - 1} more" else ""
+    return first.label() + more
 }
 
 @Composable
@@ -118,13 +120,10 @@ internal fun R4ItemDetails(
     for (passive in item.archetype.innatePassives) {
         FitText(passive.label(), 14f, c.accent, Modifier.fillMaxWidth(), maxLines = 2)
     }
-    if (item.modifiers.isEmpty()) FitText("No modifiers", 13f, c.ink2, Modifier.fillMaxWidth())
-    for (modifier in item.modifiers) {
-        FitText(modifier.stat.formatValue(modifier.value), 14f, c.accent, Modifier.fillMaxWidth(), maxLines = 2)
-        modifier.legacyAffinity?.let { affinity ->
-            FitText("${affinity.stat.formatValue(modifier.value)} for ${affinity.title}",
-                12f, c.ink2, Modifier.fillMaxWidth(), maxLines = 2)
-        }
+    val combined = item.combinedModifiers()
+    if (combined.isEmpty()) FitText("No modifiers", 13f, c.ink2, Modifier.fillMaxWidth())
+    for (modifier in combined) {
+        FitText(modifier.label(), 14f, c.accent, Modifier.fillMaxWidth(), maxLines = 2)
     }
 }
 

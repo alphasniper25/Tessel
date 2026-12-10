@@ -1,6 +1,5 @@
 package dev.david.tessel.core.equipment
 
-import dev.david.tessel.core.balance.GameBalance
 import dev.david.tessel.core.content.TankEvolution
 import dev.david.tessel.core.rng.Rng
 import java.nio.ByteBuffer
@@ -24,8 +23,7 @@ data class ArsenalLoadout internal constructor(val items: List<ArsenalItem>) {
             strongest = maxOf(strongest, value)
             total += value
         }
-        return (strongest + (total - strongest) * GameBalance.Arsenal.Campaign.stackContribution)
-            .coerceAtMost(stat.cap.toFloat())
+        return stat.stack(strongest, total)
     }
 
     fun availableSlots(): List<ArsenalSlot> =

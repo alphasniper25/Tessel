@@ -90,7 +90,8 @@ enum class ArsenalStat(val id: Int, val title: String, private val unit: String 
     SHIELD_RECHARGE(24, "Shield recharge rate"),
     ABILITY_COOLDOWN(25, "Ability cooldown reduction"),
     HEAL(26, "Shop heal amount", " HP"),
-    UPGRADE_LUCK(27, "Upgrade rarity luck", " luck");
+    UPGRADE_LUCK(27, "Upgrade rarity luck", " luck"),
+    DRONE_SPEED(28, "Drone speed");
 
     private val tuning get() = Balance.Arsenal.ModifierStats[id]
     val cap: Int get() = tuning.cap
@@ -102,6 +103,7 @@ enum class ArsenalStat(val id: Int, val title: String, private val unit: String 
     }
 
     fun formatValue(value: Int): String = "+${value}${unit} ${title}"
+    fun formatValue(value: Float): String = "+${formatArsenalValue(value)}${unit} ${title}"
 
     internal fun weight(slot: ArsenalSlot): Int = when (slot.parentCategory) {
         ArsenalSlot.ENGINE -> tuning.engine

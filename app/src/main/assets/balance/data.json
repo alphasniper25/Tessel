@@ -354,6 +354,17 @@
         "tracks": 0,
         "ammo": 0,
         "module": 6
+      },
+      "DRONE_SPEED": {
+        "minimum": 2,
+        "maximum": 5,
+        "cap": 18,
+        "engine": 3,
+        "body": 0,
+        "barrel": 0,
+        "tracks": 0,
+        "ammo": 0,
+        "module": 6
       }
     },
     "forge": {
@@ -361,10 +372,10 @@
         "rerollGold": 22,
         "replaceBp": 3800,
         "lockGems": 1,
-        "durability": 3,
+        "durability": 8,
         "crackBp": 2200,
         "repairGems": 2,
-        "fillGems": 2,
+        "fillBp": 4200,
         "dismantleGold": 18,
         "dismantleGems": 0
       },
@@ -372,10 +383,10 @@
         "rerollGold": 30,
         "replaceBp": 4100,
         "lockGems": 1,
-        "durability": 4,
+        "durability": 10,
         "crackBp": 2000,
         "repairGems": 3,
-        "fillGems": 3,
+        "fillBp": 4500,
         "dismantleGold": 25,
         "dismantleGems": 0
       },
@@ -383,10 +394,10 @@
         "rerollGold": 45,
         "replaceBp": 4400,
         "lockGems": 1,
-        "durability": 5,
+        "durability": 12,
         "crackBp": 1800,
         "repairGems": 4,
-        "fillGems": 4,
+        "fillBp": 4800,
         "dismantleGold": 38,
         "dismantleGems": 0
       },
@@ -394,10 +405,10 @@
         "rerollGold": 65,
         "replaceBp": 4700,
         "lockGems": 2,
-        "durability": 6,
+        "durability": 15,
         "crackBp": 1600,
         "repairGems": 5,
-        "fillGems": 5,
+        "fillBp": 5100,
         "dismantleGold": 55,
         "dismantleGems": 0
       },
@@ -405,10 +416,10 @@
         "rerollGold": 90,
         "replaceBp": 5000,
         "lockGems": 2,
-        "durability": 7,
+        "durability": 20,
         "crackBp": 1400,
         "repairGems": 7,
-        "fillGems": 7,
+        "fillBp": 5400,
         "dismantleGold": 78,
         "dismantleGems": 1
       },
@@ -416,10 +427,10 @@
         "rerollGold": 120,
         "replaceBp": 5300,
         "lockGems": 3,
-        "durability": 8,
+        "durability": 25,
         "crackBp": 1200,
         "repairGems": 9,
-        "fillGems": 9,
+        "fillBp": 5700,
         "dismantleGold": 90,
         "dismantleGems": 2
       }

@@ -2,7 +2,7 @@
 package dev.david.tessel.core.balance
 
 object GameBalance {
-    const val CHECKSUM = "cfb97d845ba35418543246a8617547332b1ded10bd7bd9568a6f6bc44856ca99"
+    const val CHECKSUM = "114de153d0c6ca6c07e84eed13f9e0cdb65d51fa0f7ba5d04fd8a3b6434bafb6"
     class EnemyRoleAssignment(
         val role: String,
     )
@@ -187,7 +187,7 @@ object GameBalance {
         val durability: Int,
         val crackBp: Int,
         val repairGems: Int,
-        val fillGems: Int,
+        val fillBp: Int,
         val dismantleGold: Int,
         val dismantleGems: Int,
     )
@@ -255,22 +255,23 @@ object GameBalance {
             val ABILITY_COOLDOWN = EquipmentModifierTuning(2, 5, 20, 7, 4, 0, 0, 0, 10)
             val HEAL = EquipmentModifierTuning(1, 1, 2, 0, 9, 0, 0, 0, 5)
             val UPGRADE_LUCK = EquipmentModifierTuning(1, 2, 7, 0, 0, 0, 0, 0, 6)
+            val DRONE_SPEED = EquipmentModifierTuning(2, 5, 18, 3, 0, 0, 0, 0, 6)
             private val rows = arrayOf(
                 MOVEMENT, HULL, DAMAGE, RELOAD, RANGE, RECOVERY,
                 IMPACT, DRONES, FIRE_RATE, VELOCITY, CALIBER, PIERCE,
                 CRIT_CHANCE, CRIT_POWER, RESISTANCE, MAGNET, PICKUP_EFFICIENCY, COIN_INCOME,
                 SHOP_DISCOUNT, REROLL_DISCOUNT, EXPERIENCE, DRONE_REPLACE, DRONE_RANGE, DRONE_HEALTH,
-                SHIELD_RECHARGE, ABILITY_COOLDOWN, HEAL, UPGRADE_LUCK,
+                SHIELD_RECHARGE, ABILITY_COOLDOWN, HEAL, UPGRADE_LUCK, DRONE_SPEED,
             )
             operator fun get(id: Int) = rows[id]
         }
         object Forge {
-            val COMMON = ArsenalForgeTuning(22, 3800, 1, 3, 2200, 2, 2, 18, 0)
-            val UNCOMMON = ArsenalForgeTuning(30, 4100, 1, 4, 2000, 3, 3, 25, 0)
-            val RARE = ArsenalForgeTuning(45, 4400, 1, 5, 1800, 4, 4, 38, 0)
-            val EPIC = ArsenalForgeTuning(65, 4700, 2, 6, 1600, 5, 5, 55, 0)
-            val LEGENDARY = ArsenalForgeTuning(90, 5000, 2, 7, 1400, 7, 7, 78, 1)
-            val MYTHIC = ArsenalForgeTuning(120, 5300, 3, 8, 1200, 9, 9, 90, 2)
+            val COMMON = ArsenalForgeTuning(22, 3800, 1, 8, 2200, 2, 4200, 18, 0)
+            val UNCOMMON = ArsenalForgeTuning(30, 4100, 1, 10, 2000, 3, 4500, 25, 0)
+            val RARE = ArsenalForgeTuning(45, 4400, 1, 12, 1800, 4, 4800, 38, 0)
+            val EPIC = ArsenalForgeTuning(65, 4700, 2, 15, 1600, 5, 5100, 55, 0)
+            val LEGENDARY = ArsenalForgeTuning(90, 5000, 2, 20, 1400, 7, 5400, 78, 1)
+            val MYTHIC = ArsenalForgeTuning(120, 5300, 3, 25, 1200, 9, 5700, 90, 2)
             private val rows = arrayOf(
                 COMMON, UNCOMMON, RARE, EPIC, LEGENDARY, MYTHIC,
             )

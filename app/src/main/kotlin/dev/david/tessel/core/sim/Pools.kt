@@ -84,7 +84,7 @@ class PlayerState {
         source.arsenalBonuses.copyInto(arsenalBonuses)
     }
 
-    private fun arsenalFactor(p: Int, stat: ArsenalStat): Float =
+    internal fun arsenalFactor(p: Int, stat: ArsenalStat): Float =
         if (p == 0) arsenalFactors?.get(evolution[p].ordinal)?.get(stat.ordinal) ?: 1f else 1f
 
     internal fun arsenalBonus(p: Int, stat: ArsenalStat): Float = (arsenalFactor(p, stat) - 1f) * 100f

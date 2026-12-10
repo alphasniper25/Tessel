@@ -1,0 +1,45 @@
+package dev.david.tessel.core.equipment
+
+import dev.david.tessel.core.balance.GameBalance
+import java.util.Locale
+
+data class ArsenalCombinedModifier(
+    val stat: ArsenalStat,
+    val value: Float,
+    val condition: ArsenalAffinity? = null,
+) {
+    fun label(): String = stat.formatValue(value) + (condition?.let { " for ${it.title}" } ?: "")
+}
+
+internal fun ArsenalStat.stack(strongest: Int, total: Int): Float =
+    (strongest + (total - strongest) * GameBalance.Arsenal.Campaign.stackContribution)
+        .coerceAtMost(cap.toFloat())
+
+internal fun formatArsenalValue(value: Float): String =
+    String.format(Locale.ROOT, "%.2f", value).trimEnd('0').trimEnd('.')
+
+/** Unconditional totals and separate frame-dependent deltas, using the combat stacking rule. */
+fun ArsenalItem.combinedModifiers(): List<ArsenalCombinedModifier> = buildList {
+    for (stat in ArsenalStat.entries) {
+        val base = modifiers.map { if (it.stat == stat) it.value else 0 }
+        val baseTotal = stat.displayStack(base)
+        if (baseTotal > 0) add(ArsenalCombinedModifier(stat, baseTotal))
+        for (affinity in ArsenalAffinity.entries) {
+            if (affinity.stat != stat) continue
+            val combined = modifiers.mapIndexed { index, modifier ->
+                base[index] + if (modifier.legacyAffinity == affinity) modifier.value else 0
+            }
+            val delta = stat.displayStack(combined) - baseTotal
+            if (delta > 0) add(ArsenalCombinedModifier(stat, delta, affinity))
+        }
+    }
+}
+
+private fun ArsenalStat.displayStack(values: List<Int>): Float {
+    val value = stack(values.maxOrNull() ?: 0, values.sum())
+    return when (this) {
+        ArsenalStat.PIERCE, ArsenalStat.HEAL, ArsenalStat.UPGRADE_LUCK,
+        ArsenalStat.EXPERIENCE, ArsenalStat.PICKUP_EFFICIENCY -> kotlin.math.floor(value + .0001f)
+        else -> value
+    }
+}

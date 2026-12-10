@@ -50,10 +50,10 @@ private class ForgePilot(var item: ArsenalItem) {
                 rerolls++
                 if (result.broken) cracks++
                 if (!result.broken && result.changedModifiers == 0) unchanged++
+                fills += result.filledModifiers
                 durabilityUsed += item.durability - next.durability
             }
             ArsenalForgeAction.REPAIR -> repairs++
-            ArsenalForgeAction.FILL -> fills++
             ArsenalForgeAction.DISMANTLE -> error("Pilot keeps its item until the report")
         }
         item = next
@@ -66,7 +66,6 @@ private fun simulate(seed: Long, index: Int): List<Any> {
     val generated = ArsenalCatalog.generate(index + 1L, Rng(seed xor index.toLong()).nextLong(), slot, rarity)
     val goal = if (rarity < ArsenalRarity.RARE) 1 else 2
     val pilot = ForgePilot(generated)
-    repeat(generated.modifierCapacity - generated.modifiers.size) { pilot.checkout(ArsenalForgeAction.FILL) }
     fun matches() = pilot.item.modifiers.count { it.stat == target }
     while (matches() < goal && pilot.rerolls < ATTEMPT_CAP) {
         if (pilot.item.broken) pilot.checkout(ArsenalForgeAction.REPAIR)
