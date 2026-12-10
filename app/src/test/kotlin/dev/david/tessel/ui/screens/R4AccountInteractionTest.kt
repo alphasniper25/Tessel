@@ -51,6 +51,7 @@ class R4AccountInteractionTest {
         ui.onNodeWithTag("r4-garage-stats").assertExists()
     }
 
+    @Config(qualifiers = "w740dp-h320dp-land-night-240dpi")
     @Test fun equipmentAndForgeShareSelectionFiltersAndScroll() {
         val fixture = R4AccountFixture(folder.root, garageMaster = true)
         val target = fixture.items.last().id

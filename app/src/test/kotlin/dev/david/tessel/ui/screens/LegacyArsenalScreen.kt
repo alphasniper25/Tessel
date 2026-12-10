@@ -14,7 +14,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
@@ -37,6 +36,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+// Historical UI fixture for legacy inventory and marketplace regressions.
 internal enum class ArsenalTab(val label: String) {
     Inventory("Inventory"), Fusion("Fusion"), Marketplace("Market"), Challenges("Challenges"),
 }
@@ -409,34 +409,6 @@ private fun ArsenalTile(item: ArsenalItem, favorite: Boolean, active: Boolean, e
             val badge = if (favorite) "${item.rarity.title} · Favorite" else item.rarity.title
             FitText(badge, 12f, arsenalRarityTint(item.rarity), Modifier.fillMaxWidth())
         }
-    }
-}
-
-@Composable
-internal fun ArsenalItemDetails(item: ArsenalItem) {
-    val colors = Theme.colors
-    FitText(item.title, 18f, colors.ink, Modifier.fillMaxWidth(), true, maxLines = 2)
-    FitText("${item.rarity.title} · ${item.slot.title}", 13f, arsenalRarityTint(item.rarity), Modifier.fillMaxWidth())
-    if (item.modifiers.isEmpty()) FitText(item.modifierSummary(), 14f, colors.ink, Modifier.fillMaxWidth())
-    item.modifiers.forEach { modifier ->
-        FitText(modifier.stat.formatValue(modifier.value), 14f, colors.ink, Modifier.fillMaxWidth(), maxLines = 2)
-        modifier.legacyAffinity?.let { affinity ->
-            FitText("${affinity.stat.formatValue(modifier.value)} � ${affinity.title} only",
-                13f, colors.ink2, Modifier.fillMaxWidth(), maxLines = 2)
-        }
-    }
-}
-
-@Composable
-internal fun arsenalRarityTint(rarity: ArsenalRarity): Color {
-    val c = Theme.colors
-    return when (rarity) {
-        ArsenalRarity.COMMON -> c.ink2
-        ArsenalRarity.UNCOMMON -> c.accent
-        ArsenalRarity.RARE -> depotTint(DepotCurrency.GEMS)
-        ArsenalRarity.EPIC -> c.rare
-        ArsenalRarity.LEGENDARY -> c.coin
-        ArsenalRarity.MYTHIC -> c.danger
     }
 }
 
