@@ -3,7 +3,7 @@ package dev.david.tessel.core.equipment
 import dev.david.tessel.core.balance.GameBalance
 import dev.david.tessel.core.rng.Rng
 
-enum class ArsenalForgeAction { REROLL, REPAIR, FILL, DISMANTLE }
+enum class ArsenalForgeAction { REROLL, REPAIR, DISMANTLE }
 
 @ConsistentCopyVisibility
 data class ArsenalForgeQuote internal constructor(
@@ -14,6 +14,7 @@ data class ArsenalForgeQuote internal constructor(
     val goldReward: Int = 0,
     val gemReward: Int = 0,
     val replacementChanceBp: Int = 0,
+    val emptySlotFillChanceBp: Int = 0,
     val breakChanceBp: Int = 0,
     val blocked: String? = null,
 )
@@ -22,6 +23,7 @@ data class ArsenalForgeResult internal constructor(
     val item: ArsenalItem?,
     val changedModifiers: Int = 0,
     val broken: Boolean = false,
+    val filledModifiers: Int = 0,
 )
 
 internal object ArsenalForge {
@@ -37,6 +39,7 @@ internal object ArsenalForge {
         val tuning = GameBalance.Arsenal.Forge[item.rarity.id]
         val canForge = item.archetype.gameplay && item.forgeRevision < Long.MAX_VALUE
         val locked = item.modifiers.count { it.locked }
+        val emptySlots = item.modifierCapacity - item.modifiers.size
         val notUsable = when {
             item.broken -> "Repair broken equipment first."
             !canForge -> "This item cannot be modified."
@@ -46,25 +49,18 @@ internal object ArsenalForge {
             ArsenalForgeAction.REROLL -> ArsenalForgeQuote(
                 item, action, gold = tuning.rerollGold, gems = locked * tuning.lockGems,
                 replacementChanceBp = tuning.replaceBp,
+                emptySlotFillChanceBp = if (emptySlots > 0) tuning.fillBp else 0,
                 breakChanceBp = if (item.condition == ArsenalCondition.CRACKED) tuning.crackBp else 0,
-                blocked = notUsable ?: when {
-                    item.modifiers.isEmpty() -> "Fill an empty modifier slot first."
-                    locked == item.modifiers.size -> "Unlock at least one modifier."
-                    else -> null
-                },
+                blocked = notUsable ?: if (locked == item.modifiers.size && emptySlots == 0) {
+                    "Unlock at least one modifier."
+                } else null,
             )
             ArsenalForgeAction.REPAIR -> ArsenalForgeQuote(
                 item, action, gems = tuning.repairGems,
                 blocked = when {
                     !canForge -> "This item cannot be repaired."
-                    !item.broken && item.durability >= tuning.durability -> "Durability is full."
+                    item.condition == ArsenalCondition.HEALTHY -> "Repair is available when equipment cracks."
                     else -> null
-                },
-            )
-            ArsenalForgeAction.FILL -> ArsenalForgeQuote(
-                item, action, gems = tuning.fillGems,
-                blocked = notUsable ?: "All modifier slots are filled.".takeIf {
-                    item.modifiers.size >= item.rarity.modifierCapacity
                 },
             )
             ArsenalForgeAction.DISMANTLE -> ArsenalForgeQuote(
@@ -106,25 +102,29 @@ internal object ArsenalForge {
                 if (quote.breakChanceBp > 0 && rng.int(1, 10000) <= quote.breakChanceBp) {
                     ArsenalForgeResult(edited.copy(broken = true), broken = true)
                 } else {
-                    val modifiers = item.modifiers.map { modifier ->
+                    val replacements = item.modifiers.map { modifier ->
                         if (!modifier.locked && rng.int(1, 10000) <= quote.replacementChanceBp) {
                             requireNotNull(ArsenalCatalog.rollModifier(item.slot, item.rarity, rng))
                         } else modifier
                     }
-                    val changed = item.modifiers.indices.count { modifiers[it] != item.modifiers[it] }
+                    val changed = item.modifiers.indices.count { replacements[it] != item.modifiers[it] }
+                    val filled = buildList {
+                        repeat(item.modifierCapacity - replacements.size) {
+                            if (rng.int(1, 10000) <= quote.emptySlotFillChanceBp) {
+                                add(requireNotNull(ArsenalCatalog.rollModifier(item.slot, item.rarity, rng)))
+                            }
+                        }
+                    }
                     ArsenalForgeResult(
-                        edited.copy(modifiers = modifiers, durability = (item.durability - 1).coerceAtLeast(0)),
-                        changedModifiers = changed,
+                        edited.copy(modifiers = replacements + filled, durability = (item.durability - 1).coerceAtLeast(0)),
+                        changedModifiers = changed + filled.size,
+                        filledModifiers = filled.size,
                     )
                 }
             }
             ArsenalForgeAction.REPAIR -> ArsenalForgeResult(
                 edited.copy(broken = false, durability = item.rarity.forgeDurability),
             )
-            ArsenalForgeAction.FILL -> {
-                val modifier = requireNotNull(ArsenalCatalog.rollModifier(item.slot, item.rarity, rng))
-                ArsenalForgeResult(edited.copy(modifiers = item.modifiers + modifier), changedModifiers = 1)
-            }
             ArsenalForgeAction.DISMANTLE -> error("Dismantling returns no item")
         }
     }

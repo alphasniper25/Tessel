@@ -4,11 +4,15 @@ import dev.david.tessel.core.content.DepotCurrency
 import dev.david.tessel.core.content.Difficulty
 import dev.david.tessel.core.content.TankEvolution
 import dev.david.tessel.core.equipment.*
+import dev.david.tessel.core.rng.Rng
 import dev.david.tessel.core.sim.Checkpoint
 import dev.david.tessel.core.sim.World
 import dev.david.tessel.core.stats.Ledger
 import java.io.File
 import java.nio.ByteBuffer
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -65,10 +69,12 @@ class ArsenalForgeStoreTest {
         assertEquals(200, wallet.state.value.gold)
         assertEquals(locked.gems, wallet.state.value.gems)
         assertTrue(obstruction.delete())
-        val rerolled = requireNotNull(store.forge(locked)?.item)
+        val result = requireNotNull(store.forge(locked))
+        val rerolled = requireNotNull(result.item)
         assertEquals(locked.item.modifiers.first(), rerolled.modifiers.first())
         assertEquals(locked.item.durability - 1, rerolled.durability)
-        assertEquals(locked.item.modifiers.size, rerolled.modifiers.size)
+        assertEquals(locked.item.modifiers.size + result.filledModifiers, rerolled.modifiers.size)
+        assertTrue(rerolled.modifiers.size <= rerolled.modifierCapacity)
         assertEquals(body.rarity, rerolled.rarity)
         assertEquals(body.paletteId, rerolled.paletteId)
         assertNull(store.forge(locked))
@@ -79,15 +85,19 @@ class ArsenalForgeStoreTest {
     }
 
     @Test fun lastSafeForgeCracksWithoutDisablingGearOrChargingForUnlocks() {
-        val nearZero = body.copy(durability = 1)
+        val nearZero = body.copy(durability = 1, modifiers = List(body.modifierCapacity) {
+            ArsenalModifier(ArsenalStat.HULL, 8)
+        })
         val original = inventory(nearZero, vents)
         val preset = original.presets.first().copy(slots = mapOf(body.slot to body.id, vents.slot to vents.id))
         val equipped = original.copy(presets = listOf(preset) + original.presets.drop(1))
         val (wallet, store) = bind(equipped, 200, 100)
+        assertNotNull(store.quote(body, ArsenalForgeAction.REPAIR).blocked)
         val safe = store.quote(body, ArsenalForgeAction.REROLL)
         assertEquals(0, safe.breakChanceBp)
         val cracked = requireNotNull(store.forge(safe)?.item)
         assertEquals(ArsenalCondition.CRACKED, cracked.condition)
+        assertNull(store.quote(cracked, ArsenalForgeAction.REPAIR).blocked)
         assertEquals(setOf(body.id, vents.id), store.state.value.snapshot().items.map { it.id }.toSet())
         assertTrue(store.equip(1, body.slot, body.id))
 
@@ -132,7 +142,7 @@ class ArsenalForgeStoreTest {
         assertEquals(preset, store.state.value.presets.first())
         assertEquals(listOf(barrel), store.state.value.snapshot().items)
         assertEquals(worn, running.items.single { it.id == worn.id })
-        assertTrue(store.quote(body, ArsenalForgeAction.FILL).blocked != null)
+        assertNotNull(store.quote(body, ArsenalForgeAction.REROLL).blocked)
         assertFalse(store.equip(1, body.slot, body.id))
         assertNull(store.forge(risky))
 
@@ -189,6 +199,23 @@ class ArsenalForgeStoreTest {
         assertEquals(0, restoredWallet.state.value.gems)
     }
 
+    @Test fun forgingWithVirtualGoldKeepsExistingItemIdentityAndTestProvenance() {
+        val (wallet, store) = bind(inventory(body), 0, 0)
+        wallet.setTestWallet(gold = true, gems = false)
+        val rerolled = requireNotNull(store.forge(store.quote(body, ArsenalForgeAction.REROLL))?.item)
+        assertEquals(body.id, rerolled.id)
+        assertEquals(body.paletteId, rerolled.paletteId)
+        assertTrue(rerolled.testOnly)
+        assertEquals(0, wallet.state.value.gold)
+
+        val restoredWallet = LedgerStore(walletFile)
+        val restored = ArsenalStore(sidecar, restoredWallet)
+        val salvage = restored.quote(rerolled, ArsenalForgeAction.DISMANTLE)
+        assertEquals(rerolled, salvage.item)
+        assertEquals(0, salvage.goldReward)
+        assertEquals(0, salvage.gemReward)
+    }
+
     @Test fun sandboxCanGenerateEmptyAndMaxItemsButCannotAlterRealSave() {
         val (_, store) = bind(inventory(body), 200, 10)
         assertNull(store.generateForgeTestItem(ArsenalSlot.BODY, ArsenalRarity.MYTHIC))
@@ -196,12 +223,19 @@ class ArsenalForgeStoreTest {
         val sandbox = ArsenalStore(ArsenalInventory())
         val empty = requireNotNull(sandbox.generateForgeTestItem(ArsenalSlot.MODULE, ArsenalRarity.MYTHIC, modifierCount = 0))
         assertTrue(empty.modifiers.isEmpty())
-        val filled = requireNotNull(sandbox.forge(sandbox.quote(empty, ArsenalForgeAction.FILL))?.item)
-        assertEquals(1, filled.modifiers.size)
-        assertTrue(ArsenalCatalog.canRollModifier(filled.slot, filled.modifiers.single().stat))
+        var filled = empty
+        repeat(empty.durability) {
+            if (filled.modifiers.isEmpty()) {
+                val quote = sandbox.quote(filled, ArsenalForgeAction.REROLL)
+                assertEquals(0, quote.gems)
+                assertTrue(quote.gold > 0 && quote.emptySlotFillChanceBp > 0)
+                filled = requireNotNull(sandbox.forge(quote)?.item)
+            }
+        }
+        assertTrue(filled.modifiers.isNotEmpty())
+        assertTrue(filled.modifiers.all { ArsenalCatalog.canRollModifier(filled.slot, it.stat) })
         assertEquals(empty.rarity, filled.rarity)
         assertTrue(sandbox.setModifierLocked(filled.id, 0, true))
-        assertNotNull(sandbox.quote(filled, ArsenalForgeAction.REROLL).blocked)
         assertTrue(sandbox.setModifierLocked(filled.id, 0, false))
         assertTrue(sandbox.configureForgeTestItem(filled.id, 0, broken = true))
         assertNotNull(sandbox.forge(sandbox.quote(filled, ArsenalForgeAction.REPAIR)))
@@ -209,7 +243,74 @@ class ArsenalForgeStoreTest {
             modifierCount = ArsenalRarity.MYTHIC.modifierCapacity, maxValues = true))
         assertEquals(max.modifierCapacity, max.modifiers.size)
         assertTrue(max.modifiers.all { it.value == it.stat.rollRange(max.rarity).last })
-        assertNotNull(sandbox.quote(max, ArsenalForgeAction.FILL).blocked)
+        assertEquals(0, sandbox.quote(max, ArsenalForgeAction.REROLL).emptySlotFillChanceBp)
+        assertTrue(max.modifiers.indices.all { sandbox.setModifierLocked(max.id, it, true) })
+        assertNotNull(sandbox.quote(max, ArsenalForgeAction.REROLL).blocked)
+    }
+
+    @Test fun allLockedModifiersStillAllowFillAndStayExactWhenNewSlotsAppear() {
+        val locked = body.copy(modifiers = body.modifiers.map { it.copy(locked = true) })
+        val quote = requireNotNull(ArsenalForge.quote(inventory(locked), locked.id, ArsenalForgeAction.REROLL))
+        assertNull(quote.blocked)
+        assertTrue(quote.gold > 0 && quote.gems > 0 && quote.emptySlotFillChanceBp > 0)
+        val filled = requireNotNull(ArsenalForge.commit(quote.copy(emptySlotFillChanceBp = 10_000), Rng(8)))
+        val full = requireNotNull(filled.item)
+        assertEquals(full.modifierCapacity, full.modifiers.size)
+        assertEquals(locked.modifiers, full.modifiers.take(locked.modifiers.size))
+        assertEquals(full.modifierCapacity - locked.modifiers.size, filled.filledModifiers)
+        assertEquals(filled.filledModifiers, filled.changedModifiers)
+        assertTrue(full.modifiers.drop(locked.modifiers.size).none { it.locked })
+        assertEquals(locked.durability - 1, full.durability)
+    }
+
+    @Test fun fillingAllEmptySlotsAllowsRepeatedStatTypes() {
+        val empty = body.copy(modifiers = emptyList())
+        val quote = requireNotNull(ArsenalForge.quote(inventory(empty), empty.id, ArsenalForgeAction.REROLL))
+            .copy(emptySlotFillChanceBp = 10_000)
+        val outcomes = (1L..16L).map { seed ->
+            requireNotNull(ArsenalForge.commit(quote, Rng(seed))?.item).modifiers
+        }
+        assertTrue(outcomes.all { it.size == empty.modifierCapacity })
+        assertTrue(outcomes.any { rolls -> rolls.map { it.stat }.distinct().size < rolls.size })
+    }
+
+    @Test fun noChangeStillConsumesOneSafeRerollAndAdvancesItsRevision() {
+        val quote = requireNotNull(ArsenalForge.quote(inventory(body), body.id, ArsenalForgeAction.REROLL))
+        val result = requireNotNull(ArsenalForge.commit(
+            quote.copy(replacementChanceBp = 0, emptySlotFillChanceBp = 0), Rng(3),
+        ))
+        val unchanged = requireNotNull(result.item)
+        assertEquals(0, result.changedModifiers)
+        assertEquals(body.modifiers, unchanged.modifiers)
+        assertEquals(body.durability - 1, unchanged.durability)
+        assertEquals(body.forgeRevision + 1, unchanged.forgeRevision)
+    }
+
+    @Test fun twoRequestsUsingTheSameQuoteChargeAndRerollOnce() {
+        val (wallet, store) = bind(inventory(body), 500, 100)
+        val quote = store.quote(body, ArsenalForgeAction.REROLL)
+        val start = CountDownLatch(1)
+        val executor = Executors.newFixedThreadPool(2)
+        try {
+            val attempts = List(2) { executor.submit<Boolean> {
+                check(start.await(5, TimeUnit.SECONDS))
+                store.forge(quote) != null
+            } }
+            start.countDown()
+            assertEquals(1, attempts.count { it.get(10, TimeUnit.SECONDS) })
+            assertEquals(500 - quote.gold, wallet.state.value.gold)
+            assertEquals(body.forgeRevision + 1, store.state.value.items[body.id]?.forgeRevision)
+        } finally {
+            executor.shutdownNow()
+        }
+    }
+
+    @Test fun encodedWearRemainsExactWhenConfiguredDefaultIncreases() {
+        val prior = body.copy(durability = 7, forgeRevision = 2)
+        assertTrue(prior.durability < prior.rarity.forgeDurability)
+        val inventory = inventory(prior)
+        val recovered = requireNotNull(ArsenalFile.decode(ArsenalFile.encode(inventory)))
+        assertEquals(prior, recovered.items.getValue(prior.id))
     }
 
     @Test fun oldPaletteInventoryAndSoloSnapshotReadWithOriginalAffinityValues() {

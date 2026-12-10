@@ -115,10 +115,9 @@ class ArsenalStore private constructor(
         val result = ArsenalForge.commit(confirmed) ?: return null
         val next = if (result.item != null) current.replacing(result.item)
             else current.copy(items = current.items - quote.item.id)
-        return result.takeIf {
-            persist(next, quote.gold, quote.gems, goldReward = quote.goldReward,
-                gemReward = quote.gemReward, requiresHome = true)
-        }
+        if (!persist(next, quote.gold, quote.gems, goldReward = quote.goldReward,
+                gemReward = quote.gemReward, requiresHome = true, testMutationId = result.item?.id)) return null
+        return result.copy(item = inventory.value.items[quote.item.id])
     }
 
     @Synchronized
@@ -275,12 +274,13 @@ class ArsenalStore private constructor(
     private fun persist(
         next: ArsenalInventory, gold: Int = 0, gems: Int = 0, reward: Boolean = false,
         goldReward: Int = 0, gemReward: Int = 0, requiresHome: Boolean = false,
+        testMutationId: Long? = null,
     ): Boolean {
         if (!available) return false
         if (next == inventory.value) return true
         if (account != null) {
             if (!account.replaceArsenal(inventory.value, next, gold, gems, reward,
-                    goldReward, gemReward, requiresHome)) return false
+                    goldReward, gemReward, requiresHome, testMutationId)) return false
             inventory.value = requireNotNull(account.state.value.arsenalInventory)
             return true
         }

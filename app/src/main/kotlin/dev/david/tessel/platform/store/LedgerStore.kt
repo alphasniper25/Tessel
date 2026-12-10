@@ -118,6 +118,7 @@ class LedgerStore(private val file: File) {
         goldReward: Int = 0,
         gemReward: Int = 0,
         requiresHome: Boolean = false,
+        testMutationId: Long? = null,
     ) = confirmed { candidate ->
         val paid = gold != 0 || gems != 0
         val earns = goldReward != 0 || gemReward != 0
@@ -128,9 +129,9 @@ class LedgerStore(private val file: File) {
         val testPurchase = (gold > 0 && candidate.infiniteGold) || (gems > 0 && candidate.infiniteGems)
         if (paid && !candidate.spendAccount(gold, gems)) return@confirmed false
         if (earns && !candidate.creditAccount(goldReward, gemReward)) return@confirmed false
-        candidate.arsenalInventory = if (testPurchase && next.nextId != expected.nextId) {
+        candidate.arsenalInventory = if (testPurchase && (next.nextId != expected.nextId || testMutationId != null)) {
             next.copy(items = next.items.mapValues { (id, item) ->
-                if (id >= expected.nextId) item.copy(testOnly = true) else item
+                if (id >= expected.nextId || id == testMutationId) item.copy(testOnly = true) else item
             })
         } else next
         true
