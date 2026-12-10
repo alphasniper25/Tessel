@@ -9,12 +9,17 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import dev.david.tessel.core.content.TankEvolution
+import dev.david.tessel.core.equipment.ArsenalCatalog
+import dev.david.tessel.core.equipment.ArsenalInventory
+import dev.david.tessel.core.equipment.ArsenalRarity
+import dev.david.tessel.core.equipment.ArsenalSlot
+import dev.david.tessel.core.stats.Ledger
 import dev.david.tessel.platform.store.ArsenalStore
 import dev.david.tessel.platform.store.LedgerStore
 import dev.david.tessel.ui.screens.R4AccountFixture
 import dev.david.tessel.ui.screens.R4ChallengesScreen
 import dev.david.tessel.ui.screens.R4EquipmentScreen
-import dev.david.tessel.ui.screens.R4FusionScreen
+import dev.david.tessel.ui.screens.R4ForgeScreen
 import dev.david.tessel.ui.screens.R4GarageScreen
 import dev.david.tessel.ui.screens.R4ShopScreen
 import dev.david.tessel.ui.screens.R4ShopTab
@@ -144,18 +149,33 @@ abstract class R4AccountScreenshotCases {
         capture("shop-infinite-gems")
     }
 
-    @Test fun emptyAndSelectedFusion() {
-        val f = R4AccountFixture(folder.root)
-        ui.setContent { TesselTheme { R4FusionScreen(f.store, f.wallet.state.value, {}) } }
-        ui.onNodeWithTag("r4-fuse").assertIsNotEnabled()
-        capture("fusion-empty")
-        for (item in f.items.slice(6..7)) {
-            ui.onNodeWithTag("r4-fusion-items").performScrollToKey(item.id)
-            ui.onNodeWithTag("r4-material-${item.id}").performClick()
+    @Test fun forgeInventoryAndRiskyReroll() {
+        val target = ArsenalCatalog.generate(1, 142, ArsenalSlot.BARREL, ArsenalRarity.LEGENDARY, modifierCount = 3)
+        val gear = listOf(target, ArsenalCatalog.generate(2, 143, ArsenalSlot.ENGINE, ArsenalRarity.RARE),
+            ArsenalCatalog.generate(3, 144, ArsenalSlot.BODY, ArsenalRarity.EPIC))
+        val store = ArsenalStore(ArsenalInventory(items = gear.associateBy { it.id }, nextId = 4))
+        val ledger = Ledger().apply { setTestWallet(gold = true, gems = true) }
+        check(store.setModifierLocked(target.id, 0, true))
+        check(store.configureForgeTestItem(target.id, 0, false))
+        ui.setContent { TesselTheme { R4ForgeScreen(store, ledger, {}, developer = true) } }
+        ui.onNodeWithTag("forge-items").assertIsDisplayed()
+        ui.onNodeWithTag("forge-action-reroll").assertIsEnabled()
+        val workspace = rootBitmap()
+        save("forge", workspace)
+        ui.onNodeWithTag("forge-action-reroll").performClick()
+        ui.onNodeWithTag("forge-risk").assertIsDisplayed()
+        ui.onNodeWithTag("forge-confirm").assertIsDisplayed()
+        val confirmation = ui.runOnIdle {
+            val window = checkNotNull(ShadowDialog.getLatestDialog()?.window)
+            val decor = window.decorView
+            checkNotNull(workspace.copy(Bitmap.Config.ARGB_8888, true)).apply {
+                val targetCanvas = Canvas(this)
+                targetCanvas.drawARGB((window.attributes.dimAmount * 255).toInt(), 0, 0, 0)
+                targetCanvas.translate((width - decor.width) / 2f, (height - decor.height) / 2f)
+                decor.draw(targetCanvas)
+            }
         }
-        ui.onNodeWithTag("r4-fuse").assertIsEnabled()
-        ui.onNodeWithTag("r4-fusion-items").performScrollToKey(f.items.first().id)
-        capture("fusion")
+        save("forge-risk", confirmation)
     }
 
     @Test fun challenges() {

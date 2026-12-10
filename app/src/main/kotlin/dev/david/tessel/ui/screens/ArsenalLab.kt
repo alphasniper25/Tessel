@@ -37,8 +37,6 @@ internal fun ArsenalLab(showStats: Boolean, onShowStats: (Boolean) -> Unit, onBa
     var seed by rememberSaveable { mutableLongStateOf(System.nanoTime() and 0x7FFF_FFFF_FFFF_FFFFL) }
     var preview by remember { mutableStateOf<List<ArsenalItem>>(emptyList()) }
     var title by remember { mutableStateOf("") }
-    var fusion by remember { mutableStateOf(false) }
-    var warning by remember { mutableStateOf("") }
     var crateOdds by remember { mutableStateOf<Map<ArsenalRarity, Int>>(emptyMap()) }
     val normalCrate = remember { ArsenalMarket.crateOffers(ArsenalInventory()).first() }
 
@@ -48,14 +46,10 @@ internal fun ArsenalLab(showStats: Boolean, onShowStats: (Boolean) -> Unit, onBa
     fun show(
         label: String,
         items: List<ArsenalItem>,
-        isFusion: Boolean = false,
-        note: String = "",
         odds: Map<ArsenalRarity, Int> = emptyMap(),
     ) {
         title = label
         preview = items
-        fusion = isFusion
-        warning = note
         crateOdds = odds
     }
 
@@ -105,13 +99,6 @@ internal fun ArsenalLab(showStats: Boolean, onShowStats: (Boolean) -> Unit, onBa
                     } else {
                         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),
                             verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        DepotAction("Test mixed fusion", {
-                            val materials = listOf(roll(1, slot, rarity), roll(2))
-                            val scratch = ArsenalInventory(items = materials.associateBy { it.id }, nextId = 3)
-                            val result = checkNotNull(scratch.fusionQuote(materials.map { it.id }))
-                            show("Fusion preview", listOf(result.output) + materials, isFusion = true,
-                                note = if (result.consumesHigherRarity) "A material is rarer than the result." else "")
-                        }, Modifier.fillMaxWidth().height(40.dp))
                         DepotAction("Preview daily crate", {
                             show("Daily crate preview", listOf(roll(1)), odds = arsenalDailyOdds)
                         }, Modifier.fillMaxWidth().height(40.dp))
@@ -132,8 +119,7 @@ internal fun ArsenalLab(showStats: Boolean, onShowStats: (Boolean) -> Unit, onBa
                     verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     FitText("Previews use temporary equipment.", 13f, c.ink2, Modifier.fillMaxWidth(), maxLines = 2)
                     if (title.isNotEmpty()) FitText(title, 18f, c.ink, Modifier.fillMaxWidth(), true, maxLines = 2)
-                    if (warning.isNotEmpty()) FitText(warning, 13f, c.coin, Modifier.fillMaxWidth(), maxLines = 2)
-                    if (preview.isNotEmpty() && !fusion && toolTab==0) {
+                    if (preview.isNotEmpty() && toolTab==0) {
                         val kit=remember(preview) {
                             val body=preview.firstOrNull { it.slot==ArsenalSlot.BODY }
                             val variant=ArsenalRarity.entries.firstOrNull { grade ->
@@ -146,7 +132,7 @@ internal fun ArsenalLab(showStats: Boolean, onShowStats: (Boolean) -> Unit, onBa
                         }
                         R4TankPreview(TankEvolution.BASIC,kit,Modifier.fillMaxWidth().height(114.dp))
                     }
-                    for ((index, item) in preview.withIndex()) {
+                    for (item in preview) {
                         Row(
                             Modifier.fillMaxWidth().depotPanel(c.raised).padding(6.dp)
                                 .testTag("lab-item-${item.slot.name}"),
@@ -155,8 +141,6 @@ internal fun ArsenalLab(showStats: Boolean, onShowStats: (Boolean) -> Unit, onBa
                         ) {
                             R4GearIcon(item,Modifier.size(24.dp))
                             Column(Modifier.weight(1f)) {
-                                if (fusion) FitText(if (index == 0) "Result" else "Material $index",
-                                    12f, c.ink2, Modifier.fillMaxWidth())
                                 ArsenalItemDetails(item)
                             }
                         }

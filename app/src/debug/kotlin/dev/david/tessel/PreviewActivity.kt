@@ -57,7 +57,7 @@ import dev.david.tessel.ui.screens.BossPracticeControls
 import dev.david.tessel.ui.screens.NoticeCard
 import dev.david.tessel.ui.screens.R4ChallengesScreen
 import dev.david.tessel.ui.screens.R4EquipmentScreen
-import dev.david.tessel.ui.screens.R4FusionScreen
+import dev.david.tessel.ui.screens.R4ForgeScreen
 import dev.david.tessel.ui.screens.R4ShopScreen
 import dev.david.tessel.ui.screens.R4ShopTab
 import dev.david.tessel.ui.screens.UpgradeWorkspace
@@ -67,7 +67,7 @@ import dev.david.tessel.ui.theme.Type
 
 internal enum class PreviewRoute(val slug: String) {
     EQUIPMENT("equipment"),
-    FUSION("fusion"),
+    FORGE("forge"),
     MARKET("market"),
     CHALLENGES("challenges"),
     LAB("lab"),
@@ -78,7 +78,7 @@ internal enum class PreviewRoute(val slug: String) {
         const val EXTRA = "tessel_preview"
         fun from(intent: Intent): PreviewRoute? {
             val requested = intent.getStringExtra(EXTRA)
-            return entries.firstOrNull { it.slug == requested }
+            return if (requested == "fusion") FORGE else entries.firstOrNull { it.slug == requested }
         }
     }
 }
@@ -156,10 +156,12 @@ private fun PreviewArsenal(route: PreviewRoute, fixture: ArsenalInventory, close
                 false, 1_400, 300, 6, 0, 0, 4))
         }
     }
-    var fusion by rememberSaveable { mutableStateOf(route==PreviewRoute.FUSION) }
+    val forgeLedger = remember(ledger) { ledger.copy().apply { setTestWallet(gold = true, gems = true) } }
+    var forge by rememberSaveable { mutableStateOf(route == PreviewRoute.FORGE) }
     when {
-        fusion -> R4FusionScreen(store,ledger,if(route==PreviewRoute.FUSION) close else ({fusion=false}))
-        route==PreviewRoute.EQUIPMENT -> R4EquipmentScreen(store,ledger,TankEvolution.BASIC,{fusion=true},close)
+        forge -> R4ForgeScreen(store, forgeLedger, if (route == PreviewRoute.FORGE) close else ({ forge = false }),
+            onHome = close, developer = true)
+        route==PreviewRoute.EQUIPMENT -> R4EquipmentScreen(store,ledger,TankEvolution.BASIC,{forge=true},close)
         route==PreviewRoute.MARKET -> R4ShopScreen(store,ledger,PREVIEW_DAY,close,R4ShopTab.Gear,
             canEarnRewards=false,clock={PREVIEW_DAY*86_400_000L+3_600_000L},purchasesEnabled=false)
         route==PreviewRoute.CHALLENGES -> R4ChallengesScreen(store,ledger,PREVIEW_DAY,close,canEarnRewards=false)

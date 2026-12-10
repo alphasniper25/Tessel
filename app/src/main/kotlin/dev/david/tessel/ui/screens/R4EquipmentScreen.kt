@@ -23,7 +23,7 @@ import dev.david.tessel.ui.theme.Theme
 
 @Composable
 internal fun R4EquipmentScreen(
-    store: ArsenalStore, ledger: Ledger, frame: TankEvolution, onFusion: () -> Unit, onBack: () -> Unit,
+    store: ArsenalStore, ledger: Ledger, frame: TankEvolution, onForge: () -> Unit, onBack: () -> Unit,
     settings: Settings = Settings(),
 ) {
     val c = Theme.colors
@@ -62,8 +62,11 @@ internal fun R4EquipmentScreen(
                         verticalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
                         items(visible, key = { it.id }) { shown ->
-                            val status = if (preset[shown.slot] == shown.id) "Equipped · ${shown.rarity.title}"
-                                else "${shown.rarity.title} · ${shown.slot.title}"
+                            val status = when {
+                                shown.cracked -> "Cracked · ${shown.rarity.title}"
+                                preset[shown.slot] == shown.id -> "Equipped · ${shown.rarity.title}"
+                                else -> "${shown.rarity.title} · ${shown.slot.title}"
+                            }
                             R4GearCard(shown, { selected = shown.id; compare = false },
                                 Modifier.fillMaxWidth().height(cell).testTag("r4-owned-${shown.id}"),
                                 selected = shown.id == item?.id, favorite = shown.id in inventory.favorites,
@@ -79,13 +82,14 @@ internal fun R4EquipmentScreen(
                 if (item != null) {
                     val equipped = preset[item.slot] == item.id
                     val favorite = item.id in inventory.favorites
-                    val slotAvailable = inventory.draftLoadout(inventory.activePreset, item.slot, item.id) != null
+                    val slotAvailable = !item.cracked && inventory.draftLoadout(inventory.activePreset, item.slot, item.id) != null
                     Column(
                         Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
                         R4ItemDetails(item)
-                        if (equipped) FitText("Equipped in ${preset.name}", 13f, c.accent)
+                        if (item.cracked) FitText("Cracked · Repair in the Forge", 13f, c.danger)
+                        else if (equipped) FitText("Equipped in ${preset.name}", 13f, c.accent)
                         else if (!slotAvailable) FitText("Unlock this slot with a higher-rarity body.", 13f, c.ink2,
                             Modifier.fillMaxWidth(), maxLines = 2)
                         else if (compare) R4Compare(inventory, item, frame, ledger, settings)
@@ -93,7 +97,7 @@ internal fun R4EquipmentScreen(
                     DepotAction(if (equipped) "Unequip from ${preset.name}" else "Equip to ${preset.name}", {
                         txn.save({ store.equip(inventory.activePreset, item.slot, if (equipped) null else item.id) })
                     }, Modifier.fillMaxWidth().height(40.dp).testTag("r4-equip"),
-                        enabled = !txn.busy && slotAvailable, primary = !equipped)
+                        enabled = !txn.busy && (equipped || slotAvailable), primary = !equipped)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         DepotAction(if (compare) "Hide comparison" else "Compare", { compare = !compare },
                             Modifier.weight(1f).height(38.dp), enabled = !equipped && slotAvailable)
@@ -112,7 +116,7 @@ internal fun R4EquipmentScreen(
                 Modifier.width(113.dp).height(38.dp), !txn.busy) {
                 gridState.requestScrollToItem(0)
             }
-            DepotAction("Fusion station", onFusion, Modifier.width(159.dp).height(38.dp),
+            DepotAction("Forge", onForge, Modifier.width(159.dp).height(38.dp).testTag("equipment-forge"),
                 enabled = !txn.busy, primary = true)
         }
     }

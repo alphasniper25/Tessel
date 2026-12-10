@@ -3,12 +3,13 @@ package dev.david.tessel.ui.screens
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import dev.david.tessel.core.content.TankEvolution
 import dev.david.tessel.core.equipment.ArsenalCatalog
+import dev.david.tessel.core.equipment.ArsenalForgeAction
 import dev.david.tessel.core.equipment.ArsenalInventory
+import dev.david.tessel.core.equipment.ArsenalRarity
 import dev.david.tessel.core.equipment.ArsenalSlot
 import dev.david.tessel.platform.store.ArsenalStore
 import dev.david.tessel.platform.store.LedgerStore
@@ -50,41 +51,33 @@ class R4AccountInteractionTest {
         ui.onNodeWithTag("r4-garage-stats").assertExists()
     }
 
-    @Test fun fusionRetainsTwoSelectionsThroughIndependentSortingAndCommitsOnce() {
+    @Test fun forgeRetainsSelectionAndProtectsFavoritesAndAssignmentsFromDismantling() {
         val fixture = R4AccountFixture(folder.root)
         val protected = fixture.items[0].id
-        val first = fixture.items[6].id
-        val second = fixture.items[7].id
-        val quote = fixture.store.fusionQuote(listOf(first, second))!!
+        val target = fixture.items[6].id
+        val quote = checkNotNull(fixture.store.forgeQuote(target, ArsenalForgeAction.DISMANTLE))
         val funds = fixture.wallet.state.value.gold
         ui.setContent {
             val ledger by fixture.wallet.state.collectAsState()
-            TesselTheme { R4FusionScreen(fixture.store, ledger, {}) }
+            TesselTheme { R4ForgeScreen(fixture.store, ledger, {}) }
         }
-        ui.onNodeWithTag("r4-material-$protected").assertIsNotEnabled()
-        ui.onNodeWithText("0 / 2 selected").assertExists()
-        ui.onNodeWithTag("r4-fuse").assertIsNotEnabled()
-        ui.onNodeWithTag("r4-fusion-items").performScrollToKey(first)
-        ui.onNodeWithTag("r4-material-$first").performClick()
-        ui.onNodeWithText("1 / 2 selected").assertExists()
-        val sort = ui.onNodeWithTag("r4-sort-rarity")
-        val type = ui.onNodeWithTag("r4-sort-type")
-        sort.performClick().assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Highest first"))
-        type.performClick().assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Grouped"))
-        sort.performClick().assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Lowest first"))
-        sort.performClick().assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Off"))
-        type.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Grouped"))
-        ui.onNodeWithTag("r4-fusion-items").performScrollToKey(first)
-        ui.onNodeWithTag("r4-material-$first").assertIsSelected()
-        ui.onNodeWithTag("r4-fusion-items").performScrollToKey(second)
-        ui.onNodeWithTag("r4-material-$second").performClick()
-        ui.onNodeWithTag("r4-fuse").assertIsEnabled().performClick()
-        ui.onNodeWithTag("r4-confirm-fuse").performClick()
-        ui.waitUntil(5_000) { quote.output.id in fixture.store.state.value.items }
-        assertEquals(funds - quote.gold, fixture.wallet.state.value.gold)
-        assertFalse(first in fixture.store.state.value.items)
-        assertFalse(second in fixture.store.state.value.items)
-        assertEquals(quote.output, fixture.store.state.value.items[quote.output.id])
+        ui.onNodeWithTag("forge-item-$protected").performClick()
+        ui.onNodeWithTag("forge-action-dismantle").assertIsNotEnabled()
+        ui.onNodeWithTag("forge-items").performScrollToKey(target)
+        ui.onNodeWithTag("forge-item-$target").performClick()
+        ui.onNodeWithTag("forge-sort-rarity").performClick()
+        ui.onNodeWithTag("forge-sort-type").performClick()
+        ui.onNodeWithTag("forge-items").performScrollToKey(target)
+        ui.onNodeWithTag("forge-item-$target").assertIsSelected()
+        ui.onNodeWithTag("forge-action-dismantle").assertIsEnabled().performClick()
+        ui.onNodeWithTag("forge-confirm").assertIsEnabled()
+        ui.onNodeWithText("Cancel").performClick()
+        assertEquals(funds, fixture.wallet.state.value.gold)
+        ui.onNodeWithTag("forge-action-dismantle").performClick()
+        ui.onNodeWithTag("forge-confirm").performClick()
+        ui.waitUntil(5_000) { target !in fixture.store.state.value.items }
+        assertEquals(funds + quote.goldReward, fixture.wallet.state.value.gold)
+        assertEquals(protected, fixture.store.state.value.presets[0][fixture.items[0].slot])
     }
 
     @Test fun gearReturnsDirectlyToShopAndRemainsPurchasedAcrossTabs() {
@@ -172,28 +165,33 @@ class R4AccountInteractionTest {
         assertEquals(11, reloaded.arsenalInventory?.items?.size)
     }
 
-    @Test fun fusionWithInfiniteGoldConsumesOnlyTheMaterials() {
+    @Test fun forgeShowsBothCurrenciesAndKeepsLockedModifiersWithAnUnlimitedWallet() {
         val ledgerFile = File(folder.root, "ledger.dat")
         val wallet = LedgerStore(ledgerFile)
-        val materials = listOf(
-            ArsenalCatalog.generate(1, 21, ArsenalSlot.ENGINE),
-            ArsenalCatalog.generate(2, 22, ArsenalSlot.BARREL),
-        )
-        check(wallet.adoptArsenal(ArsenalInventory(items = materials.associateBy { it.id }, nextId = 3)))
+        val item = ArsenalCatalog.generate(1, 21, ArsenalSlot.ENGINE, ArsenalRarity.RARE, modifierCount = 2)
+        check(wallet.adoptArsenal(ArsenalInventory(items = mapOf(item.id to item), nextId = 2)))
         val store = ArsenalStore(File(folder.root, "arsenal.dat"), wallet)
+        check(store.setModifierLocked(item.id, 0, true))
+        val locked = store.state.value.items.getValue(item.id).modifiers.first()
+        val quote = checkNotNull(store.forgeQuote(item.id, ArsenalForgeAction.REROLL))
         ui.setContent {
             val ledger by wallet.state.collectAsState()
-            TesselTheme { R4FusionScreen(store, ledger, {}) }
+            TesselTheme { R4ForgeScreen(store, ledger, {}) }
         }
-        for (item in materials) ui.onNodeWithTag("r4-material-${item.id}").performClick()
-        ui.onNodeWithTag("r4-fuse").assertIsNotEnabled()
+        ui.onNodeWithTag("forge-action-reroll").assertIsNotEnabled()
         ui.runOnIdle { wallet.setTestWallet(gold = true, gems = false) }
-        ui.onNodeWithTag("r4-fuse").assertIsEnabled().performClick()
-        ui.onNodeWithTag("r4-confirm-fuse").assertIsEnabled().performClick()
-        ui.waitUntil(5_000) { store.state.value.items.keys == setOf(3L) }
+        ui.onNodeWithTag("forge-action-reroll").assertIsNotEnabled()
+        ui.runOnIdle { wallet.setTestWallet(gold = true, gems = true) }
+        ui.onNodeWithTag("forge-action-reroll").assertIsEnabled().performClick()
+        ui.onNode(hasTestTag("forge-review-price") and hasText("${quote.gold} Gold", substring = true)).assertExists()
+        ui.onNode(hasTestTag("forge-review-price") and hasText("${quote.gems} Gem", substring = true)).assertExists()
+        ui.onNodeWithTag("forge-confirm").assertIsEnabled().performClick()
+        ui.waitUntil(5_000) { store.state.value.items.getValue(item.id).durability == item.durability - 1 }
         val reloaded = LedgerStore(ledgerFile).state.value
         assertEquals(0, reloaded.gold)
         assertEquals(0, reloaded.gems)
-        assertEquals(setOf(3L), reloaded.arsenalInventory?.items?.keys)
+        val forged = checkNotNull(reloaded.arsenalInventory?.items?.get(item.id))
+        assertEquals(item.rarity, forged.rarity)
+        assertEquals(locked, forged.modifiers.first())
     }
 }

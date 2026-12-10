@@ -4,8 +4,11 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -29,10 +32,11 @@ class PreviewActivityTest {
 
     @Test fun exposedRoutesAreFiniteAndShellProtected() {
         assertEquals(
-            listOf("equipment", "fusion", "market", "challenges", "lab", "upgrades", "boss"),
+            listOf("equipment", "forge", "market", "challenges", "lab", "upgrades", "boss"),
             PreviewRoute.entries.map { it.slug },
         )
         for (route in PreviewRoute.entries) assertEquals(route, PreviewRoute.from(intent(route.slug)))
+        assertEquals(PreviewRoute.FORGE, PreviewRoute.from(intent("fusion")))
         assertNull(PreviewRoute.from(Intent()))
         assertNull(PreviewRoute.from(intent("inventory")))
         val info = context.packageManager.getActivityInfo(ComponentName(context, PreviewActivity::class.java), 0)
@@ -68,6 +72,33 @@ class PreviewActivityTest {
             ui.onNodeWithText("Passives").assertDoesNotExist()
             ui.onNodeWithText("Stats").performClick()
             ui.onNodeWithTag("tank-stats-dashboard").assertExists()
+        }
+    }
+
+    @Test fun forgeDeveloperPreviewFillsEmptySlotsAndRepairsTestEquipment() {
+        ActivityScenario.launch<PreviewActivity>(intent("forge")).use {
+            ui.onNodeWithTag("r4-forge").assertExists()
+            ui.onNodeWithContentDescription("Gold balance, unlimited").assertExists()
+            ui.onNodeWithContentDescription("Gems balance, unlimited").assertExists()
+            ui.onNodeWithTag("forge-test-tools").performClick()
+            ui.onNodeWithTag("forge-dev-empty").performClick()
+            ui.waitUntil(5_000) {
+                ui.onAllNodesWithTag("forge-empty-0").fetchSemanticsNodes().isNotEmpty()
+            }
+            ui.onNodeWithTag("forge-action-fill").assertIsEnabled().performClick()
+            ui.onNodeWithTag("forge-confirm").performClick()
+            ui.waitUntil(5_000) { ui.onAllNodesWithTag("forge-lock-0").fetchSemanticsNodes().isNotEmpty() }
+            ui.onNodeWithTag("forge-test-tools").performClick()
+            ui.onNodeWithTag("forge-dev-crack").performScrollTo().performClick()
+            ui.waitUntil(5_000) {
+                ui.onAllNodesWithText("Durability 0", substring = true).fetchSemanticsNodes().isNotEmpty()
+            }
+            ui.onNodeWithText("Close").performClick()
+            ui.onNodeWithTag("forge-action-reroll").assertIsNotEnabled()
+            ui.onNodeWithTag("forge-action-repair").assertIsEnabled().performClick()
+            ui.onNodeWithTag("forge-confirm").performClick()
+            ui.waitUntil(5_000) { ui.onAllNodesWithTag("forge-confirm").fetchSemanticsNodes().isEmpty() }
+            ui.onNodeWithTag("forge-action-reroll").assertIsEnabled()
         }
     }
 

@@ -76,7 +76,7 @@ internal fun R4GarageScreen(
                     DepotAction("Rename", { name = preset.name; rename = true }, Modifier.width(67.dp).height(36.dp),
                         enabled = !txn.busy)
                     Spacer(Modifier.weight(.22f))
-                    val equipped = available.count { preset[it] != null }
+                    val equipped = loadout.items.size
                     FitText("$equipped / ${available.size} equipped", 12f, c.ink2,
                         Modifier.width(91.dp).testTag("r4-slot-count"))
                 }
@@ -152,11 +152,17 @@ private fun GearSlots(
             verticalArrangement = Arrangement.spacedBy(gap)) {
             items(slots, key = { it.id }) { slot ->
                 val item = equipped[slot]?.let(inventory.items::get)
-                val tint = item?.let { arsenalRarityTint(it.rarity) } ?: c.ink2
+                val tint = when {
+                    item?.cracked == true -> c.danger
+                    item != null -> arsenalRarityTint(item.rarity)
+                    else -> c.ink2
+                }
                 Column(
                     Modifier.height(height).fillMaxWidth().r4Panel(tint)
                         .clickable(role = Role.Button) { pick(slot) }
-                        .semantics { contentDescription = "${slot.title}, ${item?.title ?: "Empty"}" }
+                        .semantics {
+                            contentDescription = "${slot.title}, ${item?.title ?: "Empty"}${if (item?.cracked == true) ", cracked" else ""}"
+                        }
                         .testTag("r4-slot-${slot.name}").padding(horizontal = 6.dp, vertical = if (dense) 4.dp else 6.dp),
                     verticalArrangement = Arrangement.SpaceBetween,
                 ) {
@@ -168,7 +174,8 @@ private fun GearSlots(
                         FitText(slot.title, if (dense) 13f else 15f, c.ink, Modifier.weight(1f), true)
                         FitText("›", 14f, c.ink2)
                     }
-                    FitText(item?.title ?: "Empty", if (dense) 11f else 12f, tint, Modifier.fillMaxWidth())
+                    FitText(if (item?.cracked == true) "Cracked" else item?.title ?: "Empty",
+                        if (dense) 11f else 12f, tint, Modifier.fillMaxWidth())
                 }
             }
         }
@@ -221,24 +228,25 @@ private fun GearPicker(
                 LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("r4-picker-items"), state = listState, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     items(candidates, key = { it.id }) { candidate ->
                         val canActivate = !txn.busy
+                        val canEquip = canActivate && !candidate.cracked
                         Row(Modifier.fillMaxWidth().heightIn(min = 45.dp)
                             .r4Panel(if (candidate.id == item?.id) c.accent else c.line)
                             .onPreviewKeyEvent { event ->
                                 if (canActivate && event.key == Key.Enter) {
                                     if (event.type == KeyEventType.KeyUp) {
                                         taps.reset()
-                                        if (event.isShiftPressed) equip(candidate.id) else selection = candidate.id
+                                        if (event.isShiftPressed && canEquip) equip(candidate.id) else selection = candidate.id
                                     }
                                     true
                                 } else false
                             }
                             .clickable(enabled = canActivate, role = Role.Button) {
                                 selection = candidate.id
-                                if (taps.record(candidate.id)) equip(candidate.id)
+                                if (canEquip && taps.record(candidate.id)) equip(candidate.id)
                             }
                             .semantics {
                                 selected = candidate.id == item?.id
-                                if (canActivate) customActions = listOf(CustomAccessibilityAction("Equip ${candidate.title}") {
+                                if (canEquip) customActions = listOf(CustomAccessibilityAction("Equip ${candidate.title}") {
                                     equip(candidate.id)
                                 })
                             }
@@ -251,7 +259,8 @@ private fun GearPicker(
                                 val detail = candidate.modifierSummary()
                                 FitText("${candidate.rarity.title} · $detail", 12f, c.ink2, maxLines = 2)
                             }
-                            if (candidate.id == equipped) FitText("Equipped", 12f, c.accent, bold = true)
+                            if (candidate.cracked) FitText("Cracked", 12f, c.danger, bold = true)
+                            else if (candidate.id == equipped) FitText("Equipped", 12f, c.accent, bold = true)
                         }
                     }
                 }
@@ -264,7 +273,8 @@ private fun GearPicker(
                         Modifier.fillMaxWidth(), true, maxLines = 2)
                     R4TankPreview(frame, tank, Modifier.weight(1f).fillMaxWidth().testTag("r4-draft-tank"),
                         settings.tankClass, settings.tankLook, ledger, effectsQuality = settings.effectsQuality)
-                    FitText("Tap to preview · Double tap to equip", 12f, c.accent, Modifier.fillMaxWidth(), maxLines = 2)
+                    FitText(if (item?.cracked == true) "Repair in the Forge to equip" else "Tap to preview · Double tap to equip",
+                        12f, if (item?.cracked == true) c.danger else c.accent, Modifier.fillMaxWidth(), maxLines = 2)
                     Column(
                         Modifier.heightIn(max = detailsHeight).fillMaxWidth().verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(3.dp),
