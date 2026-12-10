@@ -53,7 +53,8 @@ abstract class R4AccountScreenshotCases {
         ui.onNodeWithTag("r4-slot-ENGINE").performClick()
         ui.onNodeWithTag("r4-picker-item-${f.items[6].id}").performClick()
         ui.onNodeWithText("SELECT ENGINE").assertIsDisplayed()
-        ui.onNodeWithText("Equip ${f.items[6].title}").assertIsDisplayed()
+        ui.onNodeWithTag("r4-draft-tank").assertIsDisplayed()
+        ui.onNodeWithText("Tap to preview · Double tap to equip").assertIsDisplayed()
         // Android dialogs have their own window. Robolectric's Compose capture can crop the
         // activity underneath that window, so draw the real decor over the captured garage.
         val picker = ui.runOnIdle {

@@ -46,7 +46,7 @@ internal fun R4FusionScreen(store: ArsenalStore, ledger: Ledger, onBack: () -> U
     val listed = remember(inventory, favorites, rarity, groupType) {
         val entries = inventory.filtered(favoriteOnly = favorites)
         if (!groupType && rarity == RaritySort.Off) entries else entries.sortedWith(
-            compareBy<ArsenalItem> { if (groupType) it.slot.ordinal else 0 }.thenBy {
+            compareBy<ArsenalItem> { if (groupType) it.slot.parentCategory.id else 0 }.thenBy {
                 when (rarity) {
                     RaritySort.Off -> 0
                     RaritySort.Highest -> -it.rarity.id

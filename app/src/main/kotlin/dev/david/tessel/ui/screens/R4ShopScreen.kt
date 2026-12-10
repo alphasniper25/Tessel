@@ -271,7 +271,10 @@ private fun ShopGearCard(offer: ArsenalMarketOffer, busy: Boolean, vertical: Boo
                 item?.let { R4GearIcon(it, Modifier.size(27.dp)) }
                 Column(Modifier.weight(1f), content = details)
             }
-            item?.let { FitText("+${it.percent}% ${it.archetype.stat.title}", 11f, c.ink2, Modifier.fillMaxWidth()) }
+            item?.let {
+                val detail = if (it.archetype.gameplay) "+${it.percent}% ${it.archetype.stat.title}" else "Visual equipment"
+                FitText(detail, 11f, c.ink2, Modifier.fillMaxWidth())
+            }
         }
         DepotAction(if (offer.sold) "Sold" else "${offer.gold} Gold", inspect,
             Modifier.fillMaxWidth().height(36.dp).testTag("r4-offer-${offer.productId}"),

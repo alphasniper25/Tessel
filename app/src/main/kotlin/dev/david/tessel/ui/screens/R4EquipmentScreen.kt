@@ -31,12 +31,15 @@ internal fun R4EquipmentScreen(
     var filter by rememberSaveable { mutableIntStateOf(1) }
     var selected by rememberSaveable { mutableLongStateOf(0L) }
     var compare by rememberSaveable { mutableStateOf(false) }
-    val visible = remember(inventory, filter) { inventory.filtered(ArsenalSlot.entries.getOrNull(filter - 2), filter == 0) }
+    val visible = remember(inventory, filter) {
+        val category = ArsenalSlot.base.getOrNull(filter - 2)
+        inventory.filtered(favoriteOnly = filter == 0).filter { category == null || it.slot.parentCategory == category }
+    }
     val item = visible.firstOrNull { it.id == selected } ?: visible.firstOrNull()
     val preset = inventory.presets[inventory.activePreset]
 
     R4Account("Equipment", ledger, onBack, "r4-equipment", txn.busy) {
-        Segmented(listOf("Favorites", "All") + ArsenalSlot.entries.map { it.title }, filter, {
+        Segmented(listOf("Favorites", "All") + ArsenalSlot.base.map { it.title }, filter, {
             filter = it
             compare = false
         })
@@ -70,20 +73,24 @@ internal fun R4EquipmentScreen(
                 if (item != null) {
                     val equipped = preset[item.slot] == item.id
                     val favorite = item.id in inventory.favorites
+                    val slotAvailable = inventory.draftLoadout(inventory.activePreset, item.slot, item.id) != null
                     Column(
                         Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
                         R4ItemDetails(item)
                         if (equipped) FitText("Equipped in ${preset.name}", 13f, c.accent)
+                        else if (!slotAvailable) FitText("Unlock this slot with a higher-rarity body.", 13f, c.ink2,
+                            Modifier.fillMaxWidth(), maxLines = 2)
                         else if (compare) R4Compare(inventory, item, frame, ledger, settings)
                     }
                     DepotAction(if (equipped) "Unequip from ${preset.name}" else "Equip to ${preset.name}", {
                         txn.save({ store.equip(inventory.activePreset, item.slot, if (equipped) null else item.id) })
-                    }, Modifier.fillMaxWidth().height(40.dp).testTag("r4-equip"), enabled = !txn.busy, primary = !equipped)
+                    }, Modifier.fillMaxWidth().height(40.dp).testTag("r4-equip"),
+                        enabled = !txn.busy && slotAvailable, primary = !equipped)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         DepotAction(if (compare) "Hide comparison" else "Compare", { compare = !compare },
-                            Modifier.weight(1f).height(38.dp), enabled = !equipped)
+                            Modifier.weight(1f).height(38.dp), enabled = !equipped && slotAvailable)
                         DepotAction(if (favorite) "★ Favorite" else "Favorite", {
                             txn.save({ store.setFavorite(item.id, !favorite) })
                         }, Modifier.weight(1f).height(38.dp).testTag("r4-favorite"), enabled = !txn.busy)

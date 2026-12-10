@@ -27,10 +27,18 @@ class R4AccountInteractionTest {
     @Test fun garagePickerEquipsAndPersistsTheSelectedInstance() {
         val fixture = R4AccountFixture(folder.root)
         val replacement = fixture.items[6]
-        ui.setContent { TesselTheme { R4GarageScreen(fixture.store, fixture.wallet.state.value, TankEvolution.BASIC, {}) } }
+        var clock = 100L
+        ui.setContent {
+            TesselTheme { R4GarageScreen(fixture.store, fixture.wallet.state.value, TankEvolution.BASIC, {}, tapClock = { clock }) }
+        }
         ui.onNodeWithTag("r4-slot-ENGINE").performClick()
-        ui.onNodeWithTag("r4-picker-item-${replacement.id}").performClick()
-        ui.onNodeWithText("Equip ${replacement.title}").assertIsDisplayed().performClick()
+        val candidate = ui.onNodeWithTag("r4-picker-item-${replacement.id}")
+        candidate.performClick()
+        ui.onNodeWithTag("r4-draft-tank").assertIsDisplayed()
+        assertEquals(fixture.items[0].id, fixture.store.state.value.presets[0][replacement.slot])
+        ui.onNodeWithText("Equip ${replacement.title}").assertDoesNotExist()
+        ui.runOnIdle { clock += 140 }
+        candidate.performClick()
         ui.waitUntil(5_000) { fixture.store.state.value.presets[0][replacement.slot] == replacement.id }
         val reloaded = LedgerStore(fixture.ledgerFile).state.value.arsenalInventory
         assertEquals(replacement.id, reloaded?.presets?.first()?.get(replacement.slot))

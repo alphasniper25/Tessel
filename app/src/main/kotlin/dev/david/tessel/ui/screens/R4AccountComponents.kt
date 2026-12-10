@@ -96,6 +96,10 @@ internal fun R4ItemDetails(item: ArsenalItem) {
         }
     }
     Spacer(Modifier.fillMaxWidth().height(1.dp).background(c.line))
+    if (!item.archetype.gameplay) {
+        FitText("Visual equipment", 16f, c.accent, Modifier.fillMaxWidth())
+        return
+    }
     FitText("+${item.percent}% ${item.archetype.stat.title}", 16f, c.accent, Modifier.fillMaxWidth(), maxLines = 2)
     val affinity = item.archetype.affinity
     FitText(
@@ -120,12 +124,13 @@ internal fun R4Modal(
     title: String,
     onClose: () -> Unit,
     wide: Boolean = false,
+    widthFraction: Float = if (wide) .82f else .54f,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val c = Theme.colors
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
-            Modifier.fillMaxWidth(if (wide) .82f else .54f).then(
+            Modifier.fillMaxWidth(widthFraction).then(
                 if (wide) Modifier.fillMaxHeight(.82f) else Modifier.heightIn(max = 320.dp),
             ).r4Panel().padding(10.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),

@@ -1,5 +1,6 @@
 package dev.david.tessel.ui.screens
 
+import android.os.SystemClock
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -14,13 +15,24 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.input.key.*
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import dev.david.tessel.core.content.TankEvolution
 import dev.david.tessel.core.equipment.ArsenalInventory
 import dev.david.tessel.core.equipment.ArsenalItem
 import dev.david.tessel.core.equipment.ArsenalLoadout
+import dev.david.tessel.core.equipment.ArsenalRarity
 import dev.david.tessel.core.equipment.ArsenalSlot
 import dev.david.tessel.core.sim.ArsenalStat
 import dev.david.tessel.core.sim.PlayerState
@@ -39,12 +51,15 @@ internal fun R4GarageScreen(
     frame: TankEvolution,
     onBack: () -> Unit,
     settings: Settings = Settings(),
+    tapClock: () -> Long = SystemClock::uptimeMillis,
 ) {
     val c = Theme.colors
     val inventory by store.state.collectAsState()
     val txn = rememberR4Transactions()
     val preset = inventory.presets[inventory.activePreset]
     val loadout = remember(inventory) { inventory.snapshot() }
+    val available = remember(inventory) { inventory.availableSlots() }
+    val physicalDensity = LocalDensity.current.density
     val stats = remember(loadout, ledger, frame, settings) { r4TankStats(frame, loadout, ledger, settings) }
     var picker by rememberSaveable { mutableStateOf<ArsenalSlot?>(null) }
     var rename by rememberSaveable { mutableStateOf(false) }
@@ -64,7 +79,9 @@ internal fun R4GarageScreen(
                     DepotAction("Rename", { name = preset.name; rename = true }, Modifier.width(67.dp).height(36.dp),
                         enabled = !txn.busy)
                     Spacer(Modifier.weight(.22f))
-                    FitText("${preset.slots.size} / 6 equipped", 12f, c.ink2, Modifier.width(78.dp))
+                    val equipped = available.count { preset[it] != null }
+                    FitText("$equipped / ${available.size} equipped", 12f, c.ink2,
+                        Modifier.width(91.dp).testTag("r4-slot-count"))
                 }
                 Spacer(Modifier.fillMaxWidth().height(1.dp).background(c.line))
                 Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -77,13 +94,17 @@ internal fun R4GarageScreen(
                         }
                     }
                     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        GearSlots(ArsenalSlot.entries.take(3), inventory, { picker = it }, Modifier.weight(.24f))
+                        val minTouch = 44.dp * (physicalDensity / LocalDensity.current.density)
+                        val dense = available.size > ArsenalSlot.base.size
+                        GearSlots(available.filter { it.isLeft }, preset.slots, inventory, dense, minTouch,
+                            { picker = it }, Modifier.weight(.24f))
                         Column(Modifier.weight(.52f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
                             R4TankPreview(frame, loadout, Modifier.weight(1f).fillMaxWidth(), settings.tankClass, settings.tankLook, ledger)
                             FitText(frame.label.uppercase(), 19f, c.ink, bold = true)
                             FitText("Tap a slot to equip or remove gear", 12f, c.ink2)
                         }
-                        GearSlots(ArsenalSlot.entries.drop(3), inventory, { picker = it }, Modifier.weight(.24f))
+                        GearSlots(available.filterNot { it.isLeft }, preset.slots, inventory, dense, minTouch,
+                            { picker = it }, Modifier.weight(.24f))
                     }
                 }
             }
@@ -113,36 +134,44 @@ internal fun R4GarageScreen(
             Modifier.fillMaxWidth().height(40.dp), enabled = !txn.busy && name.isNotBlank(), primary = true)
         R4Message(txn.message)
     }
-    picker?.let { slot ->
-        key(slot) {
-            GearPicker(slot, inventory, frame, ledger, settings, txn, store, onClose = { picker = null })
+    picker?.takeIf { it in available }?.let { slot ->
+        key(inventory.activePreset, slot) {
+            GearPicker(slot, inventory, frame, ledger, settings, txn, store, tapClock, onClose = { picker = null })
         }
     }
 }
 
 @Composable
 private fun GearSlots(
-    slots: List<ArsenalSlot>, inventory: ArsenalInventory, pick: (ArsenalSlot) -> Unit, modifier: Modifier,
+    slots: List<ArsenalSlot>, equipped: Map<ArsenalSlot, Long>, inventory: ArsenalInventory, dense: Boolean,
+    minTouch: androidx.compose.ui.unit.Dp, pick: (ArsenalSlot) -> Unit, modifier: Modifier,
 ) {
     val c = Theme.colors
-    val preset = inventory.presets[inventory.activePreset]
-    Column(modifier.fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        for (slot in slots) {
-            val item = preset[slot]?.let(inventory.items::get)
-            val tint = item?.let { arsenalRarityTint(it.rarity) } ?: c.ink2
-            Column(
-                Modifier.weight(1f).fillMaxWidth().r4Panel(tint)
-                    .clickable(role = Role.Button) { pick(slot) }
-                    .testTag("r4-slot-${slot.name}").padding(6.dp),
-                verticalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (item != null) R4GearIcon(item, Modifier.size(19.dp))
-                    else Glyph(DepotGlyph.ARSENAL, c.ink2, Modifier.size(19.dp))
-                    FitText(slot.title, 15f, c.ink, Modifier.weight(1f), true)
-                    FitText("›", 14f, c.ink2)
+    BoxWithConstraints(modifier.fillMaxHeight()) {
+        val gap = if (dense) 4.dp else 6.dp
+        val height = ((maxHeight - gap * (slots.size - 1)) / slots.size).coerceAtLeast(minTouch)
+        LazyColumn(Modifier.fillMaxSize().testTag("r4-slots-${if (slots.first().isLeft) "left" else "right"}"),
+            verticalArrangement = Arrangement.spacedBy(gap)) {
+            items(slots, key = { it.id }) { slot ->
+                val item = equipped[slot]?.let(inventory.items::get)
+                val tint = item?.let { arsenalRarityTint(it.rarity) } ?: c.ink2
+                Column(
+                    Modifier.height(height).fillMaxWidth().r4Panel(tint)
+                        .clickable(role = Role.Button) { pick(slot) }
+                        .semantics { contentDescription = "${slot.title}, ${item?.title ?: "Empty"}" }
+                        .testTag("r4-slot-${slot.name}").padding(horizontal = 6.dp, vertical = if (dense) 4.dp else 6.dp),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        if (!dense) {
+                            if (item != null) R4GearIcon(item, Modifier.size(19.dp))
+                            else Glyph(DepotGlyph.ARSENAL, c.ink2, Modifier.size(19.dp))
+                        }
+                        FitText(slot.title, if (dense) 13f else 15f, c.ink, Modifier.weight(1f), true)
+                        FitText("›", 14f, c.ink2)
+                    }
+                    FitText(item?.title ?: "Empty", if (dense) 11f else 12f, tint, Modifier.fillMaxWidth())
                 }
-                FitText(item?.title ?: "Empty", 12f, tint, Modifier.fillMaxWidth(), maxLines = 2)
             }
         }
     }
@@ -151,56 +180,115 @@ private fun GearSlots(
 @Composable
 private fun GearPicker(
     slot: ArsenalSlot, inventory: ArsenalInventory, frame: TankEvolution, ledger: Ledger, settings: Settings,
-    txn: R4Transactions, store: ArsenalStore, onClose: () -> Unit,
+    txn: R4Transactions, store: ArsenalStore, tapClock: () -> Long, onClose: () -> Unit,
 ) {
     val c = Theme.colors
-    val equipped = inventory.presets[inventory.activePreset][slot]
+    val preset = inventory.activePreset
+    val equipped = inventory.presets[preset][slot]
     var selection by rememberSaveable(slot) { mutableLongStateOf(equipped ?: 0L) }
     var favorites by rememberSaveable(slot) { mutableStateOf(false) }
-    val candidates = inventory.filtered(slot, favorites)
-    val item = candidates.firstOrNull { it.id == selection } ?: candidates.firstOrNull()
+    var rarity by rememberSaveable(slot) { mutableStateOf<ArsenalRarity?>(null) }
+    var effect by rememberSaveable(slot) { mutableStateOf(PickerEffect.Any) }
+    val taps = remember(tapClock, slot) { GearPickerTaps(tapClock) }
+    val candidates = remember(inventory, slot, favorites, rarity, effect) {
+        inventory.filtered(slot, favorites).filter { (rarity == null || it.rarity == rarity) && effect.matches(it) }
+    }
+    val item = candidates.firstOrNull { it.id == selection }
+        ?: candidates.firstOrNull { it.id == equipped } ?: candidates.firstOrNull()
+    val draft = remember(inventory, slot, item, preset) {
+        item?.let { inventory.draftLoadout(preset, slot, it.id) }
+    }
     val close = { if (!txn.busy) onClose() }
-    fun equip(next: Long?) = txn.save({ store.equip(inventory.activePreset, slot, next) }, onClose)
-    R4Modal("Select ${slot.title}", close, wide = true) {
+    fun equip(next: Long?): Boolean {
+        if (txn.busy || inventory.draftLoadout(preset, slot, next) == null) return false
+        taps.reset()
+        txn.save({ store.equip(preset, slot, next) }, onClose)
+        return true
+    }
+    R4Modal("Select ${slot.title}", close, wide = true, widthFraction = .9f) {
         Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             Column(Modifier.weight(.59f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Segmented(listOf("Favorites", "All"), if (favorites) 0 else 1, { favorites = it == 0 })
-                FitText("${candidates.size} compatible ${slot.title.lowercase()} items", 12f, c.ink2)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    SmallButton("Favorites", { taps.reset(); favorites = true }, Modifier.weight(1.05f)
+                        .height(38.dp).testTag("r4-picker-favorites"), active = favorites, enabled = !txn.busy)
+                    SmallButton("All", { taps.reset(); favorites = false }, Modifier.weight(.56f)
+                        .height(38.dp).testTag("r4-picker-all"), active = !favorites, enabled = !txn.busy)
+                    PickerFilter(rarity?.title ?: "All rarities", listOf("All rarities") + ArsenalRarity.entries.map { it.title },
+                        Modifier.weight(1.16f), "rarity", !txn.busy, taps::reset) {
+                        rarity = ArsenalRarity.entries.getOrNull(it - 1)
+                    }
+                    PickerFilter(effect.label, PickerEffect.entries.map { it.label }, Modifier.weight(1.33f),
+                        "ability", !txn.busy, taps::reset) { effect = PickerEffect.entries[it] }
+                }
+                if (candidates.isEmpty()) FitText("No matching equipment", 13f, c.ink2, Modifier.fillMaxWidth())
                 LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("r4-picker-items"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     items(candidates, key = { it.id }) { candidate ->
-                        Row(Modifier.fillMaxWidth().r4Panel(if (candidate.id == item?.id) c.accent else c.line).padding(5.dp),
+                        val canActivate = !txn.busy
+                        Row(Modifier.fillMaxWidth().heightIn(min = 45.dp)
+                            .r4Panel(if (candidate.id == item?.id) c.accent else c.line)
+                            .onPreviewKeyEvent { event ->
+                                if (canActivate && event.key == Key.Enter) {
+                                    if (event.type == KeyEventType.KeyUp) {
+                                        taps.reset()
+                                        if (event.isShiftPressed) equip(candidate.id) else selection = candidate.id
+                                    }
+                                    true
+                                } else false
+                            }
+                            .clickable(enabled = canActivate, role = Role.Button) {
+                                selection = candidate.id
+                                if (taps.record(candidate.id)) equip(candidate.id)
+                            }
+                            .semantics {
+                                selected = candidate.id == item?.id
+                                if (canActivate) customActions = listOf(CustomAccessibilityAction("Equip ${candidate.title}") {
+                                    equip(candidate.id)
+                                })
+                            }
+                            .testTag("r4-picker-item-${candidate.id}").padding(5.dp),
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                             R4GearIcon(candidate, Modifier.size(28.dp))
                             Column(Modifier.weight(1f)) {
-                                FitText(candidate.title, 15f, arsenalRarityTint(candidate.rarity), bold = true)
-                                FitText("+${candidate.percent}% ${candidate.archetype.stat.title}", 12f, c.ink2, maxLines = 2)
+                                FitText(candidate.title + if (candidate.id in inventory.favorites) " ★" else "",
+                                    15f, arsenalRarityTint(candidate.rarity), bold = true)
+                                val detail = if (candidate.archetype.gameplay) "+${candidate.percent}% ${candidate.archetype.stat.title}"
+                                    else "Visual equipment"
+                                FitText("${candidate.rarity.title} · $detail", 12f, c.ink2, maxLines = 2)
                             }
-                            DepotAction(if (candidate.id == equipped) "Equipped" else "Select", { selection = candidate.id },
-                                Modifier.width(68.dp).height(38.dp).testTag("r4-picker-item-${candidate.id}"), enabled = !txn.busy)
+                            if (candidate.id == equipped) FitText("Equipped", 12f, c.accent, bold = true)
                         }
                     }
                 }
             }
-            Column(Modifier.weight(.41f).fillMaxHeight().r4Panel().padding(8.dp),
-                verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                if (item != null) {
+            BoxWithConstraints(Modifier.weight(.41f).fillMaxHeight().r4Panel().padding(8.dp)) {
+                Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    val tank = draft ?: inventory.snapshot()
+                    FitText(item?.title ?: "Current loadout", 17f, item?.let { arsenalRarityTint(it.rarity) } ?: c.ink,
+                        Modifier.fillMaxWidth(), true, maxLines = 2)
+                    R4TankPreview(frame, tank, Modifier.weight(1f).fillMaxWidth().testTag("r4-draft-tank"),
+                        settings.tankClass, settings.tankLook, ledger)
+                    FitText("Tap to preview · Double tap to equip", 12f, c.accent, Modifier.fillMaxWidth(), maxLines = 2)
                     Column(
-                        Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(5.dp),
+                        Modifier.heightIn(max = maxHeight * .3f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(3.dp),
                     ) {
-                        R4ItemDetails(item)
-                        R4Compare(inventory, item, frame, ledger, settings)
+                        if (item != null && draft != null) {
+                            if (slot == ArsenalSlot.BODY) FitText("${draft.availableSlots().size} slots available", 13f, c.ink2,
+                                Modifier.testTag("r4-draft-slot-count"))
+                            R4Compare(inventory, item, frame, ledger, settings)
+                            if (!item.archetype.gameplay) FitText("Visual equipment", 12f, c.ink2)
+                            FitText("Keyboard: Enter previews, Shift+Enter equips", 12f, c.ink2, maxLines = 2)
+                        }
                         R4Message(txn.message)
                     }
-                    val starred = item.id in inventory.favorites
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        DepotAction(if (starred) "Remove favorite" else "Favorite",
-                            { txn.save({ store.setFavorite(item.id, !starred) }) }, Modifier.weight(.39f).height(40.dp),
-                            enabled = !txn.busy)
-                        DepotAction(if (item.id == equipped) "Equipped" else "Equip ${item.title}", { equip(item.id) },
-                            Modifier.weight(.61f).height(40.dp), enabled = !txn.busy && item.id != equipped, primary = true)
+                    if (item != null) {
+                        val starred = item.id in inventory.favorites
+                        DepotAction(if (starred) "Remove favorite" else "Favorite", {
+                            taps.reset()
+                            txn.save({ store.setFavorite(item.id, !starred) })
+                        }, Modifier.fillMaxWidth().height(38.dp), enabled = !txn.busy)
                     }
-                } else FitText("No owned equipment for this slot.", 14f, c.ink2, Modifier.fillMaxWidth(), maxLines = 2)
+                }
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -210,13 +298,72 @@ private fun GearPicker(
     }
 }
 
+private enum class PickerEffect(val label: String) {
+    Any("Any effect"), Ability("With ability/passive"), Stats("Stats only");
+
+    fun matches(item: ArsenalItem) = when (this) {
+        Any -> true
+        Ability -> item.archetype.hasTraining || item.archetype.hasPassive
+        Stats -> item.archetype.gameplay && !item.archetype.hasTraining && !item.archetype.hasPassive
+    }
+}
+
+@Composable
+private fun PickerFilter(
+    label: String, choices: List<String>, modifier: Modifier, tag: String, enabled: Boolean,
+    reset: () -> Unit, selected: (Int) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val below = with(LocalDensity.current) { 40.dp.roundToPx() }
+    Box(modifier) {
+        DepotAction("$label ▾", { reset(); expanded = true },
+            Modifier.fillMaxWidth().height(38.dp).testTag("r4-picker-$tag"), enabled = enabled)
+        if (expanded) Popup(Alignment.TopStart, IntOffset(0, below), { expanded = false }, PopupProperties(focusable = true)) {
+            Column(
+                Modifier.width(166.dp).heightIn(max = 230.dp).r4Panel().verticalScroll(rememberScrollState()).padding(4.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                choices.forEachIndexed { index, choice ->
+                    DepotAction(choice, {
+                        reset()
+                        selected(index)
+                        expanded = false
+                    }, Modifier.fillMaxWidth().height(38.dp))
+                }
+            }
+        }
+    }
+}
+
+private class GearPickerTaps(private val clock: () -> Long) {
+    private var item = 0L
+    private var time = 0L
+
+    fun record(id: Long): Boolean {
+        val now = clock()
+        if (item == id && now - time in 0L until 500L) {
+            reset()
+            return true
+        }
+        item = id
+        time = now
+        return false
+    }
+
+    fun reset() { item = 0L }
+}
+
 @Composable
 internal fun R4Compare(inventory: ArsenalInventory, item: ArsenalItem, frame: TankEvolution, ledger: Ledger, settings: Settings) {
     val c = Theme.colors
-    val changes = remember(inventory, item, frame, ledger, settings) {
+    val draft = remember(inventory, item) { inventory.draftLoadout(inventory.activePreset, item.slot, item.id) }
+    if (draft == null) {
+        FitText("Unlock this slot with a higher-rarity body.", 13f, c.ink2, Modifier.fillMaxWidth(), maxLines = 2)
+        return
+    }
+    val changes = remember(inventory, draft, frame, ledger, settings) {
         val original = inventory.snapshot()
-        val swapped = ArsenalLoadout(original.items.filter { it.slot != item.slot } + item)
-        r4TankStats(frame, original, ledger, settings).zip(r4TankStats(frame, swapped, ledger, settings))
+        r4TankStats(frame, original, ledger, settings).zip(r4TankStats(frame, draft, ledger, settings))
             .filter { (before, after) -> before.value != after.value }
     }
     if (changes.isEmpty()) FitText("Starting stats unchanged", 13f, c.ink2, Modifier.fillMaxWidth())
