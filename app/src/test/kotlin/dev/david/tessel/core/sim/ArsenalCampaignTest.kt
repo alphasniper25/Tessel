@@ -13,6 +13,7 @@ import dev.david.tessel.core.equipment.ArsenalRank
 import dev.david.tessel.core.equipment.ArsenalRarity
 import dev.david.tessel.core.equipment.ArsenalRunProgress
 import dev.david.tessel.core.equipment.ArsenalSlot
+import dev.david.tessel.core.equipment.ArsenalStat
 import java.util.UUID
 import org.junit.Assert.*
 import org.junit.Test
@@ -36,6 +37,7 @@ class ArsenalCampaignTest {
 
         val campaignId = UUID(1, 2)
         val checkpoint = world.capture().apply { this.campaignId = campaignId }
+        assertEquals(1.toByte(), checkpoint.write()[2])
         val decoded = Checkpoint.read(checkpoint.write())!!
         assertEquals(campaignId, decoded.campaignId)
         assertEquals(loadout, decoded.soloArsenal)
@@ -161,5 +163,38 @@ class ArsenalCampaignTest {
         assertNull(world.shop.arsenalRunShop(world, 0))
         assertFalse(world.shop.buySkill(world, 0, action))
         assertEquals(100_000, world.players.coins[0])
+    }
+
+    @Test fun extraModuleTrainingAndExistingBaseTrainingSurviveTheWiderSoloSnapshot() {
+        val world = World(seed = 7)
+        val body = ArsenalItem(1, ArsenalArchetype.LAMINATE_ARMOR, ArsenalRarity.MYTHIC, 9)
+        val vents = ArsenalItem(2, ArsenalArchetype.SPOKED_VENTS, ArsenalRarity.EPIC, 6)
+        val support = ArsenalItem(3, ArsenalArchetype.SUPPORT_MODULE, ArsenalRarity.LEGENDARY, 7)
+        val command = ArsenalItem(4, ArsenalArchetype.COMMAND_MODULE, ArsenalRarity.MYTHIC, 8)
+        val equipped = ArsenalLoadout(listOf(body, vents, support, command))
+        world.players.applySoloArsenal(equipped, newRun = true, progress = ArsenalRunProgress.EMPTY)
+        world.devOpenShop()
+        world.players.coins[0] = 100_000
+        val shop = world.shop.arsenalRunShop(world, 0)!!
+        assertEquals(0, equipped.bonus(ArsenalStat.MOVEMENT, TankEvolution.BASIC))
+        assertEquals(7, equipped.bonus(ArsenalStat.RECOVERY, TankEvolution.BASIC))
+        assertEquals(17, equipped.bonus(ArsenalStat.HULL, TankEvolution.BASIC))
+        assertEquals(setOf(body, support, command).map { "Tune ${it.title}" }.toSet(), shop.equipment.map { it.title }.toSet())
+        for (quote in shop.equipment) assertTrue(world.shop.buySkill(world, 0, quote.action))
+        val checkpointBytes = world.capture().write()
+        assertEquals(3.toByte(), checkpointBytes[2])
+
+        val restored = World(seed = 8)
+        restored.restore(Checkpoint.read(checkpointBytes)!!, 8, allowArsenal = true) { true }
+        assertEquals(equipped, restored.players.soloArsenal)
+        val progress = restored.players.soloArsenalProgress!!
+        assertTrue(progress.trained(ArsenalSlot.BODY))
+        assertTrue(progress.trained(ArsenalSlot.SECONDARY_MODULE))
+        assertTrue(progress.trained(ArsenalSlot.ADDITIONAL_MODULE))
+        assertFalse(progress.trained(ArsenalSlot.REAR_VENTS))
+        assertEquals(3, progress.purchaseCount)
+        assertEquals(world.players.maxHp[0], restored.players.maxHp[0])
+        assertEquals(world.players.regenIntervalTicks(0), restored.players.regenIntervalTicks(0))
+        assertArrayEquals(checkpointBytes, Checkpoint.read(checkpointBytes)!!.write())
     }
 }

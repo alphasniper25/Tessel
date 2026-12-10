@@ -101,11 +101,12 @@ internal object ArsenalMarket {
     }
 
     fun view(inventory: ArsenalInventory, rotation: ArsenalGearRotation, wallMillis: Long): ArsenalMarketView {
-        val remaining = ArsenalArchetype.entries.toMutableList()
+        // Keep the existing eight-position shelves and their sold positions stable across catalog upgrades.
+        val remaining = ArsenalArchetype.entries.filter { it.slot in ArsenalSlot.base }.toMutableList()
         val gear = List(OFFERS) { index ->
             val seed = Rng(rotation.generation xor SHOP_SEED).nextLong() xor index.toLong()
             val random = Rng(seed)
-            val baseSlot = ArsenalSlot.entries.getOrNull(index)
+            val baseSlot = ArsenalSlot.base.getOrNull(index)
             val extra = if (baseSlot == null) remaining[random.int(0, remaining.lastIndex)] else null
             val grade = ArsenalRarity.entries[1 + random.int(0, 2)]
             val roll = ArsenalCatalog.generate(index + 1L, random.nextLong(), baseSlot ?: extra?.slot, grade)

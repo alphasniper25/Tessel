@@ -86,10 +86,8 @@ class ArsenalStore private constructor(
     @Synchronized
     fun equip(preset: Int, slot: ArsenalSlot, itemId: Long?): Boolean {
         val current = inventory.value
-        val target = current.presets.getOrNull(preset) ?: return false
-        if (itemId != null && current.items[itemId]?.slot != slot) return false
-        val slots = if (itemId == null) target.slots - slot else target.slots + (slot to itemId)
-        return persist(current.withPreset(preset, target.copy(slots = slots)))
+        val target = current.equippedPreset(preset, slot, itemId) ?: return false
+        return persist(current.withPreset(preset, target))
     }
 
     @Synchronized

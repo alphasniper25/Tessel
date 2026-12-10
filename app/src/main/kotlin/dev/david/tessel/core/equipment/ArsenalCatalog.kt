@@ -1,22 +1,58 @@
 package dev.david.tessel.core.equipment
 
+import dev.david.tessel.core.balance.GameBalance as Balance
 import dev.david.tessel.core.content.PassiveExpansion
 import dev.david.tessel.core.content.SpecializationFamily
 import dev.david.tessel.core.content.TankEvolution
 import dev.david.tessel.core.rng.Rng
 
-/** Slot order is part of the preset format. Append new slots in a new save format. */
-enum class ArsenalSlot(val title: String) {
-    ENGINE("Engine"), ARMOR("Armor"), BARREL("Barrel"), TRACKS("Tracks"), AMMO("Ammo"), MODULE("Module")
+/** IDs 0–5 are the exact on-disk order in legacy presets. Presentation order is independent. */
+enum class ArsenalSlot(
+    val id: Int,
+    val title: String,
+    val isLeft: Boolean,
+    private val order: Int,
+    private val parent: ArsenalSlot? = null,
+    private val minimumBodyGrade: Int? = null,
+) {
+    ENGINE(0, "Engine", true, 0),
+    BODY(1, "Body", true, 3),
+    BARREL(2, "Barrel", true, 4),
+    TRACKS(3, "Tracks", false, 6),
+    AMMO(4, "Ammo", false, 8),
+    MODULE(5, "Module", false, 10),
+    REAR_VENTS(6, "Rear vents", true, 1, ENGINE, Balance.Arsenal.Capacity.rearVents),
+    IMPACT_EFFECT(7, "Impact effect", false, 9, AMMO, Balance.Arsenal.Capacity.impactEffect),
+    MUZZLE_EFFECT(8, "Muzzle effect", true, 5, BARREL, Balance.Arsenal.Capacity.muzzleEffect),
+    TRACK_EFFECT(9, "Track effect", false, 7, TRACKS, Balance.Arsenal.Capacity.trackEffect),
+    EXHAUST_EFFECT(10, "Exhaust effect", true, 2, ENGINE, Balance.Arsenal.Capacity.exhaustEffect),
+    SECONDARY_MODULE(11, "Secondary module", false, 11, MODULE, Balance.Arsenal.Capacity.secondaryModule),
+    ADDITIONAL_MODULE(12, "Additional module", false, 12, MODULE, Balance.Arsenal.Capacity.additionalModule);
+
+    val parentCategory: ArsenalSlot get() = parent ?: this
+    val minBodyRarity: ArsenalRarity? get() = minimumBodyGrade?.let { ArsenalRarity.entries[it] }
+
+    companion object {
+        /** The old Armor name still resolves to its unchanged stored ID. */
+        val ARMOR: ArsenalSlot = BODY
+        val base: List<ArsenalSlot> = listOf(ENGINE, BODY, BARREL, TRACKS, AMMO, MODULE)
+        private val byId = entries.associateBy { it.id }
+        private val byBody = ArsenalRarity.entries.map { grade ->
+            entries.filter { it.minimumBodyGrade == null || grade.id >= it.minimumBodyGrade }.sortedBy { it.order }
+        }
+
+        fun fromId(id: Int): ArsenalSlot? = byId[id]
+        fun available(body: ArsenalRarity?): List<ArsenalSlot> = if (body == null) base else byBody[body.id]
+    }
 }
 
 enum class ArsenalRarity(val id: Int, val title: String, val dailyOdds: Int) {
-    COMMON(0, "Common", 50),
-    UNCOMMON(1, "Uncommon", 27),
-    RARE(2, "Rare", 14),
-    EPIC(3, "Epic", 6),
-    LEGENDARY(4, "Legendary", 2),
-    MYTHIC(5, "Mythic", 1);
+    COMMON(0, "Common", Balance.Arsenal.Rarity.common),
+    UNCOMMON(1, "Uncommon", Balance.Arsenal.Rarity.uncommon),
+    RARE(2, "Rare", Balance.Arsenal.Rarity.rare),
+    EPIC(3, "Epic", Balance.Arsenal.Rarity.epic),
+    LEGENDARY(4, "Legendary", Balance.Arsenal.Rarity.legendary),
+    MYTHIC(5, "Mythic", Balance.Arsenal.Rarity.mythic);
 
     /** These bounds also validate stored items. Revisit them with a save reader when tuning existing grades. */
     val rollRange: IntRange get() = (2 + id)..(4 + id)
@@ -52,11 +88,12 @@ enum class ArsenalArchetype(
     val slot: ArsenalSlot,
     val stat: ArsenalStat,
     val affinity: ArsenalAffinity? = null,
+    val gameplay: Boolean = true,
 ) {
     PULSE_ENGINE(1, "Pulse Engine", ArsenalSlot.ENGINE, ArsenalStat.MOVEMENT),
     SURGE_ENGINE(2, "Surge Engine", ArsenalSlot.ENGINE, ArsenalStat.MOVEMENT, ArsenalAffinity.RAPID),
-    LAMINATE_ARMOR(3, "Laminate Armor", ArsenalSlot.ARMOR, ArsenalStat.HULL),
-    IMPACT_ARMOR(4, "Impact Armor", ArsenalSlot.ARMOR, ArsenalStat.HULL, ArsenalAffinity.RAMMER),
+    LAMINATE_ARMOR(3, "Laminate Body", ArsenalSlot.BODY, ArsenalStat.HULL),
+    IMPACT_ARMOR(4, "Impact Body", ArsenalSlot.BODY, ArsenalStat.HULL, ArsenalAffinity.RAMMER),
     CALIBRATED_BARREL(5, "Calibrated Barrel", ArsenalSlot.BARREL, ArsenalStat.DAMAGE),
     RAIL_BARREL(6, "Rail Barrel", ArsenalSlot.BARREL, ArsenalStat.DAMAGE, ArsenalAffinity.PRISM),
     RALLY_TRACKS(7, "Rally Tracks", ArsenalSlot.TRACKS, ArsenalStat.MOVEMENT),
@@ -64,7 +101,17 @@ enum class ArsenalArchetype(
     DENSE_AMMO(9, "Dense Ammo", ArsenalSlot.AMMO, ArsenalStat.DAMAGE),
     PIERCING_AMMO(10, "Piercing Ammo", ArsenalSlot.AMMO, ArsenalStat.DAMAGE, ArsenalAffinity.PRECISION),
     REPAIR_MODULE(11, "Repair Module", ArsenalSlot.MODULE, ArsenalStat.RECOVERY),
-    FLEET_MODULE(12, "Fleet Module", ArsenalSlot.MODULE, ArsenalStat.HULL, ArsenalAffinity.DRONE);
+    FLEET_MODULE(12, "Fleet Module", ArsenalSlot.MODULE, ArsenalStat.HULL, ArsenalAffinity.DRONE),
+    SPOKED_VENTS(13, "Spoked Vents", ArsenalSlot.REAR_VENTS, ArsenalStat.MOVEMENT, gameplay = false),
+    ARC_IMPACT(14, "Arc Impact", ArsenalSlot.IMPACT_EFFECT, ArsenalStat.IMPACT, gameplay = false),
+    NEEDLE_MUZZLE(15, "Needle Muzzle", ArsenalSlot.MUZZLE_EFFECT, ArsenalStat.RELOAD, gameplay = false),
+    SLIPSTREAM_TRAIL(16, "Slipstream Trail", ArsenalSlot.TRACK_EFFECT, ArsenalStat.MOVEMENT, gameplay = false),
+    PULSE_EXHAUST(17, "Pulse Exhaust", ArsenalSlot.EXHAUST_EFFECT, ArsenalStat.MOVEMENT, gameplay = false),
+    SUPPORT_MODULE(18, "Support Module", ArsenalSlot.SECONDARY_MODULE, ArsenalStat.RECOVERY),
+    COMMAND_MODULE(19, "Command Module", ArsenalSlot.ADDITIONAL_MODULE, ArsenalStat.HULL, ArsenalAffinity.DRONE);
+
+    val hasTraining: Boolean get() = gameplay
+    val hasPassive: Boolean get() = gameplay
 }
 
 data class ArsenalItem(
@@ -81,6 +128,7 @@ data class ArsenalItem(
     }
 
     fun bonus(stat: ArsenalStat, frame: TankEvolution): Int {
+        if (!archetype.gameplay) return 0
         val base = if (stat == archetype.stat) percent else 0
         val affinity = archetype.affinity
         return base + if (affinity != null && affinity.stat == stat && affinity.matches(frame)) percent else 0

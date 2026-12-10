@@ -24,13 +24,15 @@ internal object ArsenalFile {
     }
 
     private const val MAGIC = 0x54534152
-    private const val FORMAT = 4
+    private const val LEGACY_FORMAT = 4
+    private const val FORMAT = 5
     private val archetypes = ArsenalArchetype.entries.associateBy { it.id }
     private val rarities = ArsenalRarity.entries.associateBy { it.id }
 
     fun write(out: DataOutputStream, inventory: ArsenalInventory) {
         out.writeInt(MAGIC)
-        out.writeByte(FORMAT)
+        val expanded = inventory.items.values.any { it.slot !in ArsenalSlot.base }
+        out.writeByte(if (expanded) FORMAT else LEGACY_FORMAT)
         out.writeLong(inventory.nextId)
         out.writeLong(inventory.lastDailyCrate)
         out.writeShort(inventory.items.size)
@@ -44,7 +46,15 @@ internal object ArsenalFile {
         out.writeByte(inventory.activePreset)
         for (preset in inventory.presets) {
             out.writeUTF(preset.name)
-            for (slot in ArsenalSlot.entries) out.writeLong(preset[slot] ?: 0L)
+            if (expanded) {
+                out.writeByte(preset.slots.size)
+                for ((slot, itemId) in preset.slots.entries.sortedBy { it.key.id }) {
+                    out.writeByte(slot.id)
+                    out.writeLong(itemId)
+                }
+            } else {
+                for (slot in ArsenalSlot.base) out.writeLong(preset[slot] ?: 0L)
+            }
         }
         out.writeShort(inventory.claimedChallenges.fold(0) { mask, challenge -> mask or challenge.bit })
         out.writeLong(inventory.marketDay)
@@ -71,6 +81,7 @@ internal object ArsenalFile {
             val id = input.readLong()
             require(id in 1 until nextId && id !in items)
             val type = requireNotNull(archetypes[input.readUnsignedByte()])
+            require(format >= FORMAT || type.slot in ArsenalSlot.base)
             val grade = requireNotNull(rarities[input.readUnsignedByte()])
             items[id] = ArsenalItem(id, type, grade, input.readUnsignedByte())
             if (input.readBoolean()) favorites.add(id)
@@ -81,11 +92,21 @@ internal object ArsenalFile {
             require(name.isNotBlank() && name == name.trim() && name.codePointCount(0, name.length) <= 28 &&
                 name.codePoints().noneMatch { Character.isISOControl(it) || Character.getType(it) == Character.FORMAT.toInt() })
             val slots = buildMap {
-                for (slot in ArsenalSlot.entries) {
-                    val id = input.readLong()
-                    if (id == 0L) continue
-                    require(items[id]?.slot == slot)
-                    put(slot, id)
+                if (format >= FORMAT) {
+                    val equipped = input.readUnsignedByte().also { require(it <= ArsenalSlot.entries.size) }
+                    repeat(equipped) {
+                        val slot = requireNotNull(ArsenalSlot.fromId(input.readUnsignedByte()))
+                        val id = input.readLong()
+                        require(items[id]?.slot == slot && !containsKey(slot))
+                        put(slot, id)
+                    }
+                } else {
+                    for (slot in ArsenalSlot.base) {
+                        val id = input.readLong()
+                        if (id == 0L) continue
+                        require(items[id]?.slot == slot)
+                        put(slot, id)
+                    }
                 }
             }
             ArsenalPreset(name, slots)
@@ -98,14 +119,15 @@ internal object ArsenalFile {
         } else emptySet()
         val marketDay = if (format >= 3) input.readLong().also { require(it >= -1) } else -1
         val marketMask = if (format >= 3) input.readUnsignedByte().also {
-            require(it ushr ArsenalSlot.entries.size == 0 && (marketDay >= 0 || it == 0))
+            require(it ushr ArsenalSlot.base.size == 0 && (marketDay >= 0 || it == 0))
         } else 0
         val marketRotation = if (format >= 4 && input.readBoolean()) {
             require(marketDay == -1L && marketMask == 0)
             ArsenalGearRotation(input.readLong(), input.readUnsignedByte(), input.readLong(), input.readLong())
         } else null
         require(input.read() == -1)
-        return ArsenalInventory(items.toMap(), favorites.toSet(), presets, active, daily, nextId, claimed, marketDay, marketMask,
-            marketRotation)
+        val inventory = ArsenalInventory(items.toMap(), favorites.toSet(), presets, active, daily, nextId, claimed,
+            marketDay, marketMask, marketRotation)
+        return inventory.copy(presets = presets.map(inventory::usablePreset))
     }
 }

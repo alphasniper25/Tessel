@@ -92,15 +92,15 @@ class ArsenalRunProgress private constructor(
     private val passives: Int,
 ) {
     fun rank(skill: ArsenalRank): Int = (ranks ushr (4 * skill.ordinal)) and 15
-    fun trained(slot: ArsenalSlot): Boolean = equipment and (1 shl slot.ordinal) != 0
+    fun trained(slot: ArsenalSlot): Boolean = equipment and (1 shl slot.id) != 0
     fun owns(passive: ArsenalPassive): Boolean = passives and (1 shl passive.ordinal) != 0
     val purchaseCount: Int = ArsenalRank.entries.sumOf(::rank) + Integer.bitCount(equipment) + Integer.bitCount(passives)
 
     fun quotes(loadout: ArsenalLoadout, frame: TankEvolution, stage: Int, coins: Int): ArsenalRunShop = ArsenalRunShop(
         ArsenalRank.entries.map { quoteRank(it, frame, stage, coins) },
-        loadout.items.map { quoteEquipment(it, frame, stage, coins) },
+        loadout.items.filter { it.archetype.hasTraining }.map { quoteEquipment(it, frame, stage, coins) },
         ArsenalPassive.entries.map { quotePassive(it, stage, coins) },
-        loadout.items.map { item ->
+        loadout.items.filter { it.archetype.hasPassive }.map { item ->
             val affinity = item.archetype.affinity
             val note = when {
                 affinity == null -> ""
@@ -118,7 +118,7 @@ class ArsenalRunProgress private constructor(
         val code = -action
         return when {
             code >= PASSIVE_START -> ArsenalPassive.entries.getOrNull(code - PASSIVE_START)?.let { quotePassive(it, stage, coins) }
-            code >= EQUIPMENT_START -> loadout.items.firstOrNull { it.slot.ordinal == code - EQUIPMENT_START }
+            code >= EQUIPMENT_START -> loadout.items.firstOrNull { it.slot.id == code - EQUIPMENT_START && it.archetype.hasTraining }
                 ?.let { quoteEquipment(it, frame, stage, coins) }
             else -> ArsenalRank.entries.getOrNull((code - 1) / RANK_STRIDE)?.let { quoteRank(it, frame, stage, coins) }
         }?.takeIf { it.action == action }
@@ -159,9 +159,9 @@ class ArsenalRunProgress private constructor(
             coins < price -> "Need ${price - coins} more coins"
             else -> null
         }
-        val next = ArsenalRunProgress(ranks, equipment or (1 shl item.slot.ordinal), passives)
+        val next = ArsenalRunProgress(ranks, equipment or (1 shl item.slot.id), passives)
         return ArsenalRunQuote(
-            -(EQUIPMENT_START + item.slot.ordinal), "Tune ${item.title}", main + extra, price,
+            -(EQUIPMENT_START + item.slot.id), "Tune ${item.title}", main + extra, price,
             if (trained) "Trained" else item.slot.title, blocked, next, if (effect == ArsenalStat.HULL) 2 else 0, acquired = trained,
             rank = if(trained) 1 else 0, cap = 1,
         )
@@ -193,7 +193,7 @@ class ArsenalRunProgress private constructor(
 
     internal fun percent(loadout: ArsenalLoadout, stat: ArsenalStat, frame: TankEvolution): Int {
         val training = loadout.items.sumOf { item ->
-            if (!trained(item.slot)) 0 else {
+            if (!item.archetype.hasTraining || !trained(item.slot)) 0 else {
                 val affinity = item.archetype.affinity
                 val base = if (item.archetype.stat == stat && stat != ArsenalStat.HULL) TRAINING_PERCENT else 0
                 base + if (affinity != null && affinity.stat == stat && affinity.matches(frame)) TRAINING_PERCENT else 0
@@ -209,25 +209,31 @@ class ArsenalRunProgress private constructor(
         return training + base
     }
 
-    internal fun write(buffer: ByteBuffer) {
-        buffer.putInt(ranks).put(equipment.toByte()).putShort(passives.toShort())
+    internal fun write(buffer: ByteBuffer, expanded: Boolean = false) {
+        buffer.putInt(ranks)
+        if (expanded) buffer.putShort(equipment.toShort()) else {
+            require(equipment ushr Byte.SIZE_BITS == 0)
+            buffer.put(equipment.toByte())
+        }
+        buffer.putShort(passives.toShort())
     }
 
     companion object {
         val EMPTY = ArsenalRunProgress(0, 0, 0)
         const val BYTES = 7
+        const val EXPANDED_BYTES = 8
         private const val TRAINING_PERCENT = 4
         private const val RANK_STRIDE = ArsenalRank.CAP + 1
         private const val EQUIPMENT_START = 64
         private const val PASSIVE_START = 80
 
-        internal fun read(buffer: ByteBuffer, loadout: ArsenalLoadout): ArsenalRunProgress {
+        internal fun read(buffer: ByteBuffer, loadout: ArsenalLoadout, expanded: Boolean = false): ArsenalRunProgress {
             val ranks = buffer.int
-            val equipment = buffer.get().toInt()
+            val equipment = if (expanded) buffer.short.toInt() and 0xffff else buffer.get().toInt() and 0xff
             val passives = buffer.short.toInt()
             val progress = ArsenalRunProgress(ranks, equipment, passives)
             require(ranks ushr (4 * ArsenalRank.entries.size) == 0 && ArsenalRank.entries.all { progress.rank(it) <= ArsenalRank.CAP })
-            val allowed = loadout.items.fold(0) { slots, item -> slots or (1 shl item.slot.ordinal) }
+            val allowed = loadout.items.filter { it.archetype.hasTraining }.fold(0) { slots, item -> slots or (1 shl item.slot.id) }
             require(equipment and allowed.inv() == 0 && passives ushr ArsenalPassive.entries.size == 0)
             require(ArsenalPassive.entries.all { !progress.owns(it) || it.previous?.let(progress::owns) != false })
             return progress

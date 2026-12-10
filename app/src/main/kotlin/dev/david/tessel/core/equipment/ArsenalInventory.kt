@@ -14,6 +14,9 @@ data class ArsenalPreset internal constructor(val name: String, val slots: Map<A
 data class ArsenalLoadout internal constructor(val items: List<ArsenalItem>) {
     fun bonus(stat: ArsenalStat, frame: TankEvolution): Int = items.sumOf { it.bonus(stat, frame) }
 
+    fun availableSlots(): List<ArsenalSlot> =
+        ArsenalSlot.available(items.firstOrNull { it.slot == ArsenalSlot.BODY }?.rarity)
+
     internal val bytes: Int get() = 1 + items.size * ITEM_BYTES
 
     internal fun write(buffer: ByteBuffer) {
@@ -27,23 +30,33 @@ data class ArsenalLoadout internal constructor(val items: List<ArsenalItem>) {
         val EMPTY = ArsenalLoadout(emptyList())
         private const val ITEM_BYTES = Long.SIZE_BYTES + 3
 
-        internal fun read(buffer: ByteBuffer, allowEmpty: Boolean = false): ArsenalLoadout {
+        internal fun read(
+            buffer: ByteBuffer,
+            allowEmpty: Boolean = false,
+            allowExtras: Boolean = false,
+        ): ArsenalLoadout {
             val count = buffer.get().toInt()
             if (allowEmpty && count == 0) return EMPTY
-            require(count in 1..ArsenalSlot.entries.size && buffer.remaining() >= count * ITEM_BYTES)
+            val known = if (allowExtras) ArsenalSlot.entries else ArsenalSlot.base
+            require(count in 1..known.size && buffer.remaining() >= count * ITEM_BYTES)
             val items = List(count) {
                 val id = buffer.long
                 val archetype = buffer.get().toInt()
                 val rarity = buffer.get().toInt()
+                val type = requireNotNull(ArsenalArchetype.entries.firstOrNull { it.id == archetype })
+                require(type.slot in known)
                 ArsenalItem(
                     id,
-                    requireNotNull(ArsenalArchetype.entries.firstOrNull { it.id == archetype }),
+                    type,
                     requireNotNull(ArsenalRarity.entries.firstOrNull { it.id == rarity }),
                     buffer.get().toInt(),
                 )
             }
             require(items.distinctBy { it.slot }.size == count && items.distinctBy { it.id }.size == count)
-            return ArsenalLoadout(items)
+            return ArsenalLoadout(items).also { loadout ->
+                val usable = loadout.availableSlots()
+                require(items.all { it.slot in usable })
+            }
         }
     }
 }
@@ -72,8 +85,32 @@ data class ArsenalInventory internal constructor(
     fun filtered(slot: ArsenalSlot? = null, favoriteOnly: Boolean = false): List<ArsenalItem> =
         items.values.filter { (slot == null || it.slot == slot) && (!favoriteOnly || it.id in favorites) }
 
-    fun snapshot(preset: Int = activePreset): ArsenalLoadout =
-        ArsenalLoadout(ArsenalSlot.entries.mapNotNull { slot -> presets[preset][slot]?.let(items::getValue) })
+    fun availableSlots(preset: Int = activePreset): List<ArsenalSlot> =
+        presets.getOrNull(preset)?.let(::availableFor).orEmpty()
+
+    fun snapshot(preset: Int = activePreset): ArsenalLoadout = loadout(presets[preset])
+
+    fun draftLoadout(preset: Int, slot: ArsenalSlot, itemId: Long?): ArsenalLoadout? =
+        equippedPreset(preset, slot, itemId)?.let(::loadout)
+
+    internal fun equippedPreset(preset: Int, slot: ArsenalSlot, itemId: Long?): ArsenalPreset? {
+        val current = presets.getOrNull(preset) ?: return null
+        if (slot !in availableFor(current) || (itemId != null && items[itemId]?.slot != slot)) return null
+        val slots = if (itemId == null) current.slots - slot else current.slots + (slot to itemId)
+        return usablePreset(current.copy(slots = slots))
+    }
+
+    internal fun usablePreset(preset: ArsenalPreset): ArsenalPreset {
+        val usable = availableFor(preset)
+        return preset.copy(slots = preset.slots.filterKeys { it in usable })
+    }
+
+    private fun loadout(preset: ArsenalPreset): ArsenalLoadout = ArsenalLoadout(
+        availableFor(preset).mapNotNull { slot -> preset[slot]?.let(items::getValue) },
+    )
+
+    private fun availableFor(preset: ArsenalPreset): List<ArsenalSlot> =
+        ArsenalSlot.available(preset[ArsenalSlot.BODY]?.let(items::get)?.rarity)
 
     fun isProtected(itemId: Long): Boolean =
         itemId in favorites || presets.any { itemId in it.slots.values }
