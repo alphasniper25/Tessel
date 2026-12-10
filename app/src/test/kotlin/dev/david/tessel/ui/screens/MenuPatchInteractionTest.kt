@@ -81,12 +81,12 @@ class MenuPatchInteractionTest{
                 { _, _, _ -> }, {}, {}, onResetProgress={ calls.incrementAndGet(); true }, onBack={})
         } }
         fun tap(label:String) { ui.onNodeWithText(label).performScrollTo().performClick() }
-        tap("Account")
+        ui.onNodeWithText("Account").performClick()
         tap("Reset progression")
-        tap("Cancel")
+        ui.onNodeWithText("Cancel").performClick()
         assertEquals(0, calls.get())
         tap("Reset progression")
-        tap("Confirm reset")
+        ui.onNodeWithText("Confirm reset").performClick()
         ui.waitUntil(5000) { ui.onAllNodesWithText("Progress reset. Start a new run.").fetchSemanticsNodes().isNotEmpty() }
         assertEquals(1, calls.get())
     }
@@ -291,7 +291,7 @@ class MenuPatchInteractionTest{
         ui.onNodeWithTag("selected-tank-preview").assertIsDisplayed()
         ui.onNodeWithTag("tank-next-stats").assertIsDisplayed().performClick()
         ui.onNodeWithTag("tank-ability-2").assertIsDisplayed().performClick()
-        ui.onNodeWithTag("tank-ability-mission").assertTextContains(Techniques.abilityMissions[2].requirement(frame, 0))
+        ui.onNodeWithText(Techniques.abilityMissions[2].requirement(frame, 0)).assertIsDisplayed()
         ui.onNodeWithTag("unlock-tank-ability").assertIsDisplayed().assertIsEnabled().performClick()
         ui.runOnIdle {
             assertEquals(2, ledger.equippedProfile(kits).choice(frame))

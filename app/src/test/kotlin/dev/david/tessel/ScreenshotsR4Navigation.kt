@@ -129,7 +129,7 @@ class ScreenshotsR4Navigation {
         ui.onNodeWithTag("developer-mode-status").assertTextEquals("DEV ON")
         ui.onNodeWithText("Combat").performClick()
         ui.onNodeWithText("10 · Core").performScrollTo().performClick()
-        ui.onNodeWithText("Impossible").performScrollTo().performClick()
+        ui.onNode(hasText("Impossible") and hasAnyAncestor(hasTestTag("boss-rehearsal"))).performScrollTo().performClick()
         ui.onNodeWithText("Fight Core · Random build").performScrollTo().performClick()
         assertEquals(Difficulty.IMPOSSIBLE,difficulty)
         assertEquals(50,scenario?.bossStage)

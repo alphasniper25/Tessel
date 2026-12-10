@@ -152,7 +152,7 @@ class ArsenalRunProgress private constructor(
         val next = ArsenalRunProgress(ranks, equipment or (1 shl item.slot.id), passives)
         return ArsenalRunQuote(
             -(EQUIPMENT_START + item.slot.id), "Tune ${item.title}", trainingEffect(item, frame), price,
-            if (trained) "Trained" else item.slot.title, blocked, next, if (effect == ArsenalStat.HULL) 2 else 0, acquired = trained,
+            if (trained) "Trained" else item.slot.title, blocked, next, if (item.archetype.stat == ArsenalStat.HULL) 2 else 0, acquired = trained,
             rank = if(trained) 1 else 0, cap = 1,
         )
     }

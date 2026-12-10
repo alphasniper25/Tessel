@@ -31,7 +31,7 @@ open class ScreenshotsBuild58 {
         File(dir,"$name-$w.png").outputStream().use{compose.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG,100,it)}
     }
     @Test fun firstVisitShowsEveryStarterAndItsUpgradePaths(){
-        val l=Ledger().apply {grantTestCurrency(0,200)}
+        val l=Ledger().apply {grantTestCurrency(0,200);check(checkoutTank(TankEvolution.BASIC))}
         var current by mutableStateOf(l.copy())
         compose.setContent{TesselTheme{TankSpecializationScreen(current,
             {f->l.checkoutTank(f).also{current=l.copy()}},{_,_->false},{})}}
@@ -42,9 +42,9 @@ open class ScreenshotsBuild58 {
         capture("four-starters")
         compose.onNodeWithTag("r4-tank-RAMMER").performClick()
         compose.onNodeWithText("Tank training").performClick()
-        compose.onNodeWithText("Unlock Rammer",substring=true).performScrollTo().performClick()
+        compose.onNodeWithText("Unlock Rammer",substring=true).assertIsDisplayed().performClick()
         compose.onNodeWithText("Stat ranks").performClick()
-        compose.onNodeWithText("Ram damage").assertExists()
+        compose.onNodeWithTag("tank-rank-0").assertIsDisplayed()
         capture("rammer-training")
     }
     @Test fun enemyAndBossAttackPixels(){

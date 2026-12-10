@@ -594,6 +594,7 @@ internal fun TesselApp(
                 },
                 onBack = { devOpen = false },
                 arsenalLedger=ledger.takeIf { arsenal!=null && !profileOpen && !settingsOpen },
+                currentRun=runStats.takeUnless { mode==Mode.HOME },
             )
         }
 

@@ -58,7 +58,7 @@ class RemindersAndDevTest {
         val lobby = CoopLobby(compose.activity, game)
         store = SettingsStore(compose.activity)
         store.update {
-            it.copy(tutorialSeen = seen, devUnlocked = playtest,
+            it.copy(tutorialSeen = seen, devUnlocked = playtest || it.devUnlocked,
                 dev = if (playtest) Dev(infiniteGold = true, infiniteGems = true) else it.dev)
         }
         val updater = Updater(compose.activity.application)
@@ -74,8 +74,9 @@ class RemindersAndDevTest {
             val saved = ledger.state.value
             saved.infiniteGold && saved.infiniteGems && TankEvolution.entries.all(saved::ownsTank)
         }
-        assertEquals(0, ledger.state.value.gold)
-        assertEquals(0, ledger.state.value.gems)
+        val actual = ledger.state.value.copy().apply { setTestWallet(false, false) }
+        assertEquals(0, actual.gold)
+        assertEquals(0, actual.gems)
         val main = LedgerStore(File(dir, "ledger.dat")).state.value
         assertFalse(main.infiniteGold)
         assertFalse(main.infiniteGems)

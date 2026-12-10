@@ -50,7 +50,7 @@ internal fun MenuTheme.toColors(): Colors {
         surface = Color(surface),
         raised = Color(raised),
         ink = Color(semantic.ink),
-        ink2 = Color(semantic.ink2),
+        ink2 = Color(mix(semantic.ink2, WHITE, .14f)),
         ink3 = Color(semantic.ink3),
         danger = Color(semantic.danger),
         coin = Color(semantic.coin),

@@ -69,7 +69,7 @@ class ScreenshotsArsenal {
     @Test fun compactArsenalLab() {
         ui.setContent { TesselTheme { ArsenalLab(false, {}, {}) } }
         ui.onNodeWithText("Legendary").performScrollTo().performClick()
-        ui.onNodeWithText("Generate item").performScrollTo().performClick()
+        ui.onNodeWithText("Generate item").assertIsDisplayed().performClick()
         ui.onNodeWithText("Legendary · Engine").assertIsDisplayed()
         capture("arsenal-lab-generator")
     }

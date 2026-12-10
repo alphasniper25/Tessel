@@ -119,10 +119,10 @@ class ArsenalInteractionTest {
         ui.setContent { TesselTheme { ArsenalLab(false, { stats = it }, {}) } }
         ui.onNodeWithText("Barrel").performScrollTo().performClick()
         ui.onNodeWithText("Epic").performScrollTo().performClick()
-        ui.onNodeWithText("Generate item").performScrollTo().performClick()
+        ui.onNodeWithText("Generate item").assertIsDisplayed().performClick()
         ui.onNodeWithText("Generated item").assertIsDisplayed()
         ui.onNodeWithText("Epic · Barrel").assertIsDisplayed()
-        ui.onNodeWithTag("lab-base-crate").performScrollTo().performClick()
+        ui.onNodeWithTag("lab-base-crate").assertIsDisplayed().performClick()
         for(slot in ArsenalSlot.base) ui.onNodeWithTag("lab-item-${slot.name}").assertExists()
         ui.onNodeWithText("Frame-time overlay").performClick()
         assertTrue(stats)

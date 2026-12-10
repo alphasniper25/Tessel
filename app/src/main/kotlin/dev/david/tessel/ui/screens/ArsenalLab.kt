@@ -78,19 +78,9 @@ internal fun ArsenalLab(showStats: Boolean, onShowStats: (Boolean) -> Unit, onBa
                     Modifier.width(128.dp).semantics { stateDescription = if (showStats) "On" else "Off" }, active = showStats)
             }
             Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Column(Modifier.weight(1f).fillMaxHeight().depotPanel().verticalScroll(rememberScrollState()).padding(8.dp),
+                Column(Modifier.weight(1f).fillMaxHeight().depotPanel().padding(8.dp),
                     verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     if (toolTab == 0) {
-                        DepotAction("Randomize loadout", {
-                            val body = roll(1, ArsenalSlot.BODY)
-                            show("Randomized loadout", ArsenalSlot.available(body.rarity).map {
-                                if (it == ArsenalSlot.BODY) body else roll(it.ordinal + 2L, it)
-                            })
-                        }, Modifier.fillMaxWidth().height(40.dp))
-                        FitText("Equipment slot", 14f, c.ink2, Modifier.fillMaxWidth(), true)
-                        ArsenalLabChoices(ArsenalSlot.entries.map { it.title }, slot.ordinal) { slot = ArsenalSlot.entries[it] }
-                        FitText("Rarity", 14f, c.ink2, Modifier.fillMaxWidth(), true)
-                        ArsenalLabChoices(ArsenalRarity.entries.map { it.title }, rarity.ordinal) { rarity = ArsenalRarity.entries[it] }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                             DepotAction("Generate item", { show("Generated item", listOf(roll(1, slot, rarity))) },
                                 Modifier.weight(1f).height(40.dp), primary = true)
@@ -98,8 +88,23 @@ internal fun ArsenalLab(showStats: Boolean, onShowStats: (Boolean) -> Unit, onBa
                                 show("Six-slot crate", ArsenalSlot.base.map { roll(it.ordinal + 1L, it) },
                                     odds=normalCrate.odds)
                             }, Modifier.weight(1f).height(40.dp).testTag("lab-base-crate"))
+                            DepotAction("Randomize loadout", {
+                                val body = roll(1, ArsenalSlot.BODY)
+                                show("Randomized loadout", ArsenalSlot.available(body.rarity).map {
+                                    if (it == ArsenalSlot.BODY) body else roll(it.ordinal + 2L, it)
+                                })
+                            }, Modifier.weight(1f).height(40.dp))
+                        }
+                        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            FitText("Rarity", 14f, c.ink2, Modifier.fillMaxWidth(), true)
+                            ArsenalLabChoices(ArsenalRarity.entries.map { it.title }, rarity.ordinal) { rarity = ArsenalRarity.entries[it] }
+                            FitText("Equipment slot", 14f, c.ink2, Modifier.fillMaxWidth(), true)
+                            ArsenalLabChoices(ArsenalSlot.entries.map { it.title }, slot.ordinal) { slot = ArsenalSlot.entries[it] }
                         }
                     } else {
+                        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         DepotAction("Test mixed fusion", {
                             val materials = listOf(roll(1, slot, rarity), roll(2))
                             val scratch = ArsenalInventory(items = materials.associateBy { it.id }, nextId = 3)
@@ -119,6 +124,7 @@ internal fun ArsenalLab(showStats: Boolean, onShowStats: (Boolean) -> Unit, onBa
                                 challenge = entry.ordinal
                                 show(entry.title, listOf(roll(1, grade = entry.reward)))
                             }, Modifier.fillMaxWidth().height(40.dp), primary = challenge == entry.ordinal && title == entry.title)
+                        }
                         }
                     }
                 }

@@ -6,6 +6,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 
 import android.content.Context
+import dev.david.tessel.core.sim.ArsenalFrameStats
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -117,6 +118,7 @@ fun DevScreen(
     equipmentLab: Boolean = false,
     onBack: () -> Unit,
     arsenalLedger: Ledger? = null,
+    currentRun: dev.david.tessel.platform.game.RunSummary? = null,
 ) {
     if (!BuildConfig.DEBUG) return
     val c = Theme.colors
@@ -199,7 +201,9 @@ fun DevScreen(
                         PrimaryButton("Open Shop Preview",{onStartShop(difficulty,scenario())},Modifier.weight(1f))
                         SecondaryButton("Try a Run With These",{onStartRun(difficulty,scenario())},Modifier.weight(1f))
                     }
-                    BossPracticeControls(difficulty, { difficulty = it }, onStartRun, grid = arsenalLedger != null)
+                    Column(Modifier.testTag("boss-rehearsal")) {
+                        BossPracticeControls(difficulty, { difficulty = it }, onStartRun, grid = arsenalLedger != null)
+                    }
                 }
                 if(section == 1 && !inRun){
                     if (arsenalLedger != null) {
@@ -413,6 +417,29 @@ fun DevScreen(
                 }
                 }
                 if (section == 3) {
+                    val projection = remember(frame, skillMask, character, difficulty) {
+                        ArsenalFrameStats.forFrame(
+                            frame, core = skillMask, character = character, difficulty = difficulty,
+                        )
+                    }
+                    Group("Damage and modifiers") {
+                        Column(Modifier.padding(Space.x3), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            val pilot = currentRun?.you
+                            if (currentRun != null && pilot != null) {
+                                val dps = pilot.damage.toFloat() / currentRun.seconds.coerceAtLeast(1)
+                                Text("Damage dealt · ${pilot.damage}", Type.body, c.ink)
+                                Text("Run average · ${"%.1f".format(java.util.Locale.US, dps)} damage/s", Type.body, c.ink)
+                            } else {
+                                Text("${frame.label} · Trial starting stats", Type.subhead, c.ink)
+                                for (stat in projection.primary) Text("${stat.label} · ${stat.value}", Type.body, c.ink2)
+                            }
+                            val abilities = SkillGraph.nodes.filter { SkillGraph.owns(currentRun?.skillNodes ?: skillMask, it.id) }
+                            val gear = currentRun?.arsenal
+                            val modifiers = abilities.map { it.name } + currentRun?.perks.orEmpty() +
+                                gear?.activeEquipment.orEmpty() + gear?.passives.orEmpty().filter { it.acquired }.map { it.title }
+                            Text(modifiers.joinToString(" · ").ifEmpty { "No active modifiers" }, Type.footnote, c.ink2)
+                        }
+                    }
                 Group("Screen & feedback tests"){
                     if(!inRun||sandbox){
                         Row(Modifier.padding(Space.x3),horizontalArrangement=Arrangement.spacedBy(5.dp)){
