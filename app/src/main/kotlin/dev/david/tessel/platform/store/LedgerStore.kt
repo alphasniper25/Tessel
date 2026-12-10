@@ -113,8 +113,10 @@ class LedgerStore(private val file: File) {
         expected: dev.david.tessel.core.equipment.ArsenalInventory,
         next: dev.david.tessel.core.equipment.ArsenalInventory,
         gold: Int,
+        gems: Int = 0,
     ) = confirmed {
-        if (it.arsenalInventory != expected || (gold != 0 && (!accountAtHome || !it.spendArsenalGold(gold)))) false
+        if (it.arsenalInventory != expected ||
+            ((gold != 0 || gems != 0) && (!accountAtHome || !it.spendArsenal(gold, gems)))) false
         else {
             it.arsenalInventory = next
             true

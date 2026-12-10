@@ -53,6 +53,7 @@ data class ArsenalFusionQuote internal constructor(
     val materials: List<Long>,
     val output: ArsenalItem,
     val consumesHigherRarity: Boolean,
+    val gold: Int,
 )
 
 @ConsistentCopyVisibility
@@ -66,6 +67,7 @@ data class ArsenalInventory internal constructor(
     val claimedChallenges: Set<ArsenalChallenge> = emptySet(),
     internal val marketDay: Long = -1,
     internal val marketEquipmentMask: Int = 0,
+    internal val marketRotation: ArsenalGearRotation? = null,
 ) {
     fun filtered(slot: ArsenalSlot? = null, favoriteOnly: Boolean = false): List<ArsenalItem> =
         items.values.filter { (slot == null || it.slot == slot) && (!favoriteOnly || it.id in favorites) }
@@ -76,7 +78,10 @@ data class ArsenalInventory internal constructor(
     fun isProtected(itemId: Long): Boolean =
         itemId in favorites || presets.any { itemId in it.slots.values }
 
-    internal val canAddItem get() = items.size < MAX_ITEMS && nextId < Long.MAX_VALUE
+    internal fun canAddItems(amount: Int): Boolean =
+        amount > 0 && amount <= MAX_ITEMS - items.size && nextId <= Long.MAX_VALUE - amount
+
+    internal val canAddItem get() = canAddItems(1)
 
     fun canClaimDailyCrate(day: Long): Boolean = day > lastDailyCrate && canAddItem
 
@@ -84,19 +89,22 @@ data class ArsenalInventory internal constructor(
         canAddItem && challenge !in claimedChallenges && progress.reached(challenge)
 
     fun fusionQuote(itemIds: Collection<Long>): ArsenalFusionQuote? {
-        if (itemIds.size != 3 || nextId == Long.MAX_VALUE) return null
+        if (itemIds.size != 2 || nextId == Long.MAX_VALUE) return null
         val materials = itemIds.sorted()
-        if (materials.toSet().size != 3 || materials.any(::isProtected)) return null
+        if (materials[0] == materials[1] || materials.any(::isProtected)) return null
         val inputs = materials.map { items[it] ?: return null }
         val rarity = inputs.minBy { it.rarity.id }.rarity.higher()
         val seed = materials.fold(FUSION_SEED) { mixed, id -> Rng(mixed xor id).nextLong() }
         val output = ArsenalCatalog.generate(nextId, seed, rarity = rarity)
-        return ArsenalFusionQuote(materials, output, inputs.any { it.rarity.id > rarity.id })
+        return ArsenalFusionQuote(materials, output, inputs.any { it.rarity.id > rarity.id },
+            FUSION_GOLD_BASE + FUSION_GOLD_PER_GRADE * rarity.id)
     }
 
     companion object {
         const val PRESET_COUNT = 3
         internal const val MAX_ITEMS = 4096
         private const val FUSION_SEED = 0x54455353454C324CL
+        private const val FUSION_GOLD_BASE = 100
+        private const val FUSION_GOLD_PER_GRADE = 50
     }
 }

@@ -24,7 +24,7 @@ internal object ArsenalFile {
     }
 
     private const val MAGIC = 0x54534152
-    private const val FORMAT = 3
+    private const val FORMAT = 4
     private val archetypes = ArsenalArchetype.entries.associateBy { it.id }
     private val rarities = ArsenalRarity.entries.associateBy { it.id }
 
@@ -49,6 +49,14 @@ internal object ArsenalFile {
         out.writeShort(inventory.claimedChallenges.fold(0) { mask, challenge -> mask or challenge.bit })
         out.writeLong(inventory.marketDay)
         out.writeByte(inventory.marketEquipmentMask)
+        val rotation = inventory.marketRotation
+        out.writeBoolean(rotation != null)
+        if (rotation != null) {
+            out.writeLong(rotation.generation)
+            out.writeByte(rotation.soldMask)
+            out.writeLong(rotation.elapsedAtMillis)
+            out.writeLong(rotation.remainingMillis)
+        }
     }
 
     fun read(input: DataInputStream): ArsenalInventory {
@@ -92,7 +100,12 @@ internal object ArsenalFile {
         val marketMask = if (format >= 3) input.readUnsignedByte().also {
             require(it ushr ArsenalSlot.entries.size == 0 && (marketDay >= 0 || it == 0))
         } else 0
+        val marketRotation = if (format >= 4 && input.readBoolean()) {
+            require(marketDay == -1L && marketMask == 0)
+            ArsenalGearRotation(input.readLong(), input.readUnsignedByte(), input.readLong(), input.readLong())
+        } else null
         require(input.read() == -1)
-        return ArsenalInventory(items.toMap(), favorites.toSet(), presets, active, daily, nextId, claimed, marketDay, marketMask)
+        return ArsenalInventory(items.toMap(), favorites.toSet(), presets, active, daily, nextId, claimed, marketDay, marketMask,
+            marketRotation)
     }
 }

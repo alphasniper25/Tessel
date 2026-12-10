@@ -1,5 +1,6 @@
 package dev.david.tessel.core.equipment
 
+import dev.david.tessel.core.content.DepotCurrency
 import dev.david.tessel.core.rng.Rng
 
 @ConsistentCopyVisibility
@@ -8,44 +9,149 @@ data class ArsenalMarketOffer internal constructor(
     val title: String,
     val gold: Int,
     val preview: ArsenalItem?,
+    val sold: Boolean,
+    val canFit: Boolean,
+    internal val generation: Long,
+    val odds: Map<ArsenalRarity, Int> = emptyMap(),
+    internal val crate: ArsenalCrateOffer? = null,
+)
+
+@ConsistentCopyVisibility
+data class ArsenalCrateOffer internal constructor(
+    val productId: Int,
+    val title: String,
+    val currency: DepotCurrency,
+    val quantity: Int,
+    val price: Int,
+    val singlePrice: Int,
+    val discountPercent: Int,
     val odds: Map<ArsenalRarity, Int>,
-    internal val day: Long,
+    val canFit: Boolean,
     internal val nextId: Long,
 )
 
-/** UTC-daily equipment and two repeatable, Gold-only crates. */
+@ConsistentCopyVisibility
+data class ArsenalRefreshQuote internal constructor(
+    val gems: Int,
+    val expiresAtMillis: Long,
+    internal val generation: Long,
+)
+
+@ConsistentCopyVisibility
+data class ArsenalMarketView internal constructor(
+    val offers: List<ArsenalMarketOffer>,
+    val crates: List<ArsenalCrateOffer>,
+    val refresh: ArsenalRefreshQuote,
+)
+
+/** Elapsed time, persisted with the sold bits. The wall clock only dates the initial shelf. */
+internal data class ArsenalGearRotation(
+    val generation: Long,
+    val soldMask: Int,
+    val elapsedAtMillis: Long,
+    val remainingMillis: Long,
+) {
+    init {
+        require(generation in 0 until Long.MAX_VALUE && soldMask ushr ArsenalMarket.OFFERS == 0 &&
+            elapsedAtMillis >= 0 && remainingMillis in 1..ArsenalMarket.ROTATION_MILLIS)
+    }
+}
+
 internal object ArsenalMarket {
-    private val supplyOdds = mapOf(ArsenalRarity.COMMON to 48, ArsenalRarity.UNCOMMON to 30,
-        ArsenalRarity.RARE to 15, ArsenalRarity.EPIC to 6, ArsenalRarity.LEGENDARY to 1)
-    private val eliteOdds = mapOf(ArsenalRarity.UNCOMMON to 45, ArsenalRarity.RARE to 35,
-        ArsenalRarity.EPIC to 15, ArsenalRarity.LEGENDARY to 4, ArsenalRarity.MYTHIC to 1)
-
-    fun offers(inventory: ArsenalInventory, day: Long): List<ArsenalMarketOffer> {
-        if (day < 0 || day < inventory.marketDay || !inventory.canAddItem) return emptyList()
-        val bought = if (day == inventory.marketDay) inventory.marketEquipmentMask else 0
-        val id = inventory.nextId
-        return buildList {
-            for (slot in ArsenalSlot.entries) {
-                if (bought and (1 shl slot.ordinal) != 0) continue
-                val seed = (day shl 8) xor slot.ordinal.toLong() xor SHOP_SEED
-                val grade = ArsenalRarity.entries[1 + Rng(seed).int(0, 2)]
-                val item = ArsenalCatalog.generate(id, seed, slot, grade)
-                add(ArsenalMarketOffer(slot.ordinal, item.title, 100 + 50 * grade.id, item, emptyMap(), day, id))
-            }
-            add(ArsenalMarketOffer(100, "Supply crate", 110, null, supplyOdds, day, id))
-            add(ArsenalMarketOffer(101, "Elite crate", 240, null, eliteOdds, day, id))
-        }
-    }
-
-    fun item(offer: ArsenalMarketOffer, id: Long): ArsenalItem = offer.preview ?: run {
-        val seed = Rng(offer.day xor (offer.productId.toLong() shl 32) xor id xor SHOP_SEED).nextLong()
-        var roll = Rng(seed).int(1, 100)
-        val grade = offer.odds.entries.first { (_, weight) ->
-            roll -= weight
-            roll <= 0
-        }.key
-        ArsenalCatalog.generate(id, Rng(seed xor SHOP_SEED).nextLong(), rarity = grade)
-    }
-
+    const val OFFERS = 8
+    const val ROTATION_MILLIS = 4 * 60 * 60 * 1000L
+    private const val DAY_MILLIS = 24 * 60 * 60 * 1000L
+    private const val REFRESH_GEMS = 5
+    private const val GOLD_SINGLE = 150
+    private const val GEMS_SINGLE = 8
+    private const val BUNDLE_COUNT = 10
+    private const val BUNDLE_DISCOUNT = 10
+    private const val PRICE_BASE = 100
+    private const val PRICE_PER_GRADE = 50
     private const val SHOP_SEED = 0x54455353454C3224L
+    private const val CRATE_SEED = 0x54455353454C3234L
+    private val normalOdds = ArsenalRarity.entries.associateWith { it.dailyOdds }
+
+    fun prepare(inventory: ArsenalInventory, wallMillis: Long, elapsedMillis: Long): ArsenalInventory {
+        val saved = inventory.marketRotation
+        if (saved != null) {
+            // A reboot may reset elapsed time. Resume the last persisted shelf without replenishing its stock.
+            if (elapsedMillis >= saved.elapsedAtMillis) return inventory
+            return inventory.copy(marketRotation = saved.copy(elapsedAtMillis = elapsedMillis))
+        }
+        val starts = maxOf(wallMillis.coerceAtLeast(0) / ROTATION_MILLIS,
+            inventory.marketDay.coerceIn(0, Long.MAX_VALUE / DAY_MILLIS) * (DAY_MILLIS / ROTATION_MILLIS))
+        val sold = if (wallMillis / DAY_MILLIS <= inventory.marketDay) inventory.marketEquipmentMask else 0
+        return inventory.copy(
+            marketDay = -1,
+            marketEquipmentMask = 0,
+            marketRotation = ArsenalGearRotation(starts, sold, elapsedMillis, ROTATION_MILLIS),
+        )
+    }
+
+    fun advance(saved: ArsenalGearRotation, elapsedMillis: Long): ArsenalGearRotation {
+        val elapsed = (elapsedMillis - saved.elapsedAtMillis).coerceAtLeast(0)
+        if (elapsed < saved.remainingMillis) {
+            return saved.copy(elapsedAtMillis = elapsedMillis, remainingMillis = saved.remainingMillis - elapsed)
+        }
+        val after = elapsed - saved.remainingMillis
+        val rotations = minOf(1 + after / ROTATION_MILLIS, Long.MAX_VALUE - 1 - saved.generation)
+        return ArsenalGearRotation(saved.generation + rotations, if (rotations > 0) 0 else saved.soldMask,
+            elapsedMillis, ROTATION_MILLIS - after % ROTATION_MILLIS)
+    }
+
+    fun view(inventory: ArsenalInventory, rotation: ArsenalGearRotation, wallMillis: Long): ArsenalMarketView {
+        val remaining = ArsenalArchetype.entries.toMutableList()
+        val gear = List(OFFERS) { index ->
+            val seed = Rng(rotation.generation xor SHOP_SEED).nextLong() xor index.toLong()
+            val random = Rng(seed)
+            val baseSlot = ArsenalSlot.entries.getOrNull(index)
+            val extra = if (baseSlot == null) remaining[random.int(0, remaining.lastIndex)] else null
+            val grade = ArsenalRarity.entries[1 + random.int(0, 2)]
+            val roll = ArsenalCatalog.generate(index + 1L, random.nextLong(), baseSlot ?: extra?.slot, grade)
+            val item = if (extra != null) roll.copy(archetype = extra) else roll
+            remaining.remove(item.archetype)
+            ArsenalMarketOffer(index, item.title, PRICE_BASE + PRICE_PER_GRADE * grade.id, item,
+                rotation.soldMask and (1 shl index) != 0, inventory.canAddItem, rotation.generation)
+        }
+        val expiry = wallMillis.coerceIn(0, Long.MAX_VALUE - rotation.remainingMillis) + rotation.remainingMillis
+        return ArsenalMarketView(gear, crateOffers(inventory), ArsenalRefreshQuote(REFRESH_GEMS, expiry, rotation.generation))
+    }
+
+    fun refresh(rotation: ArsenalGearRotation, quote: ArsenalRefreshQuote): ArsenalGearRotation? {
+        if (quote.gems != REFRESH_GEMS || quote.generation != rotation.generation ||
+            rotation.generation == Long.MAX_VALUE - 1) return null
+        return rotation.copy(generation = rotation.generation + 1, soldMask = 0, remainingMillis = ROTATION_MILLIS)
+    }
+
+    fun crateOffers(inventory: ArsenalInventory): List<ArsenalCrateOffer> =
+        DepotCurrency.entries.flatMap { currency ->
+            val single = if (currency == DepotCurrency.GOLD) GOLD_SINGLE else GEMS_SINGLE
+            listOf(1, BUNDLE_COUNT).map { count ->
+                val discount = if (count == 1) 0 else BUNDLE_DISCOUNT
+                val total = single * count * (100 - discount) / 100
+                ArsenalCrateOffer(
+                    100 + currency.ordinal * 2 + if (count == 1) 0 else 1,
+                    if (count == 1) "Normal crate" else "Normal crates",
+                    currency, count, total, single, discount, normalOdds, inventory.canAddItems(count), inventory.nextId,
+                )
+            }
+        }
+
+    fun crateItem(id: Long): ArsenalItem = ArsenalCatalog.generate(id, Rng(id xor CRATE_SEED).nextLong())
+
+    /** Compatibility for the disposable lab and the earlier shop screen while it is replaced. */
+    fun offers(inventory: ArsenalInventory, day: Long): List<ArsenalMarketOffer> {
+        val wall = day.coerceIn(0, Long.MAX_VALUE / DAY_MILLIS) * DAY_MILLIS
+        val prepared = prepare(inventory, wall, 0)
+        return legacyOffers(view(prepared, requireNotNull(prepared.marketRotation), wall))
+    }
+
+    fun legacyOffers(view: ArsenalMarketView): List<ArsenalMarketOffer> =
+        view.offers.filterNot { it.sold } + view.crates.filter { it.currency == DepotCurrency.GOLD && it.quantity == 1 }.map {
+            ArsenalMarketOffer(it.productId, it.title, it.price, null, false, it.canFit,
+                view.refresh.generation, it.odds, it)
+        }
+
+    fun item(offer: ArsenalMarketOffer, id: Long): ArsenalItem = offer.preview?.copy(id = id) ?: crateItem(id)
 }

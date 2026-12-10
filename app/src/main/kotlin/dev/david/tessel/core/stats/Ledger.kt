@@ -180,9 +180,10 @@ class Tally {
 class Ledger {
     internal var arsenalInventory: dev.david.tessel.core.equipment.ArsenalInventory? = null
 
-    internal fun spendArsenalGold(amount: Int): Boolean {
-        if (amount <= 0 || infiniteGold || infiniteGems || researchCores < amount) return false
-        researchCores -= amount
+    internal fun spendArsenal(gold: Int, gems: Int): Boolean {
+        if (gold < 0 || gems < 0 || infiniteGold || infiniteGems || researchCores < gold || gemBalance < gems) return false
+        researchCores -= gold
+        gemBalance -= gems
         return true
     }
 

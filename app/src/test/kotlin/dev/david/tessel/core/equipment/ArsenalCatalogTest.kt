@@ -35,17 +35,18 @@ class ArsenalCatalogTest {
 
     @Test fun mixedFusionWarnsForHigherMaterialsAndMythicCapsOutput() {
         val materials = listOf(
-            ArsenalItem(1, ArsenalArchetype.PULSE_ENGINE, ArsenalRarity.RARE, 4),
+            ArsenalItem(1, ArsenalArchetype.PULSE_ENGINE, ArsenalRarity.MYTHIC, 9),
             ArsenalItem(2, ArsenalArchetype.IMPACT_ARMOR, ArsenalRarity.COMMON, 2),
-            ArsenalItem(3, ArsenalArchetype.DENSE_AMMO, ArsenalRarity.MYTHIC, 9),
         )
-        val inventory = ArsenalInventory(items = materials.associateBy { it.id }, nextId = 4)
-        val quote = inventory.fusionQuote(listOf(3, 1, 2))!!
+        val inventory = ArsenalInventory(items = materials.associateBy { it.id }, nextId = 3)
+        val quote = inventory.fusionQuote(listOf(2, 1))!!
         assertEquals(ArsenalRarity.UNCOMMON, quote.output.rarity)
         assertTrue(quote.consumesHigherRarity)
-        assertEquals(quote, inventory.fusionQuote(listOf(1, 2, 3)))
-        assertNull(inventory.fusionQuote(listOf(1, 2, 2)))
+        assertTrue(quote.gold > 0)
+        assertEquals(quote, inventory.fusionQuote(listOf(1, 2)))
+        assertNull(inventory.fusionQuote(listOf(1, 1)))
+        assertNull(inventory.fusionQuote(listOf(1, 2, 3)))
         val mythic = inventory.copy(items = materials.associate { it.id to it.copy(rarity = ArsenalRarity.MYTHIC, percent = 9) })
-        assertEquals(ArsenalRarity.MYTHIC, mythic.fusionQuote(listOf(1, 2, 3))!!.output.rarity)
+        assertEquals(ArsenalRarity.MYTHIC, mythic.fusionQuote(listOf(1, 2))!!.output.rarity)
     }
 }

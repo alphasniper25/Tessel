@@ -1,8 +1,13 @@
 package dev.david.tessel.platform.store
 
+import android.os.SystemClock
+import dev.david.tessel.core.content.DepotCurrency
 import dev.david.tessel.core.equipment.ArsenalFile
 import dev.david.tessel.core.equipment.ArsenalMarket
 import dev.david.tessel.core.equipment.ArsenalMarketOffer
+import dev.david.tessel.core.equipment.ArsenalMarketView
+import dev.david.tessel.core.equipment.ArsenalCrateOffer
+import dev.david.tessel.core.equipment.ArsenalRefreshQuote
 import dev.david.tessel.core.equipment.ArsenalCatalog
 import dev.david.tessel.core.equipment.ArsenalChallenge
 import dev.david.tessel.core.equipment.ArsenalChallengeProgress
@@ -21,17 +26,25 @@ import java.io.FileOutputStream
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import java.util.concurrent.TimeUnit
 
-/** Existing inventories are imported into the wallet ledger for atomic Gold purchases. */
+/** Existing inventories are imported into the wallet ledger for atomic account-currency purchases. */
 class ArsenalStore private constructor(
     private val file: File?,
     private val account: LedgerStore?,
     initial: ArsenalInventory?,
+    private val wallMillis: () -> Long,
+    private val elapsedMillis: () -> Long,
 ) {
-    constructor(file: File, account: LedgerStore? = null) : this(file, account, null)
+    constructor(file: File, account: LedgerStore? = null) :
+        this(file, account, null, System::currentTimeMillis, ::platformElapsed)
+
+    internal constructor(file: File, account: LedgerStore, wallMillis: () -> Long, elapsedMillis: () -> Long) :
+        this(file, account, null, wallMillis, elapsedMillis)
 
     /** A disposable preview never reads or writes a player profile. */
-    internal constructor(initial: ArsenalInventory) : this(null, null, initial)
+    internal constructor(initial: ArsenalInventory) :
+        this(null, null, initial, System::currentTimeMillis, ::platformElapsed)
 
     /** A damaged or newer file remains intact and blocks writes. */
     val available: Boolean
@@ -41,8 +54,14 @@ class ArsenalStore private constructor(
     init {
         val existing = account?.state?.value?.arsenalInventory
         val legacy = existing ?: initial ?: load(requireNotNull(file))
-        val loaded = if (account == null || existing != null) legacy else {
-            legacy?.takeIf { account.adoptArsenal(it) }?.let { account.state.value.arsenalInventory }
+        val loaded = if (account == null || legacy == null) legacy else {
+            val prepared = ArsenalMarket.prepare(legacy, wallMillis(), elapsedMillis())
+            when {
+                existing == null -> prepared.takeIf(account::adoptArsenal)?.let { account.state.value.arsenalInventory }
+                prepared == existing -> existing
+                account.replaceArsenal(existing, prepared, 0) -> prepared
+                else -> existing
+            }
         }
         available = loaded != null
         inventory = MutableStateFlow(loaded ?: legacy ?: ArsenalInventory())
@@ -91,7 +110,7 @@ class ArsenalStore private constructor(
         if (updated != quote) return null
         val item = updated.output
         val next = current.copy(items = (current.items - updated.materials.toSet()) + (item.id to item), nextId = item.id + 1)
-        return item.takeIf { persist(next) }
+        return item.takeIf { persist(next, gold = updated.gold) }
     }
 
     /** Day numbers are UTC epoch days supplied by the normal Rewards/Depot entry point. */
@@ -118,22 +137,59 @@ class ArsenalStore private constructor(
         return item.takeIf { persist(next) }
     }
 
-    fun market(day: Long): List<ArsenalMarketOffer> =
-        if (available) account?.state?.value?.arsenalInventory?.let { ArsenalMarket.offers(it, day) }.orEmpty()
-        else emptyList()
+    fun marketView(nowMillis: Long): ArsenalMarketView {
+        val current = marketAt(inventory.value, nowMillis)
+        return ArsenalMarket.view(current, requireNotNull(current.marketRotation), nowMillis)
+    }
+
+    private fun marketAt(current: ArsenalInventory, nowMillis: Long): ArsenalInventory {
+        val now = elapsedMillis()
+        val prepared = ArsenalMarket.prepare(current, nowMillis, now)
+        val rotation = ArsenalMarket.advance(requireNotNull(prepared.marketRotation), now)
+        return prepared.copy(marketRotation = rotation)
+    }
 
     @Synchronized
-    fun checkout(offer: ArsenalMarketOffer, day: Long): ArsenalItem? {
-        if (account == null || offer.day != day) return null
-        val current = inventory.value
-        if (offer !in ArsenalMarket.offers(current, day)) return null
+    fun checkoutGear(offer: ArsenalMarketOffer, nowMillis: Long): ArsenalItem? {
+        if (account == null || offer.sold || !offer.canFit) return null
+        val current = marketAt(inventory.value, nowMillis)
+        val rotation = requireNotNull(current.marketRotation)
+        if (offer !in ArsenalMarket.view(current, rotation, nowMillis).offers) return null
         val item = ArsenalMarket.item(offer, current.nextId)
-        val bits = if (day == current.marketDay) current.marketEquipmentMask else 0
-        val purchased = offer.preview?.slot?.let { bits or (1 shl it.ordinal) } ?: bits
-        val next = current.copy(items = current.items + (item.id to item), nextId = item.id + 1,
-            marketDay = day, marketEquipmentMask = purchased)
-        return item.takeIf { persist(next, offer.gold) }
+        val next = current.copy(
+            items = current.items + (item.id to item),
+            nextId = item.id + 1,
+            marketRotation = rotation.copy(soldMask = rotation.soldMask or (1 shl offer.productId)),
+        )
+        return item.takeIf { persist(next, gold = offer.gold) }
     }
+
+    @Synchronized
+    fun buyCrates(offer: ArsenalCrateOffer): List<ArsenalItem>? {
+        if (account == null || !offer.canFit) return null
+        val current = inventory.value
+        if (offer !in ArsenalMarket.crateOffers(current)) return null
+        val items = List(offer.quantity) { ArsenalMarket.crateItem(current.nextId + it) }
+        val next = current.copy(items = current.items + items.associateBy { it.id }, nextId = current.nextId + items.size)
+        val gold = if (offer.currency == DepotCurrency.GOLD) offer.price else 0
+        val gems = if (offer.currency == DepotCurrency.GEMS) offer.price else 0
+        return items.takeIf { persist(next, gold = gold, gems = gems) }
+    }
+
+    @Synchronized
+    fun refreshMarket(quote: ArsenalRefreshQuote, nowMillis: Long): Boolean {
+        if (account == null) return false
+        val current = marketAt(inventory.value, nowMillis)
+        val refreshed = ArsenalMarket.refresh(requireNotNull(current.marketRotation), quote) ?: return false
+        return persist(current.copy(marketRotation = refreshed), gems = quote.gems)
+    }
+
+    fun market(day: Long): List<ArsenalMarketOffer> =
+        ArsenalMarket.legacyOffers(marketView(day.coerceIn(0, Long.MAX_VALUE / DAY_MILLIS) * DAY_MILLIS))
+
+    fun checkout(offer: ArsenalMarketOffer, day: Long): ArsenalItem? =
+        if (offer.preview == null) offer.crate?.let(::buyCrates)?.singleOrNull()
+        else checkoutGear(offer, day.coerceIn(0, Long.MAX_VALUE / DAY_MILLIS) * DAY_MILLIS)
 
     private fun ArsenalInventory.withPreset(index: Int, preset: ArsenalPreset): ArsenalInventory {
         val edited = presets.toMutableList()
@@ -151,14 +207,15 @@ class ArsenalStore private constructor(
         null
     }
 
-    private fun persist(next: ArsenalInventory, gold: Int = 0): Boolean {
+    private fun persist(next: ArsenalInventory, gold: Int = 0, gems: Int = 0): Boolean {
         if (!available) return false
         if (next == inventory.value) return true
         if (account != null) {
-            if (!account.replaceArsenal(inventory.value, next, gold)) return false
+            if (!account.replaceArsenal(inventory.value, next, gold, gems)) return false
             inventory.value = next
             return true
         }
+        if (gold != 0 || gems != 0) return false
         if (file == null) {
             inventory.value = next
             return true
@@ -188,5 +245,13 @@ class ArsenalStore private constructor(
     companion object {
         private const val DAILY_SEED = 0x54455353454C3244L
         private const val CHALLENGE_SEED = 0x54455353454C3243L
+        private const val DAY_MILLIS = 24 * 60 * 60 * 1000L
+
+        private fun platformElapsed(): Long = try {
+            SystemClock.elapsedRealtime()
+        } catch (_: RuntimeException) {
+            // Host JVM tests without Android's native clock still need a monotonic clock.
+            TimeUnit.NANOSECONDS.toMillis(System.nanoTime()).coerceAtLeast(0)
+        }
     }
 }

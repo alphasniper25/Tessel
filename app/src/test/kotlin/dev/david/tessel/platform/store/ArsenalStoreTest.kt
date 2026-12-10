@@ -18,6 +18,11 @@ import java.util.concurrent.Executors
 class ArsenalStoreTest {
     @get:Rule val folder = TemporaryFolder()
     private fun saveFile() = File(folder.root, "arsenal.bin")
+    private fun ledgerFile() = File(folder.root, "ledger.dat")
+    private fun account(gold: Int = 0): LedgerStore {
+        ledgerFile().writeBytes(Ledger().apply { grantTestCurrency(gold, 0) }.write())
+        return LedgerStore(ledgerFile())
+    }
 
     @Test fun freshAndPersistedPresetsRemainIndependentWithSharedItems() {
         val file = saveFile()
@@ -49,8 +54,9 @@ class ArsenalStoreTest {
 
     @Test fun fusionRevalidatesAllPresetsAndFavoritesAndCannotConsumeTwice() {
         val file = saveFile()
-        val store = ArsenalStore(file)
-        val materials = (10L..12L).map { store.claimDailyCrate(it)!! }
+        val account = account(gold = 1000)
+        val store = ArsenalStore(file, account)
+        val materials = (10L..11L).map { store.claimDailyCrate(it)!! }
         val ids = materials.map { it.id }
         val quote = store.fusionQuote(ids)!!
         val item = materials.first()
@@ -60,27 +66,33 @@ class ArsenalStoreTest {
         assertTrue(store.setFavorite(item.id, true))
         assertNull(store.fuse(quote))
         assertTrue(store.setFavorite(item.id, false))
+        assertEquals(1000, account.state.value.gold)
 
         assertEquals(quote.output, store.fuse(quote))
-        val loaded = ArsenalStore(file)
+        val reloaded = LedgerStore(ledgerFile())
+        val loaded = ArsenalStore(file, reloaded)
+        assertEquals(1000 - quote.gold, reloaded.state.value.gold)
         assertEquals(listOf(quote.output), loaded.state.value.items.values.toList())
         assertNull(loaded.fuse(quote))
         assertTrue(loaded.claimDailyCrate(13)!!.id > quote.output.id)
     }
 
     @Test fun unavailableDiskLeavesMaterialsAndQuoteUsableAfterRetry() {
-        val file = saveFile()
-        val store = ArsenalStore(file)
-        val ids = (15L..17L).map { store.claimDailyCrate(it)!!.id }
+        val account = account()
+        val store = ArsenalStore(saveFile(), account)
+        val ids = (15L..16L).map { store.claimDailyCrate(it)!!.id }
         val quote = store.fusionQuote(ids)!!
-        val backup = folder.root.toPath().resolve("arsenal-backup.bin")
-        Files.move(file.toPath(), backup)
-        Files.createDirectory(file.toPath())
+        assertNull(store.fuse(quote))
+        account.grantTestCurrency(500, 0)
+        account.settle()
+        val obstruction = folder.root.toPath().resolve("ledger.dat.new")
+        Files.createDirectory(obstruction)
         assertNull(store.fuse(quote))
         assertEquals(ids, store.state.value.items.keys.toList())
-        Files.delete(file.toPath())
-        Files.move(backup, file.toPath())
+        assertEquals(500, account.state.value.gold)
+        Files.delete(obstruction)
         assertEquals(quote.output, store.fuse(quote))
+        assertEquals(500 - quote.gold, account.state.value.gold)
     }
 
     @Test fun competingDailyClaimsPersistOneItemAcrossRelaunch() {
@@ -112,28 +124,28 @@ class ArsenalStoreTest {
 
     @Test fun challengeRewardsUseCountedProgressAndSurviveFusionWithoutDuplicateClaims() {
         val file = saveFile()
-        val store = ArsenalStore(file)
-        val ledger = Ledger()
-        val before = ArsenalChallengeProgress.fromLedger(ledger)
-        ledger.record(RunEntry(
+        val account = account(gold = 500)
+        val store = ArsenalStore(file, account)
+        val before = ArsenalChallengeProgress.fromLedger(account.state.value)
+        assertNull(store.claimChallenge(ArsenalChallenge.FIRST_BOSS, before))
+        account.record(RunEntry(
             endedAt = 1, difficulty = Difficulty.NORMAL, stage = 50, seconds = 100, score = 1000,
             kills = 100, coins = 10, bosses = 1, players = 1, killedBy = -1, left = false, damage = 100,
             shots = 20, hitsTaken = 2, downed = 0, revives = 0, upgrades = 3, won = true,
         ))
-        ledger.setTestWallet(true, false)
-        val whileTesting = ArsenalChallengeProgress.fromLedger(ledger)
-        assertNull(store.claimChallenge(ArsenalChallenge.FIRST_BOSS, before))
+        account.setTestWallet(true, false)
+        val whileTesting = ArsenalChallengeProgress.fromLedger(account.state.value)
         assertNull(store.claimChallenge(ArsenalChallenge.FIRST_BOSS, whileTesting))
-        ledger.setTestWallet(false, false)
-        val progress = ArsenalChallengeProgress.fromLedger(ledger)
+        account.setTestWallet(false, false)
+        val progress = ArsenalChallengeProgress.fromLedger(account.state.value)
         val firstChallenges = listOf(ArsenalChallenge.FIRST_BOSS, ArsenalChallenge.HUNDRED_ENEMIES, ArsenalChallenge.FIRST_VICTORY)
         val granted = firstChallenges.map { challenge ->
             store.claimChallenge(challenge, progress)!!.also { assertEquals(challenge.reward, it.rarity) }
         }
-        val result = store.fuse(store.fusionQuote(granted.map { it.id })!!)!!
+        val result = store.fuse(store.fusionQuote(granted.take(2).map { it.id })!!)!!
 
-        val loaded = ArsenalStore(file)
-        assertEquals(setOf(result.id), loaded.state.value.items.keys)
+        val loaded = ArsenalStore(file, LedgerStore(ledgerFile()))
+        assertEquals(setOf(result.id, granted.last().id), loaded.state.value.items.keys)
         assertEquals(firstChallenges.toSet(), loaded.state.value.claimedChallenges)
         for (challenge in firstChallenges) assertNull(loaded.claimChallenge(challenge, progress))
     }
@@ -144,7 +156,7 @@ class ArsenalStoreTest {
         val item = store.claimDailyCrate(22)!!
         assertTrue(store.equip(0, item.slot, item.id))
         val initial = file.readBytes()
-        val legacy = initial.copyOf(initial.size - 11).also { it[4] = 1 }
+        val legacy = initial.copyOf(initial.size - 12).also { it[4] = 1 }
         file.writeBytes(legacy)
 
         val loaded = ArsenalStore(file)
@@ -152,6 +164,6 @@ class ArsenalStoreTest {
         assertEquals(listOf(item), loaded.state.value.snapshot().items)
         assertTrue(loaded.state.value.claimedChallenges.isEmpty())
         assertTrue(loaded.renamePreset(0, "Renamed"))
-        assertEquals(3, file.readBytes()[4].toInt())
+        assertEquals(4, file.readBytes()[4].toInt())
     }
 }
