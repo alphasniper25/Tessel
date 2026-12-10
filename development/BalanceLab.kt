@@ -80,7 +80,7 @@ private class BalanceLab(private val seed: Long, private val garage: Boolean) {
                     world.skipTo(stage - 1)
                     world.devOpenShop()
                     pilot.coins[0] = 2_500
-                    train(index, 4)
+                    shop(world, 0, index % 4, index % 3, rng, secret = false)
                     world.nextStage()
                 } else world.skipTo(stage)
             }
@@ -104,7 +104,6 @@ private class BalanceLab(private val seed: Long, private val garage: Boolean) {
             if (world.phase == Phase.SHOP) {
                 if (!campaign) break
                 bought += shop(world, 0, index % 4, index % 3, rng, index % 4 == 0)
-                bought += train(index + ticks, 3)
                 world.nextStage()
             }
             ai.drive(world, 0, input[0])
@@ -117,18 +116,7 @@ private class BalanceLab(private val seed: Long, private val garage: Boolean) {
             loadout.items.size, ticks, pilot.alive(0), world.victory, pilot.hp[0], startHealth,
             pilot.dealt[0] - startingDamage, pilot.taken[0], pilot.kills[0] - startingKills,
             pilot.earned[0] - startingCoins, world.bossesDown - startingBosses, bought,
-            world.shop.arsenalRunShop(world, 0)?.purchaseCount ?: 0, pilot.magnet(0))
-    }
-
-    private fun train(index: Int, count: Int): Int {
-        var bought = 0
-        repeat(count) { attempt ->
-            val quotes = world.shop.arsenalRunShop(world, 0) ?: return bought
-            val affordable = (quotes.ranks + quotes.equipment + quotes.passives).filter { it.blocked == null }
-            if (affordable.isEmpty()) return bought
-            if (world.shop.buySkill(world, 0, affordable[(index + attempt) % affordable.size].action)) bought++
-        }
-        return bought
+            world.shop.arsenalRunSummary(world, 0)?.purchaseCount ?: 0, pilot.magnet(0))
     }
 
     fun pickup(index: Int): List<Any> {
