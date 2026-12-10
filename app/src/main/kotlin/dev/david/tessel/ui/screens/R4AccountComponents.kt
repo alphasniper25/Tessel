@@ -125,13 +125,14 @@ internal fun R4Modal(
     onClose: () -> Unit,
     wide: Boolean = false,
     widthFraction: Float = if (wide) .82f else .54f,
+    heightFraction: Float = .82f,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val c = Theme.colors
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
             Modifier.fillMaxWidth(widthFraction).then(
-                if (wide) Modifier.fillMaxHeight(.82f) else Modifier.heightIn(max = 320.dp),
+                if (wide) Modifier.fillMaxHeight(heightFraction) else Modifier.heightIn(max = 320.dp),
             ).r4Panel().padding(10.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {

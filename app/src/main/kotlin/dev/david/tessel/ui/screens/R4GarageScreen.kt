@@ -205,7 +205,7 @@ private fun GearPicker(
         txn.save({ store.equip(preset, slot, next) }, onClose)
         return true
     }
-    R4Modal("Select ${slot.title}", close, wide = true, widthFraction = .9f) {
+    R4Modal("Select ${slot.title}", close, wide = true, widthFraction = .9f, heightFraction = .9f) {
         Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             Column(Modifier.weight(.59f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -261,7 +261,7 @@ private fun GearPicker(
                 }
             }
             BoxWithConstraints(Modifier.weight(.41f).fillMaxHeight().r4Panel().padding(8.dp)) {
-                val detailsHeight = maxHeight * .3f
+                val detailsHeight = maxHeight * if (maxHeight < 220.dp) .22f else .3f
                 Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     val tank = draft ?: inventory.snapshot()
                     FitText(item?.title ?: "Current loadout", 17f, item?.let { arsenalRarityTint(it.rarity) } ?: c.ink,
@@ -276,9 +276,9 @@ private fun GearPicker(
                         if (item != null && draft != null) {
                             if (slot == ArsenalSlot.BODY) FitText("${draft.availableSlots().size} slots available", 13f, c.ink2,
                                 Modifier.testTag("r4-draft-slot-count"))
-                            R4Compare(inventory, item, frame, ledger, settings)
-                            if (!item.archetype.gameplay) FitText("Visual equipment", 12f, c.ink2)
-                            FitText("Keyboard: Enter previews, Shift+Enter equips", 12f, c.ink2, maxLines = 2)
+                            if (item.archetype.gameplay) R4Compare(inventory, item, frame, ledger, settings)
+                            else FitText("Visual equipment · No stat change", 12f, c.ink2, Modifier.fillMaxWidth(), maxLines = 2)
+                            FitText("Keyboard: Shift+Enter equips", 12f, c.ink2, Modifier.fillMaxWidth(), maxLines = 2)
                         }
                         R4Message(txn.message)
                     }
