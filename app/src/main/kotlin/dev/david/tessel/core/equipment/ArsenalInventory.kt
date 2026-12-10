@@ -1,5 +1,6 @@
 package dev.david.tessel.core.equipment
 
+import dev.david.tessel.core.balance.GameBalance
 import dev.david.tessel.core.content.TankEvolution
 import dev.david.tessel.core.rng.Rng
 import java.nio.ByteBuffer
@@ -13,6 +14,18 @@ data class ArsenalPreset internal constructor(val name: String, val slots: Map<A
 @ConsistentCopyVisibility
 data class ArsenalLoadout internal constructor(val items: List<ArsenalItem>) {
     fun bonus(stat: ArsenalStat, frame: TankEvolution): Int = items.sumOf { it.bonus(stat, frame) }
+
+    /** The largest item counts in full; additional items contributing to the same stat have reduced weight. */
+    internal fun balancedBonus(stat: ArsenalStat, frame: TankEvolution): Float {
+        var strongest = 0
+        var total = 0
+        for (item in items) {
+            val value = item.bonus(stat, frame)
+            strongest = maxOf(strongest, value)
+            total += value
+        }
+        return strongest + (total - strongest) * GameBalance.Arsenal.Campaign.stackContribution
+    }
 
     fun availableSlots(): List<ArsenalSlot> =
         ArsenalSlot.available(items.firstOrNull { it.slot == ArsenalSlot.BODY }?.rarity)

@@ -1,6 +1,28 @@
 {
   "schemaVersion": 2,
   "arsenal": {
+    "combatTree": {
+      "rareExtraSlots": 1,
+      "legendaryExtraSlots": 2,
+      "directDamageExtraSlots": 1,
+      "rarityChanceBpPerGrade": 220,
+      "familyWeightBpPerGrade": 550
+    },
+    "campaign": {
+      "projectileDamage": 0.94,
+      "fireRate": 0.96,
+      "criticalBonus": 0.88,
+      "stackContribution": 0.55,
+      "enemyHull": 0.97,
+      "bossHull": 0.97,
+      "coinPickup": 1.15,
+      "bossCoinPickup": 1.2,
+      "clearBase": 1.18,
+      "killBonus": 1.2,
+      "bossClearBase": 12,
+      "cardPrice": 0.93,
+      "rerollPrice": 0.83
+    },
     "capacity": {
       "rearVents": 1,
       "impactEffect": 2,
@@ -1676,7 +1698,7 @@
       "SPEED": {
         "secondaryStep": 0.0,
         "basePrice": 10,
-        "maxLevel": 10,
+        "maxLevel": 12,
         "step": 0.045,
         "runCap": 10,
         "firstStage": 1,
@@ -1703,7 +1725,7 @@
       "MAGNET": {
         "secondaryStep": 0.0,
         "basePrice": 6,
-        "maxLevel": 8,
+        "maxLevel": 10,
         "step": 0.25,
         "runCap": 8,
         "firstStage": 1,
@@ -1793,7 +1815,7 @@
       "DRONE_POWER": {
         "secondaryStep": 0.0,
         "basePrice": 18,
-        "maxLevel": 5,
+        "maxLevel": 6,
         "step": 0.1,
         "runCap": 5,
         "firstStage": 1,

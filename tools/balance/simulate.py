@@ -17,18 +17,20 @@ import statistics
 import subprocess
 import tempfile
 import time
+import zipfile
 
 from generate import ASSET, ROOT, SCHEMA, config_checksum, generate, load
 
 CORE = ROOT / "app/src/main/kotlin/dev/david/tessel/core"
+PALETTE = CORE.parent / "design/Palette.kt"
 LAB = (ROOT / "development/HeadlessMonth.kt", ROOT / "development/BalanceLab.kt")
 GRADES = ("common", "uncommon", "rare", "epic", "legendary", "mythic")
 COUNTS = {
     "equipment": 110_000, "combat": 10_032, "boss": 240,
-    "campaign": 16, "pickup": 2_000, "loot": 20_000,
+    "campaign": 16, "calibration": 528, "pickup": 2_000, "loot": 20_000,
 }
 CHUNK = {"equipment": 10_000, "combat": 836, "boss": 40, "campaign": 4,
-         "pickup": 500, "loot": 2_000}
+         "pickup": 500, "loot": 2_000, "calibration": 24}
 
 
 def atomic_text(path, text):
@@ -78,11 +80,54 @@ def kotlin_compiler():
             (stdlib,))
 
 
-def artifact(out, generated):
-    sources = [p for p in sorted(CORE.rglob("*.kt")) if p.name != "GameBalance.kt"] + list(LAB)
+def historical_core(out, reference):
+    commit = subprocess.check_output(["git", "rev-parse", "--verify", reference + "^{commit}"],
+                                     cwd=ROOT, text=True).strip()
+    folder = out / "historical-source" / commit
+    relative = CORE.relative_to(ROOT)
+    if not (folder / relative).is_dir() or not (folder / PALETTE.relative_to(ROOT)).is_file():
+        folder.mkdir(parents=True, exist_ok=True)
+        archive = folder / "source.zip"
+        subprocess.run(["git", "archive", "--format=zip", "-o", str(archive), commit,
+                        relative.as_posix(), PALETTE.relative_to(ROOT).as_posix(), "development/HeadlessMonth.kt"], cwd=ROOT, check=True)
+        with zipfile.ZipFile(archive) as source:
+            source.extractall(folder)
+        archive.unlink()
+    return folder, commit
+
+
+def artifact(out, generated, task=None, reference=None):
+    core, lab, palette = CORE, list(LAB), PALETTE
+    main = "BalanceLabKt"
+    if task == "calibration":
+        main = "CampaignCalibrationKt"
+        lab = [ROOT / "development/CampaignCalibration.kt"]
+        if reference:
+            historical, _ = historical_core(out, reference)
+            core = historical / CORE.relative_to(ROOT)
+            palette = historical / PALETTE.relative_to(ROOT)
+            generated = (core / "balance/GameBalance.kt").read_text(encoding="utf-8")
+            adapter = historical / "LegacyCalibration.kt"
+            atomic_text(adapter, """package dev.david.tessel.core.sim
+
+import dev.david.tessel.core.content.SkillGraph
+import dev.david.tessel.core.rng.Rng
+
+@Suppress("UNUSED_PARAMETER")
+internal fun calibrationEquip(world: World, build: Int, rng: Rng): Int = 0
+
+internal fun calibrationSkill(world: World): Boolean =
+    SkillGraph.nodes.any { world.shop.buySkill(world, 0, it.id) }
+""")
+            if (core / "equipment/ArsenalCatalog.kt").is_file():
+                adapter = ROOT / "development/CalibrationEquipment.kt"
+            lab += [historical / "development/HeadlessMonth.kt", adapter]
+        else:
+            lab += [LAB[0], ROOT / "development/CalibrationEquipment.kt"]
+    sources = [p for p in sorted(core.rglob("*.kt")) if p.name != "GameBalance.kt"] + [palette] + lab
     digest = hashlib.sha256(generated.encode())
     for path in sources + [Path(__file__)]:
-        digest.update(path.relative_to(ROOT).as_posix().encode())
+        digest.update(path.name.encode())
         digest.update(path.read_bytes())
     fingerprint = digest.hexdigest()
     cached = out / "compiler-cache" / fingerprint
@@ -104,7 +149,7 @@ def artifact(out, generated):
             raise SystemExit(f"Standalone Kotlin compile failed. See {log}")
         os.replace(temporary_jar, jar)
     return fingerprint, [executable("java"), "-Xmx330m", "-cp", os.pathsep.join((str(jar), *runtime)),
-                         "dev.david.tessel.core.sim.BalanceLabKt"]
+                         f"dev.david.tessel.core.sim.{main}"]
 
 
 def rows(path):
@@ -137,11 +182,25 @@ def summary(kind, data):
     result = {"samples": len(data)}
 
     def numeric(field):
-        values = sorted(float(row[field]) for row in data)
+        values = sorted(float(row[field]) for row in data
+                        if kind != "calibration" or float(row[field]) >= 0)
+        if not values:
+            return {"mean": 0.0, "max": 0.0, "p95": 0.0}
         return {"mean": round(statistics.fmean(values), 4), "max": values[-1],
                 "p95": values[math.ceil(0.95 * len(values)) - 1]}
 
-    if kind == "equipment":
+    if kind == "calibration":
+        result.update(
+            frame_difficulty_pairs=len({(row["frame"], row["difficulty"]) for row in data}),
+            loadouts=dict(Counter(row["loadout"] for row in data)),
+            boss_clears=sum(int(row["boss_ticks"]) >= 0 for row in data),
+            alive=sum(row["alive"] == "true" for row in data),
+            first_shop_reached=sum(int(row["first_wallet"]) >= 0 for row in data),
+        )
+        fields = ("damage", "fire_rate", "dps", "crit_power", "ram", "drone", "max_hp", "dealt", "shots",
+                  "taken", "kills", "income", "first_wallet", "first_affordable", "first_reroll_price",
+                  "card_buys", "skill_buys", "rerolls", "first_purchase_stage", "end_stage", "boss_ticks", "boss_income")
+    elif kind == "equipment":
         result.update(body_capacity=dict(sorted(Counter((f"{row['body']}:{row['slots']}" for row in data)).items())),
                       nonempty_builds=sum(int(row["slots"]) > 0 for row in data),
                       frames=len({row["frame"] for row in data}),
@@ -179,16 +238,16 @@ def summary(kind, data):
 
 def simulate(options, config, generated):
     started = time.monotonic()
-    fingerprint, command = artifact(options.out, generated)
+    fingerprint, command = artifact(options.out, generated, options.task, options.reference)
     compile_seconds = time.monotonic() - started
     observed = subprocess.check_output([*command, "checksum", options.mode, "0", "0", "0"], text=True).strip()
-    if observed != config_checksum(config):
+    if not options.reference and observed != config_checksum(config):
         raise RuntimeError("The JVM balance checksum differs from the requested master's checksum.")
     name = f"{options.mode}-{options.seed}-{fingerprint[:12]}-{options.task}"
     output = options.out / name
     output.mkdir(parents=True, exist_ok=True)
     if options.task in ("full", "quick"):
-        counts = COUNTS if options.task == "full" else {
+        counts = {kind: count for kind, count in COUNTS.items() if kind != "calibration"} if options.task == "full" else {
             "equipment": 360, "combat": 132, "boss": 40, "campaign": 4, "pickup": 132, "loot": 80,
         }
     elif options.task == "economy":
@@ -216,7 +275,7 @@ def simulate(options, config, generated):
             results[kind].update(seconds=round(time.monotonic() - phase, 2),
                                  cached_shards=sum(cached for _, cached in shards), shards=len(shards))
             print(f"{kind}: {count:,} scenarios in {results[kind]['seconds']:.2f} s", flush=True)
-    report = {"configuration": str(options.config), "config_checksum": observed, "source_fingerprint": fingerprint,
+    report = {"configuration": str(options.config) if not options.reference else options.reference, "config_checksum": observed, "source_fingerprint": fingerprint,
               "mode": options.mode, "seed": options.seed, "workers": options.workers,
               "compile_or_cache_seconds": round(compile_seconds, 2), "results": results}
     if options.against:
@@ -300,12 +359,15 @@ def main():
     parser.add_argument("--out", type=Path, default=ROOT.parent / "Builds/Balance")
     parser.add_argument("--mode", choices=("base", "garage"), default="garage")
     parser.add_argument("--against", type=Path)
+    parser.add_argument("--reference", help="Historical Git commit for the calibration task")
     parser.add_argument("--seed", type=int, default=20261210)
     parser.add_argument("--samples", type=int)
     parser.add_argument("--workers", type=int, default=min(4, os.cpu_count() or 1))
     options = parser.parse_args()
     if not 1 <= options.workers <= 8 or options.samples is not None and options.samples < 1:
         parser.error("Use positive sample counts and 1–8 workers.")
+    if options.reference and options.task != "calibration":
+        parser.error("--reference is only available for calibration")
     options.out = options.out.resolve()
     options.config = options.config.resolve()
     options.out.mkdir(parents=True, exist_ok=True)

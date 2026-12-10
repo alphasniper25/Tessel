@@ -45,11 +45,14 @@ object CampaignEconomy {
     fun purchaseScale(stage:Int) = purchaseScales[stage.coerceIn(1,50)-1]*shopShare(stage)
     fun priceScale(stage:Int)=PRICE_GROWTH.pow(stage.coerceIn(1,50)-1)
     fun pickupBase(stage:Int)=PICKUP_GROWTH.pow(stage.coerceIn(1,50)-1).toFloat()
-    fun clearReward(stage:Int,collected:Int,kills:Int,difficulty:Difficulty):Int{
+    fun clearReward(stage:Int,collected:Int,kills:Int,difficulty:Difficulty, arsenal:Boolean=false,boss:Boolean=false):Int{
         val b=band(stage);val scale=priceScale(stage)
         val multiplier=B.Economy.DifficultyRewards[difficulty.ordinal].clearMultiplier
-        val extra=collected.coerceAtLeast(0)*b.pickupShare+kills.coerceAtLeast(0)*b.killBonus*scale
-        return ((b.base*scale+extra.coerceAtMost(b.bonusCap*scale))*multiplier).roundToInt().coerceAtLeast(1)
+        val tuning = B.Arsenal.Campaign
+        val base = if (arsenal) b.base * tuning.clearBase + if (boss) tuning.bossClearBase else 0 else b.base
+        val perKill = b.killBonus * if (arsenal) tuning.killBonus else 1f
+        val extra = collected.coerceAtLeast(0) * b.pickupShare + kills.coerceAtLeast(0) * perKill * scale
+        return ((base.toDouble() * scale + extra.coerceAtMost(b.bonusCap * scale)) * multiplier).roundToInt().coerceAtLeast(1)
     }
     // Each seat receives full pickup value up to a generous wave allowance.
     // Extra pickups still pay, but the marginal rate gradually falls from stage 10.

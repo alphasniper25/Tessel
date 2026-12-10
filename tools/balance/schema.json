@@ -10,6 +10,106 @@
     "arsenal": {
       "type": "object",
       "properties": {
+        "combatTree": {
+          "type": "object",
+          "properties": {
+            "rareExtraSlots": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2
+            },
+            "legendaryExtraSlots": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2
+            },
+            "directDamageExtraSlots": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2
+            },
+            "rarityChanceBpPerGrade": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2500
+            },
+            "familyWeightBpPerGrade": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2500
+            }
+          }
+        },
+        "campaign": {
+          "type": "object",
+          "properties": {
+            "projectileDamage": {
+              "type": "number",
+              "minimum": 0.2,
+              "maximum": 3.0
+            },
+            "fireRate": {
+              "type": "number",
+              "minimum": 0.2,
+              "maximum": 3.0
+            },
+            "criticalBonus": {
+              "type": "number",
+              "minimum": 0.2,
+              "maximum": 3.0
+            },
+            "stackContribution": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "enemyHull": {
+              "type": "number",
+              "minimum": 0.2,
+              "maximum": 3.0
+            },
+            "bossHull": {
+              "type": "number",
+              "minimum": 0.2,
+              "maximum": 3.0
+            },
+            "coinPickup": {
+              "type": "number",
+              "minimum": 0.2,
+              "maximum": 3.0
+            },
+            "bossCoinPickup": {
+              "type": "number",
+              "minimum": 0.2,
+              "maximum": 3.0
+            },
+            "clearBase": {
+              "type": "number",
+              "minimum": 0.2,
+              "maximum": 3.0
+            },
+            "killBonus": {
+              "type": "number",
+              "minimum": 0.2,
+              "maximum": 3.0
+            },
+            "bossClearBase": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100
+            },
+            "cardPrice": {
+              "type": "number",
+              "minimum": 0.2,
+              "maximum": 3.0
+            },
+            "rerollPrice": {
+              "type": "number",
+              "minimum": 0.2,
+              "maximum": 3.0
+            }
+          }
+        },
         "capacity": {
           "type": "object",
           "properties": {

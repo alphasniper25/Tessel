@@ -2,7 +2,7 @@
 package dev.david.tessel.core.balance
 
 object GameBalance {
-    const val CHECKSUM = "7fb538ef47f4366899eae049110e024fb809bd6b35977d68f0a754ba733e438d"
+    const val CHECKSUM = "8732e1766ed8c34dc1af01836aef6cd8e6f14535b5b85327e73be937a7ba68e8"
     class DifficultyTuning(
         val spawn: Float,
         val speed: Float,
@@ -146,6 +146,28 @@ object GameBalance {
     )
     const val schemaVersion: Int = 2
     object Arsenal {
+        object CombatTree {
+            const val rareExtraSlots: Int = 1
+            const val legendaryExtraSlots: Int = 2
+            const val directDamageExtraSlots: Int = 1
+            const val rarityChanceBpPerGrade: Int = 220
+            const val familyWeightBpPerGrade: Int = 550
+        }
+        object Campaign {
+            const val projectileDamage: Float = 0.94f
+            const val fireRate: Float = 0.96f
+            const val criticalBonus: Float = 0.88f
+            const val stackContribution: Float = 0.55f
+            const val enemyHull: Float = 0.97f
+            const val bossHull: Float = 0.97f
+            const val coinPickup: Float = 1.15f
+            const val bossCoinPickup: Float = 1.2f
+            const val clearBase: Float = 1.18f
+            const val killBonus: Float = 1.2f
+            const val bossClearBase: Int = 12
+            const val cardPrice: Float = 0.93f
+            const val rerollPrice: Float = 0.83f
+        }
         object Capacity {
             const val rearVents: Int = 1
             const val impactEffect: Int = 2
@@ -810,10 +832,10 @@ object GameBalance {
             val VELOCITY = UpgradeTuning(7, 10, 10, 0.1f, 0.0f, 1, "RETIRED")
             val PIERCE = UpgradeTuning(28, 5, 3, 1.0f, 0.0f, 1, "NON_MELEE")
             val RANGE = UpgradeTuning(7, 10, 10, 0.12f, 0.0f, 1, "NON_MELEE")
-            val SPEED = UpgradeTuning(10, 10, 10, 0.045f, 0.0f, 1, "ALL")
+            val SPEED = UpgradeTuning(10, 12, 10, 0.045f, 0.0f, 1, "ALL")
             val MAX_HEALTH = UpgradeTuning(21, 10, 7, 1.0f, 0.0f, 1, "ALL")
             val WEALTH = UpgradeTuning(18, 10, 5, 0.15f, 0.0f, 1, "ALL")
-            val MAGNET = UpgradeTuning(6, 8, 8, 0.25f, 0.0f, 1, "ALL")
+            val MAGNET = UpgradeTuning(6, 10, 8, 0.25f, 0.0f, 1, "ALL")
             val CALIBER = UpgradeTuning(8, 8, 8, 0.15f, 0.0f, 1, "NON_MELEE")
             val RAM_DAMAGE = UpgradeTuning(15, 15, 15, 1.0f, 0.0f, 1, "MELEE")
             val HEAL_POWER = UpgradeTuning(17, 5, 5, 1.0f, 0.0f, 1, "ALL")
@@ -823,7 +845,7 @@ object GameBalance {
             val CORE_BREAKER = UpgradeTuning(168, 1, 1, 0.8f, 0.0f, 1, "NON_MELEE")
             val REGEN = UpgradeTuning(20, 3, 3, 1.0f, 0.0f, 1, "ALL")
             val SHIELD_RECHARGE = UpgradeTuning(23, 4, 4, 0.12f, 0.0f, 1, "MELEE")
-            val DRONE_POWER = UpgradeTuning(18, 5, 5, 0.1f, 0.0f, 1, "DRONE")
+            val DRONE_POWER = UpgradeTuning(18, 6, 5, 0.1f, 0.0f, 1, "DRONE")
             val RESERVE_POWER = UpgradeTuning(30, 40, 40, 0.03f, 0.0f, 15, "ALL")
             val RESERVE_HULL = UpgradeTuning(52, 12, 12, 1.0f, 0.0f, 15, "ALL")
             val RESERVE_DRIVE = UpgradeTuning(28, 30, 30, 0.012f, 0.0f, 15, "ALL")

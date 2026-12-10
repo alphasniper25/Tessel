@@ -793,7 +793,10 @@ class World(seed: Long = 1L) {
     fun spawnEnemy(type: Int, x: Float, y: Float): Int {
         val def = Bestiary.of(type)
         val lancerHull=if(type==Bestiary.LANCER && stage==10 && difficulty==Difficulty.IMPOSSIBLE) .85f else 1f
-        val hp = (if (def.boss) def.hp * bossHpScale() else def.hp * enemyHpScale()) * devHealth[type] * lancerHull
+        val soloHull = if (players.calibratedArsenal(0)) {
+            if (def.boss) B.Arsenal.Campaign.bossHull else B.Arsenal.Campaign.enemyHull
+        } else 1f
+        val hp = (if (def.boss) def.hp * bossHpScale() else def.hp * enemyHpScale()) * devHealth[type] * lancerHull * soloHull
         val i = enemies.add(nextId++, type, x, y, hp)
         if (i >= 0) { brains.prepare(i);onEncounter?.invoke(type,stage) }
         return i
@@ -1434,7 +1437,7 @@ class World(seed: Long = 1L) {
         repeat(drops) {
             val a = rng.range(0f, TWO_PI)
             val s = rng.range(60f, fling)
-            coins.add(nextId++, e.x[j], e.y[j], cos(a) * s, sin(a) * s, coinValueFor(owner))
+            coins.add(nextId++, e.x[j], e.y[j], cos(a) * s, sin(a) * s, coinValueFor(owner, def.boss))
         }
         brains.died(j)
         if (def.boss) {
@@ -1451,8 +1454,11 @@ class World(seed: Long = 1L) {
     }
 
     /** Wealth adds a fraction; the fraction becomes an extra coin that often. */
-    private fun coinValueFor(p: Int): Int {
-        val exact = coinBase * (1f + players.wealth(p)) * difficulty.coinValue
+    private fun coinValueFor(p: Int, boss: Boolean): Int {
+        val scale = if (players.calibratedArsenal(p)) {
+            if (boss) B.Arsenal.Campaign.bossCoinPickup else B.Arsenal.Campaign.coinPickup
+        } else 1f
+        val exact = coinBase * (1f + players.wealth(p)) * difficulty.coinValue * scale
         val whole = exact.toInt()
         return if (rng.nextFloat() < exact - whole) whole + 1 else whole
     }
@@ -1855,7 +1861,9 @@ class World(seed: Long = 1L) {
         phase = Phase.SHOP
         players.techniqueActive.fill(0)
         if (!practice && !duel.on) for (p in 0 until playerCount) if (players.present[p]) {
-            val bonus = dev.david.tessel.core.content.StageRewards.coins(stage, players.earned[p] - stageEarned[p], players.kills[p] - stageKills[p], difficulty)
+            val bonus = CampaignEconomy.clearReward(stage, players.earned[p] - stageEarned[p],
+                players.kills[p] - stageKills[p], difficulty, arsenal = players.calibratedArsenal(p),
+                boss = isBossStage())
             players.coins[p] = CampaignEconomy.addCoins(players.coins[p], bonus)
             players.earned[p] = CampaignEconomy.addCoins(players.earned[p], bonus)
             val growth=CampaignScaling.hullGrowth(stage)

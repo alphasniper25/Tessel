@@ -327,6 +327,7 @@ class Shop {
         if(w.players.character[p] == dev.david.tessel.core.content.CharacterDef.BALANCED) total *= B.Shop.balancedMultiplier
         total *= 1.0 - w.players.skill(p,SkillBonus.CARD_DISCOUNT)*.01
         total *= w.players.runLayers[p].discount(GeneralTrack.TRADE)
+        if (w.players.calibratedArsenal(p)) total *= B.Arsenal.Campaign.cardPrice
         return total.roundToInt().coerceAtLeast(1)
     }
 
@@ -389,7 +390,8 @@ class Shop {
     fun freeRefreshesLeft(w:World,p:Int)=(w.players.skill(p,SkillBonus.FREE_REFRESH)-freeUsed[p]).coerceAtLeast(0)
     fun rerollPrice(w: World, p: Int): Int =
         if(freeRefreshesLeft(w,p)>0)0 else (Upgrades.rerollPrice(w.stage,rerolls[p])*(1.0-w.players.skill(p,SkillBonus.REROLL_DISCOUNT)*.01)*w.players.runLayers[p].discount(GeneralTrack.REFRESH)*
-            (if(rerolls[p]==0 && w.players.has(p,Perks.SECOND_LOOK))B.Tanks.Perks.firstRerollPercent/100.0 else 1.0)).roundToInt().coerceAtLeast(1)
+            (if(rerolls[p]==0 && w.players.has(p,Perks.SECOND_LOOK))B.Tanks.Perks.firstRerollPercent/100.0 else 1.0)*
+            (if (w.players.calibratedArsenal(p)) B.Arsenal.Campaign.rerollPrice else 1f)).roundToInt().coerceAtLeast(1)
 
     fun canReroll(w: World, p: Int) = p in 0 until w.playerCount &&
         !perkPending(p) && (0 until SHOP_SLOTS).any { !locked(p,it) || maxed(w,p,it) } && w.players.coins[p] >= rerollPrice(w, p) &&
