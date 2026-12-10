@@ -30,7 +30,7 @@ class R4AccountInteractionTest {
         ui.setContent { TesselTheme { R4GarageScreen(fixture.store, fixture.wallet.state.value, TankEvolution.BASIC, {}) } }
         ui.onNodeWithTag("r4-slot-ENGINE").performClick()
         ui.onNodeWithTag("r4-picker-item-${replacement.id}").performClick()
-        ui.onNodeWithText("Equip ${replacement.title}").performScrollTo().performClick()
+        ui.onNodeWithText("Equip ${replacement.title}").assertIsDisplayed().performClick()
         ui.waitUntil(5_000) { fixture.store.state.value.presets[0][replacement.slot] == replacement.id }
         val reloaded = LedgerStore(fixture.ledgerFile).state.value.arsenalInventory
         assertEquals(replacement.id, reloaded?.presets?.first()?.get(replacement.slot))

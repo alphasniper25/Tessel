@@ -53,6 +53,7 @@ abstract class R4AccountScreenshotCases {
         ui.onNodeWithTag("r4-slot-ENGINE").performClick()
         ui.onNodeWithTag("r4-picker-item-${f.items[6].id}").performClick()
         ui.onNodeWithText("SELECT ENGINE").assertIsDisplayed()
+        ui.onNodeWithText("Equip ${f.items[6].title}").assertIsDisplayed()
         // Android dialogs have their own window. Robolectric's Compose capture can crop the
         // activity underneath that window, so draw the real decor over the captured garage.
         val picker = ui.runOnIdle {
@@ -61,8 +62,7 @@ abstract class R4AccountScreenshotCases {
             checkNotNull(garage.copy(Bitmap.Config.ARGB_8888, true)).apply {
                 val target = Canvas(this)
                 target.drawARGB((window.attributes.dimAmount * 255).toInt(), 0, 0, 0)
-                val location = IntArray(2).also(decor::getLocationOnScreen)
-                target.translate(location[0].toFloat(), location[1].toFloat())
+                target.translate((width - decor.width) / 2f, (height - decor.height) / 2f)
                 decor.draw(target)
             }
         }

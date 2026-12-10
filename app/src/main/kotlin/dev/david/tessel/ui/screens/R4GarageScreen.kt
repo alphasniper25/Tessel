@@ -181,20 +181,26 @@ private fun GearPicker(
                     }
                 }
             }
-            Column(
-                Modifier.weight(.41f).fillMaxHeight().r4Panel().verticalScroll(rememberScrollState()).padding(8.dp),
-                verticalArrangement = Arrangement.spacedBy(5.dp),
-            ) {
+            Column(Modifier.weight(.41f).fillMaxHeight().r4Panel().padding(8.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 if (item != null) {
-                    R4ItemDetails(item)
-                    R4Compare(inventory, item, frame, ledger, settings)
+                    Column(
+                        Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        R4ItemDetails(item)
+                        R4Compare(inventory, item, frame, ledger, settings)
+                        R4Message(txn.message)
+                    }
                     val starred = item.id in inventory.favorites
-                    DepotAction(if (starred) "Remove favorite" else "Favorite",
-                        { txn.save({ store.setFavorite(item.id, !starred) }) }, Modifier.fillMaxWidth().height(36.dp), enabled = !txn.busy)
-                    DepotAction(if (item.id == equipped) "Equipped" else "Equip ${item.title}", { equip(item.id) },
-                        Modifier.fillMaxWidth().height(40.dp), enabled = !txn.busy && item.id != equipped, primary = true)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        DepotAction(if (starred) "Remove favorite" else "Favorite",
+                            { txn.save({ store.setFavorite(item.id, !starred) }) }, Modifier.weight(.39f).height(40.dp),
+                            enabled = !txn.busy)
+                        DepotAction(if (item.id == equipped) "Equipped" else "Equip ${item.title}", { equip(item.id) },
+                            Modifier.weight(.61f).height(40.dp), enabled = !txn.busy && item.id != equipped, primary = true)
+                    }
                 } else FitText("No owned equipment for this slot.", 14f, c.ink2, Modifier.fillMaxWidth(), maxLines = 2)
-                R4Message(txn.message)
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
