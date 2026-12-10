@@ -8,6 +8,7 @@ import dev.david.tessel.core.content.CharacterDef
 import dev.david.tessel.core.content.EvolutionPreviewGeometry
 import dev.david.tessel.core.content.TankEvolution
 import dev.david.tessel.core.content.TankLook
+import dev.david.tessel.core.content.TankWeaponGeometry
 import dev.david.tessel.core.equipment.ArsenalArchetype
 import dev.david.tessel.core.equipment.ArsenalItem
 import dev.david.tessel.core.equipment.ArsenalLoadout
@@ -16,7 +17,9 @@ import dev.david.tessel.core.equipment.ArsenalSlot
 import dev.david.tessel.core.sim.Checkpoint
 import dev.david.tessel.core.sim.World
 import dev.david.tessel.design.Palette
+import dev.david.tessel.design.mix
 import dev.david.tessel.platform.game.ArsenalGearAppearance
+import dev.david.tessel.platform.game.ArsenalGearArt
 import dev.david.tessel.platform.game.ArsenalGearMounts
 import dev.david.tessel.platform.game.Renderer
 import dev.david.tessel.platform.game.Shards
@@ -24,6 +27,9 @@ import dev.david.tessel.platform.game.TankArt
 import dev.david.tessel.platform.game.Viewport
 import dev.david.tessel.platform.input.StickView
 import java.io.File
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sin
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -38,9 +44,9 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [35])
 class ScreenshotsR4ArsenalGear {
     private val art = TankArt()
-    private val background = Color.rgb(25, 27, 31)
-    private val body = Color.rgb(86, 108, 108)
-    private val facet = Color.rgb(112, 137, 135)
+    private val background = Palette.Dark.ground
+    private val body = mix(Palette.Dark.ink, background, .16f)
+    private val facet = Palette.Dark.ink
     private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textSize = 14f }
     private val full = loadout(ArsenalSlot.entries.toSet())
     private val none = ArsenalGearAppearance.EMPTY
@@ -91,6 +97,59 @@ class ScreenshotsR4ArsenalGear {
             assertEquals(frame.label, frame.melee || frame.drones, bare.sameAs(fitted))
             bare.recycle()
             fitted.recycle()
+        }
+    }
+
+    @Test fun nativeTrackLayerAndTwinMuzzlesFollowTheirOwnHeading() {
+        val deck = TankEvolution.TWIN
+        val tracks = ArsenalGearAppearance.of(loadout(setOf(ArsenalSlot.TRACKS)))
+        val ammo = ArsenalGearAppearance.of(loadout(setOf(ArsenalSlot.AMMO)))
+        val ammoColor = ArsenalGearArt.ammoColor(ArsenalArchetype.PIERCING_AMMO)
+        val headings = (0..7).map { 45f * it } + listOf(11f, -23.5f, 294.2f)
+        val pivot = 128.5f
+        for (heading in headings) {
+            val hullAngle = Math.toRadians(heading.toDouble()).toFloat()
+            val weaponAngle = hullAngle + .41f
+            val aimX = cos(weaponAngle)
+            val aimY = sin(weaponAngle)
+            val hullX = cos(hullAngle)
+            val hullY = sin(hullAngle)
+            for (radius in listOf(42f, 63f)) {
+                fun render(gear: ArsenalGearAppearance): Bitmap =
+                    Bitmap.createBitmap(257, 257, Bitmap.Config.ARGB_8888).also { bitmap ->
+                        val canvas = Canvas(bitmap)
+                        canvas.drawColor(background)
+                        art.draw(canvas, pivot, pivot, radius, aimX, aimY, CharacterDef.BALANCED,
+                            TankLook(), body, facet, background, evolution = deck, hullHeading = heading, gear = gear)
+                    }
+
+                val bare = render(none)
+                val treaded = render(tracks)
+                val armed = render(ammo)
+                fun sample(bitmap: Bitmap, localX: Float, localY: Float): Int =
+                    bitmap.getPixel((pivot + radius * (hullX * localX - hullY * localY)).toInt(),
+                        (pivot + radius * (hullY * localX + hullX * localY)).toInt())
+                for (side in -1..1 step 2) {
+                    // Inside the hull, the same tread is occluded. Farther forward
+                    // its outboard edge is exposed on both sides of the hull.
+                    assertEquals(sample(bare, 0f, side * .89f), sample(treaded, 0f, side * .89f))
+                    val tail = listOf(.56f, -.56f).map { sample(bare, it, side * .94f) to sample(treaded, it, side * .94f) }
+                    assertTrue("track at $heading/$radius", tail.any { (before, after) -> before == background && after != before })
+                }
+                for (mount in TankWeaponGeometry.projectileMounts(deck)) {
+                    val x = pivot + radius * (mount.muzzleX(aimX, aimY) -
+                        mount.directionX(aimX, aimY) * ArsenalGearMounts.AMMO_BACK)
+                    val y = pivot + radius * (mount.muzzleY(aimX, aimY) -
+                        mount.directionY(aimX, aimY) * ArsenalGearMounts.AMMO_BACK)
+                    val hit = (-1..1).any { dy ->
+                        (-1..1).any { dx -> armed.getPixel(x.roundToInt() + dx, y.roundToInt() + dy) == ammoColor }
+                    }
+                    assertTrue("muzzle at $heading/$radius", hit)
+                }
+                bare.recycle()
+                treaded.recycle()
+                armed.recycle()
+            }
         }
     }
 
