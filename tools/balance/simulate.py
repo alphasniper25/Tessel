@@ -27,10 +27,10 @@ LAB = (ROOT / "development/HeadlessMonth.kt", ROOT / "development/BalanceLab.kt"
 GRADES = ("common", "uncommon", "rare", "epic", "legendary", "mythic")
 COUNTS = {
     "equipment": 110_000, "combat": 10_032, "boss": 240,
-    "campaign": 16, "calibration": 528, "pickup": 2_000, "loot": 20_000,
+    "campaign": 16, "calibration": 528, "forge-combat": 1188, "pickup": 2_000, "loot": 20_000,
 }
 CHUNK = {"equipment": 10_000, "combat": 836, "boss": 40, "campaign": 4,
-         "pickup": 500, "loot": 2_000, "calibration": 24}
+         "pickup": 500, "loot": 2_000, "calibration": 24, "forge-combat": 24}
 
 
 def atomic_text(path, text):
@@ -99,7 +99,7 @@ def historical_core(out, reference):
 def artifact(out, generated, task=None, reference=None):
     core, lab, palette = CORE, list(LAB), PALETTE
     main = "BalanceLabKt"
-    if task == "calibration":
+    if task in ("calibration", "forge-combat"):
         main = "CampaignCalibrationKt"
         lab = [ROOT / "development/CampaignCalibration.kt"]
         source_root = ROOT
@@ -135,6 +135,9 @@ internal fun calibrationSkill(world: World): Boolean =
         adapter = out / f"calibration-adapter-{adapter_digest}.kt"
         atomic_text(adapter, '@file:Suppress("UNUSED_PARAMETER")\npackage dev.david.tessel.core.sim\n\n' + adapter_body)
         lab.append(adapter)
+        if task == "forge-combat":
+            main = "ForgeCombatTuningLabKt"
+            lab.append(ROOT / "development/ForgeCombatTuningLab.kt")
     sources = [p for p in sorted(core.rglob("*.kt")) if p.name != "GameBalance.kt"] + [palette] + lab
     digest = hashlib.sha256(generated.encode())
     for path in sources + [Path(__file__)]:
@@ -194,23 +197,26 @@ def summary(kind, data):
 
     def numeric(field):
         values = sorted(float(row[field]) for row in data
-                        if kind != "calibration" or float(row[field]) >= 0)
+                        if kind not in ("calibration", "forge-combat") or float(row[field]) >= 0)
         if not values:
             return {"mean": 0.0, "max": 0.0, "p95": 0.0}
         return {"mean": round(statistics.fmean(values), 4), "max": values[-1],
                 "p95": values[math.ceil(0.95 * len(values)) - 1]}
 
-    if kind == "calibration":
+    if kind in ("calibration", "forge-combat"):
         result.update(
             frame_difficulty_pairs=len({(row["frame"], row["difficulty"]) for row in data}),
             loadouts=dict(Counter(row["loadout"] for row in data)),
             boss_clears=sum(int(row["boss_ticks"]) >= 0 for row in data),
             alive=sum(row["alive"] == "true" for row in data),
             first_shop_reached=sum(int(row["first_wallet"]) >= 0 for row in data),
+            offer_rarities={field.removeprefix("offers_"): sum(int(row[field]) for row in data)
+                            for field in data[0] if field.startswith("offers_")},
         )
         fields = ("damage", "fire_rate", "dps", "crit_power", "ram", "drone", "max_hp", "dealt", "shots",
                   "taken", "kills", "income", "first_wallet", "first_affordable", "first_reroll_price",
-                  "card_buys", "skill_buys", "rerolls", "first_purchase_stage", "end_stage", "boss_ticks", "boss_income")
+                  "card_buys", "skill_buys", "rerolls", "first_purchase_stage", "end_stage", "boss_ticks", "boss_income",
+                  "crit_chance", "pierce", "regen_ticks")
     elif kind == "equipment":
         result.update(body_capacity=dict(sorted(Counter((f"{row['body']}:{row['slots']}" for row in data)).items())),
                       nonempty_builds=sum(int(row["slots"]) > 0 for row in data),
@@ -258,7 +264,7 @@ def simulate(options, config, generated):
     output = options.out / name
     output.mkdir(parents=True, exist_ok=True)
     if options.task in ("full", "quick"):
-        counts = {kind: count for kind, count in COUNTS.items() if kind != "calibration"} if options.task == "full" else {
+        counts = {kind: count for kind, count in COUNTS.items() if kind not in ("calibration", "forge-combat")} if options.task == "full" else {
             "equipment": 360, "combat": 132, "boss": 40, "campaign": 4, "pickup": 132, "loot": 80,
         }
     elif options.task == "economy":
@@ -295,7 +301,7 @@ def simulate(options, config, generated):
             raise ValueError("Comparative runs must use the same seed.")
         report["comparison"] = {
             kind: {metric: round(value["mean"] - baseline["results"][kind]["metrics"][metric]["mean"], 4)
-                   for metric, value in result["metrics"].items()}
+                   for metric, value in result["metrics"].items() if metric in baseline["results"][kind]["metrics"]}
             for kind, result in results.items()
             if kind in baseline["results"] and result["samples"] == baseline["results"][kind]["samples"]
         }

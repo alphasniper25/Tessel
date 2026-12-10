@@ -461,7 +461,7 @@ class Shop {
             val available = (0 until Upgrades.count).filter { !used[it] && available(w,p,it) && Upgrades.offered(it,w.players.evolution[p]) && remainingLevels(w,p,it)>0 }
             if (available.isEmpty()) continue
             val luck = w.players.skill(p, SkillBonus.LUCK) +
-                w.players.arsenalBonus(p, ArsenalStat.UPGRADE_LUCK).toInt()
+                w.players.arsenalPoints(p, ArsenalStat.UPGRADE_LUCK)
             var tier = CardRarity.roll(w.rng, luck)
             var pool = available.filter { UpgradeOffers.inDrawPool(it, tier) }
             // Only if every starter is capped/retained: still offer an eligible fixed-rarity upgrade.

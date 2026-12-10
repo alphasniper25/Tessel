@@ -30,8 +30,8 @@ private class BalanceLab(private val seed: Long, private val garage: Boolean) {
             else if (index % 12 == 1 && roll.int(0, 2) != 0) null
             else {
                 val grade = if (index % 12 >= 10) ArsenalRarity.MYTHIC else null
-                val item = ArsenalCatalog.generate(slot.ordinal + 1L, roll.nextLong(), slot, grade)
-                if (index % 12 == 11) item.copy(percent = item.rarity.rollRange.last) else item
+                ArsenalCatalog.generate(slot.ordinal + 1L, roll.nextLong(), slot, grade,
+                    modifierCount = if (index % 12 == 11) grade?.modifierCapacity else null, maxValues = index % 12 == 11)
             }
         }
         return ArsenalLoadout(items)

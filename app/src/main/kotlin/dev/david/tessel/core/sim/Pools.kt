@@ -84,7 +84,7 @@ class PlayerState {
         if (p == 0) arsenalFactors?.get(evolution[p].ordinal)?.get(stat.ordinal) ?: 1f else 1f
 
     internal fun arsenalBonus(p: Int, stat: ArsenalStat): Float = (arsenalFactor(p, stat) - 1f) * 100f
-    private fun arsenalPoints(p: Int, stat: ArsenalStat): Int =
+    internal fun arsenalPoints(p: Int, stat: ArsenalStat): Int =
         kotlin.math.floor(arsenalBonus(p, stat) + .0001f).toInt()
 
     private fun weaponRateFactor(p: Int, drones: Boolean = false): Float {

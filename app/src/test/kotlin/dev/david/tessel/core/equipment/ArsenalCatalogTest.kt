@@ -24,6 +24,24 @@ class ArsenalCatalogTest {
         assertEquals(ArsenalRarity.entries.associateWith { it.dailyOdds }, distribution)
     }
 
+    @Test fun maximumAndEmptyRollsStayWithinTheRarityAndCategoryEligibility() {
+        val duplicates = mutableSetOf<ArsenalStat>()
+        for (slot in ArsenalSlot.entries) for (rarity in ArsenalRarity.entries) {
+            val empty = ArsenalCatalog.generate(1, 45, slot, rarity, modifierCount = 0)
+            val full = ArsenalCatalog.generate(1, 45, slot, rarity, modifierCount = 6, maxValues = true)
+            assertEquals(empty.archetype, full.archetype)
+            assertEquals(empty.rarity, full.rarity)
+            assertEquals(full.modifierCapacity, full.modifiers.size)
+            assertTrue(empty.modifiers.isEmpty())
+            for (modifier in full.modifiers) {
+                assertTrue(ArsenalCatalog.canRollModifier(slot, modifier.stat))
+                assertEquals(modifier.stat.rollRange(rarity).last, modifier.value)
+            }
+            duplicates += full.modifiers.groupingBy { it.stat }.eachCount().filterValues { it > 1 }.keys
+        }
+        assertTrue(duplicates.isNotEmpty())
+    }
+
     @Test fun specializationReevaluatesAfterEvolutionAndKeepsUniversalModifier() {
         val item = ArsenalItem(1, ArsenalArchetype.RAIL_BARREL, ArsenalRarity.COMMON, 3)
         val loadout = ArsenalLoadout(listOf(item))

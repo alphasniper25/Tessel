@@ -9,7 +9,11 @@ import java.io.File
  * Paired opening runs using the production world, shop, guns and enemy reward rules.
  * All frames start available to the pilot. Run caps are a sampling boundary, not a balance rule.
  */
-private class CampaignCalibration(private val seed: Long) {
+private class CampaignCalibration(
+    private val seed: Long, private val labels: List<String>,
+    private val equip: (World, Int, Rng) -> Int,
+    private val buySkill: (World) -> Boolean,
+) {
     private val world = World(seed)
     private val input = Array(MAX_PLAYERS) { PlayerInput() }
 
@@ -17,19 +21,28 @@ private class CampaignCalibration(private val seed: Long) {
         val frames = TankEvolution.entries
         val frame = frames[index % frames.size]
         val difficulty = Difficulty.entries[index / frames.size % Difficulty.entries.size]
-        val build = index / (frames.size * Difficulty.entries.size) % 4
-        val trial = index / (frames.size * Difficulty.entries.size * 4)
+        val build = index / (frames.size * Difficulty.entries.size) % labels.size
+        val trial = index / (frames.size * Difficulty.entries.size * labels.size)
         val caseSeed = seed + trial * 1_000_003L + index % (frames.size * Difficulty.entries.size) * 7919L
         val rng = Rng(caseSeed)
         world.reset(1, caseSeed, difficulty)
         world.devSetFrame(frame)
         val pilot = world.players
-        val equipped = calibrationEquip(world, build, rng)
+        val equipped = equip(world, build, rng)
         val ai = Agent(2, 0, Rng(caseSeed xor 0xA1))
         val damage = pilot.damage(0)
         val fireRate = pilot.fireRate(0)
         val dps = pilot.damagePerSecond(0)
         val critPower = pilot.criticalMultiplier(0)
+        val critChance = pilot.criticalChance(0)
+        val pierce = pilot.pierce(0)
+        val regenTicks = pilot.regenIntervalTicks(0)
+        val rarities = IntArray(CardRarity.entries.size)
+        fun recordOffers() {
+            for (slot in 0 until SHOP_SLOTS) {
+                if (world.shop.item(0, slot) >= 0) rarities[world.shop.rarity(0, slot).ordinal]++
+            }
+        }
         val ram = pilot.ramDamage(0)
         val drone = pilot.droneImpact(0)
         val maxHp = pilot.maxHp[0]
@@ -73,10 +86,14 @@ private class CampaignCalibration(private val seed: Long) {
                     firstRerollPrice = shop.rerollPrice(world, 0)
                 }
                 offersAffordable += eligible
+                recordOffers()
                 if ((shops + index % frames.size) % 3 == 0 && shop.canReroll(world, 0)) {
                     val cheapest = (0 until SHOP_SLOTS).filter { shop.canBuy(world, 0, it) }
                         .minOfOrNull { shop.price(world, 0, it) } ?: 0
-                    if (pilot.coins[0] - shop.rerollPrice(world, 0) >= cheapest && shop.reroll(world, 0)) rerolls++
+                    if (pilot.coins[0] - shop.rerollPrice(world, 0) >= cheapest && shop.reroll(world, 0)) {
+                        rerolls++
+                        recordOffers()
+                    }
                 }
                 repeat(4) { attempt ->
                     val card = (0 until SHOP_SLOTS).filter { shop.canBuy(world, 0, it) }.maxByOrNull {
@@ -92,10 +109,13 @@ private class CampaignCalibration(private val seed: Long) {
                         if (firstPurchaseStage < 0) firstPurchaseStage = world.stage
                     } else if (attempt <= 1 && shop.canReroll(world, 0) &&
                         pilot.coins[0] >= shop.rerollPrice(world, 0) + 60) {
-                        if (shop.reroll(world, 0)) rerolls++
+                        if (shop.reroll(world, 0)) {
+                            rerolls++
+                            recordOffers()
+                        }
                     }
                 }
-                if (calibrationSkill(world)) {
+                if (buySkill(world)) {
                     skills++
                     if (firstPurchaseStage < 0) firstPurchaseStage = world.stage
                 }
@@ -107,20 +127,27 @@ private class CampaignCalibration(private val seed: Long) {
             world.events.clear()
             ticks++
         }
-        return listOf(index, frame.name, difficulty.name, listOf("empty", "mixed", "legendary", "mythic")[build],
+        return listOf(index, frame.name, difficulty.name, labels[build],
             equipped, caseSeed, damage, fireRate, dps, critPower, ram, drone, maxHp, ticks,
             pilot.alive(0), pilot.hp[0], pilot.dealt[0], pilot.fired[0], pilot.taken[0], pilot.kills[0],
             pilot.earned[0], pilot.coins[0], firstWallet, firstAffordable, firstRerollPrice, shops,
-            offersAffordable, buys, skills, rerolls, firstPurchaseStage, world.stage, bossTime, bossIncome)
+            offersAffordable, buys, skills, rerolls, firstPurchaseStage, world.stage, bossTime, bossIncome,
+            critChance, pierce, regenTicks, *rarities.toTypedArray())
     }
 }
 
-internal fun runCampaignCalibration(seed: Long, start: Int, end: Int, output: File) {
-    val lab = CampaignCalibration(seed)
+internal fun runCampaignCalibration(
+    seed: Long, start: Int, end: Int, output: File,
+    labels: List<String> = listOf("empty", "mixed", "legendary", "mythic"),
+    equip: (World, Int, Rng) -> Int = ::calibrationEquip,
+    buySkill: (World) -> Boolean = ::calibrationSkill,
+) {
+    val lab = CampaignCalibration(seed, labels, equip, buySkill)
     output.bufferedWriter().use { writer ->
         writer.appendLine("case,frame,difficulty,loadout,slots,seed,damage,fire_rate,dps,crit_power,ram,drone,max_hp,ticks," +
             "alive,hp,dealt,shots,taken,kills,income,wallet,first_wallet,first_affordable,first_reroll_price,shops," +
-            "affordable,card_buys,skill_buys,rerolls,first_purchase_stage,end_stage,boss_ticks,boss_income")
+             "affordable,card_buys,skill_buys,rerolls,first_purchase_stage,end_stage,boss_ticks,boss_income," +
+            "crit_chance,pierce,regen_ticks," + CardRarity.entries.joinToString(",") { "offers_${it.name.lowercase()}" })
         for (index in start until end) writer.appendLine(lab.scenario(index).joinToString(","))
     }
 }
