@@ -1,5 +1,5 @@
 # Current checkpoint
 
-- Branch `feature/arsenal-mvp`. R4 gameplay and UI source checkpoint `a494758`. Read the owner-approved references under `Documents/Tessel/Design/UI-R4` when changing R4 layouts. The [tracker](development/ARSENAL-MVP-TRACKER.md#r4-native-arsenal-mvp) records native comparisons and regression evidence.
-- R4 keeps equipment solo-only. Build 91 remains the distributed test APK. Its source is `c0fff31` and its release checkpoint is `d3a20be`.
-- Next device checks are landscape cutouts and accessibility, frame time during combat, in-place installation and updater confirmation after a separately authorized build.
+- Branch `feature/arsenal-mvp`. Garage Master Experimental 92 ships source `e499e13`. The [tracker](development/ARSENAL-MVP-TRACKER.md#garage-master) records native comparisons, balance evidence and verified release metadata.
+- Garage references are under `Documents/Tessel/Design/Garage-Master`. Keep equipment solo-only and preserve the original signer, server and saved preset IDs.
+- Next device checks are in-place installation, landscape cutouts, TalkBack, combat frame time and two-phone play.
