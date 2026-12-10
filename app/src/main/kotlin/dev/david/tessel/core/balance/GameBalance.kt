@@ -2,7 +2,7 @@
 package dev.david.tessel.core.balance
 
 object GameBalance {
-    const val CHECKSUM = "8732e1766ed8c34dc1af01836aef6cd8e6f14535b5b85327e73be937a7ba68e8"
+    const val CHECKSUM = "62bb1d3209acb5fa3d60d014503785208881ff4cf3364e3ba392e2b0b0b584b9"
     class DifficultyTuning(
         val spawn: Float,
         val speed: Float,
@@ -1299,6 +1299,17 @@ object GameBalance {
             const val milestoneBosses: Int = 5
             const val milestoneGold: Int = 120
             const val milestoneGems: Int = 2
+        }
+        object TankMotion {
+            const val startSpeed: Float = 22.0f
+            const val stopSpeed: Float = 11.0f
+            const val stopDelayMillis: Float = 50.0f
+            const val hullHalfLifeMillis: Float = 62.0f
+            const val weaponHalfLifeMillis: Float = 22.0f
+            const val maxFrameMillis: Float = 95.0f
+            const val teleportDistance: Float = 125.0f
+            const val launchAnchorTicks: Int = 3
+            const val aimAfterLaunchTicks: Int = 16
         }
         object Cosmetics {
             const val windowHours: Int = 4
