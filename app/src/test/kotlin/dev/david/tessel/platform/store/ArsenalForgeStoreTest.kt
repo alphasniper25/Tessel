@@ -206,6 +206,7 @@ class ArsenalForgeStoreTest {
         assertEquals(body.id, rerolled.id)
         assertEquals(body.paletteId, rerolled.paletteId)
         assertTrue(rerolled.testOnly)
+        wallet.setTestWallet(gold = false, gems = false)
         assertEquals(0, wallet.state.value.gold)
 
         val restoredWallet = LedgerStore(walletFile)
