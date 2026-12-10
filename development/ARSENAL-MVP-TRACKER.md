@@ -100,3 +100,33 @@ The existing balance validator and checksum check completed in 0.16 s, and all f
 The focused Arsenal screenshot run took 15.02 s, including the stale-binding check. The full screenshot run took 31.38 s. Use the filtered mode for local iteration and the full suite at milestones. The new Fast launcher preserves full subprocess output under `Builds/Logs` and prints a short tail on failure. In the isolated preview worktree, all 21 preview and Developer Options tests passed. The seven debug routes offer single-command navigation into disposable state on a compatible installed build. Device startup time remains unmeasured.
 
 The integrated `Validate -Screenshots` run took 103.74 s, including 61.97 s for the frozen-relay Android regression and 31.38 s for native screenshots. It passed 684 Android tests with 5 skipped, 25 screenshot tests, 36 offline Python checks and all 70 protected files. The unchanged Build 91 APK checksum was verified again. Reports for this run are under `Builds/Validation/20261210-175829-54755f1504ca405bbc56969cc7c4dc7d` and full command logs are under the corresponding Validate directory in `Builds/Logs`.
+
+## R4 native Arsenal MVP
+
+The source started at `238bec6` on `feature/arsenal-mvp`. The coordinator integrated native account UI, commerce, and mounting from three isolated worktrees. Design references are in `Documents/Tessel/Design/UI-R4`. R4 uses TESSEL's native canvas tank art, controls and theme. The PNG and SVG files serve as visual references outside the checkout.
+
+| Checkpoint | Work |
+|---|---|
+| `1eb48e5`, `dd0805a` | Native equipment mounts, 33-frame geometry coverage, turret/hull rotation and live evolution and restore fixtures. |
+| `affbada` | Two-item Gold fusion, eight rotating gear offers, Gem refresh, single-pool crate bundles and legacy inventory migration. |
+| `8d4cfa3`, `48850b9` | Garage, slot picker, Equipment, Fusion, Shop and Challenges panels. Added the five direct shop tabs and deterministic account fixtures. |
+| `03e9854` | Home and debug navigation, 33-frame Tanks graph, preserved tank training access, and top Skills, Passives and Stats panels. |
+| `d98d63c`, `a494758` | Saved hull finishes are visible with equipment. The Garage picker keeps Equip and Favorite visible below the scrollable inspector. |
+
+### Economy and compatibility
+
+- The four-hour shelf has eight shared offers. A 5-Gem refresh replaces the entire shelf. The rotation and sold state use the monotonic device clock and persist with successful transactions. The clock resumes from its stored remainder when the device elapsed clock resets.
+- Provisional tuning uses 150 Gold or 8 Gems per standard crate. Ten cost 1,350 Gold or 72 Gems, a 10% discount. Both currencies use the same generator and odds. Fusion costs 100 Gold plus 50 per result rarity step. Favorites and items in any preset stay protected. The Gold and Gems tabs show pending ad and store cards until amounts and billing are approved.
+- R4 keeps legacy inventory formats readable. Current writes include the new market rotation. Existing solo runs retain their frozen builds, ranks and passives. Earned finishes and tank mastery retain their original data paths. Older builds cannot read all newly written Arsenal state.
+- Equipment remains solo-only. The Android package and updater retain the existing test identity. Local `SigningCheck` matched the original alias to the existing signed Build 91 APK. This checkpoint is source only.
+
+### Native comparison
+
+- The wide and compact renders used Android's native graphics in Robolectric at approximately 1536 × 710 and 960 × 540. The six side-by-side sheets under `Builds/Previews/20261210-191733-f121c3b91cc94bfcaef35c3f1bb71825/comparison` pair the approved R4 shots with both native sizes. The underlying `r4-account`, `r4-navigation` and `r4-gear` directories contain the original captures. The Garage sheet includes the final picker captures from `Builds/Previews/20261210-192205-3652ee7c2bb145bdab4d7d0a65865c1e/r4-account`.
+- The comparison covered Home with Dev on and off, boss rehearsal and developer previews, Garage with the native dialog window, Equipment, both Fusion states, five Shop tabs, permanent and daily Challenges, all 33 Tanks, and the three campaign tabs. The gear evidence includes bare and equipped tanks, all mount families, incompatible visual suppression, separate hull and turret headings, and live evolution and checkpoint restore.
+
+### Regression and remaining device checks
+
+- The initial integrated filter ran 52 tests. The one failure was a preview assertion that tried to scroll a fixed crate inspector. After correcting it, full validation passed 693 Android tests with 5 existing opt-in checks skipped, all 36 offline checks and all 70 protected files. Native validation passed 46 tests, including 21 R4 tests, and generated 158 PNG captures. Full logs are in `Builds/Logs/Validate-20261210-191733-f121c3b91cc94bfcaef35c3f1bb71825`.
+- The full frozen-relay regression repeated the same result after the saved-finish change. XML reports are in `Builds/Validation/20261210-192031-89f6908c74e542c5942ebf0509758003`. The final picker change then passed five focused tests, including both viewport renders and a compact assertion that Equip is visible without scrolling. Logs are in `Builds/Logs/Preview-20261210-192205-3652ee7c2bb145bdab4d7d0a65865c1e`.
+- Physical device checks remain for cutouts, TalkBack, stress and boss frame times, two-phone behavior and a later authorized in-place install and updater confirmation. ADB listed zero connected devices. Build 91 is the available release.
