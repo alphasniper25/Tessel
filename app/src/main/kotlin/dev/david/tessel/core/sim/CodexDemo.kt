@@ -75,9 +75,9 @@ class CodexDemo(val frame:TankEvolution,private val enemyType:Int?=null,val upgr
                 val d=sqrt(dx*dx+dy*dy).coerceAtLeast(.01f)
                 out.aimX=dx/d;out.aimY=dy/d;out.fire=enemyType==null&&!frame.melee
                 if(enemyType!=null){
-                    // Stay in the firing lane. Approach contact-only enemies that roam away.
+                    // Move into a projectile path or approach contact-only enemies.
                     val def=Bestiary.of(enemyType)
-                    if(world.hostile.count>0 && lastDamage==0 && (def.attack==Attack.RING||def.attack==Attack.SPIRAL)){
+                    if(world.hostile.count>0 && lastDamage==0 && (def.attack==Attack.RING||def.attack==Attack.SPIRAL||def.attack==Attack.AIMED||def.attack==Attack.FAN)){
                         val shots=world.hostile
                         val k=(0 until shots.count).minBy{hypot(shots.x[it]-px,shots.y[it]-py)}
                         val ax=shots.x[k]+shots.vx[k]*.12f-px;val ay=shots.y[k]+shots.vy[k]*.12f-py
