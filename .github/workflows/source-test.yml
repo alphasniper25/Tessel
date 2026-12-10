@@ -1,7 +1,7 @@
-name: TESSEL Alpha.18.42 Build 89 validation and debug APK
+name: TESSEL Alpha.18.43 Build 90 validation and debug APK
 on:
   push:
-    branches: [test/alpha18.42-boss-pressure]
+    branches: [test/alpha18.43-boss-pressure]
 concurrency:
   group: alpha18-progression-${{ github.ref }}
   cancel-in-progress: true
@@ -56,7 +56,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: TESSEL-alpha18.42-android-regression
+          name: TESSEL-alpha18.43-android-regression
           path: app/build/test-results/testDebugUnitTest/
           if-no-files-found: ignore
           retention-days: 7
@@ -81,7 +81,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: TESSEL-alpha18.42-native-previews
+          name: TESSEL-alpha18.43-native-previews
           path: |
             docs/tank-geometry/*.png
             docs/progression/*.png
@@ -112,8 +112,27 @@ jobs:
 
 
 
+  live-domain:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Require actual production relay handshake and lobby health
+        run: |
+          python3 -u server/probe_web.py https://tessel.keko.win/tessel
+          curl --http1.1 --fail --silent --show-error --connect-timeout 8 --max-time 12 https://tessel.keko.win/tessel/health
+          python3 -u - <<'PY'
+          import json, urllib.request
+          url="https://tessel.keko.win/tessel/lobbies/browse"
+          req=urllib.request.Request(url,data=b"{}",headers={"Content-Type":"application/json"},method="POST")
+          with urllib.request.urlopen(req,timeout=8) as response:
+              rooms=json.load(response).get("rooms")
+              assert response.status==200 and isinstance(rooms,list), "Lobby directory unavailable"
+              print("Lobby directory verified; rooms:", len(rooms))
+          PY
+
   apk:
-    needs: [balance, source-test, tank-screenshots, ubuntu-relay]
+    needs: [balance, source-test, tank-screenshots, ubuntu-relay, live-domain]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -130,7 +149,7 @@ jobs:
         run: bash gradlew --no-daemon assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: TESSEL-alpha18.42-build89-debug-intermediate
+          name: TESSEL-alpha18.43-build90-debug-intermediate
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 7
