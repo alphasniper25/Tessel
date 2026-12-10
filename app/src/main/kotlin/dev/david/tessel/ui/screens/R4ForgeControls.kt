@@ -33,7 +33,8 @@ import dev.david.tessel.ui.theme.Theme
 @Composable
 internal fun ForgeControls(
     item: ArsenalItem?, quotes: Map<ArsenalForgeAction, ArsenalForgeQuote>, ledger: Ledger, busy: Boolean,
-    modifier: Modifier, onAction: (ArsenalForgeQuote) -> Unit, lock: (Int, Boolean) -> Unit, unlockAll: () -> Unit,
+    modifier: Modifier, reveal: Modifier, onAction: (ArsenalForgeQuote) -> Unit,
+    lock: (Int, Boolean) -> Unit, unlockAll: () -> Unit,
 ) {
     val c = Theme.colors
     Column(modifier.r4Panel().padding(5.dp).testTag("r4-forge"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -43,7 +44,7 @@ internal fun ForgeControls(
             return
         }
         Column(Modifier.weight(1f).fillMaxWidth().r4Panel(fill = c.raised).padding(horizontal = 4.dp)
-            .testTag("forge-inspector")) {
+            .then(reveal).testTag("forge-inspector")) {
             if (item.modifierCapacity == 0) FitText("Visual equipment", 13f, c.ink2, Modifier.padding(4.dp))
             else repeat(item.modifierCapacity) { index ->
                 ForgeModifierRow(item, index, !busy && !item.broken, Modifier.weight(1f), lock)

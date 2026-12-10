@@ -65,7 +65,8 @@ class R4AccountInteractionTest {
         ui.onNodeWithTag("equipment-tab-forge").assertIsSelected()
         ui.onNodeWithTag("r4-owned-$target").assertIsSelected().assertIsDisplayed()
         ui.onNodeWithTag("r4-equipment-rarity").assertTextEquals("Rarity: Highest")
-        ui.onNodeWithTag("equipment-tab-equipment").performClick().assertIsSelected()
+        ui.onNodeWithTag("equipment-back").performClick()
+        ui.onNodeWithTag("equipment-tab-equipment").assertIsSelected()
         ui.onNodeWithTag("r4-owned-$target").assertIsSelected().assertIsDisplayed()
     }
 

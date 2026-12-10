@@ -149,7 +149,7 @@ internal fun R4EquipmentScreen(
         }
     }
     fun goBack() {
-        if (tab == R4EquipmentTab.Forge && initialTab == R4EquipmentTab.Equipment) tab = R4EquipmentTab.Equipment
+        if (tab == R4EquipmentTab.Forge) tab = R4EquipmentTab.Equipment
         else onBack()
     }
 
@@ -211,6 +211,7 @@ internal fun R4EquipmentScreen(
             if (tab == R4EquipmentTab.Forge) {
                 ForgeControls(
                     detailsItem, quotes, ledger, busy, Modifier.weight(.31f).fillMaxHeight(),
+                    reveal = Modifier.forgeReveal(animation, { progress.value }, reveal),
                     onAction = { if (it.action == ArsenalForgeAction.DISMANTLE) dismantle = it else execute(it) },
                     lock = { index, locked -> item?.let { txn.save({ store.setModifierLocked(it.id, index, locked) }) } },
                     unlockAll = { item?.let { txn.save({ store.unlockAllModifiers(it.id) }) } },
@@ -325,9 +326,9 @@ private fun EquipmentShowcase(
             }
             if (info.archetype.gameplay) {
                 ForgeDurability(info)
-                Column(Modifier.fillMaxWidth().graphicsLayer {
-                    alpha = if (animation == null || !reveal) 1f else .55f + .45f * ((progress() - .82f) / .18f).coerceIn(0f, 1f)
-                }) { EquipmentBonuses(info, compact = true) }
+                Column(Modifier.fillMaxWidth().forgeReveal(animation, progress, reveal)) {
+                    EquipmentBonuses(info, compact = true)
+                }
                 Row(Modifier.fillMaxWidth().height(26.dp), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     FitText(ArsenalUpgradeOpportunities.laneLabel(info.slot), 11f, c.ink2, Modifier.weight(1f))
@@ -337,6 +338,11 @@ private fun EquipmentShowcase(
         }
     }
 }
+
+private fun Modifier.forgeReveal(animation: GearTransition?, progress: () -> Float, revealed: Boolean): Modifier =
+    graphicsLayer {
+        alpha = if (animation == null || !revealed) 1f else .55f + .45f * ((progress() - .82f) / .18f).coerceIn(0f, 1f)
+    }
 
 @Composable
 private fun EquipmentBonuses(item: ArsenalItem, compact: Boolean = false) {
