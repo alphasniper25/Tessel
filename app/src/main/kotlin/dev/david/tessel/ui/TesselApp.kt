@@ -286,6 +286,7 @@ internal fun TesselApp(
                 dev.david.tessel.ui.screens.UpgradeWorkspace(it,settings.vibration,game::buy,game::heal,game::reroll,game::nextStage,
                     game::pickPerk,game::setCardLocked,if(sandbox)game::leaveRun else game::saveForLater,
                     onDev=if(it.devPreview&&settings.devUnlocked)({devOpen=true;game.menuSound()})else null,session=upgradeSession,xpNotice=when{
+                        enemyAiTrial -> "AI trial · upgrades disabled"
                         sandbox || eligibility.startsWith("Unranked")->"Test run · no XP"
                         xpNotice.isNotEmpty()->xpNotice
                         else->"${it.frame.label} · ${ledger.campaign.experience(it.frame)} XP"
