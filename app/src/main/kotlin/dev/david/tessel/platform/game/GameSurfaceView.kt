@@ -564,8 +564,9 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     fun startDevRun(difficulty: Difficulty,scenario:DevScenario=DevScenario()) = onGameThread {
         if(devUnlocked&&(current==Mode.HOME||canEditDev()))beginSolo(difficulty,withDev=true,character=scenario.character,scenario=scenario)
     }
-    fun startDevShop(difficulty:Difficulty,scenario:DevScenario=DevScenario())=onGameThread{
-        if(devUnlocked&&(current==Mode.HOME||canEditDev()))beginSolo(difficulty,withDev=true,character=scenario.character,scenario=scenario,shopPreview=true)
+    fun startDevShop(difficulty:Difficulty,scenario:DevScenario=DevScenario(),arsenalPreview:ArsenalLoadout?=null)=onGameThread{
+        if(devUnlocked&&(current==Mode.HOME||canEditDev()))beginSolo(difficulty,withDev=true,character=scenario.character,
+            scenario=scenario,shopPreview=true,arsenalPreview=arsenalPreview)
     }
     fun startDevResult(difficulty:Difficulty,scenario:DevScenario,won:Boolean)=onGameThread{
         if(devUnlocked&&(current==Mode.HOME||canEditDev())){
@@ -597,7 +598,9 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     }
 
     /** A new solo run in a free slot. With every slot taken it does not start; the menus ask for one to be freed first. */
-    private fun beginSolo(difficulty: Difficulty, withDev: Boolean = false, character: CharacterDef = CharacterDef.BALANCED,scenario:DevScenario=DevScenario(),shopPreview:Boolean=false,arsenal:ArsenalLoadout=ArsenalLoadout.EMPTY) {
+    private fun beginSolo(difficulty: Difficulty, withDev: Boolean = false, character: CharacterDef = CharacterDef.BALANCED,
+        scenario:DevScenario=DevScenario(),shopPreview:Boolean=false,arsenal:ArsenalLoadout=ArsenalLoadout.EMPTY,
+        arsenalPreview:ArsenalLoadout?=null) {
         // A run that uses developer options goes into no save slot and no record.
         if(withDev&&!BuildConfig.DEBUG)return
         val cheat = withDev // Every sandbox session is isolated, even with default settings.
@@ -647,6 +650,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             publishShop()
             enter(Mode.SHOP)
         } else if(cheat&&shopPreview){
+            arsenalPreview?.let { world.players.applySoloArsenal(it, newRun = true, progress = ArsenalRunProgress.EMPTY) }
             world.devOpenShop();world.shop.devStock(world,scenario.stock);world.shop.devReward(world,scenario.reward)
             publishShop();enter(Mode.SHOP)
         }

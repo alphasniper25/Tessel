@@ -39,8 +39,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import dev.david.tessel.core.content.CoreRules
-import dev.david.tessel.core.content.Bestiary
 import dev.david.tessel.core.content.Perks
 import dev.david.tessel.core.content.Upgrades
 import dev.david.tessel.core.content.TankEvolution
@@ -149,32 +147,7 @@ fun DevScreen(
                 verticalArrangement = Arrangement.spacedBy(Space.x6),
             ) {
                 if (!inRun || sandbox) {
-                    var bossNumber by rememberSaveable { mutableStateOf(1) }
-                    var choosingBoss by rememberSaveable { mutableStateOf(false) }
-                    val bossStage = bossNumber * Bestiary.BOSS_EVERY
-                    Group("Boss practice", footer = "Instant solo fight. A fresh, random combat build uses estimated earnings, actual earlier shop offers, evolution choices and perks. No saved progress or account rewards.") {
-                        Column(Modifier.fillMaxWidth().padding(Space.x3), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            SecondaryButton("Boss $bossNumber · ${Bestiary.encounterName(bossStage)} · Stage $bossStage", { choosingBoss = !choosingBoss }, Modifier.fillMaxWidth())
-                            if (choosingBoss) {
-                                val encounters = 1..(CoreRules.STAGE / Bestiary.BOSS_EVERY)
-                                for (pair in encounters.chunked(2)) {
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                                        for (n in pair) {
-                                            val stage = n * Bestiary.BOSS_EVERY
-                                            SecondaryButton("$n · ${Bestiary.encounterName(stage)} · $stage", {
-                                                bossNumber = n
-                                                choosingBoss = false
-                                            }, Modifier.weight(1f), tint=if (n == bossNumber) c.accent else c.ink)
-                                        }
-                                    }
-                                }
-                            }
-                            Segmented(Difficulty.entries.map { it.label }, difficulty.ordinal, { difficulty=Difficulty.entries[it] })
-                            PrimaryButton("Fight ${Bestiary.encounterName(bossStage)} · Random build", {
-                                onStartRun(difficulty, DevScenario(bossStage=bossStage, randomBossBuild=true))
-                            }, Modifier.fillMaxWidth())
-                        }
-                    }
+                    BossPracticeControls(difficulty, { difficulty = it }, onStartRun)
                 }
                 SecondaryButton(if(advanced)"Hide advanced developer tools" else "Advanced developer tools", {advanced=!advanced}, Modifier.fillMaxWidth())
                 if(advanced){

@@ -2,6 +2,15 @@
     <uses-permission android:name="com.google.android.gms.permission.AD_ID" tools:node="remove" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <application>
+        <activity
+            android:name=".PreviewActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|density|uiMode|keyboardHidden|navigation"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:permission="android.permission.DUMP"
+            android:screenOrientation="sensorLandscape"
+            android:taskAffinity="${applicationId}.preview" />
         <receiver
             android:name=".platform.update.InstallReceiver"
             android:exported="false" />

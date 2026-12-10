@@ -23,7 +23,16 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 
 /** Existing inventories are imported into the wallet ledger for atomic Gold purchases. */
-class ArsenalStore(private val file: File, private val account: LedgerStore? = null) {
+class ArsenalStore private constructor(
+    private val file: File?,
+    private val account: LedgerStore?,
+    initial: ArsenalInventory?,
+) {
+    constructor(file: File, account: LedgerStore? = null) : this(file, account, null)
+
+    /** A disposable preview never reads or writes a player profile. */
+    internal constructor(initial: ArsenalInventory) : this(null, null, initial)
+
     /** A damaged or newer file remains intact and blocks writes. */
     val available: Boolean
     private val inventory: MutableStateFlow<ArsenalInventory>
@@ -31,7 +40,7 @@ class ArsenalStore(private val file: File, private val account: LedgerStore? = n
 
     init {
         val existing = account?.state?.value?.arsenalInventory
-        val legacy = existing ?: load()
+        val legacy = existing ?: initial ?: load(requireNotNull(file))
         val loaded = if (account == null || existing != null) legacy else {
             legacy?.takeIf { account.adoptArsenal(it) }?.let { account.state.value.arsenalInventory }
         }
@@ -132,10 +141,10 @@ class ArsenalStore(private val file: File, private val account: LedgerStore? = n
         return copy(presets = edited.toList())
     }
 
-    private fun load(): ArsenalInventory? = try {
-        if (!file.exists()) ArsenalInventory()
-        else if (!file.isFile || file.length() !in 1..ArsenalFile.MAX_FILE_BYTES.toLong()) null
-        else DataInputStream(file.inputStream().buffered()).use(ArsenalFile::read)
+    private fun load(source: File): ArsenalInventory? = try {
+        if (!source.exists()) ArsenalInventory()
+        else if (!source.isFile || source.length() !in 1..ArsenalFile.MAX_FILE_BYTES.toLong()) null
+        else DataInputStream(source.inputStream().buffered()).use(ArsenalFile::read)
     } catch (_: IOException) {
         null
     } catch (_: IllegalArgumentException) {
@@ -147,6 +156,10 @@ class ArsenalStore(private val file: File, private val account: LedgerStore? = n
         if (next == inventory.value) return true
         if (account != null) {
             if (!account.replaceArsenal(inventory.value, next, gold)) return false
+            inventory.value = next
+            return true
+        }
+        if (file == null) {
             inventory.value = next
             return true
         }
