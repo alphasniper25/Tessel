@@ -48,8 +48,8 @@ private class ForgePilot(var item: ArsenalItem) {
         when (action) {
             ArsenalForgeAction.REROLL -> {
                 rerolls++
-                if (result.cracked) cracks++
-                if (!result.cracked && result.changedModifiers == 0) unchanged++
+                if (result.broken) cracks++
+                if (!result.broken && result.changedModifiers == 0) unchanged++
                 durabilityUsed += item.durability - next.durability
             }
             ArsenalForgeAction.REPAIR -> repairs++
@@ -69,7 +69,7 @@ private fun simulate(seed: Long, index: Int): List<Any> {
     repeat(generated.modifierCapacity - generated.modifiers.size) { pilot.checkout(ArsenalForgeAction.FILL) }
     fun matches() = pilot.item.modifiers.count { it.stat == target }
     while (matches() < goal && pilot.rerolls < ATTEMPT_CAP) {
-        if (pilot.item.cracked) pilot.checkout(ArsenalForgeAction.REPAIR)
+        if (pilot.item.broken) pilot.checkout(ArsenalForgeAction.REPAIR)
         for ((position, modifier) in pilot.item.modifiers.withIndex()) {
             if (modifier.stat == target && !modifier.locked) {
                 pilot.item = requireNotNull(ArsenalForge.setLocked(pilot.item, position, true))

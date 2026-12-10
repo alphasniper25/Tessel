@@ -130,14 +130,22 @@ class ArsenalStore private constructor(
     }
 
     @Synchronized
-    fun configureForgeTestItem(itemId: Long, durability: Int, cracked: Boolean): Boolean {
+    fun unlockAllModifiers(itemId: Long): Boolean {
+        val current = inventory.value
+        val item = current.items[itemId] ?: return false
+        val edited = ArsenalForge.unlockAll(item) ?: return false
+        return persist(current.replacing(edited), requiresHome = true)
+    }
+
+    @Synchronized
+    fun configureForgeTestItem(itemId: Long, durability: Int, broken: Boolean): Boolean {
         if (!sandbox) return false
         val current = inventory.value
         val item = current.items[itemId] ?: return false
         if (!item.archetype.gameplay || durability !in 0..item.rarity.forgeDurability ||
             item.forgeRevision == Long.MAX_VALUE) return false
-        return persist(current.replacing(item.copy(durability = if (cracked) 0 else durability,
-            cracked = cracked, forgeRevision = item.forgeRevision + 1, testOnly = true)))
+        return persist(current.replacing(item.copy(durability = if (broken) 0 else durability,
+            broken = broken, forgeRevision = item.forgeRevision + 1, testOnly = true)))
     }
 
     @Synchronized

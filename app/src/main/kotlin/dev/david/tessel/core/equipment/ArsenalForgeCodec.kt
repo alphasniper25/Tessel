@@ -8,19 +8,20 @@ import java.nio.ByteOrder
 internal object ArsenalForgeCodec {
     private const val HEADER_BYTES = 11
     private const val MODIFIER_BYTES = 4
-    private const val CRACKED = 1
+    // The historical 'cracked' flag disabled a piece. It therefore means Broken in the current rules.
+    private const val BROKEN = 1
     private const val TEST_ONLY = 2
 
     fun requiresExtension(item: ArsenalItem): Boolean =
         !item.usesLegacyModifiers || item.durability != item.rarity.forgeDurability ||
-            item.cracked || item.forgeRevision != 0L || item.testOnly
+            item.broken || item.forgeRevision != 0L || item.testOnly
 
     fun bytes(item: ArsenalItem) = HEADER_BYTES + MODIFIER_BYTES * item.modifiers.size
 
     fun encode(item: ArsenalItem): ByteArray = ByteBuffer.allocate(bytes(item)).apply {
         put(item.modifiers.size.toByte())
         put(item.durability.toByte())
-        put(((if (item.cracked) CRACKED else 0) or (if (item.testOnly) TEST_ONLY else 0)).toByte())
+        put(((if (item.broken) BROKEN else 0) or (if (item.testOnly) TEST_ONLY else 0)).toByte())
         putLong(item.forgeRevision)
         for (modifier in item.modifiers) {
             put(modifier.stat.id.toByte())
@@ -45,7 +46,7 @@ internal object ArsenalForgeCodec {
         require(count <= base.modifierCapacity)
         val durability = data.get().toInt() and 255
         val flags = data.get().toInt()
-        require(flags in 0..(CRACKED or TEST_ONLY))
+        require(flags in 0..(BROKEN or TEST_ONLY))
         val revision = data.long
         val modifiers = List(count) {
             val stat = requireNotNull(ArsenalStat.fromId(data.get().toInt() and 255))
@@ -60,7 +61,7 @@ internal object ArsenalForgeCodec {
             ArsenalModifier(stat, value, lock == 1, affinity)
         }
         buffer.position(buffer.position() + data.position())
-        return base.copy(modifiers = modifiers, durability = durability, cracked = flags and CRACKED != 0,
+        return base.copy(modifiers = modifiers, durability = durability, broken = flags and BROKEN != 0,
             forgeRevision = revision, testOnly = flags and TEST_ONLY != 0)
     }
 }

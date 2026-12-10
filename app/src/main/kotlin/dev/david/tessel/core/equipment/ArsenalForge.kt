@@ -14,14 +14,14 @@ data class ArsenalForgeQuote internal constructor(
     val goldReward: Int = 0,
     val gemReward: Int = 0,
     val replacementChanceBp: Int = 0,
-    val crackChanceBp: Int = 0,
+    val breakChanceBp: Int = 0,
     val blocked: String? = null,
 )
 
 data class ArsenalForgeResult internal constructor(
     val item: ArsenalItem?,
     val changedModifiers: Int = 0,
-    val cracked: Boolean = false,
+    val broken: Boolean = false,
 )
 
 internal object ArsenalForge {
@@ -38,7 +38,7 @@ internal object ArsenalForge {
         val canForge = item.archetype.gameplay && item.forgeRevision < Long.MAX_VALUE
         val locked = item.modifiers.count { it.locked }
         val notUsable = when {
-            item.cracked -> "Repair cracked equipment first."
+            item.broken -> "Repair broken equipment first."
             !canForge -> "This item cannot be modified."
             else -> null
         }
@@ -46,7 +46,7 @@ internal object ArsenalForge {
             ArsenalForgeAction.REROLL -> ArsenalForgeQuote(
                 item, action, gold = tuning.rerollGold, gems = locked * tuning.lockGems,
                 replacementChanceBp = tuning.replaceBp,
-                crackChanceBp = if (item.durability == 0) tuning.crackBp else 0,
+                breakChanceBp = if (item.condition == ArsenalCondition.CRACKED) tuning.crackBp else 0,
                 blocked = notUsable ?: when {
                     item.modifiers.isEmpty() -> "Fill an empty modifier slot first."
                     locked == item.modifiers.size -> "Unlock at least one modifier."
@@ -57,7 +57,7 @@ internal object ArsenalForge {
                 item, action, gems = tuning.repairGems,
                 blocked = when {
                     !canForge -> "This item cannot be repaired."
-                    !item.cracked && item.durability >= tuning.durability -> "Durability is full."
+                    !item.broken && item.durability >= tuning.durability -> "Durability is full."
                     else -> null
                 },
             )
@@ -81,12 +81,19 @@ internal object ArsenalForge {
     }
 
     fun setLocked(item: ArsenalItem, index: Int, locked: Boolean): ArsenalItem? {
-        if (item.cracked || item.forgeRevision == Long.MAX_VALUE) return null
+        if (item.broken || item.forgeRevision == Long.MAX_VALUE) return null
         val modifier = item.modifiers.getOrNull(index) ?: return null
         if (locked == modifier.locked) return item
         val modifiers = item.modifiers.toMutableList()
         modifiers[index] = modifier.copy(locked = locked)
         return item.copy(modifiers = modifiers.toList(), forgeRevision = item.forgeRevision + 1)
+    }
+
+    fun unlockAll(item: ArsenalItem): ArsenalItem? {
+        if (item.broken || item.forgeRevision == Long.MAX_VALUE) return null
+        if (item.modifiers.none { it.locked }) return item
+        return item.copy(modifiers = item.modifiers.map { if (it.locked) it.copy(locked = false) else it },
+            forgeRevision = item.forgeRevision + 1)
     }
 
     fun commit(quote: ArsenalForgeQuote, rng: Rng = rngFor(quote)): ArsenalForgeResult? {
@@ -96,8 +103,8 @@ internal object ArsenalForge {
         val edited = item.copy(forgeRevision = item.forgeRevision + 1)
         return when (quote.action) {
             ArsenalForgeAction.REROLL -> {
-                if (quote.crackChanceBp > 0 && rng.int(1, 10000) <= quote.crackChanceBp) {
-                    ArsenalForgeResult(edited.copy(cracked = true), cracked = true)
+                if (quote.breakChanceBp > 0 && rng.int(1, 10000) <= quote.breakChanceBp) {
+                    ArsenalForgeResult(edited.copy(broken = true), broken = true)
                 } else {
                     val modifiers = item.modifiers.map { modifier ->
                         if (!modifier.locked && rng.int(1, 10000) <= quote.replacementChanceBp) {
@@ -112,7 +119,7 @@ internal object ArsenalForge {
                 }
             }
             ArsenalForgeAction.REPAIR -> ArsenalForgeResult(
-                edited.copy(cracked = false, durability = item.rarity.forgeDurability),
+                edited.copy(broken = false, durability = item.rarity.forgeDurability),
             )
             ArsenalForgeAction.FILL -> {
                 val modifier = requireNotNull(ArsenalCatalog.rollModifier(item.slot, item.rarity, rng))

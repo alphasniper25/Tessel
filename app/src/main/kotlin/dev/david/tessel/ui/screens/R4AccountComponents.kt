@@ -31,7 +31,8 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun R4Account(
     title: String, ledger: Ledger, onBack: () -> Unit, tag: String,
-    busy: Boolean = false, onHome: () -> Unit = onBack, content: @Composable ColumnScope.() -> Unit,
+    busy: Boolean = false, onHome: () -> Unit = onBack, header: (@Composable () -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
 ) {
     val c = Theme.colors
     val close = { if (!busy) onBack() }
@@ -42,7 +43,7 @@ internal fun R4Account(
                 .padding(horizontal = 12.dp, vertical = 7.dp).testTag(tag),
             verticalArrangement = Arrangement.spacedBy(7.dp),
         ) {
-            AccountHeader(title, ledger) { if (!busy) onHome() }
+            if (header != null) header() else AccountHeader(title, ledger) { if (!busy) onHome() }
             content()
         }
     }
@@ -63,6 +64,7 @@ internal fun R4GearCard(
     favorite: Boolean = false,
     enabled: Boolean = true,
     status: String = "${item.rarity.title} · ${item.slot.title}",
+    iconSize: Dp = 34.dp,
 ) {
     val c = Theme.colors
     val tint = arsenalRarityTint(item.rarity)
@@ -75,7 +77,7 @@ internal fun R4GearCard(
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                R4GearIcon(item, Modifier.size(34.dp))
+                R4GearIcon(item, Modifier.size(iconSize))
             }
             FitText(item.title, 13f, c.ink, bold = true, maxLines = 2)
             FitText(status, 11f, if (enabled) tint else c.ink2, maxLines = 2)
@@ -87,7 +89,7 @@ internal fun R4GearCard(
 internal fun ArsenalItem.modifierSummary(): String {
     if (!archetype.gameplay) return "Visual equipment"
     val first = modifiers.firstOrNull() ?: return "No modifiers"
-    val more = if (modifiers.size > 1) " � +${modifiers.size - 1} more" else ""
+    val more = if (modifiers.size > 1) " · +${modifiers.size - 1} more" else ""
     return first.stat.formatValue(first.value) + more
 }
 

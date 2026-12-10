@@ -77,18 +77,18 @@ class ArsenalForgeStoreTest {
         assertEquals(rerolled, saved.arsenalInventory!!.items[body.id])
     }
 
-    @Test fun crackingAndRepairTemporarilyExcludeTheBodyAndChildrenWithoutLosingAssignments() {
+    @Test fun breakingAndRepairTemporarilyExcludeTheBodyAndChildrenWithoutLosingAssignments() {
         val worn = (0L..100).asSequence().map { body.copy(durability = 0, forgeRevision = it) }.first { candidate ->
-            ArsenalForge.commit(ArsenalForge.quote(inventory(candidate), candidate.id, ArsenalForgeAction.REROLL)!!)!!.cracked
+            ArsenalForge.commit(ArsenalForge.quote(inventory(candidate), candidate.id, ArsenalForgeAction.REROLL)!!)!!.broken
         }
         val original = inventory(worn, vents, barrel)
         val preset = original.presets.first().copy(slots = mapOf(body.slot to body.id, vents.slot to vents.id, barrel.slot to barrel.id))
         val (wallet, store) = bind(original.copy(presets = listOf(preset) + original.presets.drop(1)), 200, 100)
         val running = store.state.value.snapshot()
         val risky = store.quote(body, ArsenalForgeAction.REROLL)
-        assertTrue(risky.crackChanceBp > 0)
+        assertTrue(risky.breakChanceBp > 0)
         val result = requireNotNull(store.forge(risky))
-        assertTrue(result.cracked)
+        assertTrue(result.broken)
         assertEquals(worn.modifiers, result.item!!.modifiers)
         assertEquals(preset, store.state.value.presets.first())
         assertEquals(listOf(barrel), store.state.value.snapshot().items)
@@ -102,7 +102,7 @@ class ArsenalForgeStoreTest {
         assertEquals(listOf(barrel), restored.state.value.snapshot().items)
         val repair = restored.quote(body, ArsenalForgeAction.REPAIR)
         val repaired = requireNotNull(restored.forge(repair)?.item)
-        assertFalse(repaired.cracked)
+        assertFalse(repaired.broken)
         assertEquals(body.rarity.forgeDurability, repaired.durability)
         assertEquals(worn.modifiers, repaired.modifiers)
         assertEquals(worn.paletteId, repaired.paletteId)
@@ -153,7 +153,7 @@ class ArsenalForgeStoreTest {
     @Test fun sandboxCanGenerateEmptyAndMaxItemsButCannotAlterRealSave() {
         val (_, store) = bind(inventory(body), 200, 10)
         assertNull(store.generateForgeTestItem(ArsenalSlot.BODY, ArsenalRarity.MYTHIC))
-        assertFalse(store.configureForgeTestItem(body.id, 0, cracked = true))
+        assertFalse(store.configureForgeTestItem(body.id, 0, broken = true))
         val sandbox = ArsenalStore(ArsenalInventory())
         val empty = requireNotNull(sandbox.generateForgeTestItem(ArsenalSlot.MODULE, ArsenalRarity.MYTHIC, modifierCount = 0))
         assertTrue(empty.modifiers.isEmpty())
@@ -164,7 +164,7 @@ class ArsenalForgeStoreTest {
         assertTrue(sandbox.setModifierLocked(filled.id, 0, true))
         assertNotNull(sandbox.quote(filled, ArsenalForgeAction.REROLL).blocked)
         assertTrue(sandbox.setModifierLocked(filled.id, 0, false))
-        assertTrue(sandbox.configureForgeTestItem(filled.id, 0, cracked = true))
+        assertTrue(sandbox.configureForgeTestItem(filled.id, 0, broken = true))
         assertNotNull(sandbox.forge(sandbox.quote(filled, ArsenalForgeAction.REPAIR)))
         val max = requireNotNull(sandbox.generateForgeTestItem(ArsenalSlot.MODULE, ArsenalRarity.MYTHIC,
             modifierCount = ArsenalRarity.MYTHIC.modifierCapacity, maxValues = true))

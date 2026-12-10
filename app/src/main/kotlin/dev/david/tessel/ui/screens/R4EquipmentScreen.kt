@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import dev.david.tessel.core.content.TankEvolution
+import dev.david.tessel.core.equipment.ArsenalCondition
 import dev.david.tessel.core.equipment.ArsenalSlot
 import dev.david.tessel.core.stats.Ledger
 import dev.david.tessel.platform.store.ArsenalStore
@@ -63,7 +64,7 @@ internal fun R4EquipmentScreen(
                     ) {
                         items(visible, key = { it.id }) { shown ->
                             val status = when {
-                                shown.cracked -> "Cracked · ${shown.rarity.title}"
+                                shown.condition != ArsenalCondition.HEALTHY -> "${shown.condition.label} · ${shown.rarity.title}"
                                 preset[shown.slot] == shown.id -> "Equipped · ${shown.rarity.title}"
                                 else -> "${shown.rarity.title} · ${shown.slot.title}"
                             }
@@ -82,13 +83,17 @@ internal fun R4EquipmentScreen(
                 if (item != null) {
                     val equipped = preset[item.slot] == item.id
                     val favorite = item.id in inventory.favorites
-                    val slotAvailable = !item.cracked && inventory.draftLoadout(inventory.activePreset, item.slot, item.id) != null
+                    val slotAvailable = !item.broken && inventory.draftLoadout(inventory.activePreset, item.slot, item.id) != null
                     Column(
                         Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
                         R4ItemDetails(item)
-                        if (item.cracked) FitText("Cracked · Repair in the Forge", 13f, c.danger)
+                        when (item.condition) {
+                            ArsenalCondition.BROKEN -> FitText("Broken · Repair in the Forge", 13f, c.danger)
+                            ArsenalCondition.CRACKED -> FitText("Cracked · Usable", 13f, c.danger)
+                            ArsenalCondition.HEALTHY -> Unit
+                        }
                         else if (equipped) FitText("Equipped in ${preset.name}", 13f, c.accent)
                         else if (!slotAvailable) FitText("Unlock this slot with a higher-rarity body.", 13f, c.ink2,
                             Modifier.fillMaxWidth(), maxLines = 2)

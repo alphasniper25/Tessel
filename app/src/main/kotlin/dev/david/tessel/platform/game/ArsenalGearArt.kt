@@ -11,10 +11,14 @@ import dev.david.tessel.core.content.HullVisual
 import dev.david.tessel.core.content.TankEvolution
 import dev.david.tessel.core.content.TankWeaponGeometry
 import dev.david.tessel.core.content.Workshop
-import dev.david.tessel.core.equipment.ArsenalArchetype
+import dev.david.tessel.core.equipment.ArsenalCondition
+import dev.david.tessel.core.equipment.ArsenalGeometry
 import dev.david.tessel.core.equipment.ArsenalItem
 import dev.david.tessel.core.equipment.ArsenalLoadout
+import dev.david.tessel.core.equipment.ArsenalMount
 import dev.david.tessel.core.equipment.ArsenalPalette
+import dev.david.tessel.core.equipment.ArsenalShape
+import dev.david.tessel.core.equipment.ArsenalShapeVariant
 import dev.david.tessel.core.equipment.ArsenalSlot
 import dev.david.tessel.design.mix
 import kotlin.math.PI
@@ -26,7 +30,8 @@ import kotlin.math.sin
 /** Visual slots are rebuilt only when the frozen loadout changes. Rank and rarity do not repaint a hull. */
 class ArsenalGearAppearance private constructor(private val slots: Array<ArsenalItem?>) {
     private val colors = Array(slots.size) { i -> slots[i]?.let { ArsenalPalette.forItem(it) } }
-    internal operator fun get(slot: ArsenalSlot): ArsenalArchetype? = slots[slot.ordinal]?.archetype
+    internal fun geometry(slot: ArsenalSlot): ArsenalGeometry? = slots[slot.ordinal]?.archetype?.geometry
+    internal fun condition(slot: ArsenalSlot): ArsenalCondition? = slots[slot.ordinal]?.condition
     internal fun swatch(slot: ArsenalSlot): ArsenalPalette? = colors[slot.ordinal]
     internal val body = slots[ArsenalSlot.BODY.ordinal]?.let { ArsenalBodyVisual.of(it) }
     internal val muzzle = slots[ArsenalSlot.MUZZLE_EFFECT.ordinal]?.let { ArsenalGearArt.muzzleFinish(it) } ?: -1
@@ -161,7 +166,7 @@ internal object ArsenalGearMounts {
             (if (frame.drones) carrier else byShape)[shape.ordinal]
         }
 
-    fun hasProjectileMounts(frame: TankEvolution): Boolean = !frame.melee && !frame.drones
+    fun hasProjectileMounts(frame: TankEvolution): Boolean = ArsenalMount.MUZZLE.supports(frame)
 
     fun barrelWidth(mount: BarrelMount, distanceFromTip: Float): Float =
         mount.tipWidth + (mount.width - mount.tipWidth) * (distanceFromTip / mount.length)
@@ -175,6 +180,7 @@ internal class ArsenalGearArt {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val path = Path()
     private val finishes = FinishArt()
+    private val forge = ArsenalForgeArt()
 
     fun drawBody(
         canvas: Canvas, shape: ArsenalBodyShape, x: Float, y: Float, radius: Float,
@@ -209,7 +215,7 @@ internal class ArsenalGearArt {
         mounts: ArsenalGearMounts.Hull, gear: ArsenalGearAppearance, alpha: Int,
     ) {
         val tint = gear.swatch(ArsenalSlot.TRACKS) ?: return
-        val braced = gear[ArsenalSlot.TRACKS] == ArsenalArchetype.BRACED_TRACKS
+        val braced = gear.geometry(ArsenalSlot.TRACKS)?.variant == ArsenalShapeVariant.BRACED
         canvas.save()
         canvas.translate(x, y)
         canvas.rotate(heading)
@@ -261,13 +267,13 @@ internal class ArsenalGearArt {
             canvas.save()
             canvas.translate(mounts.engineX, 0f)
             canvas.scale(mounts.engineScale, mounts.engineScale)
-            engine(canvas, gear[ArsenalSlot.ENGINE] == ArsenalArchetype.SURGE_ENGINE, engineTint, alpha)
+            engine(canvas, gear.geometry(ArsenalSlot.ENGINE)?.variant == ArsenalShapeVariant.SURGE, engineTint, alpha)
             canvas.restore()
         }
         if (secondary != null) modulePair(canvas, secondary, alpha)
         if (additional != null) moduleRing(canvas, additional, alpha)
         if (moduleTint != null) {
-            val fleet = gear[ArsenalSlot.MODULE] == ArsenalArchetype.FLEET_MODULE
+            val fleet = gear.geometry(ArsenalSlot.MODULE)?.variant == ArsenalShapeVariant.FLEET
             module(canvas, fleet, moduleTint, alpha)
             if (frame.drones && fleet) {
                 color(moduleTint.facet, alpha)
@@ -364,7 +370,7 @@ internal class ArsenalGearArt {
         if (tint != null) {
             muzzleBand(canvas, x, y, dx, dy, radius, mount, ArsenalGearMounts.BARREL_BACK,
                 .44f, .098f, tint.color, alpha)
-            if (gear[ArsenalSlot.BARREL] == ArsenalArchetype.RAIL_BARREL) {
+            if (gear.geometry(ArsenalSlot.BARREL)?.variant == ArsenalShapeVariant.RAIL) {
                 muzzleBand(canvas, x, y, dx, dy, radius, mount, ArsenalGearMounts.RAIL_BACK,
                     .40f, .046f, tint.facet, alpha)
             }
@@ -501,37 +507,56 @@ internal class ArsenalGearArt {
         }
     }
 
-    fun drawIcon(canvas: Canvas, item: ArsenalItem, x: Float, y: Float, radius: Float) {
+    fun drawIcon(
+        canvas: Canvas, item: ArsenalItem, x: Float, y: Float, radius: Float,
+        motion: ArsenalForgeMotion? = null, previous: ArsenalCondition = item.condition, phase: Float = 1f,
+    ) {
         val tint = ArsenalPalette.forItem(item)
         canvas.save()
         canvas.translate(x, y)
-        canvas.scale(radius, radius)
-        when (item.slot) {
-            ArsenalSlot.ENGINE -> {
+        val shrink = when {
+            motion == ArsenalForgeMotion.BREAK -> ((phase - .34f) / .66f).coerceIn(0f, 1f)
+            motion == ArsenalForgeMotion.REPAIR && previous == ArsenalCondition.BROKEN -> 1f - phase
+            item.broken -> 1f
+            else -> 0f
+        }
+        val scale = radius * (1f - .21f * shrink)
+        canvas.scale(scale, scale)
+        forge.draw(canvas, item.id, item.condition, motion, previous, phase) { iconGeometry(canvas, item, tint) }
+        if (motion != null) forge.sparks(canvas, motion, phase,
+            if (motion == ArsenalForgeMotion.BREAK) 0xFFFF6262.toInt() else tint.facet)
+        canvas.restore()
+    }
+
+    private fun iconGeometry(canvas: Canvas, item: ArsenalItem, tint: ArsenalPalette) {
+        val geometry = item.archetype.geometry
+        canvas.save()
+        when (geometry.shape) {
+            ArsenalShape.ENGINE -> {
                 canvas.scale(3.55f, 3.55f)
-                engine(canvas, item.archetype == ArsenalArchetype.SURGE_ENGINE, tint, 255)
+                engine(canvas, geometry.variant == ArsenalShapeVariant.SURGE, tint, 255)
             }
-            ArsenalSlot.BODY -> {
+            ArsenalShape.HULL -> {
                 val body = ArsenalBodyVisual.of(item)
                 drawBody(canvas, body.shape, 0f, 0f, .95f, body.color, mix(body.color, -1, .25f), EDGE, 255)
             }
-            ArsenalSlot.TRACKS -> {
+            ArsenalShape.TRACKS -> {
                 canvas.rotate(-38f)
                 tracks(canvas, ArsenalGearMounts.Hull(-.5f, 1f, .37f, .84f, .23f),
-                    item.archetype == ArsenalArchetype.BRACED_TRACKS, tint, 255)
+                    geometry.variant == ArsenalShapeVariant.BRACED, tint, 255)
             }
-            ArsenalSlot.BARREL -> {
+            ArsenalShape.BARREL -> {
                 canvas.rotate(-42f)
                 color(EDGE, 255)
                 canvas.drawRoundRect(-.88f, -.33f, .84f, .33f, .12f, .12f, paint)
                 color(tint.shadow, 255)
                 canvas.drawRoundRect(-.78f, -.232f, .73f, .232f, .07f, .07f, paint)
                 band(canvas, .83f, 0f, 1f, 0f, .28f, .271f, .15f, tint.color, 255)
-                if (item.archetype == ArsenalArchetype.RAIL_BARREL) {
+                if (geometry.variant == ArsenalShapeVariant.RAIL) {
                     band(canvas, .83f, 0f, 1f, 0f, .55f, .233f, .07f, tint.facet, 255)
                 }
             }
-            ArsenalSlot.AMMO -> {
+            ArsenalShape.AMMO -> {
                 canvas.rotate(-42f)
                 for (lane in -1..1) {
                     val y = lane * .38f
@@ -543,26 +568,26 @@ internal class ArsenalGearArt {
                     band(canvas, tip, y, 1f, 0f, .28f, .088f, .072f, tint.facet, 255)
                 }
             }
-            ArsenalSlot.MODULE -> {
+            ArsenalShape.MODULE -> {
                 canvas.scale(3.16f, 3.16f)
-                module(canvas, item.archetype == ArsenalArchetype.FLEET_MODULE, tint, 255)
+                module(canvas, geometry.variant == ArsenalShapeVariant.FLEET, tint, 255)
             }
-            ArsenalSlot.REAR_VENTS -> {
+            ArsenalShape.VENTS -> {
                 canvas.scale(2.75f, 2.75f)
                 vents(canvas, tint, 255)
             }
-            ArsenalSlot.IMPACT_EFFECT -> finishes.impact(canvas, impactFinish(item), 0f, 0f, .95f, .5f, 255, tint.color)
-            ArsenalSlot.MUZZLE_EFFECT -> finishes.draw(canvas, muzzleFinish(item), -.62f, 0f, 1.03f, .2f, 255, tint.color)
-            ArsenalSlot.TRACK_EFFECT -> {
+            ArsenalShape.IMPACT -> finishes.impact(canvas, impactFinish(item), 0f, 0f, .95f, .5f, 255, tint.color)
+            ArsenalShape.MUZZLE -> finishes.draw(canvas, muzzleFinish(item), -.62f, 0f, 1.03f, .2f, 255, tint.color)
+            ArsenalShape.WAKE -> {
                 canvas.rotate(-38f)
                 for (offset in -1..1) finishes.mark(canvas, trackFinish(item), offset * .46f, 0f, .96f, 0f, 220, tint = tint.color)
             }
-            ArsenalSlot.EXHAUST_EFFECT -> exhaust(canvas, tint.color, .1f, 0f, 1.65f, -38f, 255)
-            ArsenalSlot.SECONDARY_MODULE -> {
+            ArsenalShape.EXHAUST -> exhaust(canvas, tint.color, .1f, 0f, 1.65f, -38f, 255)
+            ArsenalShape.PAIRED_MODULE -> {
                 canvas.scale(1.7f, 1.7f)
                 modulePair(canvas, tint, 255)
             }
-            ArsenalSlot.ADDITIONAL_MODULE -> {
+            ArsenalShape.RING_MODULE -> {
                 canvas.scale(2.15f, 2.15f)
                 moduleRing(canvas, tint, 255)
             }

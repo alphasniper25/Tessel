@@ -77,7 +77,7 @@ data class ArsenalLoadout internal constructor(val items: List<ArsenalItem>) {
             require(items.distinctBy { it.slot }.size == count && items.distinctBy { it.id }.size == count)
             return ArsenalLoadout(items).also { loadout ->
                 val usable = loadout.availableSlots()
-                require(items.all { it.slot in usable && !it.cracked })
+                require(items.all { it.slot in usable && !it.broken })
             }
         }
     }
@@ -118,7 +118,7 @@ data class ArsenalInventory internal constructor(
     internal fun equippedPreset(preset: Int, slot: ArsenalSlot, itemId: Long?): ArsenalPreset? {
         val current = presets.getOrNull(preset) ?: return null
         val item = itemId?.let(items::get)
-        if (itemId != null && (slot !in availableFor(current) || item == null || item.slot != slot || item.cracked)) return null
+        if (itemId != null && (slot !in availableFor(current) || item == null || item.slot != slot || item.broken)) return null
         if (itemId == null && slot !in savedSlots(current)) return null
         val slots = if (itemId == null) current.slots - slot else current.slots + (slot to itemId)
         return usablePreset(current.copy(slots = slots))
@@ -130,11 +130,11 @@ data class ArsenalInventory internal constructor(
     }
 
     private fun loadout(preset: ArsenalPreset): ArsenalLoadout = ArsenalLoadout(
-        availableFor(preset).mapNotNull { slot -> preset[slot]?.let(items::getValue)?.takeUnless(ArsenalItem::cracked) },
+        availableFor(preset).mapNotNull { slot -> preset[slot]?.let(items::getValue)?.takeUnless(ArsenalItem::broken) },
     )
 
     private fun availableFor(preset: ArsenalPreset): List<ArsenalSlot> =
-        ArsenalSlot.available(preset[ArsenalSlot.BODY]?.let(items::get)?.takeUnless(ArsenalItem::cracked)?.rarity)
+        ArsenalSlot.available(preset[ArsenalSlot.BODY]?.let(items::get)?.takeUnless(ArsenalItem::broken)?.rarity)
 
     private fun savedSlots(preset: ArsenalPreset): List<ArsenalSlot> =
         ArsenalSlot.available(preset[ArsenalSlot.BODY]?.let(items::get)?.rarity)
@@ -156,7 +156,7 @@ data class ArsenalInventory internal constructor(
         if (itemIds.size != 2 || nextId == Long.MAX_VALUE) return null
         val materials = itemIds.sorted()
         if (materials[0] == materials[1] || materials.any(::isProtected)) return null
-        val inputs = materials.map { items[it]?.takeUnless(ArsenalItem::cracked) ?: return null }
+        val inputs = materials.map { items[it]?.takeUnless(ArsenalItem::broken) ?: return null }
         val rarity = inputs.minBy { it.rarity.id }.rarity.higher()
         val seed = materials.fold(FUSION_SEED) { mixed, id -> Rng(mixed xor id).nextLong() }
         val output = ArsenalCatalog.generate(nextId, seed, rarity = rarity).copy(testOnly = inputs.any(ArsenalItem::testOnly))

@@ -67,6 +67,7 @@ class R4AccountInteractionTest {
         ui.onNodeWithTag("forge-item-$target").performClick()
         ui.onNodeWithTag("forge-sort-rarity").performClick()
         ui.onNodeWithTag("forge-sort-type").performClick()
+        ui.onNodeWithText("Group by type").performScrollTo().performClick()
         ui.onNodeWithTag("forge-items").performScrollToKey(target)
         ui.onNodeWithTag("forge-item-$target").assertIsSelected()
         ui.onNodeWithTag("forge-action-dismantle").assertIsEnabled().performClick()

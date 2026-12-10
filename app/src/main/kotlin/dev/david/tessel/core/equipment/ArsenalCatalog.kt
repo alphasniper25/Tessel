@@ -12,22 +12,23 @@ enum class ArsenalSlot(
     val title: String,
     val isLeft: Boolean,
     private val order: Int,
+    val geometry: ArsenalGeometry,
     private val parent: ArsenalSlot? = null,
     private val minimumBodyGrade: Int? = null,
 ) {
-    ENGINE(0, "Engine", true, 0),
-    BODY(1, "Body", true, 3),
-    BARREL(2, "Barrel", true, 4),
-    TRACKS(3, "Tracks", false, 6),
-    AMMO(4, "Ammo", false, 8),
-    MODULE(5, "Module", false, 10),
-    REAR_VENTS(6, "Rear vents", true, 1, ENGINE, Balance.Arsenal.Capacity.rearVents),
-    IMPACT_EFFECT(7, "Impact effect", false, 9, AMMO, Balance.Arsenal.Capacity.impactEffect),
-    MUZZLE_EFFECT(8, "Muzzle effect", true, 5, BARREL, Balance.Arsenal.Capacity.muzzleEffect),
-    TRACK_EFFECT(9, "Track effect", false, 7, TRACKS, Balance.Arsenal.Capacity.trackEffect),
-    EXHAUST_EFFECT(10, "Exhaust effect", true, 2, ENGINE, Balance.Arsenal.Capacity.exhaustEffect),
-    SECONDARY_MODULE(11, "Secondary module", false, 11, MODULE, Balance.Arsenal.Capacity.secondaryModule),
-    ADDITIONAL_MODULE(12, "Additional module", false, 12, MODULE, Balance.Arsenal.Capacity.additionalModule);
+    ENGINE(0, "Engine", true, 0, ArsenalGeometry(ArsenalShape.ENGINE, ArsenalMount.REAR)),
+    BODY(1, "Body", true, 3, ArsenalGeometry(ArsenalShape.HULL, ArsenalMount.HULL)),
+    BARREL(2, "Barrel", true, 4, ArsenalGeometry(ArsenalShape.BARREL, ArsenalMount.MUZZLE)),
+    TRACKS(3, "Tracks", false, 6, ArsenalGeometry(ArsenalShape.TRACKS, ArsenalMount.SIDES)),
+    AMMO(4, "Ammo", false, 8, ArsenalGeometry(ArsenalShape.AMMO, ArsenalMount.SHOT)),
+    MODULE(5, "Module", false, 10, ArsenalGeometry(ArsenalShape.MODULE, ArsenalMount.CENTER)),
+    REAR_VENTS(6, "Rear vents", true, 1, ArsenalGeometry(ArsenalShape.VENTS, ArsenalMount.REAR_PAIR), ENGINE, Balance.Arsenal.Capacity.rearVents),
+    IMPACT_EFFECT(7, "Impact effect", false, 9, ArsenalGeometry(ArsenalShape.IMPACT, ArsenalMount.CONTACT), AMMO, Balance.Arsenal.Capacity.impactEffect),
+    MUZZLE_EFFECT(8, "Muzzle effect", true, 5, ArsenalGeometry(ArsenalShape.MUZZLE, ArsenalMount.MUZZLE), BARREL, Balance.Arsenal.Capacity.muzzleEffect),
+    TRACK_EFFECT(9, "Track effect", false, 7, ArsenalGeometry(ArsenalShape.WAKE, ArsenalMount.WAKE), TRACKS, Balance.Arsenal.Capacity.trackEffect),
+    EXHAUST_EFFECT(10, "Exhaust effect", true, 2, ArsenalGeometry(ArsenalShape.EXHAUST, ArsenalMount.WAKE), ENGINE, Balance.Arsenal.Capacity.exhaustEffect),
+    SECONDARY_MODULE(11, "Secondary module", false, 11, ArsenalGeometry(ArsenalShape.PAIRED_MODULE, ArsenalMount.MODULE_PAIR), MODULE, Balance.Arsenal.Capacity.secondaryModule),
+    ADDITIONAL_MODULE(12, "Additional module", false, 12, ArsenalGeometry(ArsenalShape.RING_MODULE, ArsenalMount.CENTER), MODULE, Balance.Arsenal.Capacity.additionalModule);
 
     val parentCategory: ArsenalSlot get() = parent ?: this
     val minBodyRarity: ArsenalRarity? get() = minimumBodyGrade?.let { ArsenalRarity.entries[it] }
@@ -142,19 +143,25 @@ enum class ArsenalArchetype(
     val stat: ArsenalStat,
     val affinity: ArsenalAffinity? = null,
     val gameplay: Boolean = true,
+    val geometry: ArsenalGeometry = slot.geometry,
+    val innatePassives: List<ArsenalInnatePassive> = emptyList(),
 ) {
     PULSE_ENGINE(1, "Pulse Engine", ArsenalSlot.ENGINE, ArsenalStat.MOVEMENT),
-    SURGE_ENGINE(2, "Surge Engine", ArsenalSlot.ENGINE, ArsenalStat.MOVEMENT, ArsenalAffinity.RAPID),
+    SURGE_ENGINE(2, "Surge Engine", ArsenalSlot.ENGINE, ArsenalStat.MOVEMENT, ArsenalAffinity.RAPID,
+        geometry = ArsenalSlot.ENGINE.geometry.copy(variant = ArsenalShapeVariant.SURGE)),
     LAMINATE_ARMOR(3, "Laminate Body", ArsenalSlot.BODY, ArsenalStat.HULL),
     IMPACT_ARMOR(4, "Impact Body", ArsenalSlot.BODY, ArsenalStat.HULL, ArsenalAffinity.RAMMER),
     CALIBRATED_BARREL(5, "Calibrated Barrel", ArsenalSlot.BARREL, ArsenalStat.DAMAGE),
-    RAIL_BARREL(6, "Rail Barrel", ArsenalSlot.BARREL, ArsenalStat.DAMAGE, ArsenalAffinity.PRISM),
+    RAIL_BARREL(6, "Rail Barrel", ArsenalSlot.BARREL, ArsenalStat.DAMAGE, ArsenalAffinity.PRISM,
+        geometry = ArsenalSlot.BARREL.geometry.copy(variant = ArsenalShapeVariant.RAIL)),
     RALLY_TRACKS(7, "Rally Tracks", ArsenalSlot.TRACKS, ArsenalStat.MOVEMENT),
-    BRACED_TRACKS(8, "Braced Tracks", ArsenalSlot.TRACKS, ArsenalStat.HULL),
+    BRACED_TRACKS(8, "Braced Tracks", ArsenalSlot.TRACKS, ArsenalStat.HULL,
+        geometry = ArsenalSlot.TRACKS.geometry.copy(variant = ArsenalShapeVariant.BRACED)),
     DENSE_AMMO(9, "Dense Ammo", ArsenalSlot.AMMO, ArsenalStat.DAMAGE),
     PIERCING_AMMO(10, "Piercing Ammo", ArsenalSlot.AMMO, ArsenalStat.DAMAGE, ArsenalAffinity.PRECISION),
     REPAIR_MODULE(11, "Repair Module", ArsenalSlot.MODULE, ArsenalStat.RECOVERY),
-    FLEET_MODULE(12, "Fleet Module", ArsenalSlot.MODULE, ArsenalStat.HULL, ArsenalAffinity.DRONE),
+    FLEET_MODULE(12, "Fleet Module", ArsenalSlot.MODULE, ArsenalStat.HULL, ArsenalAffinity.DRONE,
+        geometry = ArsenalSlot.MODULE.geometry.copy(variant = ArsenalShapeVariant.FLEET)),
     SPOKED_VENTS(13, "Spoked Vents", ArsenalSlot.REAR_VENTS, ArsenalStat.MOVEMENT, gameplay = false),
     ARC_IMPACT(14, "Arc Impact", ArsenalSlot.IMPACT_EFFECT, ArsenalStat.IMPACT, gameplay = false),
     NEEDLE_MUZZLE(15, "Needle Muzzle", ArsenalSlot.MUZZLE_EFFECT, ArsenalStat.RELOAD, gameplay = false),
@@ -193,23 +200,30 @@ data class ArsenalItem(
     val paletteId: Int? = null,
     val modifiers: List<ArsenalModifier> = legacyArsenalModifiers(archetype, percent),
     val durability: Int = rarity.forgeDurability,
-    val cracked: Boolean = false,
+    val broken: Boolean = false,
     val forgeRevision: Long = 0,
     val testOnly: Boolean = false,
 ) {
     val slot: ArsenalSlot get() = archetype.slot
     val title: String get() = archetype.title
+    val condition: ArsenalCondition
+        get() = when {
+            broken -> ArsenalCondition.BROKEN
+            durability == 0 -> ArsenalCondition.CRACKED
+            else -> ArsenalCondition.HEALTHY
+        }
     val modifierCapacity: Int get() = if (archetype.gameplay) rarity.modifierCapacity else 0
     val usesLegacyModifiers: Boolean get() = modifiers == legacyArsenalModifiers(archetype, percent)
 
     init {
         require(id > 0 && percent in rarity.rollRange)
         require(paletteId == null || paletteId in 0 until ArsenalPalette.SIZE)
-        require(durability in 0..255 && (!cracked || durability == 0) && forgeRevision >= 0L)
+        require(durability in 0..255 && (!broken || durability == 0) && forgeRevision >= 0L)
         require(modifiers.size <= modifierCapacity)
     }
 
-    fun bonus(stat: ArsenalStat, frame: TankEvolution): Int = modifiers.sumOf { it.bonus(stat, frame) }
+    fun bonus(stat: ArsenalStat, frame: TankEvolution): Int =
+        if (broken) 0 else modifiers.sumOf { it.bonus(stat, frame) } + archetype.innatePassives.sumOf { it.bonus(stat, frame) }
 }
 
 object ArsenalCatalog {

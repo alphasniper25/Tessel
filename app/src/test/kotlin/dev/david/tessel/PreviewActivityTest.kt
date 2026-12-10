@@ -85,11 +85,11 @@ class PreviewActivityTest {
             ui.waitUntil(5_000) {
                 ui.onAllNodesWithTag("forge-empty-0").fetchSemanticsNodes().isNotEmpty()
             }
-            ui.onNodeWithTag("forge-action-fill").assertIsEnabled().performClick()
+            ui.onNodeWithTag("forge-action-fill").performScrollTo().assertIsEnabled().performClick()
             ui.onNodeWithTag("forge-confirm").performClick()
             ui.waitUntil(5_000) { ui.onAllNodesWithTag("forge-lock-0").fetchSemanticsNodes().isNotEmpty() }
             ui.onNodeWithTag("forge-test-tools").performClick()
-            ui.onNodeWithTag("forge-dev-crack").performScrollTo().performClick()
+            ui.onNodeWithTag("forge-dev-break").performScrollTo().performClick()
             ui.waitUntil(5_000) {
                 ui.onAllNodesWithText("Durability 0", substring = true).fetchSemanticsNodes().isNotEmpty()
             }
