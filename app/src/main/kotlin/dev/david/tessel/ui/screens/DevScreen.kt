@@ -436,7 +436,7 @@ fun DevScreen(
                             val abilities = SkillGraph.nodes.filter { SkillGraph.owns(currentRun?.skillNodes ?: skillMask, it.id) }
                             val gear = currentRun?.arsenal
                             val modifiers = abilities.map { it.name } + currentRun?.perks.orEmpty() +
-                                gear?.activeEquipment.orEmpty() + gear?.passives.orEmpty().filter { it.acquired }.map { it.title }
+                                gear?.activeEquipment.orEmpty() + gear?.activePassives.orEmpty()
                             Text(modifiers.joinToString(" · ").ifEmpty { "No active modifiers" }, Type.footnote, c.ink2)
                         }
                     }
