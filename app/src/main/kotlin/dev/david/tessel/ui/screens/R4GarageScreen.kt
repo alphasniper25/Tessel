@@ -79,7 +79,7 @@ internal fun R4GarageScreen(
                     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         GearSlots(ArsenalSlot.entries.take(3), inventory, { picker = it }, Modifier.weight(.24f))
                         Column(Modifier.weight(.52f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
-                            R4TankPreview(frame, loadout, Modifier.weight(1f).fillMaxWidth(), settings.tankClass, settings.tankLook)
+                            R4TankPreview(frame, loadout, Modifier.weight(1f).fillMaxWidth(), settings.tankClass, settings.tankLook, ledger)
                             FitText(frame.label.uppercase(), 19f, c.ink, bold = true)
                             FitText("Tap a slot to equip or remove gear", 12f, c.ink2)
                         }

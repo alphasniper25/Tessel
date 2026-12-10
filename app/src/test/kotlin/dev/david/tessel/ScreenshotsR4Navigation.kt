@@ -2,12 +2,18 @@ package dev.david.tessel
 
 import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.unit.dp
 import dev.david.tessel.core.content.Difficulty
+import dev.david.tessel.core.content.FinishSlot
 import dev.david.tessel.core.content.TankEvolution
+import dev.david.tessel.core.content.Workshop
 import dev.david.tessel.core.dev.DevScenario
 import dev.david.tessel.core.equipment.ArsenalCatalog
 import dev.david.tessel.core.equipment.ArsenalLoadout
@@ -19,6 +25,7 @@ import dev.david.tessel.platform.game.ShopView
 import dev.david.tessel.platform.store.Settings
 import dev.david.tessel.ui.screens.HomeScreen
 import dev.david.tessel.ui.screens.R4DeveloperPanel
+import dev.david.tessel.ui.screens.R4TankPreview
 import dev.david.tessel.ui.screens.TankSpecializationScreen
 import dev.david.tessel.ui.screens.UpgradeWorkspace
 import dev.david.tessel.ui.theme.TesselTheme
@@ -58,6 +65,24 @@ class ScreenshotsR4Navigation {
     @Test
     @Config(qualifiers="w640dp-h360dp-land-night-240dpi")
     fun compactCampaign() = campaign("compact")
+
+    @Test fun migratedPaintStillShowsUnderEquipment() {
+        val paint=Workshop.items.first { it.slot==FinishSlot.PAINT }.id-Workshop.FIRST
+        val oldLedger=Ledger().apply {
+            campaign.ownEffect(paint)
+            check(campaign.equip(FinishSlot.PAINT.ordinal,paint))
+        }
+        val restored=checkNotNull(Ledger.read(oldLedger.write()))
+        assertEquals(paint,restored.campaign.selected(FinishSlot.PAINT.ordinal))
+        var current by mutableStateOf(Ledger())
+        ui.setContent { TesselTheme {
+            R4TankPreview(TankEvolution.BASIC,loadout,Modifier.size(200.dp).testTag("paint-preview"),ledger=current)
+        } }
+        val plain=ui.onNodeWithTag("paint-preview").captureToImage().asAndroidBitmap()
+        ui.runOnIdle { current=restored }
+        val painted=ui.onNodeWithTag("paint-preview").captureToImage().asAndroidBitmap()
+        assertFalse(plain.sameAs(painted))
+    }
 
     private fun homeAndDeveloper(size:String) {
         var dev by mutableStateOf(true)

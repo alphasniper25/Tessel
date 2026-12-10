@@ -152,7 +152,7 @@ internal fun R4TankInspector(
         TankEvolution.targetTier(it)>frame.tier && TankEvolution.options(frame,it).isNotEmpty()
     }
     Column(modifier.depotPanel().padding(8.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
-        R4TankPreview(frame,loadout,Modifier.fillMaxWidth().weight(.47f).testTag("selected-tank-preview"),character,look)
+        R4TankPreview(frame,loadout,Modifier.fillMaxWidth().weight(.47f).testTag("selected-tank-preview"),character,look,ledger)
         Column(Modifier.fillMaxWidth().weight(.53f).verticalScroll(rememberScrollState()),
             verticalArrangement=Arrangement.spacedBy(5.dp)) {
             FitText("${frame.label} · Level ${progress.level}",17f,colors.ink,Modifier.fillMaxWidth(),true)

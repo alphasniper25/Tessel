@@ -110,7 +110,7 @@ fun HomeScreen(
                 ){
                     Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){
                         if(activeEquipment!=null) R4TankPreview(
-                            TankEvolution.BASIC,activeEquipment,Modifier.fillMaxSize(),settings.tankClass,settings.tankLook,
+                            TankEvolution.BASIC,activeEquipment,Modifier.fillMaxSize(),settings.tankClass,settings.tankLook,ledger,
                         )
                         else WorkshopPreview(settings,ledger,null,Modifier.fillMaxSize())
                     }

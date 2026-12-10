@@ -11,14 +11,18 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import dev.david.tessel.core.content.CharacterDef
 import dev.david.tessel.core.content.EvolutionPreviewGeometry
+import dev.david.tessel.core.content.FinishSlot
 import dev.david.tessel.core.content.TankEvolution
 import dev.david.tessel.core.content.TankLook
+import dev.david.tessel.core.content.Workshop
 import dev.david.tessel.core.equipment.ArsenalItem
 import dev.david.tessel.core.equipment.ArsenalLoadout
+import dev.david.tessel.core.stats.Ledger
 import dev.david.tessel.design.mix
 import dev.david.tessel.platform.game.ArsenalGearAppearance
 import dev.david.tessel.platform.game.ArsenalGearArt
 import dev.david.tessel.platform.game.ArsenalGearMounts
+import dev.david.tessel.platform.game.FinishArt
 import dev.david.tessel.platform.game.TankArt
 import dev.david.tessel.ui.theme.Theme
 
@@ -29,13 +33,19 @@ internal fun R4TankPreview(
     modifier: Modifier = Modifier,
     character: CharacterDef = CharacterDef.BALANCED,
     look: TankLook = TankLook(),
+    ledger: Ledger? = null,
 ) {
     val art = remember { TankArt() }
+    val finishArt = remember { FinishArt() }
     val gear = remember(loadout) { ArsenalGearAppearance.of(loadout) }
+    val finishes = remember(ledger) {
+        ledger?.campaign?.let { book -> IntArray(FinishSlot.entries.size) { book.selected(it) } }
+    }
+    val hasCharm = (finishes?.get(FinishSlot.CHARM.ordinal) ?: -1) >= 0
     val aim = ArsenalGearMounts.PREVIEW_AIM
-    val bounds = remember(frame) {
+    val bounds = remember(frame,hasCharm) {
         EvolutionPreviewGeometry.bounds(frame,
-            aimX = aim, aimY = -aim, minimumHullExtent = ArsenalGearMounts.MAX_HULL_EXTENT)
+            aimX = aim, aimY = -aim, minimumHullExtent = if(hasCharm) 1.72f else ArsenalGearMounts.MAX_HULL_EXTENT)
     }
     val palette = Theme.colors
     val ink = palette.ink.toArgb()
@@ -46,7 +56,10 @@ internal fun R4TankPreview(
         val pose = bounds.fit(size.width, size.height)
         if (pose.radius > 0f) {
             art.draw(drawContext.canvas.nativeCanvas, pose.x, pose.y, pose.radius, aim, -aim,
-                character, look, body, facet, ground, evolution = frame, hullHeading = -45f, gear = gear)
+                character, look, body, facet, ground, evolution = frame, hullHeading = -45f, gear = gear,
+                paintOverride=finishes?.let { Workshop.paint(it[FinishSlot.PAINT.ordinal]) },
+                overlaySkin=(finishes?.get(FinishSlot.SKIN.ordinal) ?: -1)>=0)
+            if(finishes!=null) finishArt.body(drawContext.canvas.nativeCanvas,finishes,pose.x,pose.y,pose.radius,-45f)
         }
     }
 }
