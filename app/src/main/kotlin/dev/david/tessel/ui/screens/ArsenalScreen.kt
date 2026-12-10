@@ -417,10 +417,13 @@ internal fun ArsenalItemDetails(item: ArsenalItem) {
     val colors = Theme.colors
     FitText(item.title, 18f, colors.ink, Modifier.fillMaxWidth(), true, maxLines = 2)
     FitText("${item.rarity.title} · ${item.slot.title}", 13f, arsenalRarityTint(item.rarity), Modifier.fillMaxWidth())
-    FitText("+${item.percent}% ${item.archetype.stat.title}", 14f, colors.ink, Modifier.fillMaxWidth(), maxLines = 2)
-    item.archetype.affinity?.let { affinity ->
-        FitText("+${item.percent}% ${affinity.stat.title} · ${affinity.title} only",
-            13f, colors.ink2, Modifier.fillMaxWidth(), maxLines = 2)
+    if (item.modifiers.isEmpty()) FitText(item.modifierSummary(), 14f, colors.ink, Modifier.fillMaxWidth())
+    item.modifiers.forEach { modifier ->
+        FitText(modifier.stat.formatValue(modifier.value), 14f, colors.ink, Modifier.fillMaxWidth(), maxLines = 2)
+        modifier.legacyAffinity?.let { affinity ->
+            FitText("${affinity.stat.formatValue(modifier.value)} � ${affinity.title} only",
+                13f, colors.ink2, Modifier.fillMaxWidth(), maxLines = 2)
+        }
     }
 }
 

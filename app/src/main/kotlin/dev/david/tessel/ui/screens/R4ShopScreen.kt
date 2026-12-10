@@ -332,7 +332,7 @@ private fun ShopGearCard(offer: ArsenalMarketOffer, busy: Boolean, vertical: Boo
                 Column(Modifier.weight(1f), content = details)
             }
             item?.let {
-                val detail = if (it.archetype.gameplay) "+${it.percent}% ${it.archetype.stat.title}" else "Visual equipment"
+                val detail = it.modifierSummary()
                 FitText(detail, 11f, c.ink2, Modifier.fillMaxWidth())
             }
         }

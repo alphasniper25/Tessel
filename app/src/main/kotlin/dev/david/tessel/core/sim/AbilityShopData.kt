@@ -28,12 +28,12 @@ class AbilityShopData(
             put(TankMetric.REGEN,p.regenIntervalTicks(seat)/TICK_HZ.toFloat())
             put(TankMetric.SPEED,p.moveSpeed(seat));put(TankMetric.WEALTH,p.wealth(seat)*100f)
             put(TankMetric.MAGNET,p.magnet(seat))
-            put(TankMetric.HEAL,(Upgrades.HEAL_AMOUNT+p.upgradeDelta(seat,UpgradeStat.HEAL).toInt()+p.skill(seat,SkillBonus.HEAL_POWER)).toFloat())
+            put(TankMetric.HEAL,p.shopHeal(seat).toFloat())
             if(f.melee)put(TankMetric.SHIELD,p.shieldTicks(seat)/TICK_HZ.toFloat())
             else if(f.drones){
                 val d=f.droneSpec!!
                 put(TankMetric.DRONE_REPLACE,p.droneReplacementTicks(seat)/TICK_HZ.toFloat())
-                put(TankMetric.DRONE_COUNT,d.cap.toFloat());put(TankMetric.DRONE_HP,d.hp.toFloat())
+                put(TankMetric.DRONE_COUNT,d.cap.toFloat());put(TankMetric.DRONE_HP,p.droneHealth(seat).toFloat())
                 put(TankMetric.COMMAND_RANGE,p.droneCommandRange(seat))
                 put(TankMetric.DRONE_SIZE,p.droneRadius(seat)*2f);put(TankMetric.DRONE_TARGETS,p.droneTargets(seat).toFloat())
             }else{

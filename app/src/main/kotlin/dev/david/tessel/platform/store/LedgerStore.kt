@@ -152,12 +152,12 @@ class LedgerStore(private val file: File) {
     }
     fun markUnranked(id:java.util.UUID)=confirmed{it.campaign.markUnranked(id)}
     fun finishCampaign(id:java.util.UUID,entry:RunEntry,tally:Tally?=null,cause:Int=-1,receipt:dev.david.tessel.core.stats.StageReceipt?=null,log:dev.david.tessel.core.net.EncounterReport?=null,
-        finalFrame:TankEvolution?=null,attempt:Int=0,onSaved:((Boolean,TankXpAward?)->Unit)?=null):Boolean{
+        finalFrame:TankEvolution?=null,attempt:Int=0,equipmentXpPercent:Int=0,onSaved:((Boolean,TankXpAward?)->Unit)?=null):Boolean{
         var best=false
         var xp:TankXpAward?=null
         val saved=confirmed({
             val stable=tally?.snapshot()
-            retryAfter(attempt){finishCampaign(id,entry,stable,cause,receipt,log,finalFrame,attempt+1,onSaved)}
+            retryAfter(attempt){finishCampaign(id,entry,stable,cause,receipt,log,finalFrame,attempt+1,equipmentXpPercent,onSaved)}
         }){next->
             if(!next.infiniteGold&&!next.infiniteGems&&!next.campaign.unranked(id)){
                 receipt?.takeIf{it.run==id}?.let{next.campaign.award(it,System.currentTimeMillis()/86400000L)}
@@ -165,7 +165,7 @@ class LedgerStore(private val file: File) {
             }
             if(!next.campaign.open(id))return@confirmed false
             val tank=finalFrame?.takeUnless{entry.left || next.infiniteGold || next.infiniteGems}
-            xp=next.campaign.finish(id,tank,entry.won,entry.teamRewardPercent)
+            xp=next.campaign.finish(id,tank,entry.won,entry.teamRewardPercent,equipmentXpPercent)
             if(!next.campaign.unranked(id)){
                 best=next.record(entry)
                 if(tally!=null)next.merge(tally)

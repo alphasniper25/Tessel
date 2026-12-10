@@ -15,16 +15,17 @@ data class ArsenalPreset internal constructor(val name: String, val slots: Map<A
 data class ArsenalLoadout internal constructor(val items: List<ArsenalItem>) {
     fun bonus(stat: ArsenalStat, frame: TankEvolution): Int = items.sumOf { it.bonus(stat, frame) }
 
-    /** The largest item counts in full; additional items contributing to the same stat have reduced weight. */
+    /** The highest roll counts in full; repeated rolls on any item contribute at the configured reduced weight. */
     internal fun balancedBonus(stat: ArsenalStat, frame: TankEvolution): Float {
         var strongest = 0
         var total = 0
-        for (item in items) {
-            val value = item.bonus(stat, frame)
+        for (item in items) for (modifier in item.modifiers) {
+            val value = modifier.bonus(stat, frame)
             strongest = maxOf(strongest, value)
             total += value
         }
-        return strongest + (total - strongest) * GameBalance.Arsenal.Campaign.stackContribution
+        return (strongest + (total - strongest) * GameBalance.Arsenal.Campaign.stackContribution)
+            .coerceAtMost(stat.cap.toFloat())
     }
 
     fun availableSlots(): List<ArsenalSlot> =

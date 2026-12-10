@@ -1,6 +1,7 @@
 package dev.david.tessel.core.sim
 
 import dev.david.tessel.core.balance.GameBalance as B
+import dev.david.tessel.core.equipment.ArsenalStat
 
 import dev.david.tessel.core.content.TankEvolution
 import dev.david.tessel.core.content.SkillGraph
@@ -415,7 +416,10 @@ class World(seed: Long = 1L) {
         if(def.kind==dev.david.tessel.core.content.TechniqueKind.FIELD_REPAIR){
             pl.hp[p]=minOf(pl.maxHp[p],pl.hp[p]+def.heal(pl.maxHp[p],rank))
         }
-        pl.techniqueCooldown[p]=def.recovery(rank)*TICK_HZ
+        val cooldown = def.recovery(rank) * TICK_HZ
+        val reduction = pl.arsenalBonus(p, ArsenalStat.ABILITY_COOLDOWN) * .01f
+        pl.techniqueCooldown[p] = (cooldown * (1f - reduction)).roundToInt()
+            .coerceAtLeast(B.Arsenal.ModifierLimits.minimumCooldownTicks)
         pl.techniqueActive[p]=def.duration(rank)*TICK_HZ
         events.add(Events.TECHNIQUE,p,pl.x[p],pl.y[p])
         if(def.kind==dev.david.tessel.core.content.TechniqueKind.PULSE || def.kind==dev.david.tessel.core.content.TechniqueKind.SHOCKWAVE){
@@ -1625,7 +1629,9 @@ class World(seed: Long = 1L) {
             val late=CampaignScaling.damage(stage,difficulty,by in 0 until Bestiary.size && Bestiary.of(by).boss)
             val ordinaryDamage = if(loss>0) loss else (base+late-if(Cause.isShot(cause)) pl.evolution[p].projectileArmor else 0).coerceAtLeast(1)
             val incoming = if (duel.on || fixedDamage) ordinaryDamage else CampaignScaling.incomingHit(stage,difficulty,pl.maxHp[p],ordinaryDamage)
-            val amount=if(protected)(incoming+1)/2 else incoming
+            val resistance = if (duel.on || fixedDamage) 0f else pl.arsenalBonus(p, ArsenalStat.RESISTANCE) * .01f
+            val reduced = (incoming * (1f - resistance)).roundToInt().coerceAtLeast(1)
+            val amount = if (protected) (reduced + 1) / 2 else reduced
             if(by in 0 until Bestiary.size && !duel.on) when(Bestiary.of(by).status) {
                 StatusEffect.BURN, StatusEffect.POISON -> if(pl.poisonTicks[p]==0) {pl.poisonTicks[p]=(if(Bestiary.of(by).status==StatusEffect.BURN)B.Enemies.Status.burnSeconds else B.Enemies.Status.poisonSeconds)*TICK_HZ;pl.poisonSource[p]=by}
                 StatusEffect.FREEZE -> pl.stun[p]=max(pl.stun[p], (TICK_HZ*B.Enemies.Status.freezeSeconds).toInt())
@@ -1800,8 +1806,13 @@ class World(seed: Long = 1L) {
             val before=rawStagePickups[p]
             val after=before.coerceAtMost(Long.MAX_VALUE - value) + value
             rawStagePickups[p]=after
-            (dev.david.tessel.core.content.CampaignEconomy.pickupPayout(stage,after)-
-                dev.david.tessel.core.content.CampaignEconomy.pickupPayout(stage,before)).toInt()
+            val previous = CampaignEconomy.pickupPayout(stage, before)
+            val current = CampaignEconomy.pickupPayout(stage, after)
+            val efficiency = players.pickupEfficiency(p)
+            // Fractional bonuses accrue over the stage instead of rounding every coin up.
+            val bonus = (current / 100 - previous / 100) * efficiency +
+                ((current % 100) * efficiency / 100 - (previous % 100) * efficiency / 100)
+            (current - previous + bonus).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
         }
         players.coins[p] = CampaignEconomy.addCoins(players.coins[p], paid)
         players.earned[p] = CampaignEconomy.addCoins(players.earned[p], paid)

@@ -1,6 +1,7 @@
 package dev.david.tessel.core.sim
 
 import dev.david.tessel.core.balance.GameBalance as B
+import dev.david.tessel.core.equipment.ArsenalStat
 
 import dev.david.tessel.core.content.TankEvolution
 import dev.david.tessel.core.content.Bestiary
@@ -319,6 +320,7 @@ class Shop {
         total *= 1.0 - w.players.skill(p,SkillBonus.CARD_DISCOUNT)*.01
         total *= w.players.runLayers[p].discount(GeneralTrack.TRADE)
         if (w.players.calibratedArsenal(p)) total *= B.Arsenal.Campaign.cardPrice
+        total *= 1.0 - w.players.arsenalBonus(p, ArsenalStat.SHOP_DISCOUNT) * .01
         return total.roundToInt().coerceAtLeast(1)
     }
 
@@ -362,7 +364,7 @@ class Shop {
 
     fun healPrice(w: World,p:Int=0) = (Upgrades.healPrice(w.stage)*(1.0-B.Shop.PassivePrices.healDiscountPerRank*w.players.runLayers[p].sideRank(RunLayers.MEDICINE))*(1.0-w.players.skill(p,SkillBonus.HEAL_DISCOUNT)*.01)).roundToInt().coerceAtLeast(1)
 
-    fun healAmount(w: World, p: Int) = Upgrades.HEAL_AMOUNT + w.players.upgradeDelta(p,UpgradeStat.HEAL).toInt() + w.players.skill(p,SkillBonus.HEAL_POWER)
+    fun healAmount(w: World, p: Int) = w.players.shopHeal(p)
 
     fun healsLeft(p: Int) = Upgrades.HEALS_PER_SHOP - heals[p]
 
@@ -382,7 +384,8 @@ class Shop {
     fun rerollPrice(w: World, p: Int): Int =
         if(freeRefreshesLeft(w,p)>0)0 else (Upgrades.rerollPrice(w.stage,rerolls[p])*(1.0-w.players.skill(p,SkillBonus.REROLL_DISCOUNT)*.01)*w.players.runLayers[p].discount(GeneralTrack.REFRESH)*
             (if(rerolls[p]==0 && w.players.has(p,Perks.SECOND_LOOK))B.Tanks.Perks.firstRerollPercent/100.0 else 1.0)*
-            (if (w.players.calibratedArsenal(p)) B.Arsenal.Campaign.rerollPrice else 1f)).roundToInt().coerceAtLeast(1)
+            (if (w.players.calibratedArsenal(p)) B.Arsenal.Campaign.rerollPrice else 1f) *
+            (1.0 - w.players.arsenalBonus(p, ArsenalStat.REROLL_DISCOUNT) * .01)).roundToInt().coerceAtLeast(1)
 
     fun canReroll(w: World, p: Int) = p in 0 until w.playerCount &&
         !perkPending(p) && (0 until SHOP_SLOTS).any { !locked(p,it) || maxed(w,p,it) } && w.players.coins[p] >= rerollPrice(w, p) &&
@@ -457,7 +460,8 @@ class Shop {
             if (locked(p, slot)) continue
             val available = (0 until Upgrades.count).filter { !used[it] && available(w,p,it) && Upgrades.offered(it,w.players.evolution[p]) && remainingLevels(w,p,it)>0 }
             if (available.isEmpty()) continue
-            val luck = w.players.skill(p,SkillBonus.LUCK)
+            val luck = w.players.skill(p, SkillBonus.LUCK) +
+                w.players.arsenalBonus(p, ArsenalStat.UPGRADE_LUCK).toInt()
             var tier = CardRarity.roll(w.rng, luck)
             var pool = available.filter { UpgradeOffers.inDrawPool(it, tier) }
             // Only if every starter is capped/retained: still offer an eligible fixed-rarity upgrade.

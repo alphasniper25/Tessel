@@ -83,6 +83,23 @@ class PlayerState {
     private fun arsenalFactor(p: Int, stat: ArsenalStat): Float =
         if (p == 0) arsenalFactors?.get(evolution[p].ordinal)?.get(stat.ordinal) ?: 1f else 1f
 
+    internal fun arsenalBonus(p: Int, stat: ArsenalStat): Float = (arsenalFactor(p, stat) - 1f) * 100f
+    private fun arsenalPoints(p: Int, stat: ArsenalStat): Int =
+        kotlin.math.floor(arsenalBonus(p, stat) + .0001f).toInt()
+
+    private fun weaponRateFactor(p: Int, drones: Boolean = false): Float {
+        val rate = arsenalBonus(p, ArsenalStat.RELOAD) + arsenalBonus(p, ArsenalStat.FIRE_RATE)
+        val droneRate = if (drones) arsenalBonus(p, ArsenalStat.DRONE_REPLACE) else 0f
+        val cap = if (drones) B.Arsenal.ModifierLimits.droneRatePercent else B.Arsenal.ModifierLimits.weaponRatePercent
+        return 1f + (rate + droneRate).coerceAtMost(cap.toFloat()) / 100f
+    }
+
+    internal fun equipmentExperience(p: Int): Int = arsenalPoints(p, ArsenalStat.EXPERIENCE)
+    internal fun pickupEfficiency(p: Int): Int = arsenalPoints(p, ArsenalStat.PICKUP_EFFICIENCY)
+    internal fun shopHeal(p: Int): Int =
+        Upgrades.HEAL_AMOUNT + upgradeDelta(p, UpgradeStat.HEAL).toInt() + skill(p, SkillBonus.HEAL_POWER) +
+            arsenalPoints(p, ArsenalStat.HEAL)
+
     private fun arsenalRank(p: Int, rank: ArsenalRank): Int =
         if (p == 0) soloArsenalProgress?.rank(rank) ?: 0 else 0
 
@@ -260,11 +277,11 @@ class PlayerState {
             SpecializationFamily.RAPID,SpecializationFamily.MULTIBARREL -> r*=B.Global.Evolution.finalFormPower
             else -> Unit
         }
-        return r * (selectedMode(p)?.rate ?: 1f) * evolution[p].rate * skillFactor(p,SkillBonus.FIRE_RATE) * expansionFactor(p,ExpansionEffect.TEMPO) * signatureFactor(p,SignatureEffect.FIRING) * techniqueMultiplier(p,TechniqueBoost.TEMPO) * arsenalFactor(p,ArsenalStat.RELOAD)
+        return r * (selectedMode(p)?.rate ?: 1f) * evolution[p].rate * skillFactor(p,SkillBonus.FIRE_RATE) * expansionFactor(p,ExpansionEffect.TEMPO) * signatureFactor(p,SignatureEffect.FIRING) * techniqueMultiplier(p,TechniqueBoost.TEMPO) * weaponRateFactor(p)
     }
     fun volley(p: Int) = if (evolution[p] == TankEvolution.BASIC) 1 + upgradeDelta(p,UpgradeStat.VOLLEY).toInt() else evolution[p].barrels
-    fun bulletSpeed(p: Int) = (if(finalFamily(p)==SpecializationFamily.PRECISION)B.Global.Evolution.finalFormHandling else 1f) * scaled(p, UpgradeStat.VELOCITY, Balance.BULLET_SPEED) * evolution[p].velocity * (1f + B.Shop.PassivePrices.bulletSpeedPerRank * runLayers[p].sideRank(RunLayers.VELOCITY)) * arsenalPassiveFactor(p, ArsenalPassive.VELOCITY)
-    fun pierce(p: Int) = (if(finalFamily(p)==SpecializationFamily.CANNON || finalFamily(p)==SpecializationFamily.MULTIBARREL)1 else 0) + evolution[p].extraPierce + upgradeDelta(p,UpgradeStat.PIERCE).toInt() + (if (has(p, Perks.HEAVY_ROUNDS)) 1 else 0) + arsenalPassiveAmount(p, ArsenalPassive.PENETRATOR)
+    fun bulletSpeed(p: Int) = (if(finalFamily(p)==SpecializationFamily.PRECISION)B.Global.Evolution.finalFormHandling else 1f) * scaled(p, UpgradeStat.VELOCITY, Balance.BULLET_SPEED) * evolution[p].velocity * (1f + B.Shop.PassivePrices.bulletSpeedPerRank * runLayers[p].sideRank(RunLayers.VELOCITY)) * arsenalPassiveFactor(p, ArsenalPassive.VELOCITY) * arsenalFactor(p, ArsenalStat.VELOCITY)
+    fun pierce(p: Int) = (if(finalFamily(p)==SpecializationFamily.CANNON || finalFamily(p)==SpecializationFamily.MULTIBARREL)1 else 0) + evolution[p].extraPierce + upgradeDelta(p,UpgradeStat.PIERCE).toInt() + (if (has(p, Perks.HEAVY_ROUNDS)) 1 else 0) + arsenalPassiveAmount(p, ArsenalPassive.PENETRATOR) + arsenalPoints(p, ArsenalStat.PIERCE)
     private fun fitting(p:Int)=expansionProfiles[p].fittingFactor(evolution[p])
     fun pulseReach(p:Int)=technique(p).pulseReach(techniqueRank(p).coerceAtLeast(1))*fitting(p)
     fun range(p: Int) = (selectedMode(p)?.range ?: 1f) * scaled(p, UpgradeStat.RANGE, Balance.BULLET_RANGE) * evolution[p].reach * skillFactor(p,SkillBonus.RANGE) * signatureFactor(p,SignatureEffect.RANGE) * techniqueMultiplier(p,TechniqueBoost.RANGE) * signatureFactor(p,SignatureEffect.FIRING) * (if(PassiveExpansion.signature(evolution[p])==SignatureEffect.CALIBER)fitting(p) else 1f) * arsenalFactor(p,ArsenalStat.RANGE)
@@ -273,14 +290,15 @@ class PlayerState {
     fun ramDamage(p: Int) = if(!evolution[p].melee)0f else (if(has(p,Perks.FINAL_FORM))B.Global.Evolution.finalFormPower else 1f) * techniqueMultiplier(p,TechniqueBoost.RAM) * (selectedMode(p)?.ram ?: 1f) * (character[p].ramBase + upgradeDelta(p,UpgradeStat.RAM) + evolution[p].ram * (1f + upgradeDelta(p,UpgradeStat.DAMAGE) + B.Tanks.Combat.ramStatShare * upgradeDelta(p,UpgradeStat.RAM))) * skillFactor(p,SkillBonus.DAMAGE) * expansionFactor(p,ExpansionEffect.POWER) * signatureFactor(p,SignatureEffect.RAM_POWER) * lastStandFactor(p) * (arsenalFactor(p,ArsenalStat.DAMAGE) + arsenalFactor(p,ArsenalStat.IMPACT) - 1f)
     val regenProgress=IntArray(MAX_PLAYERS)
     fun damagePerSecond(p:Int) = damage(p) * volley(p) * fireRate(p) * (1f + criticalChance(p) * (criticalMultiplier(p)-1f))
-    fun criticalChance(p:Int)=if(evolution[p].melee)0f else ((if(evolution[p].precisionCrit)B.Tanks.Combat.precisionCritChance else B.Tanks.Combat.critChance)+expansionProfiles[p].critTraining / 100f+upgradeDelta(p,UpgradeStat.CRIT_CHANCE)+ArsenalRank.CRIT.amount*arsenalRank(p,ArsenalRank.CRIT)*.0001f).coerceAtMost(B.Tanks.Combat.maxCritChance)
+    fun criticalChance(p:Int)=if(evolution[p].melee)0f else ((if(evolution[p].precisionCrit)B.Tanks.Combat.precisionCritChance else B.Tanks.Combat.critChance)+expansionProfiles[p].critTraining / 100f+upgradeDelta(p,UpgradeStat.CRIT_CHANCE)+ArsenalRank.CRIT.amount*arsenalRank(p,ArsenalRank.CRIT)*.0001f+arsenalBonus(p,ArsenalStat.CRIT_CHANCE)*.01f).coerceAtMost(B.Tanks.Combat.maxCritChance)
     fun criticalMultiplier(p: Int): Float {
         if (evolution[p].melee) return 1f
         val base = if (evolution[p].precisionCrit) B.Tanks.Combat.precisionCritMultiplier else B.Tanks.Combat.critMultiplier
         val multiplier = (base + expansionProfiles[p].critTraining * B.Organic.critPowerPerPoint +
             upgradeDelta(p, UpgradeStat.CRIT_POWER) + ArsenalRank.CRIT_POWER.amount * arsenalRank(p, ArsenalRank.CRIT_POWER) * .01f) *
             signatureFactor(p, SignatureEffect.CRITICAL)
-        return if (calibratedArsenal(p)) 1f + (multiplier - 1f) * B.Arsenal.Campaign.criticalBonus else multiplier
+        val withEquipment = multiplier + arsenalBonus(p, ArsenalStat.CRIT_POWER) * .01f
+        return if (calibratedArsenal(p)) 1f + (withEquipment - 1f) * B.Arsenal.Campaign.criticalBonus else withEquipment
     }
     fun regenSeconds(p:Int)=regenAt(p,upgradeDelta(p,UpgradeStat.REGEN).toInt())
     /** Actual interval, allowing a small permanent repair bonus even below a full second. */
@@ -291,7 +309,7 @@ class PlayerState {
         
         return (base-B.Tanks.Combat.regenStep*level).coerceAtLeast(if(evolution[p].melee)B.Tanks.Combat.meleeBaseRegenFloor else B.Tanks.Combat.rangedBaseRegenFloor)
     }
-    fun shieldTicks(p:Int,extra:Float=0f) = if(!evolution[p].melee)0 else (evolution[p].shieldSeconds*TICK_HZ / ((1f+upgradeDelta(p,UpgradeStat.SHIELD_RECHARGE)+extra)*expansionFactor(p,ExpansionEffect.TEMPO))).toInt().coerceAtLeast(B.Tanks.Combat.minShieldTicks)
+    fun shieldTicks(p:Int,extra:Float=0f) = if(!evolution[p].melee)0 else (evolution[p].shieldSeconds*TICK_HZ / ((1f+upgradeDelta(p,UpgradeStat.SHIELD_RECHARGE)+extra)*expansionFactor(p,ExpansionEffect.TEMPO)*arsenalFactor(p,ArsenalStat.SHIELD_RECHARGE))).toInt().coerceAtLeast(B.Tanks.Combat.minShieldTicks)
     fun ramMoving(p:Int)=ramMoveX[p]*ramMoveX[p]+ramMoveY[p]*ramMoveY[p]>.0001f
     fun ramToward(p:Int,dx:Float,dy:Float):Boolean{
         val x=ramMoveX[p];val y=ramMoveY[p];val dot=x*dx+y*dy
@@ -305,11 +323,11 @@ class PlayerState {
     }
     fun droneCommandRange(p:Int,extra:Float=0f):Float {
         val spec=evolution[p].droneSpec?:return 0f
-        return (spec.reach*fitting(p)*(1f+(upgradeDelta(p,UpgradeStat.RANGE)+extra)*B.Tanks.DroneControl.rangeBonusShare+skill(p,SkillBonus.RANGE)*(.01f*B.Tanks.DroneControl.rangeBonusShare))).coerceAtMost(B.Tanks.Combat.maxDroneRange)
+        return (spec.reach*fitting(p)*(1f+(upgradeDelta(p,UpgradeStat.RANGE)+extra)*B.Tanks.DroneControl.rangeBonusShare+skill(p,SkillBonus.RANGE)*(.01f*B.Tanks.DroneControl.rangeBonusShare))*arsenalFactor(p,ArsenalStat.DRONE_RANGE)).coerceAtMost(B.Tanks.Combat.maxDroneRange)
     }
     fun droneReplacementTicks(p:Int,extra:Float=0f,temporary:Boolean=true):Int {
         val spec=evolution[p].droneSpec?:return 0
-        var rate=(1f+upgradeDelta(p,UpgradeStat.FIRE_RATE)+extra)*character[p].fireScale*skillFactor(p,SkillBonus.FIRE_RATE)*expansionFactor(p,ExpansionEffect.TEMPO)*arsenalFactor(p,ArsenalStat.RELOAD)
+        var rate=(1f+upgradeDelta(p,UpgradeStat.FIRE_RATE)+extra)*character[p].fireScale*skillFactor(p,SkillBonus.FIRE_RATE)*expansionFactor(p,ExpansionEffect.TEMPO)*weaponRateFactor(p, drones = true)
         if (calibratedArsenal(p)) rate *= B.Arsenal.Campaign.fireRate
         if(has(p,Perks.HEAVY_ROUNDS))rate*=B.Tanks.Perks.heavyRoundsFire
         if(temporary&&has(p,Perks.OVERCLOCK)&&sinceHit[p]>=OVERCLOCK_TICKS)rate*=B.Tanks.Perks.overclockRate
@@ -345,12 +363,16 @@ class PlayerState {
         }
         return useful
     }
-    fun wealth(p: Int) = (runLayers[p].factor(GeneralTrack.FORTUNE)-1f) + upgradeDelta(p,UpgradeStat.WEALTH)+(if(has(p,Perks.SIPHON))B.Tanks.Perks.siphonShare else 0f)
-    fun magnet(p: Int) = scaled(p, UpgradeStat.MAGNET, Balance.MAGNET_RADIUS) * skillFactor(p,SkillBonus.PICKUP) * (1f + .015f * runLayers[p].sideRank(0)) * if (has(p, Perks.MAGNET_CORE)) B.Tanks.Perks.magnetFactor else 1f
-    fun droneRadius(p:Int)=(if(evolution[p]==TankEvolution.MOTHERSHIP)B.Tanks.DroneControl.fleetRadiusScale else 1f)*scaled(p,UpgradeStat.CALIBER,DroneWing.RADIUS)*signatureFactor(p,SignatureEffect.DRONE_RADIUS)*signatureFactor(p,SignatureEffect.DRONE_POWER)
-    fun droneTargets(p:Int)=if(evolution[p].drones)(1+upgradeDelta(p,UpgradeStat.PIERCE).toInt()+if(has(p,Perks.HEAVY_ROUNDS))1 else 0).coerceIn(1,5) else 0
+    fun wealth(p: Int) = (runLayers[p].factor(GeneralTrack.FORTUNE)-1f) + upgradeDelta(p,UpgradeStat.WEALTH)+(if(has(p,Perks.SIPHON))B.Tanks.Perks.siphonShare else 0f) + arsenalBonus(p,ArsenalStat.COIN_INCOME)*.01f
+    fun magnet(p: Int) = scaled(p, UpgradeStat.MAGNET, Balance.MAGNET_RADIUS) * arsenalFactor(p, ArsenalStat.MAGNET) * skillFactor(p,SkillBonus.PICKUP) * (1f + .015f * runLayers[p].sideRank(0)) * if (has(p, Perks.MAGNET_CORE)) B.Tanks.Perks.magnetFactor else 1f
+    fun droneRadius(p:Int)=(if(evolution[p]==TankEvolution.MOTHERSHIP)B.Tanks.DroneControl.fleetRadiusScale else 1f)*scaled(p,UpgradeStat.CALIBER,DroneWing.RADIUS)*signatureFactor(p,SignatureEffect.DRONE_RADIUS)*signatureFactor(p,SignatureEffect.DRONE_POWER)*arsenalFactor(p,ArsenalStat.CALIBER)
+    fun droneHealth(p: Int): Int {
+        val base = evolution[p].droneSpec?.hp ?: return 0
+        return kotlin.math.ceil(base * arsenalFactor(p, ArsenalStat.DRONE_HEALTH)).toInt()
+    }
+    fun droneTargets(p:Int)=if(evolution[p].drones)(1+upgradeDelta(p,UpgradeStat.PIERCE).toInt()+arsenalPoints(p,ArsenalStat.PIERCE)+if(has(p,Perks.HEAVY_ROUNDS))1 else 0).coerceIn(1,5) else 0
     // Snapshot radius is the current weapon's physical contact radius.
-    fun bulletRadius(p: Int) = if(evolution[p].drones)droneRadius(p) else (if(activeKind(p,TechniqueKind.RAIL_BURST))B.Abilities.Curves.railWidthMultiplier else 1f)*scaled(p, UpgradeStat.CALIBER, dev.david.tessel.core.content.TankWeaponGeometry.baseRadius(evolution[p]))*signatureFactor(p,SignatureEffect.CALIBER)*(if(PassiveExpansion.signature(evolution[p])!=SignatureEffect.CALIBER)fitting(p) else 1f)
+    fun bulletRadius(p: Int) = if(evolution[p].drones)droneRadius(p) else (if(activeKind(p,TechniqueKind.RAIL_BURST))B.Abilities.Curves.railWidthMultiplier else 1f)*scaled(p, UpgradeStat.CALIBER, dev.david.tessel.core.content.TankWeaponGeometry.baseRadius(evolution[p]))*signatureFactor(p,SignatureEffect.CALIBER)*(if(PassiveExpansion.signature(evolution[p])!=SignatureEffect.CALIBER)fitting(p) else 1f)*arsenalFactor(p,ArsenalStat.CALIBER)
     // A joining phone uses the actual host radius, not its partial replica ranks.
     val remoteVisualRadius=FloatArray(MAX_PLAYERS)
     fun visualBulletRadius(p:Int)=remoteVisualRadius[p].takeIf{it>0f}?:bulletRadius(p)

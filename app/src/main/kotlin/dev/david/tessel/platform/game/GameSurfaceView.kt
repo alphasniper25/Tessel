@@ -1396,7 +1396,8 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         val resultStore=ledger
         val best=if(id!=null && resultStore!=null){
             resultStore.finishCampaign(id,entry,tally,by,localReceipt,
-                if(playingAs==Role.CLIENT)lastGuestLog else encounters.report(id),finalFrame=frame){isBest,xp->
+                if(playingAs==Role.CLIENT)lastGuestLog else encounters.report(id), finalFrame=frame,
+                equipmentXpPercent=if(run.players == 1) world.players.equipmentExperience(me) else 0){isBest,xp->
                 // The callback also runs if the disk write succeeds on a later retry.
                 handler.post{if(campaignId==id)summaryFlow.value=run.withBest(isBest,research,gems,xp)}
             }

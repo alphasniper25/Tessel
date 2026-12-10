@@ -248,8 +248,7 @@ private fun GearPicker(
                             Column(Modifier.weight(1f)) {
                                 FitText(candidate.title + if (candidate.id in inventory.favorites) " ★" else "",
                                     15f, arsenalRarityTint(candidate.rarity), bold = true)
-                                val detail = if (candidate.archetype.gameplay) "+${candidate.percent}% ${candidate.archetype.stat.title}"
-                                    else "Visual equipment"
+                                val detail = candidate.modifierSummary()
                                 FitText("${candidate.rarity.title} · $detail", 12f, c.ink2, maxLines = 2)
                             }
                             if (candidate.id == equipped) FitText("Equipped", 12f, c.accent, bold = true)

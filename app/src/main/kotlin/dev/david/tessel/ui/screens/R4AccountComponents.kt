@@ -84,8 +84,17 @@ internal fun R4GearCard(
     }
 }
 
+internal fun ArsenalItem.modifierSummary(): String {
+    if (!archetype.gameplay) return "Visual equipment"
+    val first = modifiers.firstOrNull() ?: return "No modifiers"
+    val more = if (modifiers.size > 1) " · +${modifiers.size - 1} more" else ""
+    return first.stat.formatValue(first.value) + more
+}
+
 @Composable
-internal fun R4ItemDetails(item: ArsenalItem, iconSize: Dp = 39.dp, showPassiveHeading: Boolean = false) {
+internal fun R4ItemDetails(
+    item: ArsenalItem, iconSize: Dp = 39.dp, showPassiveHeading: Boolean = false, showModifiers: Boolean = true,
+) {
     val c = Theme.colors
     val tint = arsenalRarityTint(item.rarity)
     FitText(item.slot.title.uppercase(), 12f, c.ink2, Modifier.fillMaxWidth(), true)
@@ -96,19 +105,21 @@ internal fun R4ItemDetails(item: ArsenalItem, iconSize: Dp = 39.dp, showPassiveH
             FitText("${item.rarity.title} equipment", 13f, c.ink2, Modifier.fillMaxWidth())
         }
     }
+    if (!showModifiers) return
     Spacer(Modifier.fillMaxWidth().height(1.dp).background(c.line))
     if (!item.archetype.gameplay) {
         FitText("Visual equipment", 16f, c.accent, Modifier.fillMaxWidth())
         return
     }
     if (showPassiveHeading) FitText("Innate passive bonuses", 13f, c.ink, Modifier.fillMaxWidth(), bold = true)
-    FitText("+${item.percent}% ${item.archetype.stat.title}", 16f, c.accent, Modifier.fillMaxWidth(), maxLines = 2)
-    val affinity = item.archetype.affinity
-    FitText(
-        if (affinity == null) "Compatible with every starting tank"
-        else "+${item.percent}% ${affinity.stat.title} for ${affinity.title}",
-        13f, c.ink2, Modifier.fillMaxWidth(), maxLines = 2,
-    )
+    if (item.modifiers.isEmpty()) FitText("No modifiers", 13f, c.ink2, Modifier.fillMaxWidth())
+    for (modifier in item.modifiers) {
+        FitText(modifier.stat.formatValue(modifier.value), 14f, c.accent, Modifier.fillMaxWidth(), maxLines = 2)
+        modifier.legacyAffinity?.let { affinity ->
+            FitText("${affinity.stat.formatValue(modifier.value)} for ${affinity.title}",
+                12f, c.ink2, Modifier.fillMaxWidth(), maxLines = 2)
+        }
+    }
 }
 
 @Composable

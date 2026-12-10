@@ -86,7 +86,7 @@ class DroneWing {
                 val dx=mount.directionX(ax,ay);val dy=mount.directionY(ax,ay)
                 x[i]=(px+mount.muzzleX(ax,ay)*Balance.PLAYER_RADIUS+dx*bodyRadius*.45f).coerceIn(bodyRadius,ARENA_W-bodyRadius)
                 y[i]=(py+mount.muzzleY(ax,ay)*Balance.PLAYER_RADIUS+dy*bodyRadius*.45f).coerceIn(bodyRadius,ARENA_H-bodyRadius)
-                prevX[i]=x[i];prevY[i]=y[i];angle[i]=atan2(dy,dx);hp[i]=s.hp;guarding[i]=false;halfDamage[i]=false;contact[i]=15;target[i]=-1;targetSlot[i]=-1;visualPulse[i]=12
+                prevX[i]=x[i];prevY[i]=y[i];angle[i]=atan2(dy,dx);hp[i]=pl.droneHealth(p);guarding[i]=false;halfDamage[i]=false;contact[i]=15;target[i]=-1;targetSlot[i]=-1;visualPulse[i]=12
                 w.events.add(Events.DRONE_LAUNCH,p,x[i],y[i])
                 nextSpawn[p]=replacementTicks;if(++launched>=batch)break
             }}

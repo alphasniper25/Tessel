@@ -32,12 +32,12 @@ internal fun sortGear(
     }.thenBy { it.id }
     if (!groupEffects) return items.sortedWith(order)
 
-    // Gameplay effects share a group when their innate stat and conditional bonus match.
+    // Group by the first shown modifier and its conditional affinity.
     // Visual equipment has no gameplay stat and groups by the exact effect slot instead.
     val byEffect = compareBy<ArsenalItem>(
         { !it.archetype.gameplay },
-        { it.archetype.stat.takeIf { _ -> it.archetype.gameplay } },
-        { it.archetype.affinity.takeIf { _ -> it.archetype.gameplay } },
+        { it.modifiers.firstOrNull()?.stat },
+        { it.modifiers.firstOrNull()?.legacyAffinity },
         { it.slot.takeUnless { _ -> it.archetype.gameplay } },
     )
     return items.sortedWith(byEffect.then(order))
