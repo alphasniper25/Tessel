@@ -382,6 +382,25 @@ class RemindersAndDevTest {
     }
 
     @Test
+    fun enemyAiZeroUpgradeTrialIgnoresDeveloperLoadoutAndDisablesUpgradePurchases() {
+        launch(seen = true)
+        store.update { it.copy(devUnlocked = true, dev = Dev(startStage = 17, startCoins = 500, invincible = true)) }
+        settle()
+        game.startDevShop(Difficulty.IMPOSSIBLE, dev.david.tessel.core.dev.DevScenario(
+            enemyTrial = dev.david.tessel.core.dev.EnemyTrial(),
+        ))
+        waitForMode(Mode.SHOP)
+        val shop = checkNotNull(game.shop.value)
+        assertEquals(1, shop.stage)
+        assertEquals(0, shop.coins)
+        assertTrue(shop.offers.none { it.affordable })
+        assertTrue(shop.perkOffers.isEmpty())
+        assertFalse(shop.canHeal)
+        assertFalse(shop.canReroll)
+        assertTrue(saves.saves.value.isEmpty())
+    }
+
+    @Test
     fun lockedDeveloperCannotStartPreview(){
         launch(seen=true)
         store.update{it.copy(devUnlocked=false)}

@@ -15,4 +15,12 @@ data class DevScenario(
     val bossStage:Int=0,
     val everyShop:Boolean=false,
     val randomBossBuild:Boolean=false,
+    val enemyTrial: EnemyTrial? = null,
+)
+
+/** Rehearsal settings live only for a developer run. */
+data class EnemyTrial(
+    val enemyType: Int? = null,
+    val zeroUpgrades: Boolean = true,
+    val showDiagnostics: Boolean = true,
 )

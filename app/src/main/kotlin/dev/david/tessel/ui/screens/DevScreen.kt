@@ -7,6 +7,9 @@ import kotlinx.coroutines.Dispatchers
 
 import android.content.Context
 import dev.david.tessel.core.sim.ArsenalFrameStats
+import dev.david.tessel.core.dev.EnemyTrial
+import dev.david.tessel.core.content.Bestiary
+import dev.david.tessel.core.sim.EnemyRoleCatalog
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -31,6 +34,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -119,6 +123,8 @@ fun DevScreen(
     onBack: () -> Unit,
     arsenalLedger: Ledger? = null,
     currentRun: dev.david.tessel.platform.game.RunSummary? = null,
+    aiReadout: String? = null,
+    onSpawnTrialEnemy: ((Int) -> Unit)? = null,
 ) {
     if (!BuildConfig.DEBUG) return
     val c = Theme.colors
@@ -134,6 +140,8 @@ fun DevScreen(
     var stock by remember { mutableStateOf(listOf(-1,-1,-1)) }
     var section by rememberSaveable { mutableStateOf(0) }
     var confirmSettingsReset by rememberSaveable { mutableStateOf(false) }
+    var aiEnemy by rememberSaveable { mutableIntStateOf(0) }
+    var aiOverlay by rememberSaveable { mutableStateOf(true) }
     fun setDeveloperEnabled(enabled: Boolean) {
         onChange { current ->
             if (enabled) current.copy(devUnlocked = true)
@@ -203,6 +211,35 @@ fun DevScreen(
                     }
                     Column(Modifier.testTag("boss-rehearsal")) {
                         BossPracticeControls(difficulty, { difficulty = it }, onStartRun, grid = arsenalLedger != null)
+                    }
+                    Group("Enemy AI rehearsal") {
+                        Column(Modifier.padding(Space.x3), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                SmallButton("Previous", { aiEnemy = (aiEnemy + Bestiary.size - 1) % Bestiary.size })
+                                FitText("${Bestiary.of(aiEnemy).name} · ${EnemyRoleCatalog.role(aiEnemy).label}",
+                                    14f, c.ink, Modifier.weight(1f).testTag("ai-enemy-selected"), true)
+                                SmallButton("Next", { aiEnemy = (aiEnemy + 1) % Bestiary.size })
+                            }
+                            Segmented(Difficulty.entries.map { it.label }, difficulty.ordinal,
+                                { difficulty = Difficulty.entries[it] }, Modifier.testTag("ai-rehearsal-difficulty"))
+                            ToggleRow("AI target and movement overlay", aiOverlay, { aiOverlay = it })
+                            if (aiOverlay) FitText("Teal · Steering   Amber · Dodge   Violet · Predicted target",
+                                11f, c.ink2, Modifier.fillMaxWidth(), maxLines = 2)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                DepotAction("Rehearse enemy", {
+                                    onStartRun(difficulty, DevScenario(frame = frame, character = character,
+                                        enemyTrial = EnemyTrial(enemyType = aiEnemy, showDiagnostics = aiOverlay)))
+                                }, Modifier.weight(1f).height(40.dp).testTag("ai-rehearse-enemy"))
+                                DepotAction("Zero-upgrade campaign", {
+                                    onStartRun(difficulty, DevScenario(enemyTrial = EnemyTrial(showDiagnostics = aiOverlay)))
+                                }, Modifier.weight(1f).height(40.dp).testTag("ai-zero-upgrade"))
+                            }
+                            if (onSpawnTrialEnemy != null) {
+                                DepotAction("Spawn selected enemy", { onSpawnTrialEnemy(aiEnemy) },
+                                    Modifier.fillMaxWidth().height(40.dp).testTag("ai-spawn-enemy"))
+                            }
+                        }
                     }
                 }
                 if(section == 1 && !inRun){
@@ -417,6 +454,9 @@ fun DevScreen(
                 }
                 }
                 if (section == 3) {
+                    if (aiReadout != null) Group("Enemy AI diagnostics") {
+                        Text(aiReadout, Type.body, c.ink, Modifier.padding(Space.x3).testTag("ai-rehearsal-metrics"))
+                    }
                     val projection = remember(frame, skillMask, character, difficulty) {
                         ArsenalFrameStats.forFrame(
                             frame, core = skillMask, character = character, difficulty = difficulty,

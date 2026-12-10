@@ -29,6 +29,8 @@ Keep deployment separate from compilation and previews. An authorized device ins
 
 ## Balance iteration
 
+In Developer Options under Combat, Enemy AI rehearsal runs the selected enemy in a disposable arena with natural waves off. Select a difficulty and optionally draw the AI overlay. A Zero-upgrade campaign uses natural waves and blocks cards, healing, rerolls and boss upgrades for that run. Open Diagnostics during the rehearsal for target, dodge, hit and tactical CPU counters. Android frame pacing and CPU timings still need target-device measurement.
+
 `app/src/main/assets/balance/data.json` is the input. `tools/balance/generate.py` validates the schema and rewrites generated bindings only when content changes. Run `--check` and the balance unit tests for small edits. Consult the simulation guide for seeded comparisons. The generated engine uses Kotlin constants that are compiled into call sites. In-process hot reload would need an alternate parameter path, validation, and session snapshot rules to avoid drift across gameplay, saves and peers. Prefer the existing validated edit-and-incremental-compile loop. Keep any later reload experiment in disposable, development-only simulations.
 
 Use the release skill only for the owner-authorized candidate. Sign locally, verify the package, original certificate and increasing version code, and compare the published SHA-256 metadata before distribution. The ordinary debug artifact is an intermediate. The tracker records current release evidence and the separated Desktop, CLI and Gradle measurements.

@@ -113,6 +113,8 @@ class ScreenshotsR4Navigation {
         ui.onNodeWithTag("home-dev-status").performClick()
         ui.onNodeWithText("10 · Core").assertIsDisplayed()
         capture("$size-developer")
+        ui.onNodeWithTag("ai-zero-upgrade").performScrollTo().assertIsDisplayed()
+        capture("$size-developer-enemy-ai")
         ui.onNodeWithText("Account").performClick()
         ui.onNodeWithTag("developer-unlock-tanks").assertIsDisplayed()
         capture("$size-developer-account")

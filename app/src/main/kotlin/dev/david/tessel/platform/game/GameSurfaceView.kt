@@ -84,6 +84,7 @@ import dev.david.tessel.platform.net.HostLink
 import dev.david.tessel.platform.net.Link
 import dev.david.tessel.platform.store.Dev
 import dev.david.tessel.core.dev.DevScenario
+import dev.david.tessel.core.dev.DevReward
 import dev.david.tessel.core.content.SkillGraph
 import dev.david.tessel.platform.store.LedgerStore
 import dev.david.tessel.platform.store.Settings
@@ -129,6 +130,17 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     private var shopSoundPending: Sound? = null
     private var shopSoundAt = 0L
     private val stats = FrameStats()
+    private val enemyAiOverlay = EnemyAiOverlay()
+    private val enemyTrialFlow = MutableStateFlow(false)
+    internal val enemyAiTrial: StateFlow<Boolean> = enemyTrialFlow
+    private val enemyTrialReadout = MutableStateFlow<String?>(null)
+    internal val enemyAiReadout: StateFlow<String?> = enemyTrialReadout
+    private val inEnemyTrial get() = devRun && playingAs == Role.SOLO && lastDevScenario.enemyTrial != null
+    private val zeroUpgradeTrial get() = inEnemyTrial && lastDevScenario.enemyTrial?.zeroUpgrades == true
+
+    internal fun devSpawnTrialEnemy(type: Int) = onGameThread {
+        if (BuildConfig.DEBUG && devUnlocked && inEnemyTrial && current == Mode.PAUSED) world.devSpawnEnemy(type)
+    }
     private val renderPacer=RenderPacer()
     private var renderTarget=60
     private var lastDrawMode:Mode?=null
@@ -611,6 +623,10 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         if (withDev) lastDevScenario = scenario
         applyDev()
         world.reset(players = 1, seed = SystemClock.elapsedRealtimeNanos(), difficulty = difficulty)
+        val enemyTrial = scenario.enemyTrial.takeIf { withDev }
+        world.enemyAiDiagnosticsEnabled = enemyTrial?.showDiagnostics == true
+        enemyTrialFlow.value = enemyTrial != null
+        enemyTrialReadout.value = null
         world.players.chooseCharacter(0, character, difficulty.bonusHp)
         world.players.appearance[0] = preferredLook
         world.players.missionMask[0] = legacyOfferMask()
@@ -629,7 +645,11 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         beginTracked()
         if (cheat) {
             world.players.techniquePreview[0]=true
-            if (scenario.bossStage > 0) {
+            if (enemyTrial != null) {
+                world.devSetFrame(scenario.frame)
+                world.spawning = enemyTrial.enemyType == null
+                enemyTrial.enemyType?.let { world.devSpawnEnemy(it) }
+            } else if (scenario.bossStage > 0) {
                 if(scenario.randomBossBuild)world.startRandomBossRehearsal(scenario.bossStage)
                 else world.startBossRehearsal(scenario.bossStage, scenario.everyShop)
             } else {
@@ -725,9 +745,9 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
      */
     private fun applyDev(live: Boolean = false) {
         val solo = playingAs == Role.SOLO && practice == null && devRun
-        val d = if (solo && lastDevScenario.bossStage == 0) dev else Dev()
+        val d = if (solo && lastDevScenario.bossStage == 0 && lastDevScenario.enemyTrial == null) dev else Dev()
         world.invincible = d.invincible
-        if (practice == null) world.spawning = !d.noSpawns
+        if (practice == null) world.spawning = !d.noSpawns && (!solo || lastDevScenario.enemyTrial?.enemyType == null)
         gameSpeed = d.speed
         for (k in 0 until Bestiary.size) {
             val t = d.tweak(k)
@@ -939,12 +959,14 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     }
 
     fun buy(slot: Int) = onGameThread {
+        if (zeroUpgradeTrial) return@onGameThread
         if (current != Mode.SHOP || (host?.ready ?: 0) and (1 shl HOST_PLAYER) != 0) return@onGameThread
         if (playingAs == Role.CLIENT) { pendingShopSound(Sound.BUY);client?.action(Wire.BUY, slot) }
         else if (world.shop.buy(world, HOST_PLAYER, slot)) { shopSound(Sound.BUY);publishShop(); keep() }
     }
 
     fun buySkill(id:Int) = onGameThread {
+        if (zeroUpgradeTrial) return@onGameThread
         if(current!=Mode.SHOP || shopFlow.value?.selfReady==true || (host?.ready ?: 0) and (1 shl HOST_PLAYER)!=0) return@onGameThread
         if (id < 0) return@onGameThread
         if(playingAs==Role.CLIENT) { pendingShopSound(Sound.SKILL)
@@ -955,12 +977,14 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     }
 
     fun setCardLocked(slot: Int, locked: Boolean) = onGameThread {
+        if (zeroUpgradeTrial) return@onGameThread
         if (current != Mode.SHOP || (host?.ready ?: 0) and (1 shl HOST_PLAYER) != 0) return@onGameThread
         if (playingAs == Role.CLIENT) { pendingShopSound(if(locked)Sound.LOCK else Sound.UNLOCK);client?.action(if (locked) Wire.LOCK_CARD else Wire.UNLOCK_CARD, slot) }
         else if (world.shop.setLocked(world, HOST_PLAYER, slot, locked)) { shopSound(if(locked)Sound.LOCK else Sound.UNLOCK);publishShop(); keep() }
     }
 
     fun pickPerk(reward: Int) = onGameThread {
+        if (zeroUpgradeTrial) return@onGameThread
         if (current != Mode.SHOP) return@onGameThread
         val offer=shopFlow.value?.perkOffers?.firstOrNull { it.id==reward } ?: return@onGameThread
         val sound=if(offer.evolution!=null)Sound.EVOLVE else Sound.SKILL
@@ -969,12 +993,14 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     }
 
     fun heal() = onGameThread {
+        if (zeroUpgradeTrial) return@onGameThread
         if (current != Mode.SHOP || (host?.ready ?: 0) and (1 shl HOST_PLAYER) != 0) return@onGameThread
         if (playingAs == Role.CLIENT) { pendingShopSound(Sound.HEAL);client?.action(Wire.HEAL) }
         else if (world.shop.heal(world, HOST_PLAYER)) { shopSound(Sound.HEAL);publishShop(); keep() }
     }
 
     fun reroll() = onGameThread {
+        if (zeroUpgradeTrial) return@onGameThread
         if (current != Mode.SHOP || (host?.ready ?: 0) and (1 shl HOST_PLAYER) != 0) return@onGameThread
         if (playingAs == Role.CLIENT) { pendingShopSound(Sound.REROLL);client?.action(Wire.REROLL) }
         else if (world.shop.reroll(world, HOST_PLAYER)) { shopSound(Sound.REROLL);publishShop(); keep() }
@@ -1312,6 +1338,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
                         (inputs[0].aimX * inputs[0].aimX + inputs[0].aimY * inputs[0].aimY > .0001f)
                     renderer.draw(canvas, shown, blend, viewport, shards, moveView, aimView, me,
                         frameTimeNanos = frameTimeNanos, localAiming = aiming)
+                    if (inEnemyTrial && shown.enemyAiDiagnosticsEnabled) enemyAiOverlay.draw(canvas, shown, viewport)
                     val inset = cutout
                     hud.names = names
                     hud.draw(canvas, shown, renderer.palette, inset.left, inset.top, inset.right, me, now)
@@ -1329,6 +1356,13 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
 
         if (drawNow && stats.record(renderPacer.drawnIntervalNanos, drawStart - simStart, System.nanoTime() - drawStart)) {
             renderer.setStats(stats, shown.enemies.count, shown.bullets.count)
+            if (inEnemyTrial && shown.enemyAiDiagnosticsEnabled) {
+                val ai = shown.enemyAiMetrics()
+                enemyTrialReadout.value = "Decisions ${ai.decisions} · Checks ${ai.projectileChecks} · " +
+                    "Dodges ${ai.dodges}/${ai.dodgeAttempts} · Interceptions ${ai.interceptions}/${ai.interceptionAttempts}\n" +
+                    "Hits ${ai.hostileHits}/${ai.hostileShots} · Tactical CPU ${ai.tacticalNanos / 1_000_000} ms " +
+                    "· Frame ${stats.frameMs.toInt()} ms"
+            }
             if (debuggable && ++statWindows % LOG_EVERY_WINDOWS == 0) {
                 Log.d(TAG, "fps=${stats.fps} frame=${stats.frameMs} worst=${stats.worstMs} sim=${stats.simMs} draw=${stats.drawMs} enemies=${shown.enemies.count} stage=${shown.stage} mode=$current role=$playingAs")
             }
@@ -1876,12 +1910,16 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         }
         markCheating(false)
         devRun = false
+        world.enemyAiDiagnosticsEnabled = false
+        enemyTrialFlow.value = false
+        enemyTrialReadout.value = null
         becomeRole(Role.SOLO)
     }
 
     private fun publishShop() {
         if (!world.duel.on && !cheating && practice == null) includeLocalGates()
         val s = world.shop
+        if (zeroUpgradeTrial && world.phase == Phase.SHOP) s.devReward(world, DevReward.NONE)
         val pl = world.players
         val me = HOST_PLAYER
         if(practice==null&&!cheating&&!world.duel.on){tally.discoverFinalBasic(pl.evolution[me],world.stage);tally.discover(pl.evolution[me],pl.levels[me],pl.perks[me]);flushLog()}
@@ -1897,7 +1935,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
                 maxLevel = s.rankCapacity(world, me, u),
                 price = s.price(world, me, slot),
                 maxed = s.maxed(world, me, slot),
-                affordable = s.canBuy(world, me, slot),
+                affordable = !zeroUpgradeTrial && s.canBuy(world, me, slot),
                 rare = s.isRare(me, slot),
                 levels = s.levelsBought(world, me, slot),
                 rarity = s.rarity(me, slot),
@@ -1919,9 +1957,9 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             healPrice = s.healPrice(world,me),
             healAmount = s.healAmount(world, me),
             healsLeft = s.healsLeft(me),
-            canHeal = s.canHeal(world, me),
+            canHeal = !zeroUpgradeTrial && s.canHeal(world, me),
             rerollPrice = s.rerollPrice(world, me),
-            canReroll = s.canReroll(world, me),
+            canReroll = !zeroUpgradeTrial && s.canReroll(world, me),
             coop = playingAs == Role.HOST,
             selfReady = ready and (1 shl HOST_PLAYER) != 0,
             readyCount = Integer.bitCount(ready),

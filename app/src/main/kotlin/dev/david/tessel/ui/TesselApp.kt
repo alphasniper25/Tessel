@@ -119,6 +119,7 @@ internal fun TesselApp(
     val role by game.role.collectAsState()
     val shop by game.shop.collectAsState()
     val sandbox by game.sandbox.collectAsState()
+    val enemyAiTrial by game.enemyAiTrial.collectAsState()
     val summary by game.summary.collectAsState()
     val runStats by game.runStats.collectAsState()
     val saved by lobby.save.saved.collectAsState()
@@ -594,6 +595,8 @@ internal fun TesselApp(
                 onBack = { devOpen = false },
                 arsenalLedger=ledger.takeIf { arsenal!=null && !profileOpen && !settingsOpen },
                 currentRun=runStats.takeUnless { mode==Mode.HOME },
+                aiReadout=game.enemyAiReadout.collectAsState().value.takeIf { sandbox },
+                onSpawnTrialEnemy=if(enemyAiTrial && mode==Mode.PAUSED)game::devSpawnTrialEnemy else null,
             )
         }
 
