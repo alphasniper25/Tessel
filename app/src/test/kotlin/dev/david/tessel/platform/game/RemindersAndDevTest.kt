@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import dev.david.tessel.core.content.Difficulty
@@ -207,6 +208,39 @@ class RemindersAndDevTest {
         compose.onNodeWithText("Advanced developer tools").performScrollTo().performClick()
         settle()
         compose.onNodeWithText("Open Shop Preview").assertExists()
+    }
+
+    @Test fun homeDeveloperStatusAlwaysOpensTheSamePageAndOnlyThatPageTogglesIt() {
+        launch(seen = true)
+        store.update { it.copy(devUnlocked = false) }
+        settle()
+        val homeStatus = compose.onNodeWithTag("home-dev-status")
+        val pageStatus = compose.onNodeWithTag("developer-mode-status")
+        homeStatus.assertIsDisplayed().assertTextEquals("DEV OFF").performClick()
+        settle()
+        pageStatus.assertTextEquals("DEV OFF")
+        compose.onNodeWithText("Advanced developer tools").assertDoesNotExist()
+        assertFalse(store.settings.value.devUnlocked)
+
+        pageStatus.performClick()
+        settle()
+        pageStatus.assertTextEquals("DEV ON")
+        compose.onNodeWithText("Advanced developer tools").assertExists()
+        assertTrue(SettingsStore(compose.activity).settings.value.devUnlocked)
+
+        store.update { it.copy(dev = Dev(startStage = 12, infiniteGold = true)) }
+        settle()
+        pageStatus.performClick()
+        settle()
+        pageStatus.assertTextEquals("DEV OFF")
+        compose.onNodeWithText("Advanced developer tools").assertDoesNotExist()
+        val reopened = SettingsStore(compose.activity).settings.value
+        assertFalse(reopened.devUnlocked)
+        assertEquals(Dev(), reopened.dev)
+        compose.onNodeWithText("Home").performClick()
+        settle()
+        homeStatus.assertTextEquals("DEV OFF")
+        compose.onNodeWithText("Dev tools").assertDoesNotExist()
     }
 
     @Test

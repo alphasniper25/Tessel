@@ -40,6 +40,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import dev.david.tessel.BuildConfig
 import dev.david.tessel.core.content.Perks
 import dev.david.tessel.core.content.Upgrades
 import dev.david.tessel.core.content.TankEvolution
@@ -116,6 +117,7 @@ fun DevScreen(
     onBack: () -> Unit,
     arsenalLedger: Ledger? = null,
 ) {
+    if (!BuildConfig.DEBUG) return
     val c = Theme.colors
     val context = LocalContext.current
     val dev = settings.dev
@@ -128,13 +130,20 @@ fun DevScreen(
     var health by remember { mutableStateOf("") }
     var stock by remember { mutableStateOf(listOf(-1,-1,-1)) }
     var advanced by rememberSaveable { mutableStateOf(false) }
+    fun setDeveloperEnabled(enabled: Boolean) {
+        if (!enabled) advanced = false
+        onChange { current ->
+            if (enabled) current.copy(devUnlocked = true)
+            else current.copy(devUnlocked = false, dev = Dev())
+        }
+    }
     androidx.compose.runtime.LaunchedEffect(frame){stock=stock.map{raw->if(CardCode.item(raw)>=0&&!Upgrades.offered(CardCode.item(raw),frame))-1 else raw}}
     fun scenario()=DevScenario(frame,skillMask,health.toIntOrNull()?:-1,stock,DevReward.NONE,character)
 
-    if(arsenalLedger!=null && !inRun && !advanced) {
+    if(!settings.devUnlocked || (arsenalLedger!=null && !inRun && !advanced)) {
         R4DeveloperPanel(
             arsenalLedger,difficulty,{difficulty=it},onStartRun,onBack,
-            onDisable={onChange { it.copy(devUnlocked=false,dev=Dev()) };onBack()},
+            onDisable={setDeveloperEnabled(false)},
             onLab=onArsenalDev,
             onPreview={ route ->
                 context.startActivity(android.content.Intent().setClassName(context,"dev.david.tessel.PreviewActivity")
@@ -142,6 +151,7 @@ fun DevScreen(
             },
             onFrameTime={onChange { it.copy(showStats=!it.showStats) }},
             showStats=settings.showStats,onUpdates=onCheckUpdates,onAdvanced={advanced=true},
+            enabled=settings.devUnlocked,onEnable={setDeveloperEnabled(true)},backLabel=backLabel,
         )
         return
     }
@@ -155,6 +165,9 @@ fun DevScreen(
         Box(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = Space.x4)) {
             BackButton(backLabel, onBack, Modifier.align(Alignment.CenterStart))
             Text("Developer Options", Type.headline, c.ink, Modifier.align(Alignment.Center))
+            DepotAction("DEV ON", { setDeveloperEnabled(false) },
+                Modifier.align(Alignment.CenterEnd).width(78.dp).height(40.dp).testTag("developer-mode-status"),
+                primary = true)
         }
         if(inRun&&!sandbox)Text("Leave the normal run to start a developer sandbox.",Type.footnote,c.ink2,Modifier.padding(horizontal=Space.x4))
         Column(
@@ -428,10 +441,9 @@ fun DevScreen(
                     }
                 }
 
-                Group("Reset", footer = "Reset puts every option above back to normal. Turn off developer mode to hide this page.") {
-                    Row(Modifier.padding(Space.x3), horizontalArrangement = Arrangement.spacedBy(Space.x3)) {
-                        SecondaryButton("Reset Developer Settings", { change { Dev() };frame=TankEvolution.BASIC;skillMask=0L;health="";stock=listOf(-1,-1,-1) }, Modifier.weight(1f), tint = c.danger)
-                        SecondaryButton("Turn off", { onChange { it.copy(devUnlocked = false, dev = Dev()) }; onBack() }, Modifier.width(96.dp))
+                Group("Reset", footer = "Reset puts every option above back to normal.") {
+                    Column(Modifier.padding(Space.x3)) {
+                        SecondaryButton("Reset Developer Settings", { change { Dev() };frame=TankEvolution.BASIC;skillMask=0L;health="";stock=listOf(-1,-1,-1) }, Modifier.fillMaxWidth(), tint = c.danger)
                     }
                 }
                 }
@@ -443,7 +455,7 @@ fun DevScreen(
 
 @Composable
 internal fun R4DeveloperPanel(
-    ledger:Ledger,
+    ledger:Ledger?,
     difficulty:Difficulty,
     onDifficulty:(Difficulty)->Unit,
     onStartRun:(Difficulty,DevScenario)->Unit,
@@ -455,6 +467,9 @@ internal fun R4DeveloperPanel(
     showStats:Boolean,
     onUpdates:(()->Unit)?,
     onAdvanced:()->Unit,
+    enabled:Boolean = true,
+    onEnable:()->Unit = {},
+    backLabel:String = "Home",
 ) {
     val c=Theme.colors
     AdaptiveMenu {
@@ -462,11 +477,20 @@ internal fun R4DeveloperPanel(
             verticalArrangement=Arrangement.spacedBy(5.dp)) {
             Row(Modifier.fillMaxWidth().height(40.dp),horizontalArrangement=Arrangement.spacedBy(5.dp),
                 verticalAlignment=Alignment.CenterVertically) {
-                DepotAction("Home",onBack,Modifier.width(75.dp).fillMaxHeight())
+                DepotAction(backLabel,onBack,Modifier.width(75.dp).fillMaxHeight())
                 FitText("Developer Options",20f,c.ink,Modifier.weight(1f),true)
-                DepotAction("Dev ON",onDisable,Modifier.width(68.dp).fillMaxHeight(),primary=true)
-                DepotWallet(DepotCurrency.GOLD,ledger.gold)
-                DepotWallet(DepotCurrency.GEMS,ledger.gems)
+                DepotAction(if(enabled) "DEV ON" else "DEV OFF",if(enabled) onDisable else onEnable,
+                    Modifier.width(76.dp).fillMaxHeight().testTag("developer-mode-status"),primary=enabled)
+                if(ledger!=null) {
+                    DepotWallet(DepotCurrency.GOLD,ledger)
+                    DepotWallet(DepotCurrency.GEMS,ledger)
+                }
+            }
+            if(!enabled) {
+                Column(Modifier.fillMaxWidth().depotPanel().padding(10.dp)) {
+                    Text("Turn developer mode on to access sandbox tools.",Type.body,c.ink2)
+                }
+                return@AdaptiveMenu
             }
             Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                 Column(Modifier.weight(.60f).fillMaxHeight().depotPanel().verticalScroll(rememberScrollState()).padding(8.dp),

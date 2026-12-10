@@ -44,7 +44,6 @@ import dev.david.tessel.platform.net.CoopLobby
 import dev.david.tessel.platform.net.LobbyState
 import dev.david.tessel.platform.store.LedgerStore
 import dev.david.tessel.platform.store.ArsenalStore
-import dev.david.tessel.platform.store.Dev
 import dev.david.tessel.core.equipment.ArsenalLoadout
 import dev.david.tessel.platform.store.MAX_BREAK_MINUTES
 import dev.david.tessel.platform.store.SettingsStore
@@ -353,14 +352,7 @@ internal fun TesselApp(
                     depotOpen=true
                 },
                 activeEquipment=activeEquipment,
-                onDevToggle=if(dev.david.tessel.BuildConfig.DEBUG && arsenal!=null) ({
-                    store.update { current ->
-                        if(current.devUnlocked) current.copy(devUnlocked=false,dev=Dev())
-                        else current.copy(devUnlocked=true)
-                    }
-                    game.menuSound()
-                }) else null,
-                onDeveloper=if(dev.david.tessel.BuildConfig.DEBUG && settings.devUnlocked && arsenal!=null) ({
+                onDeveloper=if(dev.david.tessel.BuildConfig.DEBUG) ({
                     devOpen=true;game.menuSound()
                 }) else null,
                 onRewards={game.menuSound();rewardTab=1;dailyOpen=true},
@@ -466,7 +458,7 @@ internal fun TesselApp(
 
         if(depotOpen && mode==Mode.HOME && arsenal?.available==true){
             R4ShopScreen(arsenal,ledger,today,onBack={depotOpen=false;game.menuSound()},
-                initialTab=shopTab,canEarnRewards=!ledger.infiniteGems&&!ledger.infiniteGold)
+                initialTab=shopTab,canEarnRewards=!ledger.infiniteGems&&!ledger.infiniteGold,purchasesEnabled=true)
         }
         if(depotOpen&&mode==Mode.HOME&&arsenal==null){
             LaunchedEffect(payShop){payShop?.resume()}
@@ -572,7 +564,7 @@ internal fun TesselApp(
         }
 
         AnimatedVisibility(
-            visible = dev.david.tessel.BuildConfig.DEBUG && devOpen && !arsenalDevOpen && settings.devUnlocked,
+            visible = dev.david.tessel.BuildConfig.DEBUG && devOpen && !arsenalDevOpen,
             enter = slideInHorizontally(Springs.ui()) { it } + fadeIn(Springs.ui()),
             exit = slideOutHorizontally(Springs.ui()) { it } + fadeOut(Springs.ui()),
         ) {

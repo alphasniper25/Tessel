@@ -14,6 +14,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import dev.david.tessel.BuildConfig
 import dev.david.tessel.core.content.AccountProgress
 import dev.david.tessel.core.content.DepotCurrency
 import dev.david.tessel.core.content.TankEvolution
@@ -44,7 +45,6 @@ fun HomeScreen(
     onArsenal: (() -> Unit)? = null,
     onWallet:(DepotCurrency)->Unit = { onShop() },
     activeEquipment: ArsenalLoadout? = null,
-    onDevToggle: (() -> Unit)? = null,
     onDeveloper: (() -> Unit)? = null,
 ) {
     AdaptiveMenu {
@@ -76,14 +76,15 @@ fun HomeScreen(
                 FitText("TESSEL",24f,c.ink,Modifier.fillMaxWidth(),true)
                 FitText("Kirigito Studios feat. PEKEKO",10f,c.accent,Modifier.fillMaxWidth())
             }
-            DepotWallet(DepotCurrency.GOLD,ledger.gold,Modifier.widthIn(min=65.dp,max=105.dp)){onWallet(DepotCurrency.GOLD)}
-            DepotWallet(DepotCurrency.GEMS,ledger.gems,Modifier.widthIn(min=58.dp,max=85.dp)){onWallet(DepotCurrency.GEMS)}
+            DepotWallet(DepotCurrency.GOLD,ledger,Modifier.widthIn(min=65.dp,max=105.dp)){onWallet(DepotCurrency.GOLD)}
+            DepotWallet(DepotCurrency.GEMS,ledger,Modifier.widthIn(min=58.dp,max=85.dp)){onWallet(DepotCurrency.GEMS)}
             ProfileButton(playerName,onProfile)
+            val openDeveloper = onDeveloper.takeIf { BuildConfig.DEBUG }
             DepotAction(
-                if(onDevToggle==null) "Settings" else if(settings.devUnlocked) "Dev ON" else "Dev OFF",
-                onDevToggle ?: onSettings,
-                Modifier.widthIn(min=64.dp).height(42.dp).testTag("home-dev-toggle"),
-                primary=onDevToggle!=null && settings.devUnlocked,
+                if(openDeveloper==null) "Settings" else if(settings.devUnlocked) "DEV ON" else "DEV OFF",
+                openDeveloper ?: onSettings,
+                Modifier.widthIn(min=64.dp).height(42.dp).testTag(if (openDeveloper == null) "home-settings" else "home-dev-status"),
+                primary=openDeveloper!=null && settings.devUnlocked,
             )
         }
         Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){
@@ -97,12 +98,8 @@ fun HomeScreen(
             }
             Column(Modifier.weight(.42f).fillMaxHeight().depotPanel().padding(8.dp),
                 horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(3.dp)){
-                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
-                    horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-                    FitText(if(activeEquipment==null) "ACTIVE TANK · CUSTOMIZE" else "ACTIVE TANK · GARAGE",
-                        12f,c.accent,Modifier.weight(1f),true)
-                    if(onDeveloper!=null) DepotAction("Dev tools",onDeveloper,Modifier.width(75.dp).height(38.dp))
-                }
+                FitText(if(activeEquipment==null) "ACTIVE TANK · CUSTOMIZE" else "ACTIVE TANK · GARAGE",
+                    12f,c.accent,Modifier.fillMaxWidth(),true)
                 Column(
                     Modifier.weight(1f).fillMaxWidth().clickable(onClickLabel="Open Garage",onClick=onGarage)
                         .testTag("home-garage"),

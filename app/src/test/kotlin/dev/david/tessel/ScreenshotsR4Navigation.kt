@@ -92,19 +92,27 @@ class ScreenshotsR4Navigation {
         ui.setContent { TesselTheme {
             if(menu) R4DeveloperPanel(
                 ledger,difficulty,{difficulty=it},{_,test->scenario=test},{menu=false},
-                {dev=false;menu=false},{},{},{},false,{}, {},
+                {dev=false},{},{},{},false,{}, {}, enabled=dev,onEnable={dev=true},
             ) else HomeScreen(Settings(devUnlocked=dev),ledger,{},{},{},{},
-                onArsenal={},activeEquipment=loadout,onDevToggle={dev=!dev},
-                onDeveloper=if(dev) ({menu=true}) else null)
+                onArsenal={},activeEquipment=loadout,onDeveloper={menu=true})
         } }
-        capture("$size-home")
-        ui.onNodeWithTag("home-dev-toggle").performClick()
+        ui.onNodeWithTag("home-dev-status").assertTextEquals("DEV ON")
         ui.onNodeWithText("Dev tools").assertDoesNotExist()
-        capture("$size-home-dev-off")
-        ui.onNodeWithTag("home-dev-toggle").performClick()
-        ui.onNodeWithText("Dev tools").performClick()
+        capture("$size-home")
+        ui.onNodeWithTag("home-dev-status").performClick()
         ui.onNodeWithText("10 · Core").assertIsDisplayed()
         capture("$size-developer")
+        ui.onNodeWithTag("developer-mode-status").performClick()
+        ui.onNodeWithTag("developer-mode-status").assertTextEquals("DEV OFF")
+        ui.onNodeWithText("10 · Core").assertDoesNotExist()
+        ui.onNodeWithText("Advanced developer tools").assertDoesNotExist()
+        capture("$size-developer-off")
+        ui.onNodeWithText("Home").performClick()
+        ui.onNodeWithTag("home-dev-status").assertTextEquals("DEV OFF")
+        capture("$size-home-dev-off")
+        ui.onNodeWithTag("home-dev-status").performClick()
+        ui.onNodeWithTag("developer-mode-status").assertTextEquals("DEV OFF").performClick()
+        ui.onNodeWithTag("developer-mode-status").assertTextEquals("DEV ON")
         ui.onNodeWithText("10 · Core").performClick()
         ui.onNodeWithText("Impossible").performClick()
         ui.onNodeWithText("Fight Core · Random build").performScrollTo().performClick()

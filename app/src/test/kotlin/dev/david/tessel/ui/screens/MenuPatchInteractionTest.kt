@@ -42,7 +42,7 @@ class MenuPatchInteractionTest{
     @Test fun progressResetExecutesOnlyAfterConfirmation() {
         val calls = java.util.concurrent.atomic.AtomicInteger()
         ui.setContent { TesselTheme {
-            DevScreen(Settings(), "78", false, {}, {}, {}, { _, _ -> }, { _, _ -> },
+            DevScreen(Settings(devUnlocked=true), "78", false, {}, {}, {}, { _, _ -> }, { _, _ -> },
                 { _, _, _ -> }, {}, {}, onResetProgress={ calls.incrementAndGet(); true }, onBack={})
         } }
         fun tap(label:String) { ui.onNodeWithText(label).performScrollTo().performClick() }
