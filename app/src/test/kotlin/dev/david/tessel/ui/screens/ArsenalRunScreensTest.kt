@@ -58,7 +58,15 @@ class ArsenalRunScreensTest {
                 state = view()
             }, onHeal = {}, onReroll = {}, onNext = {}, onPerk = {}, onLock = { _, _ -> }, onSave = {})
         } }
-        ui.onNodeWithTag("upgrade-map").assertIsDisplayed()
+        val map = ui.onNodeWithTag("upgrade-map").assertIsDisplayed()
+        for (control in listOf("+", "−", "Fit")) ui.onNodeWithText(control).assertDoesNotExist()
+        val actions = map.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.CustomActions]
+        val zoomIn = actions.single { it.label == "Zoom in" }
+        val reset = actions.single { it.label == "Reset map view" }
+        ui.runOnIdle { check(zoomIn.action()) }
+        ui.onNodeWithTag("upgrade-map-scale").assertTextContains("133%", substring = true)
+        ui.runOnIdle { check(reset.action()) }
+        ui.onNodeWithTag("upgrade-map-scale").assertTextContains("100%", substring = true)
         ui.onNodeWithText("Passives").assertDoesNotExist()
         ui.onNodeWithText("Equipment skills").assertDoesNotExist()
         ui.onNodeWithText("Reroll ·", substring = true).assertIsDisplayed()

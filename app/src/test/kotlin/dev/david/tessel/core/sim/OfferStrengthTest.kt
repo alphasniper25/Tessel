@@ -1,6 +1,10 @@
 package dev.david.tessel.core.sim
 
 import dev.david.tessel.core.content.*
+import dev.david.tessel.core.equipment.ArsenalArchetype
+import dev.david.tessel.core.equipment.ArsenalItem
+import dev.david.tessel.core.equipment.ArsenalLoadout
+import dev.david.tessel.core.equipment.ArsenalRarity
 import dev.david.tessel.core.net.*
 import org.junit.Assert.*
 import org.junit.Test
@@ -54,6 +58,45 @@ class OfferStrengthTest {
             }
         }
         assertTrue(qualities.values.any{CardRarity.LEGENDARY in it && CardRarity.COMMON in it})
+    }
+
+    @Test fun aNativeRerollCanRollLegendaryForTheOnlyRemainingRankWithOrWithoutGear() {
+        val ammo = ArsenalItem(1, ArsenalArchetype.DENSE_AMMO, ArsenalRarity.MYTHIC, 9)
+        val loadouts = listOf(ArsenalLoadout.EMPTY, ArsenalLoadout(listOf(ammo)))
+        for (loadout in loadouts) {
+            val w = shop()
+            val pilot = w.players
+            val shop = w.shop
+            val upgrade = Upgrades.DAMAGE
+            pilot.applySoloArsenal(loadout, newRun = false)
+            for (id in 0 until Upgrades.count) pilot.levels[0][id] = shop.rankCapacity(w, 0, id)
+            val capacity = pilot.levels[0][upgrade]
+            assertEquals(Upgrades.runCap(upgrade) + if (loadout.items.isEmpty()) 0 else 1, capacity)
+            pilot.levels[0][upgrade]--
+            shop.open(w)
+
+            var attempts = 0
+            do {
+                pilot.coins[0] = 1_000_000
+                val rerollPrice = shop.rerollPrice(w, 0)
+                assertTrue(shop.reroll(w, 0))
+                assertEquals(1_000_000 - rerollPrice, pilot.coins[0])
+                assertEquals(listOf(upgrade, -1, -1), (0 until SHOP_SLOTS).map { shop.item(0, it) })
+                assertEquals(1, shop.levelsBought(w, 0, 0))
+                attempts++
+            } while (shop.rarity(0, 0) != CardRarity.LEGENDARY && attempts < 512)
+
+            assertEquals(CardRarity.LEGENDARY, shop.rarity(0, 0))
+            val price = shop.price(w, 0, 0)
+            val coins = pilot.coins[0]
+            val forecast = shop.abilityData(w, 0).forecasts[0][TankMetric.DAMAGE.ordinal]
+            assertTrue(shop.buy(w, 0, 0))
+            assertEquals(capacity, pilot.levels[0][upgrade])
+            assertEquals(CardRarity.LEGENDARY.strengthPercent - 100, pilot.rankPowerBonus[0][upgrade])
+            assertEquals(forecast, pilot.damage(0), .0001f)
+            assertEquals(coins - price, pilot.coins[0])
+            assertFalse(shop.canReroll(w, 0))
+        }
     }
 
     @Test fun allSingleRankCardForecastsMatchPurchasesAndSavedCombatStatsAtEveryRarity(){
