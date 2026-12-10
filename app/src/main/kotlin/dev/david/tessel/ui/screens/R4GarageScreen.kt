@@ -96,7 +96,8 @@ internal fun R4GarageScreen(
                         GearSlots(available.filter { it.isLeft }, preset.slots, inventory, dense, minTouch,
                             { picker = it }, Modifier.weight(.24f))
                         Column(Modifier.weight(.52f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
-                            R4TankPreview(frame, loadout, Modifier.weight(1f).fillMaxWidth(), settings.tankClass, settings.tankLook, ledger)
+                            R4TankPreview(frame, loadout, Modifier.weight(1f).fillMaxWidth(),
+                                settings.tankClass, settings.tankLook, ledger, effectsQuality = settings.effectsQuality)
                             FitText(frame.label.uppercase(), 19f, c.ink, bold = true)
                             FitText("Tap a slot to equip or remove gear", 12f, c.ink2)
                         }
@@ -263,7 +264,7 @@ private fun GearPicker(
                     FitText(item?.title ?: "Current loadout", 17f, item?.let { arsenalRarityTint(it.rarity) } ?: c.ink,
                         Modifier.fillMaxWidth(), true, maxLines = 2)
                     R4TankPreview(frame, tank, Modifier.weight(1f).fillMaxWidth().testTag("r4-draft-tank"),
-                        settings.tankClass, settings.tankLook, ledger)
+                        settings.tankClass, settings.tankLook, ledger, effectsQuality = settings.effectsQuality)
                     FitText("Tap to preview · Double tap to equip", 12f, c.accent, Modifier.fillMaxWidth(), maxLines = 2)
                     Column(
                         Modifier.heightIn(max = detailsHeight).fillMaxWidth().verticalScroll(rememberScrollState()),

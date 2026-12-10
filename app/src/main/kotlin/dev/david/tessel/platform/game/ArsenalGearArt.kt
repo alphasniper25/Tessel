@@ -32,24 +32,28 @@ class ArsenalGearAppearance private constructor(private val slots: Array<Arsenal
     internal val exhaust = slots[ArsenalSlot.EXHAUST_EFFECT.ordinal]?.let { ArsenalGearArt.exhaustColor(it) }
     internal val ammo = this[ArsenalSlot.AMMO]?.let { ArsenalGearArt.ammoColor(it) }
 
+    internal fun hasPreviewMotion(frame: TankEvolution): Boolean =
+        track >= 0 || exhaust != null || impact >= 0 ||
+            ArsenalGearMounts.hasProjectileMounts(frame) && (muzzle >= 0 || ammo != null)
+
     internal fun previewBounds(frame: TankEvolution, hasCharm: Boolean = false): EvolutionPreviewBounds {
         val hasWeapons = ArsenalGearMounts.hasProjectileMounts(frame)
         val reach = when {
-            impact >= 0 -> 1.13f
-            ammo != null -> .55f
+            impact >= 0 -> ArsenalPreviewCycle.IMPACT_REACH
+            ammo != null -> ArsenalPreviewCycle.PROJECTILE_REACH
             muzzle >= 0 -> .75f
             else -> 0f
         }
         val hullExtent = when {
-            !hasWeapons && impact >= 0 -> 2.40f
-            track >= 0 || exhaust != null -> 1.83f
+            !hasWeapons && impact >= 0 -> 2.75f
+            track >= 0 || exhaust != null -> 2.21f
             hasCharm -> 1.72f
             else -> ArsenalGearMounts.MAX_HULL_EXTENT
         }
         val aim = ArsenalGearMounts.PREVIEW_AIM
         return EvolutionPreviewGeometry.bounds(frame,
             aimX = aim, aimY = -aim, minimumHullExtent = hullExtent,
-            weaponEffectReach = reach, weaponEffectMargin = if (impact >= 0) .65f else .20f)
+            weaponEffectReach = reach, weaponEffectMargin = if (impact >= 0) .96f else .26f)
     }
 
     companion object {
@@ -62,6 +66,24 @@ class ArsenalGearAppearance private constructor(private val slots: Array<Arsenal
             return ArsenalGearAppearance(slots)
         }
     }
+}
+
+/** Timing and distances for a stationary menu demonstration, in hull radii. */
+internal object ArsenalPreviewCycle {
+    const val PERIOD_MILLIS = 1_300L
+    const val FRAME_INTERVAL_MILLIS = 32L
+    const val MUZZLE_END = .14f
+    const val SHOT_START = .08f
+    const val IMPACT_START = .46f
+    const val IMPACT_END = .83f
+    const val PROJECTILE_REACH = 1.10f
+    const val IMPACT_REACH = 1.29f
+
+    fun phase(elapsedMillis: Long): Float =
+        (elapsedMillis % PERIOD_MILLIS).toFloat() / PERIOD_MILLIS
+
+    fun progress(phase: Float, begin: Float, end: Float): Float? =
+        if (phase >= begin && phase < end) (phase - begin) / (end - begin) else null
 }
 
 internal enum class ArsenalBodyShape(val sides: Int, val start: Double = 0.0) {
@@ -388,27 +410,41 @@ internal class ArsenalGearArt {
         canvas.restore()
     }
 
-    fun previewWake(canvas: Canvas, gear: ArsenalGearAppearance, x: Float, y: Float, radius: Float, heading: Float) {
+    fun previewWake(
+        canvas: Canvas, gear: ArsenalGearAppearance, x: Float, y: Float,
+        radius: Float, heading: Float, mounts: ArsenalGearMounts.Hull, phase: Float? = null,
+    ) {
         if (gear.track < 0 && gear.exhaust == null) return
         val angle = Math.toRadians(heading.toDouble())
-        val lim = 2
-        for (sample in 0..lim) {
-            val distance = radius * (1f + sample * .25f)
-            val tailX = x - distance * cos(angle).toFloat()
-            val tailY = y - distance * sin(angle).toFloat()
-            val alpha = 210 - sample * 55
-            if (gear.track >= 0) finishes.mark(canvas, gear.track, tailX, tailY, radius, heading, alpha)
-            gear.exhaust?.let { exhaust(canvas, it, tailX, tailY, radius, heading, alpha) }
+        val dx = cos(angle).toFloat()
+        val dy = sin(angle).toFloat()
+        for (sample in 0..2) {
+            if (gear.track >= 0) {
+                val age = ((phase ?: .035f) * 3f + sample / 3f) % 1f
+                val distance = radius * (mounts.trackHalfLength + .20f + age * .62f)
+                val alpha = (205f * (1f - age)).toInt()
+                finishes.mark(canvas, gear.track, x - distance * dx, y - distance * dy, radius, heading,
+                    alpha, lateral = mounts.trackY)
+            }
+            val exhaustColor = gear.exhaust
+            if (exhaustColor != null) {
+                val age = ((phase ?: .06f) * 4f + sample / 3f) % 1f
+                val origin = -mounts.engineX + .23f * mounts.engineScale
+                val distance = radius * (origin + age * .83f)
+                exhaust(canvas, exhaustColor, x - distance * dx, y - distance * dy,
+                    radius * (.86f - .17f * age), heading, (210f * (1f - age)).toInt())
+            }
         }
     }
 
     fun previewShot(
         canvas: Canvas, gear: ArsenalGearAppearance, frame: TankEvolution,
-        x: Float, y: Float, radius: Float, aimX: Float, aimY: Float,
+        x: Float, y: Float, radius: Float, aimX: Float, aimY: Float, phase: Float? = null,
     ) {
         if (gear.muzzle < 0 && gear.impact < 0 && gear.ammo == null) return
         val mounts = TankWeaponGeometry.projectileMounts(frame)
-        if (gear.muzzle >= 0) {
+        val flash = if (phase == null) .2f else ArsenalPreviewCycle.progress(phase, 0f, ArsenalPreviewCycle.MUZZLE_END)
+        if (gear.muzzle >= 0 && flash != null) {
             for (mount in mounts) {
                 val mx = x + radius * mount.muzzleX(aimX, aimY)
                 val my = y + radius * mount.muzzleY(aimX, aimY)
@@ -418,7 +454,7 @@ internal class ArsenalGearArt {
                 val size = 10.7f * radius / Balance.PLAYER_RADIUS * FinishArt.muzzleScale(mount.tipWidth) * FinishArt.FLASH_SCALE
                 canvas.save()
                 canvas.rotate(heading, mx, my)
-                finishes.draw(canvas, gear.muzzle, mx, my, size, .2f, 214)
+                finishes.draw(canvas, gear.muzzle, mx, my, size, flash, (240 * (1f - flash)).toInt())
                 canvas.restore()
             }
         }
@@ -428,12 +464,15 @@ internal class ArsenalGearArt {
         val dy = mount?.directionY(aimX, aimY) ?: aimY
         val mx = x + (mount?.muzzleX(aimX, aimY) ?: (1.22f * dx)) * radius
         val my = y + (mount?.muzzleY(aimX, aimY) ?: (1.22f * dy)) * radius
-        if (mount != null) {
+        val flight = if (phase == null) .50f else ArsenalPreviewCycle.progress(
+            phase, ArsenalPreviewCycle.SHOT_START, ArsenalPreviewCycle.IMPACT_START)
+        if (mount != null && flight != null) {
             gear.ammo?.let { ammo ->
                 val native = TankWeaponGeometry.baseRadius(frame)
                 val r = TankWeaponGeometry.shotArtRadius(frame, native) * radius / Balance.PLAYER_RADIUS
-                val bx = mx + dx * radius * .55f
-                val by = my + dy * radius * .55f
+                val distance = radius * (.12f + (ArsenalPreviewCycle.PROJECTILE_REACH - .12f) * flight)
+                val bx = mx + dx * distance
+                val by = my + dy * distance
                 color(ammo, 245)
                 if (frame.laser) {
                     paint.strokeWidth = 1.35f * r
@@ -448,10 +487,13 @@ internal class ArsenalGearArt {
                 }
             }
         }
-        if (gear.impact >= 0) {
-            val impactScale = FinishArt.impactRadius(.36f) * .68f * radius / Balance.PLAYER_RADIUS
-            finishes.impact(canvas, gear.impact, mx + dx * radius * 1.13f, my + dy * radius * 1.13f,
-                impactScale, .36f, 192)
+        val hit = if (phase == null) .36f else ArsenalPreviewCycle.progress(
+            phase, ArsenalPreviewCycle.IMPACT_START, ArsenalPreviewCycle.IMPACT_END)
+        if (gear.impact >= 0 && hit != null) {
+            val impactScale = FinishArt.impactRadius(hit) * .68f * radius / Balance.PLAYER_RADIUS
+            val distance = radius * ArsenalPreviewCycle.IMPACT_REACH
+            finishes.impact(canvas, gear.impact, mx + dx * distance, my + dy * distance,
+                impactScale, hit, (245f * (1f - .76f * hit)).toInt())
         }
     }
 

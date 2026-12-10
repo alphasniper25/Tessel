@@ -5,6 +5,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import dev.david.tessel.core.content.CharacterDef
 import dev.david.tessel.core.content.FinishSlot
+import dev.david.tessel.core.content.HullVisual
 import dev.david.tessel.core.content.TankEvolution
 import dev.david.tessel.core.content.TankLook
 import dev.david.tessel.core.content.TankWeaponGeometry
@@ -96,7 +97,8 @@ class ScreenshotsGarageMasterArt {
         val gear = ArsenalGearAppearance.of(loadout)
         val pose = gear.previewBounds(frame).fit(width, height)
         val aim = ArsenalGearMounts.PREVIEW_AIM
-        effects.previewWake(canvas, gear, pose.x, pose.y, pose.radius, -45f)
+        val mounts = ArsenalGearMounts.hull(frame, HullVisual.CIRCLE, gear.body?.shape)
+        effects.previewWake(canvas, gear, pose.x, pose.y, pose.radius, -45f, mounts)
         art.draw(canvas, pose.x, pose.y, pose.radius, aim, -aim, CharacterDef.BALANCED, TankLook(),
             mix(palette.ink, palette.ground, .16f), palette.ink, palette.ground, evolution = frame,
             hullHeading = -45f, gear = gear)

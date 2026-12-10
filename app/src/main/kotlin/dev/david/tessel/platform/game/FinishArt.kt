@@ -115,14 +115,14 @@ class FinishArt{
         c.restore()
     }
     private val intArrayOfSides=floatArrayOf(-1f,1f)
-    fun mark(c:Canvas,index:Int,x:Float,y:Float,r:Float,heading:Float,alpha:Int){
+    fun mark(c:Canvas,index:Int,x:Float,y:Float,r:Float,heading:Float,alpha:Int,lateral:Float=.69f){
         val item=Workshop.items.getOrNull(index)
         c.save();c.translate(x,y);c.rotate(heading);c.scale(r,r)
         pen.color=if(index==STANDARD_TREAD)0xff859098.toInt() else item?.let(::swatch)?:colors[0]
         pen.alpha=if(index==STANDARD_TREAD)alpha/2 else alpha.coerceIn(0,255)
         pen.style=Paint.Style.FILL
         for(side in intArrayOfSides){
-            val rail=.69f*side
+            val rail=lateral*side
             when(item?.variant){
                 0->c.drawOval(-.42f,rail-.13f,.23f,rail+.13f,pen)
                 1->c.drawRoundRect(-.52f,rail-.08f,.28f,rail+.08f,.07f,.07f,pen)
