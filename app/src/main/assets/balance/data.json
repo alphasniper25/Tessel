@@ -3093,6 +3093,17 @@
       "milestoneGold": 120,
       "milestoneGems": 2
     },
+    "tankMotion": {
+      "startSpeed": 22.0,
+      "stopSpeed": 11.0,
+      "stopDelayMillis": 50.0,
+      "hullHalfLifeMillis": 62.0,
+      "weaponHalfLifeMillis": 22.0,
+      "maxFrameMillis": 95.0,
+      "teleportDistance": 125.0,
+      "launchAnchorTicks": 3,
+      "aimAfterLaunchTicks": 16
+    },
     "cosmetics": {
       "windowHours": 4,
       "featuredSlots": 6,

@@ -44,6 +44,17 @@ class Renderer(private val density: Float, palette: Palette) {
     private val gearArt = ArsenalGearArt()
     private val wakes=Array(dev.david.tessel.core.sim.MAX_PLAYERS){AfterburnTrail()}
     private val finishBursts=Array(dev.david.tessel.core.sim.MAX_PLAYERS){CosmeticBursts()}
+    private val seatMotion = Array(dev.david.tessel.core.sim.MAX_PLAYERS) { TankMotion() }
+    private var motionWorld: World? = null
+    private var motionStage = -1
+    private var motionTick = -1
+
+    internal fun noteLaunch(owner: Int, tick: Int, x: Float, y: Float) {
+        seatMotion[owner].launch(tick, x, y)
+    }
+
+    internal fun motionFor(seat: Int): TankMotion = seatMotion[seat]
+
     fun muzzle(m:dev.david.tessel.core.content.BarrelMount,tick:Int,owner:Int,equipped:Int){
         val gear = if (owner == 0) renderedGear.muzzle else -1
         val selected = when {
@@ -130,6 +141,12 @@ class Renderer(private val density: Float, palette: Palette) {
     }
 
     internal fun bindArsenal(w: World) {
+        if (motionWorld !== w || motionStage != w.stage || w.tick < motionTick) {
+            for (motion in seatMotion) motion.clear()
+            motionWorld = w
+            motionStage = w.stage
+        }
+        motionTick = w.tick
         val activeLoadout = if (w.playerCount == 1 && !w.duel.on) w.players.soloArsenal else ArsenalLoadout.EMPTY
         if (renderedLoadout !== activeLoadout) {
             // A burst never inherits the previous campaign's equipment when reusing the surface.
@@ -140,27 +157,44 @@ class Renderer(private val density: Float, palette: Palette) {
     }
 
     /** [me] is the player this phone controls; everyone else is drawn as a teammate. */
-    fun draw(canvas: Canvas, w: World, blend: Float, view: Viewport, shards: Shards, move: StickView, aim: StickView, me: Int, preview: Boolean = false) {
+    fun draw(
+        canvas: Canvas, w: World, blend: Float, view: Viewport, shards: Shards, move: StickView,
+        aim: StickView, me: Int, preview: Boolean = false,
+        frameTimeNanos: Long = TankMotion.timeAtTick(w.tick, blend), localAiming: Boolean = aim.held,
+    ) {
         bindArsenal(w)
         // Only shows on screens that are not 20:9; marks where the arena stops.
         canvas.drawColor(palette.surface)
         fill.color = palette.ground
         canvas.drawRect(view.left, view.top, view.right, view.bottom, fill)
         drawFloor(canvas, view)
+        val players = w.players
         for(seat in 0 until w.playerCount){
+            val motion = seatMotion[seat]
+            if (players.present[seat] && players.alive(seat)) {
+                motion.update(frameTimeNanos, w.tick, lerp(players.prevX[seat], players.x[seat], blend),
+                    lerp(players.prevY[seat], players.y[seat], blend), players.aimX[seat], players.aimY[seat],
+                    aiming = seat == me && localAiming)
+            } else {
+                motion.clear()
+            }
             val showTrail = !preview && !reducedFinishes && w.players.present[seat] && w.players.hp[seat] > 0
             val gear = if (seat == 0 && showTrail) renderedGear else ArsenalGearAppearance.EMPTY
             val item=if(showTrail)w.players.finishes[seat][3].takeIf{it>=0} ?:
                 (if(dev.david.tessel.core.content.GarageCatalog.hull(w.players.appearance[seat],w.players.character[seat])==dev.david.tessel.core.content.HullVisual.HOVER)-1 else FinishArt.STANDARD_TREAD) else -1
             val wake = if (gear.track >= 0) gear.track else item
             val sample = if (wake == -1 && gear.exhaust != null) FinishArt.STANDARD_TREAD else wake
-            wakes[seat].sample(sample, w.stage, w.tick, w.players.x[seat], w.players.y[seat])
+            val lateral = if (gear.track >= 0) {
+                val shape = dev.david.tessel.core.content.GarageCatalog.hull(players.appearance[seat], players.character[seat])
+                ArsenalGearMounts.hull(players.evolution[seat], shape, gear.body?.shape).trackY
+            } else .69f
+            val tint = gear.swatch(ArsenalSlot.TRACK_EFFECT)?.color ?: 0
+            wakes[seat].sample(sample, w.stage, w.tick, players.x[seat], players.y[seat], motion.hullHeading)
             if (sample != -1) wakes[seat].visible(w.tick) { wx, wy, heading, opacity ->
                 val x = view.screenX(wx)
                 val y = view.screenY(wy)
                 val r = Balance.PLAYER_RADIUS * view.scale
-                if (wake != -1) finishArt.mark(canvas, wake, x, y, r, heading, opacity,
-                    tint = gear.swatch(ArsenalSlot.TRACK_EFFECT)?.color ?: 0)
+                if (wake != -1) finishArt.mark(canvas, wake, x, y, r, heading, opacity, lateral = lateral, tint = tint)
                 gear.exhaust?.let { gearArt.exhaust(canvas, it, x, y, r, heading, opacity) }
             }
         }
@@ -186,7 +220,9 @@ class Renderer(private val density: Float, palette: Palette) {
         }
         if(!preview)for(seat in 0 until w.playerCount){
             val p=w.players
-            finishBursts[seat].draw(canvas,finishArt,view,w.tick,lerp(p.prevX[seat],p.x[seat],blend),lerp(p.prevY[seat],p.y[seat],blend),p.aimX[seat],p.aimY[seat])
+            val motion = seatMotion[seat]
+            finishBursts[seat].draw(canvas,finishArt,view,w.tick,lerp(p.prevX[seat],p.x[seat],blend),
+                lerp(p.prevY[seat],p.y[seat],blend),motion.weaponX,motion.weaponY)
         }
         for (p in 0 until w.playerCount) if (w.players.present[p]) drawHealth(canvas, w, p, blend, view, p == me)
         drawTeammateMarkers(canvas,w,view,me)
@@ -659,6 +695,7 @@ class Renderer(private val density: Float, palette: Palette) {
     }
     private fun drawPlayer(canvas: Canvas, w: World, p: Int, blend: Float, view: Viewport, local:Boolean=true) {
         val pl = w.players
+        val motion = seatMotion[p]
         val x = view.screenX(lerp(pl.prevX[p], pl.x[p], blend))
         val y = view.screenY(lerp(pl.prevY[p], pl.y[p], blend))
         if(pl.has(p,dev.david.tessel.core.content.Perks.FINAL_FORM)){
@@ -700,7 +737,7 @@ class Renderer(private val density: Float, palette: Palette) {
                     repeat(marks){canvas.drawArc(oval,turn+it*(360f/marks),22f,false,line)}
                 }
                 TechniqueKind.RAIL_BURST,TechniqueKind.AUTO_AIM -> {
-                    val ax=pl.aimX[p];val ay=pl.aimY[p]
+                    val ax=motion.weaponX;val ay=motion.weaponY
                     val length=if(kind==TechniqueKind.RAIL_BURST)r*2.7f else r*.75f
                     for(side in -1..1 step 2){
                         val ox=x+ax*rim-ay*side*r*.35f;val oy=y+ay*rim+ax*side*r*.35f
@@ -717,9 +754,9 @@ class Renderer(private val density: Float, palette: Palette) {
             }
             line.alpha=255
         }
-        val hullHeading = wakes[p].heading ?: Math.toDegrees(kotlin.math.atan2(pl.aimY[p],pl.aimX[p]).toDouble()).toFloat()
+        val hullHeading = motion.hullHeading
         val opacity = if(active>0 && kind==TechniqueKind.STEALTH)75 else if (pl.invuln[p] > 0 && !hurt) GRACE_ALPHA else 255
-        tankArt.draw(canvas, x, y, Balance.PLAYER_RADIUS * view.scale, pl.aimX[p], pl.aimY[p], pl.character[p], pl.appearance[p],
+        tankArt.draw(canvas, x, y, Balance.PLAYER_RADIUS * view.scale, motion.weaponX, motion.weaponY, pl.character[p], pl.appearance[p],
             if (hurt) palette.danger else playerBody, if (hurt) palette.danger else playerFacet, palette.ground, hurt,
             opacity, pl.evolution[p], pl.shieldCooldown[p],barrelCount=pl.volley(p),projectileRadius=pl.visualBulletRadius(p),hullHeading=hullHeading,paintOverride=dev.david.tessel.core.content.Workshop.paint(pl.finishes[p][8]),overlaySkin=pl.finishes[p][1]>=0 && !reducedFinishes,
             gear = if (p == 0) renderedGear else ArsenalGearAppearance.EMPTY)

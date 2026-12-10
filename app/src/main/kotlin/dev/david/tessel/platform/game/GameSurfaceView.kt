@@ -1308,7 +1308,10 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
                     // A player's chosen zoom is stable even when the team separates.
                     // Off-screen teammates get colored edge markers in Renderer.
                     renderer.names = names
-                    renderer.draw(canvas, shown, blend, viewport, shards, moveView, aimView, me)
+                    val aiming = current == Mode.PLAYING &&
+                        (inputs[0].aimX * inputs[0].aimX + inputs[0].aimY * inputs[0].aimY > .0001f)
+                    renderer.draw(canvas, shown, blend, viewport, shards, moveView, aimView, me,
+                        frameTimeNanos = frameTimeNanos, localAiming = aiming)
                     val inset = cutout
                     hud.names = names
                     hud.draw(canvas, shown, renderer.palette, inset.left, inset.top, inset.right, me, now)
@@ -1570,7 +1573,11 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
                 val owner=when(visual){FinishSlot.HIT->ev.ref[i]-1;FinishSlot.BREAK->ev.owner[i];else->ev.who[i]}
                 if(owner in 0 until shown.playerCount){
                 val id=shown.players.finishes[owner][visual.ordinal]
+                if (visual == FinishSlot.DRONE) {
+                    renderer.noteLaunch(owner, shown.tick, shown.players.aimX[owner], shown.players.aimY[owner])
+                }
                 if(visual==FinishSlot.MUZZLE){
+                    renderer.noteLaunch(owner, shown.tick, ev.dx[i], ev.dy[i])
                     val remote=if(playingAs==Role.CLIENT)client?.latest else null
                     val frame=remote?.evolution?.get(owner)?:shown.players.evolution[owner]
                     val barrels=remote?.volley?.get(owner)?:shown.players.volley(owner)
