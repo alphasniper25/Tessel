@@ -27,10 +27,11 @@ LAB = (ROOT / "development/HeadlessMonth.kt", ROOT / "development/BalanceLab.kt"
 GRADES = ("common", "uncommon", "rare", "epic", "legendary", "mythic")
 COUNTS = {
     "equipment": 110_000, "combat": 10_032, "boss": 240,
-    "campaign": 16, "calibration": 528, "forge-combat": 1188, "pickup": 2_000, "loot": 20_000,
+    "campaign": 16, "calibration": 528, "pickup": 2_000, "loot": 20_000, "forge": 24_000,
+    "forge-combat": 1_188,
 }
 CHUNK = {"equipment": 10_000, "combat": 836, "boss": 40, "campaign": 4,
-         "pickup": 500, "loot": 2_000, "calibration": 24, "forge-combat": 24}
+         "pickup": 500, "loot": 2_000, "calibration": 24, "forge": 2_000, "forge-combat": 24}
 
 
 def atomic_text(path, text):
@@ -99,6 +100,9 @@ def historical_core(out, reference):
 def artifact(out, generated, task=None, reference=None):
     core, lab, palette = CORE, list(LAB), PALETTE
     main = "BalanceLabKt"
+    if task == "forge":
+        main = "ForgeLabKt"
+        lab = [ROOT / "development/ForgeLab.kt"]
     if task in ("calibration", "forge-combat"):
         main = "CampaignCalibrationKt"
         lab = [ROOT / "development/CampaignCalibration.kt"]
@@ -217,6 +221,27 @@ def summary(kind, data):
                   "taken", "kills", "income", "first_wallet", "first_affordable", "first_reroll_price",
                   "card_buys", "skill_buys", "rerolls", "first_purchase_stage", "end_stage", "boss_ticks", "boss_income",
                   "crit_chance", "pierce", "regen_ticks")
+    elif kind == "forge":
+        result["goals_met"] = sum(row["achieved"] == "true" for row in data)
+        result["duplicate_targets"] = sum(int(row["matches"]) >= 2 for row in data)
+        result["by_rarity"] = {}
+        for grade in GRADES:
+            group = [row for row in data if row["rarity"].lower() == grade]
+            if not group:
+                continue
+            achieved = [row for row in group if row["achieved"] == "true"]
+            result["by_rarity"][grade] = {
+                "samples": len(group),
+                "goals_met": len(achieved),
+                "goal_rate": len(achieved) / len(group),
+                "duplicate_targets": sum(int(row["matches"]) >= 2 for row in group),
+                "mean_gold_when_met": statistics.fmean(int(row["gold"]) for row in achieved) if achieved else None,
+                "mean_gems_when_met": statistics.fmean(int(row["gems"]) for row in achieved) if achieved else None,
+                "mean_repairs": statistics.fmean(int(row["repairs"]) for row in group),
+                "maximum_salvage_ratio": max(float(row["salvage_ratio"]) for row in group),
+            }
+        fields = ("gold", "gems", "rerolls", "repairs", "cracks", "fills", "durability_used",
+                  "unchanged", "initial_modifiers", "final_modifiers", "salvage_gold", "salvage_gems", "salvage_ratio")
     elif kind == "equipment":
         result.update(body_capacity=dict(sorted(Counter((f"{row['body']}:{row['slots']}" for row in data)).items())),
                       nonempty_builds=sum(int(row["slots"]) > 0 for row in data),
@@ -264,7 +289,8 @@ def simulate(options, config, generated):
     output = options.out / name
     output.mkdir(parents=True, exist_ok=True)
     if options.task in ("full", "quick"):
-        counts = {kind: count for kind, count in COUNTS.items() if kind not in ("calibration", "forge-combat")} if options.task == "full" else {
+        counts = {kind: count for kind, count in COUNTS.items()
+                  if kind not in ("calibration", "forge", "forge-combat")} if options.task == "full" else {
             "equipment": 360, "combat": 132, "boss": 40, "campaign": 4, "pickup": 132, "loot": 80,
         }
     elif options.task == "economy":
@@ -318,7 +344,20 @@ def simulate(options, config, generated):
         notes += ["", "## Mean change versus the paired baseline", "", "| Suite | Metric | Delta |", "|---|---|---:|"]
         for kind, metrics in report["comparison"].items():
             notes.extend(f"| {kind} | {metric} | {value:+.4f} |" for metric, value in metrics.items())
-    notes += ["", "Combat uses the native 60 Hz simulation. Wave and boss scenarios have time caps.",
+    if "forge" in results:
+        notes += ["", "## Forge outcomes by rarity", "",
+                  "| Rarity | Goal rate | Gold when met | Gems when met | Repairs | Maximum resale share |",
+                  "|---|---:|---:|---:|---:|---:|"]
+        for grade, row in results["forge"]["by_rarity"].items():
+            gold = "—" if row["mean_gold_when_met"] is None else f"{row['mean_gold_when_met']:.2f}"
+            gems = "—" if row["mean_gems_when_met"] is None else f"{row['mean_gems_when_met']:.2f}"
+            notes.append(f"| {grade.title()} | {row['goal_rate']:.1%} | {gold} | {gems} | "
+                         f"{row['mean_repairs']:.2f} | {row['maximum_salvage_ratio']:.1%} |")
+        notes += ["", "Cost means in this table cover successful goals only. The CSV includes all attempts.",
+                  "The pilot fills empty slots, locks matching rolls, and risks cracks at zero durability.",
+                  "It spends at most 60 rerolls on one target stat. Common and Uncommon seek one, higher tiers seek two."]
+    else:
+        notes += ["", "Combat uses the native 60 Hz simulation. Wave and boss scenarios have time caps.",
               "Boss rehearsal estimates earlier stage income using the existing planner. Campaign pilots are synthetic.",
               "The baseline mode limits equipment builds to the original six slots. This experiment measures game behavior on the JVM."]
     atomic_text(output / "report.md", "\n".join(notes) + "\n")
