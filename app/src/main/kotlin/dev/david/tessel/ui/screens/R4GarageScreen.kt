@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
@@ -24,15 +25,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupProperties
 import dev.david.tessel.core.content.TankEvolution
 import dev.david.tessel.core.equipment.ArsenalInventory
 import dev.david.tessel.core.equipment.ArsenalItem
 import dev.david.tessel.core.equipment.ArsenalLoadout
-import dev.david.tessel.core.equipment.ArsenalRarity
 import dev.david.tessel.core.equipment.ArsenalSlot
 import dev.david.tessel.core.sim.ArsenalStat
 import dev.david.tessel.core.sim.PlayerState
@@ -187,11 +184,11 @@ private fun GearPicker(
     val equipped = inventory.presets[preset][slot]
     var selection by rememberSaveable(slot) { mutableLongStateOf(equipped ?: 0L) }
     var favorites by rememberSaveable(slot) { mutableStateOf(false) }
-    var rarity by rememberSaveable(slot) { mutableStateOf<ArsenalRarity?>(null) }
-    var effect by rememberSaveable(slot) { mutableStateOf(PickerEffect.Any) }
+    val sort = rememberGearSort(slot)
+    val listState = rememberLazyListState()
     val taps = remember(tapClock, slot) { GearPickerTaps(tapClock) }
-    val candidates = remember(inventory, slot, favorites, rarity, effect) {
-        inventory.filtered(slot, favorites).filter { (rarity == null || it.rarity == rarity) && effect.matches(it) }
+    val candidates = remember(inventory, slot, favorites, sort.rarity, sort.groupEffects, sort.shuffleSeed) {
+        sortGear(inventory.filtered(slot, favorites), sort.rarity, sort.groupEffects, sort.shuffleSeed)
     }
     val item = candidates.firstOrNull { it.id == selection }
         ?: candidates.firstOrNull { it.id == equipped } ?: candidates.firstOrNull()
@@ -213,15 +210,14 @@ private fun GearPicker(
                         .height(38.dp).testTag("r4-picker-favorites"), active = favorites, enabled = !txn.busy)
                     SmallButton("All", { taps.reset(); favorites = false }, Modifier.weight(.56f)
                         .height(38.dp).testTag("r4-picker-all"), active = !favorites, enabled = !txn.busy)
-                    PickerFilter(rarity?.title ?: "All rarities", listOf("All rarities") + ArsenalRarity.entries.map { it.title },
-                        Modifier.weight(1.16f), "rarity", !txn.busy, taps::reset) {
-                        rarity = ArsenalRarity.entries.getOrNull(it - 1)
+                    GearSortButtons(sort, "r4-picker", Modifier.weight(1.16f).height(38.dp),
+                        Modifier.weight(1.33f).height(38.dp), !txn.busy) {
+                        taps.reset()
+                        listState.requestScrollToItem(0)
                     }
-                    PickerFilter(effect.label, PickerEffect.entries.map { it.label }, Modifier.weight(1.33f),
-                        "ability", !txn.busy, taps::reset) { effect = PickerEffect.entries[it] }
                 }
                 if (candidates.isEmpty()) FitText("No matching equipment", 13f, c.ink2, Modifier.fillMaxWidth())
-                LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("r4-picker-items"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("r4-picker-items"), state = listState, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     items(candidates, key = { it.id }) { candidate ->
                         val canActivate = !txn.busy
                         Row(Modifier.fillMaxWidth().heightIn(min = 45.dp)
@@ -295,43 +291,6 @@ private fun GearPicker(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             DepotAction("Leave slot empty", { equip(null) }, Modifier.weight(.59f).height(40.dp), enabled = !txn.busy && equipped != null)
             DepotAction("Cancel", close, Modifier.weight(.41f).height(40.dp), enabled = !txn.busy)
-        }
-    }
-}
-
-private enum class PickerEffect(val label: String) {
-    Any("Any effect"), Ability("With ability/passive"), Stats("Stats only");
-
-    fun matches(item: ArsenalItem) = when (this) {
-        Any -> true
-        Ability -> item.archetype.hasTraining || item.archetype.hasPassive
-        Stats -> item.archetype.gameplay && !item.archetype.hasTraining && !item.archetype.hasPassive
-    }
-}
-
-@Composable
-private fun PickerFilter(
-    label: String, choices: List<String>, modifier: Modifier, tag: String, enabled: Boolean,
-    reset: () -> Unit, selected: (Int) -> Unit,
-) {
-    var expanded by remember { mutableStateOf(false) }
-    val below = with(LocalDensity.current) { 40.dp.roundToPx() }
-    Box(modifier) {
-        DepotAction("$label ▾", { reset(); expanded = true },
-            Modifier.fillMaxWidth().height(38.dp).testTag("r4-picker-$tag"), enabled = enabled)
-        if (expanded) Popup(Alignment.TopStart, IntOffset(0, below), { expanded = false }, PopupProperties(focusable = true)) {
-            Column(
-                Modifier.width(166.dp).heightIn(max = 230.dp).r4Panel().verticalScroll(rememberScrollState()).padding(4.dp),
-                verticalArrangement = Arrangement.spacedBy(3.dp),
-            ) {
-                choices.forEachIndexed { index, choice ->
-                    DepotAction(choice, {
-                        reset()
-                        selected(index)
-                        expanded = false
-                    }, Modifier.fillMaxWidth().height(38.dp))
-                }
-            }
         }
     }
 }

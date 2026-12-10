@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
@@ -31,9 +32,13 @@ internal fun R4EquipmentScreen(
     var filter by rememberSaveable { mutableIntStateOf(1) }
     var selected by rememberSaveable { mutableLongStateOf(0L) }
     var compare by rememberSaveable { mutableStateOf(false) }
-    val visible = remember(inventory, filter) {
+    val sort = rememberGearSort()
+    val gridState = rememberLazyGridState()
+    val visible = remember(inventory, filter, sort.rarity, sort.groupEffects, sort.shuffleSeed) {
         val category = ArsenalSlot.base.getOrNull(filter - 2)
-        inventory.filtered(favoriteOnly = filter == 0).filter { category == null || it.slot.parentCategory == category }
+        val items = inventory.filtered(favoriteOnly = filter == 0)
+            .filter { category == null || it.slot.parentCategory == category }
+        sortGear(items, sort.rarity, sort.groupEffects, sort.shuffleSeed)
     }
     val item = visible.firstOrNull { it.id == selected } ?: visible.firstOrNull()
     val preset = inventory.presets[inventory.activePreset]
@@ -52,6 +57,7 @@ internal fun R4EquipmentScreen(
                     val cell = ((maxHeight - 5.dp) / 2f).coerceAtLeast(63.dp)
                     LazyVerticalGrid(
                         GridCells.Fixed(4), Modifier.fillMaxSize().testTag("r4-equipment-items"),
+                        state = gridState,
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                         verticalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
@@ -99,8 +105,13 @@ internal fun R4EquipmentScreen(
                 R4Message(txn.message)
             }
         }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp),
+            verticalAlignment = Alignment.CenterVertically) {
             FitText("Owned: ${inventory.items.size} equipment", 13f, c.ink2, Modifier.weight(1f))
+            GearSortButtons(sort, "r4-equipment", Modifier.width(113.dp).height(38.dp),
+                Modifier.width(113.dp).height(38.dp), !txn.busy) {
+                gridState.requestScrollToItem(0)
+            }
             DepotAction("Fusion station", onFusion, Modifier.width(159.dp).height(38.dp),
                 enabled = !txn.busy, primary = true)
         }

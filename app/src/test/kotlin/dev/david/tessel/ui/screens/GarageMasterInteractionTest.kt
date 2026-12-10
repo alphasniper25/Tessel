@@ -23,7 +23,7 @@ class GarageMasterInteractionTest {
     @get:Rule val ui = createAndroidComposeRule<ComponentActivity>()
     @get:Rule val folder = TemporaryFolder()
 
-    @Test fun changingRowsWaitingOrOpeningFiltersClearsTheDoubleTap() {
+    @Test fun changingRowsWaitingOrChangingSortClearsTheDoubleTap() {
         val f = R4AccountFixture(folder.root)
         val original = f.items[0].id
         val replacement = f.items[6].id
@@ -43,6 +43,9 @@ class GarageMasterInteractionTest {
         ui.onNodeWithTag("r4-picker-all").performClick()
         ui.runOnIdle { clock += 50 }
         candidate.performClick()
+        ui.onNodeWithTag("r4-picker-rarity").performClick()
+        ui.runOnIdle { clock += 50 }
+        candidate.performClick()
         assertEquals(original, f.store.state.value.presets[0][ArsenalSlot.ENGINE])
         ui.onNodeWithText("Cancel").performClick()
         ui.onNodeWithTag("r4-slot-ENGINE").assertExists()
@@ -59,15 +62,14 @@ class GarageMasterInteractionTest {
         ui.onNodeWithTag("r4-slot-MUZZLE_EFFECT").performClick()
         ui.onNodeWithText("SELECT MUZZLE EFFECT").assertIsDisplayed()
         ui.onNodeWithTag("r4-picker-favorites").performClick()
-        ui.onNodeWithTag("r4-picker-rarity").performClick()
-        ui.onNodeWithText("Rare").performClick()
+        val rarity = ui.onNodeWithTag("r4-picker-rarity")
+        rarity.assertTextEquals("Rarity: Highest")
+        rarity.performClick().assertTextEquals("Rarity: Lowest")
+        rarity.performClick().assertTextEquals("Rarity: Shuffle")
+        val grouping = ui.onNodeWithTag("r4-picker-effect")
+        grouping.performClick().assertTextEquals("Effect: Grouped")
+        rarity.assertTextEquals("Rarity: Shuffle")
         val candidate = ui.onNodeWithTag("r4-picker-item-${effect.id}")
-        candidate.assertIsDisplayed()
-        ui.onNodeWithTag("r4-picker-ability").performClick()
-        ui.onNodeWithText("With ability/passive").performClick()
-        ui.onNodeWithText("No matching equipment").assertExists()
-        ui.onNodeWithTag("r4-picker-ability").performClick()
-        ui.onNodeWithText("Any effect").performClick()
         candidate.assertIsDisplayed()
         val action = candidate.fetchSemanticsNode().config[SemanticsActions.CustomActions].single()
         assertEquals("Equip ${effect.title}", action.label)
@@ -111,6 +113,8 @@ class GarageMasterInteractionTest {
             TesselTheme { R4EquipmentScreen(f.store, f.wallet.state.value, TankEvolution.BASIC, {}, {}) }
         }
         ui.onNodeWithText("Barrel").performClick()
+        ui.onNodeWithTag("r4-equipment-rarity").performClick().assertTextEquals("Rarity: Lowest")
+        ui.onNodeWithTag("r4-equipment-effect").performClick().assertTextEquals("Effect: Grouped")
         ui.onNodeWithTag("r4-equipment-items").performScrollToKey(muzzle.id)
         ui.onNodeWithTag("r4-owned-${muzzle.id}").performClick()
         ui.onNodeWithText("Visual equipment").assertExists()
