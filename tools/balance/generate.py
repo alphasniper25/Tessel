@@ -145,6 +145,13 @@ def check_relationships(data, schema):
     for slot in ("engine", "body", "barrel", "tracks", "ammo", "module"):
         require(any(rule[slot] > 0 for rule in modifier_stats.values()),
                 f"arsenal.modifierStats.{slot}", "each gameplay category needs a modifier pool")
+    role_ai = data["enemies"]["roleAi"]
+    enemy_schema = schema["properties"]["enemies"]["properties"]
+    require(enemy_schema["types"]["x-index"] == enemy_schema["roleAi"]["properties"]["roster"]["x-index"],
+            "enemies.roleAi.roster", "roles must follow the saved enemy type order")
+    for difficulty, profile in role_ai["difficulties"].items():
+        require(profile["farTicks"] > profile["nearTicks"] and profile["coordination"] + profile["lateCoordinationGain"] <= 1,
+                f"enemies.roleAi.difficulties.{difficulty}", "invalid reaction cadence or coordination")
     ai = data["enemies"]["impossibleAi"]
     require(ai["reactionStartTicks"] >= ai["reactionEndTicks"], "enemies.impossibleAi", "late enemies must react at least as often")
     for field in ("lookahead", "sight", "steering", "aimLead"):

@@ -110,7 +110,15 @@ class World(seed: Long = 1L) {
     val shop = Shop()
     private val nextBarrel = IntArray(MAX_PLAYERS)
     private val director = Director()
-    private val brains = Brains(this)
+    private val roleAi = EnemyRoleAi(this)
+    private val brains = Brains(this, roleAi)
+
+    internal var enemyAiDiagnosticsEnabled: Boolean
+        get() = roleAi.diagnostics
+        set(value) { roleAi.diagnostics = value }
+
+    internal fun enemyAiSample(enemy: Int): EnemyAiSample? = roleAi.sample(enemy)
+    internal fun enemyAiMetrics(): EnemyAiMetrics = roleAi.metrics()
 
     // Bosses stay out of the grid: they are big enough to span many cells and are checked on their own.
     internal val grid = Grid(GRID_CELL, -OUTSIDE, -OUTSIDE, ARENA_W + OUTSIDE, ARENA_H + OUTSIDE, MAX_ENEMIES)
@@ -295,7 +303,10 @@ class World(seed: Long = 1L) {
     var playerCount = 1
         private set
     var difficulty = Difficulty.NORMAL
-        internal set
+        internal set(value) {
+            field = value
+            players.campaignDifficulty = value
+        }
     var phase = Phase.FIGHT
         private set
     var stage = 1
@@ -375,6 +386,8 @@ class World(seed: Long = 1L) {
         nextId = 1
         playerCount = players.coerceIn(1, MAX_PLAYERS)
         this.players.reset(playerCount, difficulty.bonusHp)
+        this.players.campaignDifficulty = difficulty
+        roleAi.reset()
         stageEarned.fill(0); stageKills.fill(0); rawStagePickups.fill(0); shareTurn=0
         shop.reset()
         bullets.clear()
@@ -803,6 +816,24 @@ class World(seed: Long = 1L) {
         return i
     }
 
+    /** One enemy in an isolated tester's arena, returning its stable runtime ID. */
+    internal fun devSpawnEnemy(type: Int): Int {
+        if (type !in 0 until Bestiary.size || playerCount != 1 || duel.on || !players.alive(0) ||
+            phase != Phase.FIGHT && phase != Phase.CLEAR) return -1
+        val def = Bestiary.of(type)
+        if (def.boss && (0 until enemies.count).any { enemies.hp[it] > 0f && Bestiary.of(enemies.type[it]).boss }) return -1
+        val x = if (players.x[0] < ARENA_W / 2f) ARENA_W - 150f else 150f
+        val y = if (def.boss) -def.radius - 8f else if (players.y[0] < ARENA_H / 2f) ARENA_H - 120f else 120f
+        val i = spawnEnemy(type, x, y)
+        if (i < 0) return -1
+        if (def.boss) {
+            if (type == Bestiary.CORE) core.begin()
+            findBoss()
+            events.add(Events.BOSS_IN, type, x, 0f)
+        }
+        return enemies.id[i]
+    }
+
     /** An enemy shot leaving [x], [y] at [angle], fired by an enemy of type [source]. */
     internal fun spawnHostile(x: Float, y: Float, angle: Float, speed: Float, source: Int = -1) {
         val s = speed * (if(source>=0 && source<Bestiary.size && Bestiary.of(source).boss) hostileSpeedScale().coerceAtMost(1.75f) else hostileSpeedScale())
@@ -812,6 +843,7 @@ class World(seed: Long = 1L) {
         val i = hostile.add(id, x, y, vx, vy, HOSTILE_TICKS, 1f, Balance.HOSTILE_RADIUS, 0, -1)
         if (i < 0) return
         hostile.source[i] = source
+        roleAi.onShot()
         // Shots fly straight, so other phones only need to hear about them once. The tick rides in angle.
         events.add(Events.HOSTILE_SPAWN, id, x, y, vx, vy, tick.toFloat())
     }
@@ -1349,6 +1381,7 @@ class World(seed: Long = 1L) {
 
     private fun hitEnemy(j: Int, bullet: Int) {
         val b = bullets
+        roleAi.onProjectileHit(j, b.id[bullet])
         val speed = sqrt(b.vx[bullet] * b.vx[bullet] + b.vy[bullet] * b.vy[bullet])
         damageEnemy(j,b.damage[bullet],b.vx[bullet]/speed,b.vy[bullet]/speed,b.owner[bullet],projectile=true)
     }
@@ -1547,7 +1580,11 @@ class World(seed: Long = 1L) {
                     pl.defenseCooldown[player]=B.Tanks.Perks.pointDefenseSeconds*TICK_HZ
                     droneWing.markIntercepted(h.id[i],tick)
                     events.add(Events.DRONE_BLOCK,player,h.x[i],h.y[i])
-                }else hurtPlayer(player,Cause.shot(h.source[i]),allowRam=false)
+                } else {
+                    val before = pl.taken[player]
+                    hurtPlayer(player, Cause.shot(h.source[i]), allowRam = false)
+                    if (pl.taken[player] > before) roleAi.onShotHit()
+                }
             }
         }
     }
@@ -1562,10 +1599,12 @@ class World(seed: Long = 1L) {
             val py = pl.y[p]
             var touched = false
             var touchType = -1
+            var touchEnemy = -1
             forEnemiesNear(px, py, r + Bestiary.maxRegularRadius) { j ->
                 if (e.hp[j] > 0f && pushOff(j, px, py, r)) {
                     touched = true
                     touchType = e.type[j]
+                    touchEnemy = j
                 }
             }
             for (k in 0 until bigCount) {
@@ -1577,6 +1616,7 @@ class World(seed: Long = 1L) {
                 if (dx * dx + dy * dy < reach * reach) {
                     touched = true
                     touchType = e.type[b]
+                    touchEnemy = b
                     if(e.signal[b]==EncounterDirector.RUSH)continue
                     // A boss does not budge; the player is pushed out instead.
                     val d = sqrt(dx * dx + dy * dy).coerceAtLeast(0.001f)
@@ -1585,7 +1625,11 @@ class World(seed: Long = 1L) {
                 }
             }
             // Enemies still make way for a remote player, but only their own phone says when it hurts.
-            if (touched && pl.invuln[p] == 0 && !remote[p]) hurtPlayer(p, Cause.touch(touchType))
+            if (touched && pl.invuln[p] == 0 && !remote[p]) {
+                val before = pl.taken[p]
+                hurtPlayer(p, Cause.touch(touchType))
+                if (pl.taken[p] > before) roleAi.onContact(touchEnemy, p)
+            }
         }
     }
 

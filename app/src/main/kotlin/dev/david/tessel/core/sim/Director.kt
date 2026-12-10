@@ -33,6 +33,7 @@ class Director {
     private var type = -1
     private var size = 0
     private var cost = 0f
+    private var lastRole: EnemyRole? = null
 
     // Last edge point picked. Fields rather than a returned pair so picking allocates nothing.
     private var ex = 0f
@@ -51,6 +52,7 @@ class Director {
     fun startStage() {
         budget = HEAD_START
         type = -1
+        lastRole = null
     }
 
     fun update(w: World) {
@@ -60,11 +62,13 @@ class Director {
         if (w.isBossStage() && (w.stage != CoreRules.STAGE || w.core.hazards.hidden <= 0)) return
         val bossScale = if (w.stage == CoreRules.STAGE) CoreRules.REINFORCEMENT_SPAWNS else 1f
         budget += ratePerSecond(w.stage, w.stageProgress()) * w.difficulty.spawn * w.crowd() * bossScale * TICK_SECONDS
-        if (type < 0) choose(w.rng, w.stage, t)
+        val spawnMix = if (w.practice || w.duel.on) 0f else B.Enemies.RoleAi.Difficulties[w.difficulty.ordinal].spawnMix
+        if (type < 0) choose(w.rng, w.stage, t, spawnMix)
         if (type < 0) return
         val cap = Balance.SOFT_CAP + Balance.SOFT_CAP_PER_PLAYER * (w.presentCount() - 1)
         if (budget < cost || w.enemies.count + size > cap) return
         place(w)
+        lastRole = EnemyRoleCatalog.role(type)
         budget -= cost
         type = -1
     }
@@ -85,9 +89,21 @@ class Director {
         }
     }
 
-    private fun choose(rng: Rng, stage: Int, t: Float) {
+    private fun mixWeight(type: Int, stage: Int, t: Float, mix: Float): Float {
+        val base = weight(type, stage, t)
+        val prior = lastRole
+        if (base <= 0f || mix <= 0f || prior == null || allow != null) return base
+        val role = EnemyRoleCatalog.role(type)
+        return base * when {
+            prior == role -> 1f - .28f * mix
+            EnemyRoleCatalog.complements(prior, role) -> 1f + .60f * mix
+            else -> 1f
+        }
+    }
+
+    private fun choose(rng: Rng, stage: Int, t: Float, mix: Float) {
         var total = 0f
-        for (k in 0 until Bestiary.size) total += weight(k, stage, t)
+        for (k in 0 until Bestiary.size) total += mixWeight(k, stage, t, mix)
         if (total <= 0f) {
             type = -1
             return
@@ -95,7 +111,7 @@ class Director {
         var roll = rng.nextFloat() * total
         type = Bestiary.DOT
         for (k in 0 until Bestiary.size) {
-            val wk = weight(k, stage, t)
+            val wk = mixWeight(k, stage, t, mix)
             if (wk <= 0f) continue
             if (roll < wk) {
                 type = k
@@ -105,7 +121,7 @@ class Director {
         }
         val def = Bestiary.of(type)
         // Kinds that have been around a while come in larger groups; cheap ones grow faster.
-        val age = stage - def.from
+        val age = (stage - def.from).coerceAtLeast(0)
         val growth = if (def.cost >= B.Global.Spawning.heavyGroupCost) age / B.Global.Spawning.heavyGroupStages else age / B.Global.Spawning.lightGroupStages
         size = def.group + rng.int(0, def.groupSpread) + if (def.pack) growth * B.Global.Spawning.packGrowth else growth
         cost = size * def.cost

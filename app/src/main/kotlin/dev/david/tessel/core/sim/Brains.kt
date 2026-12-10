@@ -23,7 +23,6 @@ private const val TWO_PI = (2 * PI).toFloat()
 private const val TURN = 0.12f
 private const val KNOCK_DECAY = 0.86f
 private val TELL_TICKS = (Balance.TELL_SECONDS * TICK_HZ).toInt()
-private val WINDUP_TICKS = (Balance.DASH_WINDUP * TICK_HZ).toInt()
 private val DASH_TICKS = (Balance.DASH_SECONDS * TICK_HZ).toInt()
 private val RECOVER_TICKS = (Balance.DASH_RECOVER * TICK_HZ).toInt()
 
@@ -41,12 +40,11 @@ private const val BOSS_ENTRY_Y = 170f
  * mix of a few moves and attacks from its table row; bosses have their own
  * routines below. Nothing here allocates.
  */
-internal class Brains(private val w: World) {
+internal class Brains(private val w: World, private val roleAi: EnemyRoleAi) {
     /** Drones alive this tick; the Apiary is shielded while any fly. */
     var escorts = 0
         private set
 
-    private val evasion = ImpossibleEvasion()
     private val leadX=FloatArray(MAX_PLAYERS)
     private val leadY=FloatArray(MAX_PLAYERS)
 
@@ -94,9 +92,9 @@ internal class Brains(private val w: World) {
         val baseScale = w.enemySpeedScale()
         val rate = w.attackRate()
         val cleanup=w.cleanupPursuit
-        val smart = !cleanup && w.difficulty == Difficulty.IMPOSSIBLE && !w.practice && !w.duel.on
-        if (smart){
-            evasion.prepare(w)
+        val tactical = !cleanup && !w.practice && !w.duel.on
+        roleAi.begin(tactical)
+        if (tactical && w.difficulty == Difficulty.IMPOSSIBLE){
             val pl=w.players
             for(p in 0 until w.playerCount){
                 val cap=pl.moveSpeed(p)*TICK_SECONDS
@@ -139,22 +137,17 @@ internal class Brains(private val w: World) {
                 Move.ESCORT -> escort(i, def, target, def.speed * scale)
                 Move.BOSS -> boss(i, def, target, scale, rate)
             }
-            val mobileBoss=def.boss && e.signal[i]==0 && w.stage>=15 && e.mode[i]>0 && e.type[i] in mobileBossTypes && e.elite[i]!=Elite.TETHERED
-            if (smart && !pursuing && w.bullets.count > 0 && (!def.boss || mobileBoss) && def.move != Move.PARK &&
-                (def.move != Move.DASH || e.mode[i] == APPROACH) && inside(i, def.radius)) {
-                evasion.steer(w,i,dvx,dvy,def.radius)
-                if (e.dodgeX[i] != 0f || e.dodgeY[i] != 0f) {
-                    val blend = evasion.steering
-                    val speed = def.speed * scale * if(mobileBoss) 1f+w.stage/50f else 1f
-                    dvx = dvx * (1f - blend) + e.dodgeX[i] * speed * blend
-                    dvy = dvy * (1f - blend) + e.dodgeY[i] * speed * blend
-                    val reach = def.radius
-                    dvx = dvx.coerceIn((reach-e.x[i])*TICK_HZ,(ARENA_W-reach-e.x[i])*TICK_HZ)
-                    dvy = dvy.coerceIn((reach-e.y[i])*TICK_HZ,(ARENA_H-reach-e.y[i])*TICK_HZ)
-                }
-            } else {
-                e.dodgeX[i]=0f
-                e.dodgeY[i]=0f
+            if (tactical && !pursuing && target >= 0 && e.signal[i] == 0 && inside(i, def.radius)) {
+                val scripted = def.boss || def.move == Move.PARK || def.move == Move.BOUNCE ||
+                    def.move == Move.ESCORT && w.boss >= 0 || def.move == Move.DASH && e.mode[i] != APPROACH
+                val mobileBoss = def.boss && w.difficulty == Difficulty.IMPOSSIBLE && w.stage >= 15 &&
+                    e.mode[i] > 0 && e.type[i] in mobileBossTypes && e.elite[i] != Elite.TETHERED
+                val mayDodge = mobileBoss || !def.boss && def.move != Move.PARK &&
+                    (def.move != Move.DASH || e.mode[i] == APPROACH)
+                val topSpeed = def.speed * scale * if (mobileBoss) 1f + w.stage / 50f else 1f
+                roleAi.steer(i, def, target, topSpeed, dvx, dvy, !scripted, mayDodge)
+                dvx = roleAi.vx
+                dvy = roleAi.vy
             }
             e.x[i] += (dvx + e.kx[i]) * TICK_SECONDS
             e.y[i] += (dvy + e.ky[i]) * TICK_SECONDS
@@ -168,7 +161,8 @@ internal class Brains(private val w: World) {
 
             val locked = def.move == Move.DASH && e.mode[i] != APPROACH
             if (def.faces && !locked && def.move != Move.BOSS && target >= 0) {
-                e.angle[i] = turn(e.angle[i], angleTo(i, target), TURN)
+                val telegraph = roleAi.lockedAim(i, target)
+                e.angle[i] = turn(e.angle[i], if (telegraph.isFinite()) telegraph else angleTo(i, target), TURN)
             } else if (def.spin != 0f && e.signal[i]==0) {
                 e.angle[i] = wrap(e.angle[i] + def.spin * TICK_SECONDS)
             }
@@ -295,11 +289,11 @@ internal class Brains(private val w: World) {
                 val dx = w.players.x[target] - e.x[i]
                 val dy = w.players.y[target] - e.y[i]
                 if (dx * dx + dy * dy > def.range * def.range) return
-                e.angle[i] = atan2(dy, dx)
-                enter(i, if(w.difficulty==Difficulty.IMPOSSIBLE) CHARGE else WINDUP)
+                e.angle[i] = roleAi.dashAim(i, target)
+                enter(i, WINDUP)
             }
             WINDUP -> {
-                val windup = if(w.difficulty==Difficulty.HARD) WINDUP_TICKS*3/4 else WINDUP_TICKS
+                val windup = B.Enemies.RoleAi.Difficulties[w.difficulty.ordinal].dashWarningTicks
                 e.cue[i] = e.modeTicks[i] / windup.toFloat()
                 if (e.modeTicks[i] >= windup) enter(i, CHARGE)
             }
@@ -370,6 +364,9 @@ internal class Brains(private val w: World) {
         }
         if (e.timer[i] > 0) e.timer[i]--
         val tells = def.attack != Attack.SPIRAL
+        if (e.timer[i] == TELL_TICKS - 1 && (def.attack == Attack.AIMED || def.attack == Attack.FAN)) {
+            roleAi.lockAim(i, target, def.shotSpeed, w.tick + e.timer[i])
+        }
         e.cue[i] = if (tells && e.timer[i] < TELL_TICKS) 1f - e.timer[i] / TELL_TICKS.toFloat() else 0f
         if (e.timer[i] > 0) return
         e.timer[i] = seconds(def.every / rate * w.rng.range(0.85f, 1.15f))
@@ -401,15 +398,7 @@ internal class Brains(private val w: World) {
         }
     }
 
-    private fun shotAim(i:Int,target:Int,baseSpeed:Float):Float {
-        if(w.difficulty!=Difficulty.IMPOSSIBLE || w.practice || w.duel.on) return angleTo(i,target)
-        val pl=w.players
-        val x=pl.x[target]-w.enemies.x[i]
-        val y=pl.y[target]-w.enemies.y[i]
-        val flight=sqrt(x*x+y*y)/(baseSpeed*w.hostileSpeedScale()).coerceAtLeast(1f)
-        val frames=min(flight,evasion.aimLead)*TICK_HZ
-        return atan2(y+(pl.y[target]-pl.prevY[target])*frames,x+(pl.x[target]-pl.prevX[target])*frames)
-    }
+    private fun shotAim(i: Int, target: Int, baseSpeed: Float): Float = roleAi.shotAim(i, target, baseSpeed)
 
     // Bosses. Each walks in from the top, then runs its routine in three
     // phases: above two thirds of its health, above one third, and the rest.

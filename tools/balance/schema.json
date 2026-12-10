@@ -5456,6 +5456,338 @@
           ],
           "additionalProperties": false
         },
+        "roleAi": {
+          "type": "object",
+          "properties": {
+            "farDistance": {
+              "type": "number",
+              "minimum": 100,
+              "maximum": 1000
+            },
+            "neighborRadius": {
+              "type": "number",
+              "minimum": 50,
+              "maximum": 400
+            },
+            "allySampleLimit": {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 32
+            },
+            "groupInterval": {
+              "type": "integer",
+              "minimum": 3,
+              "maximum": 30
+            },
+            "projectileCellLimit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10
+            },
+            "projectileClearance": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 20
+            },
+            "observationResponse": {
+              "type": "number",
+              "minimum": 0.05,
+              "maximum": 1
+            },
+            "turnResponse": {
+              "type": "number",
+              "minimum": 0.05,
+              "maximum": 1
+            },
+            "lateSightGain": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 70
+            },
+            "evadeHoldTicks": {
+              "type": "integer",
+              "minimum": 4,
+              "maximum": 30
+            },
+            "formationWidth": {
+              "type": "number",
+              "minimum": 20,
+              "maximum": 250
+            },
+            "roles": {
+              "type": "object",
+              "properties": {
+                "PURSUER": {
+                  "$ref": "#/$defs/EnemyRoleTuning"
+                },
+                "INTERCEPTOR": {
+                  "$ref": "#/$defs/EnemyRoleTuning"
+                },
+                "FLANKER": {
+                  "$ref": "#/$defs/EnemyRoleTuning"
+                },
+                "MARKSMAN": {
+                  "$ref": "#/$defs/EnemyRoleTuning"
+                },
+                "SUPPRESSOR": {
+                  "$ref": "#/$defs/EnemyRoleTuning"
+                },
+                "EVASIVE": {
+                  "$ref": "#/$defs/EnemyRoleTuning"
+                },
+                "DEFENDER": {
+                  "$ref": "#/$defs/EnemyRoleTuning"
+                },
+                "SUPPORT": {
+                  "$ref": "#/$defs/EnemyRoleTuning"
+                },
+                "HEAVY_ASSAULT": {
+                  "$ref": "#/$defs/EnemyRoleTuning"
+                }
+              },
+              "required": [
+                "PURSUER",
+                "INTERCEPTOR",
+                "FLANKER",
+                "MARKSMAN",
+                "SUPPRESSOR",
+                "EVASIVE",
+                "DEFENDER",
+                "SUPPORT",
+                "HEAVY_ASSAULT"
+              ],
+              "additionalProperties": false,
+              "x-index": [
+                "PURSUER",
+                "INTERCEPTOR",
+                "FLANKER",
+                "MARKSMAN",
+                "SUPPRESSOR",
+                "EVASIVE",
+                "DEFENDER",
+                "SUPPORT",
+                "HEAVY_ASSAULT"
+              ]
+            },
+            "difficulties": {
+              "type": "object",
+              "properties": {
+                "EASY": {
+                  "$ref": "#/$defs/EnemyIntelligenceTuning"
+                },
+                "NORMAL": {
+                  "$ref": "#/$defs/EnemyIntelligenceTuning"
+                },
+                "HARD": {
+                  "$ref": "#/$defs/EnemyIntelligenceTuning"
+                },
+                "IMPOSSIBLE": {
+                  "$ref": "#/$defs/EnemyIntelligenceTuning"
+                }
+              },
+              "required": [
+                "EASY",
+                "NORMAL",
+                "HARD",
+                "IMPOSSIBLE"
+              ],
+              "additionalProperties": false,
+              "x-index": [
+                "EASY",
+                "NORMAL",
+                "HARD",
+                "IMPOSSIBLE"
+              ]
+            },
+            "roster": {
+              "type": "object",
+              "properties": {
+                "DOT": {
+                  "$ref": "#/$defs/EnemyRoleAssignment"
+                },
+                "PIP": {
+                  "$ref": "#/$defs/EnemyRoleAssignment"
+                },
+                "SLAB": {
+                  "$ref": "#/$defs/EnemyRoleAssignment"
+                },
+                "DRIFTER": {
+                  "$ref": "#/$defs/EnemyRoleAssignment"
+                },
+                "TICK": {
+                  "$ref": "#/$defs/EnemyRoleAssignment"
+                },
+                "DASHER": {
+                  "$ref": "#/$defs/EnemyRoleAssignment"
+                },
+                "HALVER": {
+                  "$ref": "#/$defs/EnemyRoleAssignment"
+                },
+                "HALFLING": {
+                  "$ref": "#/$defs/EnemyRoleAssignment"
+                },
+                "FANNER": {
+                  "$ref": "#/$defs/EnemyRoleAssignment"
+                },
+                "BROOD": {
+                  "$ref": "#/$defs/EnemyRoleAssignment"
+                },
+                "BLOOM": {
+                  "$ref": "#/$defs/EnemyRoleAssignment"
+                },
+                "WISP": {
+                  "$ref": "#/$defs/EnemyRoleAssignment"
+                },
+                "QUARTERN": {
+                  "$ref": "#/$defs/EnemyRoleAssignment"
+                },
+                "SLIVER": {
+                  "$ref": "#/$defs/EnemyRoleAssignment"
+                },
+                "SPINDLE": {
+                  "$ref": "#/$defs/EnemyRoleAssignment"
+                },
+                "CINDER": {
+                  "$ref": "#/$defs/EnemyRoleAssignment"
+                },
+                "DRONE": {
+                  "$ref": "#/$defs/EnemyRoleAssignment"
+                },
+                "HEXARCH": {
+                  "$ref": "#/$defs/EnemyRoleAssignment"
+                },
+                "LANCER": {
+                  "$ref": "#/$defs/EnemyRoleAssignment"
+                },
+                "APIARY": {
+                  "$ref": "#/$defs/EnemyRoleAssignment"
+                },
+                "GYRE": {
+                  "$ref": "#/$defs/EnemyRoleAssignment"
+                },
+                "RAMPART": {
+                  "$ref": "#/$defs/EnemyRoleAssignment"
+                },
+                "PENDULUM": {
+                  "$ref": "#/$defs/EnemyRoleAssignment"
+                },
+                "LATTICE": {
+                  "$ref": "#/$defs/EnemyRoleAssignment"
+                },
+                "SOWER": {
+                  "$ref": "#/$defs/EnemyRoleAssignment"
+                },
+                "CORE": {
+                  "$ref": "#/$defs/EnemyRoleAssignment"
+                },
+                "STALKER": {
+                  "$ref": "#/$defs/EnemyRoleAssignment"
+                },
+                "SENTINEL": {
+                  "$ref": "#/$defs/EnemyRoleAssignment"
+                },
+                "SHREDDER": {
+                  "$ref": "#/$defs/EnemyRoleAssignment"
+                },
+                "EMBER": {
+                  "$ref": "#/$defs/EnemyRoleAssignment"
+                },
+                "VENOM": {
+                  "$ref": "#/$defs/EnemyRoleAssignment"
+                },
+                "FROST": {
+                  "$ref": "#/$defs/EnemyRoleAssignment"
+                }
+              },
+              "required": [
+                "DOT",
+                "PIP",
+                "SLAB",
+                "DRIFTER",
+                "TICK",
+                "DASHER",
+                "HALVER",
+                "HALFLING",
+                "FANNER",
+                "BROOD",
+                "BLOOM",
+                "WISP",
+                "QUARTERN",
+                "SLIVER",
+                "SPINDLE",
+                "CINDER",
+                "DRONE",
+                "HEXARCH",
+                "LANCER",
+                "APIARY",
+                "GYRE",
+                "RAMPART",
+                "PENDULUM",
+                "LATTICE",
+                "SOWER",
+                "CORE",
+                "STALKER",
+                "SENTINEL",
+                "SHREDDER",
+                "EMBER",
+                "VENOM",
+                "FROST"
+              ],
+              "additionalProperties": false,
+              "x-index": [
+                "DOT",
+                "PIP",
+                "SLAB",
+                "DRIFTER",
+                "TICK",
+                "DASHER",
+                "HALVER",
+                "HALFLING",
+                "FANNER",
+                "BROOD",
+                "BLOOM",
+                "WISP",
+                "QUARTERN",
+                "SLIVER",
+                "SPINDLE",
+                "CINDER",
+                "DRONE",
+                "HEXARCH",
+                "LANCER",
+                "APIARY",
+                "GYRE",
+                "RAMPART",
+                "PENDULUM",
+                "LATTICE",
+                "SOWER",
+                "CORE",
+                "STALKER",
+                "SENTINEL",
+                "SHREDDER",
+                "EMBER",
+                "VENOM",
+                "FROST"
+              ]
+            }
+          },
+          "required": [
+            "farDistance",
+            "neighborRadius",
+            "allySampleLimit",
+            "groupInterval",
+            "projectileCellLimit",
+            "projectileClearance",
+            "observationResponse",
+            "turnResponse",
+            "lateSightGain",
+            "evadeHoldTicks",
+            "formationWidth",
+            "roles",
+            "difficulties",
+            "roster"
+          ],
+          "additionalProperties": false
+        },
         "impossibleAi": {
           "type": "object",
           "properties": {
@@ -5634,6 +5966,7 @@
         "status",
         "movement",
         "impossibleAi",
+        "roleAi",
         "encounters"
       ],
       "additionalProperties": false
@@ -6734,6 +7067,171 @@
   "additionalProperties": false,
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {
+    "EnemyRoleAssignment": {
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "enum": [
+            "PURSUER",
+            "INTERCEPTOR",
+            "FLANKER",
+            "MARKSMAN",
+            "SUPPRESSOR",
+            "EVASIVE",
+            "DEFENDER",
+            "SUPPORT",
+            "HEAVY_ASSAULT"
+          ]
+        }
+      },
+      "required": [
+        "role"
+      ],
+      "additionalProperties": false
+    },
+    "EnemyRoleTuning": {
+      "type": "object",
+      "properties": {
+        "movementLead": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1.8
+        },
+        "steering": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1.8
+        },
+        "preferredRange": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1.8
+        },
+        "lateral": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1.8
+        },
+        "dodge": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1.8
+        },
+        "aimLead": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1.8
+        },
+        "aimScatter": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1.8
+        }
+      },
+      "required": [
+        "movementLead",
+        "steering",
+        "preferredRange",
+        "lateral",
+        "dodge",
+        "aimLead",
+        "aimScatter"
+      ],
+      "additionalProperties": false
+    },
+    "EnemyIntelligenceTuning": {
+      "type": "object",
+      "properties": {
+        "nearTicks": {
+          "type": "integer",
+          "minimum": 4,
+          "maximum": 60
+        },
+        "farTicks": {
+          "type": "integer",
+          "minimum": 8,
+          "maximum": 120
+        },
+        "movementLeadSeconds": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "attackLeadSeconds": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "aimErrorRadians": {
+          "type": "number",
+          "minimum": 0.01,
+          "maximum": 0.5
+        },
+        "coordination": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "dodgeChance": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "projectileSight": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 250
+        },
+        "projectileHorizon": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 0.7
+        },
+        "dodgeSteering": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "spawnMix": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "dashWarningTicks": {
+          "type": "integer",
+          "minimum": 10,
+          "maximum": 60
+        },
+        "lateIntervalScale": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 1
+        },
+        "lateCoordinationGain": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.3
+        }
+      },
+      "required": [
+        "nearTicks",
+        "farTicks",
+        "movementLeadSeconds",
+        "attackLeadSeconds",
+        "aimErrorRadians",
+        "coordination",
+        "dodgeChance",
+        "projectileSight",
+        "projectileHorizon",
+        "dodgeSteering",
+        "spawnMix",
+        "dashWarningTicks",
+        "lateIntervalScale",
+        "lateCoordinationGain"
+      ],
+      "additionalProperties": false
+    },
     "EquipmentModifierRarity": {
       "type": "object",
       "properties": {

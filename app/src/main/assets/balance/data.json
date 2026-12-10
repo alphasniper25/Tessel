@@ -3275,6 +3275,266 @@
       "cleanupPursuitSeconds": 8,
       "cleanupPursuitCount": 3
     },
+    "roleAi": {
+      "farDistance": 495.0,
+      "neighborRadius": 220.0,
+      "allySampleLimit": 14,
+      "groupInterval": 7,
+      "projectileCellLimit": 5,
+      "projectileClearance": 5.0,
+      "observationResponse": 0.28,
+      "turnResponse": 0.31,
+      "lateSightGain": 45.0,
+      "evadeHoldTicks": 14,
+      "formationWidth": 118.0,
+      "roles": {
+        "PURSUER": {
+          "movementLead": 0.5,
+          "steering": 0.6,
+          "preferredRange": 0.0,
+          "lateral": 0.25,
+          "dodge": 0.12,
+          "aimLead": 0.0,
+          "aimScatter": 1.0
+        },
+        "INTERCEPTOR": {
+          "movementLead": 1.35,
+          "steering": 0.9,
+          "preferredRange": 0.0,
+          "lateral": 0.45,
+          "dodge": 0.48,
+          "aimLead": 0.8,
+          "aimScatter": 0.9
+        },
+        "FLANKER": {
+          "movementLead": 0.85,
+          "steering": 0.88,
+          "preferredRange": 0.8,
+          "lateral": 1.35,
+          "dodge": 0.74,
+          "aimLead": 0.9,
+          "aimScatter": 0.9
+        },
+        "MARKSMAN": {
+          "movementLead": 0.75,
+          "steering": 0.68,
+          "preferredRange": 0.94,
+          "lateral": 0.46,
+          "dodge": 0.5,
+          "aimLead": 1.35,
+          "aimScatter": 0.65
+        },
+        "SUPPRESSOR": {
+          "movementLead": 0.9,
+          "steering": 0.58,
+          "preferredRange": 0.82,
+          "lateral": 0.85,
+          "dodge": 0.22,
+          "aimLead": 1.1,
+          "aimScatter": 1.6
+        },
+        "EVASIVE": {
+          "movementLead": 0.5,
+          "steering": 0.45,
+          "preferredRange": 0.78,
+          "lateral": 0.8,
+          "dodge": 1.0,
+          "aimLead": 0.75,
+          "aimScatter": 1.15
+        },
+        "DEFENDER": {
+          "movementLead": 0.55,
+          "steering": 0.7,
+          "preferredRange": 0.7,
+          "lateral": 0.42,
+          "dodge": 0.25,
+          "aimLead": 0.8,
+          "aimScatter": 1.0
+        },
+        "SUPPORT": {
+          "movementLead": 0.35,
+          "steering": 0.75,
+          "preferredRange": 0.78,
+          "lateral": 0.66,
+          "dodge": 0.38,
+          "aimLead": 0.6,
+          "aimScatter": 1.1
+        },
+        "HEAVY_ASSAULT": {
+          "movementLead": 0.38,
+          "steering": 0.62,
+          "preferredRange": 0.0,
+          "lateral": 0.18,
+          "dodge": 0.14,
+          "aimLead": 0.75,
+          "aimScatter": 1.0
+        }
+      },
+      "difficulties": {
+        "EASY": {
+          "nearTicks": 26,
+          "farTicks": 54,
+          "movementLeadSeconds": 0.06,
+          "attackLeadSeconds": 0.04,
+          "aimErrorRadians": 0.13,
+          "coordination": 0.04,
+          "dodgeChance": 0,
+          "projectileSight": 0,
+          "projectileHorizon": 0.1,
+          "dodgeSteering": 0.0,
+          "spawnMix": 0.0,
+          "dashWarningTicks": 42,
+          "lateIntervalScale": 0.95,
+          "lateCoordinationGain": 0.0
+        },
+        "NORMAL": {
+          "nearTicks": 19,
+          "farTicks": 38,
+          "movementLeadSeconds": 0.2,
+          "attackLeadSeconds": 0.19,
+          "aimErrorRadians": 0.1,
+          "coordination": 0.22,
+          "dodgeChance": 0.19,
+          "projectileSight": 125,
+          "projectileHorizon": 0.23,
+          "dodgeSteering": 0.62,
+          "spawnMix": 0.15,
+          "dashWarningTicks": 36,
+          "lateIntervalScale": 0.86,
+          "lateCoordinationGain": 0.08
+        },
+        "HARD": {
+          "nearTicks": 13,
+          "farTicks": 30,
+          "movementLeadSeconds": 0.36,
+          "attackLeadSeconds": 0.38,
+          "aimErrorRadians": 0.075,
+          "coordination": 0.46,
+          "dodgeChance": 0.42,
+          "projectileSight": 165,
+          "projectileHorizon": 0.32,
+          "dodgeSteering": 0.78,
+          "spawnMix": 0.45,
+          "dashWarningTicks": 28,
+          "lateIntervalScale": 0.77,
+          "lateCoordinationGain": 0.12
+        },
+        "IMPOSSIBLE": {
+          "nearTicks": 9,
+          "farTicks": 22,
+          "movementLeadSeconds": 0.52,
+          "attackLeadSeconds": 0.55,
+          "aimErrorRadians": 0.058,
+          "coordination": 0.78,
+          "dodgeChance": 0.72,
+          "projectileSight": 210,
+          "projectileHorizon": 0.4,
+          "dodgeSteering": 0.9,
+          "spawnMix": 0.85,
+          "dashWarningTicks": 20,
+          "lateIntervalScale": 0.66,
+          "lateCoordinationGain": 0.16
+        }
+      },
+      "roster": {
+        "DOT": {
+          "role": "PURSUER"
+        },
+        "PIP": {
+          "role": "INTERCEPTOR"
+        },
+        "SLAB": {
+          "role": "HEAVY_ASSAULT"
+        },
+        "DRIFTER": {
+          "role": "EVASIVE"
+        },
+        "TICK": {
+          "role": "MARKSMAN"
+        },
+        "DASHER": {
+          "role": "INTERCEPTOR"
+        },
+        "HALVER": {
+          "role": "DEFENDER"
+        },
+        "HALFLING": {
+          "role": "PURSUER"
+        },
+        "FANNER": {
+          "role": "SUPPRESSOR"
+        },
+        "BROOD": {
+          "role": "SUPPORT"
+        },
+        "BLOOM": {
+          "role": "SUPPRESSOR"
+        },
+        "WISP": {
+          "role": "FLANKER"
+        },
+        "QUARTERN": {
+          "role": "HEAVY_ASSAULT"
+        },
+        "SLIVER": {
+          "role": "FLANKER"
+        },
+        "SPINDLE": {
+          "role": "SUPPRESSOR"
+        },
+        "CINDER": {
+          "role": "PURSUER"
+        },
+        "DRONE": {
+          "role": "DEFENDER"
+        },
+        "HEXARCH": {
+          "role": "MARKSMAN"
+        },
+        "LANCER": {
+          "role": "INTERCEPTOR"
+        },
+        "APIARY": {
+          "role": "SUPPORT"
+        },
+        "GYRE": {
+          "role": "EVASIVE"
+        },
+        "RAMPART": {
+          "role": "DEFENDER"
+        },
+        "PENDULUM": {
+          "role": "FLANKER"
+        },
+        "LATTICE": {
+          "role": "EVASIVE"
+        },
+        "SOWER": {
+          "role": "SUPPRESSOR"
+        },
+        "CORE": {
+          "role": "HEAVY_ASSAULT"
+        },
+        "STALKER": {
+          "role": "INTERCEPTOR"
+        },
+        "SENTINEL": {
+          "role": "SUPPRESSOR"
+        },
+        "SHREDDER": {
+          "role": "FLANKER"
+        },
+        "EMBER": {
+          "role": "HEAVY_ASSAULT"
+        },
+        "VENOM": {
+          "role": "MARKSMAN"
+        },
+        "FROST": {
+          "role": "SUPPRESSOR"
+        }
+      }
+    },
     "impossibleAi": {
       "reactionStartTicks": 13,
       "reactionEndTicks": 3,

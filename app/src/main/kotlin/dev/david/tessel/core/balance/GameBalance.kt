@@ -2,7 +2,35 @@
 package dev.david.tessel.core.balance
 
 object GameBalance {
-    const val CHECKSUM = "f8882c461b5a0f785df10a3f23850c3fd614105f0035b6efd1d58bfae33af3d3"
+    const val CHECKSUM = "cfb97d845ba35418543246a8617547332b1ded10bd7bd9568a6f6bc44856ca99"
+    class EnemyRoleAssignment(
+        val role: String,
+    )
+    class EnemyRoleTuning(
+        val movementLead: Float,
+        val steering: Float,
+        val preferredRange: Float,
+        val lateral: Float,
+        val dodge: Float,
+        val aimLead: Float,
+        val aimScatter: Float,
+    )
+    class EnemyIntelligenceTuning(
+        val nearTicks: Int,
+        val farTicks: Int,
+        val movementLeadSeconds: Float,
+        val attackLeadSeconds: Float,
+        val aimErrorRadians: Float,
+        val coordination: Float,
+        val dodgeChance: Float,
+        val projectileSight: Float,
+        val projectileHorizon: Float,
+        val dodgeSteering: Float,
+        val spawnMix: Float,
+        val dashWarningTicks: Int,
+        val lateIntervalScale: Float,
+        val lateCoordinationGain: Float,
+    )
     class EquipmentModifierRarity(
         val capacity: Int,
         val strengthPercent: Int,
@@ -1215,6 +1243,88 @@ object GameBalance {
             const val hoverStrafeSpeed: Float = 0.55f
             const val cleanupPursuitSeconds: Int = 8
             const val cleanupPursuitCount: Int = 3
+        }
+        object RoleAi {
+            const val farDistance: Float = 495.0f
+            const val neighborRadius: Float = 220.0f
+            const val allySampleLimit: Int = 14
+            const val groupInterval: Int = 7
+            const val projectileCellLimit: Int = 5
+            const val projectileClearance: Float = 5.0f
+            const val observationResponse: Float = 0.28f
+            const val turnResponse: Float = 0.31f
+            const val lateSightGain: Float = 45.0f
+            const val evadeHoldTicks: Int = 14
+            const val formationWidth: Float = 118.0f
+            object Roles {
+                val PURSUER = EnemyRoleTuning(0.5f, 0.6f, 0.0f, 0.25f, 0.12f, 0.0f, 1.0f)
+                val INTERCEPTOR = EnemyRoleTuning(1.35f, 0.9f, 0.0f, 0.45f, 0.48f, 0.8f, 0.9f)
+                val FLANKER = EnemyRoleTuning(0.85f, 0.88f, 0.8f, 1.35f, 0.74f, 0.9f, 0.9f)
+                val MARKSMAN = EnemyRoleTuning(0.75f, 0.68f, 0.94f, 0.46f, 0.5f, 1.35f, 0.65f)
+                val SUPPRESSOR = EnemyRoleTuning(0.9f, 0.58f, 0.82f, 0.85f, 0.22f, 1.1f, 1.6f)
+                val EVASIVE = EnemyRoleTuning(0.5f, 0.45f, 0.78f, 0.8f, 1.0f, 0.75f, 1.15f)
+                val DEFENDER = EnemyRoleTuning(0.55f, 0.7f, 0.7f, 0.42f, 0.25f, 0.8f, 1.0f)
+                val SUPPORT = EnemyRoleTuning(0.35f, 0.75f, 0.78f, 0.66f, 0.38f, 0.6f, 1.1f)
+                val HEAVY_ASSAULT = EnemyRoleTuning(0.38f, 0.62f, 0.0f, 0.18f, 0.14f, 0.75f, 1.0f)
+                private val rows = arrayOf(
+                    PURSUER, INTERCEPTOR, FLANKER, MARKSMAN, SUPPRESSOR, EVASIVE,
+                    DEFENDER, SUPPORT, HEAVY_ASSAULT,
+                )
+                operator fun get(id: Int) = rows[id]
+            }
+            object Difficulties {
+                val EASY = EnemyIntelligenceTuning(26, 54, 0.06f, 0.04f, 0.13f, 0.04f, 0.0f, 0.0f, 0.1f, 0.0f, 0.0f, 42, 0.95f, 0.0f)
+                val NORMAL = EnemyIntelligenceTuning(19, 38, 0.2f, 0.19f, 0.1f, 0.22f, 0.19f, 125.0f, 0.23f, 0.62f, 0.15f, 36, 0.86f, 0.08f)
+                val HARD = EnemyIntelligenceTuning(13, 30, 0.36f, 0.38f, 0.075f, 0.46f, 0.42f, 165.0f, 0.32f, 0.78f, 0.45f, 28, 0.77f, 0.12f)
+                val IMPOSSIBLE = EnemyIntelligenceTuning(9, 22, 0.52f, 0.55f, 0.058f, 0.78f, 0.72f, 210.0f, 0.4f, 0.9f, 0.85f, 20, 0.66f, 0.16f)
+                private val rows = arrayOf(
+                    EASY, NORMAL, HARD, IMPOSSIBLE,
+                )
+                operator fun get(id: Int) = rows[id]
+            }
+            object Roster {
+                val DOT = EnemyRoleAssignment("PURSUER")
+                val PIP = EnemyRoleAssignment("INTERCEPTOR")
+                val SLAB = EnemyRoleAssignment("HEAVY_ASSAULT")
+                val DRIFTER = EnemyRoleAssignment("EVASIVE")
+                val TICK = EnemyRoleAssignment("MARKSMAN")
+                val DASHER = EnemyRoleAssignment("INTERCEPTOR")
+                val HALVER = EnemyRoleAssignment("DEFENDER")
+                val HALFLING = EnemyRoleAssignment("PURSUER")
+                val FANNER = EnemyRoleAssignment("SUPPRESSOR")
+                val BROOD = EnemyRoleAssignment("SUPPORT")
+                val BLOOM = EnemyRoleAssignment("SUPPRESSOR")
+                val WISP = EnemyRoleAssignment("FLANKER")
+                val QUARTERN = EnemyRoleAssignment("HEAVY_ASSAULT")
+                val SLIVER = EnemyRoleAssignment("FLANKER")
+                val SPINDLE = EnemyRoleAssignment("SUPPRESSOR")
+                val CINDER = EnemyRoleAssignment("PURSUER")
+                val DRONE = EnemyRoleAssignment("DEFENDER")
+                val HEXARCH = EnemyRoleAssignment("MARKSMAN")
+                val LANCER = EnemyRoleAssignment("INTERCEPTOR")
+                val APIARY = EnemyRoleAssignment("SUPPORT")
+                val GYRE = EnemyRoleAssignment("EVASIVE")
+                val RAMPART = EnemyRoleAssignment("DEFENDER")
+                val PENDULUM = EnemyRoleAssignment("FLANKER")
+                val LATTICE = EnemyRoleAssignment("EVASIVE")
+                val SOWER = EnemyRoleAssignment("SUPPRESSOR")
+                val CORE = EnemyRoleAssignment("HEAVY_ASSAULT")
+                val STALKER = EnemyRoleAssignment("INTERCEPTOR")
+                val SENTINEL = EnemyRoleAssignment("SUPPRESSOR")
+                val SHREDDER = EnemyRoleAssignment("FLANKER")
+                val EMBER = EnemyRoleAssignment("HEAVY_ASSAULT")
+                val VENOM = EnemyRoleAssignment("MARKSMAN")
+                val FROST = EnemyRoleAssignment("SUPPRESSOR")
+                private val rows = arrayOf(
+                    DOT, PIP, SLAB, DRIFTER, TICK, DASHER,
+                    HALVER, HALFLING, FANNER, BROOD, BLOOM, WISP,
+                    QUARTERN, SLIVER, SPINDLE, CINDER, DRONE, HEXARCH,
+                    LANCER, APIARY, GYRE, RAMPART, PENDULUM, LATTICE,
+                    SOWER, CORE, STALKER, SENTINEL, SHREDDER, EMBER,
+                    VENOM, FROST,
+                )
+                operator fun get(id: Int) = rows[id]
+            }
         }
         object ImpossibleAi {
             const val reactionStartTicks: Int = 13
