@@ -73,3 +73,10 @@
 ## Testing the Experimental updater
 
 Install the verified Experimental APK over the existing same-signed TESSEL Test installation and keep the app data. In Settings open Updates, select Experimental and choose Check for Updates. The release corresponding to the installed version should report up to date. A later owner-signed Experimental version with a higher code should show an available update on the next launch or manual check. At Home, choose Update and follow Android's prompts. Relaunch and verify the build number, Gold, gear, saved campaigns and tank progress. On the first updater-enabled release, the upgrade from Build 90 is manual.
+
+## Experimental Build 91 release
+
+- Source checkpoint `c0fff31acc9bc7e0a3d29e7b01fa2ea58cedc711` on `feature/arsenal-mvp`. Published as the [Experimental prerelease](https://github.com/alphasniper25/Tessel/releases/tag/tessel-test-experimental).
+- The [signed APK](https://github.com/alphasniper25/Tessel/releases/download/tessel-test-experimental/TESSEL-test-experimental-91.apk) is 18,919,426 bytes. The local verification checked package, version code 91 and the original certificate. GitHub's published asset digest is `b8fd59990da98891308e99f594b9ec4e0f1dea65e3d07e27968877f2bd3669b7`. The release also includes `SHA256SUMS`, `release.json` and the changelog.
+- The release workflow passed 680 Android tests with 5 skipped, all 25 native screenshot tests, and all 36 offline Python checks. The compatibility checker matched all 70 protected files. The solo and marketplace tests cover old-save import, failed writes, replayed quotes, restored gear and purchase state, and compact landscape navigation.
+- Physical installation and two-phone runs remain unverified. A live newer-build update requires a subsequent Experimental APK. Do not downgrade an account or solo save after it adopts the Arsenal format.
