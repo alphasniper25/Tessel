@@ -200,6 +200,15 @@ class Ledger {
 
     internal val canEarnAccountRewards get() = !infiniteGold && !infiniteGems
 
+    internal fun creditAccount(gold: Int, gems: Int): Boolean {
+        if (gold < 0 || gems < 0 || !canEarnAccountRewards ||
+            gold > Int.MAX_VALUE - researchCores || gems > PassiveExpansion.MAX_GEMS - gemBalance
+        ) return false
+        researchCores += gold
+        gemBalance += gems
+        return true
+    }
+
     /** Credit a conservative current equivalent because old saves do not record historical prices. */
     internal fun creditRetiredResearch() {
         val base = SkillGraph.nodes.sumOf {

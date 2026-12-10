@@ -31,13 +31,16 @@ data class ArsenalLoadout internal constructor(val items: List<ArsenalItem>) {
     fun availableSlots(): List<ArsenalSlot> =
         ArsenalSlot.available(items.firstOrNull { it.slot == ArsenalSlot.BODY }?.rarity)
 
-    internal fun bytes(withPalette: Boolean): Int = 1 + items.size * (ITEM_BYTES + if (withPalette) 1 else 0)
+    internal fun bytes(withPalette: Boolean, withForge: Boolean = false): Int = 1 + items.sumOf { item ->
+        ITEM_BYTES + (if (withPalette) 1 else 0) + (if (withForge) ArsenalForgeCodec.bytes(item) else 0)
+    }
 
-    internal fun write(buffer: ByteBuffer, withPalette: Boolean) {
+    internal fun write(buffer: ByteBuffer, withPalette: Boolean, withForge: Boolean = false) {
         buffer.put(items.size.toByte())
         for (item in items) {
             buffer.putLong(item.id).put(item.archetype.id.toByte()).put(item.rarity.id.toByte()).put(item.percent.toByte())
             if (withPalette) buffer.put((item.paletteId ?: -1).toByte())
+            if (withForge) buffer.put(ArsenalForgeCodec.encode(item))
         }
     }
 
@@ -50,6 +53,7 @@ data class ArsenalLoadout internal constructor(val items: List<ArsenalItem>) {
             allowEmpty: Boolean = false,
             allowExtras: Boolean = false,
             withPalette: Boolean = false,
+            withForge: Boolean = false,
         ): ArsenalLoadout {
             val count = buffer.get().toInt()
             if (allowEmpty && count == 0) return EMPTY
@@ -61,18 +65,19 @@ data class ArsenalLoadout internal constructor(val items: List<ArsenalItem>) {
                 val rarity = buffer.get().toInt()
                 val type = requireNotNull(ArsenalArchetype.entries.firstOrNull { it.id == archetype })
                 require(type.slot in known)
-                ArsenalItem(
+                val item = ArsenalItem(
                     id,
                     type,
                     requireNotNull(ArsenalRarity.entries.firstOrNull { it.id == rarity }),
                     buffer.get().toInt(),
                     if (withPalette) buffer.get().toInt().takeUnless { it == -1 } else null,
                 )
+                if (withForge) ArsenalForgeCodec.read(buffer, item) else item
             }
             require(items.distinctBy { it.slot }.size == count && items.distinctBy { it.id }.size == count)
             return ArsenalLoadout(items).also { loadout ->
                 val usable = loadout.availableSlots()
-                require(items.all { it.slot in usable })
+                require(items.all { it.slot in usable && !it.cracked })
             }
         }
     }
@@ -112,21 +117,26 @@ data class ArsenalInventory internal constructor(
 
     internal fun equippedPreset(preset: Int, slot: ArsenalSlot, itemId: Long?): ArsenalPreset? {
         val current = presets.getOrNull(preset) ?: return null
-        if (slot !in availableFor(current) || (itemId != null && items[itemId]?.slot != slot)) return null
+        val item = itemId?.let(items::get)
+        if (itemId != null && (slot !in availableFor(current) || item == null || item.slot != slot || item.cracked)) return null
+        if (itemId == null && slot !in savedSlots(current)) return null
         val slots = if (itemId == null) current.slots - slot else current.slots + (slot to itemId)
         return usablePreset(current.copy(slots = slots))
     }
 
     internal fun usablePreset(preset: ArsenalPreset): ArsenalPreset {
-        val usable = availableFor(preset)
+        val usable = savedSlots(preset)
         return preset.copy(slots = preset.slots.filterKeys { it in usable })
     }
 
     private fun loadout(preset: ArsenalPreset): ArsenalLoadout = ArsenalLoadout(
-        availableFor(preset).mapNotNull { slot -> preset[slot]?.let(items::getValue) },
+        availableFor(preset).mapNotNull { slot -> preset[slot]?.let(items::getValue)?.takeUnless(ArsenalItem::cracked) },
     )
 
     private fun availableFor(preset: ArsenalPreset): List<ArsenalSlot> =
+        ArsenalSlot.available(preset[ArsenalSlot.BODY]?.let(items::get)?.takeUnless(ArsenalItem::cracked)?.rarity)
+
+    private fun savedSlots(preset: ArsenalPreset): List<ArsenalSlot> =
         ArsenalSlot.available(preset[ArsenalSlot.BODY]?.let(items::get)?.rarity)
 
     fun isProtected(itemId: Long): Boolean =
@@ -146,10 +156,10 @@ data class ArsenalInventory internal constructor(
         if (itemIds.size != 2 || nextId == Long.MAX_VALUE) return null
         val materials = itemIds.sorted()
         if (materials[0] == materials[1] || materials.any(::isProtected)) return null
-        val inputs = materials.map { items[it] ?: return null }
+        val inputs = materials.map { items[it]?.takeUnless(ArsenalItem::cracked) ?: return null }
         val rarity = inputs.minBy { it.rarity.id }.rarity.higher()
         val seed = materials.fold(FUSION_SEED) { mixed, id -> Rng(mixed xor id).nextLong() }
-        val output = ArsenalCatalog.generate(nextId, seed, rarity = rarity)
+        val output = ArsenalCatalog.generate(nextId, seed, rarity = rarity).copy(testOnly = inputs.any(ArsenalItem::testOnly))
         return ArsenalFusionQuote(materials, output, inputs.any { it.rarity.id > rarity.id },
             FUSION_GOLD_BASE + FUSION_GOLD_PER_GRADE * rarity.id)
     }

@@ -115,14 +115,25 @@ class LedgerStore(private val file: File) {
         gold: Int,
         gems: Int = 0,
         reward: Boolean = false,
-    ) = confirmed {
-        if (it.arsenalInventory != expected ||
-            (reward && !it.canEarnAccountRewards) ||
-            ((gold != 0 || gems != 0) && (!accountAtHome || !it.spendAccount(gold, gems)))) false
-        else {
-            it.arsenalInventory = next
-            true
-        }
+        goldReward: Int = 0,
+        gemReward: Int = 0,
+        requiresHome: Boolean = false,
+    ) = confirmed { candidate ->
+        val paid = gold != 0 || gems != 0
+        val earns = goldReward != 0 || gemReward != 0
+        if (candidate.arsenalInventory != expected ||
+            ((paid || earns || requiresHome) && !accountAtHome) ||
+            (reward && !candidate.canEarnAccountRewards)
+        ) return@confirmed false
+        val testPurchase = (gold > 0 && candidate.infiniteGold) || (gems > 0 && candidate.infiniteGems)
+        if (paid && !candidate.spendAccount(gold, gems)) return@confirmed false
+        if (earns && !candidate.creditAccount(goldReward, gemReward)) return@confirmed false
+        candidate.arsenalInventory = if (testPurchase && next.nextId != expected.nextId) {
+            next.copy(items = next.items.mapValues { (id, item) ->
+                if (id >= expected.nextId) item.copy(testOnly = true) else item
+            })
+        } else next
+        true
     }
 
     private val retryWrites by lazy {

@@ -7,7 +7,7 @@ import java.io.DataOutputStream
 import java.io.IOException
 
 internal object ArsenalFile {
-    const val MAX_FILE_BYTES = 128 * 1024
+    const val MAX_FILE_BYTES = 256 * 1024
 
     fun encode(inventory: ArsenalInventory): ByteArray =
         ByteArrayOutputStream().also { bytes -> DataOutputStream(bytes).use { write(it, inventory) } }.toByteArray()
@@ -27,16 +27,19 @@ internal object ArsenalFile {
     private const val LEGACY_FORMAT = 4
     private const val EXPANDED_FORMAT = 5
     private const val PALETTE_FORMAT = 6
+    private const val FORGE_FORMAT = 7
     private val archetypes = ArsenalArchetype.entries.associateBy { it.id }
     private val rarities = ArsenalRarity.entries.associateBy { it.id }
 
     fun write(out: DataOutputStream, inventory: ArsenalInventory) {
         out.writeInt(MAGIC)
         val rotation = inventory.marketRotation
-        val withPalette = inventory.items.values.any { it.paletteId != null } ||
+        val withForge = inventory.items.values.any(ArsenalForgeCodec::requiresExtension)
+        val withPalette = withForge || inventory.items.values.any { it.paletteId != null } ||
             (rotation?.soldMask ?: 0) ushr ArsenalMarket.OFFERS != 0
         val expanded = withPalette || inventory.items.values.any { it.slot !in ArsenalSlot.base }
         val format = when {
+            withForge -> FORGE_FORMAT
             withPalette -> PALETTE_FORMAT
             expanded -> EXPANDED_FORMAT
             else -> LEGACY_FORMAT
@@ -52,6 +55,7 @@ internal object ArsenalFile {
             out.writeByte(item.percent)
             out.writeBoolean(item.id in inventory.favorites)
             if (withPalette) out.writeByte(item.paletteId ?: -1)
+            if (withForge) out.write(ArsenalForgeCodec.encode(item))
         }
         out.writeByte(inventory.activePreset)
         for (preset in inventory.presets) {
@@ -80,7 +84,7 @@ internal object ArsenalFile {
 
     fun read(input: DataInputStream): ArsenalInventory {
         require(input.readInt() == MAGIC)
-        val format = input.readUnsignedByte().also { require(it in 1..PALETTE_FORMAT) }
+        val format = input.readUnsignedByte().also { require(it in 1..FORGE_FORMAT) }
         val nextId = input.readLong().also { require(it > 0) }
         val daily = input.readLong().also { require(it >= -1) }
         val count = input.readUnsignedShort().also { require(it <= ArsenalInventory.MAX_ITEMS) }
@@ -95,7 +99,8 @@ internal object ArsenalFile {
             val percent = input.readUnsignedByte()
             if (input.readBoolean()) favorites.add(id)
             val palette = if (format >= PALETTE_FORMAT) input.readByte().toInt().takeUnless { it == -1 } else null
-            items[id] = ArsenalItem(id, type, grade, percent, palette)
+            val item = ArsenalItem(id, type, grade, percent, palette)
+            items[id] = if (format >= FORGE_FORMAT) ArsenalForgeCodec.read(input, item) else item
         }
         val active = input.readUnsignedByte().also { require(it < ArsenalInventory.PRESET_COUNT) }
         val presets = List(ArsenalInventory.PRESET_COUNT) {

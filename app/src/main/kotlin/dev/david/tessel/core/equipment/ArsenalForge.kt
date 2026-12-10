@@ -1,0 +1,131 @@
+package dev.david.tessel.core.equipment
+
+import dev.david.tessel.core.balance.GameBalance
+import dev.david.tessel.core.rng.Rng
+
+enum class ArsenalForgeAction { REROLL, REPAIR, FILL, DISMANTLE }
+
+@ConsistentCopyVisibility
+data class ArsenalForgeQuote internal constructor(
+    val item: ArsenalItem,
+    val action: ArsenalForgeAction,
+    val gold: Int = 0,
+    val gems: Int = 0,
+    val goldReward: Int = 0,
+    val gemReward: Int = 0,
+    val replacementChanceBp: Int = 0,
+    val crackChanceBp: Int = 0,
+    val blocked: String? = null,
+)
+
+data class ArsenalForgeResult internal constructor(
+    val item: ArsenalItem?,
+    val changedModifiers: Int = 0,
+    val cracked: Boolean = false,
+)
+
+internal object ArsenalForge {
+    private const val FORGE_SEED = 0x54455353464F5247L
+
+    fun quote(
+        inventory: ArsenalInventory,
+        itemId: Long,
+        action: ArsenalForgeAction,
+        canEarn: Boolean = true,
+    ): ArsenalForgeQuote? {
+        val item = inventory.items[itemId] ?: return null
+        val tuning = GameBalance.Arsenal.Forge[item.rarity.id]
+        val canForge = item.archetype.gameplay && item.forgeRevision < Long.MAX_VALUE
+        val locked = item.modifiers.count { it.locked }
+        val notUsable = when {
+            item.cracked -> "Repair cracked equipment first."
+            !canForge -> "This item cannot be modified."
+            else -> null
+        }
+        return when (action) {
+            ArsenalForgeAction.REROLL -> ArsenalForgeQuote(
+                item, action, gold = tuning.rerollGold, gems = locked * tuning.lockGems,
+                replacementChanceBp = tuning.replaceBp,
+                crackChanceBp = if (item.durability == 0) tuning.crackBp else 0,
+                blocked = notUsable ?: when {
+                    item.modifiers.isEmpty() -> "Fill an empty modifier slot first."
+                    locked == item.modifiers.size -> "Unlock at least one modifier."
+                    else -> null
+                },
+            )
+            ArsenalForgeAction.REPAIR -> ArsenalForgeQuote(
+                item, action, gems = tuning.repairGems,
+                blocked = when {
+                    !canForge -> "This item cannot be repaired."
+                    !item.cracked && item.durability >= tuning.durability -> "Durability is full."
+                    else -> null
+                },
+            )
+            ArsenalForgeAction.FILL -> ArsenalForgeQuote(
+                item, action, gems = tuning.fillGems,
+                blocked = notUsable ?: "All modifier slots are filled.".takeIf {
+                    item.modifiers.size >= item.rarity.modifierCapacity
+                },
+            )
+            ArsenalForgeAction.DISMANTLE -> ArsenalForgeQuote(
+                item, action,
+                goldReward = if (item.testOnly) 0 else tuning.dismantleGold,
+                gemReward = if (item.testOnly) 0 else tuning.dismantleGems,
+                blocked = when {
+                    inventory.isProtected(item.id) -> "Remove this item from favorites and every saved preset first."
+                    !item.testOnly && !canEarn -> "Turn off the test wallet to collect dismantling rewards."
+                    else -> null
+                },
+            )
+        }
+    }
+
+    fun setLocked(item: ArsenalItem, index: Int, locked: Boolean): ArsenalItem? {
+        if (item.cracked || item.forgeRevision == Long.MAX_VALUE) return null
+        val modifier = item.modifiers.getOrNull(index) ?: return null
+        if (locked == modifier.locked) return item
+        val modifiers = item.modifiers.toMutableList()
+        modifiers[index] = modifier.copy(locked = locked)
+        return item.copy(modifiers = modifiers.toList(), forgeRevision = item.forgeRevision + 1)
+    }
+
+    fun commit(quote: ArsenalForgeQuote, rng: Rng = rngFor(quote)): ArsenalForgeResult? {
+        if (quote.blocked != null) return null
+        val item = quote.item
+        if (quote.action == ArsenalForgeAction.DISMANTLE) return ArsenalForgeResult(null)
+        val edited = item.copy(forgeRevision = item.forgeRevision + 1)
+        return when (quote.action) {
+            ArsenalForgeAction.REROLL -> {
+                if (quote.crackChanceBp > 0 && rng.int(1, 10000) <= quote.crackChanceBp) {
+                    ArsenalForgeResult(edited.copy(cracked = true), cracked = true)
+                } else {
+                    val modifiers = item.modifiers.map { modifier ->
+                        if (!modifier.locked && rng.int(1, 10000) <= quote.replacementChanceBp) {
+                            requireNotNull(ArsenalCatalog.rollModifier(item.slot, item.rarity, rng))
+                        } else modifier
+                    }
+                    val changed = item.modifiers.indices.count { modifiers[it] != item.modifiers[it] }
+                    ArsenalForgeResult(
+                        edited.copy(modifiers = modifiers, durability = (item.durability - 1).coerceAtLeast(0)),
+                        changedModifiers = changed,
+                    )
+                }
+            }
+            ArsenalForgeAction.REPAIR -> ArsenalForgeResult(
+                edited.copy(cracked = false, durability = item.rarity.forgeDurability),
+            )
+            ArsenalForgeAction.FILL -> {
+                val modifier = requireNotNull(ArsenalCatalog.rollModifier(item.slot, item.rarity, rng))
+                ArsenalForgeResult(edited.copy(modifiers = item.modifiers + modifier), changedModifiers = 1)
+            }
+            ArsenalForgeAction.DISMANTLE -> error("Dismantling returns no item")
+        }
+    }
+
+    private fun rngFor(quote: ArsenalForgeQuote): Rng {
+        val item = quote.item
+        val identity = item.id xor (item.archetype.id.toLong() shl 40) xor (item.rarity.id.toLong() shl 48)
+        val turn = Rng(FORGE_SEED xor item.forgeRevision).nextLong()
+        return Rng(identity xor turn xor quote.action.ordinal.toLong())
+    }
+}

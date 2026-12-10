@@ -3,6 +3,11 @@ package dev.david.tessel.platform.store
 import android.os.SystemClock
 import dev.david.tessel.core.content.DepotCurrency
 import dev.david.tessel.core.equipment.ArsenalFile
+import dev.david.tessel.core.equipment.ArsenalForge
+import dev.david.tessel.core.equipment.ArsenalForgeAction
+import dev.david.tessel.core.equipment.ArsenalForgeQuote
+import dev.david.tessel.core.equipment.ArsenalForgeResult
+import dev.david.tessel.core.equipment.ArsenalRarity
 import dev.david.tessel.core.equipment.ArsenalMarket
 import dev.david.tessel.core.equipment.ArsenalMarketOffer
 import dev.david.tessel.core.equipment.ArsenalMarketView
@@ -50,6 +55,7 @@ class ArsenalStore private constructor(
     val available: Boolean
     private val inventory: MutableStateFlow<ArsenalInventory>
     val state: StateFlow<ArsenalInventory>
+    private val sandbox get() = account == null && file == null
 
     init {
         val existing = account?.state?.value?.arsenalInventory
@@ -98,6 +104,58 @@ class ArsenalStore private constructor(
         return persist(current.copy(favorites = favorites))
     }
 
+    fun forgeQuote(itemId: Long, action: ArsenalForgeAction): ArsenalForgeQuote? =
+        ArsenalForge.quote(inventory.value, itemId, action, account?.state?.value?.canEarnAccountRewards ?: true)
+
+    @Synchronized
+    fun forge(quote: ArsenalForgeQuote): ArsenalForgeResult? {
+        val current = inventory.value
+        val confirmed = forgeQuote(quote.item.id, quote.action) ?: return null
+        if (confirmed != quote) return null
+        val result = ArsenalForge.commit(confirmed) ?: return null
+        val next = if (result.item != null) current.replacing(result.item)
+            else current.copy(items = current.items - quote.item.id)
+        return result.takeIf {
+            persist(next, quote.gold, quote.gems, goldReward = quote.goldReward,
+                gemReward = quote.gemReward, requiresHome = true)
+        }
+    }
+
+    @Synchronized
+    fun setModifierLocked(itemId: Long, index: Int, locked: Boolean): Boolean {
+        val current = inventory.value
+        val item = current.items[itemId] ?: return false
+        val edited = ArsenalForge.setLocked(item, index, locked) ?: return false
+        return persist(current.replacing(edited), requiresHome = true)
+    }
+
+    @Synchronized
+    fun configureForgeTestItem(itemId: Long, durability: Int, cracked: Boolean): Boolean {
+        if (!sandbox) return false
+        val current = inventory.value
+        val item = current.items[itemId] ?: return false
+        if (!item.archetype.gameplay || durability !in 0..item.rarity.forgeDurability ||
+            item.forgeRevision == Long.MAX_VALUE) return false
+        return persist(current.replacing(item.copy(durability = if (cracked) 0 else durability,
+            cracked = cracked, forgeRevision = item.forgeRevision + 1, testOnly = true)))
+    }
+
+    @Synchronized
+    fun generateForgeTestItem(
+        slot: ArsenalSlot?,
+        rarity: ArsenalRarity?,
+        modifierCount: Int? = null,
+        maxValues: Boolean = false,
+    ): ArsenalItem? {
+        val current = inventory.value
+        if (!sandbox || !current.canAddItem) return null
+        val item = ArsenalCatalog.generate(current.nextId, current.nextId xor FORGE_TEST_SEED, slot, rarity,
+            modifierCount, maxValues).copy(testOnly = true)
+        return item.takeIf { persist(current.replacing(item).copy(nextId = current.nextId + 1)) }
+    }
+
+    private fun ArsenalInventory.replacing(item: ArsenalItem) = copy(items = items + (item.id to item))
+
     fun fusionQuote(itemIds: Collection<Long>): ArsenalFusionQuote? = inventory.value.fusionQuote(itemIds)
 
     /** Recheck the current materials under the same lock as the durable replacement. */
@@ -108,7 +166,7 @@ class ArsenalStore private constructor(
         if (updated != quote) return null
         val item = updated.output
         val next = current.copy(items = (current.items - updated.materials.toSet()) + (item.id to item), nextId = item.id + 1)
-        return item.takeIf { persist(next, gold = updated.gold) }
+        return if (persist(next, gold = updated.gold)) inventory.value.items[item.id] else null
     }
 
     /** Day numbers are UTC epoch days supplied by the normal Rewards/Depot entry point. */
@@ -160,7 +218,7 @@ class ArsenalStore private constructor(
             nextId = item.id + 1,
             marketRotation = rotation.copy(soldMask = rotation.soldMask or (1 shl offer.productId)),
         )
-        return item.takeIf { persist(next, gold = offer.gold) }
+        return if (persist(next, gold = offer.gold)) inventory.value.items[item.id] else null
     }
 
     @Synchronized
@@ -172,7 +230,7 @@ class ArsenalStore private constructor(
         val next = current.copy(items = current.items + items.associateBy { it.id }, nextId = current.nextId + items.size)
         val gold = if (offer.currency == DepotCurrency.GOLD) offer.price else 0
         val gems = if (offer.currency == DepotCurrency.GEMS) offer.price else 0
-        return items.takeIf { persist(next, gold = gold, gems = gems) }
+        return if (persist(next, gold = gold, gems = gems)) items.map { inventory.value.items.getValue(it.id) } else null
     }
 
     @Synchronized
@@ -206,15 +264,19 @@ class ArsenalStore private constructor(
         null
     }
 
-    private fun persist(next: ArsenalInventory, gold: Int = 0, gems: Int = 0, reward: Boolean = false): Boolean {
+    private fun persist(
+        next: ArsenalInventory, gold: Int = 0, gems: Int = 0, reward: Boolean = false,
+        goldReward: Int = 0, gemReward: Int = 0, requiresHome: Boolean = false,
+    ): Boolean {
         if (!available) return false
         if (next == inventory.value) return true
         if (account != null) {
-            if (!account.replaceArsenal(inventory.value, next, gold, gems, reward)) return false
-            inventory.value = next
+            if (!account.replaceArsenal(inventory.value, next, gold, gems, reward,
+                    goldReward, gemReward, requiresHome)) return false
+            inventory.value = requireNotNull(account.state.value.arsenalInventory)
             return true
         }
-        if (gold != 0 || gems != 0) return false
+        if (!sandbox && (gold != 0 || gems != 0 || goldReward != 0 || gemReward != 0)) return false
         if (file == null) {
             inventory.value = next
             return true
@@ -242,6 +304,7 @@ class ArsenalStore private constructor(
     }
 
     companion object {
+        private const val FORGE_TEST_SEED = 0x54455353464F524CL
         private const val DAILY_SEED = 0x54455353454C3244L
         private const val CHALLENGE_SEED = 0x54455353454C3243L
         private const val DAY_MILLIS = 24 * 60 * 60 * 1000L

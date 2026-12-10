@@ -12,6 +12,7 @@ import dev.david.tessel.core.content.Upgrades
 import dev.david.tessel.core.content.ExpansionProfile
 import dev.david.tessel.core.equipment.ArsenalLoadout
 import dev.david.tessel.core.equipment.ArsenalRunProgress
+import dev.david.tessel.core.equipment.ArsenalForgeCodec
 import dev.david.tessel.core.equipment.ArsenalSlot
 import java.nio.BufferUnderflowException
 import java.nio.ByteBuffer
@@ -96,9 +97,11 @@ class Checkpoint(
         val progress = soloArsenalProgress
         if (soloArsenal.items.isEmpty() && progress == null) return raw
         require(players == 1)
-        val withPalette = soloArsenal.items.any { it.paletteId != null }
+        val withForge = soloArsenal.items.any(ArsenalForgeCodec::requiresExtension)
+        val withPalette = withForge || soloArsenal.items.any { it.paletteId != null }
         val expanded = withPalette || soloArsenal.items.any { it.slot !in ArsenalSlot.base }
         val version = when {
+            withForge -> 5
             withPalette -> 4
             expanded -> 3
             progress != null -> 2
@@ -106,10 +109,10 @@ class Checkpoint(
         }
         val headerBytes = if (expanded) 4 else 3
         val progressBytes = if (progress == null) 0 else if (expanded) ArsenalRunProgress.EXPANDED_BYTES else ArsenalRunProgress.BYTES
-        return ByteBuffer.allocate(headerBytes + soloArsenal.bytes(withPalette) + progressBytes + raw.size).order(ByteOrder.LITTLE_ENDIAN).apply {
+        return ByteBuffer.allocate(headerBytes + soloArsenal.bytes(withPalette, withForge) + progressBytes + raw.size).order(ByteOrder.LITTLE_ENDIAN).apply {
             put('T'.code.toByte()).put('A'.code.toByte()).put(version.toByte())
             if (expanded) put(if (progress != null) 1 else 0)
-            soloArsenal.write(this, withPalette)
+            soloArsenal.write(this, withPalette, withForge)
             progress?.write(this, expanded)
             put(raw)
         }.array()
@@ -207,7 +210,7 @@ class Checkpoint(
             if (bytes.size >= 3 && bytes[0] == 'T'.code.toByte() && bytes[1] == 'A'.code.toByte()) {
                 return try {
                     val version = bytes[2].toInt()
-                    if (version !in 1..4) return null
+                    if (version !in 1..5) return null
                     val buffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
                     buffer.position(3)
                     val expanded = version >= 3
@@ -216,7 +219,7 @@ class Checkpoint(
                         1 -> true
                         else -> return null
                     } else version == 2
-                    val loadout = ArsenalLoadout.read(buffer, allowEmpty = hasProgress, allowExtras = expanded, withPalette = version >= 4)
+                    val loadout = ArsenalLoadout.read(buffer, allowEmpty = hasProgress, allowExtras = expanded, withPalette = version >= 4, withForge = version >= 5)
                     val progress = if (hasProgress) ArsenalRunProgress.read(buffer, loadout, expanded) else null
                     val offset = buffer.position()
                     if (buffer.remaining() < 3 || bytes[offset] != 'T'.code.toByte() ||
