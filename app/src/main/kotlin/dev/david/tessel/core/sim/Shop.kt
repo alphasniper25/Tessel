@@ -11,6 +11,8 @@ import dev.david.tessel.core.content.Perks
 import dev.david.tessel.core.content.SkillTree
 import dev.david.tessel.core.content.SkillGraph
 import dev.david.tessel.core.content.RunLayers
+import dev.david.tessel.core.equipment.ArsenalRunQuote
+import dev.david.tessel.core.equipment.ArsenalRunShop
 import dev.david.tessel.core.content.GeneralTrack
 import dev.david.tessel.core.content.SkillBonus
 import dev.david.tessel.core.content.UpgradeOffers
@@ -144,8 +146,23 @@ class Shop {
     /** Separate, optional coin purchase; never consumes an upgrade card or creates a forced reward. */
     private fun canSpendSkill(w:World,p:Int) =
         w.phase==Phase.SHOP && !w.duel.on && p in 0 until w.playerCount && w.players.present[p]
+    internal fun arsenalRunShop(w: World, p: Int): ArsenalRunShop? {
+        val pl = w.players
+        if (p != 0 || w.playerCount != 1) return null
+        return pl.soloArsenalProgress?.quotes(pl.soloArsenal, pl.evolution[p], w.stage, pl.coins[p])
+    }
+
+    private fun arsenalQuote(w: World, p: Int, id: Int): ArsenalRunQuote? {
+        val pl = w.players
+        if (p != 0 || w.playerCount != 1 || !canSpendSkill(w, p)) return null
+        return pl.soloArsenalProgress?.quote(id, pl.soloArsenal, pl.evolution[p], w.stage, pl.coins[p])
+            ?.takeIf { it.blocked == null }
+    }
+
     fun canBuySkill(w:World,p:Int,id:Int):Boolean {
         if (!canSpendSkill(w,p)) return false
+        if (id < 0) return arsenalQuote(w, p, id) != null
+        if (w.players.soloArsenalProgress != null) return false
         if (id < SkillGraph.COUNT) return SkillGraph.canBuy(w.players.skillMask(p),id,w.stage,w.players.coins[p])
         if (id >= RunLayers.SIDE_ACTION) {
             val encoded = id - RunLayers.SIDE_ACTION
@@ -161,6 +178,16 @@ class Shop {
             state.rank(track) < state.limit(track) && w.players.coins[p] >= state.price(track,w.stage)
     }
     fun buySkill(w:World,p:Int,id:Int):Boolean {
+        if (id < 0) {
+            val quote = arsenalQuote(w, p, id) ?: return false
+            val pl = w.players
+            pl.coins[p] -= quote.price
+            pl.applySoloArsenal(pl.soloArsenal, newRun = false, progress = quote.updated)
+            pl.maxHp[p] += quote.healthGain
+            if (pl.hp[p] > 0) pl.hp[p] += quote.healthGain
+            for (slot in 0 until SHOP_SLOTS) fitSlot(w, p, slot)
+            return true
+        }
         if(!canBuySkill(w,p,id))return false
         val pl=w.players
         if (id >= RunLayers.SIDE_ACTION) {

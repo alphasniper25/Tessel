@@ -156,14 +156,14 @@ internal fun ContinuePanel(choice:dev.david.tessel.platform.game.GameSurfaceView
 
 @Composable
 internal fun WorkshopStore(settings:dev.david.tessel.platform.store.Settings,ledger:Ledger,initial:Int?,
-    tick:suspend (Long)->Unit,buy:suspend (WorkshopQuote)->Boolean,back:()->Unit,clock:()->Long=System::currentTimeMillis,adState:dev.david.tessel.platform.ads.AdState?=null,onShopAd:(DepotCurrency)->Unit={},payment:dev.david.tessel.platform.billing.PayShelf=dev.david.tessel.platform.billing.PayShelf(),onPay:(String)->Unit={}, initialCurrency:DepotCurrency?=null, onGarage:(Int)->Unit={}, onRewards:()->Unit={}){
+    tick:suspend (Long)->Unit,buy:suspend (WorkshopQuote)->Boolean,back:()->Unit,clock:()->Long=System::currentTimeMillis,adState:dev.david.tessel.platform.ads.AdState?=null,onShopAd:(DepotCurrency)->Unit={},payment:dev.david.tessel.platform.billing.PayShelf=dev.david.tessel.platform.billing.PayShelf(),onPay:(String)->Unit={}, initialCurrency:DepotCurrency?=null, onGarage:(Int)->Unit={}, onRewards:()->Unit={},currencyOnly:Boolean=false){
     var now by remember{mutableLongStateOf(clock())}
-    LaunchedEffect(Unit){while(true){now=clock();kotlinx.coroutines.delay(1000)}}
+    LaunchedEffect(currencyOnly){while(true){now=clock();kotlinx.coroutines.delay(if(currencyOnly)30_000 else 1000)}}
     val current=Workshop.window(now)
-    LaunchedEffect(current){tick(now)}
+    LaunchedEffect(current,currencyOnly){if(!currencyOnly)tick(now)}
     val rules=dev.david.tessel.core.balance.GameBalance.Playtest.Cosmetics
     val window=ledger.campaign.window
-    val tabs=Workshop.Shelf.entries.map{it.title}+"Gold & Gems"
+    val tabs=if(currencyOnly)listOf("Gold & Gems") else Workshop.Shelf.entries.map{it.title}+"Gold & Gems"
     val scope = rememberCoroutineScope()
     var tab by rememberSaveable(initial,initialCurrency){mutableIntStateOf(if(initialCurrency!=null) tabs.lastIndex else initial?.takeIf{it in Workshop.ids}?.let{Workshop.shelf(it).ordinal}?:0)}
     var gems by rememberSaveable(initialCurrency){mutableStateOf(initialCurrency==DepotCurrency.GEMS)}
@@ -171,16 +171,16 @@ internal fun WorkshopStore(settings:dev.david.tessel.platform.store.Settings,led
     var receipt by rememberSaveable(tab,window) { mutableStateOf<Int?>(null) }
     var error by remember(tab,window) { mutableStateOf<String?>(null) }
     var pick by rememberSaveable(initial){mutableStateOf(initial)}
-    val offers=remember(ledger,window,tab){Workshop.offers(ledger,window).filter{Workshop.shelf(it.id).ordinal==tab}.associateBy{it.id}}
+    val offers=remember(ledger,window,tab,currencyOnly){if(currencyOnly)emptyMap() else Workshop.offers(ledger,window).filter{Workshop.shelf(it.id).ordinal==tab}.associateBy{it.id}}
     val ids=offers.keys
     val selected=pick?.takeIf{it in ids}?:ids.firstOrNull()
     val left=((window+1)*rules.windowHours*3600-now/1000).coerceIn(0,86400)
     val c=Theme.colors
     AdaptiveMenu{Column(Modifier.fillMaxSize().background(c.ground).windowInsetsPadding(WindowInsets.displayCutout).padding(8.dp)
         .slideTabs(tab,tabs.size){tab=it;pick=null}){
-        AccountHeader("Shop",ledger,back)
-        dev.david.tessel.ui.components.Segmented(tabs,tab,{tab=it;pick=null})
-        if(tab==tabs.lastIndex){
+        AccountHeader(if(currencyOnly)"Gold & Gems" else "Shop",ledger,back)
+        if(!currencyOnly)dev.david.tessel.ui.components.Segmented(tabs,tab,{tab=it;pick=null})
+        if(currencyOnly||tab==tabs.lastIndex){
             val currency=if(gems)DepotCurrency.GEMS else DepotCurrency.GOLD
             val packs=DepotCatalog.packs(currency).filter { it.productId in payment.prices }
             val remaining=ledger.campaign.remainingAds(now/86400000L,rules.shopAdDailyLimit)

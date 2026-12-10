@@ -178,6 +178,29 @@ class Tally {
  * score per difficulty and the logbook of enemies. Kept in one small file.
  */
 class Ledger {
+    internal var arsenalInventory: dev.david.tessel.core.equipment.ArsenalInventory? = null
+
+    internal fun spendArsenalGold(amount: Int): Boolean {
+        if (amount <= 0 || infiniteGold || infiniteGems || researchCores < amount) return false
+        researchCores -= amount
+        return true
+    }
+
+    /** Credit a conservative current equivalent because old saves do not record historical prices. */
+    internal fun creditRetiredResearch() {
+        val base = SkillGraph.nodes.sumOf {
+            if (it.id % 9 != 0 && SkillGraph.owns(researchSkills, it.id))
+                dev.david.tessel.core.content.ResearchProgress.price(0L,it.id).toLong() else 0L
+        }
+        val ranks = GeneralTrack.entries.sumOf { track ->
+            val count = effectiveRank(track).coerceAtMost(B.Organic.generalCycleLayers*GeneralProgress.PER_LAYER)
+            (0 until count).sumOf { rank ->
+                scaled(GeneralProgress.goldPrice(rank,GeneralProgress.MAX_RANK), B.Organic.generalGoldPercent).toLong()
+            }
+        }
+        researchCores = (researchCores.toLong()+base+ranks).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+    }
+
     var campaign=CampaignBook(); private set
     val cycleRanks get()=B.Organic.generalCycleLayers*GeneralProgress.PER_LAYER
     val coreRemaining get()=SkillGraph.COUNT-SkillGraph.count(researchSkills)
@@ -469,7 +492,7 @@ class Ledger {
     fun prestigeLimit(f:TankEvolution?) = if(f==null) B.Organic.generalPrestigeCap else B.Organic.prestigeCap
     fun prestigeEligible(f: TankEvolution?): Boolean {
         if (level(f) >= prestigeLimit(f)) return false
-        if (f == null) return coreRemaining==0 && ranksRemaining==0 && gatesRemaining==0
+        if (f == null) return arsenalInventory==null && coreRemaining==0 && ranksRemaining==0 && gatesRemaining==0
         return ownsTank(f) && CampaignBook.level(campaign.experience(f))==10
     }
     /** Called only by the account's confirmed Home action. The expected level rejects replay. */
@@ -524,10 +547,13 @@ class Ledger {
         return true
     }
     val expansionProfile get() = equippedProfile(emptyMap())
-    fun equippedProfile(loadouts: Map<TankEvolution,TankLoadout>):ExpansionProfile {
-        return ExpansionProfile.fromOwned(expansions,GeneralTrack.entries.map {
-        effectiveRank(it) + OrganicResearch.prestigeCounts(generalPrestige)
-    },critTraining=(generalPrestige*B.Organic.critPointsPerPrestige + GeneralTrack.entries.sumOf { if(it.effect==null) 0 else effectiveRank(it).coerceAtMost(cycleRanks) } * B.Organic.critPointsPerCycle / (cycleRanks*GeneralProgress.LEGACY_TRACKS)).coerceAtMost(95),abilityEnabled={f->loadouts[f]?.equipped(TankLoadout.ABILITY)!=false},
+    fun equippedProfile(loadouts: Map<TankEvolution,TankLoadout>, includeGeneralResearch: Boolean = true):ExpansionProfile {
+        val owned = if (includeGeneralResearch) expansions else expansions.filterNotTo(mutableSetOf()) {
+            PassiveExpansion.node(it)?.sector == PassiveExpansion.UNIVERSAL
+        }
+        return ExpansionProfile.fromOwned(owned,GeneralTrack.entries.map {
+        if (includeGeneralResearch) effectiveRank(it) + OrganicResearch.prestigeCounts(generalPrestige) else 0
+    },critTraining=if (!includeGeneralResearch) 0 else (generalPrestige*B.Organic.critPointsPerPrestige + GeneralTrack.entries.sumOf { if(it.effect==null) 0 else effectiveRank(it).coerceAtMost(cycleRanks) } * B.Organic.critPointsPerCycle / (cycleRanks*GeneralProgress.LEGACY_TRACKS)).coerceAtMost(95),abilityEnabled={f->loadouts[f]?.equipped(TankLoadout.ABILITY)!=false},
         prestigePower={f->OrganicResearch.prestigeCounts(level(f))}, alternate={f->loadouts[f]?.modeIndex(f)==1},
         loadFlags={f->
             val kit=loadouts[f] ?: TankLoadout.DEFAULT
@@ -558,8 +584,8 @@ class Ledger {
     private fun scaled(price:Int,percent:Int)=((price.toLong()*percent+99)/100).toInt()
     fun layerPrice(layer:Int)=scaled(GeneralProgress.gemPrice(layer,effectiveRank(GeneralTrack.REFRESH)),B.Organic.generalGemPercent)
     fun repeatPrice(rank:Int)=scaled(GeneralProgress.goldPrice(rank,effectiveRank(GeneralTrack.TRADE)),B.Organic.generalGoldPercent)
-    fun canBuyLayer(t:GeneralTrack)=gates(t)<B.Organic.generalCycleLayers&&GeneralProgress.canGate(researchSkills,t,rank(t),gates(t),Int.MAX_VALUE,effectiveRank(GeneralTrack.REFRESH))&&gems>=layerPrice(gates(t))
-    fun canBuyRepeat(t:GeneralTrack)=rank(t)<B.Organic.generalCycleLayers*GeneralProgress.PER_LAYER&&GeneralProgress.canRank(rank(t),gates(t),Int.MAX_VALUE,effectiveRank(GeneralTrack.TRADE))&&gold>=repeatPrice(rank(t))
+    fun canBuyLayer(t:GeneralTrack)=arsenalInventory==null&&gates(t)<B.Organic.generalCycleLayers&&GeneralProgress.canGate(researchSkills,t,rank(t),gates(t),Int.MAX_VALUE,effectiveRank(GeneralTrack.REFRESH))&&gems>=layerPrice(gates(t))
+    fun canBuyRepeat(t:GeneralTrack)=arsenalInventory==null&&rank(t)<B.Organic.generalCycleLayers*GeneralProgress.PER_LAYER&&GeneralProgress.canRank(rank(t),gates(t),Int.MAX_VALUE,effectiveRank(GeneralTrack.TRADE))&&gold>=repeatPrice(rank(t))
     fun buyLayer(t:GeneralTrack):Boolean{
         if(!canBuyLayer(t))return false
         if(!infiniteGems)gemBalance-=layerPrice(gates(t));repeatGates[t.ordinal]++;return true
@@ -689,7 +715,7 @@ class Ledger {
     }
     fun ownsCosmetic(id:Int)=GarageCatalog.owned(cosmeticOwned,id)
     fun checkout(q:WorkshopQuote,actualWindow:Long):Boolean{
-        if(Workshop.owned(this,q.id))return false
+        if(arsenalInventory!=null || Workshop.owned(this,q.id))return false
         val expected = if(q.window==null) Workshop.quote(q.id) else {
             if(actualWindow!=campaign.window || q.window!=actualWindow)return false
             Workshop.offers(this,actualWindow).firstOrNull { it.id==q.id }
@@ -746,14 +772,14 @@ class Ledger {
     val passiveStage get()=if(passiveCoreOwned)50 else researchStage
     fun unlockPassiveCore():Boolean {
         val price=passiveCorePrice
-        if(passiveCoreOwned || gems<price)return false
+        if(arsenalInventory!=null || passiveCoreOwned || gems<price)return false
         if(!infiniteGems)gemBalance-=price
         researchSkills=researchSkills or starterMask
         return true
     }
     fun buyResearch(id:Int):Boolean {
         val rp=dev.david.tessel.core.content.ResearchProgress
-        if(!rp.canBuy(researchSkills,id,passiveStage,gold))return false
+        if(arsenalInventory!=null || !rp.canBuy(researchSkills,id,passiveStage,gold))return false
         if(!infiniteGold)researchCores-=rp.price(researchSkills,id)
         researchSkills=researchSkills or dev.david.tessel.core.content.SkillGraph.bit(id)
         return true
@@ -859,6 +885,7 @@ class Ledger {
         c.purchaseWallet=purchaseWallet;c.creditedCoins=creditedCoins;c.creditedGems=creditedGems
         usedTankUpgrades.copyInto(c.usedTankUpgrades)
         if(includeHistory)c.runs.addAll(runs)
+        c.arsenalInventory=arsenalInventory
         c.researchCores=researchCores;c.researchSkills=researchSkills;c.researchStage=researchStage
         c.tankCore=tankCore;c.generalPrestige=generalPrestige;c.bridgeMask=bridgeMask
         carryGates.copyInto(c.carryGates);carryRanks.copyInto(c.carryRanks);framePrestige.copyInto(c.framePrestige)
@@ -885,6 +912,14 @@ class Ledger {
     }
 
     fun write(): ByteArray {
+        val legacy = writeLegacy()
+        val inventory = arsenalInventory ?: return legacy
+        val equipment = dev.david.tessel.core.equipment.ArsenalFile.encode(inventory)
+        return ByteBuffer.allocate(8+legacy.size+equipment.size)
+            .putInt(ARSENAL_ENVELOPE).putInt(legacy.size).put(legacy).put(equipment).array()
+    }
+
+    private fun writeLegacy(): ByteArray {
         val hasBaseline = accountXpAtReset != 0L || campaign.hasEditions
         val hasAbility=hasBaseline || campaign.hasAbilityProgress
         val hasCollection=campaign.hasCollection || hasAbility
@@ -963,6 +998,7 @@ class Ledger {
 
     companion object {
         const val FORMAT = 16
+        private const val ARSENAL_ENVELOPE = 0x544C4131 // TLA1
         private const val STORED_FRAMES=64
         val V7_EXTRA get() = 10 + GeneralTrack.entries.size * 8 + STORED_FRAMES * (1 + 2 * TankMastery.effects.size)
         const val V5_TAIL = 20 + 4*8
@@ -978,6 +1014,16 @@ class Ledger {
         /** Null when [bytes] are not a ledger this version can read. */
         fun read(bytes: ByteArray): Ledger? {
             if (bytes.size > MAX_FILE_BYTES) return null
+            val envelope = ByteBuffer.wrap(bytes)
+            if (bytes.size >= 11 && envelope.int == ARSENAL_ENVELOPE) {
+                val legacySize = envelope.int
+                if (legacySize !in 3 until envelope.remaining() || bytes[10].toInt() !in 1..FORMAT) return null
+                val legacy = ByteArray(legacySize).also { envelope.get(it) }
+                if (envelope.remaining() > dev.david.tessel.core.equipment.ArsenalFile.MAX_FILE_BYTES) return null
+                val equipment = ByteArray(envelope.remaining()).also { envelope.get(it) }
+                val inventory = dev.david.tessel.core.equipment.ArsenalFile.decode(equipment) ?: return null
+                return read(legacy)?.also { it.arsenalInventory = inventory }
+            }
             val buf = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
             return try {
                 if (buf.get() != 'T'.code.toByte() || buf.get() != 'L'.code.toByte()) return null

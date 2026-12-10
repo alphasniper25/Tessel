@@ -126,15 +126,16 @@ class ArsenalStoreTest {
         assertNull(store.claimChallenge(ArsenalChallenge.FIRST_BOSS, whileTesting))
         ledger.setTestWallet(false, false)
         val progress = ArsenalChallengeProgress.fromLedger(ledger)
-        val granted = ArsenalChallenge.entries.map { challenge ->
+        val firstChallenges = listOf(ArsenalChallenge.FIRST_BOSS, ArsenalChallenge.HUNDRED_ENEMIES, ArsenalChallenge.FIRST_VICTORY)
+        val granted = firstChallenges.map { challenge ->
             store.claimChallenge(challenge, progress)!!.also { assertEquals(challenge.reward, it.rarity) }
         }
         val result = store.fuse(store.fusionQuote(granted.map { it.id })!!)!!
 
         val loaded = ArsenalStore(file)
         assertEquals(setOf(result.id), loaded.state.value.items.keys)
-        assertEquals(ArsenalChallenge.entries.toSet(), loaded.state.value.claimedChallenges)
-        for (challenge in ArsenalChallenge.entries) assertNull(loaded.claimChallenge(challenge, progress))
+        assertEquals(firstChallenges.toSet(), loaded.state.value.claimedChallenges)
+        for (challenge in firstChallenges) assertNull(loaded.claimChallenge(challenge, progress))
     }
 
     @Test fun versionOneInventoryLoadsWithoutAnyChallengeClaims() {
@@ -143,7 +144,7 @@ class ArsenalStoreTest {
         val item = store.claimDailyCrate(22)!!
         assertTrue(store.equip(0, item.slot, item.id))
         val initial = file.readBytes()
-        val legacy = initial.copyOf(initial.size - 1).also { it[4] = 1 }
+        val legacy = initial.copyOf(initial.size - 11).also { it[4] = 1 }
         file.writeBytes(legacy)
 
         val loaded = ArsenalStore(file)
@@ -151,6 +152,6 @@ class ArsenalStoreTest {
         assertEquals(listOf(item), loaded.state.value.snapshot().items)
         assertTrue(loaded.state.value.claimedChallenges.isEmpty())
         assertTrue(loaded.renamePreset(0, "Renamed"))
-        assertEquals(2, file.readBytes()[4].toInt())
+        assertEquals(3, file.readBytes()[4].toInt())
     }
 }

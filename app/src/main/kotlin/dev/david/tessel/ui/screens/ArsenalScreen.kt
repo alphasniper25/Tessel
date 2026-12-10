@@ -14,6 +14,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
@@ -21,10 +22,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import dev.david.tessel.core.content.DepotCurrency
 import dev.david.tessel.core.equipment.ArsenalChallenge
 import dev.david.tessel.core.equipment.ArsenalChallengeProgress
 import dev.david.tessel.core.equipment.ArsenalFusionQuote
 import dev.david.tessel.core.equipment.ArsenalItem
+import dev.david.tessel.core.equipment.ArsenalMarketOffer
 import dev.david.tessel.core.equipment.ArsenalRarity
 import dev.david.tessel.core.equipment.ArsenalSlot
 import dev.david.tessel.platform.store.ArsenalStore
@@ -34,6 +37,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+internal enum class ArsenalTab(val label: String) {
+    Inventory("Inventory"), Fusion("Fusion"), Marketplace("Market"), Challenges("Challenges"),
+}
+
 @Composable
 internal fun ArsenalScreen(
     store: ArsenalStore,
@@ -41,12 +48,16 @@ internal fun ArsenalScreen(
     onBack: () -> Unit,
     canEarnRewards: Boolean = true,
     challengeProgress: ArsenalChallengeProgress = ArsenalChallengeProgress.EMPTY,
+    market: List<ArsenalMarketOffer> = emptyList(),
+    gold: Int = 0,
+    onPurchase: ((ArsenalMarketOffer) -> ArsenalItem?)? = null,
+    initialTab: ArsenalTab = ArsenalTab.Inventory,
 ) {
     val inventory by store.state.collectAsState()
     val colors = Theme.colors
     val scope = rememberCoroutineScope()
-    var tab by rememberSaveable { mutableIntStateOf(0) }
-    val fusion = tab == 1
+    var tab by rememberSaveable(initialTab) { mutableStateOf(initialTab) }
+    val fusion = tab == ArsenalTab.Fusion
     var category by rememberSaveable { mutableStateOf<ArsenalSlot?>(null) }
     var favoritesOnly by rememberSaveable { mutableStateOf(false) }
     var inspectedId by rememberSaveable { mutableLongStateOf(0L) }
@@ -56,6 +67,8 @@ internal fun ArsenalScreen(
     var renameOpen by rememberSaveable { mutableStateOf(false) }
     var name by rememberSaveable { mutableStateOf("") }
     var confirmation by remember { mutableStateOf<ArsenalFusionQuote?>(null) }
+    var marketConfirmation by remember { mutableStateOf<ArsenalMarketOffer?>(null) }
+    var purchaseReceipt by remember { mutableStateOf<ArsenalItem?>(null) }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
 
@@ -85,11 +98,30 @@ internal fun ArsenalScreen(
         inventory.filtered(category, favoriteOnly = favoritesOnly && !fusion)
             .filter { !fusion || !inventory.isProtected(it.id) }
     }
+    val dailyStatus = when {
+        !canEarnRewards -> "Unavailable with a test wallet"
+        day <= inventory.lastDailyCrate -> "Next crate tomorrow"
+        !inventory.canClaimDailyCrate(day) -> "Inventory full"
+        else -> "Claim free crate"
+    }
 
-    BackHandler(onBack = onBack)
+    fun purchaseIssue(offer: ArsenalMarketOffer): String? = when {
+        offer !in market -> "This offer changed. Review the current price."
+        !canEarnRewards -> "Purchases are unavailable with a test wallet."
+        !inventory.canAddItem -> "Inventory full."
+        onPurchase == null -> "Purchases are unavailable."
+        gold < offer.gold -> "Need ${offer.gold - gold} more Gold."
+        else -> null
+    }
+
+    fun closeIfIdle() {
+        if (!busy) onBack()
+    }
+
+    BackHandler(onBack = ::closeIfIdle)
     AdaptiveMenu {
         Column(
-            Modifier.fillMaxSize().background(colors.ground).menuBackGesture(onBack)
+            Modifier.fillMaxSize().background(colors.ground).menuBackGesture(::closeIfIdle)
                 .padding(8.dp).testTag("arsenal"),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
@@ -98,22 +130,37 @@ internal fun ArsenalScreen(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                DepotAction("Home", onBack, Modifier.width(64.dp).fillMaxHeight())
-                FitText("Arsenal", 22f, colors.ink, Modifier.weight(.42f), true)
-                Segmented(listOf("Inventory", "Fusion", "Challenges"), tab, {
+                DepotAction("Home", ::closeIfIdle, Modifier.width(64.dp).fillMaxHeight(), enabled = !busy)
+                FitText("Arsenal", 22f, colors.ink, Modifier.weight(.24f), true)
+                Segmented(ArsenalTab.entries.map { it.label }, tab.ordinal, {
                     if (!busy) {
-                        tab = it
+                        tab = ArsenalTab.entries[it]
                         category = null
                         message = ""
                     }
-                }, Modifier.weight(.58f))
-                DepotAction("Daily crate", { crateOpen = true }, Modifier.width(99.dp).fillMaxHeight(), enabled = store.available)
+                }, Modifier.weight(.76f))
+                if (tab == ArsenalTab.Marketplace) DepotWallet(DepotCurrency.GOLD, gold, Modifier.width(99.dp))
+                else DepotAction("Daily crate", { crateOpen = true }, Modifier.width(99.dp).fillMaxHeight(), enabled = store.available && !busy)
             }
             if (!store.available) {
                 FitText("Equipment storage could not be read. Your file was preserved.", 15f, colors.ink, Modifier.fillMaxWidth(), maxLines = 2)
                 return@AdaptiveMenu
             }
-            if (tab == 2) {
+            if (tab == ArsenalTab.Marketplace) {
+                ArsenalMarketplace(
+                    market,
+                    dailyStatus,
+                    purchaseReceipt,
+                    busy,
+                    onDaily = { crateOpen = true; message = "" },
+                    onReview = { marketConfirmation = it; message = "" },
+                    clearReceipt = { purchaseReceipt = null },
+                    onInventory = { tab = ArsenalTab.Inventory; purchaseReceipt = null },
+                    purchaseIssue = ::purchaseIssue,
+                )
+                return@AdaptiveMenu
+            }
+            if (tab == ArsenalTab.Challenges) {
                 Column(
                     Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -270,18 +317,17 @@ internal fun ArsenalScreen(
     }
     if (crateOpen) ArsenalModal("Daily equipment crate", { if (!busy) crateOpen = false }) {
         val received = inventory.items[receivedId]
-        if (received != null) ArsenalItemDetails(received)
-        for (rarity in ArsenalRarity.entries) {
-            FitText("${rarity.title} · ${rarity.dailyOdds}%", 14f, colors.ink, Modifier.fillMaxWidth())
+        if (received != null && day == inventory.lastDailyCrate) {
+            ArsenalItemDetails(received)
+            DepotAction("View in Inventory", {
+                tab = ArsenalTab.Inventory
+                crateOpen = false
+            }, Modifier.fillMaxWidth().height(40.dp), enabled = !busy)
+        } else {
+            ArsenalOdds(arsenalDailyOdds)
         }
         if (message.isNotEmpty()) FitText(message, 13f, colors.ink, Modifier.fillMaxWidth(), maxLines = 2)
-        val label = when {
-            !canEarnRewards -> "Unavailable with a test wallet"
-            day <= inventory.lastDailyCrate -> "Next crate tomorrow"
-            !inventory.canClaimDailyCrate(day) -> "Inventory full"
-            else -> "Claim free crate"
-        }
-        DepotAction(label, { transact({ store.claimDailyCrate(day) }) { item ->
+        DepotAction(dailyStatus, { transact({ store.claimDailyCrate(day) }) { item ->
             if (item == null) message = "Could not claim the crate. Try again."
             else {
                 inspectedId = item.id
@@ -290,6 +336,37 @@ internal fun ArsenalScreen(
                 favoritesOnly = false
             }
         } }, Modifier.fillMaxWidth().height(40.dp), enabled = !busy && canEarnRewards && inventory.canClaimDailyCrate(day), primary = true)
+    }
+    marketConfirmation?.let { offer ->
+        ArsenalModal("Confirm purchase", { if (!busy) marketConfirmation = null }) {
+            ArsenalMarketDetails(offer)
+            val issue = purchaseIssue(offer)
+            if (issue != null || message.isNotEmpty()) {
+                FitText(issue ?: message, 13f, colors.ink2, Modifier.fillMaxWidth(), maxLines = 2)
+            }
+            DepotAction(
+                if (busy) "Purchasing…" else "Buy · ${offer.gold} Gold",
+                {
+                    if (onPurchase != null && purchaseIssue(offer) == null) {
+                        transact({ onPurchase(offer) }) { item ->
+                            if (item == null) {
+                                message = "Could not complete the purchase. Review the offer and try again."
+                            } else {
+                                inspectedId = item.id
+                                category = null
+                                favoritesOnly = false
+                                purchaseReceipt = item
+                                marketConfirmation = null
+                            }
+                        }
+                    }
+                },
+                Modifier.fillMaxWidth().height(42.dp).testTag("arsenal-confirm-purchase"),
+                enabled = !busy && issue == null,
+                primary = true,
+                currency = DepotCurrency.GOLD.takeUnless { busy },
+            )
+        }
     }
     confirmation?.let { confirmed ->
         ArsenalModal("Confirm fusion", { if (!busy) confirmation = null }) {
@@ -305,7 +382,7 @@ internal fun ArsenalScreen(
                     inspectedId = item.id
                     category = null
                     favoritesOnly = false
-                    tab = 0
+                    tab = ArsenalTab.Inventory
                 }
                 confirmation = null
             } }, Modifier.fillMaxWidth().height(40.dp), enabled = !busy, primary = true)
@@ -316,27 +393,44 @@ internal fun ArsenalScreen(
 @Composable
 private fun ArsenalTile(item: ArsenalItem, favorite: Boolean, active: Boolean, enabled: Boolean, onSelect: () -> Unit) {
     val colors = Theme.colors
-    Column(
+    Row(
         Modifier.fillMaxWidth().height(64.dp).depotPanel(if (active) colors.pill else colors.surface)
             .clickable(enabled = enabled, role = Role.Button, onClick = onSelect)
             .semantics { selected = active }.testTag("arsenal-item-${item.id}").padding(5.dp),
-        verticalArrangement = Arrangement.Center,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        FitText(item.title, 14f, colors.ink, Modifier.fillMaxWidth(), true, maxLines = 2)
-        val badge = if (favorite) "${item.rarity.title} · Favorite" else item.rarity.title
-        FitText(badge, 12f, colors.accent, Modifier.fillMaxWidth())
+        Glyph(DepotGlyph.ARSENAL, arsenalRarityTint(item.rarity), Modifier.size(19.dp))
+        Column(Modifier.weight(1f)) {
+            FitText(item.title, 14f, colors.ink, Modifier.fillMaxWidth(), true, maxLines = 2)
+            val badge = if (favorite) "${item.rarity.title} · Favorite" else item.rarity.title
+            FitText(badge, 12f, arsenalRarityTint(item.rarity), Modifier.fillMaxWidth())
+        }
     }
 }
 
 @Composable
-private fun ArsenalItemDetails(item: ArsenalItem) {
+internal fun ArsenalItemDetails(item: ArsenalItem) {
     val colors = Theme.colors
     FitText(item.title, 18f, colors.ink, Modifier.fillMaxWidth(), true, maxLines = 2)
-    FitText("${item.rarity.title} · ${item.slot.title}", 13f, colors.accent, Modifier.fillMaxWidth())
+    FitText("${item.rarity.title} · ${item.slot.title}", 13f, arsenalRarityTint(item.rarity), Modifier.fillMaxWidth())
     FitText("+${item.percent}% ${item.archetype.stat.title}", 14f, colors.ink, Modifier.fillMaxWidth(), maxLines = 2)
     item.archetype.affinity?.let { affinity ->
         FitText("+${item.percent}% ${affinity.stat.title} · ${affinity.title} only",
             13f, colors.ink2, Modifier.fillMaxWidth(), maxLines = 2)
+    }
+}
+
+@Composable
+internal fun arsenalRarityTint(rarity: ArsenalRarity): Color {
+    val c = Theme.colors
+    return when (rarity) {
+        ArsenalRarity.COMMON -> c.ink2
+        ArsenalRarity.UNCOMMON -> c.accent
+        ArsenalRarity.RARE -> depotTint(DepotCurrency.GEMS)
+        ArsenalRarity.EPIC -> c.rare
+        ArsenalRarity.LEGENDARY -> c.coin
+        ArsenalRarity.MYTHIC -> c.danger
     }
 }
 

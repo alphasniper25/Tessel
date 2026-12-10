@@ -7,6 +7,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.*
@@ -128,10 +130,13 @@ private fun TankHero(shop:ShopView,modifier:Modifier=Modifier){
             projectileRadius=data?.metrics?.get(TankMetric.SIZE.ordinal)?.takeIf{it.isFinite()}?.div(2f)?:TankWeaponGeometry.baseRadius(shop.frame))
         Row(Modifier.fillMaxWidth().height(38.dp),horizontalArrangement=Arrangement.spacedBy(5.dp)){
             StatCell("Health","${shop.hp}/${shop.maxHp}",Modifier.weight(1f).fillMaxHeight(),c.accent)
-            StatCell("Upgrades",(data?.ranks?.sum()?:0).toString(),Modifier.weight(1f).fillMaxHeight())
+            val bought=(data?.ranks?.sum()?:0)+(shop.arsenal?.purchaseCount?:0)
+            StatCell("Upgrades",bought.toString(),Modifier.weight(1f).fillMaxHeight())
         }
         Spacer(Modifier.height(3.dp))
-        FitText("${SkillGraph.count(shop.skillNodes)}/60 passives",12f,c.ink2,Modifier.fillMaxWidth())
+        val passives=shop.arsenal?.passives
+        val owned=passives?.count{it.acquired}?:SkillGraph.count(shop.skillNodes)
+        FitText("$owned/${passives?.size?:SkillGraph.COUNT} passives",12f,c.ink2,Modifier.fillMaxWidth())
     }
 }
 @Composable
@@ -140,6 +145,12 @@ fun TankShopStats(shop:ShopView,modifier:Modifier=Modifier){
     if(shop.ability==null){Text("Live stats unavailable",Type.subhead,c.ink2);return}
     Column(modifier.fillMaxSize()){
     Text("Build stats · temporary combat buffs excluded",Type.caption,c.ink2)
+    val equipment=shop.arsenal?.activeEquipment.orEmpty()
+    if(equipment.isNotEmpty()){
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(4.dp)){
+            for(effect in equipment)FitText(effect,12f,c.ink,Modifier.width(214.dp).depotPanel().padding(4.dp),maxLines=2)
+        }
+    }
     BoxWithConstraints(Modifier.fillMaxSize().testTag("tank-stats-dashboard")){
         if(maxWidth>=maxHeight*1.35f){
             Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(7.dp)){
@@ -432,10 +443,11 @@ fun UpgradeWorkspace(shop:ShopView,vibrate:Boolean,onBuy:(Int)->Unit,onHeal:()->
     val c=Theme.colors;val view=LocalView.current
     fun feedback(){if(vibrate)view.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)}
     var tab by rememberSaveable{mutableIntStateOf(0)}
+    var offers by rememberSaveable{mutableStateOf(false)}
     var exit by rememberSaveable{mutableStateOf(false)}
     val pending=shop.perkOffers.isNotEmpty()
     val tabs=listOf(if(pending)"Boss reward" else "Skills","Passives","Stats")
-    BackHandler{if(exit)exit=false else if(tab!=0)tab=0 else if(session.selected>=0)session.selected=-1 else exit=true}
+    BackHandler{if(exit)exit=false else if(tab!=0)tab=0 else if(session.selected>=0)session.selected=-1 else if(offers)offers=false else exit=true}
     Column(Modifier.fillMaxSize().background(c.ground).windowInsetsPadding(WindowInsets.displayCutout).padding(horizontal=8.dp,vertical=5.dp).testTag("upgrade-workspace"),verticalArrangement=Arrangement.spacedBy(5.dp)){
         BoxWithConstraints(Modifier.fillMaxWidth()){
             val wide=maxWidth>=610.dp
@@ -469,8 +481,16 @@ fun UpgradeWorkspace(shop:ShopView,vibrate:Boolean,onBuy:(Int)->Unit,onHeal:()->
                     }
                 }
                 pending && tab==0->RewardChoices(shop){feedback();onPerk(it)}
-                tab==1->SkillTreeScreen(shop.stage,shop.skillNodes,shop.coins,!shop.selfReady,{feedback();onSkill(it)},{tab=0},"Shop",embedded=true,runLayers=shop.runLayers)
+                tab==1->if(shop.arsenal!=null)ArsenalPassives(shop.arsenal,!shop.selfReady){feedback();onSkill(it)}
+                    else SkillTreeScreen(shop.stage,shop.skillNodes,shop.coins,!shop.selfReady,{feedback();onSkill(it)},{tab=0},"Shop",embedded=true,runLayers=shop.runLayers)
                 tab==2->TankShopStats(shop)
+                shop.arsenal!=null->Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                    Segmented(listOf("Training","Offers"),if(offers)1 else 0,{offers=it==1;feedback()})
+                    Box(Modifier.fillMaxWidth().weight(1f)){
+                        if(offers)AbilityRankShop(shop,{feedback();onBuy(it)},{slot,v->feedback();onLock(slot,v)},session)
+                        else ArsenalTraining(shop.arsenal,!shop.selfReady){feedback();onSkill(it)}
+                    }
+                }
                 else->AbilityRankShop(shop,{feedback();onBuy(it)},{slot,v->feedback();onLock(slot,v)},session)
             }
         }

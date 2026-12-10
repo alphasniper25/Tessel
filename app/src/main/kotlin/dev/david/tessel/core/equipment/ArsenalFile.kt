@@ -1,0 +1,98 @@
+package dev.david.tessel.core.equipment
+
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.DataInputStream
+import java.io.DataOutputStream
+import java.io.IOException
+
+internal object ArsenalFile {
+    const val MAX_FILE_BYTES = 128 * 1024
+
+    fun encode(inventory: ArsenalInventory): ByteArray =
+        ByteArrayOutputStream().also { bytes -> DataOutputStream(bytes).use { write(it, inventory) } }.toByteArray()
+
+    fun decode(bytes: ByteArray): ArsenalInventory? {
+        if (bytes.size !in 1..MAX_FILE_BYTES) return null
+        return try {
+            DataInputStream(ByteArrayInputStream(bytes)).use(::read)
+        } catch (_: IOException) {
+            null
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+    }
+
+    private const val MAGIC = 0x54534152
+    private const val FORMAT = 3
+    private val archetypes = ArsenalArchetype.entries.associateBy { it.id }
+    private val rarities = ArsenalRarity.entries.associateBy { it.id }
+
+    fun write(out: DataOutputStream, inventory: ArsenalInventory) {
+        out.writeInt(MAGIC)
+        out.writeByte(FORMAT)
+        out.writeLong(inventory.nextId)
+        out.writeLong(inventory.lastDailyCrate)
+        out.writeShort(inventory.items.size)
+        for (item in inventory.items.values) {
+            out.writeLong(item.id)
+            out.writeByte(item.archetype.id)
+            out.writeByte(item.rarity.id)
+            out.writeByte(item.percent)
+            out.writeBoolean(item.id in inventory.favorites)
+        }
+        out.writeByte(inventory.activePreset)
+        for (preset in inventory.presets) {
+            out.writeUTF(preset.name)
+            for (slot in ArsenalSlot.entries) out.writeLong(preset[slot] ?: 0L)
+        }
+        out.writeShort(inventory.claimedChallenges.fold(0) { mask, challenge -> mask or challenge.bit })
+        out.writeLong(inventory.marketDay)
+        out.writeByte(inventory.marketEquipmentMask)
+    }
+
+    fun read(input: DataInputStream): ArsenalInventory {
+        require(input.readInt() == MAGIC)
+        val format = input.readUnsignedByte().also { require(it in 1..FORMAT) }
+        val nextId = input.readLong().also { require(it > 0) }
+        val daily = input.readLong().also { require(it >= -1) }
+        val count = input.readUnsignedShort().also { require(it <= ArsenalInventory.MAX_ITEMS) }
+        val items = LinkedHashMap<Long, ArsenalItem>(count)
+        val favorites = mutableSetOf<Long>()
+        repeat(count) {
+            val id = input.readLong()
+            require(id in 1 until nextId && id !in items)
+            val type = requireNotNull(archetypes[input.readUnsignedByte()])
+            val grade = requireNotNull(rarities[input.readUnsignedByte()])
+            items[id] = ArsenalItem(id, type, grade, input.readUnsignedByte())
+            if (input.readBoolean()) favorites.add(id)
+        }
+        val active = input.readUnsignedByte().also { require(it < ArsenalInventory.PRESET_COUNT) }
+        val presets = List(ArsenalInventory.PRESET_COUNT) {
+            val name = input.readUTF()
+            require(name.isNotBlank() && name == name.trim() && name.codePointCount(0, name.length) <= 28 &&
+                name.codePoints().noneMatch { Character.isISOControl(it) || Character.getType(it) == Character.FORMAT.toInt() })
+            val slots = buildMap {
+                for (slot in ArsenalSlot.entries) {
+                    val id = input.readLong()
+                    if (id == 0L) continue
+                    require(items[id]?.slot == slot)
+                    put(slot, id)
+                }
+            }
+            ArsenalPreset(name, slots)
+        }
+        val claimed = if (format >= 2) {
+            val mask = if (format >= 3) input.readUnsignedShort() else input.readUnsignedByte()
+            val known = ArsenalChallenge.entries.fold(0) { bits, challenge -> bits or challenge.bit }
+            require(mask and known.inv() == 0)
+            ArsenalChallenge.entries.filterTo(mutableSetOf()) { mask and it.bit != 0 }
+        } else emptySet()
+        val marketDay = if (format >= 3) input.readLong().also { require(it >= -1) } else -1
+        val marketMask = if (format >= 3) input.readUnsignedByte().also {
+            require(it ushr ArsenalSlot.entries.size == 0 && (marketDay >= 0 || it == 0))
+        } else 0
+        require(input.read() == -1)
+        return ArsenalInventory(items.toMap(), favorites.toSet(), presets, active, daily, nextId, claimed, marketDay, marketMask)
+    }
+}

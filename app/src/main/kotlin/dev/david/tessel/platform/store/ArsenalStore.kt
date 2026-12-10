@@ -1,6 +1,8 @@
 package dev.david.tessel.platform.store
 
-import dev.david.tessel.core.equipment.ArsenalArchetype
+import dev.david.tessel.core.equipment.ArsenalFile
+import dev.david.tessel.core.equipment.ArsenalMarket
+import dev.david.tessel.core.equipment.ArsenalMarketOffer
 import dev.david.tessel.core.equipment.ArsenalCatalog
 import dev.david.tessel.core.equipment.ArsenalChallenge
 import dev.david.tessel.core.equipment.ArsenalChallengeProgress
@@ -8,7 +10,6 @@ import dev.david.tessel.core.equipment.ArsenalFusionQuote
 import dev.david.tessel.core.equipment.ArsenalInventory
 import dev.david.tessel.core.equipment.ArsenalItem
 import dev.david.tessel.core.equipment.ArsenalPreset
-import dev.david.tessel.core.equipment.ArsenalRarity
 import dev.david.tessel.core.equipment.ArsenalSlot
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -21,17 +22,21 @@ import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 
-/** Equipment uses a separate account file so existing ledgers and checkpoints retain their formats. */
-class ArsenalStore(private val file: File) {
+/** Existing inventories are imported into the wallet ledger for atomic Gold purchases. */
+class ArsenalStore(private val file: File, private val account: LedgerStore? = null) {
     /** A damaged or newer file remains intact and blocks writes. */
     val available: Boolean
     private val inventory: MutableStateFlow<ArsenalInventory>
     val state: StateFlow<ArsenalInventory>
 
     init {
-        val loaded = load()
+        val existing = account?.state?.value?.arsenalInventory
+        val legacy = existing ?: load()
+        val loaded = if (account == null || existing != null) legacy else {
+            legacy?.takeIf { account.adoptArsenal(it) }?.let { account.state.value.arsenalInventory }
+        }
         available = loaded != null
-        inventory = MutableStateFlow(loaded ?: ArsenalInventory())
+        inventory = MutableStateFlow(loaded ?: legacy ?: ArsenalInventory())
         state = inventory.asStateFlow()
     }
 
@@ -93,7 +98,8 @@ class ArsenalStore(private val file: File) {
     @Synchronized
     fun claimChallenge(challenge: ArsenalChallenge, progress: ArsenalChallengeProgress): ArsenalItem? {
         val current = inventory.value
-        if (!current.canClaimChallenge(challenge, progress)) return null
+        val recorded = account?.state?.value?.let(ArsenalChallengeProgress::fromLedger) ?: progress
+        if (!current.canClaimChallenge(challenge, recorded)) return null
         val item = ArsenalCatalog.generate(current.nextId, CHALLENGE_SEED xor challenge.id.toLong(), rarity = challenge.reward)
         val next = current.copy(
             items = current.items + (item.id to item),
@@ -101,6 +107,23 @@ class ArsenalStore(private val file: File) {
             claimedChallenges = current.claimedChallenges + challenge,
         )
         return item.takeIf { persist(next) }
+    }
+
+    fun market(day: Long): List<ArsenalMarketOffer> =
+        if (available) account?.state?.value?.arsenalInventory?.let { ArsenalMarket.offers(it, day) }.orEmpty()
+        else emptyList()
+
+    @Synchronized
+    fun checkout(offer: ArsenalMarketOffer, day: Long): ArsenalItem? {
+        if (account == null || offer.day != day) return null
+        val current = inventory.value
+        if (offer !in ArsenalMarket.offers(current, day)) return null
+        val item = ArsenalMarket.item(offer, current.nextId)
+        val bits = if (day == current.marketDay) current.marketEquipmentMask else 0
+        val purchased = offer.preview?.slot?.let { bits or (1 shl it.ordinal) } ?: bits
+        val next = current.copy(items = current.items + (item.id to item), nextId = item.id + 1,
+            marketDay = day, marketEquipmentMask = purchased)
+        return item.takeIf { persist(next, offer.gold) }
     }
 
     private fun ArsenalInventory.withPreset(index: Int, preset: ArsenalPreset): ArsenalInventory {
@@ -111,7 +134,7 @@ class ArsenalStore(private val file: File) {
 
     private fun load(): ArsenalInventory? = try {
         if (!file.exists()) ArsenalInventory()
-        else if (!file.isFile || file.length() !in 1..MAX_FILE_BYTES.toLong()) null
+        else if (!file.isFile || file.length() !in 1..ArsenalFile.MAX_FILE_BYTES.toLong()) null
         else DataInputStream(file.inputStream().buffered()).use(ArsenalFile::read)
     } catch (_: IOException) {
         null
@@ -119,9 +142,14 @@ class ArsenalStore(private val file: File) {
         null
     }
 
-    private fun persist(next: ArsenalInventory): Boolean {
+    private fun persist(next: ArsenalInventory, gold: Int = 0): Boolean {
         if (!available) return false
         if (next == inventory.value) return true
+        if (account != null) {
+            if (!account.replaceArsenal(inventory.value, next, gold)) return false
+            inventory.value = next
+            return true
+        }
         try {
             val directory = requireNotNull(file.absoluteFile.parentFile).toPath()
             Files.createDirectories(directory)
@@ -145,76 +173,7 @@ class ArsenalStore(private val file: File) {
     }
 
     companion object {
-        private const val MAX_FILE_BYTES = 128 * 1024
         private const val DAILY_SEED = 0x54455353454C3244L
         private const val CHALLENGE_SEED = 0x54455353454C3243L
-    }
-}
-
-private object ArsenalFile {
-    private const val MAGIC = 0x54534152
-    private const val FORMAT = 2
-    private val archetypes = ArsenalArchetype.entries.associateBy { it.id }
-    private val rarities = ArsenalRarity.entries.associateBy { it.id }
-
-    fun write(out: DataOutputStream, inventory: ArsenalInventory) {
-        out.writeInt(MAGIC)
-        out.writeByte(FORMAT)
-        out.writeLong(inventory.nextId)
-        out.writeLong(inventory.lastDailyCrate)
-        out.writeShort(inventory.items.size)
-        for (item in inventory.items.values) {
-            out.writeLong(item.id)
-            out.writeByte(item.archetype.id)
-            out.writeByte(item.rarity.id)
-            out.writeByte(item.percent)
-            out.writeBoolean(item.id in inventory.favorites)
-        }
-        out.writeByte(inventory.activePreset)
-        for (preset in inventory.presets) {
-            out.writeUTF(preset.name)
-            for (slot in ArsenalSlot.entries) out.writeLong(preset[slot] ?: 0L)
-        }
-        out.writeByte(inventory.claimedChallenges.fold(0) { mask, challenge -> mask or challenge.bit })
-    }
-
-    fun read(input: DataInputStream): ArsenalInventory {
-        require(input.readInt() == MAGIC)
-        val format = input.readUnsignedByte().also { require(it in 1..FORMAT) }
-        val nextId = input.readLong().also { require(it > 0) }
-        val daily = input.readLong().also { require(it >= -1) }
-        val count = input.readUnsignedShort().also { require(it <= ArsenalInventory.MAX_ITEMS) }
-        val items = LinkedHashMap<Long, ArsenalItem>(count)
-        val favorites = mutableSetOf<Long>()
-        repeat(count) {
-            val id = input.readLong()
-            require(id in 1 until nextId && id !in items)
-            val type = requireNotNull(archetypes[input.readUnsignedByte()])
-            val grade = requireNotNull(rarities[input.readUnsignedByte()])
-            items[id] = ArsenalItem(id, type, grade, input.readUnsignedByte())
-            if (input.readBoolean()) favorites.add(id)
-        }
-        val active = input.readUnsignedByte().also { require(it < ArsenalInventory.PRESET_COUNT) }
-        val presets = List(ArsenalInventory.PRESET_COUNT) {
-            val name = input.readUTF()
-            require(name.isNotEmpty() && displayName(name) == name)
-            val slots = buildMap {
-                for (slot in ArsenalSlot.entries) {
-                    val id = input.readLong()
-                    if (id == 0L) continue
-                    require(items[id]?.slot == slot)
-                    put(slot, id)
-                }
-            }
-            ArsenalPreset(name, slots)
-        }
-        val claimed = if (format >= 2) {
-            val mask = input.readUnsignedByte()
-            val known = ArsenalChallenge.entries.fold(0) { bits, challenge -> bits or challenge.bit }
-            require(mask and known.inv() == 0)
-            ArsenalChallenge.entries.filterTo(mutableSetOf()) { mask and it.bit != 0 }
-        } else emptySet()
-        require(input.read() == -1)
-        return ArsenalInventory(items.toMap(), favorites.toSet(), presets, active, daily, nextId, claimed)
     }
 }

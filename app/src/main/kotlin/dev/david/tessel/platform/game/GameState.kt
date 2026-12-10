@@ -3,6 +3,7 @@ package dev.david.tessel.platform.game
 import dev.david.tessel.core.content.Difficulty
 import dev.david.tessel.core.content.CardRarity
 import dev.david.tessel.core.content.Scoring
+import dev.david.tessel.core.equipment.ArsenalRunShop
 import dev.david.tessel.core.sim.Cause
 import dev.david.tessel.core.tutorial.TutorialStep
 
@@ -72,6 +73,7 @@ class ShopView(
     val look:dev.david.tessel.core.content.TankLook=dev.david.tessel.core.content.TankLook(),
     val runLayers:dev.david.tessel.core.content.RunLayers=dev.david.tessel.core.content.RunLayers.EMPTY,
     val rehearsalBossStage:Int=0,
+    val arsenal: ArsenalRunShop? = null,
 )
 
 /** One player's column in the run's statistics. */
@@ -128,8 +130,9 @@ class RunSummary(
     val researchEarned:Int=0,
     val gemsEarned:Int=0,
     val tankXp:dev.david.tessel.core.stats.TankXpAward?=null,
+    val arsenal: ArsenalRunShop? = null,
 ) {
     val you get() = team.firstOrNull { it.you }
 
-    fun withBest(best: Boolean,research:Int=researchEarned,gems:Int=gemsEarned,xp:dev.david.tessel.core.stats.TankXpAward?=tankXp) = RunSummary(seconds, stage, kills, coins, difficulty, players, bosses, team, score, breakdown, killedBy, best, perks, duel, won, skillNodes, coinsInHand,research,gems,xp)
+    fun withBest(best: Boolean,research:Int=researchEarned,gems:Int=gemsEarned,xp:dev.david.tessel.core.stats.TankXpAward?=tankXp) = RunSummary(seconds, stage, kills, coins, difficulty, players, bosses, team, score, breakdown, killedBy, best, perks, duel, won, skillNodes, coinsInHand,research,gems,xp,arsenal)
 }

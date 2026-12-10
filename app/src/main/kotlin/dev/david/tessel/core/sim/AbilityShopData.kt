@@ -52,6 +52,7 @@ class AbilityShopData(
             }
 
             scratch.runLayers[0]=pl.runLayers[seat]
+            scratch.previewSoloArsenal(pl,seat)
             scratch.evolution[0]=f;scratch.character[0]=pl.character[seat];scratch.perks[0]=pl.perks[seat]
             scratch.startingSkillNodes[0]=pl.startingSkillNodes[seat];scratch.setSkills(0,pl.skillMask(seat));scratch.expansionProfiles[0]=pl.expansionProfiles[seat];scratch.surge[0]=0;scratch.sinceHit[0]=0;scratch.techniqueActive[0]=0
             // Show permanent run upgrades. Low-health, no-hit and active ability bonuses expire during play.

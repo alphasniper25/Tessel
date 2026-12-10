@@ -9,7 +9,11 @@ import dev.david.tessel.core.stats.Tally
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.util.UUID
 import java.util.concurrent.Executors
 
 /**
@@ -72,6 +76,51 @@ class LedgerStore(private val file: File) {
 
     fun buyLayer(track:dev.david.tessel.core.content.GeneralTrack)=synchronized(lock){if(!ledger.buyLayer(track))false else{publish();true}}
     fun buyRepeat(track:dev.david.tessel.core.content.GeneralTrack)=synchronized(lock){if(!ledger.buyRepeat(track))false else{publish();true}}
+    internal fun adoptArsenal(inventory: dev.david.tessel.core.equipment.ArsenalInventory): Boolean = synchronized(lock) {
+        if (ledger.arsenalInventory != null) return@synchronized true
+        if (preserveOriginal) return@synchronized false
+        val backedUp = disk.submit<Boolean> { backupForArsenal() }.get()
+        backedUp && confirmed {
+            it.creditRetiredResearch()
+            it.arsenalInventory = inventory
+            true
+        }
+    }
+
+    private fun backupForArsenal(): Boolean {
+        if (!file.exists()) return true
+        return try {
+            if (!file.isFile || file.length() !in 1..Ledger.MAX_FILE_BYTES.toLong()) return false
+            val original = file.readBytes()
+            val folder = file.absoluteFile.parentFile.toPath()
+            val preferred = folder.resolve(file.name + ".before-arsenal")
+            val existing = preferred.toFile()
+            if (existing.isFile && existing.length() == original.size.toLong() &&
+                existing.readBytes().contentEquals(original)) return true
+            val target = if (existing.exists()) preferred.resolveSibling("${preferred.fileName}-${UUID.randomUUID()}") else preferred
+            val pending = Files.createTempFile(folder, "ledger-backup-", ".new")
+            try {
+                FileOutputStream(pending.toFile()).use { it.write(original); it.fd.sync() }
+                Files.move(pending,target,StandardCopyOption.ATOMIC_MOVE)
+            } finally {
+                runCatching { Files.deleteIfExists(pending) }
+            }
+            true
+        } catch (_: IOException) { false }
+    }
+
+    internal fun replaceArsenal(
+        expected: dev.david.tessel.core.equipment.ArsenalInventory,
+        next: dev.david.tessel.core.equipment.ArsenalInventory,
+        gold: Int,
+    ) = confirmed {
+        if (it.arsenalInventory != expected || (gold != 0 && (!accountAtHome || !it.spendArsenalGold(gold)))) false
+        else {
+            it.arsenalInventory = next
+            true
+        }
+    }
+
     private val retryWrites by lazy {
         java.util.concurrent.Executors.newSingleThreadScheduledExecutor{r->Thread(r,"tessel-account-retry").also{it.isDaemon=true}}
     }

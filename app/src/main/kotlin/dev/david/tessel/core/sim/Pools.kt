@@ -23,6 +23,9 @@ import dev.david.tessel.core.content.Techniques
 import dev.david.tessel.core.content.TechniqueKind
 import dev.david.tessel.core.content.TechniqueBoost
 import dev.david.tessel.core.equipment.ArsenalLoadout
+import dev.david.tessel.core.equipment.ArsenalPassive
+import dev.david.tessel.core.equipment.ArsenalRank
+import dev.david.tessel.core.equipment.ArsenalRunProgress
 import dev.david.tessel.core.equipment.ArsenalStat
 
 /** Ticks without a hit before Overclock kicks in. */
@@ -36,13 +39,25 @@ const val OVERCLOCK_TICKS = 8 * TICK_HZ
 class PlayerState {
     internal var soloArsenal = ArsenalLoadout.EMPTY
         private set
+    internal var soloArsenalProgress: ArsenalRunProgress? = null
+        private set
     private var arsenalFactors: Array<FloatArray>? = null
+    private val arsenalBonuses = IntArray(SkillBonus.entries.size)
 
-    internal fun applySoloArsenal(loadout: ArsenalLoadout, newRun: Boolean) {
+    internal fun applySoloArsenal(
+        loadout: ArsenalLoadout,
+        newRun: Boolean,
+        progress: ArsenalRunProgress? = null,
+    ) {
         soloArsenal = loadout
-        arsenalFactors = if (loadout.items.isEmpty()) null else Array(TankEvolution.entries.size) { frame ->
-            FloatArray(ArsenalStat.entries.size) { stat ->
-                1f + loadout.bonus(ArsenalStat.entries[stat], TankEvolution.entries[frame]) / 100f
+        soloArsenalProgress = progress
+        if (progress == null) arsenalBonuses.fill(0) else progress.fillBonuses(arsenalBonuses)
+        arsenalFactors = if (loadout.items.isEmpty() && progress == null) null else Array(TankEvolution.entries.size) { frameId ->
+            val frame = TankEvolution.entries[frameId]
+            FloatArray(ArsenalStat.entries.size) { statId ->
+                val stat = ArsenalStat.entries[statId]
+                val learned = progress?.percent(loadout, stat, frame) ?: 0
+                1f + (loadout.bonus(stat, frame) + learned) / 100f
             }
         }
         if (newRun) {
@@ -52,8 +67,28 @@ class PlayerState {
         }
     }
 
+    internal fun previewSoloArsenal(source: PlayerState, seat: Int) {
+        if (seat != 0) {
+            applySoloArsenal(ArsenalLoadout.EMPTY, newRun = false)
+            return
+        }
+        soloArsenal = source.soloArsenal
+        soloArsenalProgress = source.soloArsenalProgress
+        arsenalFactors = source.arsenalFactors
+        source.arsenalBonuses.copyInto(arsenalBonuses)
+    }
+
     private fun arsenalFactor(p: Int, stat: ArsenalStat): Float =
         if (p == 0) arsenalFactors?.get(evolution[p].ordinal)?.get(stat.ordinal) ?: 1f else 1f
+
+    private fun arsenalRank(p: Int, rank: ArsenalRank): Int =
+        if (p == 0) soloArsenalProgress?.rank(rank) ?: 0 else 0
+
+    private fun arsenalPassiveAmount(p: Int, passive: ArsenalPassive): Int =
+        if (p == 0 && soloArsenalProgress?.owns(passive) == true) passive.amount else 0
+
+    private fun arsenalPassiveFactor(p: Int, passive: ArsenalPassive): Float =
+        1f + arsenalPassiveAmount(p, passive) * .01f
 
     val x = FloatArray(MAX_PLAYERS)
     val y = FloatArray(MAX_PLAYERS)
@@ -117,7 +152,7 @@ class PlayerState {
     fun alive(i: Int) = hp[i] > 0 && present[i]
 
     /** Upgrade levels bought so far, all kinds together. */
-    fun bought(p: Int) = levels[p].sum()
+    fun bought(p: Int) = levels[p].sum() + (if (p == 0) soloArsenalProgress?.purchaseCount ?: 0 else 0)
 
     /** Perks taken, as a mask of [Perks] ids. */
     val perks = IntArray(MAX_PLAYERS)
@@ -165,7 +200,7 @@ class PlayerState {
     private val graphMasks=LongArray(MAX_PLAYERS)
     private val graphBonuses=Array(MAX_PLAYERS){IntArray(SkillBonus.entries.size)}
     fun skillMask(p:Int)=graphMasks[p]
-    fun skill(p:Int,bonus:SkillBonus)=graphBonuses[p][bonus.ordinal]
+    fun skill(p:Int,bonus:SkillBonus)=graphBonuses[p][bonus.ordinal]+if(p==0)arsenalBonuses[bonus.ordinal]else 0
     fun setSkills(p:Int,mask:Long){graphMasks[p]=mask and SkillGraph.MASK;dev.david.tessel.core.content.ResearchProgress.fillCombined(graphMasks[p],startingSkillNodes[p],graphBonuses[p])}
     fun seedResearch(p:Int,mask:Long){
         val valid=dev.david.tessel.core.content.ResearchProgress.connectedMask(mask)
@@ -224,18 +259,18 @@ class PlayerState {
         return r * (selectedMode(p)?.rate ?: 1f) * evolution[p].rate * skillFactor(p,SkillBonus.FIRE_RATE) * expansionFactor(p,ExpansionEffect.TEMPO) * signatureFactor(p,SignatureEffect.FIRING) * techniqueMultiplier(p,TechniqueBoost.TEMPO) * arsenalFactor(p,ArsenalStat.RELOAD)
     }
     fun volley(p: Int) = if (evolution[p] == TankEvolution.BASIC) 1 + upgradeDelta(p,UpgradeStat.VOLLEY).toInt() else evolution[p].barrels
-    fun bulletSpeed(p: Int) = (if(finalFamily(p)==SpecializationFamily.PRECISION)B.Global.Evolution.finalFormHandling else 1f) * scaled(p, UpgradeStat.VELOCITY, Balance.BULLET_SPEED) * evolution[p].velocity * (1f + B.Shop.PassivePrices.bulletSpeedPerRank * runLayers[p].sideRank(RunLayers.VELOCITY))
-    fun pierce(p: Int) = (if(finalFamily(p)==SpecializationFamily.CANNON || finalFamily(p)==SpecializationFamily.MULTIBARREL)1 else 0) + evolution[p].extraPierce + upgradeDelta(p,UpgradeStat.PIERCE).toInt() + if (has(p, Perks.HEAVY_ROUNDS)) 1 else 0
+    fun bulletSpeed(p: Int) = (if(finalFamily(p)==SpecializationFamily.PRECISION)B.Global.Evolution.finalFormHandling else 1f) * scaled(p, UpgradeStat.VELOCITY, Balance.BULLET_SPEED) * evolution[p].velocity * (1f + B.Shop.PassivePrices.bulletSpeedPerRank * runLayers[p].sideRank(RunLayers.VELOCITY)) * arsenalPassiveFactor(p, ArsenalPassive.VELOCITY)
+    fun pierce(p: Int) = (if(finalFamily(p)==SpecializationFamily.CANNON || finalFamily(p)==SpecializationFamily.MULTIBARREL)1 else 0) + evolution[p].extraPierce + upgradeDelta(p,UpgradeStat.PIERCE).toInt() + (if (has(p, Perks.HEAVY_ROUNDS)) 1 else 0) + arsenalPassiveAmount(p, ArsenalPassive.PENETRATOR)
     private fun fitting(p:Int)=expansionProfiles[p].fittingFactor(evolution[p])
     fun pulseReach(p:Int)=technique(p).pulseReach(techniqueRank(p).coerceAtLeast(1))*fitting(p)
     fun range(p: Int) = (selectedMode(p)?.range ?: 1f) * scaled(p, UpgradeStat.RANGE, Balance.BULLET_RANGE) * evolution[p].reach * skillFactor(p,SkillBonus.RANGE) * signatureFactor(p,SignatureEffect.RANGE) * techniqueMultiplier(p,TechniqueBoost.RANGE) * signatureFactor(p,SignatureEffect.FIRING) * (if(PassiveExpansion.signature(evolution[p])==SignatureEffect.CALIBER)fitting(p) else 1f) * arsenalFactor(p,ArsenalStat.RANGE)
-    fun moveSpeed(p: Int) = finalMove(p) * techniqueMultiplier(p,TechniqueBoost.MOVEMENT) * (selectedMode(p)?.movement ?: 1f) * scaled(p, UpgradeStat.SPEED, Balance.PLAYER_SPEED) * character[p].speedScale * evolution[p].move * (1f + upgradeDelta(p,UpgradeStat.SPEED_BONUS)) * skillFactor(p,SkillBonus.SPEED) * expansionFactor(p,ExpansionEffect.MOBILITY) * signatureFactor(p,SignatureEffect.RAM_POWER) * (if (has(p, Perks.QUICK_FEET)) B.Tanks.Perks.quickFeetMove else 1f) * arsenalFactor(p,ArsenalStat.MOVEMENT)
+    fun moveSpeed(p: Int) = finalMove(p) * techniqueMultiplier(p,TechniqueBoost.MOVEMENT) * (selectedMode(p)?.movement ?: 1f) * scaled(p, UpgradeStat.SPEED, Balance.PLAYER_SPEED) * character[p].speedScale * evolution[p].move * (1f + upgradeDelta(p,UpgradeStat.SPEED_BONUS)) * skillFactor(p,SkillBonus.SPEED) * expansionFactor(p,ExpansionEffect.MOBILITY) * signatureFactor(p,SignatureEffect.RAM_POWER) * (if (has(p, Perks.QUICK_FEET)) B.Tanks.Perks.quickFeetMove else 1f) * arsenalFactor(p,ArsenalStat.MOVEMENT) * if (hp[p] < maxHp[p]) arsenalPassiveFactor(p, ArsenalPassive.FOOTWORK) else 1f
     private fun lastStandFactor(p:Int)=if(has(p,Perks.LAST_STAND) && hp[p] in 1..2) B.Tanks.Perks.lastStandDamage else 1f
     fun ramDamage(p: Int) = if(!evolution[p].melee)0f else (if(has(p,Perks.FINAL_FORM))B.Global.Evolution.finalFormPower else 1f) * techniqueMultiplier(p,TechniqueBoost.RAM) * (selectedMode(p)?.ram ?: 1f) * (character[p].ramBase + upgradeDelta(p,UpgradeStat.RAM) + evolution[p].ram * (1f + upgradeDelta(p,UpgradeStat.DAMAGE) + B.Tanks.Combat.ramStatShare * upgradeDelta(p,UpgradeStat.RAM))) * skillFactor(p,SkillBonus.DAMAGE) * expansionFactor(p,ExpansionEffect.POWER) * signatureFactor(p,SignatureEffect.RAM_POWER) * lastStandFactor(p) * arsenalFactor(p,ArsenalStat.DAMAGE) * arsenalFactor(p,ArsenalStat.IMPACT)
     val regenProgress=IntArray(MAX_PLAYERS)
     fun damagePerSecond(p:Int) = damage(p) * volley(p) * fireRate(p) * (1f + criticalChance(p) * (criticalMultiplier(p)-1f))
-    fun criticalChance(p:Int)=if(evolution[p].melee)0f else ((if(evolution[p].precisionCrit)B.Tanks.Combat.precisionCritChance else B.Tanks.Combat.critChance)+expansionProfiles[p].critTraining / 100f+upgradeDelta(p,UpgradeStat.CRIT_CHANCE)).coerceAtMost(B.Tanks.Combat.maxCritChance)
-    fun criticalMultiplier(p:Int)=if(evolution[p].melee)1f else ((if(evolution[p].precisionCrit)B.Tanks.Combat.precisionCritMultiplier else B.Tanks.Combat.critMultiplier)+expansionProfiles[p].critTraining * B.Organic.critPowerPerPoint+upgradeDelta(p,UpgradeStat.CRIT_POWER))*signatureFactor(p,SignatureEffect.CRITICAL)
+    fun criticalChance(p:Int)=if(evolution[p].melee)0f else ((if(evolution[p].precisionCrit)B.Tanks.Combat.precisionCritChance else B.Tanks.Combat.critChance)+expansionProfiles[p].critTraining / 100f+upgradeDelta(p,UpgradeStat.CRIT_CHANCE)+ArsenalRank.CRIT.amount*arsenalRank(p,ArsenalRank.CRIT)*.0001f).coerceAtMost(B.Tanks.Combat.maxCritChance)
+    fun criticalMultiplier(p:Int)=if(evolution[p].melee)1f else ((if(evolution[p].precisionCrit)B.Tanks.Combat.precisionCritMultiplier else B.Tanks.Combat.critMultiplier)+expansionProfiles[p].critTraining * B.Organic.critPowerPerPoint+upgradeDelta(p,UpgradeStat.CRIT_POWER)+ArsenalRank.CRIT_POWER.amount*arsenalRank(p,ArsenalRank.CRIT_POWER)*.01f)*signatureFactor(p,SignatureEffect.CRITICAL)
     fun regenSeconds(p:Int)=regenAt(p,upgradeDelta(p,UpgradeStat.REGEN).toInt())
     /** Actual interval, allowing a small permanent repair bonus even below a full second. */
     fun regenIntervalTicks(p:Int)=(regenSeconds(p)*TICK_HZ/(expansionFactor(p,ExpansionEffect.REPAIR)*arsenalFactor(p,ArsenalStat.RECOVERY))).toInt().coerceAtLeast(if(evolution[p].melee)B.Tanks.Combat.meleeRegenFloor*TICK_HZ else B.Tanks.Combat.rangedRegenFloor*TICK_HZ)
@@ -263,7 +298,7 @@ class PlayerState {
     }
     fun droneReplacementTicks(p:Int,extra:Float=0f,temporary:Boolean=true):Int {
         val spec=evolution[p].droneSpec?:return 0
-        var rate=(1f+upgradeDelta(p,UpgradeStat.FIRE_RATE)+extra)*character[p].fireScale*skillFactor(p,SkillBonus.FIRE_RATE)*expansionFactor(p,ExpansionEffect.TEMPO)
+        var rate=(1f+upgradeDelta(p,UpgradeStat.FIRE_RATE)+extra)*character[p].fireScale*skillFactor(p,SkillBonus.FIRE_RATE)*expansionFactor(p,ExpansionEffect.TEMPO)*arsenalFactor(p,ArsenalStat.RELOAD)
         if(has(p,Perks.HEAVY_ROUNDS))rate*=B.Tanks.Perks.heavyRoundsFire
         if(temporary&&has(p,Perks.OVERCLOCK)&&sinceHit[p]>=OVERCLOCK_TICKS)rate*=B.Tanks.Perks.overclockRate
         if(temporary&&surge[p]>0)rate*=Elite.SURGE_FIRE
@@ -313,7 +348,9 @@ class PlayerState {
     /** [bonusHp] comes from the difficulty: Easy starts with more health, Impossible with less. */
     fun reset(count: Int, bonusHp: Int = 0) {
         soloArsenal = ArsenalLoadout.EMPTY
+        soloArsenalProgress = null
         arsenalFactors = null
+        arsenalBonuses.fill(0)
         for (i in 0 until MAX_PLAYERS) {
             // A lone player starts dead centre, a team stands in a row around it.
             x[i] = ARENA_W / 2f + (i - (count - 1) / 2f) * 70f

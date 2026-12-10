@@ -48,7 +48,8 @@ function Invoke-Validation {
         Copy-Item -LiteralPath 'app/build/test-results/testDebugUnitTest' -Destination $run -Recurse
         Invoke-Checked $wrapper @(
             "-PtesselShotsDir=$previews", '-Pshots', 'testDebugUnitTest',
-            '--tests', '*ScreenshotsTankGeometry*', '--tests', '*ScreenshotsProgression*'
+            '--tests', '*ScreenshotsTankGeometry*', '--tests', '*ScreenshotsProgression*',
+            '--tests', '*ScreenshotsArsenal*'
         )
         "Regression XML: $run"
         "Native previews: $previews"
@@ -93,17 +94,19 @@ function New-SignedTestRelease {
         throw 'Release requires PreviousApk, KeyStore, KeyAlias, VersionCode and Notes.'
     }
     if ($VersionCode -le (Assert-PermanentSigner)) { throw 'VersionCode must be newer than the previous signed APK.' }
-    $releaseDir = Join-Path $outputs "Releases/$Channel-$VersionCode"
+    $releaseRoot = Join-Path $outputs 'Releases'
+    $releaseDir = Join-Path $releaseRoot "$Channel-$VersionCode"
     if (Test-Path -LiteralPath $releaseDir) { throw "Release output already exists at $releaseDir." }
     Invoke-Validation
     Invoke-Checked $wrapper @("-PtesselTestVersionCode=$VersionCode", 'assembleDebug')
     $input = Join-Path $root 'app/build/outputs/apk/debug/app-debug.apk'
-    $staging = Join-Path ([IO.Path]::GetTempPath()) ('tessel-release-' + [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Force -Path $releaseRoot | Out-Null
+    $staging = Join-Path $releaseRoot ('.tessel-release-' + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $staging | Out-Null
     try {
         $asset = "TESSEL-test-$Channel-$VersionCode.apk"
         $signed = Join-Path $staging $asset
-        $argsForSigner = @('sign', '--ks', $KeyStore, '--ks-key-alias', $KeyAlias)
+        $argsForSigner = @('sign', '--ks', $KeyStore, '--ks-key-alias', $KeyAlias, '--v4-signing-enabled', 'false')
         if ($passwordFile) {
             $argsForSigner += @('--ks-pass', "file:$passwordFile")
         }
@@ -122,15 +125,14 @@ function New-SignedTestRelease {
             sha256 = $hash
             notes = $Notes
         } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $staging 'release.json') -Encoding utf8
-        New-Item -ItemType Directory -Path $releaseDir | Out-Null
-        Copy-Item -LiteralPath $signed,(Join-Path $staging 'SHA256SUMS'),(Join-Path $staging 'release.json') -Destination $releaseDir
+        [IO.Directory]::Move($staging, $releaseDir)
         Get-Item -LiteralPath (Join-Path $releaseDir $asset)
     } finally {
         foreach ($name in @("TESSEL-test-$Channel-$VersionCode.apk", 'SHA256SUMS', 'release.json')) {
             $tempFile = Join-Path $staging $name
             if (Test-Path -LiteralPath $tempFile -PathType Leaf) { Remove-Item -LiteralPath $tempFile }
         }
-        Remove-Item -LiteralPath $staging
+        if (Test-Path -LiteralPath $staging -PathType Container) { Remove-Item -LiteralPath $staging }
     }
 }
 

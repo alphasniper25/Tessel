@@ -27,8 +27,9 @@ data class ArsenalLoadout internal constructor(val items: List<ArsenalItem>) {
         val EMPTY = ArsenalLoadout(emptyList())
         private const val ITEM_BYTES = Long.SIZE_BYTES + 3
 
-        internal fun read(buffer: ByteBuffer): ArsenalLoadout {
+        internal fun read(buffer: ByteBuffer, allowEmpty: Boolean = false): ArsenalLoadout {
             val count = buffer.get().toInt()
+            if (allowEmpty && count == 0) return EMPTY
             require(count in 1..ArsenalSlot.entries.size && buffer.remaining() >= count * ITEM_BYTES)
             val items = List(count) {
                 val id = buffer.long
@@ -63,6 +64,8 @@ data class ArsenalInventory internal constructor(
     val lastDailyCrate: Long = -1,
     internal val nextId: Long = 1,
     val claimedChallenges: Set<ArsenalChallenge> = emptySet(),
+    internal val marketDay: Long = -1,
+    internal val marketEquipmentMask: Int = 0,
 ) {
     fun filtered(slot: ArsenalSlot? = null, favoriteOnly: Boolean = false): List<ArsenalItem> =
         items.values.filter { (slot == null || it.slot == slot) && (!favoriteOnly || it.id in favorites) }
@@ -73,7 +76,7 @@ data class ArsenalInventory internal constructor(
     fun isProtected(itemId: Long): Boolean =
         itemId in favorites || presets.any { itemId in it.slots.values }
 
-    private val canAddItem get() = items.size < MAX_ITEMS && nextId < Long.MAX_VALUE
+    internal val canAddItem get() = items.size < MAX_ITEMS && nextId < Long.MAX_VALUE
 
     fun canClaimDailyCrate(day: Long): Boolean = day > lastDailyCrate && canAddItem
 

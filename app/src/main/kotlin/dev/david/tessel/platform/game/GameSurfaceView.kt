@@ -18,6 +18,7 @@ import dev.david.tessel.core.content.TankLoadout
 import dev.david.tessel.core.content.RunLayers
 import dev.david.tessel.core.content.ExpansionProfile
 import dev.david.tessel.core.equipment.ArsenalLoadout
+import dev.david.tessel.core.equipment.ArsenalRunProgress
 import dev.david.tessel.core.content.Techniques
 import dev.david.tessel.core.content.TechniqueKind
 import android.content.Context
@@ -212,7 +213,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
 
     private fun localRunGates() = if(trainingFlow.value) 0 else ledger?.state?.value?.runGates ?: 0
     private fun includeLocalGates() {
-        if(trainingFlow.value)return
+        if(trainingFlow.value || world.players.soloArsenalProgress != null)return
         world.players.runLayers[0] = world.players.runLayers[0].withAccount(localRunGates())
     }
     fun researchMask():Long=ledger?.state?.value?.researchSkills?:0L
@@ -610,8 +611,18 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         world.players.chooseCharacter(0, character, difficulty.bonusHp)
         world.players.appearance[0] = preferredLook
         world.players.missionMask[0] = legacyOfferMask()
-        if(!cheat){includeLocalGates();world.players.seedResearch(0,researchMask());world.players.expansionProfiles[0]=expansionProfile()}
-        if (!cheat) world.players.applySoloArsenal(arsenal,newRun=true)
+        if (!cheat) {
+            val account = ledger?.state?.value
+            if (account == null || account.arsenalInventory != null) {
+                world.players.expansionProfiles[0] = account?.equippedProfile(loadouts, includeGeneralResearch = false)
+                    ?: ExpansionProfile.EMPTY
+                world.players.applySoloArsenal(arsenal, newRun = true, progress = ArsenalRunProgress.EMPTY)
+            } else {
+                includeLocalGates()
+                world.players.seedResearch(0,researchMask())
+                world.players.expansionProfiles[0]=expansionProfile()
+            }
+        }
         beginTracked()
         if (cheat) {
             world.players.techniquePreview[0]=true
@@ -931,6 +942,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
 
     fun buySkill(id:Int) = onGameThread {
         if(current!=Mode.SHOP || shopFlow.value?.selfReady==true || (host?.ready ?: 0) and (1 shl HOST_PLAYER)!=0) return@onGameThread
+        if (id < 0 && playingAs != Role.SOLO) return@onGameThread
         if(playingAs==Role.CLIENT) { pendingShopSound(Sound.SKILL)
             if(id>=RunLayers.SIDE_ACTION)client?.action(Wire.BUY_RUN_TRACK+7+(id-RunLayers.SIDE_ACTION)%RunLayers.sideParents.size,(id-RunLayers.SIDE_ACTION)/RunLayers.sideParents.size)
             else if(id>=SkillGraph.COUNT)client?.action(Wire.BUY_RUN_TRACK+RunLayers.track(id).ordinal,RunLayers.expectedRank(id))
@@ -1496,6 +1508,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             world.tick / TICK_HZ, world.stage, pl.kills[me], pl.earned[me], world.difficulty, world.presentCount(), world.bossesDown, team,
             score = breakdown.total, breakdown = breakdown, killedBy = pl.killedBy[me],
             perks = perkNames(pl.perks[me]), won = world.victory, skillNodes=pl.skillMask(me), coinsInHand=pl.coins[me],
+            arsenal = world.shop.arsenalRunShop(world, me),
         )
     }
 
@@ -1908,6 +1921,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             freeRefreshesLeft = s.freeRefreshesLeft(world,me),
             rehearsalBossStage=world.rehearsalBossStage,devPreview=canEditDev(),debugLevels=if(canEditDev())pl.levels[me].toList() else emptyList(),frame=pl.evolution[me],
             ability=s.abilityData(world,me),character=pl.character[me],look=pl.appearance[me],
+            arsenal = s.arsenalRunShop(world, me),
         )
     }
 

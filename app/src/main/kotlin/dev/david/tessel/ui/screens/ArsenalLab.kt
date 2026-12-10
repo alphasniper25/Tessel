@@ -6,81 +6,151 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import dev.david.tessel.core.equipment.ArsenalCatalog
 import dev.david.tessel.core.equipment.ArsenalChallenge
 import dev.david.tessel.core.equipment.ArsenalInventory
 import dev.david.tessel.core.equipment.ArsenalItem
+import dev.david.tessel.core.equipment.ArsenalMarket
 import dev.david.tessel.core.equipment.ArsenalRarity
 import dev.david.tessel.core.equipment.ArsenalSlot
+import dev.david.tessel.ui.components.Segmented
 import dev.david.tessel.ui.theme.Theme
 
 /** Every operation uses disposable local values, with no ledger or inventory access. */
 @Composable
 internal fun ArsenalLab(showStats: Boolean, onShowStats: (Boolean) -> Unit, onBack: () -> Unit) {
     val c = Theme.colors
-    var slot by remember { mutableStateOf(ArsenalSlot.ENGINE) }
-    var rarity by remember { mutableStateOf(ArsenalRarity.COMMON) }
-    var challenge by remember { mutableIntStateOf(0) }
-    var seed by remember { mutableLongStateOf(0L) }
+    var toolTab by rememberSaveable { mutableIntStateOf(0) }
+    var slot by rememberSaveable { mutableStateOf(ArsenalSlot.ENGINE) }
+    var rarity by rememberSaveable { mutableStateOf(ArsenalRarity.COMMON) }
+    var challenge by rememberSaveable { mutableIntStateOf(0) }
+    var seed by rememberSaveable { mutableLongStateOf(0L) }
     var preview by remember { mutableStateOf<List<ArsenalItem>>(emptyList()) }
-    var title by remember { mutableStateOf("Preview") }
+    var title by remember { mutableStateOf("") }
+    var fusion by remember { mutableStateOf(false) }
+    var warning by remember { mutableStateOf("") }
+    var crateOdds by remember { mutableStateOf<Map<ArsenalRarity, Int>>(emptyMap()) }
+    val paidCrates = remember { ArsenalMarket.offers(ArsenalInventory(), 0).filter { it.odds.isNotEmpty() } }
+
+    fun roll(id: Long, category: ArsenalSlot? = null, grade: ArsenalRarity? = null) =
+        ArsenalCatalog.generate(id, ++seed, category, grade)
+
+    fun show(
+        label: String,
+        items: List<ArsenalItem>,
+        isFusion: Boolean = false,
+        note: String = "",
+        odds: Map<ArsenalRarity, Int> = emptyMap(),
+    ) {
+        title = label
+        preview = items
+        fusion = isFusion
+        warning = note
+        crateOdds = odds
+    }
+
     BackHandler(onBack = onBack)
     AdaptiveMenu {
-        Column(Modifier.fillMaxSize().background(c.ground).windowInsetsPadding(WindowInsets.displayCutout).padding(8.dp),
+        Column(Modifier.fillMaxSize().background(c.ground).menuBackGesture(onBack)
+            .padding(8.dp).testTag("arsenal-lab"),
             verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(Modifier.fillMaxWidth().height(40.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                Modifier.fillMaxWidth().height(40.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 DepotAction("Back", onBack, Modifier.width(72.dp).fillMaxHeight())
-                FitText("Equipment testing", 20f, c.ink, Modifier.weight(1f), true)
-                SmallButton("Frame-time overlay", { onShowStats(!showStats) }, Modifier.width(148.dp), active = showStats)
+                FitText("Arsenal Lab", 20f, c.ink, Modifier.weight(.42f), true)
+                Segmented(listOf("Generate", "Simulate"), toolTab, { toolTab = it }, Modifier.weight(.58f))
+                SmallButton("Frame-time overlay", { onShowStats(!showStats) },
+                    Modifier.width(128.dp).semantics { stateDescription = if (showStats) "On" else "Off" }, active = showStats)
             }
             Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Column(Modifier.weight(1f).fillMaxHeight().depotPanel().verticalScroll(rememberScrollState()).padding(8.dp),
                     verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    fun roll(id: Long, category: ArsenalSlot? = null, grade: ArsenalRarity? = null) =
-                        ArsenalCatalog.generate(id, ++seed, category, grade)
-                    DepotAction("Category · ${slot.title}", {
-                        slot = ArsenalSlot.entries[(slot.ordinal + 1) % ArsenalSlot.entries.size]
-                    }, Modifier.fillMaxWidth().height(36.dp))
-                    DepotAction("Rarity · ${rarity.title}", {
-                        rarity = ArsenalRarity.entries[(rarity.ordinal + 1) % ArsenalRarity.entries.size]
-                    }, Modifier.fillMaxWidth().height(36.dp))
-                    DepotAction("Generate item", {
-                        title = "Generated item"
-                        preview = listOf(roll(1, slot, rarity))
-                    }, Modifier.fillMaxWidth().height(36.dp))
-                    DepotAction("Random loadout", {
-                        title = "Random loadout"
-                        preview = ArsenalSlot.entries.map { roll(it.ordinal + 1L, it) }
-                    }, Modifier.fillMaxWidth().height(36.dp))
-                    DepotAction("Test mixed fusion", {
-                        val materials = listOf(roll(1, slot, rarity), roll(2), roll(3))
-                        val scratch = ArsenalInventory(items = materials.associateBy { it.id }, nextId = 4)
-                        val result = checkNotNull(scratch.fusionQuote(materials.map { it.id }))
-                        title = if (result.consumesHigherRarity) "Fusion preview · consumes higher rarity" else "Fusion preview"
-                        preview = materials + result.output
-                    }, Modifier.fillMaxWidth().height(36.dp))
-                    DepotAction("Preview daily crate", {
-                        title = "Daily crate preview"
-                        preview = listOf(roll(1))
-                    }, Modifier.fillMaxWidth().height(36.dp))
-                    DepotAction("Preview challenge reward", {
-                        val selected = ArsenalChallenge.entries[challenge]
-                        title = selected.title
-                        preview = listOf(roll(1, grade = selected.reward))
-                        challenge = (challenge + 1) % ArsenalChallenge.entries.size
-                    }, Modifier.fillMaxWidth().height(36.dp))
+                    if (toolTab == 0) {
+                        FitText("Equipment slot", 14f, c.ink2, Modifier.fillMaxWidth(), true)
+                        ArsenalLabChoices(ArsenalSlot.entries.map { it.title }, slot.ordinal) { slot = ArsenalSlot.entries[it] }
+                        FitText("Rarity", 14f, c.ink2, Modifier.fillMaxWidth(), true)
+                        ArsenalLabChoices(ArsenalRarity.entries.map { it.title }, rarity.ordinal) { rarity = ArsenalRarity.entries[it] }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            DepotAction("Generate item", { show("Generated item", listOf(roll(1, slot, rarity))) },
+                                Modifier.weight(1f).height(40.dp), primary = true)
+                            DepotAction("Random loadout", {
+                                show("Random loadout", ArsenalSlot.entries.map { roll(it.ordinal + 1L, it) })
+                            }, Modifier.weight(1f).height(40.dp))
+                        }
+                    } else {
+                        DepotAction("Test mixed fusion", {
+                            val materials = listOf(roll(1, slot, rarity), roll(2), roll(3))
+                            val scratch = ArsenalInventory(items = materials.associateBy { it.id }, nextId = 4)
+                            val result = checkNotNull(scratch.fusionQuote(materials.map { it.id }))
+                            show("Fusion preview", listOf(result.output) + materials, isFusion = true,
+                                note = if (result.consumesHigherRarity) "A material is rarer than the result." else "")
+                        }, Modifier.fillMaxWidth().height(40.dp))
+                        DepotAction("Preview daily crate", {
+                            show("Daily crate preview", listOf(roll(1)), odds = arsenalDailyOdds)
+                        }, Modifier.fillMaxWidth().height(40.dp))
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            for (crate in paidCrates) {
+                                DepotAction("Preview ${crate.title}", {
+                                    val offer = ArsenalMarket.offers(ArsenalInventory(), ++seed).first { it.productId == crate.productId }
+                                    val item = ArsenalMarket.item(offer, offer.nextId)
+                                    show("${offer.title} preview", listOf(item), odds = offer.odds)
+                                }, Modifier.weight(1f).height(40.dp))
+                            }
+                        }
+                        FitText("Challenge reward", 14f, c.ink2, Modifier.fillMaxWidth(), true)
+                        for (entry in ArsenalChallenge.entries) {
+                            DepotAction(entry.title, {
+                                challenge = entry.ordinal
+                                show(entry.title, listOf(roll(1, grade = entry.reward)))
+                            }, Modifier.fillMaxWidth().height(40.dp), primary = challenge == entry.ordinal && title == entry.title)
+                        }
+                    }
                 }
                 Column(Modifier.weight(1f).fillMaxHeight().depotPanel().verticalScroll(rememberScrollState()).padding(8.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FitText(title, 18f, c.ink, Modifier.fillMaxWidth(), true, maxLines = 2)
-                    FitText("Preview items are temporary.", 13f, c.ink2, Modifier.fillMaxWidth())
-                    for (item in preview) {
-                        FitText("${item.title} · ${item.rarity.title}", 15f, c.ink, Modifier.fillMaxWidth(), true)
-                        FitText("+${item.percent}% ${item.archetype.stat.title}", 13f, c.accent, Modifier.fillMaxWidth())
+                    FitText("Previews use temporary equipment.", 13f, c.ink2, Modifier.fillMaxWidth(), maxLines = 2)
+                    if (title.isNotEmpty()) FitText(title, 18f, c.ink, Modifier.fillMaxWidth(), true, maxLines = 2)
+                    if (warning.isNotEmpty()) FitText(warning, 13f, c.coin, Modifier.fillMaxWidth(), maxLines = 2)
+                    for ((index, item) in preview.withIndex()) {
+                        Row(
+                            Modifier.fillMaxWidth().depotPanel(c.raised).padding(6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Glyph(DepotGlyph.ARSENAL, arsenalRarityTint(item.rarity), Modifier.size(24.dp))
+                            Column(Modifier.weight(1f)) {
+                                if (fusion) FitText(if (index == 0) "Result" else "Material $index",
+                                    12f, c.ink2, Modifier.fillMaxWidth())
+                                ArsenalItemDetails(item)
+                            }
+                        }
                     }
+                    if (crateOdds.isNotEmpty()) ArsenalOdds(crateOdds)
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ArsenalLabChoices(labels: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+    for ((row, items) in labels.chunked(3).withIndex()) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            for ((column, title) in items.withIndex()) {
+                val index = row * 3 + column
+                SmallButton(title, { onSelect(index) }, Modifier.weight(1f).height(37.dp)
+                    .semantics { this.selected = index == selected }, active = index == selected)
             }
         }
     }

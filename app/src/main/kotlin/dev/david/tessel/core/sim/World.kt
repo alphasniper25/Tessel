@@ -620,7 +620,10 @@ class World(seed: Long = 1L) {
     fun capture(): Checkpoint {
         val cp = Checkpoint(difficulty, stage, tick, playerCount, phase == Phase.SHOP, bossesDown)
         val pl = players
-        if (playerCount == 1) cp.soloArsenal = pl.soloArsenal
+        if (playerCount == 1) {
+            cp.soloArsenal = pl.soloArsenal
+            cp.soloArsenalProgress = pl.soloArsenalProgress
+        }
         for (p in 0 until playerCount) {
             cp.present[p] = pl.present[p]
             cp.hp[p] = pl.hp[p]
@@ -701,7 +704,9 @@ class World(seed: Long = 1L) {
             pl.present[p] = seated(p)
             if (!pl.present[p]) pl.hp[p] = 0 else if (pl.hp[p] <= 0) pl.hp[p] = max(1, pl.maxHp[p] / 2)
         }
-        if (allowArsenal && cp.players == 1) pl.applySoloArsenal(cp.soloArsenal,newRun=false)
+        if (allowArsenal && cp.players == 1) {
+            pl.applySoloArsenal(cp.soloArsenal, newRun = false, progress = cp.soloArsenalProgress)
+        }
         if (!cp.inShop) return
         stage = cp.stage
         tick = cp.tick

@@ -1,7 +1,7 @@
 # TESSEL 2.0 — Arsenal Update
 ## MVP master specification
 
-Status: the Build 90 source branch now has the first playable solo equipment slice and a sideload updater. See `ARSENAL-MVP-TRACKER.md` for validation and work still open. APK assembly is currently paused by the owner. Preserve the working server `https://tessel.keko.win/tessel`, existing combat, bosses, tank evolutions and player saves.
+Status: Experimental Build 91 is the first complete solo Arsenal release candidate with the sideload updater. See `ARSENAL-MVP-TRACKER.md` for migration details and device checks. Preserve the working server `https://tessel.keko.win/tessel`, existing combat, bosses, tank evolutions and player saves.
 
 ## 1. Product direction
 Build a fun equipment-based arena roguelike, not a grind-heavy permanent upgrade game. Three progression layers: existing tank mastery; permanent equipment presets; temporary campaign skills and passives. Remove the permanent spiderweb research system after safe migration. Drivers, seasons, equipment sets and build sharing are deferred.
@@ -115,4 +115,4 @@ MVP done means a player can earn equipment, inspect it, save three builds, play 
 ## 11. Open decisions
 Exact stat ranges, rarity odds, gold fees, permanent reward conversion, mastery reward migration and paid crate policy remain to be finalized. All earlier mockup numbers are illustrative. Start small, test actual gameplay and expand based on feedback. No code or APK is implied by approval of this document.
 
-The current development slice uses the published free-crate odds shown in Arsenal, material-only fusion, and three local lifetime challenges. Equipment bonuses apply to new solo campaigns and their resumable snapshots. The Gold shop, equipment-specific skills, legacy compensation and multiplayer equipment are separate steps. The test updater uses the existing debug package and permanent certificate. Future Play releases use Play's update mechanism.
+The solo release uses the published crate odds shown in Arsenal, material-only fusion and 12 lifetime challenges. Equipment bonuses and training apply to new solo campaigns and their resumable snapshots. Gold purchases are atomic with the inventory. The permanent research storefront is retired after import and one-time Gold credit. Owned cosmetics and mastery stay intact. Multiplayer equipment needs a later compatibility design and approval. The test updater uses the existing debug package and permanent certificate. Future Play releases use Play's update mechanism.

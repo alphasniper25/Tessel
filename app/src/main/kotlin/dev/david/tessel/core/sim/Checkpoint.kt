@@ -11,6 +11,7 @@ import dev.david.tessel.core.content.Scoring
 import dev.david.tessel.core.content.Upgrades
 import dev.david.tessel.core.content.ExpansionProfile
 import dev.david.tessel.core.equipment.ArsenalLoadout
+import dev.david.tessel.core.equipment.ArsenalRunProgress
 import java.nio.BufferUnderflowException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -73,7 +74,8 @@ class Checkpoint(
 
     /** Player [p]'s score as the run stood when it was saved. */
     fun score(p: Int = 0) = Scoring.total(
-        difficulty, seconds, if (inShop) stage else 0, bossesDown, points[p], levels[p].sum(), revived[p],
+        difficulty, seconds, if (inShop) stage else 0, bossesDown, points[p],
+        levels[p].sum() + (if (p == 0 && players == 1) soloArsenalProgress?.purchaseCount ?: 0 else 0), revived[p],
     )
 
     /** The stage played next when this run carries on. */
@@ -86,14 +88,18 @@ class Checkpoint(
     var campaignId:java.util.UUID?=null
 
     internal var soloArsenal = ArsenalLoadout.EMPTY
+    internal var soloArsenalProgress: ArsenalRunProgress? = null
 
     fun write(): ByteArray {
         val raw = writeCampaign()
-        if (soloArsenal.items.isEmpty()) return raw
+        val progress = soloArsenalProgress
+        if (soloArsenal.items.isEmpty() && progress == null) return raw
         require(players == 1)
-        return ByteBuffer.allocate(3 + soloArsenal.bytes + raw.size).order(ByteOrder.LITTLE_ENDIAN).apply {
-            put('T'.code.toByte()).put('A'.code.toByte()).put(1)
+        val progressBytes = if (progress == null) 0 else ArsenalRunProgress.BYTES
+        return ByteBuffer.allocate(3 + soloArsenal.bytes + progressBytes + raw.size).order(ByteOrder.LITTLE_ENDIAN).apply {
+            put('T'.code.toByte()).put('A'.code.toByte()).put(if (progress == null) 1 else 2)
             soloArsenal.write(this)
+            progress?.write(this)
             put(raw)
         }.array()
     }
@@ -189,14 +195,19 @@ class Checkpoint(
             if(bytes.size>32768)return null
             if (bytes.size >= 3 && bytes[0] == 'T'.code.toByte() && bytes[1] == 'A'.code.toByte()) {
                 return try {
-                    if (bytes[2].toInt() != 1) return null
+                    val version = bytes[2].toInt()
+                    if (version !in 1..2) return null
                     val buffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
                     buffer.position(3)
-                    val loadout = ArsenalLoadout.read(buffer)
+                    val loadout = ArsenalLoadout.read(buffer, allowEmpty = version >= 2)
+                    val progress = if (version >= 2) ArsenalRunProgress.read(buffer, loadout) else null
                     val offset = buffer.position()
                     if (buffer.remaining() < 3 || bytes[offset] != 'T'.code.toByte() ||
                         bytes[offset+1] !in byteArrayOf('C'.code.toByte(), 'R'.code.toByte())) return null
-                    read(bytes.copyOfRange(offset, bytes.size))?.takeIf { it.players == 1 }?.also { it.soloArsenal = loadout }
+                    read(bytes.copyOfRange(offset, bytes.size))?.takeIf { it.players == 1 }?.also {
+                        it.soloArsenal = loadout
+                        it.soloArsenalProgress = progress
+                    }
                 } catch (_: IllegalArgumentException) {
                     null
                 } catch (_: BufferUnderflowException) {

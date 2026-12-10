@@ -61,6 +61,7 @@ import dev.david.tessel.ui.screens.MinutesPanel
 import dev.david.tessel.ui.screens.DevEnemiesScreen
 import dev.david.tessel.ui.screens.DevScreen
 import dev.david.tessel.ui.screens.HomeScreen
+import dev.david.tessel.ui.screens.ArsenalTab
 import dev.david.tessel.ui.screens.LobbyScreen
 import dev.david.tessel.ui.screens.NoticeCard
 import dev.david.tessel.ui.screens.PausePanel
@@ -134,6 +135,7 @@ internal fun TesselApp(
     var cardsOpen by rememberSaveable { mutableStateOf(false) }
     var garageOpen by rememberSaveable { mutableStateOf(false) }
     var arsenalOpen by rememberSaveable { mutableStateOf(false) }
+    var arsenalTab by rememberSaveable { mutableStateOf(ArsenalTab.Inventory) }
     var arsenalDevOpen by rememberSaveable { mutableStateOf(false) }
     var depotCurrency by rememberSaveable { mutableStateOf<dev.david.tessel.core.content.DepotCurrency?>(null) }
     var garageItem by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -328,8 +330,12 @@ internal fun TesselApp(
                 onStats = { game.menuSound();statsOpen = true },
                 onCards = { game.menuSound();cardsOpen = true },
                 onGarage = { game.menuSound();garageItem=null;garageOpen = true },
-                onArsenal = arsenal?.let { { game.menuSound();arsenalOpen=true } },
-                onShop = { game.menuSound();depotCurrency=null;depotOpen=true },
+                onArsenal = arsenal?.let { { game.menuSound();arsenalTab=ArsenalTab.Inventory;arsenalOpen=true } },
+                onShop = {
+                    game.menuSound()
+                    if (arsenal == null) { depotCurrency=null;depotOpen=true }
+                    else { arsenalTab=ArsenalTab.Marketplace;arsenalOpen=true }
+                },
                 onWallet = { currency -> game.menuSound();depotCurrency=currency;depotOpen=true },
                 onRewards={game.menuSound();rewardTab=1;dailyOpen=true},
                 dailyReady=ledger.canClaimDaily(today),
@@ -425,7 +431,11 @@ internal fun TesselApp(
 
         if (arsenal != null && arsenalOpen && mode == Mode.HOME) {
             dev.david.tessel.ui.screens.ArsenalScreen(arsenal,today,{arsenalOpen=false;game.menuSound()},
-                canEarnRewards=!ledger.infiniteGems&&!ledger.infiniteGold,challengeProgress=ArsenalChallengeProgress.fromLedger(ledger))
+                canEarnRewards=!ledger.infiniteGems&&!ledger.infiniteGold,
+                challengeProgress=ArsenalChallengeProgress.fromLedger(ledger),
+                market=arsenal.market(today),gold=ledger.gold,
+                onPurchase={ offer -> arsenal.checkout(offer,System.currentTimeMillis()/86_400_000L) },
+                initialTab=arsenalTab)
         }
 
         if(depotOpen&&mode==Mode.HOME){
@@ -435,7 +445,8 @@ internal fun TesselApp(
                 val bought=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){ledgerStore.checkout(q,System.currentTimeMillis())}
                 if(bought)game.menuSound()
                 bought
-            },{depotOpen=false;game.menuSound()},initialCurrency=depotCurrency,onGarage={item -> depotOpen=false;garageItem=item;garageOpen=true;game.menuSound()},
+            },{depotOpen=false;game.menuSound()},initialCurrency=depotCurrency,currencyOnly=arsenal!=null,
+                onGarage={item -> depotOpen=false;garageItem=item;garageOpen=true;game.menuSound()},
                 onRewards={depotOpen=false;rewardTab=0;dailyOpen=true;game.menuSound()},payment=payment,onPay={payShop?.buy(it)},adState=if(dev.david.tessel.BuildConfig.DEBUG)adState else null,onShopAd={currency->
                 if(adState==dev.david.tessel.platform.ads.AdState.READY){
                     val token=java.util.UUID.randomUUID().leastSignificantBits
@@ -578,10 +589,11 @@ internal fun TesselApp(
         if(treeOpen && !waitingOnSomeone && (mode==Mode.HOME || mode==Mode.SHOP || mode==Mode.PAUSED)) {
             val currentShop=shop.takeIf { mode==Mode.SHOP }
             val run=runStats.takeIf { mode==Mode.PAUSED }
+            val runArsenal=currentShop?.arsenal ?: run?.arsenal
             val account=mode==Mode.HOME
             if(account){
                 var tanksOpen by rememberSaveable{mutableStateOf(false)}
-                if(tanksOpen)dev.david.tessel.ui.screens.TankSpecializationScreen(ledger,
+                if(tanksOpen || arsenal!=null)dev.david.tessel.ui.screens.TankSpecializationScreen(ledger,
                     onUnlock=ledgerStore::checkoutTank,onBuy={frame,id->ledgerStore.buyTankResearch(frame,id)},
                     loadouts=settings.tankLoadouts,onLoadout={f,l->store.update { old->old.copy(tankLoadouts=old.tankLoadouts+(f to l)) }},
                     onUpgradeAll=ledgerStore::upgradeTankStats,
@@ -590,10 +602,15 @@ internal fun TesselApp(
                     onMastery=ledgerStore::buyMasteryWithGate,
                     onBuyAbility=ledgerStore::buyAbility,onLevelUp=ledgerStore::buyTankLevel,onTrain=ledgerStore::trainTankRank,
                     onPrestige=if(!lobbyOpen&&lobbyState==LobbyState.Idle)ledgerStore::prestige else null,
-                    backLabel="Passives",onBack={tanksOpen=false;game.menuSound()})
+                    backLabel=if(arsenal!=null)"Home" else "Passives",
+                    onBack={if(arsenal!=null)treeOpen=false else tanksOpen=false;game.menuSound()})
                 else dev.david.tessel.ui.screens.GeneralPassiveTreeScreen(ledger,{id->ledgerStore.buyResearch(id)},{track->ledgerStore.buyLayer(track)},{track->ledgerStore.buyRepeat(track)},{treeOpen=false;game.menuSound()},
                     onCore=ledgerStore::unlockPassiveCore,bulk=if(dev.david.tessel.BuildConfig.DEBUG&&settings.devUnlocked)({ledgerStore.completeCycle(null)})else null,onTanks={tanksOpen=true;game.menuSound()},onPrestige=if(!lobbyOpen&&lobbyState==LobbyState.Idle)({n->ledgerStore.prestige(null,n)})else null)
             }
+            else if(runArsenal!=null)dev.david.tessel.ui.screens.ArsenalPassivesScreen(
+                arsenal=runArsenal,coins=currentShop?.coins ?: run?.coinsInHand ?: 0,
+                canSpend=currentShop!=null && !currentShop.selfReady,onSpend=game::buySkill,
+                onBack={treeOpen=false;game.menuSound()},backLabel=if(mode==Mode.SHOP)"Shop" else "Pause")
             else dev.david.tessel.ui.screens.SkillTreeScreen(
                 clearedStage=if(account)ledger.researchStage else currentShop?.stage ?: ((run?.stage ?: 1)-1).coerceAtLeast(0),
                 mask=if(account)ledger.researchSkills else currentShop?.skillNodes ?: run?.skillNodes ?: 0L,
