@@ -241,7 +241,10 @@ class ScreenshotsProgression{
         compose.onNodeWithText("CLAIM FREE REWARD").performClick();compose.onNodeWithText("NEXT REWARD TOMORROW").assertExists()
     }
     @Test fun equippedAbilitiesAndMuzzleShelf(){
-        val ledger=dev.david.tessel.core.stats.Ledger().apply{grantTestCurrency(2000,10000);checkoutTank(TankEvolution.BASIC)}
+        val ledger=dev.david.tessel.core.stats.Ledger().apply {
+            grantTestCurrency(2000,10000)
+            check(checkoutTank(TankEvolution.BASIC))
+        }
         val now=1000L
         ledger.campaign.acceptWindow(Workshop.window(now),Workshop.snapshot(ledger))
         var tab by mutableIntStateOf(0)
@@ -249,7 +252,8 @@ class ScreenshotsProgression{
             if(tab==0)TankSpecializationScreen(ledger,{false},{_,_->false},{},onLoadout={_,_->})
             else WorkshopStore(dev.david.tessel.platform.store.Settings(),ledger,null,{}, {false},{},clock={now})
         }}
-        compose.onNodeWithContentDescription("Inspect Basic").performClick()
+        compose.onNodeWithTag("r4-tank-BASIC").assertIsSelected()
+        compose.onNodeWithText("Tank training").performClick()
         compose.onNodeWithText("Level 4").assertIsDisplayed()
         capture("build70-core-abilities")
         compose.runOnIdle{tab=1}
