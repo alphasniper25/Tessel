@@ -81,7 +81,7 @@ class CoopSave(private val directory: File, private val now: () -> Long = System
                 out.writeUTF(row.transport); out.writeInt(bytes.size); out.write(bytes)
                 out.flush(); stream.fd.sync()
             }
-            check(tmp.renameTo(dest))
+            java.nio.file.Files.move(tmp.toPath(),dest.toPath(),java.nio.file.StandardCopyOption.ATOMIC_MOVE,java.nio.file.StandardCopyOption.REPLACE_EXISTING)
         }.isSuccess
         if (ok) rows[row.id] = row else tmp.delete()
         return ok

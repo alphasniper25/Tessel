@@ -38,8 +38,32 @@
 - [x] Audit Build 90 source, persistence and multiplayer boundaries.
 - [x] Restore Basic inspection from all three special frames. Add Depot glyphs to Workshop sale and offer prices and the General Passive inspector. Add focused regression cases.
 - [ ] Verify on a phone in compact landscape. Tap and swipe back to Basic, exercise system Back, and verify an ordinary Triplet → Twin → Basic path. Check Gold prices on sale cards and default offers, insufficient funds, disabled and owned states, and large amounts. Confirm TalkBack announces each currency.
-- [ ] Build an empty preset, then persist one equipment item and loadout across relaunch. Expand to three presets, favorites and protected fusion.
-- [ ] Integrate deterministic generation, rewards, and campaign Skills / Passives / Stats. Verify evolution and combat with empty and equipped builds.
-- [ ] Add shop, daily crate and challenges. Test idempotent wallet and reward transactions.
+- [x] Add three presets, six optional slots, inventory filters, favorites and protected mixed fusion.
+- [x] Add deterministic equipment generation, new solo campaign bonuses and frozen loadout snapshots. Keep the existing Skills, Passives and Stats purchase paths.
+- [x] Add a daily equipment crate and three lifetime challenge claims.
+- [ ] Add the equipment shop with a wallet transaction that atomically records the debit and item grant. Add equipment-specific skill purchases and the new zero-start passive tree after defining how earned permanent bonuses carry forward.
 - [ ] Agree compensation and active-run rules. Cover legacy fixtures and retry before retiring superseded systems.
 - [ ] Verify solo restore, local and relay co-op with two phones, host and guest purchases, and compatibility. Review with the owner before packaging.
+
+## Windows validation and release preparation
+
+- The current task continues on `feature/arsenal-mvp`. Owner paused APK assembly and public distribution. The local signing check verified that the original `tessel-test` private-key entry matches the signed Build 90 APK, package `com.kreatonik.tessel.debug` and certificate SHA-256 `9fd3c6ade8dfb2b7d9912f0c6f028d810aed8b9fa5914eee594ee992b91fdc19`.
+- `tools/tessel.ps1` provides `Fast`, `Validate`, `Debug`, `Deploy`, `Profile`, `SigningCheck`, and `Release` entry points. Run `Validate -Screenshots` for the frozen localhost relay, account fixture and native previews. Use a Python environment with `accounts/requirements.lock` installed. Output previews go under the workspace `Builds/Previews` directory.
+- `SigningCheck -PreviousApk <signed APK>` checks the pinned signer and verifies the private-key alias without assembling or signing. The default private directory sits outside the Git checkout. An explicitly invoked future `Release` requires the previous signed APK, a higher approved version code, and changelog notes. It validates source, assembles one debug variant, signs locally and verifies identity before exporting the APK, hash and release metadata. The Play package uses its separate application ID.
+- The updater defaults to Experimental in permanently signed test builds. It checks GitHub once at startup and on demand in Settings or Developer Options. Stable and Experimental use `tessel-test-stable` and `tessel-test-experimental` release tags in `alphasniper25/Tessel`. The corresponding regular release or prerelease must expose one `TESSEL-test-<channel>-<versionCode>.apk` and GitHub's SHA-256 asset digest. Changelog text comes from the release body. Publishing the asset is a separate owner action.
+- The downloader validates the trusted URL, length, digest, integer version code, package name and pinned certificate. It prompts only outside active runs and lobbies and delegates installation and permission prompts to Android. Test permissions, interrupted downloads and an in-place install on a phone after the owner authorizes two signed test builds.
+- The launcher uses the existing persistent Gradle daemon, incremental Kotlin and build cache. Historical CI workflows remain protected. Gold, billing, server files, and wire formats are outside the equipment sidecar. Production cleanup and device performance tuning require measurements from an approved APK on representative hardware.
+
+| Validation or timing | Result on this Windows workstation |
+|---|---|
+| Current `Validate -Screenshots` | 151.05 s total. Offline Python suites passed 36 tests. Frozen-relay Android suite had 669 passes and 5 skips, including successful Windows co-op save replacement. Native screenshot suite passed 23 tests and produced 109 images. |
+| Initial Build 90 Android run | Gradle reported 9 m 24 s on the first attempt with SDK and dependency setup, compilation and testing. This is a startup baseline, with a different workload from the targeted benchmark. |
+| Warm targeted test | Two Arsenal campaign tests ran in 9.02 s with previously compiled outputs. Repeating the same task with every action up to date took 5.01 s. |
+| Opt-in configuration cache | First run took 6.26 s with test outputs up to date and stored the configuration. Reuse took 3.22 s, 1.79 s less than the no-cache up-to-date repeat. Use `Fast -ConfigurationCache` for repeated targeted checks. |
+| APK size, assembly and device frame time | The previous signed APK is 18,706,375 bytes. New APK assembly and installed size are unmeasured under the current pause. No phone was connected for runtime profiling. |
+
+## Equipment save and balancing decisions
+
+- Inventory and three loadouts live per local profile in a versioned equipment file. Daily crates and one-time challenge grants save their receipt and resulting item together. Fusion consumes three eligible items, advances one grade above the lowest input up to Mythic, and protects favorites and items in any preset. Current fusion uses materials only while the Gold fee is undecided.
+- New solo runs freeze the selected items and roll values in their own checkpoint envelope. Unmodified solo and co-op saves retain their existing formats. A downgraded Build 90 app cannot read a newly equipped solo checkpoint. Old co-op and solo saves remain readable by the current code. Equipment buffs are solo-only until host-authoritative synchronization is designed and approved.
+- Account cosmetics, earned mastery, prior research and the existing purchase logic stay available alongside equipment. No automatic compensation or migration has been applied. Developer previews use disposable inventory and never grant equipment to a profile.

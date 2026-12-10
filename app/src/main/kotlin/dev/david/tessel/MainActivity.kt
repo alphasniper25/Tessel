@@ -10,18 +10,26 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import dev.david.tessel.core.sim.Bot
 import dev.david.tessel.platform.game.GameSurfaceView
 import dev.david.tessel.platform.game.Mode
+import dev.david.tessel.platform.game.Role
 import dev.david.tessel.platform.dev.LogExport
 import dev.david.tessel.platform.game.StressRig
 import dev.david.tessel.platform.net.CoopLobby
+import dev.david.tessel.platform.net.LobbyState
 import dev.david.tessel.platform.store.LedgerStore
 import dev.david.tessel.platform.store.SettingsStore
 import dev.david.tessel.platform.store.SoloSaves
 import dev.david.tessel.platform.update.Updater
 import dev.david.tessel.ui.TesselApp
 import dev.david.tessel.ui.theme.TesselTheme
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private lateinit var game: GameSurfaceView
@@ -38,8 +46,8 @@ class MainActivity : ComponentActivity() {
         val profile=dev.david.tessel.platform.store.LocalProfile(this,playtest)
         val profileDir=profile.directory
         val store=profile.settings
-        if(playtest && !store.settings.value.devUnlocked) store.update{it.copy(devUnlocked=true)}
         val ledger = LedgerStore(java.io.File(profileDir, "ledger.dat"))
+        val arsenal = dev.david.tessel.platform.store.ArsenalStore(java.io.File(profileDir, "arsenal.dat"))
         payShop=if(playtest)null else dev.david.tessel.platform.billing.PlayShop(this,ledger)
         ledger.migrateGarage(store.settings.value.cosmeticOwned)
         val owned=ledger.state.value.cosmeticOwned
@@ -48,7 +56,7 @@ class MainActivity : ComponentActivity() {
         game = GameSurfaceView(this)
         game.ledger = ledger
         lobby = CoopLobby(this, game,profileDir)
-        updater = Updater(this)
+        updater = ViewModelProvider(this)[Updater::class.java]
 
         // Debug launch options, ignored in release builds by the game view itself.
         val stress = intent.getBooleanExtra("stress", false)
@@ -75,7 +83,7 @@ class MainActivity : ComponentActivity() {
                     lobby.leave()
                     recreate()
                 }
-            }) } }
+            }, arsenal = arsenal) } }
         }
         setContentView(
             FrameLayout(this).apply {
@@ -83,6 +91,16 @@ class MainActivity : ComponentActivity() {
                 addView(menus)
             },
         )
+        if (updater.updatesEnabled) lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                if (onStart == null) updater.checkOnStartup()
+                combine(game.mode, game.role, lobby.state, game.held, updater.state) { mode, role, lobbyState, held, _ ->
+                    mode == Mode.HOME && role == Role.SOLO && lobbyState == LobbyState.Idle && !held
+                }.collect { safe ->
+                    if (safe) updater.advance(this@MainActivity)
+                }
+            }
+        }
         hideSystemBars()
     }
 
@@ -90,8 +108,6 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         payShop?.resume()
         game.setResumed(true)
-        // Back from the page where installing updates is allowed.
-        updater.recheckPermission()
     }
 
     override fun onPause() {

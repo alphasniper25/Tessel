@@ -349,7 +349,7 @@ class ScreenshotsProgression{
         compose.runOnIdle{frame=TankEvolution.ANNIHILATOR};capture("04-cannon-upgrade-map")
         compose.onNodeWithText("Stats").performClick();capture("05-live-stats")
         compose.onNodeWithText("Passives").performClick();capture("06-passives-original")
-        compose.onNodeWithText("Upgrade Tree").performClick();capture("07-upgrade-map-fit")
+        compose.onNodeWithText("Skills").performClick();capture("07-upgrade-map-fit")
         val fixture=sample(TankEvolution.ANNIHILATOR)
         val graph=UpgradeNetwork.create(fixture.frame,fixture.ability!!.caps,fixture.offers.map{it.upgradeId}.toSet())
         val target=graph.lanes.first{it.id==Upgrades.DAMAGE}.nodes[fixture.ability.ranks[Upgrades.DAMAGE]]

@@ -6,7 +6,6 @@
     <!-- Keeps Wi-Fi out of power save during a co-op game, for a steadier link. -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
-    <!-- Updates: only used when the player taps Check for Updates in Settings. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
@@ -54,10 +53,6 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-
-        <receiver
-            android:name=".platform.update.InstallReceiver"
-            android:exported="false" />
 
         <!-- Shares the log file the developer page writes. -->
         <provider

@@ -76,7 +76,7 @@ class PlayDialogTest {
         val lobby = CoopLobby(compose.activity, game)
         val store = SettingsStore(compose.activity)
         store.update { it.copy(tutorialSeen = true) }
-        val updater = Updater(compose.activity)
+        val updater = Updater(compose.activity.application)
         compose.setContent { TesselTheme { TesselApp(game, lobby, store, ledger, saves, updater, null) } }
         // Daily rewards stay inside Rewards, even on first launch.
         compose.mainClock.advanceTimeBy(1000)
@@ -235,7 +235,7 @@ class PlayDialogTest {
         compose.onNodeWithText("×").performClick()
         tapSkill(3)
         compose.onNodeWithText("Triple Refresh").assertDoesNotExist()
-        compose.onNodeWithText("Upgrade Tree").performClick()
+        compose.onNodeWithText("Skills").performClick()
         compose.mainClock.advanceTimeBy(1000)
         compose.onNodeWithText("Next Stage").assertIsDisplayed()
     }
@@ -299,7 +299,7 @@ class PlayDialogTest {
         assertEquals(rolled.coins-offer.price,game.shop.value!!.coins)
         assertEquals(rank+offer.levels,game.shop.value!!.ability!!.ranks[offer.upgradeId])
         compose.onNodeWithText("Stats").performClick()
-        compose.onNodeWithText("Upgrade Tree").performClick()
+        compose.onNodeWithText("Skills").performClick()
         compose.onNodeWithTag("upgrade-inspector").assertIsDisplayed()
         compose.onNodeWithText("133% ·",substring=true).assertIsDisplayed()
         compose.onNodeWithText("Next Stage").performClick()

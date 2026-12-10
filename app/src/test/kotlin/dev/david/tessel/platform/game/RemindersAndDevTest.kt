@@ -34,7 +34,7 @@ import org.robolectric.annotation.Config
 import java.io.File
 import java.nio.file.Files
 
-/** The welcome prompt, the break reminder and the hidden developer page, through the real app shell. */
+/** The welcome prompt, the break reminder and the developer page through the real app shell. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w914dp-h411dp-land-night-420dpi")
 class RemindersAndDevTest {
@@ -55,7 +55,7 @@ class RemindersAndDevTest {
         val lobby = CoopLobby(compose.activity, game)
         store = SettingsStore(compose.activity)
         store.update { it.copy(tutorialSeen = seen) }
-        val updater = Updater(compose.activity)
+        val updater = Updater(compose.activity.application)
         compose.setContent { TesselTheme { TesselApp(game, lobby, store, ledger, saves, updater, null) } }
         if(seen){settle();compose.onNodeWithTag("h11-home").assertExists()}
     }
@@ -169,8 +169,6 @@ class RemindersAndDevTest {
     @Test fun developerCanSelectTheFinalBossAndStartDirectlyWithARandomBuild() {
         launch(seen=true)
         openSettings()
-        compose.onNodeWithText("Developer mode").performScrollTo().performClick()
-        settle()
         compose.onNodeWithText("Developer Options").performScrollTo().performClick()
         settle()
         compose.onNodeWithText("Boss 1 · Hexarch · Stage 5").performScrollTo().performClick()
@@ -196,6 +194,11 @@ class RemindersAndDevTest {
     @Test fun developerModeUsesVisibleToggleWithoutPin(){
         launch(seen=true)
         openSettings()
+        assertTrue(store.settings.value.devUnlocked)
+        compose.onNodeWithText("Developer mode").performScrollTo().performClick()
+        settle()
+        compose.onNodeWithText("Developer Options").assertDoesNotExist()
+        assertFalse(SettingsStore(compose.activity).settings.value.devUnlocked)
         compose.onNodeWithText("Developer mode").performScrollTo().performClick()
         settle()
         assertTrue(store.settings.value.devUnlocked)

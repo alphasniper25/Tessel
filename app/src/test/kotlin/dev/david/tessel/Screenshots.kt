@@ -330,7 +330,7 @@ class Screenshots {
 
     @Test
     fun homeAndSettings() {
-        val updater = Updater(compose.activity)
+        val updater = Updater(compose.activity.application)
         var page by mutableStateOf(0)
         compose.setContent {
             TesselTheme {

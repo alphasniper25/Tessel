@@ -1,0 +1,51 @@
+package dev.david.tessel.core.equipment
+
+import dev.david.tessel.core.content.TankEvolution
+import org.junit.Assert.*
+import org.junit.Test
+
+class ArsenalCatalogTest {
+    @Test fun rollsRepeatWithinEachSlotAndGrade() {
+        val definitions = mutableSetOf<ArsenalArchetype>()
+        for (slot in ArsenalSlot.entries) {
+            for (grade in ArsenalRarity.entries) {
+                for (seed in 1L..20L) {
+                    val item = ArsenalCatalog.generate(1, seed, slot, grade)
+                    assertEquals(slot, item.slot)
+                    assertEquals(grade, item.rarity)
+                    assertTrue(item.percent in grade.rollRange)
+                    assertEquals(item, ArsenalCatalog.generate(1, seed, slot, grade))
+                    definitions.add(item.archetype)
+                }
+            }
+        }
+        assertEquals(ArsenalArchetype.entries.toSet(), definitions)
+        val distribution = (1..100).groupingBy(ArsenalCatalog::dailyRarity).eachCount()
+        assertEquals(ArsenalRarity.entries.associateWith { it.dailyOdds }, distribution)
+    }
+
+    @Test fun specializationReevaluatesAfterEvolutionAndKeepsUniversalModifier() {
+        val item = ArsenalItem(1, ArsenalArchetype.RAIL_BARREL, ArsenalRarity.COMMON, 3)
+        val loadout = ArsenalLoadout(listOf(item))
+        assertEquals(3, loadout.bonus(ArsenalStat.DAMAGE, TankEvolution.BASIC))
+        assertEquals(3, loadout.bonus(ArsenalStat.DAMAGE, TankEvolution.PRISM))
+        assertEquals(0, loadout.bonus(ArsenalStat.RANGE, TankEvolution.BASIC))
+        assertEquals(3, loadout.bonus(ArsenalStat.RANGE, TankEvolution.PRISM))
+    }
+
+    @Test fun mixedFusionWarnsForHigherMaterialsAndMythicCapsOutput() {
+        val materials = listOf(
+            ArsenalItem(1, ArsenalArchetype.PULSE_ENGINE, ArsenalRarity.RARE, 4),
+            ArsenalItem(2, ArsenalArchetype.IMPACT_ARMOR, ArsenalRarity.COMMON, 2),
+            ArsenalItem(3, ArsenalArchetype.DENSE_AMMO, ArsenalRarity.MYTHIC, 9),
+        )
+        val inventory = ArsenalInventory(items = materials.associateBy { it.id }, nextId = 4)
+        val quote = inventory.fusionQuote(listOf(3, 1, 2))!!
+        assertEquals(ArsenalRarity.UNCOMMON, quote.output.rarity)
+        assertTrue(quote.consumesHigherRarity)
+        assertEquals(quote, inventory.fusionQuote(listOf(1, 2, 3)))
+        assertNull(inventory.fusionQuote(listOf(1, 2, 2)))
+        val mythic = inventory.copy(items = materials.associate { it.id to it.copy(rarity = ArsenalRarity.MYTHIC, percent = 9) })
+        assertEquals(ArsenalRarity.MYTHIC, mythic.fusionQuote(listOf(1, 2, 3))!!.output.rarity)
+    }
+}

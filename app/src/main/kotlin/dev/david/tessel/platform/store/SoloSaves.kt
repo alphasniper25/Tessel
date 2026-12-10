@@ -7,6 +7,8 @@ import java.io.File
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.util.concurrent.Executors
 
 /** One solo run kept for later, in slot [slot] (1 to [SoloSaves.SLOTS]). */
@@ -54,8 +56,9 @@ class SoloSaves(private val dir: File) {
             val next = File(dir, target.name + ".new")
             try {
                 next.writeBytes(bytes)
-                if (!next.renameTo(target)) next.copyTo(target, overwrite = true)
+                Files.move(next.toPath(),target.toPath(),StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING)
             } catch (_: IOException) {
+                next.delete()
             }
         }
     }

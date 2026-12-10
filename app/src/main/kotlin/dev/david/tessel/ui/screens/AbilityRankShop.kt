@@ -434,6 +434,7 @@ fun UpgradeWorkspace(shop:ShopView,vibrate:Boolean,onBuy:(Int)->Unit,onHeal:()->
     var tab by rememberSaveable{mutableIntStateOf(0)}
     var exit by rememberSaveable{mutableStateOf(false)}
     val pending=shop.perkOffers.isNotEmpty()
+    val tabs=listOf(if(pending)"Boss reward" else "Skills","Passives","Stats")
     BackHandler{if(exit)exit=false else if(tab!=0)tab=0 else if(session.selected>=0)session.selected=-1 else exit=true}
     Column(Modifier.fillMaxSize().background(c.ground).windowInsetsPadding(WindowInsets.displayCutout).padding(horizontal=8.dp,vertical=5.dp).testTag("upgrade-workspace"),verticalArrangement=Arrangement.spacedBy(5.dp)){
         BoxWithConstraints(Modifier.fillMaxWidth()){
@@ -451,10 +452,10 @@ fun UpgradeWorkspace(shop:ShopView,vibrate:Boolean,onBuy:(Int)->Unit,onHeal:()->
             }
             if(wide)Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
                 Row(Modifier.weight(1f),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp),content=summary)
-                Segmented(listOf(if(pending)"Boss reward" else "Upgrade Tree","Passives","Stats"),tab,{tab=it;feedback()},Modifier.weight(1.2f))
+                Segmented(tabs,tab,{tab=it;feedback()},Modifier.weight(1.2f))
             }else Column(verticalArrangement=Arrangement.spacedBy(4.dp)){
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp),content=summary)
-                Segmented(listOf(if(pending)"Boss reward" else "Upgrade Tree","Passives","Stats"),tab,{tab=it;feedback()})
+                Segmented(tabs,tab,{tab=it;feedback()})
             }
         }
         Box(Modifier.weight(1f).fillMaxWidth()){

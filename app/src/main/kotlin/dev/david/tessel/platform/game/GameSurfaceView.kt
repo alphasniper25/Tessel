@@ -17,6 +17,7 @@ import dev.david.tessel.core.content.PassiveExpansion
 import dev.david.tessel.core.content.TankLoadout
 import dev.david.tessel.core.content.RunLayers
 import dev.david.tessel.core.content.ExpansionProfile
+import dev.david.tessel.core.equipment.ArsenalLoadout
 import dev.david.tessel.core.content.Techniques
 import dev.david.tessel.core.content.TechniqueKind
 import android.content.Context
@@ -555,7 +556,8 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     // Commands from the menus and the lobby. Each one runs on the game thread, in order.
 
     /** A normal run: developer options stay out of it. */
-    fun startRun(difficulty: Difficulty, character: CharacterDef = CharacterDef.BALANCED) = onGameThread { beginSolo(difficulty, withDev = false, character = character) }
+    fun startRun(difficulty: Difficulty, character: CharacterDef = CharacterDef.BALANCED, arsenal: ArsenalLoadout = ArsenalLoadout.EMPTY) =
+        onGameThread { beginSolo(difficulty, character = character, arsenal = arsenal) }
 
     /** A trial run from the developer page, with its options on. */
     fun startDevRun(difficulty: Difficulty,scenario:DevScenario=DevScenario()) = onGameThread {
@@ -594,7 +596,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     }
 
     /** A new solo run in a free slot. With every slot taken it does not start; the menus ask for one to be freed first. */
-    private fun beginSolo(difficulty: Difficulty, withDev: Boolean = false, character: CharacterDef = CharacterDef.BALANCED,scenario:DevScenario=DevScenario(),shopPreview:Boolean=false) {
+    private fun beginSolo(difficulty: Difficulty, withDev: Boolean = false, character: CharacterDef = CharacterDef.BALANCED,scenario:DevScenario=DevScenario(),shopPreview:Boolean=false,arsenal:ArsenalLoadout=ArsenalLoadout.EMPTY) {
         // A run that uses developer options goes into no save slot and no record.
         if(withDev&&!BuildConfig.DEBUG)return
         val cheat = withDev // Every sandbox session is isolated, even with default settings.
@@ -609,6 +611,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         world.players.appearance[0] = preferredLook
         world.players.missionMask[0] = legacyOfferMask()
         if(!cheat){includeLocalGates();world.players.seedResearch(0,researchMask());world.players.expansionProfiles[0]=expansionProfile()}
+        if (!cheat) world.players.applySoloArsenal(arsenal,newRun=true)
         beginTracked()
         if (cheat) {
             world.players.techniquePreview[0]=true
@@ -735,7 +738,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             return@onGameThread
         }
         dropCoop()
-        world.restore(saved.checkpoint, SystemClock.elapsedRealtimeNanos()) { it == HOST_PLAYER }
+        world.restore(saved.checkpoint, SystemClock.elapsedRealtimeNanos(),allowArsenal=true) { it == HOST_PLAYER }
         includeLocalGates()
         world.players.appearance[0] = preferredLook
         soloSlot = slot
@@ -889,7 +892,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
 
     fun playAgain(difficulty: Difficulty) = onGameThread {
         when (playingAs) {
-            Role.SOLO -> if(trainingFlow.value)startShowcase(tutorialPresets.first()) else if(devRun){if(devUnlocked)beginSolo(difficulty,withDev=true,character=lastDevScenario.character,scenario=lastDevScenario) else {dropCoop();enter(Mode.HOME)}} else beginSolo(difficulty, character = world.players.character[0])
+            Role.SOLO -> if(trainingFlow.value)startShowcase(tutorialPresets.first()) else if(devRun){if(devUnlocked)beginSolo(difficulty,withDev=true,character=lastDevScenario.character,scenario=lastDevScenario) else {dropCoop();enter(Mode.HOME)}} else beginSolo(difficulty, character = world.players.character[0], arsenal = world.players.soloArsenal)
             Role.HOST -> if (current == Mode.OVER) host?.markRematchReady(0, legacyOfferMask())
             Role.CLIENT -> if (current == Mode.OVER) client?.action(Wire.RESTART, legacyOfferMask())
         }

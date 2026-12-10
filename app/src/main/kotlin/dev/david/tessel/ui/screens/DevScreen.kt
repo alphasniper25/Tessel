@@ -110,6 +110,8 @@ fun DevScreen(
     onResetProgress:(()->Boolean)?=null,
     backLabel:String="Settings",
     sandbox:Boolean=false,
+    onCheckUpdates: (() -> Unit)? = null,
+    onArsenalDev: (() -> Unit)? = null,
     onBack: () -> Unit,
 ) {
     val c = Theme.colors
@@ -413,6 +415,14 @@ fun DevScreen(
                     }
                 }
                 Group("Tools", footer = exported) {
+                    if (onArsenalDev != null) {
+                        ActionLine("Arsenal Test Tools", "Open the separate test equipment inventory.") { onArsenalDev() }
+                        Divider()
+                    }
+                    if (onCheckUpdates != null) {
+                        ActionLine("Check for Updates", "Check the selected GitHub release channel.") { onCheckUpdates() }
+                        Divider()
+                    }
                     ActionLine("Export Log", "Writes a text file and opens the share sheet.") {
                         exported = exportLog(context, settings, version)
                     }

@@ -39,6 +39,7 @@ fun HomeScreen(
     onShop: () -> Unit = {},
     onRewards: () -> Unit = {},
     dailyReady:Boolean=false,
+    onArsenal: (() -> Unit)? = null,
     onWallet:(DepotCurrency)->Unit = { onShop() },
 ) {
     AdaptiveMenu {
@@ -81,6 +82,7 @@ fun HomeScreen(
                 DepotNav("Rewards",DepotGlyph.MEDAL,onRewards,Modifier.weight(1f).fillMaxWidth(),dailyReady)
                 DepotNav("News",DepotGlyph.CONTRACT,{news=true},Modifier.weight(1f).fillMaxWidth())
                 DepotNav("Logbook",DepotGlyph.ARSENAL,onCards,Modifier.weight(1f).fillMaxWidth())
+                if(onArsenal!=null)DepotNav("Equipment",DepotGlyph.TANK,onArsenal,Modifier.weight(1f).fillMaxWidth())
                 DepotNav("Shop",DepotGlyph.SHOP,onShop,Modifier.weight(1f).fillMaxWidth())
             }
             Column(Modifier.weight(.42f).fillMaxHeight().depotPanel().clickable(onClickLabel="Customize active tank",onClick=onGarage).padding(8.dp),

@@ -32,7 +32,7 @@ class AccountStagingTest{
                 .redirectErrorStream(true).start()
             gen.inputStream.readBytes();assertEquals(0,gen.waitFor())
             val fixture=File(root,"app/src/test/resources/account_fixture.py")
-            server=ProcessBuilder("python3","-B",fixture.path,File(root,"accounts").path,dir.path).redirectError(ProcessBuilder.Redirect.INHERIT).start()
+            server=ProcessBuilder(System.getenv("PYTHON") ?: "python3","-B",fixture.path,File(root,"accounts").path,dir.path).redirectError(ProcessBuilder.Redirect.INHERIT).start()
             val origin="https://localhost:"+server.inputStream.bufferedReader().readLine().toInt()
             val ca=KeyStore.getInstance(KeyStore.getDefaultType()).apply{
                 load(null);cert.inputStream().use{setCertificateEntry("test CA",CertificateFactory.getInstance("X.509").generateCertificate(it))}

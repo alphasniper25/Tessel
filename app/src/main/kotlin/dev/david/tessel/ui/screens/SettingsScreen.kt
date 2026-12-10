@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -26,7 +25,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import dev.david.tessel.platform.store.Settings
@@ -34,6 +32,7 @@ import dev.david.tessel.platform.store.PerformancePreset
 import dev.david.tessel.platform.store.FpsLimit
 import dev.david.tessel.platform.store.EffectsQuality
 import dev.david.tessel.platform.store.StickSize
+import dev.david.tessel.platform.update.UpdateChannel
 import dev.david.tessel.platform.update.UpdateState
 import dev.david.tessel.platform.update.Updater
 import dev.david.tessel.ui.components.BackButton
@@ -63,6 +62,7 @@ fun SettingsScreen(
     fromProfile:Boolean=false,
     onAdPrivacy:()->Unit={},
     adDiagnostic:String="",onTestAd:()->Unit={},
+    updateWhenIdle: Boolean = !inRun,
 ) {
     val c = Theme.colors
     val editing = androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
@@ -206,7 +206,7 @@ fun SettingsScreen(
                     )
                 }
 
-                Updates(updater, onVersionTap = null)
+                Updates(updater, updateWhenIdle)
                 if(dev.david.tessel.BuildConfig.DEBUG){
                     Group("Developer",footer="Test builds only. Sandbox runs never earn permanent rewards."){
                         ToggleRow("Developer mode",settings.devUnlocked,{v->onChange{it.copy(devUnlocked=v,dev=if(v)it.dev else dev.david.tessel.platform.store.Dev())}})
@@ -232,51 +232,26 @@ fun SettingsScreen(
     }
 }
 
-/** The installed version and a way to get the newest one from GitHub. */
 @Composable
-private fun Updates(updater: Updater, onVersionTap: (() -> Unit)?) {
-    val c = Theme.colors
+private fun Updates(updater: Updater, updateWhenIdle: Boolean) {
     if (!updater.updatesEnabled) {
-        Group("About TESSEL") {
-            InfoRow("Version", updater.installed, onVersionTap)
-        }
+        Group("About TESSEL") { InfoRow("Version", updater.installed) }
         return
     }
+
+    val channel by updater.channel.collectAsState()
     val state by updater.state.collectAsState()
-    val footer = when (val st = state) {
-        is UpdateState.Failed -> st.message
-        is UpdateState.Available -> st.release.notes.lineSequence().filter { it.isNotBlank() }.take(4).joinToString("\n").ifEmpty { null }
-        is UpdateState.NeedsPermission -> "Android asks once before Tessel may install its own updates. Allow it, then come back."
-        else -> if (updater.testBuild) {
-            "This is a test build. An update installs the regular Tessel next to it."
-        } else {
-            "Tessel only goes online when you tap this, to ask GitHub for the newest version."
-        }
-    }
-    Group("Updates", footer = footer) {
-        InfoRow("Version", updater.installed, onVersionTap)
+    val ready = updateWhenIdle && (state == UpdateState.Idle || state == UpdateState.UpToDate)
+    Group("Updates", footer = if (updateWhenIdle) null else "Return to the home menu to check for updates.") {
+        InfoRow("Version", "${updater.installed} · Build ${updater.installedCode}")
         Divider()
-        when (val st = state) {
-            UpdateState.Idle, is UpdateState.Failed -> ActionRow("Check for Updates", null, updater::check)
-            UpdateState.Checking -> ActionRow("Checking", null, null)
-            UpdateState.UpToDate -> ActionRow("Check for Updates", "Up to date", updater::check)
-            is UpdateState.Available -> ActionRow(
-                "Install Version ${st.release.version}",
-                if (st.release.bytes > 0) "%.1f MB".format(st.release.bytes / 1_048_576f) else null,
-            ) { updater.install(st.release) }
-            is UpdateState.Downloading -> Column(Modifier.padding(horizontal = Space.x4, vertical = Space.x3)) {
-                Text("Downloading version ${st.release.version}", Type.body, c.ink)
-                Spacer(Modifier.height(Space.x2))
-                Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(c.track)) {
-                    Box(Modifier.fillMaxWidth(st.done).height(4.dp).clip(RoundedCornerShape(2.dp)).background(c.ink))
-                }
-            }
-            is UpdateState.NeedsPermission -> ActionRow("Allow Installing Updates", null, updater::openPermission)
-            UpdateState.Installing -> ActionRow("Installing", null, null)
-        }
+        if (ready) Segmented(UpdateChannel.entries.map { it.label }, channel.ordinal, {
+            updater.selectChannel(UpdateChannel.entries[it])
+        }, Modifier.padding(Space.x3))
+        else InfoRow("Channel", channel.label)
+        ActionRow("Check for Updates", null, if (ready) updater::check else null)
     }
 }
-
 @Composable
 private fun InfoRow(title: String, value: String, onTap: (() -> Unit)? = null) {
     val c = Theme.colors

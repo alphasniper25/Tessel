@@ -10,6 +10,7 @@ import dev.david.tessel.core.content.SkillTree
 import dev.david.tessel.core.content.Scoring
 import dev.david.tessel.core.content.Upgrades
 import dev.david.tessel.core.content.ExpansionProfile
+import dev.david.tessel.core.equipment.ArsenalLoadout
 import java.nio.BufferUnderflowException
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -84,7 +85,20 @@ class Checkpoint(
 
     var campaignId:java.util.UUID?=null
 
+    internal var soloArsenal = ArsenalLoadout.EMPTY
+
     fun write(): ByteArray {
+        val raw = writeCampaign()
+        if (soloArsenal.items.isEmpty()) return raw
+        require(players == 1)
+        return ByteBuffer.allocate(3 + soloArsenal.bytes + raw.size).order(ByteOrder.LITTLE_ENDIAN).apply {
+            put('T'.code.toByte()).put('A'.code.toByte()).put(1)
+            soloArsenal.write(this)
+            put(raw)
+        }.array()
+    }
+
+    private fun writeCampaign(): ByteArray {
         val raw=writeLegacy()
         val id=campaignId?:return raw
         return ByteBuffer.allocate(raw.size+19).order(ByteOrder.LITTLE_ENDIAN)
@@ -173,6 +187,22 @@ class Checkpoint(
         /** Null when [bytes] are not a save this version can read. */
         fun read(bytes: ByteArray): Checkpoint? {
             if(bytes.size>32768)return null
+            if (bytes.size >= 3 && bytes[0] == 'T'.code.toByte() && bytes[1] == 'A'.code.toByte()) {
+                return try {
+                    if (bytes[2].toInt() != 1) return null
+                    val buffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+                    buffer.position(3)
+                    val loadout = ArsenalLoadout.read(buffer)
+                    val offset = buffer.position()
+                    if (buffer.remaining() < 3 || bytes[offset] != 'T'.code.toByte() ||
+                        bytes[offset+1] !in byteArrayOf('C'.code.toByte(), 'R'.code.toByte())) return null
+                    read(bytes.copyOfRange(offset, bytes.size))?.takeIf { it.players == 1 }?.also { it.soloArsenal = loadout }
+                } catch (_: IllegalArgumentException) {
+                    null
+                } catch (_: BufferUnderflowException) {
+                    null
+                }
+            }
             if(bytes.size>=22&&bytes[0].toInt()==84&&bytes[1].toInt()==82){
                 if(bytes[2].toInt()!=1||bytes[19].toInt()!=84||bytes[20].toInt()!=67)return null
                 val b=ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN);b.position(3)

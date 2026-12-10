@@ -620,6 +620,7 @@ class World(seed: Long = 1L) {
     fun capture(): Checkpoint {
         val cp = Checkpoint(difficulty, stage, tick, playerCount, phase == Phase.SHOP, bossesDown)
         val pl = players
+        if (playerCount == 1) cp.soloArsenal = pl.soloArsenal
         for (p in 0 until playerCount) {
             cp.present[p] = pl.present[p]
             cp.hp[p] = pl.hp[p]
@@ -657,7 +658,7 @@ class World(seed: Long = 1L) {
      * says which seats have a player this time; one who sat out last time,
      * or went down, comes back at half health.
      */
-    fun restore(cp: Checkpoint, seed: Long, seated: (Int) -> Boolean) {
+    fun restore(cp: Checkpoint, seed: Long, allowArsenal: Boolean = false, seated: (Int) -> Boolean) {
         reset(players = cp.players, seed = seed, difficulty = cp.difficulty)
         val pl = players
         for (p in 0 until cp.players) {
@@ -700,6 +701,7 @@ class World(seed: Long = 1L) {
             pl.present[p] = seated(p)
             if (!pl.present[p]) pl.hp[p] = 0 else if (pl.hp[p] <= 0) pl.hp[p] = max(1, pl.maxHp[p] / 2)
         }
+        if (allowArsenal && cp.players == 1) pl.applySoloArsenal(cp.soloArsenal,newRun=false)
         if (!cp.inShop) return
         stage = cp.stage
         tick = cp.tick
