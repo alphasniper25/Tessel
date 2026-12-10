@@ -10,7 +10,6 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import dev.david.tessel.core.content.CharacterDef
-import dev.david.tessel.core.content.EvolutionPreviewGeometry
 import dev.david.tessel.core.content.FinishSlot
 import dev.david.tessel.core.content.TankEvolution
 import dev.david.tessel.core.content.TankLook
@@ -36,6 +35,7 @@ internal fun R4TankPreview(
     ledger: Ledger? = null,
 ) {
     val art = remember { TankArt() }
+    val effects = remember { ArsenalGearArt() }
     val finishArt = remember { FinishArt() }
     val gear = remember(loadout) { ArsenalGearAppearance.of(loadout) }
     val finishes = remember(ledger) {
@@ -43,10 +43,7 @@ internal fun R4TankPreview(
     }
     val hasCharm = (finishes?.get(FinishSlot.CHARM.ordinal) ?: -1) >= 0
     val aim = ArsenalGearMounts.PREVIEW_AIM
-    val bounds = remember(frame,hasCharm) {
-        EvolutionPreviewGeometry.bounds(frame,
-            aimX = aim, aimY = -aim, minimumHullExtent = if(hasCharm) 1.72f else ArsenalGearMounts.MAX_HULL_EXTENT)
-    }
+    val bounds = remember(frame, hasCharm, gear) { gear.previewBounds(frame, hasCharm) }
     val palette = Theme.colors
     val ink = palette.ink.toArgb()
     val ground = palette.ground.toArgb()
@@ -55,11 +52,14 @@ internal fun R4TankPreview(
     Canvas(modifier.clipToBounds().semantics { contentDescription = frame.label }) {
         val pose = bounds.fit(size.width, size.height)
         if (pose.radius > 0f) {
-            art.draw(drawContext.canvas.nativeCanvas, pose.x, pose.y, pose.radius, aim, -aim,
+            val canvas = drawContext.canvas.nativeCanvas
+            effects.previewWake(canvas, gear, pose.x, pose.y, pose.radius, -45f)
+            art.draw(canvas, pose.x, pose.y, pose.radius, aim, -aim,
                 character, look, body, facet, ground, evolution = frame, hullHeading = -45f, gear = gear,
                 paintOverride=finishes?.let { Workshop.paint(it[FinishSlot.PAINT.ordinal]) },
                 overlaySkin=(finishes?.get(FinishSlot.SKIN.ordinal) ?: -1)>=0)
-            if(finishes!=null) finishArt.body(drawContext.canvas.nativeCanvas,finishes,pose.x,pose.y,pose.radius,-45f)
+            if (finishes != null) finishArt.body(canvas, finishes, pose.x, pose.y, pose.radius, -45f)
+            effects.previewShot(canvas, gear, frame, pose.x, pose.y, pose.radius, aim, -aim)
         }
     }
 }

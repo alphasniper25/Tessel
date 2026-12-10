@@ -32,10 +32,19 @@ class TankArt {
         FloatArray(n*2) { i -> val a=start+(i/2)*2*PI/n; if(i%2==0) cos(a).toFloat() else sin(a).toFloat() }
     }
     fun draw(c: Canvas, x: Float, y: Float, r: Float, ax: Float, ay: Float, character: CharacterDef, look: TankLook, defaultBody: Int, defaultFacet: Int, ground: Int, hurt: Boolean = false, alpha: Int = 255, evolution: TankEvolution = TankEvolution.BASIC, shieldCooldown: Int = 0, barrelCount:Int=evolution.barrels,projectileRadius:Float=TankWeaponGeometry.baseRadius(evolution),hullHeading:Float?=null,paintOverride:Int?=null,overlaySkin:Boolean=false, gear: ArsenalGearAppearance = ArsenalGearAppearance.EMPTY) {
-        val paint = paintOverride ?: GarageCatalog.items.getOrNull(look.paint)?.color ?: 0
+        val savedPaint = GarageCatalog.items.getOrNull(look.paint)?.color ?: 0
+        val equipmentBody = gear.body
+        val paint = paintOverride ?: savedPaint.takeIf { it != 0 } ?: equipmentBody?.color ?: 0
         val body = if (paint == 0 || hurt) defaultBody else paint
-        val facet = if (paint == 0 || hurt) defaultFacet else if(paintOverride!=null)dev.david.tessel.design.mix(paint,-1,.25f) else cosmeticFacets[look.paint]
-        line.color = body; line.alpha = alpha; line.strokeCap = Paint.Cap.ROUND; line.strokeWidth = r * .5f
+        val facet = when {
+            paint == 0 || hurt -> defaultFacet
+            paintOverride != null || savedPaint == 0 -> dev.david.tessel.design.mix(paint, -1, .25f)
+            else -> cosmeticFacets[look.paint]
+        }
+        val bodySuppliesPaint = equipmentBody != null && savedPaint == 0 && paintOverride == null
+        val weaponBody = if (bodySuppliesPaint) defaultBody else body
+        val weaponFacet = if (bodySuppliesPaint) defaultFacet else facet
+        line.color = weaponBody; line.alpha = alpha; line.strokeCap = Paint.Cap.ROUND; line.strokeWidth = r * .5f
         // Normalize the aim once; all positions are derived from the same
         // physical mount as the shot simulation, with flat muzzle faces.
         val aimLen=hypot(ax,ay)
@@ -43,7 +52,7 @@ class TankArt {
         val uy=if(aimLen>.0001f)ay/aimLen else 0f
         val heading = hullHeading ?: Math.toDegrees(atan2(uy, ux).toDouble()).toFloat()
         val shape = GarageCatalog.hull(look, character)
-        val gearMounts = if (gear === ArsenalGearAppearance.EMPTY) null else ArsenalGearMounts.hull(evolution, shape)
+        val gearMounts = if (gear === ArsenalGearAppearance.EMPTY) null else ArsenalGearMounts.hull(evolution, shape, equipmentBody?.shape)
         val weaponGear = gearMounts != null && ArsenalGearMounts.hasProjectileMounts(evolution)
         if (gearMounts != null) gearArt.drawTracks(c, x, y, r, heading, gearMounts, gear, alpha)
         val mounts=TankWeaponGeometry.mounts(evolution,barrelCount,projectileRadius)
@@ -54,10 +63,10 @@ class TankArt {
             val left=mounts.first();val right=mounts.last()
             val lx=x+(ux*left.rootX-uy*left.rootY)*r;val ly=y+(uy*left.rootX+ux*left.rootY)*r
             val rx=x+(ux*right.rootX-uy*right.rootY)*r;val ry=y+(uy*right.rootX+ux*right.rootY)*r
-            line.color=body;line.alpha=alpha;line.strokeCap=Paint.Cap.ROUND
+            line.color=weaponBody;line.alpha=alpha;line.strokeCap=Paint.Cap.ROUND
             line.strokeWidth=max(.38f,mounts.maxOf{it.width}*.68f)*r
             c.drawLine(lx,ly,rx,ry,line)
-            line.color=facet;line.strokeWidth=r*.11f;c.drawLine(lx,ly,rx,ry,line)
+            line.color=weaponFacet;line.strokeWidth=r*.11f;c.drawLine(lx,ly,rx,ry,line)
         }
         for(k in mounts.indices){
             val m=mounts[k]
@@ -72,7 +81,7 @@ class TankArt {
             barrelPath.lineTo(tx+dy*w1,ty-dx*w1)
             barrelPath.lineTo(bx+dy*w0,by-dx*w0)
             barrelPath.close()
-            fill.color=body;fill.alpha=alpha;c.drawPath(barrelPath,fill)
+            fill.color=weaponBody;fill.alpha=alpha;c.drawPath(barrelPath,fill)
             line.color=ground;line.alpha=alpha;line.strokeCap=Paint.Cap.BUTT;line.strokeWidth=r*.055f
             c.drawPath(barrelPath,line)
             // Dark muzzle slot sits just inside the physical endpoint.
@@ -82,7 +91,7 @@ class TankArt {
                 // Owned turret cosmetics change the sleeve detail only, not
                 // the firing position or number of effective barrels.
                 val t=(turret.barrelLength/1.65f).coerceIn(.50f,1f)
-                line.color=facet;line.alpha=alpha;line.strokeWidth=r*.085f
+                line.color=weaponFacet;line.alpha=alpha;line.strokeWidth=r*.085f
                 val sx=tx-dx*r*(.12f+.20f*t);val sy=ty-dy*r*(.12f+.20f*t)
                 c.drawLine(sx-dy*w1*.78f,sy+dx*w1*.78f,sx+dy*w1*.78f,sy-dx*w1*.78f,line)
                 if(turret.barrels>1){
@@ -95,7 +104,9 @@ class TankArt {
         c.save()
         c.rotate(heading, x, y)
         fill.color = body; fill.alpha = alpha
-        if (shape==HullVisual.CRAWLER || shape==HullVisual.HOVER || shape==HullVisual.WEDGE) {
+        if (equipmentBody != null) {
+            gearArt.drawBody(c, equipmentBody.shape, x, y, r, body, facet, ground, alpha)
+        } else if (shape==HullVisual.CRAWLER || shape==HullVisual.HOVER || shape==HullVisual.WEDGE) {
             c.save();c.translate(x,y);c.scale(r,r)
             for(side in SIDES){
                 c.save();c.scale(1f,side)
@@ -159,7 +170,7 @@ class TankArt {
                 val dx=cos(a);val dy=sin(a);line.color=energy;line.strokeWidth=r*.12f
                 c.drawLine(x+dx*r*.83f,y+dy*r*.83f,x+dx*r*1.01f,y+dy*r*1.01f,line)}
         }
-        if (gearMounts != null) gearArt.drawHull(c, x, y, r, shape, evolution, gearMounts, gear, alpha)
+        if (gearMounts != null) gearArt.drawHull(c, x, y, r, evolution, gearMounts, gear, alpha)
         if(evolution.melee){
             line.color=if(shieldCooldown==0) facet else body;line.alpha=if(shieldCooldown==0) 255 else 100
             line.strokeWidth=r*.11f;oval.set(x-r*1.35f,y-r*1.35f,x+r*1.35f,y+r*1.35f)

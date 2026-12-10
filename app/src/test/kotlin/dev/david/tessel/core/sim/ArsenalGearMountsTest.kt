@@ -4,7 +4,13 @@ import dev.david.tessel.core.content.EvolutionPreviewGeometry
 import dev.david.tessel.core.content.HullVisual
 import dev.david.tessel.core.content.TankEvolution
 import dev.david.tessel.core.content.TankWeaponGeometry
+import dev.david.tessel.core.equipment.ArsenalArchetype
+import dev.david.tessel.core.equipment.ArsenalItem
+import dev.david.tessel.core.equipment.ArsenalRarity
+import dev.david.tessel.platform.game.ArsenalBodyShape
+import dev.david.tessel.platform.game.ArsenalBodyVisual
 import dev.david.tessel.platform.game.ArsenalGearMounts
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
@@ -33,7 +39,7 @@ class ArsenalGearMountsTest {
                         assertEquals(mount.muzzleX(aimX, aimY) * scale, (rootX + dx * mount.length) * scale, .0001f)
                         assertEquals(mount.muzzleY(aimX, aimY) * scale, (rootY + dy * mount.length) * scale, .0001f)
                     }
-                    for (back in listOf(ArsenalGearMounts.AMMO_BACK, ArsenalGearMounts.BARREL_BACK, ArsenalGearMounts.RAIL_BACK)) {
+                    for (back in listOf(ArsenalGearMounts.BARREL_BACK, ArsenalGearMounts.RAIL_BACK)) {
                         assertTrue(frame.label, back > 0f && back < mount.length)
                         val cx = mount.muzzleX(aimX, aimY) - dx * back - rootX
                         val cy = mount.muzzleY(aimX, aimY) - dy * back - rootY
@@ -43,6 +49,28 @@ class ArsenalGearMountsTest {
                     }
                 }
             }
+        }
+    }
+
+    @Test fun allBodyVariantsAreSymmetricAndIndependentOfRarity() {
+        val seen = (1L..6L).map { id ->
+            val base = ArsenalItem(id, ArsenalArchetype.LAMINATE_ARMOR, ArsenalRarity.COMMON, 3)
+            val upgraded = base.copy(rarity = ArsenalRarity.MYTHIC, percent = ArsenalRarity.MYTHIC.rollRange.first)
+            val visual = ArsenalBodyVisual.of(base)
+            assertEquals(visual, ArsenalBodyVisual.of(upgraded))
+            val vertices = visual.shape.vertices.toList().chunked(2)
+            assertTrue(vertices.all { (x, y) ->
+                abs(hypot(x, y) - 1f) < .00001f &&
+                    vertices.any { (sx, sy) -> abs(sx - x) < .00001f && abs(sy + y) < .00001f }
+            })
+            visual
+        }
+        assertEquals(ArsenalBodyShape.entries.toSet(), seen.map { it.shape }.toSet())
+        assertEquals(6, seen.map { it.color }.toSet().size)
+        for (frame in TankEvolution.entries) for (shape in ArsenalBodyShape.entries) {
+            val hull = ArsenalGearMounts.hull(frame, HullVisual.CIRCLE, shape)
+            assertTrue(hypot(hull.trackHalfLength, hull.trackY + hull.trackHalfWidth) <= ArsenalGearMounts.MAX_HULL_EXTENT)
+            assertTrue(hull.engineX + .17f * hull.engineScale < 0f)
         }
     }
 

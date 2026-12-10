@@ -239,6 +239,11 @@ class CosmeticBursts{
     private val widths=FloatArray(n){1f}
     private var next=0
     private var active=0
+    internal fun clear() {
+        kinds.fill(-1)
+        next = 0
+        active = 0
+    }
     fun add(index:Int,x:Float,y:Float,tick:Int,heading:Float=0f){if(index<0 && index!=FinishArt.STANDARD_FLASH && index!=FinishArt.STANDARD_HIT)return;val i=next;next=(i+1)%n;if(kinds[i]==-1)active++;xs[i]=x;ys[i]=y;mounted[i]=false;widths[i]=1f;kinds[i]=index;ticks[i]=tick;angles[i]=heading}
     fun barrel(index:Int,m:dev.david.tessel.core.content.BarrelMount,tick:Int){
         val i=next

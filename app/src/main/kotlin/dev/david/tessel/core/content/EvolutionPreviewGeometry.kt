@@ -32,6 +32,8 @@ internal object EvolutionPreviewGeometry{
         aimX: Float = 0f,
         aimY: Float = -1f,
         minimumHullExtent: Float = 0f,
+        weaponEffectReach: Float = 0f,
+        weaponEffectMargin: Float = 0f,
     ): EvolutionPreviewBounds {
         val hull = max(if (frame.melee) 1.41f else 1.03f, minimumHullExtent)
         var left=-hull;var top=-hull;var right=hull;var bottom=hull
@@ -53,6 +55,9 @@ internal object EvolutionPreviewGeometry{
                 // The four polygon vertices used by TankArt, in mount space.
                 include(m.rootX-m.dy*rootHalf,m.rootY+m.dx*rootHalf)
                 include(m.tipX-m.dy*tipHalf,m.tipY+m.dx*tipHalf)
+            }
+            if (weaponEffectReach > 0f && !frame.melee && !frame.drones) {
+                include(m.tipX + m.dx * weaponEffectReach, m.tipY + m.dy * weaponEffectReach, weaponEffectMargin)
             }
         }
         return EvolutionPreviewBounds(left,top,right,bottom)

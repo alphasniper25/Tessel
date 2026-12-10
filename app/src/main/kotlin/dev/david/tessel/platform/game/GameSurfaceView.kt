@@ -1556,6 +1556,8 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
 
     /** Turns what happened this frame into shards, haptics and menu changes, then forgets it. */
     private fun react(ev: Events, now: Long) {
+        val shown = if (playingAs == Role.CLIENT) client?.view ?: world else world
+        renderer.bindArsenal(shown)
         for (i in 0 until ev.count) {
             val visual=when(ev.kind[i]){
                 Events.SHOT->FinishSlot.MUZZLE
@@ -1565,7 +1567,6 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
                 else->null
             }
             if(visual!=null){
-                val shown=if(playingAs==Role.CLIENT)client?.view?:world else world
                 val owner=when(visual){FinishSlot.HIT->ev.ref[i]-1;FinishSlot.BREAK->ev.owner[i];else->ev.who[i]}
                 if(owner in 0 until shown.playerCount){
                 val id=shown.players.finishes[owner][visual.ordinal]

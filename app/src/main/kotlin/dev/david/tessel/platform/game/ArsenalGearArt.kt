@@ -3,27 +3,97 @@ package dev.david.tessel.platform.game
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.RectF
+import dev.david.tessel.core.content.Balance
 import dev.david.tessel.core.content.BarrelMount
+import dev.david.tessel.core.content.EvolutionPreviewBounds
+import dev.david.tessel.core.content.EvolutionPreviewGeometry
 import dev.david.tessel.core.content.HullVisual
 import dev.david.tessel.core.content.TankEvolution
+import dev.david.tessel.core.content.TankWeaponGeometry
+import dev.david.tessel.core.content.Workshop
 import dev.david.tessel.core.equipment.ArsenalArchetype
 import dev.david.tessel.core.equipment.ArsenalItem
 import dev.david.tessel.core.equipment.ArsenalLoadout
 import dev.david.tessel.core.equipment.ArsenalSlot
+import dev.david.tessel.design.mix
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.sin
 
 /** Visual slots are rebuilt only when the frozen loadout changes. Rank and rarity do not repaint a hull. */
-class ArsenalGearAppearance private constructor(private val slots: Array<ArsenalArchetype?>) {
-    internal operator fun get(slot: ArsenalSlot): ArsenalArchetype? = slots[slot.ordinal]
+class ArsenalGearAppearance private constructor(private val slots: Array<ArsenalItem?>) {
+    internal operator fun get(slot: ArsenalSlot): ArsenalArchetype? = slots[slot.ordinal]?.archetype
+    internal val body = slots[ArsenalSlot.BODY.ordinal]?.let { ArsenalBodyVisual.of(it) }
+    internal val muzzle = slots[ArsenalSlot.MUZZLE_EFFECT.ordinal]?.let { ArsenalGearArt.muzzleFinish(it) } ?: -1
+    internal val impact = slots[ArsenalSlot.IMPACT_EFFECT.ordinal]?.let { ArsenalGearArt.impactFinish(it) } ?: -1
+    internal val track = slots[ArsenalSlot.TRACK_EFFECT.ordinal]?.let { ArsenalGearArt.trackFinish(it) } ?: -1
+    internal val exhaust = slots[ArsenalSlot.EXHAUST_EFFECT.ordinal]?.let { ArsenalGearArt.exhaustColor(it) }
+    internal val ammo = this[ArsenalSlot.AMMO]?.let { ArsenalGearArt.ammoColor(it) }
+
+    internal fun previewBounds(frame: TankEvolution, hasCharm: Boolean = false): EvolutionPreviewBounds {
+        val hasWeapons = ArsenalGearMounts.hasProjectileMounts(frame)
+        val reach = when {
+            impact >= 0 -> 1.13f
+            ammo != null -> .55f
+            muzzle >= 0 -> .75f
+            else -> 0f
+        }
+        val hullExtent = when {
+            !hasWeapons && impact >= 0 -> 2.40f
+            track >= 0 || exhaust != null -> 1.83f
+            hasCharm -> 1.72f
+            else -> ArsenalGearMounts.MAX_HULL_EXTENT
+        }
+        val aim = ArsenalGearMounts.PREVIEW_AIM
+        return EvolutionPreviewGeometry.bounds(frame,
+            aimX = aim, aimY = -aim, minimumHullExtent = hullExtent,
+            weaponEffectReach = reach, weaponEffectMargin = if (impact >= 0) .65f else .20f)
+    }
 
     companion object {
         val EMPTY = ArsenalGearAppearance(arrayOfNulls(ArsenalSlot.entries.size))
 
         internal fun of(loadout: ArsenalLoadout): ArsenalGearAppearance {
             if (loadout.items.isEmpty()) return EMPTY
-            val slots = arrayOfNulls<ArsenalArchetype>(ArsenalSlot.entries.size)
-            for (item in loadout.items) slots[item.slot.ordinal] = item.archetype
+            val slots = arrayOfNulls<ArsenalItem>(ArsenalSlot.entries.size)
+            for (item in loadout.items) slots[item.slot.ordinal] = item
             return ArsenalGearAppearance(slots)
+        }
+    }
+}
+
+internal enum class ArsenalBodyShape(val sides: Int, val start: Double = 0.0) {
+    CIRCLE(0), TRIANGLE(3), HEXAGON(6), SQUARE(4, PI / 4), PENTAGON(5), OCTAGON(8, PI / 8);
+
+    val vertices = FloatArray(sides * 2) { entry ->
+        val angle = start + (entry / 2) * 2 * PI / sides
+        if (entry % 2 == 0) cos(angle).toFloat() else sin(angle).toFloat()
+    }
+
+    fun outline(path: Path, x: Float, y: Float, r: Float) {
+        path.rewind()
+        if (sides == 0) {
+            path.addCircle(x, y, r, Path.Direction.CW)
+        } else {
+            path.moveTo(x + r * vertices[0], y + r * vertices[1])
+            for (index in 2 until vertices.size step 2) {
+                path.lineTo(x + r * vertices[index], y + r * vertices[index + 1])
+            }
+            path.close()
+        }
+    }
+}
+
+internal data class ArsenalBodyVisual(val shape: ArsenalBodyShape, val color: Int) {
+    companion object {
+        private val colors = intArrayOf(0xFFCFD0D2.toInt(), 0xFF64846A.toInt(), 0xFF477D9F.toInt(),
+            0xFF8270A9.toInt(), 0xFFB39B72.toInt(), 0xFFAA5358.toInt())
+
+        fun of(item: ArsenalItem): ArsenalBodyVisual {
+            val index = ((item.id - 1) % ArsenalBodyShape.entries.size).toInt()
+            return ArsenalBodyVisual(ArsenalBodyShape.entries[index], colors[index])
         }
     }
 }
@@ -34,21 +104,20 @@ internal object ArsenalGearMounts {
     const val MAX_HULL_EXTENT = 1.26f
     const val BARREL_BACK = .214f
     const val RAIL_BACK = .315f
-    const val AMMO_BACK = .126f
 
     data class Hull(
-        val armorRadius: Float,
         val engineX: Float,
+        val engineScale: Float,
         val trackY: Float,
         val trackHalfLength: Float,
         val trackHalfWidth: Float,
     )
 
-    private val round = Hull(.79f, -.61f, .86f, .71f, .16f)
-    private val square = Hull(.57f, -.46f, .71f, .67f, .16f)
-    private val diamond = Hull(.56f, -.51f, .61f, .66f, .15f)
-    private val hex = Hull(.68f, -.59f, .77f, .70f, .16f)
-    private val pod = Hull(.38f, -.44f, .88f, .65f, .13f)
+    private val round = Hull(-.61f, 1f, .86f, .71f, .16f)
+    private val square = Hull(-.46f, .78f, .71f, .67f, .16f)
+    private val diamond = Hull(-.51f, .78f, .61f, .66f, .15f)
+    private val hex = Hull(-.59f, 1f, .77f, .70f, .16f)
+    private val pod = Hull(-.44f, .78f, .88f, .65f, .13f)
     private val byShape = HullVisual.entries.map { shape ->
         when (shape) {
             HullVisual.CLASS, HullVisual.CIRCLE -> round
@@ -59,9 +128,16 @@ internal object ArsenalGearMounts {
         }
     }
     private val carrier = byShape.map { it.copy(trackHalfLength = it.trackHalfLength * .78f) }
+    private val byBody = listOf(round, Hull(-.30f, .73f, .88f, .60f, .13f), hex, square,
+        Hull(-.57f, .86f, .85f, .68f, .14f), round)
+    private val bodyCarrier = byBody.map { it.copy(trackHalfLength = it.trackHalfLength * .78f) }
 
-    fun hull(frame: TankEvolution, shape: HullVisual): Hull =
-        if (frame.drones) carrier[shape.ordinal] else byShape[shape.ordinal]
+    fun hull(frame: TankEvolution, shape: HullVisual, body: ArsenalBodyShape? = null): Hull =
+        if (body != null) {
+            (if (frame.drones) bodyCarrier else byBody)[body.ordinal]
+        } else {
+            (if (frame.drones) carrier else byShape)[shape.ordinal]
+        }
 
     fun hasProjectileMounts(frame: TankEvolution): Boolean = !frame.melee && !frame.drones
 
@@ -76,7 +152,35 @@ internal object ArsenalGearMounts {
 internal class ArsenalGearArt {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val path = Path()
-    private val oval = RectF()
+    private val finishes = FinishArt()
+
+    fun drawBody(
+        canvas: Canvas, shape: ArsenalBodyShape, x: Float, y: Float, radius: Float,
+        body: Int, facet: Int, ground: Int, alpha: Int,
+    ) {
+        shape.outline(path, x, y, radius)
+        color(body, alpha)
+        canvas.drawPath(path, paint)
+        canvas.save()
+        canvas.clipPath(path)
+        val seamX = x - radius * .5f
+        val seamY = radius * .8660254f
+        path.rewind()
+        path.moveTo(x, y)
+        path.lineTo(seamX, y - seamY)
+        path.lineTo(x - radius * 2f, y - seamY)
+        path.lineTo(x - radius * 2f, y + seamY)
+        path.lineTo(seamX, y + seamY)
+        path.close()
+        color(facet, alpha)
+        canvas.drawPath(path, paint)
+        color(ground, alpha)
+        paint.strokeWidth = radius * .08f
+        canvas.drawLine(x, y, x + radius, y, paint)
+        canvas.drawLine(x, y, seamX, y - seamY, paint)
+        canvas.drawLine(x, y, seamX, y + seamY, paint)
+        canvas.restore()
+    }
 
     fun drawTracks(
         canvas: Canvas, x: Float, y: Float, radius: Float, heading: Float,
@@ -111,28 +215,34 @@ internal class ArsenalGearArt {
     }
 
     fun drawHull(
-        canvas: Canvas, x: Float, y: Float, radius: Float, shape: HullVisual, frame: TankEvolution,
+        canvas: Canvas, x: Float, y: Float, radius: Float, frame: TankEvolution,
         mounts: ArsenalGearMounts.Hull, gear: ArsenalGearAppearance, alpha: Int,
     ) {
-        val armorItem = gear[ArsenalSlot.ARMOR]
         val engineItem = gear[ArsenalSlot.ENGINE]
         val moduleItem = gear[ArsenalSlot.MODULE]
-        if (armorItem == null && engineItem == null && moduleItem == null) return
+        val hasVents = gear[ArsenalSlot.REAR_VENTS] != null
+        val secondary = gear[ArsenalSlot.SECONDARY_MODULE] != null
+        val additional = gear[ArsenalSlot.ADDITIONAL_MODULE] != null
+        if (engineItem == null && moduleItem == null && !hasVents && !secondary && !additional) return
         canvas.save()
         canvas.translate(x, y)
         canvas.scale(radius, radius)
-        if (armorItem != null) {
-            // Tighten the sweep on the older shallow cosmetic hulls.
-            armor(canvas, mounts.armorRadius, armorItem == ArsenalArchetype.IMPACT_ARMOR, alpha,
-                shallow = shape == HullVisual.CRAWLER || shape == HullVisual.HOVER || shape == HullVisual.WEDGE)
+        if (hasVents) {
+            canvas.save()
+            canvas.translate(mounts.engineX + .16f, 0f)
+            canvas.scale(mounts.engineScale, mounts.engineScale)
+            vents(canvas, alpha)
+            canvas.restore()
         }
         if (engineItem != null) {
             canvas.save()
             canvas.translate(mounts.engineX, 0f)
-            if (mounts.armorRadius < .6f) canvas.scale(.78f, .78f)
+            canvas.scale(mounts.engineScale, mounts.engineScale)
             engine(canvas, engineItem == ArsenalArchetype.SURGE_ENGINE, alpha)
             canvas.restore()
         }
+        if (secondary) modulePair(canvas, alpha)
+        if (additional) moduleRing(canvas, alpha)
         if (moduleItem != null) {
             module(canvas, moduleItem == ArsenalArchetype.FLEET_MODULE, alpha)
             if (frame.drones && moduleItem == ArsenalArchetype.FLEET_MODULE) {
@@ -144,17 +254,38 @@ internal class ArsenalGearArt {
         canvas.restore()
     }
 
-    private fun armor(canvas: Canvas, radius: Float, impact: Boolean, alpha: Int, shallow: Boolean = false) {
-        oval.set(-radius, -radius, radius, radius)
+    private fun vents(canvas: Canvas, alpha: Int) {
+        for (side in -1..1 step 2) {
+            val y = side * .255f
+            color(EDGE, alpha)
+            canvas.drawRoundRect(-.14f, y - .06f, .11f, y + .06f, .025f, .025f, paint)
+            color(LIGHT_STEEL, alpha)
+            paint.strokeWidth = .028f
+            for (vent in -1..1) {
+                canvas.drawLine(vent * .063f, y - .032f, vent * .063f, y + .032f, paint)
+            }
+        }
+    }
+
+    private fun modulePair(canvas: Canvas, alpha: Int) {
+        for (side in -1..1 step 2) {
+            val y = .42f * side
+            color(EDGE, alpha)
+            canvas.drawRoundRect(-.20f, y - .067f, .055f, y + .067f, .05f, .05f, paint)
+            color(LIGHT_STEEL, alpha)
+            canvas.drawRoundRect(-.16f, y - .033f, .022f, y + .033f, .03f, .03f, paint)
+        }
+    }
+
+    private fun moduleRing(canvas: Canvas, alpha: Int) {
         color(EDGE, alpha)
         paint.style = Paint.Style.STROKE
-        paint.strokeWidth = if (impact) .16f else .129f
-        val sweep = if (shallow) 34f else 50f
-        for (sector in 0..2) canvas.drawArc(oval, 60f + 120f * sector - sweep / 2f, sweep, false, paint)
-        color(if (impact) LIGHT_STEEL else STEEL, alpha)
+        paint.strokeWidth = .081f
+        canvas.drawCircle(0f, 0f, .34f, paint)
+        color(LIGHT_STEEL, alpha)
         paint.style = Paint.Style.STROKE
-        paint.strokeWidth = if (impact) .105f else .082f
-        for (sector in 0..2) canvas.drawArc(oval, 60f + 120f * sector - sweep / 2f, sweep, false, paint)
+        paint.strokeWidth = .038f
+        canvas.drawCircle(0f, 0f, .34f, paint)
         paint.style = Paint.Style.FILL
     }
 
@@ -206,7 +337,6 @@ internal class ArsenalGearArt {
         radius: Float, mount: BarrelMount, gear: ArsenalGearAppearance, alpha: Int,
     ) {
         val barrel = gear[ArsenalSlot.BARREL]
-        val ammo = gear[ArsenalSlot.AMMO]
         if (barrel != null) {
             muzzleBand(canvas, x, y, dx, dy, radius, mount, ArsenalGearMounts.BARREL_BACK,
                 .44f, .098f, STEEL, alpha)
@@ -214,10 +344,6 @@ internal class ArsenalGearArt {
                 muzzleBand(canvas, x, y, dx, dy, radius, mount, ArsenalGearMounts.RAIL_BACK,
                     .40f, .046f, LIGHT_STEEL, alpha)
             }
-        }
-        if (ammo != null) {
-            muzzleBand(canvas, x, y, dx, dy, radius, mount, ArsenalGearMounts.AMMO_BACK,
-                .38f, .045f, ammoColor(ammo), alpha)
         }
     }
 
@@ -242,6 +368,93 @@ internal class ArsenalGearArt {
             bx + dy * halfWidth, by - dx * halfWidth, paint)
     }
 
+    fun exhaust(canvas: Canvas, color: Int, x: Float, y: Float, radius: Float, heading: Float, alpha: Int) {
+        canvas.save()
+        canvas.translate(x, y)
+        canvas.rotate(heading)
+        canvas.scale(radius, radius)
+        color(color, alpha)
+        path.rewind()
+        path.moveTo(.27f, -.072f)
+        path.lineTo(-.18f, -.10f)
+        path.lineTo(-.53f, 0f)
+        path.lineTo(-.18f, .10f)
+        path.lineTo(.27f, .072f)
+        path.close()
+        canvas.drawPath(path, paint)
+        color(LIGHT_STEEL, alpha)
+        paint.strokeWidth = .039f
+        canvas.drawLine(-.28f, 0f, .17f, 0f, paint)
+        canvas.restore()
+    }
+
+    fun previewWake(canvas: Canvas, gear: ArsenalGearAppearance, x: Float, y: Float, radius: Float, heading: Float) {
+        if (gear.track < 0 && gear.exhaust == null) return
+        val angle = Math.toRadians(heading.toDouble())
+        val lim = 2
+        for (sample in 0..lim) {
+            val distance = radius * (1f + sample * .25f)
+            val tailX = x - distance * cos(angle).toFloat()
+            val tailY = y - distance * sin(angle).toFloat()
+            val alpha = 210 - sample * 55
+            if (gear.track >= 0) finishes.mark(canvas, gear.track, tailX, tailY, radius, heading, alpha)
+            gear.exhaust?.let { exhaust(canvas, it, tailX, tailY, radius, heading, alpha) }
+        }
+    }
+
+    fun previewShot(
+        canvas: Canvas, gear: ArsenalGearAppearance, frame: TankEvolution,
+        x: Float, y: Float, radius: Float, aimX: Float, aimY: Float,
+    ) {
+        if (gear.muzzle < 0 && gear.impact < 0 && gear.ammo == null) return
+        val mounts = TankWeaponGeometry.projectileMounts(frame)
+        if (gear.muzzle >= 0) {
+            for (mount in mounts) {
+                val mx = x + radius * mount.muzzleX(aimX, aimY)
+                val my = y + radius * mount.muzzleY(aimX, aimY)
+                val dx = mount.directionX(aimX, aimY)
+                val dy = mount.directionY(aimX, aimY)
+                val heading = Math.toDegrees(atan2(dy, dx).toDouble()).toFloat()
+                val size = 10.7f * radius / Balance.PLAYER_RADIUS * FinishArt.muzzleScale(mount.tipWidth) * FinishArt.FLASH_SCALE
+                canvas.save()
+                canvas.rotate(heading, mx, my)
+                finishes.draw(canvas, gear.muzzle, mx, my, size, .2f, 214)
+                canvas.restore()
+            }
+        }
+        // A single representative trajectory prevents multi-barrel samples from concealing the tank.
+        val mount = mounts.maxByOrNull { it.tipX - .45f * abs(it.tipY) }
+        val dx = mount?.directionX(aimX, aimY) ?: aimX
+        val dy = mount?.directionY(aimX, aimY) ?: aimY
+        val mx = x + (mount?.muzzleX(aimX, aimY) ?: (1.22f * dx)) * radius
+        val my = y + (mount?.muzzleY(aimX, aimY) ?: (1.22f * dy)) * radius
+        if (mount != null) {
+            gear.ammo?.let { ammo ->
+                val native = TankWeaponGeometry.baseRadius(frame)
+                val r = TankWeaponGeometry.shotArtRadius(frame, native) * radius / Balance.PLAYER_RADIUS
+                val bx = mx + dx * radius * .55f
+                val by = my + dy * radius * .55f
+                color(ammo, 245)
+                if (frame.laser) {
+                    paint.strokeWidth = 1.35f * r
+                    canvas.drawLine(bx - dx * 1.5f * r, by - dy * 1.5f * r,
+                        bx + dx * 1.5f * r, by + dy * 1.5f * r, paint)
+                } else {
+                    canvas.drawCircle(bx, by, r, paint)
+                    if (frame.heavyCannon) {
+                        color(mix(ammo, -1, .23f), 245)
+                        canvas.drawCircle(bx, by, r * .68f, paint)
+                    }
+                }
+            }
+        }
+        if (gear.impact >= 0) {
+            val impactScale = FinishArt.impactRadius(.36f) * .68f * radius / Balance.PLAYER_RADIUS
+            finishes.impact(canvas, gear.impact, mx + dx * radius * 1.13f, my + dy * radius * 1.13f,
+                impactScale, .36f, 192)
+        }
+    }
+
     fun drawIcon(canvas: Canvas, item: ArsenalItem, x: Float, y: Float, radius: Float) {
         canvas.save()
         canvas.translate(x, y)
@@ -251,18 +464,13 @@ internal class ArsenalGearArt {
                 canvas.scale(3.55f, 3.55f)
                 engine(canvas, item.archetype == ArsenalArchetype.SURGE_ENGINE, 255)
             }
-            ArsenalSlot.ARMOR -> {
-                color(EDGE, 255)
-                hexagon(.94f)
-                canvas.drawPath(path, paint)
-                armor(canvas, .70f, item.archetype == ArsenalArchetype.IMPACT_ARMOR, 255)
-                color(STEEL, 255)
-                hexagon(.44f)
-                canvas.drawPath(path, paint)
+            ArsenalSlot.BODY -> {
+                val body = ArsenalBodyVisual.of(item)
+                drawBody(canvas, body.shape, 0f, 0f, .95f, body.color, mix(body.color, -1, .25f), EDGE, 255)
             }
             ArsenalSlot.TRACKS -> {
                 canvas.rotate(-38f)
-                tracks(canvas, ArsenalGearMounts.Hull(.65f, -.5f, .37f, .84f, .23f),
+                tracks(canvas, ArsenalGearMounts.Hull(-.5f, 1f, .37f, .84f, .23f),
                     item.archetype == ArsenalArchetype.BRACED_TRACKS, 255)
             }
             ArsenalSlot.BARREL -> {
@@ -292,6 +500,25 @@ internal class ArsenalGearArt {
                 canvas.scale(3.16f, 3.16f)
                 module(canvas, item.archetype == ArsenalArchetype.FLEET_MODULE, 255)
             }
+            ArsenalSlot.REAR_VENTS -> {
+                canvas.scale(2.4f, 2.4f)
+                vents(canvas, 255)
+            }
+            ArsenalSlot.IMPACT_EFFECT -> finishes.impact(canvas, impactFinish(item), 0f, 0f, .95f, .5f, 255)
+            ArsenalSlot.MUZZLE_EFFECT -> finishes.draw(canvas, muzzleFinish(item), -.62f, 0f, 1.03f, .2f, 255)
+            ArsenalSlot.TRACK_EFFECT -> {
+                canvas.rotate(-38f)
+                for (offset in -1..1) finishes.mark(canvas, trackFinish(item), offset * .46f, 0f, .96f, 0f, 220)
+            }
+            ArsenalSlot.EXHAUST_EFFECT -> exhaust(canvas, exhaustColor(item), .1f, 0f, 1.65f, -38f, 255)
+            ArsenalSlot.SECONDARY_MODULE -> {
+                canvas.scale(1.7f, 1.7f)
+                modulePair(canvas, 255)
+            }
+            ArsenalSlot.ADDITIONAL_MODULE -> {
+                canvas.scale(2.15f, 2.15f)
+                moduleRing(canvas, 255)
+            }
         }
         canvas.restore()
     }
@@ -311,5 +538,19 @@ internal class ArsenalGearArt {
 
         fun ammoColor(item: ArsenalArchetype): Int =
             if (item == ArsenalArchetype.PIERCING_AMMO) LIGHT_TEAL else TEAL
+
+        private fun variant(item: ArsenalItem): Int = ((item.id - 1) % 4).toInt()
+
+        // Stable finish IDs select the native motif. The equipment does not grant old shop items.
+        fun muzzleFinish(item: ArsenalItem): Int = 233 + 5 * variant(item) - Workshop.FIRST
+        fun impactFinish(item: ArsenalItem): Int = 250 + 5 * variant(item) - Workshop.FIRST
+        fun trackFinish(item: ArsenalItem): Int = 223 + variant(item) % 3 - Workshop.FIRST
+        fun exhaustColor(item: ArsenalItem): Int =
+            when (variant(item)) {
+                0 -> TEAL
+                1 -> LIGHT_TEAL
+                2 -> 0xFFA8BDF3.toInt()
+                else -> 0xFFE9BA7C.toInt()
+            }
     }
 }

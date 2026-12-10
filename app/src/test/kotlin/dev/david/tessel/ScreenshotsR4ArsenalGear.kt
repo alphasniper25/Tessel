@@ -19,7 +19,6 @@ import dev.david.tessel.core.sim.World
 import dev.david.tessel.design.Palette
 import dev.david.tessel.design.mix
 import dev.david.tessel.platform.game.ArsenalGearAppearance
-import dev.david.tessel.platform.game.ArsenalGearArt
 import dev.david.tessel.platform.game.ArsenalGearMounts
 import dev.david.tessel.platform.game.Renderer
 import dev.david.tessel.platform.game.Shards
@@ -48,7 +47,7 @@ class ScreenshotsR4ArsenalGear {
     private val body = mix(Palette.Dark.ink, background, .16f)
     private val facet = Palette.Dark.ink
     private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textSize = 14f }
-    private val full = loadout(ArsenalSlot.entries.toSet())
+    private val full = loadout(ArsenalSlot.base.toSet())
     private val none = ArsenalGearAppearance.EMPTY
 
     @Test fun beforeAfterAndAllThirtyThreeFrames() {
@@ -103,8 +102,8 @@ class ScreenshotsR4ArsenalGear {
     @Test fun nativeTrackLayerAndTwinMuzzlesFollowTheirOwnHeading() {
         val deck = TankEvolution.TWIN
         val tracks = ArsenalGearAppearance.of(loadout(setOf(ArsenalSlot.TRACKS)))
-        val ammo = ArsenalGearAppearance.of(loadout(setOf(ArsenalSlot.AMMO)))
-        val ammoColor = ArsenalGearArt.ammoColor(ArsenalArchetype.PIERCING_AMMO)
+        val barrel = ArsenalGearAppearance.of(loadout(setOf(ArsenalSlot.BARREL)))
+        val steel = Color.rgb(132, 146, 151)
         val headings = (0..7).map { 45f * it } + listOf(11f, -23.5f, 294.2f)
         val pivot = 128.5f
         for (heading in headings) {
@@ -125,7 +124,7 @@ class ScreenshotsR4ArsenalGear {
 
                 val bare = render(none)
                 val treaded = render(tracks)
-                val armed = render(ammo)
+                val armed = render(barrel)
                 fun sample(bitmap: Bitmap, localX: Float, localY: Float): Int =
                     bitmap.getPixel((pivot + radius * (hullX * localX - hullY * localY)).toInt(),
                         (pivot + radius * (hullY * localX + hullX * localY)).toInt())
@@ -138,11 +137,11 @@ class ScreenshotsR4ArsenalGear {
                 }
                 for (mount in TankWeaponGeometry.projectileMounts(deck)) {
                     val x = pivot + radius * (mount.muzzleX(aimX, aimY) -
-                        mount.directionX(aimX, aimY) * ArsenalGearMounts.AMMO_BACK)
+                        mount.directionX(aimX, aimY) * ArsenalGearMounts.BARREL_BACK)
                     val y = pivot + radius * (mount.muzzleY(aimX, aimY) -
-                        mount.directionY(aimX, aimY) * ArsenalGearMounts.AMMO_BACK)
+                        mount.directionY(aimX, aimY) * ArsenalGearMounts.BARREL_BACK)
                     val hit = (-1..1).any { dy ->
-                        (-1..1).any { dx -> armed.getPixel(x.roundToInt() + dx, y.roundToInt() + dy) == ammoColor }
+                        (-1..1).any { dx -> armed.getPixel(x.roundToInt() + dx, y.roundToInt() + dy) == steel }
                     }
                     assertTrue("muzzle at $heading/$radius", hit)
                 }
