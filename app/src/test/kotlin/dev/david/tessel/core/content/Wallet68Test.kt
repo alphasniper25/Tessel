@@ -8,6 +8,45 @@ import java.nio.file.Files
 import java.util.UUID
 
 class Wallet68Test {
+    @Test fun tankAndResearchPurchasesUseTheSelectedTestCurrencyWithoutSavingItsBalance() {
+        val ledger = Ledger()
+        val frame = TankEvolution.BASIC
+        ledger.setTestWallet(gold = true, gems = false)
+        assertTrue(ledger.canSpendAccount(DepotCurrency.GOLD, 1000))
+        assertFalse(ledger.canSpendAccount(DepotCurrency.GOLD, -1))
+        assertFalse(ledger.canSpendAccount(DepotCurrency.GEMS, 1))
+        assertFalse(ledger.checkoutTank(frame))
+
+        ledger.setTestWallet(gold = false, gems = true)
+        assertFalse(ledger.canSpendAccount(DepotCurrency.GOLD, 1))
+        assertTrue(ledger.canSpendAccount(DepotCurrency.GEMS, ledger.tankCheckoutPrice(frame)))
+        assertFalse(ledger.canSpendAccount(DepotCurrency.GEMS, -1))
+        assertTrue(ledger.checkoutTank(frame))
+        assertTrue(ledger.buyTankLevel(ledger.tankLevelQuote(frame)!!))
+        assertTrue(ledger.unlockPassiveCore())
+        assertFalse(ledger.buyResearch(1))
+
+        ledger.setTestWallet(gold = true, gems = false)
+        assertTrue(ledger.buyResearch(1))
+        val power = TankMastery.id(frame, ExpansionEffect.POWER, 1)
+        assertTrue(ledger.trainTankRank(frame, power))
+        val loaded = Ledger.read(ledger.write())!!
+        assertEquals(0, loaded.gold)
+        assertEquals(0, loaded.gems)
+        assertTrue(loaded.ownsTank(frame))
+        assertTrue(SkillGraph.owns(loaded.researchSkills, 1))
+        assertEquals(1, loaded.masteryRank(frame, ExpansionEffect.POWER))
+        assertFalse(loaded.buyTankLevel(loaded.tankLevelQuote(frame)!!))
+
+        val nextLevel = loaded.tankLevelQuote(frame)!!
+        loaded.grantTestCurrency(150, nextLevel.gems)
+        loaded.setTestWallet(gold = true, gems = false)
+        assertTrue(loaded.buyTankLevel(nextLevel))
+        loaded.setTestWallet(gold = false, gems = false)
+        assertEquals(150, loaded.gold)
+        assertEquals(0, loaded.gems)
+    }
+
     @Test fun previousSaveAddsWalletOnlyWhenNeededAndDuplicateTotalsSurviveRestart(){
         val old=Ledger().apply{grantTestCurrency(321,7)}.write()
         val account=Ledger.read(old)!!

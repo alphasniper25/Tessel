@@ -180,12 +180,25 @@ class Tally {
 class Ledger {
     internal var arsenalInventory: dev.david.tessel.core.equipment.ArsenalInventory? = null
 
-    internal fun spendArsenal(gold: Int, gems: Int): Boolean {
-        if (gold < 0 || gems < 0 || infiniteGold || infiniteGems || researchCores < gold || gemBalance < gems) return false
-        researchCores -= gold
-        gemBalance -= gems
+    fun canSpendAccount(currency: DepotCurrency, price: Int): Boolean =
+        price >= 0 && when (currency) {
+            DepotCurrency.GOLD -> infiniteGold || researchCores >= price
+            DepotCurrency.GEMS -> infiniteGems || gemBalance >= price
+        }
+
+    internal fun spendAccount(gold: Int = 0, gems: Int = 0): Boolean {
+        if (!canSpendAccount(DepotCurrency.GOLD, gold) || !canSpendAccount(DepotCurrency.GEMS, gems)) return false
+        if (!infiniteGold) researchCores -= gold
+        if (!infiniteGems) gemBalance -= gems
         return true
     }
+
+    private fun spendAccount(currency: DepotCurrency, price: Int): Boolean = when (currency) {
+        DepotCurrency.GOLD -> spendAccount(gold = price)
+        DepotCurrency.GEMS -> spendAccount(gems = price)
+    }
+
+    internal val canEarnAccountRewards get() = !infiniteGold && !infiniteGems
 
     /** Credit a conservative current equivalent because old saves do not record historical prices. */
     internal fun creditRetiredResearch() {
@@ -215,6 +228,7 @@ class Ledger {
         return true
     }
     fun claimTask(m:TaskMetric,milestone:Boolean,day:Long,expected:Long):Boolean{
+        if (!canEarnAccountRewards) return false
         val prize=CampaignBook.prize(m,milestone)
         if(prize.gold>Int.MAX_VALUE-researchCores||prize.gems>PassiveExpansion.MAX_GEMS-gemBalance)return false
         if(!campaign.claim(m,milestone,day,expected))return false
@@ -443,10 +457,9 @@ class Ledger {
     }
 
     fun buyTankLevel(quote:TankLevelQuote):Boolean {
-        if(tankLevelQuote(quote.frame)!=quote || gems<quote.gems)return false
+        if(tankLevelQuote(quote.frame)!=quote || !canSpendAccount(DepotCurrency.GEMS, quote.gems))return false
         if(!campaign.finishLevel(quote.frame))return false
-        if(!infiniteGems)gemBalance-=quote.gems
-        return true
+        return spendAccount(gems = quote.gems)
     }
 
     fun canTrainTankAbility(frame:TankEvolution,id:String)=freeTankUpgrades(frame)>0 && Techniques.rankOf(frame,id)>1 && canBuyTankResearch(frame,id,Int.MAX_VALUE)
@@ -467,17 +480,16 @@ class Ledger {
     fun revealsTank(frame: TankEvolution) = ownsTank(frame) || tankCore && researchVisible(frame) &&
         OrganicResearch.parent(frame)?.let(::ownsTank) != false
     fun buyTankCore(): Boolean {
-        if (tankCore || gems < B.Organic.coreGems) return false
-        if (!infiniteGems) gemBalance -= B.Organic.coreGems
+        if (tankCore || !spendAccount(gems = B.Organic.coreGems)) return false
         tankCore = true
         return true
     }
     internal fun ownsBridge(b: OrganicResearch.Bridge) = bridgeMask and (1L shl b.index) != 0L
-    internal fun canBuyBridge(b: OrganicResearch.Bridge) = !ownsBridge(b) && ownsTank(b.a) && ownsTank(b.b) && gems >= b.gems
+    internal fun canBuyBridge(b: OrganicResearch.Bridge) = !ownsBridge(b) && ownsTank(b.a) && ownsTank(b.b) &&
+        canSpendAccount(DepotCurrency.GEMS, b.gems)
     fun buyBridge(id: String): Boolean {
         val b = OrganicResearch.bridges.firstOrNull { it.id == id } ?: return false
-        if (!canBuyBridge(b)) return false
-        if (!infiniteGems) gemBalance -= b.gems
+        if (!canBuyBridge(b) || !spendAccount(gems = b.gems)) return false
         bridgeMask = bridgeMask or (1L shl b.index)
         return true
     }
@@ -540,10 +552,10 @@ class Ledger {
     }
     fun canBuyAbility(f:TankEvolution,choice:Int):Boolean =
         choice in 1..3 && ownsTank(f) && !abilityUnlocked(f,choice) && abilityLevel(f)>=Techniques.earlyLevels[choice] &&
-            (choice!=3 || campaign.stagesWith(f)>=B.Abilities.specialistGemStages) && gems>=Techniques.unlockGems[choice]
+            (choice!=3 || campaign.stagesWith(f)>=B.Abilities.specialistGemStages) &&
+            canSpendAccount(DepotCurrency.GEMS, Techniques.unlockGems[choice])
     fun buyAbility(f:TankEvolution,choice:Int):Boolean {
-        if(!canBuyAbility(f,choice))return false
-        if(!infiniteGems)gemBalance-=Techniques.unlockGems[choice]
+        if(!canBuyAbility(f,choice) || !spendAccount(gems = Techniques.unlockGems[choice]))return false
         campaign.unlockAbility(f,choice)
         return true
     }
@@ -585,15 +597,15 @@ class Ledger {
     private fun scaled(price:Int,percent:Int)=((price.toLong()*percent+99)/100).toInt()
     fun layerPrice(layer:Int)=scaled(GeneralProgress.gemPrice(layer,effectiveRank(GeneralTrack.REFRESH)),B.Organic.generalGemPercent)
     fun repeatPrice(rank:Int)=scaled(GeneralProgress.goldPrice(rank,effectiveRank(GeneralTrack.TRADE)),B.Organic.generalGoldPercent)
-    fun canBuyLayer(t:GeneralTrack)=arsenalInventory==null&&gates(t)<B.Organic.generalCycleLayers&&GeneralProgress.canGate(researchSkills,t,rank(t),gates(t),Int.MAX_VALUE,effectiveRank(GeneralTrack.REFRESH))&&gems>=layerPrice(gates(t))
-    fun canBuyRepeat(t:GeneralTrack)=arsenalInventory==null&&rank(t)<B.Organic.generalCycleLayers*GeneralProgress.PER_LAYER&&GeneralProgress.canRank(rank(t),gates(t),Int.MAX_VALUE,effectiveRank(GeneralTrack.TRADE))&&gold>=repeatPrice(rank(t))
+    fun canBuyLayer(t:GeneralTrack)=arsenalInventory==null&&gates(t)<B.Organic.generalCycleLayers&&GeneralProgress.canGate(researchSkills,t,rank(t),gates(t),Int.MAX_VALUE,effectiveRank(GeneralTrack.REFRESH))&&canSpendAccount(DepotCurrency.GEMS, layerPrice(gates(t)))
+    fun canBuyRepeat(t:GeneralTrack)=arsenalInventory==null&&rank(t)<B.Organic.generalCycleLayers*GeneralProgress.PER_LAYER&&GeneralProgress.canRank(rank(t),gates(t),Int.MAX_VALUE,effectiveRank(GeneralTrack.TRADE))&&canSpendAccount(DepotCurrency.GOLD, repeatPrice(rank(t)))
     fun buyLayer(t:GeneralTrack):Boolean{
-        if(!canBuyLayer(t))return false
-        if(!infiniteGems)gemBalance-=layerPrice(gates(t));repeatGates[t.ordinal]++;return true
+        if(!canBuyLayer(t) || !spendAccount(gems = layerPrice(gates(t))))return false
+        repeatGates[t.ordinal]++;return true
     }
     fun buyRepeat(t:GeneralTrack):Boolean{
-        if(!canBuyRepeat(t))return false
-        if(!infiniteGold)researchCores-=repeatPrice(rank(t));repeatRanks[t.ordinal]++;return true
+        if(!canBuyRepeat(t) || !spendAccount(gold = repeatPrice(rank(t))))return false
+        repeatRanks[t.ordinal]++;return true
     }
     fun tankResearchPrice(id:String):Int?=TankFitting.frame(id)?.let{TankFitting.price(it,TankFitting.number(id,it)!!)}?:Techniques.purchase(id)?.price?:TankMastery.purchase(id)?.let{if(it.gate&&it.number==1)B.Organic.firstMasteryGateGems else it.price}?:PassiveExpansion.node(id)?.price?.let{it*B.Permanent.Research.gatewayMultiplier}
     /** One explicit transaction for the frame gateway and any missing family
@@ -611,27 +623,29 @@ class Ledger {
         val parent=OrganicResearch.parent(frame)
         val missing=if(family in expansions)1 else 2
         return researchVisible(frame) && !ownsTank(frame) && (parent==null || ownsTank(parent)) &&
-            expansions.size<=PassiveExpansion.MAX_OWNED-missing && gems>=tankCheckoutPrice(frame)
+            expansions.size<=PassiveExpansion.MAX_OWNED-missing && canSpendAccount(DepotCurrency.GEMS, tankCheckoutPrice(frame))
     }
     fun checkoutTank(frame:TankEvolution):Boolean{
-        if(!canCheckoutTank(frame))return false
-        if(!tankCore){if(trainedUnlock(frame))tankCore=true else check(buyTankCore())}
-        return unlockTank(frame)
+        if(!canCheckoutTank(frame) || !spendAccount(gems = tankCheckoutPrice(frame)))return false
+        tankCore=true
+        addTankOwnership(frame)
+        return true
     }
     fun canUnlockTank(frame:TankEvolution):Boolean{
         val root=PassiveExpansion.root(PassiveExpansion.frameId(frame))
         val family=PassiveExpansion.root(PassiveExpansion.familyId(frame))
         val missing=if(family in expansions)1 else 2
-        return tankCore&&revealsTank(frame)&&root !in expansions&&expansions.size<=PassiveExpansion.MAX_OWNED-missing&&gems>=tankRootPrice(frame)
+        return tankCore&&revealsTank(frame)&&root !in expansions&&expansions.size<=PassiveExpansion.MAX_OWNED-missing&&canSpendAccount(DepotCurrency.GEMS, tankRootPrice(frame))
     }
     fun unlockTank(frame:TankEvolution):Boolean{
-        if(!canUnlockTank(frame))return false
-        val price=tankRootPrice(frame)
+        if(!canUnlockTank(frame) || !spendAccount(gems = tankRootPrice(frame)))return false
+        addTankOwnership(frame)
+        return true
+    }
+    private fun addTankOwnership(frame: TankEvolution) {
         val root=PassiveExpansion.root(PassiveExpansion.frameId(frame))
         val family=PassiveExpansion.root(PassiveExpansion.familyId(frame))
-        if(!infiniteGems)gemBalance-=price
         expansions=expansions+family+root
-        return true
     }
     fun canBuyTankResearch(frame:TankEvolution,id:String)=canBuyTankResearch(frame,id,gems)
     private fun canBuyTankResearch(frame:TankEvolution,id:String,budget:Int):Boolean{
@@ -688,14 +702,14 @@ class Ledger {
         val gate=TankMastery.purchase(TankMastery.purchase(id)!!.parent) ?: return false
         if(!gate.gate || !canBuyTankResearch(frame,gate.id,budget) || expansions.size+2>PassiveExpansion.MAX_OWNED)return false
         // Both belong to the same ring and the gate is this rank's direct parent.
-        if(!free && !infiniteGems)gemBalance-=cost
+        if(!free && !spendAccount(gems = cost))return false
         expansions=expansions+gate.id+id
         return true
     }
     fun buyTankResearch(frame:TankEvolution,id:String)=buyTankResearch(frame,id,free=false)
     private fun buyTankResearch(frame:TankEvolution,id:String,free:Boolean):Boolean{
         if(!canBuyTankResearch(frame,id,if(free)Int.MAX_VALUE else gems))return false
-        if(!free && !infiniteGems)gemBalance-=tankResearchPrice(id)!!
+        if(!free && !spendAccount(gems = tankResearchPrice(id) ?: return false))return false
         expansions=expansions+id
         return true
     }
@@ -722,10 +736,7 @@ class Ledger {
             Workshop.offers(this,actualWindow).firstOrNull { it.id==q.id }
         }
         if(q!=expected || q.id<Workshop.FIRST && !garageMigrated)return false
-        when(q.currency){
-            DepotCurrency.GOLD->{if(gold<q.price)return false;if(!infiniteGold)researchCores-=q.price}
-            DepotCurrency.GEMS->{if(gems<q.price)return false;if(!infiniteGems)gemBalance-=q.price}
-        }
+        if (!spendAccount(q.currency, q.price)) return false
         if(q.id<Workshop.FIRST)cosmeticOwned=cosmeticOwned or (1 shl q.id)
         else campaign.ownEffect(q.id-Workshop.FIRST)
         return true
@@ -735,7 +746,7 @@ class Ledger {
         val quote=Workshop.quote(id)?:return false
         return checkout(quote,0)
     }
-    fun canClaimDaily(day:Long)=day>=0&&day>lastDailyDay
+    fun canClaimDaily(day:Long)=canEarnAccountRewards&&day>=0&&day>lastDailyDay
     /** Local test entitlement, not an authenticated time source. Release callers must be gated. */
     fun claimDaily(day:Long):Boolean {
         if(!canClaimDaily(day))return false
@@ -764,7 +775,8 @@ class Ledger {
             if(!PassiveExpansion.canBuy(id,expansions,gems,researchSkills!=0L))return false
             PassiveExpansion.node(id)?.price?:return false
         }
-        if(!infiniteGems)gemBalance-=price;expansions=expansions+id
+        if(!spendAccount(gems = price))return false
+        expansions=expansions+id
         return true
     }
     private val starterMask get()=SkillSector.entries.fold(0L){mask,s->mask or SkillGraph.bit(s.ordinal*9)}
@@ -773,15 +785,14 @@ class Ledger {
     val passiveStage get()=if(passiveCoreOwned)50 else researchStage
     fun unlockPassiveCore():Boolean {
         val price=passiveCorePrice
-        if(arsenalInventory!=null || passiveCoreOwned || gems<price)return false
-        if(!infiniteGems)gemBalance-=price
+        if(arsenalInventory!=null || passiveCoreOwned || !spendAccount(gems = price))return false
         researchSkills=researchSkills or starterMask
         return true
     }
     fun buyResearch(id:Int):Boolean {
         val rp=dev.david.tessel.core.content.ResearchProgress
         if(arsenalInventory!=null || !rp.canBuy(researchSkills,id,passiveStage,gold))return false
-        if(!infiniteGold)researchCores-=rp.price(researchSkills,id)
+        if(!spendAccount(gold = rp.price(researchSkills,id)))return false
         researchSkills=researchSkills or dev.david.tessel.core.content.SkillGraph.bit(id)
         return true
     }

@@ -118,7 +118,7 @@ class ArsenalStore private constructor(
         if (!current.canClaimDailyCrate(day)) return null
         val item = ArsenalCatalog.generate(current.nextId, day xor DAILY_SEED)
         val next = current.copy(items = current.items + (item.id to item), nextId = item.id + 1, lastDailyCrate = day)
-        return item.takeIf { persist(next) }
+        return item.takeIf { persist(next, reward = true) }
     }
 
     @Synchronized
@@ -132,7 +132,7 @@ class ArsenalStore private constructor(
             nextId = item.id + 1,
             claimedChallenges = current.claimedChallenges + challenge,
         )
-        return item.takeIf { persist(next) }
+        return item.takeIf { persist(next, reward = true) }
     }
 
     fun marketView(nowMillis: Long): ArsenalMarketView {
@@ -205,11 +205,11 @@ class ArsenalStore private constructor(
         null
     }
 
-    private fun persist(next: ArsenalInventory, gold: Int = 0, gems: Int = 0): Boolean {
+    private fun persist(next: ArsenalInventory, gold: Int = 0, gems: Int = 0, reward: Boolean = false): Boolean {
         if (!available) return false
         if (next == inventory.value) return true
         if (account != null) {
-            if (!account.replaceArsenal(inventory.value, next, gold, gems)) return false
+            if (!account.replaceArsenal(inventory.value, next, gold, gems, reward)) return false
             inventory.value = next
             return true
         }
