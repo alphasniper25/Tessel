@@ -2,6 +2,7 @@ package dev.david.tessel.platform.store
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import dev.david.tessel.design.MenuTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -63,5 +64,18 @@ class SettingsStoreTest {
         val custom=SettingsStore(context).settings.value
         assertEquals(FpsLimit.NATIVE,custom.fpsLimit);assertEquals(EffectsQuality.LOW,custom.effectsQuality)
         assertTrue(custom.vibration);assertTrue(PerformancePreset.entries.none{it.matches(custom)})
+    }
+
+    @Test fun menuThemeSurvivesRestartAndUnknownValuesUseOriginal() {
+        val name = "theme-profile"
+        val prefs = context.getSharedPreferences(name, Context.MODE_PRIVATE)
+        val store = SettingsStore(context, name)
+        assertEquals(MenuTheme.ORIGINAL, store.settings.value.menuTheme)
+        for (theme in MenuTheme.entries) {
+            store.update { it.copy(menuTheme = theme) }
+            assertEquals(theme, SettingsStore(context, name).settings.value.menuTheme)
+        }
+        prefs.edit().putString("menu_theme", "FUTURE_THEME").commit()
+        assertEquals(MenuTheme.ORIGINAL, SettingsStore(context, name).settings.value.menuTheme)
     }
 }
