@@ -1,7 +1,7 @@
 name: TESSEL Alpha.18.43 Build 90 validation and debug APK
 on:
   push:
-    branches: [test/alpha18.43-boss-pressure]
+    branches: [test/alpha18.43-relay-domain]
 concurrency:
   group: alpha18-progression-${{ github.ref }}
   cancel-in-progress: true
