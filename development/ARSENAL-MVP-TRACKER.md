@@ -185,3 +185,27 @@ The source started at `238bec6` on `feature/arsenal-mvp`. The coordinator integr
 - The [public Experimental release](https://github.com/alphasniper25/Tessel/releases/tag/tessel-test-experimental) ships source `5356286657d07fbfdc5fd09cf2c43b1bde9cae81`. The [Build 94 rollback release](https://github.com/alphasniper25/Tessel/releases/tag/tessel-test-rollback-94) preserves the prior source and assets.
 - The signed APK is 19,165,186 bytes, package `com.kreatonik.tessel.debug`, version code 95. The shipped updater discovered Build 95 for installed Build 94. The public download passed package, original signer, version and checksum verification. SHA-256 `214aca8245b6887c1d755173cd5ad9acbcd56890f0ce527d2caf29c3b1f25cbb`. The published changelog, manifest and checksum list matched local metadata. Evidence is under `Builds/Releases/experimental-95/Updater verification`.
 - The release gate passed 723 Android regressions, 65 native screenshot tests, 36 offline tests and all 70 protected source checks. Three opt-in balance audits were skipped. Run ID `20261210-231731-924154aa1b4c4da880103fd76c9e125a`. The final install and physical-device checks remain pending.
+
+## Forge, equipment stats and skill tree
+
+- Forge replaces Fusion in the Equipment navigation. Reroll, repair, fill and dismantle use confirmed account transactions. Each quote states both currencies, unlocked-slot replacement probability and zero-durability crack risk. Individual locks preserve their modifier and add Gems to rerolls. Cracks preserve identity, modifiers and saved preset references. The item stays inactive until repaired. Favorites and all preset assignments protect dismantling.
+- The master JSON configures six rarity capacities, 28 stat types, category pools, ranges, weights, stacking caps and all Forge prices and probabilities. Combat uses the rolled modifiers in solo. The prior palette format imports with its original roll and conditional affinity. New optional inventory and solo loadout formats carry Forge fields while existing ledger, checkpoint and multiplayer wire versions are retained. The Build 95 rollback predates the new Forge wrappers.
+- Dev → Forge opens disposable equipment and a test wallet. Virtual-currency items keep test provenance after restart and pay no salvage. A solo run that equips them uses the existing unranked path even after the infinite switches are off. Campaign coins retain their normal rules.
+- The historical skill map keeps its Offers, rerolls and Stats controls. Visible zoom buttons are retired. Pinch, pan and screen-reader view controls remain available. A seeded draw with one eligible rank left demonstrated every rarity including Legendary.
+
+### Native economy and combat checks
+
+The Forge pilot ran 24,000 trials with seed 20261210. It fills empty slots, locks matching rolls and attempts at most 60 rerolls. Common and Uncommon seek one target modifier. Higher rarities seek two. 22,205 goals were met, and 15,437 trials produced at least two matching rolls. There were 15.83 rerolls, 8.91 durability spent and 1.29 repairs per trial on average. Maximum salvage was 94.44% of the cheapest equivalent crate cost across both currencies, even when assuming the highest possible salvage every time. Raw output is under `Builds/Balance-Forge/garage-20261210-7f626f156c5c-forge`.
+
+| Rarity | Goal reached | Gold on success | Gems on success |
+|---|---:|---:|---:|
+| Common | 80.1% | 363.65 | 3.76 |
+| Uncommon | 93.9% | 328.19 | 3.60 |
+| Rare | 87.3% | 744.86 | 17.02 |
+| Epic | 95.5% | 837.72 | 22.14 |
+| Legendary | 98.6% | 905.48 | 18.26 |
+| Mythic | 99.8% | 946.29 | 19.29 |
+
+The [Forge combat report](balance/FORGE-COMBAT-VERIFICATION.md) records 1,188 native opening runs across 33 tanks, four difficulties and nine loadouts, including maximum-capacity Mythic specialists. Empty builds cleared the first Impossible boss in 6 of 33 runs, compared with 9–16 for specialist builds. The runs stop after the first boss, death or 180 simulated seconds. Late-game Impossible balance and phone usability remain device playtest checks.
+
+The final source validation passed 735 Android regressions, 65 native screenshot tests, 36 offline tests and all 70 protected source checks. Three opt-in balance audits were skipped. Logs, regression XML and 285 native PNGs use run ID `20261210-233454-23c3cc57252748999e7dbbb5a6ebac34`. Compact and wide Forge views and risky reroll confirmations are under `r4-account` in that preview directory. Experimental Build 95 remains the public update.

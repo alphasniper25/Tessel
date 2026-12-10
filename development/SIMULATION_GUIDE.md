@@ -7,6 +7,8 @@ Use Python 3 and JDK 17+. The launcher reads the master balance JSON, checks it 
 | Quick | `python -B tools/balance/simulate.py quick` |
 | Equipment and modifier stacking | `python -B tools/balance/simulate.py equipment` |
 | All tank and difficulty pairs | `python -B tools/balance/simulate.py combat` |
+| Forge goals, repair costs and salvage | `python -B tools/balance/simulate.py forge --seed 20261210` |
+| Forge specialist builds and actual card rarity | `python -B tools/balance/simulate.py forge-combat --seed 20261210` |
 | Every boss | `python -B tools/balance/simulate.py boss` |
 | Pickups, crates and fusion | `python -B tools/balance/simulate.py economy` |
 | Selective full campaigns | `python -B tools/balance/simulate.py campaign` |
