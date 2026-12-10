@@ -16,6 +16,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.david.tessel.core.content.AccountProgress
 import dev.david.tessel.core.content.DepotCurrency
+import dev.david.tessel.core.content.TankEvolution
+import dev.david.tessel.core.equipment.ArsenalLoadout
 import dev.david.tessel.core.stats.Ledger
 import dev.david.tessel.platform.store.Settings
 import dev.david.tessel.ui.components.ShardMark
@@ -41,6 +43,9 @@ fun HomeScreen(
     dailyReady:Boolean=false,
     onArsenal: (() -> Unit)? = null,
     onWallet:(DepotCurrency)->Unit = { onShop() },
+    activeEquipment: ArsenalLoadout? = null,
+    onDevToggle: (() -> Unit)? = null,
+    onDeveloper: (() -> Unit)? = null,
 ) {
     AdaptiveMenu {
     val c=Theme.colors
@@ -74,26 +79,50 @@ fun HomeScreen(
             DepotWallet(DepotCurrency.GOLD,ledger.gold,Modifier.widthIn(min=65.dp,max=105.dp)){onWallet(DepotCurrency.GOLD)}
             DepotWallet(DepotCurrency.GEMS,ledger.gems,Modifier.widthIn(min=58.dp,max=85.dp)){onWallet(DepotCurrency.GEMS)}
             ProfileButton(playerName,onProfile)
-            DepotAction("Settings",onSettings,Modifier.width(64.dp).height(42.dp))
+            DepotAction(
+                if(onDevToggle==null) "Settings" else if(settings.devUnlocked) "Dev ON" else "Dev OFF",
+                onDevToggle ?: onSettings,
+                Modifier.widthIn(min=64.dp).height(42.dp).testTag("home-dev-toggle"),
+                primary=onDevToggle!=null && settings.devUnlocked,
+            )
         }
         Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(7.dp)){
             Column(Modifier.weight(.26f).fillMaxHeight().depotPanel().padding(5.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
                 DepotNav("Progression",DepotGlyph.TREE,onTree,Modifier.weight(1f).fillMaxWidth())
-                DepotNav("Rewards",DepotGlyph.MEDAL,onRewards,Modifier.weight(1f).fillMaxWidth(),dailyReady)
+                DepotNav(if(activeEquipment==null) "Rewards" else "Challenges",DepotGlyph.MEDAL,onRewards,Modifier.weight(1f).fillMaxWidth(),dailyReady)
                 DepotNav("News",DepotGlyph.CONTRACT,{news=true},Modifier.weight(1f).fillMaxWidth())
                 DepotNav("Logbook",DepotGlyph.ARSENAL,onCards,Modifier.weight(1f).fillMaxWidth())
-                if(onArsenal!=null)DepotNav("Equipment",DepotGlyph.TANK,onArsenal,Modifier.weight(1f).fillMaxWidth())
                 DepotNav("Shop",DepotGlyph.SHOP,onShop,Modifier.weight(1f).fillMaxWidth())
+                if(onArsenal!=null)DepotNav("Equipment",DepotGlyph.TANK,onArsenal,Modifier.weight(1f).fillMaxWidth())
             }
-            Column(Modifier.weight(.42f).fillMaxHeight().depotPanel().clickable(onClickLabel="Customize active tank",onClick=onGarage).padding(8.dp),
+            Column(Modifier.weight(.42f).fillMaxHeight().depotPanel().padding(8.dp),
                 horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(3.dp)){
-                FitText("ACTIVE TANK · CUSTOMIZE",12f,c.accent,Modifier.fillMaxWidth(),true)
-                Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){
-                    WorkshopPreview(settings,ledger,null,Modifier.fillMaxSize())
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
+                    horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                    FitText(if(activeEquipment==null) "ACTIVE TANK · CUSTOMIZE" else "ACTIVE TANK · GARAGE",
+                        12f,c.accent,Modifier.weight(1f),true)
+                    if(onDeveloper!=null) DepotAction("Dev tools",onDeveloper,Modifier.width(75.dp).height(38.dp))
                 }
-                FitText(settings.tankClass.label.uppercase(),23f,c.ink,Modifier.fillMaxWidth(),true)
-                FitText("Level ${AccountProgress.level(xp)} · $xp XP",12f,c.ink2,Modifier.fillMaxWidth())
-                FitText(best?.let{"Best: ${grouped(it.score)} · Stage ${it.stage}"}?:"No campaign record yet",12f,c.ink2,Modifier.fillMaxWidth())
+                Column(
+                    Modifier.weight(1f).fillMaxWidth().clickable(onClickLabel="Open Garage",onClick=onGarage)
+                        .testTag("home-garage"),
+                    verticalArrangement=Arrangement.spacedBy(3.dp),
+                ){
+                    Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){
+                        if(activeEquipment!=null) R4TankPreview(
+                            TankEvolution.BASIC,activeEquipment,Modifier.fillMaxSize(),settings.tankClass,settings.tankLook,
+                        )
+                        else WorkshopPreview(settings,ledger,null,Modifier.fillMaxSize())
+                    }
+                    Column(
+                        Modifier.fillMaxWidth(),
+                        horizontalAlignment=if(activeEquipment!=null) Alignment.CenterHorizontally else Alignment.Start,
+                    ) {
+                        FitText(if(activeEquipment==null) settings.tankClass.label.uppercase() else "BASIC",23f,c.ink,bold=true)
+                        FitText("Level ${AccountProgress.level(xp)} · $xp XP",12f,c.ink2)
+                        FitText(best?.let{"Best: ${grouped(it.score)} · Stage ${it.stage}"}?:"No campaign record yet",12f,c.ink2)
+                    }
+                }
             }
             Column(Modifier.weight(.32f).fillMaxHeight(),verticalArrangement=Arrangement.spacedBy(7.dp)){
                 HomeBattleCard(settings,false,onPlay,Modifier.weight(1f).fillMaxWidth())

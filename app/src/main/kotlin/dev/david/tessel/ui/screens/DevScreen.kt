@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -50,6 +51,8 @@ import dev.david.tessel.core.content.UpgradeOffers
 import dev.david.tessel.core.dev.DevScenario
 import dev.david.tessel.core.dev.DevReward
 import dev.david.tessel.core.content.Difficulty
+import dev.david.tessel.core.content.DepotCurrency
+import dev.david.tessel.core.stats.Ledger
 import dev.david.tessel.core.content.CharacterDef
 import dev.david.tessel.core.audio.Synth
 import dev.david.tessel.platform.game.ShopView
@@ -111,6 +114,7 @@ fun DevScreen(
     onCheckUpdates: (() -> Unit)? = null,
     onArsenalDev: (() -> Unit)? = null,
     onBack: () -> Unit,
+    arsenalLedger: Ledger? = null,
 ) {
     val c = Theme.colors
     val context = LocalContext.current
@@ -126,6 +130,21 @@ fun DevScreen(
     var advanced by rememberSaveable { mutableStateOf(false) }
     androidx.compose.runtime.LaunchedEffect(frame){stock=stock.map{raw->if(CardCode.item(raw)>=0&&!Upgrades.offered(CardCode.item(raw),frame))-1 else raw}}
     fun scenario()=DevScenario(frame,skillMask,health.toIntOrNull()?:-1,stock,DevReward.NONE,character)
+
+    if(arsenalLedger!=null && !inRun && !advanced) {
+        R4DeveloperPanel(
+            arsenalLedger,difficulty,{difficulty=it},onStartRun,onBack,
+            onDisable={onChange { it.copy(devUnlocked=false,dev=Dev()) };onBack()},
+            onLab=onArsenalDev,
+            onPreview={ route ->
+                context.startActivity(android.content.Intent().setClassName(context,"dev.david.tessel.PreviewActivity")
+                    .putExtra("tessel_preview",route))
+            },
+            onFrameTime={onChange { it.copy(showStats=!it.showStats) }},
+            showStats=settings.showStats,onUpdates=onCheckUpdates,onAdvanced={advanced=true},
+        )
+        return
+    }
 
     Column(
         Modifier
@@ -417,6 +436,65 @@ fun DevScreen(
                 }
                 }
                 Spacer(Modifier.height(Space.x4))
+            }
+        }
+    }
+}
+
+@Composable
+internal fun R4DeveloperPanel(
+    ledger:Ledger,
+    difficulty:Difficulty,
+    onDifficulty:(Difficulty)->Unit,
+    onStartRun:(Difficulty,DevScenario)->Unit,
+    onBack:()->Unit,
+    onDisable:()->Unit,
+    onLab:(()->Unit)?,
+    onPreview:(String)->Unit,
+    onFrameTime:()->Unit,
+    showStats:Boolean,
+    onUpdates:(()->Unit)?,
+    onAdvanced:()->Unit,
+) {
+    val c=Theme.colors
+    AdaptiveMenu {
+        Column(Modifier.fillMaxSize().background(c.ground).windowInsetsPadding(WindowInsets.displayCutout).padding(8.dp),
+            verticalArrangement=Arrangement.spacedBy(5.dp)) {
+            Row(Modifier.fillMaxWidth().height(40.dp),horizontalArrangement=Arrangement.spacedBy(5.dp),
+                verticalAlignment=Alignment.CenterVertically) {
+                DepotAction("Home",onBack,Modifier.width(75.dp).fillMaxHeight())
+                FitText("Developer Options",20f,c.ink,Modifier.weight(1f),true)
+                DepotAction("Dev ON",onDisable,Modifier.width(68.dp).fillMaxHeight(),primary=true)
+                DepotWallet(DepotCurrency.GOLD,ledger.gold)
+                DepotWallet(DepotCurrency.GEMS,ledger.gems)
+            }
+            Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                Column(Modifier.weight(.60f).fillMaxHeight().depotPanel().verticalScroll(rememberScrollState()).padding(8.dp),
+                    verticalArrangement=Arrangement.spacedBy(7.dp)) {
+                    BossPracticeControls(difficulty,onDifficulty,onStartRun,grid=true)
+                    DepotAction("Advanced developer tools",onAdvanced,Modifier.fillMaxWidth().height(40.dp))
+                }
+                Column(Modifier.weight(.40f).fillMaxHeight().depotPanel().verticalScroll(rememberScrollState()).padding(8.dp),
+                    verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                    FitText("Tools",18f,c.ink,Modifier.fillMaxWidth(),true)
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                        DepotAction("Equipment",{onPreview("equipment")},Modifier.weight(1f).height(40.dp))
+                        if(onLab!=null) DepotAction("Generator",onLab,Modifier.weight(1f).height(40.dp))
+                    }
+                    for(routes in listOf(
+                        listOf("Fusion" to "fusion","Shop & crates" to "market"),
+                        listOf("Challenges" to "challenges","In-game upgrades" to "upgrades"),
+                    )) {
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                            for((label,route) in routes) {
+                                DepotAction(label,{onPreview(route)},Modifier.weight(1f).height(40.dp))
+                            }
+                        }
+                    }
+                    DepotAction(if(showStats)"FPS / frame time · ON" else "FPS / frame time",onFrameTime,
+                        Modifier.fillMaxWidth().height(40.dp))
+                    if(onUpdates!=null) DepotAction("Check for updates",onUpdates,Modifier.fillMaxWidth().height(40.dp))
+                }
             }
         }
     }

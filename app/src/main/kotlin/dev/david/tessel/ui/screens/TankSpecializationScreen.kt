@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.testTag
 import dev.david.tessel.core.content.*
+import dev.david.tessel.core.equipment.ArsenalLoadout
 import dev.david.tessel.core.sim.ArsenalFrameStats
 import dev.david.tessel.core.stats.*
 import dev.david.tessel.ui.theme.Theme
@@ -88,8 +89,10 @@ internal fun TankSpecializationScreen(ledger:Ledger,onUnlock:(TankEvolution)->Bo
     onMastery:((TankEvolution,String)->Boolean)?=null,
     onUpgradeAll:((TankBulkResult)->Boolean)?=null,onMaxTree:(()->Int)?=null,
     tankClass:CharacterDef=CharacterDef.BALANCED,tankLook:TankLook=TankLook(),
-    onBuyAbility:((TankEvolution,Int)->Boolean)?=null,onLevelUp:((TankLevelQuote)->Boolean)?=null,onTrain:((TankEvolution,String)->Boolean)?=null) {
+    onBuyAbility:((TankEvolution,Int)->Boolean)?=null,onLevelUp:((TankLevelQuote)->Boolean)?=null,
+    onTrain:((TankEvolution,String)->Boolean)?=null,equipment:ArsenalLoadout?=null) {
     var focus by rememberSaveable{mutableIntStateOf(TankEvolution.BASIC.ordinal)}
+    var training by rememberSaveable { mutableStateOf(false) }
     var lane by rememberSaveable(focus){mutableIntStateOf(0)}
     // -1 shows the overview, 0 the core, and 1–3 the selected research ring.
     var ring by rememberSaveable(focus){mutableIntStateOf(-1)}
@@ -105,23 +108,41 @@ internal fun TankSpecializationScreen(ledger:Ledger,onUnlock:(TankEvolution)->Bo
     val known=remember(ledger){TankEvolution.entries.filter(ledger::researchVisible).toSet()}
     val parent=TankEvolution.entries.getOrNull(f.parent)
     val relatives=listOfNotNull(parent)+TankEvolution.entries.filter{it.parent==focus && it in known}
-    fun back(){if(ring>=0)ring=-1 else if(parent!=null)focus=parent.ordinal else onBack()}
+    val overview=equipment!=null && !training
+    fun back(){
+        when {
+            ring>=0 -> ring=-1
+            equipment!=null && training -> training=false
+            parent!=null -> focus=if(overview) TankEvolution.BASIC.ordinal else parent.ordinal
+            else -> onBack()
+        }
+    }
     BackHandler(onBack=::back)
     val c=Theme.colors
     val opened=if(ledger.ownsTank(f))ledger.tankRings(f) else 0
-    AdaptiveMenu { Column(Modifier.fillMaxSize().background(c.ground).padding(8.dp)){
+    AdaptiveMenu { Column(Modifier.fillMaxSize().background(c.ground).windowInsetsPadding(WindowInsets.displayCutout).padding(8.dp)){
         Row(Modifier.fillMaxWidth().height(40.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-            DepotAction(backLabel,onBack,Modifier.width(80.dp).fillMaxHeight())
-            FitText("Tank research",21f,c.ink,Modifier.weight(1f),true)
+            DepotAction(if(training) "Tanks" else backLabel,if(training) ({training=false;ring=-1}) else onBack,
+                Modifier.width(80.dp).fillMaxHeight())
+            FitText(if(overview) "Tanks" else "Tank training",21f,c.ink,Modifier.weight(1f),true)
             if(onMaxTree!=null)SmallButton("Max tank tree",{
                 if(!adminBusy){adminBusy=true;scope.launch{
                     try{kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){onMaxTree()}}finally{adminBusy=false}
                 }}
             },Modifier.width(90.dp).testTag("max-tank-tree"),enabled=!adminBusy)
+            if(overview) DepotWallet(DepotCurrency.GOLD,ledger.gold)
             DepotWallet(DepotCurrency.GEMS,ledger.gems)
-            DepotAction("Find tank",{finding=true},Modifier.width(78.dp).fillMaxHeight())
+            if(!overview) DepotAction("Find tank",{finding=true},Modifier.width(78.dp).fillMaxHeight())
             if(onPassives!=null && backLabel!="Passives")DepotAction("Passives",onPassives,Modifier.width(80.dp).fillMaxHeight())
         }
+        if(overview) {
+            Row(Modifier.fillMaxSize().padding(top=5.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                R4TankGraph(ledger,f,tankClass,tankLook,{ focus=it.ordinal;destination=-1 },
+                    Modifier.weight(.74f).fillMaxHeight())
+                R4TankInspector(f,ledger,tankClass,tankLook,equipment,{training=true},
+                    {focus=TankEvolution.BASIC.ordinal;destination=-1},Modifier.weight(.26f).fillMaxHeight())
+            }
+        } else {
         Row(Modifier.fillMaxSize().padding(top=5.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
             Column(Modifier.weight(.53f).fillMaxHeight()){
                 TankTechTree(f,relatives,next,opened,ring,lane,Modifier.fillMaxWidth().weight(1f),
@@ -248,6 +269,7 @@ internal fun TankSpecializationScreen(ledger:Ledger,onUnlock:(TankEvolution)->Bo
                     }
                 }
             }
+        }
         }
     }}
     if(finding)Dialog(onDismissRequest={finding=false}){

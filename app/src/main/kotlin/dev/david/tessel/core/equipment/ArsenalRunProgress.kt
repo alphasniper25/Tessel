@@ -11,7 +11,7 @@ enum class ArsenalRank(val title: String, val amount: Int, val price: Int) {
     RELOAD("Reload", 3, 195),
     CRIT("Critical chance", 150, 205),
     CRIT_POWER("Critical damage", 6, 185),
-    HULL("Health", 2, 160),
+    HULL("Maximum HP", 2, 160),
     MOVEMENT("Movement", 2, 160);
 
     val effect get() = when (this) {
@@ -73,6 +73,8 @@ data class ArsenalRunQuote internal constructor(
     internal val updated: ArsenalRunProgress,
     internal val healthGain: Int = 0,
     val acquired: Boolean = false,
+    val rank: Int = 0,
+    val cap: Int = 0,
 )
 
 data class ArsenalRunShop(
@@ -135,6 +137,7 @@ class ArsenalRunProgress private constructor(
         return ArsenalRunQuote(
             -(1 + skill.ordinal * RANK_STRIDE + rank), skill.title, skill.effect, price,
             "Rank $rank / ${ArsenalRank.CAP}", blocked, next, if (skill == ArsenalRank.HULL) skill.amount else 0,
+            rank = rank, cap = ArsenalRank.CAP,
         )
     }
 
@@ -160,6 +163,7 @@ class ArsenalRunProgress private constructor(
         return ArsenalRunQuote(
             -(EQUIPMENT_START + item.slot.ordinal), "Tune ${item.title}", main + extra, price,
             if (trained) "Trained" else item.slot.title, blocked, next, if (effect == ArsenalStat.HULL) 2 else 0, acquired = trained,
+            rank = if(trained) 1 else 0, cap = 1,
         )
     }
 

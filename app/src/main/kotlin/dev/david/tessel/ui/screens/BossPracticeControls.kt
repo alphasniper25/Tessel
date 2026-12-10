@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -29,11 +30,33 @@ internal fun BossPracticeControls(
     difficulty: Difficulty,
     onDifficulty: (Difficulty) -> Unit,
     onStartRun: (Difficulty, DevScenario) -> Unit,
+    grid: Boolean = false,
 ) {
     val c = Theme.colors
     var bossNumber by rememberSaveable { mutableIntStateOf(1) }
     var choosingBoss by rememberSaveable { mutableStateOf(false) }
     val bossStage = bossNumber * Bestiary.BOSS_EVERY
+    if(grid) {
+        Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+            FitText("Boss rehearsal",19f,c.ink,Modifier.fillMaxWidth(),true)
+            for(row in (1..(CoreRules.STAGE / Bestiary.BOSS_EVERY)).chunked(5)) {
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                    for(number in row) {
+                        val name=Bestiary.encounterName(number*Bestiary.BOSS_EVERY)
+                        DepotAction("$number · $name",{bossNumber=number},
+                            Modifier.weight(1f).height(42.dp),primary=number==bossNumber)
+                    }
+                }
+            }
+            Segmented(Difficulty.entries.map { it.label },difficulty.ordinal,{onDifficulty(Difficulty.entries[it])})
+            PrimaryButton(
+                "Fight ${Bestiary.encounterName(bossStage)} · Random build",
+                { onStartRun(difficulty,DevScenario(bossStage=bossStage,randomBossBuild=true)) },
+                Modifier.fillMaxWidth(),
+            )
+        }
+        return
+    }
     Group(
         "Boss practice",
         footer = "Instant solo fight. A fresh, random combat build uses estimated earnings, actual earlier shop offers, evolution choices and perks. No saved progress or account rewards.",

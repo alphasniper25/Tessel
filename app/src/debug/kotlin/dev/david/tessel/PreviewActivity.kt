@@ -30,13 +30,12 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import dev.david.tessel.core.content.Difficulty
+import dev.david.tessel.core.content.TankEvolution
 import dev.david.tessel.core.dev.DevReward
 import dev.david.tessel.core.dev.DevScenario
 import dev.david.tessel.core.equipment.ArsenalCatalog
-import dev.david.tessel.core.equipment.ArsenalChallengeProgress
 import dev.david.tessel.core.equipment.ArsenalInventory
 import dev.david.tessel.core.equipment.ArsenalLoadout
-import dev.david.tessel.core.equipment.ArsenalMarket
 import dev.david.tessel.core.equipment.ArsenalRarity
 import dev.david.tessel.core.equipment.ArsenalSlot
 import dev.david.tessel.core.stats.Ledger
@@ -53,21 +52,24 @@ import dev.david.tessel.ui.components.Sheet
 import dev.david.tessel.ui.components.Text
 import dev.david.tessel.ui.screens.AdaptiveMenu
 import dev.david.tessel.ui.screens.ArsenalLab
-import dev.david.tessel.ui.screens.ArsenalScreen
-import dev.david.tessel.ui.screens.ArsenalTab
 import dev.david.tessel.ui.screens.BattleControls
 import dev.david.tessel.ui.screens.BossPracticeControls
 import dev.david.tessel.ui.screens.NoticeCard
+import dev.david.tessel.ui.screens.R4ChallengesScreen
+import dev.david.tessel.ui.screens.R4EquipmentScreen
+import dev.david.tessel.ui.screens.R4FusionScreen
+import dev.david.tessel.ui.screens.R4ShopScreen
+import dev.david.tessel.ui.screens.R4ShopTab
 import dev.david.tessel.ui.screens.UpgradeWorkspace
 import dev.david.tessel.ui.theme.TesselTheme
 import dev.david.tessel.ui.theme.Theme
 import dev.david.tessel.ui.theme.Type
 
-internal enum class PreviewRoute(val slug: String, val tab: ArsenalTab? = null) {
-    EQUIPMENT("equipment", ArsenalTab.Inventory),
-    FUSION("fusion", ArsenalTab.Fusion),
-    MARKET("market", ArsenalTab.Marketplace),
-    CHALLENGES("challenges", ArsenalTab.Challenges),
+internal enum class PreviewRoute(val slug: String) {
+    EQUIPMENT("equipment"),
+    FUSION("fusion"),
+    MARKET("market"),
+    CHALLENGES("challenges"),
     LAB("lab"),
     UPGRADES("upgrades"),
     BOSS("boss");
@@ -147,22 +149,22 @@ class PreviewActivity : ComponentActivity() {
 @Composable
 private fun PreviewArsenal(route: PreviewRoute, fixture: ArsenalInventory, close: () -> Unit) {
     val store = remember(fixture) { ArsenalStore(fixture) }
-    val offers = remember(fixture) { ArsenalMarket.offers(fixture, PREVIEW_DAY) }
-    val progress = remember {
-        val ledger = Ledger().apply {
+    val ledger = remember {
+        Ledger().apply {
+            grantTestCurrency(2_500,120)
             record(RunEntry(1L, Difficulty.NORMAL, 6, 180, 875, 72, 110, 1, 1, -1,
                 false, 1_400, 300, 6, 0, 0, 4))
         }
-        ArsenalChallengeProgress.fromLedger(ledger)
     }
-    ArsenalScreen(
-        store, PREVIEW_DAY, close,
-        canEarnRewards = false,
-        challengeProgress = progress,
-        market = offers,
-        gold = 2_500,
-        initialTab = requireNotNull(route.tab),
-    )
+    var fusion by rememberSaveable { mutableStateOf(route==PreviewRoute.FUSION) }
+    when {
+        fusion -> R4FusionScreen(store,ledger,if(route==PreviewRoute.FUSION) close else ({fusion=false}))
+        route==PreviewRoute.EQUIPMENT -> R4EquipmentScreen(store,ledger,TankEvolution.BASIC,{fusion=true},close)
+        route==PreviewRoute.MARKET -> R4ShopScreen(store,ledger,PREVIEW_DAY,close,R4ShopTab.Gear,
+            canEarnRewards=false,clock={PREVIEW_DAY*86_400_000L+3_600_000L})
+        route==PreviewRoute.CHALLENGES -> R4ChallengesScreen(store,ledger,PREVIEW_DAY,close,canEarnRewards=false)
+        else -> error("No account preview for ${route.slug}")
+    }
 }
 
 @Composable

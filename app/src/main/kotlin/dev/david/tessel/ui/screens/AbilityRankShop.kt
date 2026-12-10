@@ -90,11 +90,13 @@ internal fun SmallButton(text:String,action:()->Unit,modifier:Modifier=Modifier,
     }
 }
 @Composable
-private fun StatCell(title:String,value:String,modifier:Modifier=Modifier,tint:Color=Theme.colors.ink){
+private fun StatCell(title:String,value:String,modifier:Modifier=Modifier,tint:Color=Theme.colors.ink,prominent:Boolean=false){
     val c=Theme.colors
-    Column(modifier.clip(RoundedCornerShape(8.dp)).background(c.raised).padding(horizontal=6.dp,vertical=3.dp),verticalArrangement=Arrangement.Center){
-        FitText(title,12f,c.ink2,Modifier.weight(.46f).fillMaxWidth())
-        FitText(value,18f,tint,Modifier.weight(.54f).fillMaxWidth(),bold=true)
+    Column(modifier.clip(RoundedCornerShape(8.dp)).background(c.raised)
+        .padding(horizontal=if(prominent) 14.dp else 6.dp,vertical=if(prominent) 8.dp else 3.dp),
+        verticalArrangement=Arrangement.Center){
+        FitText(title,if(prominent) 16f else 12f,c.ink2,Modifier.weight(if(prominent) .36f else .46f).fillMaxWidth())
+        FitText(value,if(prominent) 32f else 18f,tint,Modifier.weight(if(prominent) .64f else .54f).fillMaxWidth(),bold=true)
     }
 }
 @Composable
@@ -142,15 +144,55 @@ private fun TankHero(shop:ShopView,modifier:Modifier=Modifier){
 @Composable
 fun TankShopStats(shop:ShopView,modifier:Modifier=Modifier){
     val c=Theme.colors
-    if(shop.ability==null){Text("Live stats unavailable",Type.subhead,c.ink2);return}
+    val data=shop.ability
+    if(data==null){Text("Live stats unavailable",Type.subhead,c.ink2);return}
+    if(shop.arsenal!=null){
+        var detailed by rememberSaveable { mutableStateOf(false) }
+        Column(modifier.fillMaxSize().testTag("tank-stats-dashboard"),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                if(detailed) StatGrid(shop)
+                else {
+                    fun metric(key:TankMetric) = fmt(key,data.metrics[key.ordinal])
+                    val reload=data.metrics[TankMetric.RELOAD.ordinal]
+                    val throughput=when {
+                        shop.frame.melee -> "Shield recharge" to metric(TankMetric.SHIELD)
+                        shop.frame.drones -> "Drone replacement" to metric(TankMetric.DRONE_REPLACE)
+                        else -> "Shots / second" to if(reload.isFinite() && reload>0f) {
+                            String.format(Locale.US,"%.2f",1f/reload).trimEnd('0').trimEnd('.')+" shots/s"
+                        } else "—"
+                    }
+                    val critical=if(shop.frame.melee) {
+                        listOf("Regeneration per HP" to metric(TankMetric.REGEN),"Pickup radius" to metric(TankMetric.MAGNET))
+                    } else listOf(
+                        "Critical chance" to metric(TankMetric.CRIT_CHANCE),
+                        "Critical damage" to metric(TankMetric.CRIT_POWER),
+                    )
+                    val stats=listOf(label(TankMetric.DAMAGE,shop.frame) to metric(TankMetric.DAMAGE),throughput)+
+                        critical+listOf("Maximum HP" to shop.maxHp.toString(),"Movement speed" to metric(TankMetric.SPEED))
+                    Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                        for(row in stats.chunked(3)) {
+                            Row(Modifier.fillMaxWidth().weight(1f),horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+                                for((name,value) in row) {
+                                    StatCell(name,value,Modifier.weight(1f).fillMaxHeight(),c.accent,prominent=true)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp),verticalAlignment=Alignment.CenterVertically) {
+                val effects=shop.arsenal.activeEquipment
+                Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                    for(effect in effects) FitText(effect,12f,c.ink,Modifier.width(214.dp).depotPanel().padding(4.dp),maxLines=2)
+                    if(effects.isEmpty()) FitText("Live build stats",12f,c.ink2,Modifier.width(100.dp))
+                }
+                SmallButton(if(detailed) "Summary" else "All stats",{detailed=!detailed},Modifier.width(81.dp))
+            }
+        }
+        return
+    }
     Column(modifier.fillMaxSize()){
     Text("Build stats · temporary combat buffs excluded",Type.caption,c.ink2)
-    val equipment=shop.arsenal?.activeEquipment.orEmpty()
-    if(equipment.isNotEmpty()){
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(4.dp)){
-            for(effect in equipment)FitText(effect,12f,c.ink,Modifier.width(214.dp).depotPanel().padding(4.dp),maxLines=2)
-        }
-    }
     BoxWithConstraints(Modifier.fillMaxSize().testTag("tank-stats-dashboard")){
         if(maxWidth>=maxHeight*1.35f){
             Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(7.dp)){
@@ -446,14 +488,15 @@ fun UpgradeWorkspace(shop:ShopView,vibrate:Boolean,onBuy:(Int)->Unit,onHeal:()->
     var offers by rememberSaveable{mutableStateOf(false)}
     var exit by rememberSaveable{mutableStateOf(false)}
     val pending=shop.perkOffers.isNotEmpty()
-    val tabs=listOf(if(pending)"Boss reward" else "Skills","Passives","Stats")
+    val arsenal=shop.arsenal!=null
+    val tabs=listOf(if(pending && !arsenal)"Boss reward" else "Skills","Passives","Stats")
     BackHandler{if(exit)exit=false else if(tab!=0)tab=0 else if(session.selected>=0)session.selected=-1 else if(offers)offers=false else exit=true}
     Column(Modifier.fillMaxSize().background(c.ground).windowInsetsPadding(WindowInsets.displayCutout).padding(horizontal=8.dp,vertical=5.dp).testTag("upgrade-workspace"),verticalArrangement=Arrangement.spacedBy(5.dp)){
         BoxWithConstraints(Modifier.fillMaxWidth()){
-            val wide=maxWidth>=610.dp
+            val wide=!arsenal && maxWidth>=610.dp
             val summary:@Composable RowScope.()->Unit={
                 if (shop.coop && !shop.devPreview) SmallButton("Save co-op run",{exit=true},Modifier.width(100.dp))
-                else SmallButton("Exit",{exit=true},Modifier.width(51.dp))
+                else SmallButton(if(arsenal) "Pause" else "Exit",{exit=true},Modifier.width(if(arsenal) 62.dp else 51.dp))
                 Column(Modifier.weight(1f)){
                     FitText(if(shop.rehearsalBossStage>0)"Prep ${shop.stage} · Boss ${shop.rehearsalBossStage}" else if(shop.devPreview)"TEST · Stage ${shop.stage}" else "Stage ${shop.stage} cleared",16f,c.ink,Modifier.fillMaxWidth(),true)
                     if(xpNotice.isNotEmpty())FitText(xpNotice,11f,c.accent,Modifier.fillMaxWidth())
@@ -484,13 +527,7 @@ fun UpgradeWorkspace(shop:ShopView,vibrate:Boolean,onBuy:(Int)->Unit,onHeal:()->
                 tab==1->if(shop.arsenal!=null)ArsenalPassives(shop.arsenal,!shop.selfReady){feedback();onSkill(it)}
                     else SkillTreeScreen(shop.stage,shop.skillNodes,shop.coins,!shop.selfReady,{feedback();onSkill(it)},{tab=0},"Shop",embedded=true,runLayers=shop.runLayers)
                 tab==2->TankShopStats(shop)
-                shop.arsenal!=null->Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(4.dp)){
-                    Segmented(listOf("Training","Offers"),if(offers)1 else 0,{offers=it==1;feedback()})
-                    Box(Modifier.fillMaxWidth().weight(1f)){
-                        if(offers)AbilityRankShop(shop,{feedback();onBuy(it)},{slot,v->feedback();onLock(slot,v)},session)
-                        else ArsenalTraining(shop.arsenal,!shop.selfReady){feedback();onSkill(it)}
-                    }
-                }
+                shop.arsenal!=null && !offers -> ArsenalTraining(shop.arsenal,!shop.selfReady){feedback();onSkill(it)}
                 else->AbilityRankShop(shop,{feedback();onBuy(it)},{slot,v->feedback();onLock(slot,v)},session)
             }
         }
@@ -500,12 +537,14 @@ fun UpgradeWorkspace(shop:ShopView,vibrate:Boolean,onBuy:(Int)->Unit,onHeal:()->
                 if(skip!=null)SmallButton("Stay Basic",{feedback();onPerk(skip.id)},Modifier.weight(1f),enabled=!shop.selfReady)
                 else FitText("Choose one reward",15f,c.perk,Modifier.weight(1f))
             }else{
+                if(arsenal && tab==0) SmallButton(if(offers) "Training" else "Offers",
+                    {offers=!offers;feedback()},Modifier.weight(.85f),enabled=!exit,active=offers)
                 SmallButton("Heal +${shop.healAmount} · ${shop.healPrice} · ${shop.healsLeft} left",{feedback();onHeal()},Modifier.weight(1.25f),shop.canHeal&&!shop.selfReady&&!exit)
                 val allLocked=shop.offers.size==SHOP_SLOTS && shop.offers.all{it.locked && !it.maxed}
                 val finished=shop.ability?.let{data->data.ranks.indices.none{data.caps[it]>data.ranks[it]}}==true
-                SmallButton(if(allLocked)"Unlock an offer" else if(finished)"All ranks complete" else if(shop.rerollPrice==0)"Reroll · FREE (${shop.freeRefreshesLeft})" else "Reroll · ${shop.rerollPrice}",{feedback();onReroll()},Modifier.weight(1f),shop.canReroll&&!shop.selfReady&&!exit)
+                if(!arsenal || (offers && tab==0)) SmallButton(if(allLocked)"Unlock an offer" else if(finished)"All ranks complete" else if(shop.rerollPrice==0)"Reroll · FREE (${shop.freeRefreshesLeft})" else "Reroll · ${shop.rerollPrice}",{feedback();onReroll()},Modifier.weight(1f),shop.canReroll&&!shop.selfReady&&!exit)
             }
-            SmallButton(if(shop.selfReady)"Not Ready" else if(shop.coop)"Ready" else if(shop.rehearsalBossStage==shop.stage+1)"Fight boss" else if(shop.rehearsalBossStage>0)"Next shop" else "Next Stage",{feedback();onNext()},Modifier.weight(.95f),(!pending||shop.selfReady)&&!exit,active=true)
+            SmallButton(if(shop.selfReady)"Not Ready" else if(shop.coop)"Ready" else if(shop.rehearsalBossStage==shop.stage+1)"Fight boss" else if(shop.rehearsalBossStage>0)"Next shop" else if(arsenal)"Continue · Stage ${shop.stage+1}" else "Next Stage",{feedback();onNext()},Modifier.weight(.95f),(!pending||shop.selfReady)&&!exit,active=true)
         }
     }
 }

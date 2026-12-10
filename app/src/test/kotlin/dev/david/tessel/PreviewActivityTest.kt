@@ -10,7 +10,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performScrollToKey
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
@@ -49,11 +48,12 @@ class PreviewActivityTest {
         val before = profile.all
 
         ActivityScenario.launch<PreviewActivity>(intent("market")).use {
-            ui.onNodeWithTag("arsenal-market").assertExists()
-            ui.onNodeWithTag("arsenal-offers").performScrollToKey(100)
-            ui.onNodeWithTag("arsenal-market-offer-100").performClick()
-            ui.onNodeWithText("Drop odds").assertExists()
-            ui.onNodeWithTag("arsenal-review-purchase").performScrollTo().assertIsNotEnabled()
+            ui.onNodeWithTag("r4-shop").assertExists()
+            ui.onNodeWithTag("r4-gear-shelf").assertExists()
+            ui.onNodeWithTag("r4-refresh").assertIsNotEnabled()
+            ui.onNodeWithText("Crates", substring=false).performClick()
+            ui.onNodeWithText("View contents & odds").performClick()
+            ui.onNodeWithText("Standard crate odds",ignoreCase=true).assertExists()
         }
 
         assertEquals(sentinel, ledger.readText())
@@ -63,7 +63,7 @@ class PreviewActivityTest {
     @Test fun upgradeRouteOpensArsenalTrainingAndPassivesWithATestLoadout() {
         ActivityScenario.launch<PreviewActivity>(intent("upgrades")).use {
             ui.waitUntil(7_000) { ui.onAllNodesWithTag("upgrade-workspace").fetchSemanticsNodes().isNotEmpty() }
-            ui.onNodeWithText("Training").assertExists()
+            ui.onNodeWithText("Base skills").assertExists()
             ui.onNodeWithText("Preview · no rewards").assertExists()
             ui.onNodeWithText("Passives").performClick()
             ui.onNodeWithTag("arsenal-passives").assertExists()

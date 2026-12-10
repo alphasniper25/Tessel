@@ -41,7 +41,7 @@ $outputs = if ($OutputRoot) {
 $wrapper = Join-Path $root 'gradlew.bat'
 $pin = '9fd3c6ade8dfb2b7d9912f0c6f028d810aed8b9fa5914eee594ee992b91fdc19'
 $packageName = 'com.kreatonik.tessel.debug'
-$previewTests = @('*ScreenshotsTankGeometry*', '*ScreenshotsProgression*', '*ScreenshotsArsenal*')
+$previewTests = @('*ScreenshotsTankGeometry*', '*ScreenshotsProgression*', '*ScreenshotsArsenal*', '*ScreenshotsR4*')
 $runId = '{0}-{1}' -f (Get-Date -Format 'yyyyMMdd-HHmmss'), [guid]::NewGuid().ToString('N')
 $runLogs = Join-Path $outputs "Logs/$Task-$runId"
 
