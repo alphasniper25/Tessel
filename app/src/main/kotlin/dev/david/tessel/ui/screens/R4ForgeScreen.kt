@@ -161,6 +161,7 @@ internal fun R4ForgeScreen(
                             verticalArrangement = Arrangement.spacedBy(5.dp),
                         ) {
                             R4ItemDetails(item, iconSize = 34.dp, showPassiveHeading = true, showModifiers = false)
+                            if (item.testOnly) FitText("Test equipment", 12f, c.accent, Modifier.fillMaxWidth(), true)
                             if (assignments.isNotEmpty()) {
                                 FitText("${if (item.cracked) "Inactive in" else "Assigned to"} ${assignments.joinToString()}",
                                     12f, c.ink2, Modifier.fillMaxWidth(), maxLines = 2)
@@ -252,9 +253,13 @@ private fun ForgeModifiers(item: ArsenalItem, busy: Boolean, setLocked: (Int, Bo
             Modifier.fillMaxWidth().r4Panel(fill = c.raised).padding(horizontal = 5.dp, vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            val condition = modifier.legacyAffinity?.let { " · ${it.title}" }.orEmpty()
-            FitText("${modifier.stat.formatValue(modifier.value)} ${modifier.stat.title}$condition", 13f, c.ink,
-                Modifier.weight(1f), maxLines = 2)
+            Column(Modifier.weight(1f)) {
+                FitText(modifier.stat.formatValue(modifier.value), 13f, c.ink, Modifier.fillMaxWidth(), maxLines = 2)
+                modifier.legacyAffinity?.let { affinity ->
+                    FitText("${affinity.stat.formatValue(modifier.value)} for ${affinity.title}", 12f, c.ink2,
+                        Modifier.fillMaxWidth(), maxLines = 2)
+                }
+            }
             DepotAction(if (modifier.locked) "Unlock" else "Lock", { setLocked(index, !modifier.locked) },
                 Modifier.width(62.dp).height(42.dp).testTag("forge-lock-$index")
                     .semantics { stateDescription = if (modifier.locked) "Locked" else "Unlocked" },
