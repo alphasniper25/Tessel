@@ -110,11 +110,11 @@ class GarageMasterInteractionTest {
         val f = R4AccountFixture(folder.root, garageMaster = true)
         val muzzle = f.items.first { it.slot == ArsenalSlot.MUZZLE_EFFECT }
         ui.setContent {
-            TesselTheme { R4EquipmentScreen(f.store, f.wallet.state.value, TankEvolution.BASIC, {}, {}) }
+            TesselTheme { R4EquipmentScreen(f.store, f.wallet.state.value, TankEvolution.BASIC, {}) }
         }
+        ui.onNodeWithTag("forge-sort-type").performClick()
         ui.onNodeWithText("Barrel").performClick()
         ui.onNodeWithTag("r4-equipment-rarity").performClick().assertTextEquals("Rarity: Highest")
-        ui.onNodeWithTag("r4-equipment-effect").performClick().assertTextEquals("Effect: Grouped")
         ui.onNodeWithTag("r4-equipment-items").performScrollToKey(muzzle.id)
         ui.onNodeWithTag("r4-owned-${muzzle.id}").performClick()
         ui.onNodeWithText("Visual equipment").assertExists()

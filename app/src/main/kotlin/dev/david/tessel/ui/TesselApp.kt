@@ -62,7 +62,6 @@ import dev.david.tessel.ui.screens.DevScreen
 import dev.david.tessel.ui.screens.HomeScreen
 import dev.david.tessel.ui.screens.R4ChallengesScreen
 import dev.david.tessel.ui.screens.R4EquipmentScreen
-import dev.david.tessel.ui.screens.R4ForgeScreen
 import dev.david.tessel.ui.screens.R4GarageScreen
 import dev.david.tessel.ui.screens.R4ShopScreen
 import dev.david.tessel.ui.screens.R4ShopTab
@@ -139,7 +138,6 @@ internal fun TesselApp(
     var statsOpen by rememberSaveable { mutableStateOf(false) }
     var garageOpen by rememberSaveable { mutableStateOf(false) }
     var arsenalOpen by rememberSaveable { mutableStateOf(false) }
-    var forgeOpen by rememberSaveable { mutableStateOf(false) }
     var shopTab by rememberSaveable { mutableStateOf(R4ShopTab.Featured) }
     val inventory = arsenal?.takeIf { it.available }?.state?.collectAsState()?.value
     val activeEquipment = arsenal?.let { inventory?.snapshot() ?: ArsenalLoadout.EMPTY }
@@ -189,7 +187,7 @@ internal fun TesselApp(
     }
     LaunchedEffect(shop) { shop?.let { lastShop = it } }
     // Opening the tree is always a deliberate player action.
-    LaunchedEffect(mode) { treeOpen=false;if(mode!=Mode.HOME){profileOpen=false;depotOpen=false;dailyOpen=false;arsenalOpen=false;forgeOpen=false} }
+    LaunchedEffect(mode) { treeOpen=false;if(mode!=Mode.HOME){profileOpen=false;depotOpen=false;dailyOpen=false;arsenalOpen=false} }
     LaunchedEffect(lobbyOpen) { if(!lobbyOpen)profileName=lobby.myName }
     LaunchedEffect(summary) { summary?.let { lastSummary = it } }
     LaunchedEffect(Unit) { onStart?.invoke() }
@@ -203,7 +201,6 @@ internal fun TesselApp(
             profileOpen = false
             garageOpen = false
             arsenalOpen = false
-            forgeOpen = false
             depotOpen = false
             dailyOpen = false
             treeOpen = false
@@ -443,10 +440,8 @@ internal fun TesselApp(
         }
 
         if(arsenal?.available==true && arsenalOpen && mode==Mode.HOME){
-            if(forgeOpen) R4ForgeScreen(arsenal,ledger,onBack={forgeOpen=false;game.menuSound()},
-                onHome={forgeOpen=false;arsenalOpen=false;game.menuSound()})
-            else R4EquipmentScreen(arsenal,ledger,dev.david.tessel.core.content.TankEvolution.BASIC,
-                onForge={forgeOpen=true;game.menuSound()},onBack={arsenalOpen=false;game.menuSound()},settings=settings)
+            R4EquipmentScreen(arsenal,ledger,dev.david.tessel.core.content.TankEvolution.BASIC,
+                onBack={arsenalOpen=false;game.menuSound()},settings=settings)
         }
 
         if(depotOpen && mode==Mode.HOME && arsenal?.available==true){
@@ -642,7 +637,8 @@ internal fun TesselApp(
     BackHandler(enabled=trainingMenu){trainingMenu=false}
     val treeHandlesBack=treeOpen && lobbyState !is LobbyState.Reconnecting && !held && mode==Mode.HOME
     val mapHandlesBack=mode==Mode.SHOP&&(shop?:lastShop)!=null&&!devOpen&&!treeOpen&&!settingsOpen&&!held&&lobbyState !is LobbyState.Reconnecting
-    BackHandler(enabled = !treeHandlesBack && !mapHandlesBack && (profileOpen || devOpen || arsenalOpen || treeOpen || settingsOpen || lobbyOpen || statsOpen || garageOpen || depotOpen || dailyOpen || playOpen || mode != Mode.HOME)) {
+    val equipmentHandlesBack = arsenal?.available == true && arsenalOpen && mode == Mode.HOME
+    BackHandler(enabled = !treeHandlesBack && !mapHandlesBack && !equipmentHandlesBack && (profileOpen || devOpen || arsenalOpen || treeOpen || settingsOpen || lobbyOpen || statsOpen || garageOpen || depotOpen || dailyOpen || playOpen || mode != Mode.HOME)) {
         when {
             treeOpen -> treeOpen=false
             minutesOpen -> minutesOpen = false
@@ -651,7 +647,6 @@ internal fun TesselApp(
             statsOpen -> statsOpen = false
             profileOpen -> profileOpen=false
             garageOpen -> garageOpen = false
-            forgeOpen -> forgeOpen = false
             arsenalOpen -> arsenalOpen = false
             depotOpen -> depotOpen = false
             dailyOpen -> dailyOpen = false

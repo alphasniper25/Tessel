@@ -3,6 +3,7 @@ package dev.david.tessel
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -75,7 +76,7 @@ class PreviewActivityTest {
         }
     }
 
-    @Test fun forgeDeveloperPreviewFillsEmptySlotsAndRepairsTestEquipment() {
+    @Test fun forgeDeveloperPreviewRerollsEmptyItemsAndRepairsTestEquipment() {
         ActivityScenario.launch<PreviewActivity>(intent("forge")).use {
             ui.onNodeWithTag("r4-forge").assertExists()
             ui.onNodeWithContentDescription("Gold balance, unlimited").assertExists()
@@ -85,9 +86,8 @@ class PreviewActivityTest {
             ui.waitUntil(5_000) {
                 ui.onAllNodesWithTag("forge-empty-0").fetchSemanticsNodes().isNotEmpty()
             }
-            ui.onNodeWithTag("forge-action-fill").performScrollTo().assertIsEnabled().performClick()
-            ui.onNodeWithTag("forge-confirm").performClick()
-            ui.waitUntil(5_000) { ui.onAllNodesWithTag("forge-lock-0").fetchSemanticsNodes().isNotEmpty() }
+            ui.onNodeWithTag("forge-action-reroll").assertIsEnabled().performClick()
+            ui.onAllNodesWithTag("forge-confirm").assertCountEquals(0)
             ui.onNodeWithTag("forge-test-tools").performClick()
             ui.onNodeWithTag("forge-dev-break").performScrollTo().performClick()
             ui.waitUntil(5_000) {
@@ -96,8 +96,7 @@ class PreviewActivityTest {
             ui.onNodeWithText("Close").performClick()
             ui.onNodeWithTag("forge-action-reroll").assertIsNotEnabled()
             ui.onNodeWithTag("forge-action-repair").assertIsEnabled().performClick()
-            ui.onNodeWithTag("forge-confirm").performClick()
-            ui.waitUntil(5_000) { ui.onAllNodesWithTag("forge-confirm").fetchSemanticsNodes().isEmpty() }
+            ui.onAllNodesWithTag("forge-confirm").assertCountEquals(0)
             ui.onNodeWithTag("forge-action-reroll").assertIsEnabled()
         }
     }

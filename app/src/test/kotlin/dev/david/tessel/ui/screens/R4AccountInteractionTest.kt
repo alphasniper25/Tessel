@@ -51,6 +51,24 @@ class R4AccountInteractionTest {
         ui.onNodeWithTag("r4-garage-stats").assertExists()
     }
 
+    @Test fun equipmentAndForgeShareSelectionFiltersAndScroll() {
+        val fixture = R4AccountFixture(folder.root, garageMaster = true)
+        val target = fixture.items.last().id
+        ui.setContent {
+            val ledger by fixture.wallet.state.collectAsState()
+            TesselTheme { R4EquipmentScreen(fixture.store, ledger, TankEvolution.BASIC, {}) }
+        }
+        ui.onNodeWithTag("r4-equipment-rarity").performClick()
+        ui.onNodeWithTag("r4-equipment-items").performScrollToKey(target)
+        ui.onNodeWithTag("r4-owned-$target").performClick().assertIsSelected()
+        ui.onNodeWithTag("equipment-forge").performClick()
+        ui.onNodeWithTag("equipment-tab-forge").assertIsSelected()
+        ui.onNodeWithTag("r4-owned-$target").assertIsSelected().assertIsDisplayed()
+        ui.onNodeWithTag("r4-equipment-rarity").assertTextEquals("Rarity: Highest")
+        ui.onNodeWithTag("equipment-tab-equipment").performClick().assertIsSelected()
+        ui.onNodeWithTag("r4-owned-$target").assertIsSelected().assertIsDisplayed()
+    }
+
     @Test fun forgeRetainsSelectionAndProtectsFavoritesAndAssignmentsFromDismantling() {
         val fixture = R4AccountFixture(folder.root)
         val protected = fixture.items[0].id
@@ -59,17 +77,17 @@ class R4AccountInteractionTest {
         val funds = fixture.wallet.state.value.gold
         ui.setContent {
             val ledger by fixture.wallet.state.collectAsState()
-            TesselTheme { R4ForgeScreen(fixture.store, ledger, {}) }
+            TesselTheme { R4EquipmentScreen(fixture.store, ledger, TankEvolution.BASIC, {}, initialTab = R4EquipmentTab.Forge) }
         }
-        ui.onNodeWithTag("forge-item-$protected").performClick()
+        ui.onNodeWithTag("r4-owned-$protected").performClick()
         ui.onNodeWithTag("forge-action-dismantle").assertIsNotEnabled()
-        ui.onNodeWithTag("forge-items").performScrollToKey(target)
-        ui.onNodeWithTag("forge-item-$target").performClick()
-        ui.onNodeWithTag("forge-sort-rarity").performClick()
+        ui.onNodeWithTag("r4-equipment-items").performScrollToKey(target)
+        ui.onNodeWithTag("r4-owned-$target").performClick()
+        ui.onNodeWithTag("r4-equipment-rarity").performClick()
         ui.onNodeWithTag("forge-sort-type").performClick()
-        ui.onNodeWithText("Group by type").performScrollTo().performClick()
-        ui.onNodeWithTag("forge-items").performScrollToKey(target)
-        ui.onNodeWithTag("forge-item-$target").assertIsSelected()
+        ui.onNodeWithText("Group by type").performClick()
+        ui.onNodeWithTag("r4-equipment-items").performScrollToKey(target)
+        ui.onNodeWithTag("r4-owned-$target").assertIsSelected()
         ui.onNodeWithTag("forge-action-dismantle").assertIsEnabled().performClick()
         ui.onNodeWithTag("forge-confirm").assertIsEnabled()
         ui.onNodeWithText("Cancel").performClick()
@@ -177,16 +195,16 @@ class R4AccountInteractionTest {
         val quote = checkNotNull(store.forgeQuote(item.id, ArsenalForgeAction.REROLL))
         ui.setContent {
             val ledger by wallet.state.collectAsState()
-            TesselTheme { R4ForgeScreen(store, ledger, {}) }
+            TesselTheme { R4EquipmentScreen(store, ledger, TankEvolution.BASIC, {}, initialTab = R4EquipmentTab.Forge) }
         }
         ui.onNodeWithTag("forge-action-reroll").assertIsNotEnabled()
         ui.runOnIdle { wallet.setTestWallet(gold = true, gems = false) }
         ui.onNodeWithTag("forge-action-reroll").assertIsNotEnabled()
         ui.runOnIdle { wallet.setTestWallet(gold = true, gems = true) }
+        ui.onNodeWithText("${quote.gold} Gold", substring = true, useUnmergedTree = true).assertExists()
+        ui.onNodeWithText("${quote.gems} Gem", substring = true, useUnmergedTree = true).assertExists()
         ui.onNodeWithTag("forge-action-reroll").assertIsEnabled().performClick()
-        ui.onNode(hasTestTag("forge-review-price") and hasText("${quote.gold} Gold", substring = true)).assertExists()
-        ui.onNode(hasTestTag("forge-review-price") and hasText("${quote.gems} Gem", substring = true)).assertExists()
-        ui.onNodeWithTag("forge-confirm").assertIsEnabled().performClick()
+        ui.onNodeWithTag("forge-confirm").assertDoesNotExist()
         ui.waitUntil(5_000) { store.state.value.items.getValue(item.id).durability == item.durability - 1 }
         val reloaded = LedgerStore(ledgerFile).state.value
         assertEquals(0, reloaded.gold)

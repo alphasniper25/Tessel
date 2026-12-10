@@ -19,7 +19,7 @@ import dev.david.tessel.platform.store.LedgerStore
 import dev.david.tessel.ui.screens.R4AccountFixture
 import dev.david.tessel.ui.screens.R4ChallengesScreen
 import dev.david.tessel.ui.screens.R4EquipmentScreen
-import dev.david.tessel.ui.screens.R4ForgeScreen
+import dev.david.tessel.ui.screens.R4EquipmentTab
 import dev.david.tessel.ui.screens.R4GarageScreen
 import dev.david.tessel.ui.screens.R4ShopScreen
 import dev.david.tessel.ui.screens.R4ShopTab
@@ -82,7 +82,7 @@ abstract class R4AccountScreenshotCases {
 
     @Test fun equipment() {
         val f = R4AccountFixture(folder.root)
-        ui.setContent { TesselTheme { R4EquipmentScreen(f.store, f.wallet.state.value, TankEvolution.BASIC, {}, {}) } }
+        ui.setContent { TesselTheme { R4EquipmentScreen(f.store, f.wallet.state.value, TankEvolution.BASIC, {}) } }
         ui.onNodeWithTag("r4-equipment-items").assertIsDisplayed()
         ui.onNodeWithTag("r4-equip").assertIsDisplayed()
         capture("equipment")
@@ -149,39 +149,41 @@ abstract class R4AccountScreenshotCases {
         capture("shop-infinite-gems")
     }
 
-    @Test fun forgeInventoryAndRiskyReroll() {
-        val target = ArsenalCatalog.generate(1, 142, ArsenalSlot.BARREL, ArsenalRarity.LEGENDARY, modifierCount = 3)
+    @Test fun forgeShowsAllSixSlotsAndPlaysRerollOnTheSharedScreen() {
+        val target = ArsenalCatalog.generate(1, 142, ArsenalSlot.BARREL, ArsenalRarity.MYTHIC, modifierCount = 6)
         val gear = listOf(target, ArsenalCatalog.generate(2, 143, ArsenalSlot.ENGINE, ArsenalRarity.RARE),
             ArsenalCatalog.generate(3, 144, ArsenalSlot.BODY, ArsenalRarity.EPIC))
         val store = ArsenalStore(ArsenalInventory(items = gear.associateBy { it.id }, nextId = 4))
         val ledger = Ledger().apply { setTestWallet(gold = true, gems = true) }
         check(store.setModifierLocked(target.id, 0, true))
-        ui.setContent { TesselTheme { R4ForgeScreen(store, ledger, {}, developer = true) } }
-        ui.onNodeWithTag("forge-items").assertIsDisplayed()
+        ui.setContent {
+            TesselTheme { R4EquipmentScreen(store, ledger, TankEvolution.BASIC, {}, developer = true) }
+        }
+        ui.onNodeWithTag("r4-equipment-items").assertIsDisplayed()
+        capture("equipment-mythic")
+        ui.onNodeWithTag("equipment-forge").performClick()
+        repeat(6) { ui.onNodeWithTag("forge-lock-$it").assertIsDisplayed() }
         ui.onNodeWithTag("forge-action-reroll").assertIsEnabled()
         capture("forge-healthy")
+        ui.mainClock.autoAdvance = false
+        try {
+            ui.onNodeWithTag("forge-action-reroll").performClick()
+            ui.waitUntil(5_000) { store.state.value.items.getValue(target.id).durability == target.durability - 1 }
+            ui.mainClock.advanceTimeBy(210)
+            ui.onNodeWithTag("forge-action-reroll").assertIsNotEnabled()
+            ui.onNodeWithTag("forge-confirm").assertDoesNotExist()
+            save("forge-reroll-animation", ui.onRoot().captureToImage().asAndroidBitmap())
+            ui.mainClock.advanceTimeBy(1_000)
+        } finally {
+            ui.mainClock.autoAdvance = true
+        }
         ui.runOnIdle { check(store.configureForgeTestItem(target.id, 0, true)) }
         ui.onNodeWithTag("forge-action-reroll").assertIsNotEnabled()
-        ui.onNodeWithTag("forge-action-repair").assertIsEnabled()
         capture("forge-broken")
         ui.runOnIdle { check(store.configureForgeTestItem(target.id, 0, false)) }
         ui.onNodeWithTag("forge-action-reroll").assertIsEnabled()
-        val workspace = rootBitmap()
-        save("forge", workspace)
-        ui.onNodeWithTag("forge-action-reroll").performClick()
         ui.onNodeWithTag("forge-risk").assertIsDisplayed()
-        ui.onNodeWithTag("forge-confirm").assertIsDisplayed()
-        val confirmation = ui.runOnIdle {
-            val window = checkNotNull(ShadowDialog.getLatestDialog()?.window)
-            val decor = window.decorView
-            checkNotNull(workspace.copy(Bitmap.Config.ARGB_8888, true)).apply {
-                val targetCanvas = Canvas(this)
-                targetCanvas.drawARGB((window.attributes.dimAmount * 255).toInt(), 0, 0, 0)
-                targetCanvas.translate((width - decor.width) / 2f, (height - decor.height) / 2f)
-                decor.draw(targetCanvas)
-            }
-        }
-        save("forge-risk", confirmation)
+        capture("forge")
     }
 
     @Test fun challenges() {
