@@ -94,10 +94,12 @@ internal fun R4EquipmentScreen(
                             ArsenalCondition.CRACKED -> FitText("Cracked · Usable", 13f, c.danger)
                             ArsenalCondition.HEALTHY -> Unit
                         }
-                        else if (equipped) FitText("Equipped in ${preset.name}", 13f, c.accent)
-                        else if (!slotAvailable) FitText("Unlock this slot with a higher-rarity body.", 13f, c.ink2,
-                            Modifier.fillMaxWidth(), maxLines = 2)
-                        else if (compare) R4Compare(inventory, item, frame, ledger, settings)
+                        if (item.condition != ArsenalCondition.BROKEN) {
+                            if (equipped) FitText("Equipped in ${preset.name}", 13f, c.accent)
+                            else if (!slotAvailable) FitText("Unlock this slot with a higher-rarity body.", 13f, c.ink2,
+                                Modifier.fillMaxWidth(), maxLines = 2)
+                            else if (compare) R4Compare(inventory, item, frame, ledger, settings)
+                        }
                     }
                     DepotAction(if (equipped) "Unequip from ${preset.name}" else "Equip to ${preset.name}", {
                         txn.save({ store.equip(inventory.activePreset, item.slot, if (equipped) null else item.id) })
