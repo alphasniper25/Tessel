@@ -30,11 +30,12 @@ data class ArsenalFrameStats(val primary:List<ArsenalStat>,val secondary:List<Ar
             core: Long = 0L,
             character: CharacterDef = CharacterDef.BALANCED,
             equipment: ArsenalLoadout? = null,
-            difficulty: Difficulty = Difficulty.NORMAL,
+            difficulty: Difficulty? = null,
         ): ArsenalFrameStats {
+            val bonusHp = difficulty?.bonusHp ?: 0
             val p = PlayerState().apply {
-                reset(1, difficulty.bonusHp)
-                chooseCharacter(0, character, difficulty.bonusHp)
+                reset(1, bonusHp)
+                if (difficulty != null || character != CharacterDef.BALANCED) chooseCharacter(0, character, bonusHp)
                 evolution[0] = frame
                 expansionProfiles[0] = profile
                 maxHp[0] += frame.hullBonus

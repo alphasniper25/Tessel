@@ -14,9 +14,10 @@ class GearSortingTest {
             item(2, ArsenalArchetype.RALLY_TRACKS, ArsenalRarity.MYTHIC),
             item(1, ArsenalArchetype.RALLY_TRACKS, ArsenalRarity.MYTHIC),
         )
-        val highest = GearRarityOrder.Highest
+        val highest = GearRarityOrder.Unranked.next()
         val lowest = highest.next()
         val shuffle = lowest.next()
+        assertEquals(GearRarityOrder.Highest, highest)
         assertEquals(GearRarityOrder.Lowest, lowest)
         assertEquals(GearRarityOrder.Shuffle, shuffle)
         assertEquals(highest, shuffle.next())
@@ -33,8 +34,10 @@ class GearSortingTest {
             item(5, ArsenalArchetype.SPOKED_VENTS, ArsenalRarity.RARE),
             item(6, ArsenalArchetype.SPOKED_VENTS, ArsenalRarity.COMMON),
         ).reversed()
+        val grouped = sortGear(items, GearRarityOrder.Unranked, true, 0)
         val highest = sortGear(items, GearRarityOrder.Highest, true, 0)
         val lowest = sortGear(items, GearRarityOrder.Lowest, true, 0)
+        assertEquals(listOf(2L, 3L, 1L, 5L, 6L, 4L), grouped.map { it.id })
         assertEquals(listOf(3L, 2L, 1L, 5L, 6L, 4L), highest.map { it.id })
         assertEquals(listOf(2L, 3L, 1L, 6L, 5L, 4L), lowest.map { it.id })
     }

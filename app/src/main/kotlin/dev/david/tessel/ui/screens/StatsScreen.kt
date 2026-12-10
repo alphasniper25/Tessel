@@ -57,11 +57,10 @@ import dev.david.tessel.ui.theme.Type
 private val tabs = listOf("Overview", "Runs", "Achievements")
 
 /**
- * Everything the phone remembers about past runs: totals and bests, the
- * runs themselves, and a logbook of every enemy and boss met so far.
+ * The account's totals, best scores, runs and achievements.
  */
 @Composable
-fun StatsScreen(ledger: Ledger, now: Long, onErase: () -> Unit, onBack: () -> Unit, onCodex: (() -> Unit)? = null) {
+fun StatsScreen(ledger: Ledger, now: Long, onErase: () -> Unit, onBack: () -> Unit) {
     val c = Theme.colors
     var tab by rememberSaveable { mutableIntStateOf(0) }
     Column(
@@ -76,7 +75,6 @@ fun StatsScreen(ledger: Ledger, now: Long, onErase: () -> Unit, onBack: () -> Un
                 Glyph(DepotGlyph.STATS,c.accent,Modifier.size(22.dp));Spacer(Modifier.width(8.dp))
                 FitText("STATISTICS",20f,c.ink,Modifier.width(106.dp),true)
             }
-            if(onCodex!=null) dev.david.tessel.ui.components.SecondaryButton("Logbook",onCodex,Modifier.align(Alignment.CenterEnd))
         }
         Box(Modifier.fillMaxWidth().padding(horizontal = Space.x6), contentAlignment = Alignment.Center) {
             Segmented(tabs, tab, { tab = it }, Modifier.widthIn(max = 600.dp))

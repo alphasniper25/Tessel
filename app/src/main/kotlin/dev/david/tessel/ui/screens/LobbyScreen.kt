@@ -64,7 +64,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import dev.david.tessel.core.content.Difficulty
-import dev.david.tessel.core.content.CharacterDef
+import dev.david.tessel.core.content.TankEvolution
+import dev.david.tessel.core.equipment.ArsenalLoadout
 import dev.david.tessel.core.net.LobbyStatus
 import dev.david.tessel.core.sim.Checkpoint
 import dev.david.tessel.platform.net.CoopLobby
@@ -420,7 +421,7 @@ private fun Stage(lobby:CoopLobby,state:LobbyState){
 
 private fun readyLabel(status: LobbyStatus?, index: Int, role: String?): String {
     val choice = status?.choices?.getOrNull(index)
-    return listOfNotNull(role, choice?.character?.label, if (choice?.ready == true) "Ready" else "Not ready").joinToString(" · ")
+    return listOfNotNull(role, if (choice?.ready == true) "Ready" else "Not ready").joinToString(" · ")
 }
 
 @Composable
@@ -452,7 +453,9 @@ private fun RoomPreparation(lobby:CoopLobby,state:LobbyState,settings:Settings,l
             }
             if(!localRoom && host!=null)FitText(if(host.accessPin.isNotEmpty())"Private · six-digit entry code" else "Public · anyone can join",12f,c.ink2)
             if(choice!=null && resume==null && status?.training!=true)
-                CharacterPreview(choice.character,settings.tankLook,difficulty,compact=true,ledger=ledger,loadouts=settings.tankLoadouts)
+                R4TankPreview(TankEvolution.BASIC,ArsenalLoadout.EMPTY,
+                    Modifier.fillMaxWidth().height(64.dp).testTag("coop-tank-preview"),
+                    choice.character,settings.tankLook,ledger,effectsQuality=settings.effectsQuality)
             FitText("Players · $ready / ${names.size} ready",14f,c.ink,Modifier.fillMaxWidth(),true)
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(3.dp)){
                 names.forEachIndexed{i,name->
@@ -474,10 +477,6 @@ private fun RoomPreparation(lobby:CoopLobby,state:LobbyState,settings:Settings,l
                 FitText(if(resume!=null)"Saved run · Stage ${resume.stage}" else "Campaign difficulty",16f,c.ink,Modifier.fillMaxWidth(),true)
                 if(host!=null && resume==null)Segmented(Difficulty.entries.map{it.label},difficulty.ordinal,{lobby.setRoomDifficulty(Difficulty.entries[it])})
                 else FitText(difficulty.label,15f,c.accent)
-                if(choice!=null && resume==null){
-                    FitText("Your tank class",14f,c.ink,Modifier.fillMaxWidth(),true)
-                    Segmented(CharacterDef.entries.map{it.label},choice.character.ordinal,{lobby.chooseCharacter(CharacterDef.fromId(it))})
-                }
                 }
             }
             FitText(when{choice==null->"Synchronizing lobby…";names.size<2->"Waiting for a second player";guest!=null->"The host starts when everyone is ready";else->"Everyone must be ready to start"},12f,c.ink2,Modifier.fillMaxWidth(),maxLines=2)

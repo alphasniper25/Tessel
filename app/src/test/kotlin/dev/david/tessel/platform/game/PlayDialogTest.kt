@@ -1,6 +1,9 @@
 package dev.david.tessel.platform.game
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -21,8 +24,12 @@ import androidx.compose.ui.geometry.Offset
 import dev.david.tessel.core.content.SkillGraph
 import dev.david.tessel.ui.screens.SkillMapCamera
 import dev.david.tessel.core.content.Difficulty
+import dev.david.tessel.core.equipment.ArsenalCatalog
+import dev.david.tessel.core.equipment.ArsenalInventory
+import dev.david.tessel.core.equipment.ArsenalSlot
 import dev.david.tessel.core.sim.Checkpoint
 import dev.david.tessel.platform.net.CoopLobby
+import dev.david.tessel.platform.store.ArsenalStore
 import dev.david.tessel.platform.store.LedgerStore
 import dev.david.tessel.platform.store.SettingsStore
 import dev.david.tessel.platform.store.SoloSaves
@@ -53,6 +60,8 @@ class PlayDialogTest {
     private lateinit var dir: File
     private lateinit var game: GameSurfaceView
     private lateinit var saves: SoloSaves
+    private lateinit var accountLedger: LedgerStore
+    private var arsenal by mutableStateOf<ArsenalStore?>(null)
     private fun tapSkill(id:Int){
         val n=SkillGraph.nodes[id]
         compose.onNodeWithTag("skill-map").performTouchInput {
@@ -69,6 +78,7 @@ class PlayDialogTest {
         saves = SoloSaves(dir)
         game.saves = saves
         val ledger = LedgerStore(File(dir, "ledger.dat"))
+        accountLedger = ledger
         val discoveries=dev.david.tessel.core.stats.Tally()
         discoveries.discover(dev.david.tessel.core.content.TankEvolution.BASIC,IntArray(dev.david.tessel.core.content.Upgrades.count).also{it[dev.david.tessel.core.content.Upgrades.DAMAGE]=1})
         ledger.merge(discoveries)
@@ -77,7 +87,7 @@ class PlayDialogTest {
         val store = SettingsStore(compose.activity)
         store.update { it.copy(tutorialSeen = true) }
         val updater = Updater(compose.activity.application)
-        compose.setContent { TesselTheme { TesselApp(game, lobby, store, ledger, saves, updater, null) } }
+        compose.setContent { TesselTheme { TesselApp(game, lobby, store, ledger, saves, updater, null, arsenal=arsenal) } }
         // Daily rewards stay inside Rewards, even on first launch.
         compose.mainClock.advanceTimeBy(1000)
         compose.onNodeWithTag("daily-supply").assertDoesNotExist()
@@ -100,17 +110,27 @@ class PlayDialogTest {
 
     @Test
     @Config(qualifiers = "w740dp-h320dp-land-night-420dpi")
-    fun newRunActionIsFullyVisibleOnShortLandscapeWithoutScrolling() {
+    fun selectedPresetPreviewAndNewRunFitAndSaveTheSelectedGear() {
+        val item=ArsenalCatalog.generate(1,21,ArsenalSlot.ENGINE)
+        val empty=ArsenalInventory()
+        val inventory=empty.copy(items=mapOf(item.id to item),nextId=2,
+            presets=empty.presets.mapIndexed { index,preset ->
+                if(index==1) preset.copy(slots=mapOf(item.slot to item.id)) else preset
+            })
+        assertTrue(accountLedger.adoptArsenal(inventory))
+        val accountArsenal=ArsenalStore(File(dir,"arsenal.dat"),accountLedger)
+        compose.runOnIdle { arsenal=accountArsenal }
         compose.mainClock.advanceTimeBy(1000)
         compose.onNodeWithText("Play").performClick()
         compose.mainClock.advanceTimeBy(1500)
-        compose.onNodeWithText("Rapid").performClick()
-        compose.onNodeWithContentDescription("Rapid starting tank").assertIsDisplayed()
-        val preview=compose.onNodeWithText("shots/s",substring=true)
+        compose.onNodeWithText("Starting tank").assertDoesNotExist()
+        for(name in listOf("Balanced","Vanguard","Striker","Rapid")) compose.onNodeWithText(name).assertDoesNotExist()
+        compose.onNodeWithText("Preset 2").performClick()
+        val preview=compose.onNodeWithTag("play-preset-preview")
         preview.assertIsDisplayed()
         val previewBounds=preview.getUnclippedBoundsInRoot()
         val screen=compose.onRoot().getUnclippedBoundsInRoot()
-        assertTrue("Tank stat row must fit: $previewBounds / $screen",previewBounds.bottom<=screen.bottom)
+        assertTrue("Tank preview must fit: $previewBounds / $screen",previewBounds.bottom<=screen.bottom)
         val action = compose.onNodeWithText("New Run")
         action.assertIsDisplayed()
         val bounds = action.getUnclippedBoundsInRoot()
@@ -118,6 +138,8 @@ class PlayDialogTest {
         assertTrue("New Run must be above the bottom edge: $bounds / $root", bounds.bottom <= root.bottom)
         action.performClick()
         waitForMode(Mode.PLAYING)
+        compose.waitUntil(5_000) { saves.saves.value.firstOrNull()?.checkpoint?.soloArsenal?.items == listOf(item) }
+        assertEquals(0,accountArsenal.state.value.activePreset)
     }
 
     @Test
@@ -167,9 +189,8 @@ class PlayDialogTest {
         compose.onNodeWithText("Expand ·",substring=true).assertIsNotEnabled()
         compose.onNodeWithText("Reach the matching outer Gold node first.").assertExists()
         compose.onNodeWithText("Tanks").performClick()
-        compose.onNodeWithContentDescription("Inspect Basic").assertIsDisplayed()
-        for(tank in listOf("Twin","Machine Gun","Sniper","Rammer"))
-            compose.onNodeWithContentDescription("Inspect $tank").assertIsDisplayed()
+        for(tank in listOf("BASIC","TWIN","MACHINE","SNIPER","RAMMER"))
+            compose.onNodeWithTag("r4-tank-$tank").assertIsDisplayed()
         compose.onNodeWithText("Passives").performClick()
         compose.onNodeWithText("Home").performClick()
         compose.waitForIdle()
@@ -179,7 +200,9 @@ class PlayDialogTest {
     @Test
     fun homeNavigationOrderAndStudioCredits(){
         compose.onNodeWithText("Daily Rewards").assertDoesNotExist()
-        val order=listOf("Progression","Rewards","News","Logbook","Shop")
+        compose.onNodeWithText("News").assertDoesNotExist()
+        compose.onNodeWithText("Logbook").assertDoesNotExist()
+        val order=listOf("Progression","Rewards","Shop")
         val bounds=order.map{compose.onNodeWithText(it).getUnclippedBoundsInRoot()}
         for(i in 0 until bounds.lastIndex)assertTrue("${order[i]} before ${order[i+1]}",bounds[i].bottom<=bounds[i+1].top)
         compose.onNodeWithContentDescription("Player profile").performClick()
@@ -190,22 +213,6 @@ class PlayDialogTest {
         compose.onNodeWithText("Special thanks to David Steenvoorden for the original idea and prototype.").assertExists()
         compose.onNodeWithText("Developed together by Kirigito Studios and PEKEKO.").assertExists()
         compose.onNodeWithText("A personal project by David Steenvoorden.").assertDoesNotExist()
-    }
-
-    @Test
-    fun codexCardCanOpenDetailsAndReturnToList() {
-        compose.mainClock.advanceTimeBy(1000)
-        compose.onNodeWithText("Logbook").performClick()
-        compose.mainClock.advanceTimeBy(1000)
-        compose.onNodeWithTag("landscape-logbook").assertIsDisplayed()
-        compose.onNodeWithText("Cards").assertDoesNotExist()
-        compose.onNodeWithText("Missions").assertDoesNotExist()
-        compose.onNodeWithText("Perks").performClick()
-        compose.onNodeWithText("Enemies").assertIsDisplayed()
-        compose.onNodeWithTag("landscape-logbook").assertIsDisplayed()
-        compose.onNodeWithText("Home").performClick()
-        compose.mainClock.advanceTimeBy(1000)
-        compose.onNodeWithTag("h11-home").assertIsDisplayed()
     }
 
     @Test

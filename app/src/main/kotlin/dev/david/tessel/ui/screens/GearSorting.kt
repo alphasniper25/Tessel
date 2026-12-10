@@ -10,17 +10,19 @@ import dev.david.tessel.core.rng.Rng
 import kotlin.random.Random
 
 internal enum class GearRarityOrder(val label: String) {
+    Unranked("Rarity"),
     Highest("Rarity: Highest"),
     Lowest("Rarity: Lowest"),
     Shuffle("Rarity: Shuffle");
 
-    fun next(): GearRarityOrder = entries[(ordinal + 1) % entries.size]
+    fun next(): GearRarityOrder = if (this == Shuffle) Highest else entries[ordinal + 1]
 }
 
 internal fun sortGear(
     items: List<ArsenalItem>, rarity: GearRarityOrder, groupEffects: Boolean, shuffleSeed: Long,
 ): List<ArsenalItem> {
     val order = when (rarity) {
+        GearRarityOrder.Unranked -> compareBy<ArsenalItem> { it.id }
         GearRarityOrder.Highest -> compareByDescending<ArsenalItem> { it.rarity.id }
         GearRarityOrder.Lowest -> compareBy<ArsenalItem> { it.rarity.id }
         GearRarityOrder.Shuffle -> {
@@ -42,7 +44,7 @@ internal fun sortGear(
 }
 
 internal class GearSortState {
-    var rarity by mutableStateOf(GearRarityOrder.Highest)
+    var rarity by mutableStateOf(GearRarityOrder.Unranked)
         private set
     var groupEffects by mutableStateOf(false)
         private set

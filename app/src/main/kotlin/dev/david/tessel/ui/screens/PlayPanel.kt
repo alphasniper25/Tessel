@@ -1,15 +1,11 @@
 package dev.david.tessel.ui.screens
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Arrangement
@@ -27,18 +23,23 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import dev.david.tessel.core.content.Difficulty
 import dev.david.tessel.core.stats.Ledger
 import dev.david.tessel.core.content.TankEvolution
-import dev.david.tessel.core.content.TankLoadout
+import dev.david.tessel.core.content.TankLook
+import dev.david.tessel.core.equipment.ArsenalInventory
+import dev.david.tessel.core.equipment.ArsenalLoadout
 import dev.david.tessel.ui.components.BackButton
 import dev.david.tessel.ui.components.Divider
 import dev.david.tessel.core.content.CharacterDef
+import dev.david.tessel.platform.store.EffectsQuality
 import dev.david.tessel.platform.store.SoloSave
 import dev.david.tessel.platform.store.SoloSaves
 import dev.david.tessel.ui.components.PrimaryButton
@@ -55,26 +56,26 @@ import dev.david.tessel.ui.theme.Type
  * saved ones on the right. Deleting a saved run asks once more, in its row.
  */
 @Composable
-fun PlayPanel(
+internal fun PlayPanel(
     saves: List<SoloSave>,
     difficulty: Difficulty,
     now: Long,
     onDifficulty: (Difficulty) -> Unit,
-    onNew: () -> Unit,
+    onNew: (ArsenalLoadout) -> Unit,
     onContinue: (Int) -> Unit,
     onDelete: (Int) -> Unit,
-    onNewCharacter: ((CharacterDef) -> Unit)? = null,
-    initialCharacter: CharacterDef = CharacterDef.BALANCED,
-    look: dev.david.tessel.core.content.TankLook = dev.david.tessel.core.content.TankLook(),
+    inventory: ArsenalInventory = ArsenalInventory(),
+    character: CharacterDef = CharacterDef.BALANCED,
+    look: TankLook = TankLook(),
     onBack: (() -> Unit)? = null,
     ledger:Ledger?=null,
-    loadouts:Map<TankEvolution,TankLoadout> = emptyMap(),
+    effectsQuality: EffectsQuality = EffectsQuality.MEDIUM,
 ) {
     val c = Theme.colors
     val full = saves.size >= SoloSaves.SLOTS
-    var selected by remember(initialCharacter) { mutableIntStateOf(initialCharacter.ordinal) }
-    val frame=CharacterDef.fromId(selected)
-    // Permanent header and footer; only the two content columns scroll. No fixed 292dp sheet.
+    var selected by rememberSaveable(inventory.activePreset) { mutableIntStateOf(inventory.activePreset) }
+    val preset = inventory.presets[selected]
+    val loadout = inventory.snapshot(selected)
     Column(Modifier.fillMaxSize().background(c.ground).windowInsetsPadding(WindowInsets.displayCutout)
         .padding(horizontal=Space.x4,vertical=Space.x2)) {
         Row(Modifier.fillMaxWidth().height(44.dp),verticalAlignment=Alignment.CenterVertically) {
@@ -85,27 +86,19 @@ fun PlayPanel(
             Text("SOLO",Type.caption,c.ink2)
         }
         Divider()
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            val short = maxHeight < 250.dp
-            Row(Modifier.fillMaxSize().padding(vertical=Space.x2),horizontalArrangement=Arrangement.spacedBy(Space.x4)){
-                Column(Modifier.weight(1.05f).fillMaxHeight().verticalScroll(rememberScrollState()),
+        Row(Modifier.weight(1f).fillMaxWidth().padding(vertical=Space.x2),horizontalArrangement=Arrangement.spacedBy(Space.x4)){
+                Column(Modifier.weight(1.05f).fillMaxHeight(),
                     verticalArrangement=Arrangement.spacedBy(5.dp)){
                     Text("Difficulty",Type.footnote,c.ink2)
                     Segmented(Difficulty.entries.map { it.label },difficulty.ordinal,{onDifficulty(Difficulty.entries[it])})
-                    if(onNewCharacter!=null){
-                        Spacer(Modifier.height(2.dp))
-                        Text("Starting tank",Type.footnote,c.ink2)
-                        Segmented(CharacterDef.entries.map{it.label},selected,{selected=it})
-                        if (!short) CharacterPreview(frame,look,difficulty,ledger=ledger,loadouts=loadouts)
-                        Text(frame.description,Type.footnote,c.ink2)
-                    }
+                    Text("Loadout",Type.footnote,c.ink2)
+                    Segmented(inventory.presets.map { it.name },selected,{selected=it},Modifier.testTag("play-presets"))
+                    R4TankPreview(TankEvolution.BASIC,loadout,
+                        Modifier.weight(1f).fillMaxWidth().depotPanel().padding(4.dp).testTag("play-preset-preview"),
+                        character,look,ledger,effectsQuality=effectsQuality)
                 }
                 Box(Modifier.width(1.dp).fillMaxHeight().background(c.line))
                 Column(Modifier.weight(1f).fillMaxHeight()){
-                    if (short && onNewCharacter!=null) {
-                        CharacterPreview(frame,look,difficulty,compact=true,ledger=ledger,loadouts=loadouts)
-                        Spacer(Modifier.height(5.dp))
-                    }
                     Row(verticalAlignment=Alignment.CenterVertically){
                         Text("Saved runs",Type.headline,c.ink,Modifier.weight(1f))
                         Text("${saves.size} / ${SoloSaves.SLOTS}",Type.caption.merge(Type.numbers),c.ink3)
@@ -124,15 +117,14 @@ fun PlayPanel(
                         for(save in saves)SavedRun(save,now,{onContinue(save.slot)},{onDelete(save.slot)})
                     }
                 }
-            }
         }
         Divider()
         Row(Modifier.fillMaxWidth().padding(top=Space.x2),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(Space.x4)){
             Column(Modifier.weight(1f)){
-                Text(if(full)"All slots occupied" else "${difficulty.label} · ${frame.label}",Type.headline,c.ink)
+                Text(if(full)"All slots occupied" else "${difficulty.label} · ${preset.name}",Type.headline,c.ink,maxLines=1)
                 Text(if(full)"Delete a saved run to start another." else "First evolution after stage 5",Type.footnote,c.ink2)
             }
-            PrimaryButton("New Run",{if(onNewCharacter==null)onNew() else onNewCharacter(frame)},Modifier.weight(1f),enabled=!full)
+            PrimaryButton("New Run",{onNew(loadout)},Modifier.weight(1f),enabled=!full)
         }
     }
 }

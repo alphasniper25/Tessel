@@ -63,7 +63,7 @@ class GarageMasterInteractionTest {
         ui.onNodeWithText("SELECT MUZZLE EFFECT").assertIsDisplayed()
         ui.onNodeWithTag("r4-picker-favorites").performClick()
         val rarity = ui.onNodeWithTag("r4-picker-rarity")
-        rarity.assertTextEquals("Rarity: Highest")
+        rarity.assertTextEquals("Rarity").performClick().assertTextEquals("Rarity: Highest")
         rarity.performClick().assertTextEquals("Rarity: Lowest")
         rarity.performClick().assertTextEquals("Rarity: Shuffle")
         val grouping = ui.onNodeWithTag("r4-picker-effect")
@@ -113,7 +113,7 @@ class GarageMasterInteractionTest {
             TesselTheme { R4EquipmentScreen(f.store, f.wallet.state.value, TankEvolution.BASIC, {}, {}) }
         }
         ui.onNodeWithText("Barrel").performClick()
-        ui.onNodeWithTag("r4-equipment-rarity").performClick().assertTextEquals("Rarity: Lowest")
+        ui.onNodeWithTag("r4-equipment-rarity").performClick().assertTextEquals("Rarity: Highest")
         ui.onNodeWithTag("r4-equipment-effect").performClick().assertTextEquals("Effect: Grouped")
         ui.onNodeWithTag("r4-equipment-items").performScrollToKey(muzzle.id)
         ui.onNodeWithTag("r4-owned-${muzzle.id}").performClick()

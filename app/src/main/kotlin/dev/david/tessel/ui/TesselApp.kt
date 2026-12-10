@@ -3,7 +3,6 @@ import dev.david.tessel.ui.screens.menuBackGesture
 
 import dev.david.tessel.platform.ads.requestRewarded
 import androidx.activity.compose.BackHandler
-import dev.david.tessel.ui.screens.LogbookScreen
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -45,6 +44,7 @@ import dev.david.tessel.platform.net.LobbyState
 import dev.david.tessel.platform.store.LedgerStore
 import dev.david.tessel.platform.store.ArsenalStore
 import dev.david.tessel.core.equipment.ArsenalLoadout
+import dev.david.tessel.core.equipment.ArsenalInventory
 import dev.david.tessel.platform.store.MAX_BREAK_MINUTES
 import dev.david.tessel.platform.store.SettingsStore
 import dev.david.tessel.platform.store.SoloSaves
@@ -136,14 +136,12 @@ internal fun TesselApp(
     var profileName by remember { mutableStateOf(lobby.myName) }
     var lobbyOpen by rememberSaveable { mutableStateOf(false) }
     var statsOpen by rememberSaveable { mutableStateOf(false) }
-    var cardsOpen by rememberSaveable { mutableStateOf(false) }
     var garageOpen by rememberSaveable { mutableStateOf(false) }
     var arsenalOpen by rememberSaveable { mutableStateOf(false) }
     var fusionOpen by rememberSaveable { mutableStateOf(false) }
     var shopTab by rememberSaveable { mutableStateOf(R4ShopTab.Featured) }
-    val activeEquipment = arsenal?.let { equipment ->
-        if(equipment.available) equipment.state.collectAsState().value.snapshot() else ArsenalLoadout.EMPTY
-    }
+    val inventory = arsenal?.takeIf { it.available }?.state?.collectAsState()?.value
+    val activeEquipment = arsenal?.let { inventory?.snapshot() ?: ArsenalLoadout.EMPTY }
     var arsenalDevOpen by rememberSaveable { mutableStateOf(false) }
     var depotCurrency by rememberSaveable { mutableStateOf<dev.david.tessel.core.content.DepotCurrency?>(null) }
     var garageItem by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -181,8 +179,7 @@ internal fun TesselApp(
     LaunchedEffect(settings) { game.applySettings(settings);lobby.configureLocal(settings.nearbyBluetooth,settings.nearbyWifi,settings.nfcPairing);ledgerStore.setTestWallet(settings.devUnlocked&&settings.dev.infiniteGold,settings.devUnlocked&&settings.dev.infiniteGems) }
     LaunchedEffect(shop) { shop?.let { lastShop = it } }
     // Opening the tree is always a deliberate player action.
-    LaunchedEffect(mode) { treeOpen=false;if(mode!=Mode.HOME){profileOpen=false;cardsOpen=false;depotOpen=false;dailyOpen=false;arsenalOpen=false;fusionOpen=false;arsenalDevOpen=false} }
-    val logbookVisible=cardsOpen && mode==Mode.HOME
+    LaunchedEffect(mode) { treeOpen=false;if(mode!=Mode.HOME){profileOpen=false;depotOpen=false;dailyOpen=false;arsenalOpen=false;fusionOpen=false;arsenalDevOpen=false} }
     LaunchedEffect(lobbyOpen) { if(!lobbyOpen)profileName=lobby.myName }
     LaunchedEffect(summary) { summary?.let { lastSummary = it } }
     LaunchedEffect(Unit) { onStart?.invoke() }
@@ -194,7 +191,6 @@ internal fun TesselApp(
         if (s is LobbyState.Searching && s.invite != null && mode == Mode.HOME) {
             settingsOpen = false
             profileOpen = false
-            cardsOpen = false
             garageOpen = false
             arsenalOpen = false
             fusionOpen = false
@@ -225,7 +221,7 @@ internal fun TesselApp(
     }
 
     val dispatcher=androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
-    val menuOpen=mode!=Mode.PLAYING && (mode!=Mode.HOME || profileOpen || settingsOpen || lobbyOpen || statsOpen || cardsOpen || garageOpen || arsenalOpen || devOpen || arsenalDevOpen || treeOpen || playOpen || depotOpen || dailyOpen)
+    val menuOpen=mode!=Mode.PLAYING && (mode!=Mode.HOME || profileOpen || settingsOpen || lobbyOpen || statsOpen || garageOpen || arsenalOpen || devOpen || arsenalDevOpen || treeOpen || playOpen || depotOpen || dailyOpen)
     Box(Modifier.fillMaxSize().then(if(menuOpen)Modifier.menuBackGesture { dispatcher?.onBackPressed() } else Modifier)) {
         val tutorialNow = tutorial
         if(training && mode==Mode.PLAYING){
@@ -327,7 +323,7 @@ internal fun TesselApp(
         }
 
         AnimatedVisibility(
-            visible = mode == Mode.HOME && !settingsOpen && !lobbyOpen && !statsOpen && !cardsOpen && !garageOpen && !treeOpen && !playOpen && !profileOpen && !depotOpen && !dailyOpen && !arsenalOpen && !devOpen,
+            visible = mode == Mode.HOME && !settingsOpen && !lobbyOpen && !statsOpen && !garageOpen && !treeOpen && !playOpen && !profileOpen && !depotOpen && !dailyOpen && !arsenalOpen && !devOpen,
             enter = fadeIn(Springs.ui()),
             exit = fadeOut(Springs.ui()),
         ) {
@@ -337,7 +333,6 @@ internal fun TesselApp(
                 onPlay = { game.menuSound();playOpen = true },
                 onTogether = { game.menuSound();lobby.tutorialRoomRequested=false;lobby.initialPreset=0;lobbyOpen = true },
                 onStats = { game.menuSound();statsOpen = true },
-                onCards = { game.menuSound();cardsOpen = true },
                 onGarage = { game.menuSound();garageItem=null;garageOpen = true },
                 onArsenal = arsenal?.let { { game.menuSound();arsenalOpen=true } },
                 onShop = {
@@ -369,7 +364,7 @@ internal fun TesselApp(
         // screen, or that would cover it.
         // Full-screen run setup, not a bottom sheet; no obscured preview or overlapping home controls.
         AnimatedVisibility(
-            visible = playOpen && mode == Mode.HOME && !settingsOpen && !lobbyOpen && !statsOpen && !cardsOpen && !garageOpen,
+            visible = playOpen && mode == Mode.HOME && !settingsOpen && !lobbyOpen && !statsOpen && !garageOpen,
             enter = fadeIn(Springs.ui()), exit = fadeOut(Springs.ui())
         ) {
             PlayPanel(
@@ -377,29 +372,25 @@ internal fun TesselApp(
                 difficulty = settings.difficulty,
                 now = System.currentTimeMillis(),
                 onDifficulty = { d -> store.update { it.copy(difficulty = d) } },
-                onNew = {
+                onNew = { loadout ->
                     playOpen = false
-                    game.startRun(settings.difficulty, arsenal = activeEquipment ?: ArsenalLoadout.EMPTY)
+                    game.startRun(settings.difficulty, settings.tankClass, loadout)
                 },
                 onContinue = { slot ->
                     playOpen = false
                     game.continueRun(slot)
                 },
                 onDelete = game::discardSave,
-                initialCharacter = settings.tankClass,
+                inventory = inventory ?: remember { ArsenalInventory() },
+                character = settings.tankClass,
                 ledger = ledger,
-                loadouts = settings.tankLoadouts,
                 look = settings.tankLook,
+                effectsQuality = settings.effectsQuality,
                 onBack = { playOpen=false;game.menuSound() },
-                onNewCharacter = { character ->
-                    store.update { it.copy(tankClass = character) }
-                    playOpen = false
-                    game.startRun(settings.difficulty, character, activeEquipment ?: ArsenalLoadout.EMPTY)
-                },
             )
         }
 
-        AnimatedVisibility(visible=profileOpen && mode==Mode.HOME && !settingsOpen && !statsOpen && !cardsOpen && !devOpen,enter=fadeIn(Springs.ui()),exit=fadeOut(Springs.ui())) {
+        AnimatedVisibility(visible=profileOpen && mode==Mode.HOME && !settingsOpen && !statsOpen && !devOpen,enter=fadeIn(Springs.ui()),exit=fadeOut(Springs.ui())) {
             dev.david.tessel.ui.screens.PlayerProfileScreen(profileName,ledger, onName={lobby.setUsername(it);profileName=lobby.myName},onSettings={settingsOpen=true;game.menuSound()},onStats={statsOpen=true;game.menuSound()},onBack={profileOpen=false;game.menuSound()},onDeveloper=if(dev.david.tessel.BuildConfig.DEBUG&&settings.devUnlocked)({devOpen=true;game.menuSound()}) else null)
         }
 
@@ -433,14 +424,7 @@ internal fun TesselApp(
                 now = System.currentTimeMillis(),
                 onErase = ledgerStore::erase,
                 onBack = { statsOpen = false },
-                onCodex = null,
             )
-        }
-
-        // Keep the entire app in landscape. Dispose the informational logbook
-        // and its combat preview immediately on exit.
-        if(logbookVisible) {
-            LogbookScreen(ledger,onBack={cardsOpen=false;game.menuSound()},onTap=game::menuSound)
         }
 
         AnimatedVisibility(visible = garageOpen && mode == Mode.HOME, enter = fadeIn(Springs.ui()), exit = fadeOut(Springs.ui())) {
@@ -500,7 +484,7 @@ internal fun TesselApp(
 
         // A new install offers the tutorial once. Drawn after the home screen, or that would cover it.
         Sheet(
-            visible = onStart == null && !settings.tutorialSeen && mode == Mode.HOME && !settingsOpen && !lobbyOpen && !statsOpen && !cardsOpen && !garageOpen && !playOpen && !profileOpen && !treeOpen && !depotOpen && !dailyOpen && !arsenalOpen && !devOpen,
+            visible = onStart == null && !settings.tutorialSeen && mode == Mode.HOME && !settingsOpen && !lobbyOpen && !statsOpen && !garageOpen && !playOpen && !profileOpen && !treeOpen && !depotOpen && !dailyOpen && !arsenalOpen && !devOpen,
             onDismiss = { store.update { it.copy(tutorialSeen = true) } },
         ) {
             Column(
@@ -638,7 +622,7 @@ internal fun TesselApp(
                     onMastery=ledgerStore::buyMasteryWithGate,
                     onBuyAbility=ledgerStore::buyAbility,onLevelUp=ledgerStore::buyTankLevel,onTrain=ledgerStore::trainTankRank,
                     onPrestige=if(!lobbyOpen&&lobbyState==LobbyState.Idle)ledgerStore::prestige else null,
-                    backLabel=if(arsenal!=null)"Home" else "Passives",equipment=activeEquipment,
+                    backLabel=if(arsenal!=null)"Home" else "Passives",equipment=activeEquipment,difficulty=settings.difficulty,
                     onBack={if(arsenal!=null)treeOpen=false else tanksOpen=false;game.menuSound()})
                 else dev.david.tessel.ui.screens.GeneralPassiveTreeScreen(ledger,{id->ledgerStore.buyResearch(id)},{track->ledgerStore.buyLayer(track)},{track->ledgerStore.buyRepeat(track)},{treeOpen=false;game.menuSound()},
                     onCore=ledgerStore::unlockPassiveCore,bulk=if(dev.david.tessel.BuildConfig.DEBUG&&settings.devUnlocked)({ledgerStore.completeCycle(null)})else null,onTanks={tanksOpen=true;game.menuSound()},onPrestige=if(!lobbyOpen&&lobbyState==LobbyState.Idle)({n->ledgerStore.prestige(null,n)})else null)
@@ -672,7 +656,7 @@ internal fun TesselApp(
     BackHandler(enabled=trainingMenu){trainingMenu=false}
     val treeHandlesBack=treeOpen && lobbyState !is LobbyState.Reconnecting && !held && (mode==Mode.HOME||mode==Mode.SHOP||mode==Mode.PAUSED)
     val mapHandlesBack=mode==Mode.SHOP&&(shop?:lastShop)!=null&&!devOpen&&!treeOpen&&!settingsOpen&&!held&&lobbyState !is LobbyState.Reconnecting
-    BackHandler(enabled = !logbookVisible && !treeHandlesBack && !mapHandlesBack && (profileOpen || devOpen || arsenalOpen || arsenalDevOpen || treeOpen || settingsOpen || lobbyOpen || statsOpen || garageOpen || depotOpen || dailyOpen || playOpen || mode != Mode.HOME)) {
+    BackHandler(enabled = !treeHandlesBack && !mapHandlesBack && (profileOpen || devOpen || arsenalOpen || arsenalDevOpen || treeOpen || settingsOpen || lobbyOpen || statsOpen || garageOpen || depotOpen || dailyOpen || playOpen || mode != Mode.HOME)) {
         when {
             treeOpen -> treeOpen=false
             minutesOpen -> minutesOpen = false
@@ -681,7 +665,6 @@ internal fun TesselApp(
             settingsOpen -> settingsOpen = false
             statsOpen -> statsOpen = false
             profileOpen -> profileOpen=false
-            cardsOpen -> cardsOpen = false
             garageOpen -> garageOpen = false
             fusionOpen -> fusionOpen = false
             arsenalOpen -> arsenalOpen = false

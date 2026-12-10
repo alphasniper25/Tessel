@@ -39,30 +39,6 @@ fun TankPreview(character: CharacterDef, look: TankLook, modifier: Modifier = Mo
 }
 
 @Composable
-fun CharacterPreview(character:CharacterDef,look:TankLook,difficulty:Difficulty,modifier:Modifier=Modifier,
-                     compact:Boolean=false,ledger:Ledger?=null,loadouts:Map<TankEvolution,TankLoadout> = emptyMap()) {
-    val c=Theme.colors
-    val profile=remember(ledger,loadouts){ledger?.equippedProfile(loadouts) ?: ExpansionProfile.EMPTY}
-    val stats=remember(character,difficulty,ledger?.researchSkills,profile) {
-        dev.david.tessel.core.sim.StartingTankStats.forClass(character,difficulty,ledger?.researchSkills ?: 0L,profile)
-    }
-    val finishes=remember(ledger){ledger?.campaign?.let{book->IntArray(FinishSlot.entries.size){book.selected(it)}}}
-    fun number(value:Float)=String.format(java.util.Locale.US,"%.2f",value).trimEnd('0').trimEnd('.')
-    Row(modifier.fillMaxWidth().testTag("starting-tank-card").depotPanel().padding(6.dp),
-        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-        TankPreview(character,look,Modifier.size(if(compact) 58.dp else 72.dp)
-            .semantics{contentDescription="${character.label} starting tank"},
-            projectileRadius=stats.bulletRadius,paintOverride=finishes?.let{Workshop.paint(it[FinishSlot.PAINT.ordinal])},
-            overlaySkin=(finishes?.get(FinishSlot.SKIN.ordinal) ?: -1)>=0,finishes=finishes)
-        Column(Modifier.weight(1f)){
-            Text(character.label,Type.headline,c.ink)
-            Text("HP ${stats.hp}  ·  Damage ${number(stats.damage)}",Type.footnote.merge(Type.numbers),c.ink)
-            Text("Speed ${number(stats.speed)} u/s  ·  ${number(stats.fireRate)} shots/s",Type.footnote.merge(Type.numbers),c.ink2)
-        }
-    }
-}
-
-@Composable
 internal fun WorkshopPreview(settings:Settings,ledger:Ledger,id:Int?,modifier:Modifier,animated:Boolean=true){
     val legacy=id?.let{GarageCatalog.items.getOrNull(it)}
     val look=if(legacy!=null)settings.tankLook.equip(legacy.id,ledger.cosmeticOwned or (1 shl legacy.id)) else settings.tankLook

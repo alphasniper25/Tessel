@@ -16,6 +16,7 @@ import dev.david.tessel.core.content.TankEvolution
 import dev.david.tessel.core.content.Workshop
 import dev.david.tessel.core.dev.DevScenario
 import dev.david.tessel.core.equipment.ArsenalCatalog
+import dev.david.tessel.core.equipment.ArsenalInventory
 import dev.david.tessel.core.equipment.ArsenalLoadout
 import dev.david.tessel.core.equipment.ArsenalRunProgress
 import dev.david.tessel.core.equipment.ArsenalSlot
@@ -24,6 +25,7 @@ import dev.david.tessel.core.stats.Ledger
 import dev.david.tessel.platform.game.ShopView
 import dev.david.tessel.platform.store.Settings
 import dev.david.tessel.ui.screens.HomeScreen
+import dev.david.tessel.ui.screens.PlayPanel
 import dev.david.tessel.ui.screens.R4DeveloperPanel
 import dev.david.tessel.ui.screens.R4TankPreview
 import dev.david.tessel.ui.screens.TankSpecializationScreen
@@ -60,6 +62,12 @@ class ScreenshotsR4Navigation {
     @Config(qualifiers="w640dp-h360dp-land-night-240dpi")
     fun compactTanks() = tanks("compact")
 
+    @Test fun widePlay() = play("wide")
+
+    @Test
+    @Config(qualifiers="w640dp-h360dp-land-night-240dpi")
+    fun compactPlay() = play("compact")
+
     @Test fun wideCampaign() = campaign("wide")
 
     @Test
@@ -92,7 +100,7 @@ class ScreenshotsR4Navigation {
         ui.setContent { TesselTheme {
             if(menu) R4DeveloperPanel(
                 ledger,difficulty,{difficulty=it},{_,test->scenario=test},{menu=false},
-                {dev=false},{},{},{},false,{}, {}, enabled=dev,onEnable={dev=true},
+                {dev=false},{},{},{},false,{}, {}, enabled=dev,onEnable={dev=true},onMaxTanks={1},
             ) else HomeScreen(Settings(devUnlocked=dev),ledger,{},{},{},{},
                 onArsenal={},activeEquipment=loadout,onDeveloper={menu=true})
         } }
@@ -101,6 +109,7 @@ class ScreenshotsR4Navigation {
         capture("$size-home")
         ui.onNodeWithTag("home-dev-status").performClick()
         ui.onNodeWithText("10 · Core").assertIsDisplayed()
+        ui.onNodeWithTag("developer-unlock-tanks").assertIsDisplayed()
         capture("$size-developer")
         ui.onNodeWithTag("developer-mode-status").performClick()
         ui.onNodeWithTag("developer-mode-status").assertTextEquals("DEV OFF")
@@ -122,8 +131,9 @@ class ScreenshotsR4Navigation {
     }
 
     private fun tanks(size:String) {
+        val trained=Ledger().apply { maxTankTree() }
         ui.setContent { TesselTheme {
-            TankSpecializationScreen(ledger,onUnlock={false},onBuy={_,_->false},onBack={},equipment=loadout)
+            TankSpecializationScreen(trained,onUnlock={false},onBuy={_,_->false},onBack={},equipment=loadout)
         } }
         ui.onNodeWithTag("r4-tank-graph").assertIsDisplayed()
         capture("$size-tanks")
@@ -136,8 +146,29 @@ class ScreenshotsR4Navigation {
         capture("$size-tanks-prism")
         ui.onNodeWithText("Tank training").performClick()
         ui.onNodeWithTag("tank-level-header").assertIsDisplayed()
+        ui.onNodeWithTag("r4-tank-graph").assertDoesNotExist()
+        ui.onNodeWithTag("selected-tank-preview").assertContentDescriptionEquals(TankEvolution.PRISM.label)
+        ui.onNodeWithText("Abilities").assertIsSelected()
+        capture("$size-tank-training")
+        ui.onNodeWithText("Stat ranks").performClick().assertIsSelected()
+        capture("$size-tank-training-ranks")
         ui.onNodeWithText("Tanks",substring=false).performClick()
         ui.onNodeWithTag("r4-tank-PRISM").assertIsSelected()
+    }
+
+    private fun play(size:String) {
+        val owned=loadout.items.associateBy { it.id }
+        val empty=ArsenalInventory()
+        val inventory=empty.copy(items=owned,presets=empty.presets.mapIndexed { index,preset ->
+            if(index==1)preset.copy(slots=owned.values.associate { it.slot to it.id }) else preset
+        })
+        ui.setContent { TesselTheme {
+            PlayPanel(emptyList(),Difficulty.NORMAL,0,{},{},{},{},inventory=inventory,onBack={},ledger=ledger)
+        } }
+        ui.onNodeWithText("Preset 2").performClick().assertIsSelected()
+        ui.onNodeWithTag("play-preset-preview").assertIsDisplayed()
+        ui.onNodeWithText("New Run").assertIsDisplayed()
+        capture("$size-play")
     }
 
     private fun campaign(size:String) {
