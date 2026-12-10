@@ -33,6 +33,7 @@ internal fun ArsenalLab(showStats: Boolean, onShowStats: (Boolean) -> Unit, onBa
     var toolTab by rememberSaveable { mutableIntStateOf(0) }
     var slot by rememberSaveable { mutableStateOf(ArsenalSlot.ENGINE) }
     var rarity by rememberSaveable { mutableStateOf(ArsenalRarity.COMMON) }
+    var modifierMode by rememberSaveable { mutableIntStateOf(0) }
     var challenge by rememberSaveable { mutableIntStateOf(0) }
     var seed by rememberSaveable { mutableLongStateOf(System.nanoTime() and 0x7FFF_FFFF_FFFF_FFFFL) }
     var preview by remember { mutableStateOf<List<ArsenalItem>>(emptyList()) }
@@ -41,7 +42,11 @@ internal fun ArsenalLab(showStats: Boolean, onShowStats: (Boolean) -> Unit, onBa
     val normalCrate = remember { ArsenalMarket.crateOffers(ArsenalInventory()).first() }
 
     fun roll(id: Long, category: ArsenalSlot? = null, grade: ArsenalRarity? = null) =
-        ArsenalCatalog.generate(id, ++seed, category, grade)
+        ArsenalCatalog.generate(
+            id, ++seed, category, grade,
+            modifierCount = when (modifierMode) { 1 -> 0; 2 -> 6; else -> null },
+            maxValues = modifierMode == 2,
+        )
 
     fun show(
         label: String,
@@ -91,6 +96,13 @@ internal fun ArsenalLab(showStats: Boolean, onShowStats: (Boolean) -> Unit, onBa
                         }
                         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),
                             verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Segmented(listOf("Random rolls", "Empty slots", "Maximum rolls"), modifierMode,
+                                { modifierMode = it }, Modifier.fillMaxWidth())
+                            DepotAction("One per category", {
+                                show("Equipment categories", ArsenalSlot.entries.filter { it.parentCategory == it }.map {
+                                    roll(it.ordinal + 1L, it, rarity)
+                                })
+                            }, Modifier.fillMaxWidth().height(36.dp))
                             FitText("Rarity", 14f, c.ink2, Modifier.fillMaxWidth(), true)
                             ArsenalLabChoices(ArsenalRarity.entries.map { it.title }, rarity.ordinal) { rarity = ArsenalRarity.entries[it] }
                             FitText("Equipment slot", 14f, c.ink2, Modifier.fillMaxWidth(), true)

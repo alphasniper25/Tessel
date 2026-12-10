@@ -18,10 +18,18 @@ data class ArsenalLoadout internal constructor(val items: List<ArsenalItem>) {
     internal fun balancedBonus(stat: ArsenalStat, frame: TankEvolution): Float {
         var strongest = 0
         var total = 0
-        for (item in items) for (modifier in item.modifiers) {
-            val value = modifier.bonus(stat, frame)
-            strongest = maxOf(strongest, value)
-            total += value
+        for (item in items) {
+            if (item.broken) continue
+            for (modifier in item.modifiers) {
+                val value = modifier.bonus(stat, frame)
+                strongest = maxOf(strongest, value)
+                total += value
+            }
+            for (passive in item.archetype.innatePassives) {
+                val value = passive.bonus(stat, frame)
+                strongest = maxOf(strongest, value)
+                total += value
+            }
         }
         return stat.stack(strongest, total)
     }
