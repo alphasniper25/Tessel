@@ -105,7 +105,7 @@ class EnemyRoleAiTest {
             }
         }
         val controls = Array(MAX_PLAYERS) { PlayerInput() }
-        repeat(165) { tick ->
+        repeat(235) { tick ->
             controls[0].moveY = if (tick % 60 < 30) -.5f else .5f
             observed.step(controls)
             normal.step(controls)
