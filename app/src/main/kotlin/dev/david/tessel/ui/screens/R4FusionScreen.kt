@@ -32,7 +32,7 @@ private enum class RaritySort(val label: String, val state: String) {
 }
 
 @Composable
-internal fun R4FusionScreen(store: ArsenalStore, ledger: Ledger, onBack: () -> Unit) {
+internal fun R4FusionScreen(store: ArsenalStore, ledger: Ledger, onBack: () -> Unit, onHome: () -> Unit = onBack) {
     val c = Theme.colors
     val inventory by store.state.collectAsState()
     val txn = rememberR4Transactions()
@@ -70,7 +70,7 @@ internal fun R4FusionScreen(store: ArsenalStore, ledger: Ledger, onBack: () -> U
         else -> null
     }
 
-    R4Account("Fusion Station", ledger, onBack, "r4-fusion", txn.busy) {
+    R4Account("Fusion Station", ledger, onBack, "r4-fusion", txn.busy, onHome) {
         Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             Column(
                 Modifier.weight(.45f).fillMaxHeight().r4Panel().padding(6.dp),
@@ -91,7 +91,7 @@ internal fun R4FusionScreen(store: ArsenalStore, ledger: Ledger, onBack: () -> U
                 if (listed.isEmpty()) {
                     FitText(if (favorites) "No favorites." else "No equipment owned.", 14f, c.ink2, Modifier.weight(1f))
                 } else BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-                    val cell = ((maxHeight - 8.dp) / 3f).coerceIn(59.dp, 90.dp)
+                    val cell = ((maxHeight - 8.dp) / 3f).coerceAtLeast(59.dp)
                     LazyVerticalGrid(
                         GridCells.Fixed(3), Modifier.fillMaxSize().testTag("r4-fusion-items"),
                         horizontalArrangement = Arrangement.spacedBy(4.dp),

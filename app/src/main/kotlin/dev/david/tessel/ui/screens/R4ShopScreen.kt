@@ -82,7 +82,7 @@ internal fun R4ShopScreen(
                     ) {
                         FitText("DAILY CRATE", 16f, c.ink, bold = true)
                         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                            R4CrateIcon(c.accent, Modifier.size(60.dp))
+                            R4CrateIcon(c.accent, Modifier.size(72.dp))
                         }
                         FitText("Free equipment", 13f, c.ink2)
                         val label = when {
@@ -262,7 +262,7 @@ private fun ShopGearCard(offer: ArsenalMarketOffer, busy: Boolean, vertical: Boo
     ) {
         if (vertical) {
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                item?.let { R4GearIcon(it, Modifier.size(47.dp)) }
+                item?.let { R4GearIcon(it, Modifier.size(60.dp)) }
             }
             details()
         } else {

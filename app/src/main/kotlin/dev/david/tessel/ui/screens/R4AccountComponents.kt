@@ -30,7 +30,7 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun R4Account(
     title: String, ledger: Ledger, onBack: () -> Unit, tag: String,
-    busy: Boolean = false, content: @Composable ColumnScope.() -> Unit,
+    busy: Boolean = false, onHome: () -> Unit = onBack, content: @Composable ColumnScope.() -> Unit,
 ) {
     val c = Theme.colors
     val close = { if (!busy) onBack() }
@@ -41,7 +41,7 @@ internal fun R4Account(
                 .padding(horizontal = 12.dp, vertical = 7.dp).testTag(tag),
             verticalArrangement = Arrangement.spacedBy(7.dp),
         ) {
-            AccountHeader(title, ledger, close)
+            AccountHeader(title, ledger) { if (!busy) onHome() }
             content()
         }
     }
@@ -77,7 +77,7 @@ internal fun R4GearCard(
                 R4GearIcon(item, Modifier.size(34.dp))
             }
             FitText(item.title, 13f, c.ink, bold = true, maxLines = 2)
-            FitText(status, 11f, if (enabled) tint else c.ink2)
+            FitText(status, 11f, if (enabled) tint else c.ink2, maxLines = 2)
         }
         if (favorite) FitText("★", 15f, c.coin, Modifier.align(Alignment.TopEnd))
     }
@@ -110,7 +110,8 @@ internal fun R4Price(amount: Int, currency: DepotCurrency, modifier: Modifier = 
     val tint = depotTint(currency)
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
         Glyph(if (currency == DepotCurrency.GOLD) DepotGlyph.GOLD else DepotGlyph.GEM, tint, Modifier.size(18.dp))
-        FitText("$amount ${currency.label}", 15f, tint, Modifier.weight(1f, fill = false), true)
+        val label = if (amount == 1 && currency == DepotCurrency.GEMS) "Gem" else currency.label
+        FitText("$amount $label", 15f, tint, Modifier.weight(1f, fill = false), true)
     }
 }
 

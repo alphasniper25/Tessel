@@ -1,6 +1,7 @@
 package dev.david.tessel
 
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
@@ -20,6 +21,7 @@ import org.junit.rules.TemporaryFolder
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowDialog
 import java.io.File
 
 abstract class R4AccountScreenshotCases {
@@ -27,25 +29,44 @@ abstract class R4AccountScreenshotCases {
     @get:Rule val folder = TemporaryFolder()
     protected abstract val viewport: String
 
-    private fun capture(name: String, dialog: String? = null) {
+    private fun rootBitmap(): Bitmap {
         ui.mainClock.advanceTimeBy(600)
         ui.waitForIdle()
+        return ui.onRoot().captureToImage().asAndroidBitmap()
+    }
+
+    private fun save(name: String, bitmap: Bitmap) {
         val directory = File(System.getProperty("shots.dir") ?: "docs", "r4-account/$viewport").apply { mkdirs() }
-        val node = if (dialog == null) ui.onRoot()
-            else ui.onNode(isRoot() and hasAnyDescendant(hasText(dialog)), useUnmergedTree = true)
         File(directory, "$name.png").outputStream().use {
-            check(node.captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it))
+            check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it))
         }
     }
+
+    private fun capture(name: String) = save(name, rootBitmap())
 
     @Test fun garageAndPicker() {
         val f = R4AccountFixture(folder.root)
         ui.setContent { TesselTheme { R4GarageScreen(f.store, f.wallet.state.value, TankEvolution.BASIC, {}) } }
         ui.onNodeWithTag("r4-garage-stats").assertIsDisplayed()
-        capture("garage")
+        val garage = rootBitmap()
+        save("garage", garage)
         ui.onNodeWithTag("r4-slot-ENGINE").performClick()
         ui.onNodeWithTag("r4-picker-item-${f.items[6].id}").performClick()
-        capture("garage-picker", dialog = "SELECT ENGINE")
+        ui.onNodeWithText("SELECT ENGINE").assertIsDisplayed()
+        // Android dialogs have their own window. Robolectric's Compose capture can crop the
+        // activity underneath that window, so draw the real decor over the captured garage.
+        val picker = ui.runOnIdle {
+            val window = checkNotNull(ShadowDialog.getLatestDialog()?.window)
+            val decor = window.decorView
+            checkNotNull(garage.copy(Bitmap.Config.ARGB_8888, true)).apply {
+                val target = Canvas(this)
+                target.drawARGB((window.attributes.dimAmount * 255).toInt(), 0, 0, 0)
+                val location = IntArray(2).also(decor::getLocationOnScreen)
+                target.translate(location[0].toFloat(), location[1].toFloat())
+                decor.draw(target)
+            }
+        }
+        save("garage-picker", picker)
     }
 
     @Test fun equipment() {
@@ -83,6 +104,7 @@ abstract class R4AccountScreenshotCases {
             ui.onNodeWithTag("r4-material-${item.id}").performClick()
         }
         ui.onNodeWithTag("r4-fuse").assertIsEnabled()
+        ui.onNodeWithTag("r4-fusion-items").performScrollToKey(f.items.first().id)
         capture("fusion")
     }
 

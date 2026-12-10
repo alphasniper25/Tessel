@@ -46,7 +46,7 @@ internal fun R4EquipmentScreen(
                     FitText(if (filter == 0) "No favorites in this preset collection." else "No equipment in this category.",
                         15f, c.ink2, Modifier.padding(7.dp), maxLines = 2)
                 } else {
-                    val cell = ((maxHeight - 5.dp) / 2f).coerceIn(63.dp, 108.dp)
+                    val cell = ((maxHeight - 5.dp) / 2f).coerceAtLeast(63.dp)
                     LazyVerticalGrid(
                         GridCells.Fixed(4), Modifier.fillMaxSize().testTag("r4-equipment-items"),
                         horizontalArrangement = Arrangement.spacedBy(5.dp),

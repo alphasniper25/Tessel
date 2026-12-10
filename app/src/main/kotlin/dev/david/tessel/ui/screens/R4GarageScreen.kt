@@ -60,9 +60,10 @@ internal fun R4GarageScreen(
                     FitText("LOADOUT", 12f, c.ink2, bold = true)
                     Segmented(inventory.presets.map { it.name }, inventory.activePreset, { index ->
                         if (index != inventory.activePreset) txn.save({ store.selectPreset(index) })
-                    }, Modifier.weight(1f))
+                    }, Modifier.weight(1f, fill = false).widthIn(max = 300.dp))
                     DepotAction("Rename", { name = preset.name; rename = true }, Modifier.width(67.dp).height(36.dp),
                         enabled = !txn.busy)
+                    Spacer(Modifier.weight(.22f))
                     FitText("${preset.slots.size} / 6 equipped", 12f, c.ink2, Modifier.width(78.dp))
                 }
                 Spacer(Modifier.fillMaxWidth().height(1.dp).background(c.line))
@@ -137,6 +138,7 @@ private fun GearSlots(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (item != null) R4GearIcon(item, Modifier.size(19.dp))
+                    else Glyph(DepotGlyph.ARSENAL, c.ink2, Modifier.size(19.dp))
                     FitText(slot.title, 15f, c.ink, Modifier.weight(1f), true)
                     FitText("›", 14f, c.ink2)
                 }
