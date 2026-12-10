@@ -115,6 +115,9 @@ internal fun R4ItemDetails(
         return
     }
     if (showPassiveHeading) FitText("Innate passive bonuses", 13f, c.ink, Modifier.fillMaxWidth(), bold = true)
+    for (passive in item.archetype.innatePassives) {
+        FitText(passive.label(), 14f, c.accent, Modifier.fillMaxWidth(), maxLines = 2)
+    }
     if (item.modifiers.isEmpty()) FitText("No modifiers", 13f, c.ink2, Modifier.fillMaxWidth())
     for (modifier in item.modifiers) {
         FitText(modifier.stat.formatValue(modifier.value), 14f, c.accent, Modifier.fillMaxWidth(), maxLines = 2)

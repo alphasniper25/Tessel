@@ -156,9 +156,15 @@ abstract class R4AccountScreenshotCases {
         val store = ArsenalStore(ArsenalInventory(items = gear.associateBy { it.id }, nextId = 4))
         val ledger = Ledger().apply { setTestWallet(gold = true, gems = true) }
         check(store.setModifierLocked(target.id, 0, true))
-        check(store.configureForgeTestItem(target.id, 0, false))
         ui.setContent { TesselTheme { R4ForgeScreen(store, ledger, {}, developer = true) } }
         ui.onNodeWithTag("forge-items").assertIsDisplayed()
+        ui.onNodeWithTag("forge-action-reroll").assertIsEnabled()
+        capture("forge-healthy")
+        ui.runOnIdle { check(store.configureForgeTestItem(target.id, 0, true)) }
+        ui.onNodeWithTag("forge-action-reroll").assertIsNotEnabled()
+        ui.onNodeWithTag("forge-action-repair").assertIsEnabled()
+        capture("forge-broken")
+        ui.runOnIdle { check(store.configureForgeTestItem(target.id, 0, false)) }
         ui.onNodeWithTag("forge-action-reroll").assertIsEnabled()
         val workspace = rootBitmap()
         save("forge", workspace)

@@ -8,6 +8,7 @@ import dev.david.tessel.core.sim.Checkpoint
 import dev.david.tessel.core.sim.World
 import dev.david.tessel.core.stats.Ledger
 import java.io.File
+import java.nio.ByteBuffer
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -75,6 +76,44 @@ class ArsenalForgeStoreTest {
         assertEquals(200 - locked.gold, saved.gold)
         assertEquals(0, saved.gems)
         assertEquals(rerolled, saved.arsenalInventory!!.items[body.id])
+    }
+
+    @Test fun lastSafeForgeCracksWithoutDisablingGearOrChargingForUnlocks() {
+        val nearZero = body.copy(durability = 1)
+        val original = inventory(nearZero, vents)
+        val preset = original.presets.first().copy(slots = mapOf(body.slot to body.id, vents.slot to vents.id))
+        val equipped = original.copy(presets = listOf(preset) + original.presets.drop(1))
+        val (wallet, store) = bind(equipped, 200, 100)
+        val safe = store.quote(body, ArsenalForgeAction.REROLL)
+        assertEquals(0, safe.breakChanceBp)
+        val cracked = requireNotNull(store.forge(safe)?.item)
+        assertEquals(ArsenalCondition.CRACKED, cracked.condition)
+        assertEquals(setOf(body.id, vents.id), store.state.value.snapshot().items.map { it.id }.toSet())
+        assertTrue(store.equip(1, body.slot, body.id))
+
+        val originalWallet = wallet.state.value.gold to wallet.state.value.gems
+        cracked.modifiers.indices.forEach { index -> assertTrue(store.setModifierLocked(body.id, index, true)) }
+        assertTrue(store.quote(body, ArsenalForgeAction.REROLL).gems > 0)
+        assertNotNull(store.quote(body, ArsenalForgeAction.REROLL).blocked)
+        assertTrue(store.unlockAllModifiers(body.id))
+        val risky = store.quote(body, ArsenalForgeAction.REROLL)
+        assertTrue(risky.breakChanceBp > 0)
+        assertEquals(0, risky.gems)
+        assertNull(risky.blocked)
+        assertEquals(originalWallet, wallet.state.value.gold to wallet.state.value.gems)
+        assertEquals(ArsenalCondition.CRACKED, LedgerStore(walletFile).state.value.arsenalInventory?.items?.get(body.id)?.condition)
+    }
+
+    @Test fun historicalDisableFlagReadsAsBrokenWhileUnflaggedZeroRemainsUsable() {
+        val crackedPayload = ArsenalForgeCodec.encode(body.copy(durability = 0))
+        val historicalPayload = crackedPayload.clone().apply { set(2, 1) }
+        val converted = ArsenalForgeCodec.read(ByteBuffer.wrap(historicalPayload), body)
+        val worn = ArsenalForgeCodec.read(ByteBuffer.wrap(crackedPayload), body)
+        assertEquals(ArsenalCondition.BROKEN, converted.condition)
+        assertEquals(ArsenalCondition.CRACKED, worn.condition)
+        assertEquals(0, converted.bonus(ArsenalStat.HULL, TankEvolution.BASIC))
+        assertEquals(8, worn.bonus(ArsenalStat.HULL, TankEvolution.BASIC))
+        assertArrayEquals(historicalPayload, ArsenalForgeCodec.encode(converted))
     }
 
     @Test fun breakingAndRepairTemporarilyExcludeTheBodyAndChildrenWithoutLosingAssignments() {

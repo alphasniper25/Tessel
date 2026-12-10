@@ -31,7 +31,6 @@ import kotlin.math.sin
 class ArsenalGearAppearance private constructor(private val slots: Array<ArsenalItem?>) {
     private val colors = Array(slots.size) { i -> slots[i]?.let { ArsenalPalette.forItem(it) } }
     internal fun geometry(slot: ArsenalSlot): ArsenalGeometry? = slots[slot.ordinal]?.archetype?.geometry
-    internal fun condition(slot: ArsenalSlot): ArsenalCondition? = slots[slot.ordinal]?.condition
     internal fun swatch(slot: ArsenalSlot): ArsenalPalette? = colors[slot.ordinal]
     internal val body = slots[ArsenalSlot.BODY.ordinal]?.let { ArsenalBodyVisual.of(it) }
     internal val muzzle = slots[ArsenalSlot.MUZZLE_EFFECT.ordinal]?.let { ArsenalGearArt.muzzleFinish(it) } ?: -1

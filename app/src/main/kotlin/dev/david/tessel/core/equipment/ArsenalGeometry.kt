@@ -26,6 +26,8 @@ data class ArsenalGeometry(
 data class ArsenalInnatePassive(val stat: ArsenalStat, val value: Int, val condition: ArsenalAffinity? = null) {
     init { require(value in 1..90) }
 
+    fun label(): String = stat.formatValue(value) + (condition?.let { " for ${it.title}" } ?: "")
+
     fun bonus(target: ArsenalStat, frame: TankEvolution): Int =
         if (stat == target && (condition == null || condition.matches(frame))) value else 0
 }

@@ -54,12 +54,13 @@ internal class ArsenalForgeArt {
             section(canvas, left, -1, separation, drawArtwork)
             section(canvas, right, 1, separation, drawArtwork)
         } else if (wear == ArsenalCondition.CRACKED || wear == ArsenalCondition.BROKEN) {
-            canvas.saveLayer(-1.18f, -1.18f, 1.18f, 1.18f, null)
+            canvas.saveLayer(-1.4f, -1.4f, 1.4f, 1.4f, null)
             drawArtwork()
             paint.xfermode = withinSilhouette
-            paint.color = 0xFF20252B.toInt()
+            paint.color = 0xFF162029.toInt()
             paint.style = Paint.Style.STROKE
-            paint.strokeWidth = .032f
+            paint.strokeWidth = .045f
+            if (motion == ArsenalForgeMotion.REPAIR) paint.alpha = (255f * (1f - progress / .82f)).toInt()
             paint.strokeJoin = Paint.Join.ROUND
             canvas.drawPath(crack, paint)
             paint.xfermode = null

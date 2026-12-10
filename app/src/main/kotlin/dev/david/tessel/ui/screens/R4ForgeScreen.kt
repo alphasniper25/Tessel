@@ -189,7 +189,9 @@ internal fun R4ForgeScreen(
                 }
             }
         }
-        R4Message(txn.message)
+        Box(Modifier.fillMaxWidth().heightIn(min = 19.dp), contentAlignment = Alignment.CenterStart) {
+            R4Message(txn.message)
+        }
     }
 
     if (picker) R4Modal("Equipment type", { picker = false }, wide = true, widthFraction = .46f) {
@@ -346,8 +348,7 @@ private fun ForgeModifiers(
 ) {
     val c = Theme.colors
     for (passive in item.archetype.innatePassives) {
-        val condition = passive.condition?.let { " for ${it.title}" }.orEmpty()
-        FitText("${passive.stat.formatValue(passive.value)}$condition", 12f, c.accent, Modifier.fillMaxWidth(), maxLines = 2)
+        FitText(passive.label(), 12f, c.accent, Modifier.fillMaxWidth(), maxLines = 2)
     }
     repeat(item.modifierCapacity) { index ->
         val modifier = item.modifiers.getOrNull(index)
@@ -449,6 +450,8 @@ private fun ForgeTestTools(
                         enabled = !txn.busy && item.durability > 0)
                     DepotAction("+1 durability", { change(item.durability + 1, item.broken) }, Modifier.weight(1f).height(40.dp),
                         enabled = !txn.busy && item.durability < item.rarity.forgeDurability)
+                    DepotAction("Last safe", { change(1, false) }, Modifier.weight(1f).height(40.dp).testTag("forge-dev-last-safe"),
+                        enabled = !txn.busy && item.rarity.forgeDurability >= 1)
                     DepotAction("Set to zero", { change(0, false) }, Modifier.weight(1f).height(40.dp).testTag("forge-dev-zero"), enabled = !txn.busy)
                     DepotAction("Force break", { change(0, true) }, Modifier.weight(1f).height(40.dp).testTag("forge-dev-break"), enabled = !txn.busy)
                 }
