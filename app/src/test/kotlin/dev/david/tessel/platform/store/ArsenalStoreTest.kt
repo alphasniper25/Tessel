@@ -4,7 +4,11 @@ import dev.david.tessel.core.content.Difficulty
 import dev.david.tessel.core.equipment.ArsenalChallenge
 import dev.david.tessel.core.equipment.ArsenalChallengeProgress
 import dev.david.tessel.core.equipment.ArsenalCatalog
+import dev.david.tessel.core.equipment.ArsenalArchetype
+import dev.david.tessel.core.equipment.ArsenalFile
 import dev.david.tessel.core.equipment.ArsenalInventory
+import dev.david.tessel.core.equipment.ArsenalItem
+import dev.david.tessel.core.equipment.ArsenalRarity
 import dev.david.tessel.core.equipment.ArsenalSlot
 import dev.david.tessel.core.stats.Ledger
 import dev.david.tessel.core.stats.RunEntry
@@ -158,10 +162,13 @@ class ArsenalStoreTest {
 
     @Test fun versionOneInventoryLoadsWithoutAnyChallengeClaims() {
         val file = saveFile()
-        val store = ArsenalStore(file)
-        val item = store.claimDailyCrate(22)!!
-        assertTrue(store.equip(0, item.slot, item.id))
-        val initial = file.readBytes()
+        val item = ArsenalItem(1, ArsenalArchetype.PULSE_ENGINE, ArsenalRarity.COMMON, 4)
+        val stock = ArsenalInventory(items = mapOf(item.id to item), nextId = 2, lastDailyCrate = 22)
+        val equipped = stock.copy(presets = stock.presets.mapIndexed { index, preset ->
+            if (index == 0) preset.copy(slots = mapOf(item.slot to item.id)) else preset
+        })
+        val initial = ArsenalFile.encode(equipped)
+        assertEquals(4, initial[4].toInt())
         val legacy = initial.copyOf(initial.size - 12).also { it[4] = 1 }
         file.writeBytes(legacy)
 

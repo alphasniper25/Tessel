@@ -137,6 +137,19 @@ class PlayDialogTest {
     }
 
     @Test
+    fun virtualEquipmentKeepsASoloCampaignUnrankedWithTheTestWalletOff() {
+        ArsenalStore(File(dir, "arsenal.dat"), accountLedger)
+        val item = ArsenalCatalog.generate(1, 21, ArsenalSlot.ENGINE).copy(testOnly = true)
+        game.startRun(Difficulty.NORMAL, arsenal = dev.david.tessel.core.equipment.ArsenalLoadout(listOf(item)))
+        waitForMode(Mode.PLAYING)
+        assertTrue(game.eligibility.value.startsWith("Unranked"))
+        compose.waitUntil(5_000) {
+            val saved = saves.saves.value.firstOrNull()?.checkpoint
+            saved?.soloArsenal?.items == listOf(item) && saved.campaignId == java.util.UUID(0, 57)
+        }
+    }
+
+    @Test
     fun withNothingSavedPlayStillOpensTheDialogWhereTheDifficultyIsChosen() {
         compose.mainClock.advanceTimeBy(1000)
         compose.onNodeWithText("Play").performClick()

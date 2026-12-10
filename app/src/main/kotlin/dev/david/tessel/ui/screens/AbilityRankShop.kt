@@ -241,6 +241,13 @@ private fun UpgradeCanvas(shop:ShopView,map:UpgradeNetwork,camera:UpgradeMapCame
     val liveInspect by rememberUpdatedState(onInspect)
     val moveCamera by rememberUpdatedState(onCamera)
     var viewport by remember{mutableStateOf(IntSize.Zero)}
+    fun zoomFromCenter(factor: Float): Boolean {
+        val w = viewport.width.toFloat()
+        val h = viewport.height.toFloat()
+        if (w <= 0f || h <= 0f) return false
+        moveCamera(liveCam.gesture(w, h, liveMap, w / 2f, h / 2f, 0f, 0f, factor))
+        return true
+    }
     val offers=shop.offers.filter{!it.empty&&!it.maxed}.associateBy{it.upgradeId}
     val pulse=remember{Animatable(0f)}
     var previous by remember(shop.frame){mutableStateOf(data.ranks.copyOf())}
@@ -272,7 +279,11 @@ private fun UpgradeCanvas(shop:ShopView,map:UpgradeNetwork,camera:UpgradeMapCame
             viewport=next
         }.testTag("upgrade-map")
             .semantics{contentDescription="Upgrade map for ${shop.frame.label}. ${map.nodes.size} ranks. Drag and pinch to zoom."
-                customActions=listOf(CustomAccessibilityAction("Reset map view"){moveCamera(UpgradeMapCamera());true}) +
+                customActions=listOf(
+                    CustomAccessibilityAction("Zoom in") { zoomFromCenter(1.33f) },
+                    CustomAccessibilityAction("Zoom out") { zoomFromCenter(.75f) },
+                    CustomAccessibilityAction("Reset map view"){moveCamera(UpgradeMapCamera());true},
+                ) +
                     map.lanes.map{lane->CustomAccessibilityAction("Inspect "+Upgrades.cardName(lane.id,shop.frame)){liveInspect(lane.id);true}}}
             .pointerInput(Unit){detectTransformGestures{centroid,pan,z,_->moveCamera(liveCam.gesture(size.width.toFloat(),size.height.toFloat(),liveMap,centroid.x,centroid.y,pan.x,pan.y,z))}}
             .pointerInput(Unit){detectTapGestures{at->liveInspect(liveCam.hit(liveMap,size.width.toFloat(),size.height.toFloat(),at.x,at.y,10.dp.toPx())?:-1)}}){

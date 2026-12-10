@@ -3,9 +3,12 @@ package dev.david.tessel.platform.store
 import dev.david.tessel.core.content.DepotCurrency
 import dev.david.tessel.core.equipment.ArsenalChallenge
 import dev.david.tessel.core.equipment.ArsenalChallengeProgress
+import dev.david.tessel.core.equipment.ArsenalArchetype
 import dev.david.tessel.core.equipment.ArsenalFile
 import dev.david.tessel.core.equipment.ArsenalInventory
+import dev.david.tessel.core.equipment.ArsenalItem
 import dev.david.tessel.core.equipment.ArsenalMarket
+import dev.david.tessel.core.equipment.ArsenalRarity
 import dev.david.tessel.core.equipment.ArsenalSlot
 import dev.david.tessel.core.stats.Ledger
 import java.io.File
@@ -29,10 +32,13 @@ class ArsenalMarketTest {
     private fun bindStore(ledger: LedgerStore, clock: Clock) = ArsenalStore(sidecar, ledger, { clock.wall }, { clock.elapsed })
 
     @Test fun oldInventoryAndResearchMigrateOnceWithoutReplacingTheBackup() {
-        val oldStore = ArsenalStore(sidecar)
-        val item = oldStore.claimDailyCrate(22)!!
-        assertTrue(oldStore.setFavorite(item.id, true))
-        assertTrue(oldStore.equip(1, item.slot, item.id))
+        val item = ArsenalItem(1, ArsenalArchetype.PULSE_ENGINE, ArsenalRarity.COMMON, 4)
+        val oldInventory = ArsenalInventory(items = mapOf(item.id to item), favorites = setOf(item.id),
+            nextId = 2, lastDailyCrate = 22).let { stock ->
+            stock.copy(presets = stock.presets.mapIndexed { index, preset ->
+                if (index == 1) preset.copy(slots = mapOf(item.slot to item.id)) else preset
+            })
+        }
         val oldLedger = Ledger().apply {
             grantTestCurrency(2000, 1000)
             check(unlockPassiveCore())
@@ -40,7 +46,8 @@ class ArsenalMarketTest {
             check(migrateGarage(3))
         }
         val oldBytes = oldLedger.write()
-        val newestGear = sidecar.readBytes()
+        val newestGear = ArsenalFile.encode(oldInventory)
+        assertEquals(4, newestGear[4].toInt())
         val oldGear = newestGear.copyOf(newestGear.size - 11).also {
             it[4] = 2
             it[it.lastIndex] = newestGear[newestGear.size - 11]

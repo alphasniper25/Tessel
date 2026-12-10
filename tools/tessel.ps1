@@ -27,7 +27,7 @@ param(
     [string]$Notes,
     [string]$Device,
     [string]$SurfaceLayer,
-    [ValidateSet('equipment', 'fusion', 'market', 'challenges', 'lab', 'upgrades', 'boss')]
+    [ValidateSet('equipment', 'forge', 'fusion', 'market', 'challenges', 'lab', 'upgrades', 'boss')]
     [string]$Route
 )
 

@@ -472,7 +472,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     private fun beginTracked(id:UUID?=UUID.randomUUID(),restore:Boolean=false){
         resetDecision();attempt=0;lockedCombatStage=0;localReceipt=null;lastGuestLog=null;participation.reset();encounters.reset()
         excludedCampaign=ledger?.state?.value?.let{it.infiniteGold||it.infiniteGems}==true
-        excludedCampaign=excludedCampaign||devRun||id==unrankedCheckpoint
+        excludedCampaign=excludedCampaign||devRun||id==unrankedCheckpoint||world.players.soloArsenal.items.any { it.testOnly }
         sandboxBook=if(!trainingFlow.value && BuildConfig.DEBUG && excludedCampaign && playingAs!=Role.CLIENT && !world.duel.on)CampaignBook() else null
         if(sandboxBook!=null){
             campaignId=UUID.randomUUID().also{sandboxBook!!.begin(it)}

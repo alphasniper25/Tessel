@@ -122,7 +122,11 @@ internal fun PlayPanel(
         Row(Modifier.fillMaxWidth().padding(top=Space.x2),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(Space.x4)){
             Column(Modifier.weight(1f)){
                 Text(if(full)"All slots occupied" else "${difficulty.label} · ${preset.name}",Type.headline,c.ink,maxLines=1)
-                Text(if(full)"Delete a saved run to start another." else "First evolution after stage 5",Type.footnote,c.ink2)
+                Text(when {
+                    full -> "Delete a saved run to start another."
+                    loadout.items.any { it.testOnly } -> "Test equipment · no XP or account rewards"
+                    else -> "First evolution after stage 5"
+                },Type.footnote,c.ink2)
             }
             PrimaryButton("New Run",{onNew(loadout)},Modifier.weight(1f),enabled=!full)
         }

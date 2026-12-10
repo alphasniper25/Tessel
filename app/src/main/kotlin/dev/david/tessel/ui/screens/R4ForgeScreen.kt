@@ -105,7 +105,7 @@ internal fun R4ForgeScreen(
                         grid.requestScrollToItem(0)
                     }, Modifier.weight(1f).height(36.dp).testTag("forge-sort-type"), active = grouped, enabled = !txn.busy)
                 }
-                Segmented(listOf("All slots") + ArsenalSlot.base.map { it.title }, category, {
+                Segmented(listOf("Any") + ArsenalSlot.base.map { if (it == ArsenalSlot.MODULE) "Mods" else it.title }, category, {
                     if (!txn.busy) {
                         category = it
                         grid.requestScrollToItem(0)
@@ -161,7 +161,6 @@ internal fun R4ForgeScreen(
                             verticalArrangement = Arrangement.spacedBy(5.dp),
                         ) {
                             R4ItemDetails(item, iconSize = 34.dp, showPassiveHeading = true, showModifiers = false)
-                            if (item.testOnly) FitText("Test equipment", 12f, c.accent, Modifier.fillMaxWidth(), true)
                             if (assignments.isNotEmpty()) {
                                 FitText("${if (item.cracked) "Inactive in" else "Assigned to"} ${assignments.joinToString()}",
                                     12f, c.ink2, Modifier.fillMaxWidth(), maxLines = 2)
@@ -278,7 +277,8 @@ private fun ForgeReview(
         wide = true, widthFraction = .64f, heightFraction = .82f) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             FitText(quote.item.title, 19f, arsenalRarityTint(quote.item.rarity), Modifier.fillMaxWidth(), true)
-            FitText(forgeAmounts(quote), 16f, c.ink, Modifier.fillMaxWidth().testTag("forge-review-price"), true)
+            FitText(forgeAmounts(quote), 16f, c.ink,
+                Modifier.fillMaxWidth().testTag("forge-review-price").semantics(mergeDescendants = true) {}, true)
             val details = when (quote.action) {
                 ArsenalForgeAction.REROLL -> {
                     val unlocked = quote.item.modifiers.count { !it.locked }

@@ -114,7 +114,7 @@ class ArsenalInteractionTest {
         ui.onNodeWithTag("arsenal-item-${store.state.value.items.keys.single()}").assertExists()
     }
 
-    @Test fun laboratoryKeepsGenerationAndFusionInDisposablePreviews() {
+    @Test fun laboratoryKeepsGenerationAndCrateRollsInDisposablePreviews() {
         var stats = false
         ui.setContent { TesselTheme { ArsenalLab(false, { stats = it }, {}) } }
         ui.onNodeWithText("Barrel").performScrollTo().performClick()
@@ -127,9 +127,6 @@ class ArsenalInteractionTest {
         ui.onNodeWithText("Frame-time overlay").performClick()
         assertTrue(stats)
         ui.onNodeWithText("Simulate").performClick()
-        ui.onNodeWithText("Test mixed fusion").performScrollTo().performClick()
-        ui.onNodeWithText("Result").assertIsDisplayed()
-        ui.onNodeWithText("Material 1").performScrollTo().assertIsDisplayed()
         ui.onNodeWithText("Preview daily crate").performScrollTo().performClick()
         ui.onNodeWithText("Daily crate preview").performScrollTo().assertIsDisplayed()
         ui.onNodeWithText("Preview normal crate").performScrollTo().performClick()
