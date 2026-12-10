@@ -25,6 +25,8 @@ import dev.david.tessel.core.content.Bestiary
 import dev.david.tessel.core.content.Elite
 import dev.david.tessel.core.content.Move
 import dev.david.tessel.core.content.Shape
+import dev.david.tessel.core.equipment.ArsenalLoadout
+import dev.david.tessel.core.equipment.ArsenalSlot
 import dev.david.tessel.core.sim.World
 import dev.david.tessel.design.Palette
 import dev.david.tessel.design.WHITE
@@ -58,6 +60,8 @@ class Renderer(private val density: Float, palette: Palette) {
     var gridStep=72f
     var zoom = 1.60f
     private val tankArt = TankArt()
+    private var renderedLoadout = ArsenalLoadout.EMPTY
+    private var renderedGear = ArsenalGearAppearance.EMPTY
     var names: List<String> = emptyList()
     private val teamColors = intArrayOf(0xFF49D5E7.toInt(),0xFFE9B650.toInt(),0xFFB7A0F5.toInt(),0xFF80D28A.toInt(),0xFFF19BC9.toInt(),0xFF91ADFF.toInt(),0xFFE8E8E8.toInt(),0xFFF49570.toInt())
     private val hpText = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; textSize = 10f * density; typeface = Typeface.DEFAULT_BOLD }
@@ -115,6 +119,11 @@ class Renderer(private val density: Float, palette: Palette) {
 
     /** [me] is the player this phone controls; everyone else is drawn as a teammate. */
     fun draw(canvas: Canvas, w: World, blend: Float, view: Viewport, shards: Shards, move: StickView, aim: StickView, me: Int, preview: Boolean = false) {
+        val activeLoadout = if (w.playerCount == 1 && !w.duel.on) w.players.soloArsenal else ArsenalLoadout.EMPTY
+        if (renderedLoadout !== activeLoadout) {
+            renderedLoadout = activeLoadout
+            renderedGear = ArsenalGearAppearance.of(activeLoadout)
+        }
         // Only shows on screens that are not 20:9; marks where the arena stops.
         canvas.drawColor(palette.surface)
         fill.color = palette.ground
@@ -551,6 +560,8 @@ class Renderer(private val density: Float, palette: Palette) {
             val owner = b.owner[i]
             val validOwner = owner in 0 until w.playerCount
             val frame = if (validOwner) w.players.evolution[owner] else TankEvolution.BASIC
+            val ammo = if (owner == 0 && ArsenalGearMounts.hasProjectileMounts(frame))
+                renderedGear[ArsenalSlot.AMMO] else null
             val r = TankWeaponGeometry.shotArtRadius(frame,b.radius[i]) * view.scale
             val trail = if (validOwner && !reducedFinishes) w.players.finishes[owner][FinishSlot.DRONE.ordinal] else -1
             if (frame.laser) {
@@ -560,6 +571,7 @@ class Renderer(private val density: Float, palette: Palette) {
                     max(sy,ey)<-2*r || minOf(sy,ey)>canvas.height+2*r) continue
                 line.color=finishArt.trailColor(trail,palette.zone(4))
                 line.alpha=95;line.strokeWidth=2.3f*r;canvas.drawLine(sx,sy,ex,ey,line)
+                if (ammo != null && trail < 0) line.color = ArsenalGearArt.ammoColor(ammo)
                 line.alpha=215;line.strokeWidth=1.35f*r;canvas.drawLine(sx,sy,ex,ey,line)
                 line.color=palette.ink;line.alpha=245;line.strokeWidth=.5f*r;canvas.drawLine(sx,sy,ex,ey,line)
                 continue
@@ -581,6 +593,11 @@ class Renderer(private val density: Float, palette: Palette) {
             fill.color=palette.ink;fill.alpha=245;canvas.drawCircle(x,y,r,fill)
             if (frame.heavyCannon) {
                 fill.color=palette.zone(2);canvas.drawCircle(x,y,r*.68f,fill)
+            }
+            if (ammo != null) {
+                fill.color = ArsenalGearArt.ammoColor(ammo)
+                fill.alpha = 245
+                canvas.drawCircle(x, y, r * .46f, fill)
             }
         }
     }
@@ -681,7 +698,8 @@ class Renderer(private val density: Float, palette: Palette) {
         val opacity = if(active>0 && kind==TechniqueKind.STEALTH)75 else if (pl.invuln[p] > 0 && !hurt) GRACE_ALPHA else 255
         tankArt.draw(canvas, x, y, Balance.PLAYER_RADIUS * view.scale, pl.aimX[p], pl.aimY[p], pl.character[p], pl.appearance[p],
             if (hurt) palette.danger else playerBody, if (hurt) palette.danger else playerFacet, palette.ground, hurt,
-            opacity, pl.evolution[p], pl.shieldCooldown[p],barrelCount=pl.volley(p),projectileRadius=pl.visualBulletRadius(p),hullHeading=hullHeading,paintOverride=dev.david.tessel.core.content.Workshop.paint(pl.finishes[p][8]),overlaySkin=pl.finishes[p][1]>=0 && !reducedFinishes)
+            opacity, pl.evolution[p], pl.shieldCooldown[p],barrelCount=pl.volley(p),projectileRadius=pl.visualBulletRadius(p),hullHeading=hullHeading,paintOverride=dev.david.tessel.core.content.Workshop.paint(pl.finishes[p][8]),overlaySkin=pl.finishes[p][1]>=0 && !reducedFinishes,
+            gear = if (p == 0) renderedGear else ArsenalGearAppearance.EMPTY)
         if (!reducedFinishes) finishArt.body(canvas,pl.finishes[p],x,y,Balance.PLAYER_RADIUS*view.scale,hullHeading,opacity)
     }
 

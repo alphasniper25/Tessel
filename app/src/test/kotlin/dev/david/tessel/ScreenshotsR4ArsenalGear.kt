@@ -1,0 +1,156 @@
+package dev.david.tessel
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import dev.david.tessel.core.content.CharacterDef
+import dev.david.tessel.core.content.EvolutionPreviewGeometry
+import dev.david.tessel.core.content.TankEvolution
+import dev.david.tessel.core.content.TankLook
+import dev.david.tessel.core.equipment.ArsenalArchetype
+import dev.david.tessel.core.equipment.ArsenalItem
+import dev.david.tessel.core.equipment.ArsenalLoadout
+import dev.david.tessel.core.equipment.ArsenalRarity
+import dev.david.tessel.core.equipment.ArsenalSlot
+import dev.david.tessel.core.sim.Checkpoint
+import dev.david.tessel.core.sim.World
+import dev.david.tessel.design.Palette
+import dev.david.tessel.platform.game.ArsenalGearAppearance
+import dev.david.tessel.platform.game.ArsenalGearMounts
+import dev.david.tessel.platform.game.Renderer
+import dev.david.tessel.platform.game.Shards
+import dev.david.tessel.platform.game.TankArt
+import dev.david.tessel.platform.game.Viewport
+import dev.david.tessel.platform.input.StickView
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35])
+class ScreenshotsR4ArsenalGear {
+    private val art = TankArt()
+    private val background = Color.rgb(25, 27, 31)
+    private val body = Color.rgb(86, 108, 108)
+    private val facet = Color.rgb(112, 137, 135)
+    private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textSize = 14f }
+    private val full = loadout(ArsenalSlot.entries.toSet())
+    private val none = ArsenalGearAppearance.EMPTY
+
+    @Test fun beforeAfterAndAllThirtyThreeFrames() {
+        val featured = listOf(TankEvolution.BASIC, TankEvolution.TWIN, TankEvolution.MACHINE,
+            TankEvolution.RAMMER, TankEvolution.SNIPER, TankEvolution.PRISM, TankEvolution.MOTHERSHIP,
+            TankEvolution.TEMPEST, TankEvolution.OVERSEER)
+        val loadouts = listOf(none, ArsenalGearAppearance.of(loadout(setOf(ArsenalSlot.ENGINE, ArsenalSlot.BARREL))),
+            ArsenalGearAppearance.of(full))
+        val comparison = Bitmap.createBitmap(1140, 916, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(comparison)
+        canvas.drawColor(background)
+        for ((column, title) in listOf("Bare tank", "Engine and barrel", "All six slots").withIndex()) {
+            canvas.drawText(title, 157f + 322f * column, 23f, text)
+        }
+        for ((row, frame) in featured.withIndex()) {
+            canvas.drawText(frame.label, 14f, 90f + row * 96f, text)
+            for ((column, gear) in loadouts.withIndex()) {
+                canvas.save()
+                canvas.translate(150f + column * 322f, 35f + row * 96f)
+                portrait(canvas, frame, gear, 300f, 90f)
+                canvas.restore()
+            }
+        }
+        save(comparison, "featured-bare-partial-full")
+
+        val all = Bitmap.createBitmap(1080, 880, Bitmap.Config.ARGB_8888)
+        val grid = Canvas(all)
+        grid.drawColor(background)
+        for ((index, frame) in TankEvolution.entries.withIndex()) {
+            grid.save()
+            grid.translate(216f * (index % 5), 125f * (index / 5))
+            portrait(grid, frame, loadouts.last(), 216f, 102f)
+            grid.drawText(frame.label, 12f, 117f, text)
+            grid.restore()
+        }
+        save(all, "all-33-frames")
+    }
+
+    @Test fun incompatibleBarrelAndAmmoLeaveMeleeAndDronePortsUntouched() {
+        val weaponOnly = ArsenalGearAppearance.of(loadout(setOf(ArsenalSlot.BARREL, ArsenalSlot.AMMO)))
+        for (frame in TankEvolution.entries) {
+            val bare = Bitmap.createBitmap(170, 130, Bitmap.Config.ARGB_8888)
+            val fitted = Bitmap.createBitmap(170, 130, Bitmap.Config.ARGB_8888)
+            portrait(Canvas(bare), frame, none, 170f, 130f)
+            portrait(Canvas(fitted), frame, weaponOnly, 170f, 130f)
+            assertEquals(frame.label, frame.melee || frame.drones, bare.sameAs(fitted))
+            bare.recycle()
+            fitted.recycle()
+        }
+    }
+
+    @Test fun liveRendererRebindsFrozenIdsAcrossEvolutionAndRestore() {
+        val world = World(4).apply { spawning = false }
+        val renderer = Renderer(1f, Palette.Dark)
+        val bare = renderCombat(renderer, world)
+        world.players.applySoloArsenal(full, newRun = false)
+        val equipped = renderCombat(renderer, world)
+        assertFalse(bare.sameAs(equipped))
+        save(bare, "live-basic-bare")
+        save(equipped, "live-basic-equipped")
+
+        world.devSetFrame(TankEvolution.TWIN)
+        assertEquals(full.items.map { it.id }, world.players.soloArsenal.items.map { it.id })
+        val evolved = renderCombat(renderer, world)
+        save(evolved, "live-twin-equipped")
+
+        val checkpoint = checkNotNull(Checkpoint.read(world.capture().write()))
+        val restored = World(5).apply { restore(checkpoint, 4, allowArsenal = true) { true } }
+        assertEquals(TankEvolution.TWIN, restored.players.evolution[0])
+        assertEquals(full.items.map { it.id }, restored.players.soloArsenal.items.map { it.id })
+        val withoutArsenal = World(5).apply { restore(checkpoint, 4) { true } }
+        assertTrue(withoutArsenal.players.soloArsenal.items.isEmpty())
+        val without = renderCombat(renderer, withoutArsenal)
+        val with = renderCombat(renderer, restored)
+        assertFalse(with.sameAs(without))
+        without.recycle()
+        save(with, "live-twin-restored")
+    }
+
+    private fun loadout(slots: Set<ArsenalSlot>): ArsenalLoadout =
+        ArsenalLoadout(ArsenalArchetype.entries.filter { it.slot in slots }.groupBy { it.slot }.values.map {
+            val archetype = it.last()
+            ArsenalItem(archetype.id.toLong(), archetype, ArsenalRarity.COMMON, 3)
+        })
+
+    private fun portrait(canvas: Canvas, frame: TankEvolution, gear: ArsenalGearAppearance, width: Float, height: Float) {
+        val aim = ArsenalGearMounts.PREVIEW_AIM
+        val bounds = EvolutionPreviewGeometry.bounds(frame,
+            aimX = aim, aimY = -aim, minimumHullExtent = ArsenalGearMounts.MAX_HULL_EXTENT)
+        val pose = bounds.fit(width, height)
+        art.draw(canvas, pose.x, pose.y, pose.radius, aim, -aim, CharacterDef.BALANCED,
+            TankLook(), body, facet, background, evolution = frame, hullHeading = -45f, gear = gear)
+    }
+
+    private fun renderCombat(renderer: Renderer, world: World): Bitmap {
+        val bitmap = Bitmap.createBitmap(800, 360, Bitmap.Config.ARGB_8888)
+        val camera = Viewport().apply { preview(bitmap.width, bitmap.height, world.players.x[0], world.players.y[0], 350f) }
+        val stick = StickView()
+        val aim = ArsenalGearMounts.PREVIEW_AIM
+        world.players.aimX[0] = aim
+        world.players.aimY[0] = -aim
+        renderer.draw(Canvas(bitmap), world, 1f, camera, Shards(), stick, stick, 0, true)
+        return bitmap
+    }
+
+    private fun save(bitmap: Bitmap, filename: String) {
+        val output = File(System.getProperty("shots.dir") ?: "docs", "r4-gear").apply { mkdirs() }
+        File(output, "$filename.png").outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+        bitmap.recycle()
+    }
+}

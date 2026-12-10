@@ -22,6 +22,7 @@ class TankArt {
     private val hull = Path()
     private val facetPath = Path()
     private val barrelPath = Path()
+    private val gearArt = ArsenalGearArt()
     private val cosmeticFacets = IntArray(GarageCatalog.items.size) { i -> dev.david.tessel.design.mix(GarageCatalog.items[i].color, 0xFFFFFFFF.toInt(), .25f) }
     private val roundX = floatArrayOf(1f, -.5f, -.5f)
     private val roundY = floatArrayOf(0f, .8660254f, -.8660254f)
@@ -30,7 +31,7 @@ class TankArt {
         val start = if (shape == HullVisual.SQUARE) PI/4 else -PI/2
         FloatArray(n*2) { i -> val a=start+(i/2)*2*PI/n; if(i%2==0) cos(a).toFloat() else sin(a).toFloat() }
     }
-    fun draw(c: Canvas, x: Float, y: Float, r: Float, ax: Float, ay: Float, character: CharacterDef, look: TankLook, defaultBody: Int, defaultFacet: Int, ground: Int, hurt: Boolean = false, alpha: Int = 255, evolution: TankEvolution = TankEvolution.BASIC, shieldCooldown: Int = 0, barrelCount:Int=evolution.barrels,projectileRadius:Float=TankWeaponGeometry.baseRadius(evolution),hullHeading:Float?=null,paintOverride:Int?=null,overlaySkin:Boolean=false) {
+    fun draw(c: Canvas, x: Float, y: Float, r: Float, ax: Float, ay: Float, character: CharacterDef, look: TankLook, defaultBody: Int, defaultFacet: Int, ground: Int, hurt: Boolean = false, alpha: Int = 255, evolution: TankEvolution = TankEvolution.BASIC, shieldCooldown: Int = 0, barrelCount:Int=evolution.barrels,projectileRadius:Float=TankWeaponGeometry.baseRadius(evolution),hullHeading:Float?=null,paintOverride:Int?=null,overlaySkin:Boolean=false, gear: ArsenalGearAppearance = ArsenalGearAppearance.EMPTY) {
         val paint = paintOverride ?: GarageCatalog.items.getOrNull(look.paint)?.color ?: 0
         val body = if (paint == 0 || hurt) defaultBody else paint
         val facet = if (paint == 0 || hurt) defaultFacet else if(paintOverride!=null)dev.david.tessel.design.mix(paint,-1,.25f) else cosmeticFacets[look.paint]
@@ -40,6 +41,11 @@ class TankArt {
         val aimLen=hypot(ax,ay)
         val ux=if(aimLen>.0001f)ax/aimLen else 1f
         val uy=if(aimLen>.0001f)ay/aimLen else 0f
+        val heading = hullHeading ?: Math.toDegrees(atan2(uy, ux).toDouble()).toFloat()
+        val shape = GarageCatalog.hull(look, character)
+        val gearMounts = if (gear === ArsenalGearAppearance.EMPTY) null else ArsenalGearMounts.hull(evolution, shape)
+        val weaponGear = gearMounts != null && ArsenalGearMounts.hasProjectileMounts(evolution)
+        if (gearMounts != null) gearArt.drawTracks(c, x, y, r, heading, gearMounts, gear, alpha)
         val mounts=TankWeaponGeometry.mounts(evolution,barrelCount,projectileRadius)
         val turret=GarageCatalog.items[look.turret]
         if(TankWeaponGeometry.usesYoke(evolution)&&mounts.size>1){
@@ -56,7 +62,8 @@ class TankArt {
         for(k in mounts.indices){
             val m=mounts[k]
             val dx=m.directionX(ux,uy);val dy=m.directionY(ux,uy)
-            val bx=x+(ux*m.rootX-uy*m.rootY)*r;val by=y+(uy*m.rootX+ux*m.rootY)*r
+            val bx = x + ArsenalGearMounts.rotateX(m.rootX, m.rootY, ux, uy) * r
+            val by = y + ArsenalGearMounts.rotateY(m.rootX, m.rootY, ux, uy) * r
             val tx=x+m.muzzleX(ux,uy)*r;val ty=y+m.muzzleY(ux,uy)*r
             val w0=m.width*r*.5f;val w1=m.tipWidth*r*.5f
             barrelPath.reset()
@@ -83,10 +90,10 @@ class TankArt {
                     c.drawLine(sx-dx*r*.12f,sy-dy*r*.12f,tx-dx*r*.12f,ty-dy*r*.12f,line)
                 }
             }
+            if (weaponGear) gearArt.drawMuzzle(c, tx, ty, dx, dy, r, m, gear, alpha)
         }
         c.save()
-        c.rotate(hullHeading ?: Math.toDegrees(atan2(uy,ux).toDouble()).toFloat(), x, y)
-        val shape = GarageCatalog.hull(look,character)
+        c.rotate(heading, x, y)
         fill.color = body; fill.alpha = alpha
         if (shape==HullVisual.CRAWLER || shape==HullVisual.HOVER || shape==HullVisual.WEDGE) {
             c.save();c.translate(x,y);c.scale(r,r)
@@ -152,6 +159,7 @@ class TankArt {
                 val dx=cos(a);val dy=sin(a);line.color=energy;line.strokeWidth=r*.12f
                 c.drawLine(x+dx*r*.83f,y+dy*r*.83f,x+dx*r*1.01f,y+dy*r*1.01f,line)}
         }
+        if (gearMounts != null) gearArt.drawHull(c, x, y, r, shape, evolution, gearMounts, gear, alpha)
         if(evolution.melee){
             line.color=if(shieldCooldown==0) facet else body;line.alpha=if(shieldCooldown==0) 255 else 100
             line.strokeWidth=r*.11f;oval.set(x-r*1.35f,y-r*1.35f,x+r*1.35f,y+r*1.35f)
