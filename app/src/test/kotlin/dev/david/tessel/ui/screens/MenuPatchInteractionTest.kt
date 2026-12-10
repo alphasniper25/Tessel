@@ -323,8 +323,9 @@ class MenuPatchInteractionTest{
             TankSpecializationScreen(ledger, { false }, { _, _ -> false }, { exits++ }, equipment = equipment)
         } }
         ui.onNodeWithText("Find tank").performClick()
-        ui.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(frame.label))
-        ui.onNodeWithText(frame.label).performClick()
+        val searchList = hasTestTag("tank-find-list")
+        ui.onNode(searchList).performScrollToNode(hasText(frame.label))
+        ui.onNode(hasText(frame.label) and hasAnyAncestor(searchList)).performClick()
         ui.onNodeWithTag("r4-tank-TRIPLET").assertIsSelected()
         ui.onNodeWithText("Tank training").performClick()
         ui.onNodeWithTag("r4-tank-graph").assertDoesNotExist()

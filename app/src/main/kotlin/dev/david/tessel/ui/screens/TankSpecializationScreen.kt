@@ -175,7 +175,7 @@ internal fun TankSpecializationScreen(
                 FitText("Find tank", 20f, c.ink, Modifier.weight(1f), true)
                 SmallButton("Close", { finding = false })
             }
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            LazyColumn(Modifier.testTag("tank-find-list"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 items(TankEvolution.entries, key = { it.ordinal }) { hull ->
                     DepotAction(hull.label, { focus = hull.ordinal; finding = false }, Modifier.fillMaxWidth().height(40.dp))
                 }
