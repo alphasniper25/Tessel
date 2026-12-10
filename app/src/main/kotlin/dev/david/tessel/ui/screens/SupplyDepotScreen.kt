@@ -103,6 +103,15 @@ internal fun DepotAction(label:String,onClick:()->Unit,modifier:Modifier=Modifie
     }
 }
 @Composable
+internal fun DepotPrice(label:String,currency:DepotCurrency,textSize:Float,modifier:Modifier=Modifier,bold:Boolean=false){
+    val tint=depotTint(currency)
+    Row(modifier,verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
+        Glyph(if(currency==DepotCurrency.GOLD)DepotGlyph.GOLD else DepotGlyph.GEM,tint,
+            Modifier.size(14.dp).testTag("depot-price-glyph-${currency.name}"))
+        FitText(label,textSize,tint,Modifier.weight(1f,fill=false),bold)
+    }
+}
+@Composable
 internal fun DepotNav(label:String,glyph:DepotGlyph,onClick:()->Unit,modifier:Modifier=Modifier,active:Boolean=false){
     val c=Theme.colors;val src=remember{MutableInteractionSource()}
     Row(modifier.pressScale(src,corner=8.dp).clip(RoundedCornerShape(8.dp))

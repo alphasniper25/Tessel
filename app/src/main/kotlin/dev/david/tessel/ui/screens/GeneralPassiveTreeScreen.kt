@@ -41,7 +41,7 @@ fun GeneralPassiveTreeScreen(ledger:Ledger,onGold:(Int)->Unit,onLayer:(GeneralTr
 }
 @Composable
 private fun GeneralPassiveContent(ledger:Ledger,onGold:(Int)->Unit,onLayer:(GeneralTrack)->Unit,onRank:(GeneralTrack)->Unit,onBack:()->Unit,onTanks:()->Unit,onPrestige:((Int)->Boolean)?,bulk:(()->Int)?,onCore:(()->Boolean)?){
-    val c=Theme.colors;val goldTint=depotTint(DepotCurrency.GOLD);val gemTint=depotTint(DepotCurrency.GEMS)
+    val c=Theme.colors;val gemTint=depotTint(DepotCurrency.GEMS)
     var prestige by rememberSaveable{mutableStateOf(false)}
     var showMissing by rememberSaveable{mutableStateOf(false)}
     if(prestige&&onPrestige!=null)PrestigeDialog(ledger,null,onPrestige,missing={showMissing=true;prestige=false}){prestige=false}
@@ -222,7 +222,8 @@ private fun GeneralPassiveContent(ledger:Ledger,onGold:(Int)->Unit,onLayer:(Gene
                     val have=own(node);val can=buy(node);val track=node.track
                     val price=node.core?.let{ResearchProgress.price(mask,it.id)}?:if(node.gate)ledger.layerPrice(node.layer)else ledger.repeatPrice(node.rankIndex)
                     val currency=if(node.gate)DepotCurrency.GEMS else DepotCurrency.GOLD
-                    FitText(if(have)"OWNED" else "$price "+if(node.gate)"Gems"else "Gold",16f,if(have)c.accent else if(node.gate)gemTint else goldTint,Modifier.fillMaxWidth(),true)
+                    if(have)FitText("OWNED",16f,c.accent,Modifier.fillMaxWidth(),true)
+                    else DepotPrice("$price ${currency.label}",currency,16f,Modifier.fillMaxWidth(),bold=true)
                     val description=when{
                         node.core!=null->{val b=node.core.bonus;val before=ResearchProgress.bonuses(mask)[b.ordinal];val after=ResearchProgress.bonuses(mask or SkillGraph.bit(node.core.id))[b.ordinal]
                             if(have)b.description(before)+" total permanent bonus" else if(after==before)"Connects the next nodes." else b.description(after-before)+" permanent gain"}
@@ -260,7 +261,7 @@ private fun GeneralPassiveContent(ledger:Ledger,onGold:(Int)->Unit,onLayer:(Gene
                         else->"Available now"
                     }
                     FitText(if(can)"Available now" else reason,11f,c.ink2,Modifier.fillMaxWidth(),maxLines=3)
-                    DepotAction(if(have)"Owned" else if(node.gate)"Expand · $price Gems" else "Unlock · $price Gold",{when{node.core!=null->onGold(node.core.id);node.gate->{opening=node.id;onLayer(track!!)};else->onRank(track!!)}},Modifier.fillMaxWidth().height(40.dp),enabled=can,primary=can,currency=currency)
+                    DepotAction(if(have)"Owned" else if(node.gate)"Expand · $price Gems" else "Unlock · $price Gold",{when{node.core!=null->onGold(node.core.id);node.gate->{opening=node.id;onLayer(track!!)};else->onRank(track!!)}},Modifier.fillMaxWidth().height(40.dp),enabled=can,primary=can,currency=currency.takeUnless{have})
 
                 }
             }

@@ -278,7 +278,7 @@ internal fun WorkshopStore(settings:dev.david.tessel.platform.store.Settings,led
                     Column(Modifier.weight(.39f).fillMaxHeight().depotPanel().padding(8.dp)){
                         val title=Workshop.item(itemId)?.title?:GarageCatalog.items[itemId].label
                         FitText(title,19f,c.ink,Modifier.fillMaxWidth(),true)
-                        if(quote!=null && quote.price<regular)FitText("Sale · was $regular ${quote.currency.label}",13f,c.accent,Modifier.fillMaxWidth())
+                        if(quote!=null && quote.price<regular)DepotPrice("Sale · was $regular ${quote.currency.label}",quote.currency,13f,Modifier.fillMaxWidth())
                         WorkshopPreview(settings,ledger,itemId,Modifier.fillMaxWidth().weight(1f).testTag("shop-preview"))
                         if(showingReceipt) {
                             FitText("Added to Garage",14f,c.accent,Modifier.fillMaxWidth().semantics { liveRegion=LiveRegionMode.Polite })
@@ -320,7 +320,7 @@ internal fun WorkshopStore(settings:dev.david.tessel.platform.store.Settings,led
                                     horizontalAlignment=Alignment.CenterHorizontally){
                                     WorkshopPreview(settings,ledger,id,Modifier.fillMaxWidth().weight(1f),animated=false)
                                     FitText(label,12f,c.ink,Modifier.fillMaxWidth(),true)
-                                    FitText((if(sale)"Sale · " else "")+"${offer.price} ${offer.currency.label}",11f,if(offer.currency==DepotCurrency.GOLD)c.coin else c.accent,Modifier.fillMaxWidth())
+                                    DepotPrice((if(sale)"Sale · " else "")+"${offer.price} ${offer.currency.label}",offer.currency,11f,Modifier.fillMaxWidth())
                                 }
                             }
                         }}

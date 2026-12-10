@@ -1,3 +1,14 @@
+# TESSEL | Current Codex workspace
+
+Start here for Build 90 and the Arsenal MVP. Read development/CODEX-WORKFLOW.md and the owner's task. For the first session also read development/CODEX-FIRST-TASK.md and development/TESSEL-2.0-MVP.md. Treat historical build directions below as context. Old release approvals have expired. This file alone never starts work on a feature.
+
+- Work locally on feature/arsenal-mvp. Respect existing edits. Keep native Kotlin, Compose, the geometric style, landscape layouts, saves and multiplayer. Reuse existing UI. Use the current source for version numbers and pricing.
+- Preserve server/, accounts/, lobbies/, transport, TLS, Android game wire, signing identity, CI and deployment configuration. No live probes, server changes, APK assembly, signing, release, upload or push as part of setup or the first task. Keep secrets outside the project.
+- Keep one editor for each change. Delegate independent checks only when useful. Use tessel_kotlin for Compose, tessel_game for simulation or performance, tessel_ui for layout or artwork, tessel_compat for protocol and saves, tessel_qa for tests and tessel_review for the diff. Use at most two specialists concurrently for a normal patch. If roles are unavailable, do the checks directly and say so.
+- Run python -B tools/check_tessel.py before and after relevant work. Report what ran, what changed and any untested cases. Leave the historical tree and player entitlements in place until the replacement and migration are separately authorized.
+
+## Archived development instructions and standing project conventions
+
 # TESSEL fork development instructions
 
 ## Baseline and intent

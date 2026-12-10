@@ -170,6 +170,30 @@ class MenuPatchInteractionTest{
         ui.onNodeWithText("Clear stages and defeat bosses to earn Gold.").assertIsDisplayed()
     }
 
+    @Test fun discountedGoldOfferShowsGlyphsBesideBothPrices(){
+        val ledger=Ledger().apply{migrateGarage(0)}
+        val millis=60000L
+        val window=Workshop.window(millis)
+        ledger.campaign.acceptWindow(window,Workshop.snapshot(ledger))
+        val offer=Workshop.offers(ledger,window).first{
+            it.currency==DepotCurrency.GOLD && it.price<Workshop.quote(it.id)!!.price
+        }
+        val regular=Workshop.quote(offer.id)!!.price
+        ui.setContent {TesselTheme{
+            WorkshopStore(Settings(),ledger,null,{}, {false},{},clock={millis})
+        }}
+        ui.onNodeWithText(Workshop.shelf(offer.id).title).performClick()
+        ui.onNodeWithTag("store-list").performScrollToKey(offer.id)
+        ui.onNodeWithTag("offer-${offer.id}").performClick()
+        val glyph=hasTestTag("depot-price-glyph-GOLD")
+        val tile=hasAnyAncestor(hasTestTag("offer-${offer.id}"))
+        ui.onNode(glyph and tile,useUnmergedTree=true).assertIsDisplayed()
+        ui.onNode(hasText("Sale · ${offer.price} Gold") and tile,useUnmergedTree=true).assertExists()
+        ui.onNode(glyph and !hasAnyAncestor(hasTestTag("store-list")),useUnmergedTree=true).assertIsDisplayed()
+        ui.onNodeWithText("Sale · was $regular Gold").assertExists()
+        ui.onNodeWithTag("buy-${offer.id}").assertIsNotEnabled()
+    }
+
     @Test fun purchasesLeaveBothStoreListsAndCanBeEquippedFromGarage(){
         val ledger=Ledger().apply{migrateGarage(0);grantTestCurrency(20000,1000)}
         val millis=60000L
@@ -276,6 +300,26 @@ class MenuPatchInteractionTest{
         ui.onNodeWithText("Evolved from Basic").assertExists()
     }
 
+    @Test fun eachSpecialHullCanReturnToBasicWithoutChangingProgress(){
+        val ledger=Ledger()
+        val before=ledger.write()
+        var mutations=0
+        ui.setContent {TesselTheme{
+            TankSpecializationScreen(ledger,{mutations++;false},{_,_->mutations++;false},{},
+                onLoadout={_,_->mutations++})
+        }}
+        for(frame in TankEvolution.entries.filter{it.secret}){
+            ui.onNodeWithContentDescription("Inspect ${frame.label}").performClick()
+            ui.onNodeWithText("Evolved from Basic").assertExists()
+            ui.onNodeWithContentDescription("Inspect Basic").assertIsDisplayed().performClick()
+            ui.onNodeWithText("Evolved from Basic").assertDoesNotExist()
+        }
+        ui.runOnIdle{
+            assertEquals(0,mutations)
+            assertArrayEquals(before,ledger.write())
+        }
+    }
+
     @Test fun discoveryFillsOnlyNonemptyFiltersAndOpensAnUpgradeDemo(){
         val ledger=Ledger()
         var state by mutableStateOf(ledger.copy())
@@ -306,6 +350,7 @@ class MenuPatchInteractionTest{
         val gems=ledger.gems;val cost=ledger.layerPrice(0)
         ui.onNodeWithText("Expand · $cost Gems").performClick()
         ui.onNodeWithText("Damage · Rank 1").assertExists()
+        ui.onNodeWithTag("depot-price-glyph-GOLD",useUnmergedTree=true).assertIsDisplayed()
         assertEquals(gems-cost,ledger.gems)
         val gold=ledger.gold;val rankPrice=ledger.repeatPrice(0)
         ui.onNodeWithText("Unlock · $rankPrice Gold").performClick()
