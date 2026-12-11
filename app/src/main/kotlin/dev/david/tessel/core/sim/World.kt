@@ -301,6 +301,7 @@ class World(seed: Long = 1L) {
     var tick = 0
         private set
     var playerCount = 1
+        private set
     private var standaloneSkillTree = false
     internal val expandedSoloSkills: Boolean
         get() = playerCount == 1 && !duel.on && !practice && (standaloneSkillTree || players.soloArsenalProgress != null)
@@ -309,7 +310,6 @@ class World(seed: Long = 1L) {
         require(playerCount == 1)
         standaloneSkillTree = true
     }
-        private set
     var difficulty = Difficulty.NORMAL
         internal set(value) {
             field = value

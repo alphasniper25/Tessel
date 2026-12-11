@@ -33,6 +33,9 @@ internal fun DrawScope.upgradeGlyph(id:Int,at:Offset,r:Float,color:Color){
         UpgradeStat.WEALTH->{drawCircle(color,r*.87f,at,style=Stroke(width));l(0f,-.48f,0f,.48f)}
         UpgradeStat.RAM->path(-.8f,-.65f,.2f,-.65f,.9f,0f,.2f,.65f,-.8f,.65f,close=true)
         UpgradeStat.DRONE_POWER->{path(0f,-.95f,.95f,.75f,-.95f,.75f,close=true);drawCircle(color,r*.13f,at)}
+        UpgradeStat.DAMAGE_RESISTANCE->path(-.79f,-.8f,.79f,-.8f,.74f,.25f,0f,.88f,-.74f,.25f,close=true)
+        UpgradeStat.PICKUP_EFFICIENCY->{drawCircle(color,r*.69f,at,style=Stroke(width));l(-.32f,0f,.32f,0f);l(0f,-.32f,0f,.32f)}
+        UpgradeStat.DRONE_SPEED->{path(.94f,0f,-.55f,-.72f,-.45f,.72f,close=true);l(-.95f,-.23f,-.57f,-.23f);l(-.95f,.23f,-.57f,.23f)}
         UpgradeStat.REGEN->{drawArc(color,35f,265f,false,p(-.9f,-.9f),Size(1.8f*r,1.8f*r),style=Stroke(width));path(.32f,-.96f,.86f,-.45f,.25f,-.30f);l(-.35f,0f,.35f,0f);l(0f,-.35f,0f,.35f)}
     }
 }
