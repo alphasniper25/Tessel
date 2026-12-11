@@ -74,6 +74,7 @@ internal data class ArenaLeaderboard(
     val entries: List<ArenaEntry>,
     val self: ArenaEntry?,
     val totalPlayers: Int,
+    val generatedAt: Instant? = null,
 ) {
     companion object {
         fun parse(source: JSONObject): ArenaLeaderboard {
@@ -86,7 +87,8 @@ internal data class ArenaLeaderboard(
             val self = if (source.isNull("self")) null else ArenaEntry.parse(source.getJSONObject("self"))
             require(self == null || self.rank <= standings.totalPlayers)
             if (self != null && self.rank <= standings.entries.size) require(standings.entries[self.rank - 1] == self)
-            return ArenaLeaderboard(period, standings.entries, self, standings.totalPlayers)
+            val generatedAt = if (source.isNull("generated_at")) null else source.instant("generated_at")
+            return ArenaLeaderboard(period, standings.entries, self, standings.totalPlayers, generatedAt)
         }
     }
 }

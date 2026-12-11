@@ -30,6 +30,7 @@ class ArenaClientTest {
         assertEquals(leaderboard.entries.single(), leaderboard.self)
         assertEquals(2500L, leaderboard.entries.single().score)
         assertEquals(Instant.parse("2026-12-14T00:00:00Z"), leaderboard.period.endsAt)
+        assertEquals(Instant.ofEpochSecond(1797008504), leaderboard.generatedAt)
 
         val competitions = client(fixture("competitions_current")).competitions()
         assertEquals(setOf("weekly", "monthly"), competitions.current.keys)
@@ -66,7 +67,7 @@ class ArenaClientTest {
         assertFalse(signedOut.signedIn())
         assertEquals(401, (runCatching { signedOut.profile() }.exceptionOrNull() as ArenaException).status)
         val invalidSession = ArenaClient(memory("bad\r\nheader"), "https://arena.example.test") { error("Invalid session opened a connection") }
-        assertTrue(runCatching { invalidSession.profile() }.isFailure)
+        assertEquals("Invalid accounts session", runCatching { invalidSession.profile() }.exceptionOrNull()?.message)
     }
 
     @Test fun rejectsRewardActivationAndUnexpectedBoardData() = runBlocking {
