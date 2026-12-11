@@ -160,7 +160,8 @@ def check_relationships(data, schema):
     modifier_stats = data["arsenal"]["modifierStats"]
     for stat, rule in modifier_stats.items():
         require(rule["minimum"] <= rule["maximum"], f"arsenal.modifierStats.{stat}", "inverted modifier range")
-    for slot in ("engine", "body", "barrel", "tracks", "ammo", "module"):
+    for slot in ("engine", "body", "barrel", "tracks", "ammo", "module", "rearVents",
+                 "impactEffect", "muzzleEffect", "trackEffect", "exhaustEffect"):
         require(any(rule[slot] > 0 for rule in modifier_stats.values()),
                 f"arsenal.modifierStats.{slot}", "each gameplay category needs a modifier pool")
     role_ai = data["enemies"]["roleAi"]

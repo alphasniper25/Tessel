@@ -25,7 +25,7 @@ internal fun roleEquip(world: World, profile: Int, rng: Rng): Int {
                 ArsenalSlot.TRACKS -> listOf(GearStat.MOVEMENT, GearStat.PICKUP_EFFICIENCY)
                 else -> listOf(GearStat.RELOAD, GearStat.UPGRADE_LUCK, GearStat.COIN_INCOME, GearStat.SHOP_DISCOUNT)
             }.filter { ArsenalCatalog.canRollModifier(slot, it) }
-            item.copy(modifiers = List(item.modifierCapacity) {
+            if (preferred.isEmpty()) item else item.copy(modifiers = List(item.modifierCapacity) {
                 val stat = preferred[it % preferred.size]
                 ArsenalModifier(stat, stat.rollRange(grade).last)
             })

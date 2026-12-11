@@ -7327,8 +7327,49 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 100
+        },
+        "rearVents": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "impactEffect": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "muzzleEffect": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "trackEffect": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "exhaustEffect": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
         }
-      }
+      },
+      "required": [
+        "minimum",
+        "maximum",
+        "cap",
+        "engine",
+        "body",
+        "barrel",
+        "tracks",
+        "ammo",
+        "module",
+        "rearVents",
+        "impactEffect",
+        "muzzleEffect",
+        "trackEffect",
+        "exhaustEffect"
+      ]
     },
     "DifficultyTuning": {
       "type": "object",

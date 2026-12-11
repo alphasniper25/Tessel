@@ -13,6 +13,7 @@ private class CampaignCalibration(
     private val seed: Long, private val labels: List<String>,
     private val equip: (World, Int, Rng) -> Int,
     private val buySkill: (World) -> Boolean,
+    private val extraStats: Collection<(PlayerState) -> Number>,
 ) {
     private val world = World(seed)
     private val input = Array(MAX_PLAYERS) { PlayerInput() }
@@ -46,6 +47,7 @@ private class CampaignCalibration(
         val ram = pilot.ramDamage(0)
         val drone = pilot.droneImpact(0)
         val maxHp = pilot.maxHp[0]
+        val openingStats = extraStats.map { it(pilot) }
         val shop = world.shop
         var ticks = 0
         var firstWallet = -1
@@ -132,7 +134,7 @@ private class CampaignCalibration(
             pilot.alive(0), pilot.hp[0], pilot.dealt[0], pilot.fired[0], pilot.taken[0], pilot.kills[0],
             pilot.earned[0], pilot.coins[0], firstWallet, firstAffordable, firstRerollPrice, shops,
             offersAffordable, buys, skills, rerolls, firstPurchaseStage, world.stage, bossTime, bossIncome,
-            critChance, pierce, regenTicks, *rarities.toTypedArray())
+            critChance, pierce, regenTicks, *rarities.toTypedArray()) + openingStats
     }
 }
 
@@ -141,13 +143,15 @@ internal fun runCampaignCalibration(
     labels: List<String> = listOf("empty", "mixed", "legendary", "mythic"),
     equip: (World, Int, Rng) -> Int = ::calibrationEquip,
     buySkill: (World) -> Boolean = ::calibrationSkill,
+    extraStats: Map<String, (PlayerState) -> Number> = emptyMap(),
 ) {
-    val lab = CampaignCalibration(seed, labels, equip, buySkill)
+    val lab = CampaignCalibration(seed, labels, equip, buySkill, extraStats.values)
     output.bufferedWriter().use { writer ->
         writer.appendLine("case,frame,difficulty,loadout,slots,seed,damage,fire_rate,dps,crit_power,ram,drone,max_hp,ticks," +
             "alive,hp,dealt,shots,taken,kills,income,wallet,first_wallet,first_affordable,first_reroll_price,shops," +
              "affordable,card_buys,skill_buys,rerolls,first_purchase_stage,end_stage,boss_ticks,boss_income," +
-            "crit_chance,pierce,regen_ticks," + CardRarity.entries.joinToString(",") { "offers_${it.name.lowercase()}" })
+            "crit_chance,pierce,regen_ticks," + CardRarity.entries.joinToString(",") { "offers_${it.name.lowercase()}" } +
+            extraStats.keys.joinToString("") { ",$it" })
         for (index in start until end) writer.appendLine(lab.scenario(index).joinToString(","))
     }
 }

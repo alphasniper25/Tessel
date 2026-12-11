@@ -78,7 +78,12 @@
         "barrel": 0,
         "tracks": 28,
         "ammo": 0,
-        "module": 6
+        "module": 6,
+        "rearVents": 22,
+        "impactEffect": 0,
+        "muzzleEffect": 0,
+        "trackEffect": 25,
+        "exhaustEffect": 25
       },
       "HULL": {
         "minimum": 2,
@@ -89,7 +94,12 @@
         "barrel": 0,
         "tracks": 12,
         "ammo": 0,
-        "module": 8
+        "module": 8,
+        "rearVents": 0,
+        "impactEffect": 0,
+        "muzzleEffect": 0,
+        "trackEffect": 0,
+        "exhaustEffect": 0
       },
       "DAMAGE": {
         "minimum": 2,
@@ -100,7 +110,12 @@
         "barrel": 28,
         "tracks": 0,
         "ammo": 30,
-        "module": 5
+        "module": 5,
+        "rearVents": 0,
+        "impactEffect": 15,
+        "muzzleEffect": 12,
+        "trackEffect": 0,
+        "exhaustEffect": 0
       },
       "RELOAD": {
         "minimum": 2,
@@ -111,7 +126,12 @@
         "barrel": 16,
         "tracks": 0,
         "ammo": 8,
-        "module": 6
+        "module": 6,
+        "rearVents": 0,
+        "impactEffect": 0,
+        "muzzleEffect": 16,
+        "trackEffect": 0,
+        "exhaustEffect": 0
       },
       "RANGE": {
         "minimum": 3,
@@ -122,7 +142,12 @@
         "barrel": 14,
         "tracks": 0,
         "ammo": 8,
-        "module": 5
+        "module": 5,
+        "rearVents": 0,
+        "impactEffect": 0,
+        "muzzleEffect": 0,
+        "trackEffect": 0,
+        "exhaustEffect": 0
       },
       "RECOVERY": {
         "minimum": 3,
@@ -133,7 +158,12 @@
         "barrel": 0,
         "tracks": 3,
         "ammo": 0,
-        "module": 10
+        "module": 10,
+        "rearVents": 18,
+        "impactEffect": 0,
+        "muzzleEffect": 0,
+        "trackEffect": 11,
+        "exhaustEffect": 19
       },
       "IMPACT": {
         "minimum": 3,
@@ -144,7 +174,12 @@
         "barrel": 0,
         "tracks": 11,
         "ammo": 0,
-        "module": 4
+        "module": 4,
+        "rearVents": 0,
+        "impactEffect": 24,
+        "muzzleEffect": 0,
+        "trackEffect": 0,
+        "exhaustEffect": 0
       },
       "DRONES": {
         "minimum": 3,
@@ -155,7 +190,12 @@
         "barrel": 5,
         "tracks": 0,
         "ammo": 0,
-        "module": 7
+        "module": 7,
+        "rearVents": 0,
+        "impactEffect": 10,
+        "muzzleEffect": 0,
+        "trackEffect": 0,
+        "exhaustEffect": 0
       },
       "FIRE_RATE": {
         "minimum": 2,
@@ -166,7 +206,12 @@
         "barrel": 17,
         "tracks": 0,
         "ammo": 7,
-        "module": 4
+        "module": 4,
+        "rearVents": 0,
+        "impactEffect": 0,
+        "muzzleEffect": 18,
+        "trackEffect": 0,
+        "exhaustEffect": 0
       },
       "VELOCITY": {
         "minimum": 3,
@@ -177,7 +222,12 @@
         "barrel": 10,
         "tracks": 0,
         "ammo": 12,
-        "module": 3
+        "module": 3,
+        "rearVents": 0,
+        "impactEffect": 7,
+        "muzzleEffect": 16,
+        "trackEffect": 0,
+        "exhaustEffect": 0
       },
       "CALIBER": {
         "minimum": 2,
@@ -188,7 +238,12 @@
         "barrel": 12,
         "tracks": 0,
         "ammo": 7,
-        "module": 2
+        "module": 2,
+        "rearVents": 0,
+        "impactEffect": 12,
+        "muzzleEffect": 10,
+        "trackEffect": 0,
+        "exhaustEffect": 0
       },
       "PIERCE": {
         "minimum": 1,
@@ -199,7 +254,12 @@
         "barrel": 3,
         "tracks": 0,
         "ammo": 5,
-        "module": 2
+        "module": 2,
+        "rearVents": 0,
+        "impactEffect": 7,
+        "muzzleEffect": 6,
+        "trackEffect": 0,
+        "exhaustEffect": 0
       },
       "CRIT_CHANCE": {
         "minimum": 1,
@@ -210,7 +270,12 @@
         "barrel": 8,
         "tracks": 0,
         "ammo": 9,
-        "module": 2
+        "module": 2,
+        "rearVents": 0,
+        "impactEffect": 12,
+        "muzzleEffect": 12,
+        "trackEffect": 0,
+        "exhaustEffect": 0
       },
       "CRIT_POWER": {
         "minimum": 2,
@@ -221,7 +286,12 @@
         "barrel": 6,
         "tracks": 0,
         "ammo": 10,
-        "module": 2
+        "module": 2,
+        "rearVents": 0,
+        "impactEffect": 13,
+        "muzzleEffect": 10,
+        "trackEffect": 0,
+        "exhaustEffect": 0
       },
       "RESISTANCE": {
         "minimum": 2,
@@ -232,7 +302,12 @@
         "barrel": 0,
         "tracks": 9,
         "ammo": 0,
-        "module": 7
+        "module": 7,
+        "rearVents": 0,
+        "impactEffect": 0,
+        "muzzleEffect": 0,
+        "trackEffect": 10,
+        "exhaustEffect": 0
       },
       "MAGNET": {
         "minimum": 4,
@@ -243,7 +318,12 @@
         "barrel": 0,
         "tracks": 10,
         "ammo": 0,
-        "module": 12
+        "module": 12,
+        "rearVents": 8,
+        "impactEffect": 0,
+        "muzzleEffect": 0,
+        "trackEffect": 22,
+        "exhaustEffect": 10
       },
       "PICKUP_EFFICIENCY": {
         "minimum": 2,
@@ -254,7 +334,12 @@
         "barrel": 0,
         "tracks": 8,
         "ammo": 0,
-        "module": 7
+        "module": 7,
+        "rearVents": 0,
+        "impactEffect": 0,
+        "muzzleEffect": 0,
+        "trackEffect": 19,
+        "exhaustEffect": 10
       },
       "COIN_INCOME": {
         "minimum": 2,
@@ -265,7 +350,12 @@
         "barrel": 0,
         "tracks": 5,
         "ammo": 0,
-        "module": 7
+        "module": 7,
+        "rearVents": 0,
+        "impactEffect": 0,
+        "muzzleEffect": 0,
+        "trackEffect": 13,
+        "exhaustEffect": 0
       },
       "SHOP_DISCOUNT": {
         "minimum": 1,
@@ -276,7 +366,12 @@
         "barrel": 0,
         "tracks": 0,
         "ammo": 0,
-        "module": 7
+        "module": 7,
+        "rearVents": 0,
+        "impactEffect": 0,
+        "muzzleEffect": 0,
+        "trackEffect": 0,
+        "exhaustEffect": 0
       },
       "REROLL_DISCOUNT": {
         "minimum": 1,
@@ -287,7 +382,12 @@
         "barrel": 0,
         "tracks": 0,
         "ammo": 0,
-        "module": 6
+        "module": 6,
+        "rearVents": 0,
+        "impactEffect": 0,
+        "muzzleEffect": 0,
+        "trackEffect": 0,
+        "exhaustEffect": 0
       },
       "EXPERIENCE": {
         "minimum": 2,
@@ -298,7 +398,12 @@
         "barrel": 0,
         "tracks": 7,
         "ammo": 0,
-        "module": 7
+        "module": 7,
+        "rearVents": 6,
+        "impactEffect": 0,
+        "muzzleEffect": 0,
+        "trackEffect": 0,
+        "exhaustEffect": 0
       },
       "DRONE_REPLACE": {
         "minimum": 2,
@@ -309,7 +414,12 @@
         "barrel": 0,
         "tracks": 0,
         "ammo": 0,
-        "module": 8
+        "module": 8,
+        "rearVents": 0,
+        "impactEffect": 0,
+        "muzzleEffect": 0,
+        "trackEffect": 0,
+        "exhaustEffect": 0
       },
       "DRONE_RANGE": {
         "minimum": 2,
@@ -320,7 +430,12 @@
         "barrel": 4,
         "tracks": 0,
         "ammo": 0,
-        "module": 6
+        "module": 6,
+        "rearVents": 0,
+        "impactEffect": 0,
+        "muzzleEffect": 0,
+        "trackEffect": 0,
+        "exhaustEffect": 0
       },
       "DRONE_HEALTH": {
         "minimum": 4,
@@ -331,7 +446,12 @@
         "barrel": 0,
         "tracks": 0,
         "ammo": 0,
-        "module": 7
+        "module": 7,
+        "rearVents": 0,
+        "impactEffect": 0,
+        "muzzleEffect": 0,
+        "trackEffect": 0,
+        "exhaustEffect": 0
       },
       "SHIELD_RECHARGE": {
         "minimum": 3,
@@ -342,7 +462,12 @@
         "barrel": 0,
         "tracks": 0,
         "ammo": 0,
-        "module": 7
+        "module": 7,
+        "rearVents": 8,
+        "impactEffect": 0,
+        "muzzleEffect": 0,
+        "trackEffect": 0,
+        "exhaustEffect": 6
       },
       "ABILITY_COOLDOWN": {
         "minimum": 2,
@@ -353,7 +478,12 @@
         "barrel": 0,
         "tracks": 0,
         "ammo": 0,
-        "module": 10
+        "module": 10,
+        "rearVents": 17,
+        "impactEffect": 0,
+        "muzzleEffect": 0,
+        "trackEffect": 0,
+        "exhaustEffect": 22
       },
       "HEAL": {
         "minimum": 1,
@@ -364,7 +494,12 @@
         "barrel": 0,
         "tracks": 0,
         "ammo": 0,
-        "module": 5
+        "module": 5,
+        "rearVents": 0,
+        "impactEffect": 0,
+        "muzzleEffect": 0,
+        "trackEffect": 0,
+        "exhaustEffect": 0
       },
       "UPGRADE_LUCK": {
         "minimum": 1,
@@ -375,7 +510,12 @@
         "barrel": 0,
         "tracks": 0,
         "ammo": 0,
-        "module": 6
+        "module": 6,
+        "rearVents": 0,
+        "impactEffect": 0,
+        "muzzleEffect": 0,
+        "trackEffect": 0,
+        "exhaustEffect": 0
       },
       "DRONE_SPEED": {
         "minimum": 2,
@@ -386,7 +526,12 @@
         "barrel": 0,
         "tracks": 0,
         "ammo": 0,
-        "module": 6
+        "module": 6,
+        "rearVents": 7,
+        "impactEffect": 0,
+        "muzzleEffect": 0,
+        "trackEffect": 0,
+        "exhaustEffect": 8
       }
     },
     "forge": {

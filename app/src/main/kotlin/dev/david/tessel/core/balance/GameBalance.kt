@@ -2,7 +2,7 @@
 package dev.david.tessel.core.balance
 
 object GameBalance {
-    const val CHECKSUM = "434185cd6aa2558704844d756461fe3ee23bc07ba9368885fa2a0e23b12cf45d"
+    const val CHECKSUM = "b54783f898c1528b2d68e33c2d6122f5cf29164900530e7a3ad2e782202bb486"
     class ArsenalCrate(
         val singlePrice: Int,
         val bundlePrice: Int,
@@ -56,6 +56,11 @@ object GameBalance {
         val tracks: Int,
         val ammo: Int,
         val module: Int,
+        val rearVents: Int,
+        val impactEffect: Int,
+        val muzzleEffect: Int,
+        val trackEffect: Int,
+        val exhaustEffect: Int,
     )
     class DifficultyTuning(
         val spawn: Float,
@@ -241,35 +246,35 @@ object GameBalance {
             operator fun get(id: Int) = rows[id]
         }
         object ModifierStats {
-            val MOVEMENT = EquipmentModifierTuning(2, 4, 24, 35, 0, 0, 28, 0, 6)
-            val HULL = EquipmentModifierTuning(2, 5, 30, 0, 28, 0, 12, 0, 8)
-            val DAMAGE = EquipmentModifierTuning(2, 4, 24, 0, 0, 28, 0, 30, 5)
-            val RELOAD = EquipmentModifierTuning(2, 4, 18, 8, 0, 16, 0, 8, 6)
-            val RANGE = EquipmentModifierTuning(3, 5, 28, 0, 0, 14, 0, 8, 5)
-            val RECOVERY = EquipmentModifierTuning(3, 6, 30, 0, 22, 0, 3, 0, 10)
-            val IMPACT = EquipmentModifierTuning(3, 6, 28, 6, 7, 0, 11, 0, 4)
-            val DRONES = EquipmentModifierTuning(3, 5, 24, 0, 0, 5, 0, 0, 7)
-            val FIRE_RATE = EquipmentModifierTuning(2, 4, 18, 4, 0, 17, 0, 7, 4)
-            val VELOCITY = EquipmentModifierTuning(3, 6, 30, 0, 0, 10, 0, 12, 3)
-            val CALIBER = EquipmentModifierTuning(2, 4, 20, 0, 0, 12, 0, 7, 2)
-            val PIERCE = EquipmentModifierTuning(1, 1, 2, 0, 0, 3, 0, 5, 2)
-            val CRIT_CHANCE = EquipmentModifierTuning(1, 2, 10, 0, 0, 8, 0, 9, 2)
-            val CRIT_POWER = EquipmentModifierTuning(2, 5, 28, 0, 0, 6, 0, 10, 2)
-            val RESISTANCE = EquipmentModifierTuning(2, 4, 28, 0, 22, 0, 9, 0, 7)
-            val MAGNET = EquipmentModifierTuning(4, 7, 38, 8, 0, 0, 10, 0, 12)
-            val PICKUP_EFFICIENCY = EquipmentModifierTuning(2, 4, 20, 8, 0, 0, 8, 0, 7)
-            val COIN_INCOME = EquipmentModifierTuning(2, 4, 20, 7, 0, 0, 5, 0, 7)
-            val SHOP_DISCOUNT = EquipmentModifierTuning(1, 3, 15, 0, 0, 0, 0, 0, 7)
-            val REROLL_DISCOUNT = EquipmentModifierTuning(1, 3, 15, 0, 0, 0, 0, 0, 6)
-            val EXPERIENCE = EquipmentModifierTuning(2, 4, 18, 0, 4, 0, 7, 0, 7)
-            val DRONE_REPLACE = EquipmentModifierTuning(2, 5, 20, 6, 0, 0, 0, 0, 8)
-            val DRONE_RANGE = EquipmentModifierTuning(2, 5, 24, 0, 0, 4, 0, 0, 6)
-            val DRONE_HEALTH = EquipmentModifierTuning(4, 8, 35, 0, 7, 0, 0, 0, 7)
-            val SHIELD_RECHARGE = EquipmentModifierTuning(3, 6, 25, 9, 11, 0, 0, 0, 7)
-            val ABILITY_COOLDOWN = EquipmentModifierTuning(2, 5, 20, 7, 4, 0, 0, 0, 10)
-            val HEAL = EquipmentModifierTuning(1, 1, 2, 0, 9, 0, 0, 0, 5)
-            val UPGRADE_LUCK = EquipmentModifierTuning(1, 2, 7, 0, 0, 0, 0, 0, 6)
-            val DRONE_SPEED = EquipmentModifierTuning(2, 5, 18, 3, 0, 0, 0, 0, 6)
+            val MOVEMENT = EquipmentModifierTuning(2, 4, 24, 35, 0, 0, 28, 0, 6, 22, 0, 0, 25, 25)
+            val HULL = EquipmentModifierTuning(2, 5, 30, 0, 28, 0, 12, 0, 8, 0, 0, 0, 0, 0)
+            val DAMAGE = EquipmentModifierTuning(2, 4, 24, 0, 0, 28, 0, 30, 5, 0, 15, 12, 0, 0)
+            val RELOAD = EquipmentModifierTuning(2, 4, 18, 8, 0, 16, 0, 8, 6, 0, 0, 16, 0, 0)
+            val RANGE = EquipmentModifierTuning(3, 5, 28, 0, 0, 14, 0, 8, 5, 0, 0, 0, 0, 0)
+            val RECOVERY = EquipmentModifierTuning(3, 6, 30, 0, 22, 0, 3, 0, 10, 18, 0, 0, 11, 19)
+            val IMPACT = EquipmentModifierTuning(3, 6, 28, 6, 7, 0, 11, 0, 4, 0, 24, 0, 0, 0)
+            val DRONES = EquipmentModifierTuning(3, 5, 24, 0, 0, 5, 0, 0, 7, 0, 10, 0, 0, 0)
+            val FIRE_RATE = EquipmentModifierTuning(2, 4, 18, 4, 0, 17, 0, 7, 4, 0, 0, 18, 0, 0)
+            val VELOCITY = EquipmentModifierTuning(3, 6, 30, 0, 0, 10, 0, 12, 3, 0, 7, 16, 0, 0)
+            val CALIBER = EquipmentModifierTuning(2, 4, 20, 0, 0, 12, 0, 7, 2, 0, 12, 10, 0, 0)
+            val PIERCE = EquipmentModifierTuning(1, 1, 2, 0, 0, 3, 0, 5, 2, 0, 7, 6, 0, 0)
+            val CRIT_CHANCE = EquipmentModifierTuning(1, 2, 10, 0, 0, 8, 0, 9, 2, 0, 12, 12, 0, 0)
+            val CRIT_POWER = EquipmentModifierTuning(2, 5, 28, 0, 0, 6, 0, 10, 2, 0, 13, 10, 0, 0)
+            val RESISTANCE = EquipmentModifierTuning(2, 4, 28, 0, 22, 0, 9, 0, 7, 0, 0, 0, 10, 0)
+            val MAGNET = EquipmentModifierTuning(4, 7, 38, 8, 0, 0, 10, 0, 12, 8, 0, 0, 22, 10)
+            val PICKUP_EFFICIENCY = EquipmentModifierTuning(2, 4, 20, 8, 0, 0, 8, 0, 7, 0, 0, 0, 19, 10)
+            val COIN_INCOME = EquipmentModifierTuning(2, 4, 20, 7, 0, 0, 5, 0, 7, 0, 0, 0, 13, 0)
+            val SHOP_DISCOUNT = EquipmentModifierTuning(1, 3, 15, 0, 0, 0, 0, 0, 7, 0, 0, 0, 0, 0)
+            val REROLL_DISCOUNT = EquipmentModifierTuning(1, 3, 15, 0, 0, 0, 0, 0, 6, 0, 0, 0, 0, 0)
+            val EXPERIENCE = EquipmentModifierTuning(2, 4, 18, 0, 4, 0, 7, 0, 7, 6, 0, 0, 0, 0)
+            val DRONE_REPLACE = EquipmentModifierTuning(2, 5, 20, 6, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0)
+            val DRONE_RANGE = EquipmentModifierTuning(2, 5, 24, 0, 0, 4, 0, 0, 6, 0, 0, 0, 0, 0)
+            val DRONE_HEALTH = EquipmentModifierTuning(4, 8, 35, 0, 7, 0, 0, 0, 7, 0, 0, 0, 0, 0)
+            val SHIELD_RECHARGE = EquipmentModifierTuning(3, 6, 25, 9, 11, 0, 0, 0, 7, 8, 0, 0, 0, 6)
+            val ABILITY_COOLDOWN = EquipmentModifierTuning(2, 5, 20, 7, 4, 0, 0, 0, 10, 17, 0, 0, 0, 22)
+            val HEAL = EquipmentModifierTuning(1, 1, 2, 0, 9, 0, 0, 0, 5, 0, 0, 0, 0, 0)
+            val UPGRADE_LUCK = EquipmentModifierTuning(1, 2, 7, 0, 0, 0, 0, 0, 6, 0, 0, 0, 0, 0)
+            val DRONE_SPEED = EquipmentModifierTuning(2, 5, 18, 3, 0, 0, 0, 0, 6, 7, 0, 0, 0, 8)
             private val rows = arrayOf(
                 MOVEMENT, HULL, DAMAGE, RELOAD, RANGE, RECOVERY,
                 IMPACT, DRONES, FIRE_RATE, VELOCITY, CALIBER, PIERCE,

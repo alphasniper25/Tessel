@@ -28,10 +28,12 @@ GRADES = ("common", "uncommon", "rare", "epic", "legendary", "mythic")
 COUNTS = {
     "equipment": 110_000, "combat": 10_032, "boss": 240,
     "campaign": 16, "calibration": 528, "pickup": 2_000, "loot": 20_000, "forge": 24_000,
-    "forge-combat": 1_188, "role-ai": 1_584, "role-endurance": 48,
+    "forge-combat": 1_188, "capacity-combat": 1_584, "role-ai": 1_584, "role-endurance": 48,
 }
 CHUNK = {"equipment": 10_000, "combat": 836, "boss": 40, "campaign": 4,
-         "pickup": 500, "loot": 2_000, "calibration": 24, "forge": 2_000, "forge-combat": 24, "role-ai": 24, "role-endurance": 6}
+         "pickup": 500, "loot": 2_000, "calibration": 24, "forge": 2_000, "forge-combat": 24,
+         "capacity-combat": 24, "role-ai": 24, "role-endurance": 6}
+CALIBRATION_TASKS = ("calibration", "forge-combat", "capacity-combat")
 
 
 def atomic_text(path, text):
@@ -115,7 +117,7 @@ def artifact(out, generated, task=None, reference=None):
                 )
                 atomic_text(forge_lab, source)
             lab = [forge_lab]
-    if task in ("calibration", "forge-combat"):
+    if task in CALIBRATION_TASKS:
         main = "CampaignCalibrationKt"
         lab = [ROOT / "development/CampaignCalibration.kt"]
         source_root = ROOT
@@ -154,6 +156,9 @@ internal fun calibrationSkill(world: World): Boolean =
         if task == "forge-combat":
             main = "ForgeCombatTuningLabKt"
             lab.append(ROOT / "development/ForgeCombatTuningLab.kt")
+        if task == "capacity-combat":
+            main = "EquipmentCapacityLabKt"
+            lab.append(ROOT / "development/EquipmentCapacityLab.kt")
     if task in ("role-ai", "role-endurance"):
         main = "RoleCampaignLabKt"
         source_root = ROOT
@@ -248,7 +253,7 @@ def summary(kind, data):
 
     def numeric(field):
         values = sorted(float(row[field]) for row in data
-                        if kind not in ("calibration", "forge-combat", "role-ai", "role-endurance") or float(row[field]) >= 0)
+                        if kind not in (*CALIBRATION_TASKS, "role-ai", "role-endurance") or float(row[field]) >= 0)
         if not values:
             return {"mean": 0.0, "max": 0.0, "p95": 0.0}
         return {"mean": round(statistics.fmean(values), 4), "max": values[-1],
@@ -283,7 +288,7 @@ def summary(kind, data):
         fields = ("ticks", "stage", "hits", "hp_lost", "income", "first_coins", "affordable", "buys", "boss_ticks",
                   "step_mean_ns", "step_p95_ns", "decisions", "projectile_checks", "dodge_attempts", "dodges",
                   "interception_attempts", "interceptions", "native_hostile_shots", "native_hostile_hits", "tactical_ns")
-    elif kind in ("calibration", "forge-combat"):
+    elif kind in CALIBRATION_TASKS:
         result.update(
             frame_difficulty_pairs=len({(row["frame"], row["difficulty"]) for row in data}),
             loadouts=dict(Counter(row["loadout"] for row in data)),
@@ -297,6 +302,8 @@ def summary(kind, data):
                   "taken", "kills", "income", "first_wallet", "first_affordable", "first_reroll_price",
                   "card_buys", "skill_buys", "rerolls", "first_purchase_stage", "end_stage", "boss_ticks", "boss_income",
                   "crit_chance", "pierce", "regen_ticks")
+        if kind == "capacity-combat":
+            fields += ("movement", "resistance", "coin_gain", "drone_speed_bonus")
     elif kind == "forge":
         result["goals_met"] = sum(row["achieved"] == "true" for row in data)
         result["duplicate_targets"] = sum(int(row["matches"]) >= 2 for row in data)
@@ -366,7 +373,7 @@ def simulate(options, config, generated):
     output.mkdir(parents=True, exist_ok=True)
     if options.task in ("full", "quick"):
         counts = {kind: count for kind, count in COUNTS.items()
-                  if kind not in ("calibration", "forge", "forge-combat", "role-ai", "role-endurance")} if options.task == "full" else {
+                  if kind not in (*CALIBRATION_TASKS, "forge", "role-ai", "role-endurance")} if options.task == "full" else {
             "equipment": 360, "combat": 132, "boss": 40, "campaign": 4, "pickup": 132, "loot": 80,
         }
     elif options.task == "economy":
@@ -498,7 +505,7 @@ def main():
     options = parser.parse_args()
     if not 1 <= options.workers <= 8 or options.samples is not None and options.samples < 1:
         parser.error("Use positive sample counts and 1–8 workers.")
-    if options.reference and options.task not in ("forge", "calibration", "role-ai", "role-endurance"):
+    if options.reference and options.task not in ("forge", *CALIBRATION_TASKS, "role-ai", "role-endurance"):
         parser.error("--reference is only available for Forge, calibration and enemy role benchmarks")
     options.out = options.out.resolve()
     options.config = options.config.resolve()
