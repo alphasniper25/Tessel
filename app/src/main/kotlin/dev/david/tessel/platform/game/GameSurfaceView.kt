@@ -470,11 +470,12 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     private val participation=CampaignProgress()
     private val xpNoticeFlow = MutableStateFlow("")
     val xpNotice:StateFlow<String> = xpNoticeFlow
-    private fun grantReceipt(r:dev.david.tessel.core.stats.StageReceipt, contract: StageContract? = null) {
+    private fun grantReceipt(r:dev.david.tessel.core.stats.StageReceipt, contract: StageContract? = null,
+        contractWon: Boolean = false, contractDifficulty: Difficulty = world.difficulty) {
         localReceipt=r
         val before=ledger?.state?.value?.campaign?.experience(r.frame) ?: return
-        val won = contract != null && world.clearedContract() == contract && r.cleared
-        val reward = if (won) contract?.gold(world.difficulty) ?: 0 else 0
+        val won = contract != null && contractWon && r.cleared
+        val reward = if (won) contract?.gold(contractDifficulty) ?: 0 else 0
         if(ledger?.grantStage(r,System.currentTimeMillis()/86400000L,contractGold=reward)!=true || !r.cleared)return
         val after=ledger?.state?.value?.campaign?.experience(r.frame) ?: return
         val level=CampaignBook.level(after)
@@ -495,6 +496,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     private var lastGuestLog:EncounterReport?=null
     private fun beginTracked(id:UUID?=UUID.randomUUID(),restore:Boolean=false){
         resetDecision();attempt=0;lockedCombatStage=0;localReceipt=null;lastGuestLog=null;participation.reset();encounters.reset()
+        world.coopContractsAllowed = false
         excludedCampaign=ledger?.state?.value?.let{it.infiniteGold||it.infiniteGems}==true
         excludedCampaign=excludedCampaign||devRun||id==unrankedCheckpoint||
             world.players.arsenalLoadouts.any { kit -> kit.items.any { it.testOnly } }
@@ -508,6 +510,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         campaignRestored=restore
         campaignId=id?.takeIf{!excludedCampaign&&!cheating&&!devRun&&practice==null&&!world.duel.on&&
             (if(restore)ledger?.state?.value?.campaign?.open(it)==true else ledger?.beginCampaign(it)==true)}
+        world.coopContractsAllowed = playingAs == Role.HOST && campaignId != null && !trainingFlow.value
     }
     private fun announceCampaign(p:Int){
         val id=campaignId ?: if(excludedCampaign)unrankedCheckpoint else return
@@ -519,9 +522,12 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         for(p in 0 until world.playerCount){
             if(unreachable and (1 shl p)!=0)continue
             val r=participation.receipt(world,id,p,cleared)?:continue
-            if(p==0){grantReceipt(r, world.soloContract.takeIf { playingAs == Role.SOLO })}
+            val contract = world.stageContracts[p].takeIf { cleared }
+            val won = contract != null && world.clearedContract(p) == contract
+            if(p==0){grantReceipt(r, contract, won)}
             else if(capableSeats and (1 shl p)!=0 && (cleared&&r.xp>0 || combatSeats and (1 shl p)!=0))sendCampaign(p,CampaignMessage(
-                if(!cleared)CampaignMessage.PARTIAL else if(r.xp==0)CampaignMessage.SHORT_CLEAR else CampaignMessage.RECEIPT,id,seat=p,value=r.xp,stage=r.stage,frame=r.frame.ordinal,kills=r.kills,bosses=r.bosses))
+                if(!cleared)CampaignMessage.PARTIAL else if(r.xp==0)CampaignMessage.SHORT_CLEAR else CampaignMessage.RECEIPT,id,
+                attempt=CampaignMessage.contractResult(contract,won),seat=p,value=r.xp,stage=r.stage,frame=r.frame.ordinal,kills=r.kills,bosses=r.bosses))
         }
     }
     private fun campaignPacket(from:Int,msg:CampaignMessage){
@@ -547,7 +553,8 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
                 }
                 CampaignMessage.RECEIPT,CampaignMessage.SHORT_CLEAR,CampaignMessage.PARTIAL->if(msg.id==campaignId){
                     val receipt=msg.receipt()
-                    if(localReceipt==null||receipt.stage>=localReceipt!!.stage)grantReceipt(receipt)
+                    if(localReceipt==null||receipt.stage>=localReceipt!!.stage)
+                        grantReceipt(receipt,msg.receiptContract(),msg.receiptContractWon(),client?.latest?.difficulty ?: Difficulty.NORMAL)
                 }
                 else->if(msg.id==campaignId)guestDefeatMessage(msg)
             }
@@ -1036,7 +1043,11 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
 
     fun startStageWithContract(contract: StageContract?) = onGameThread {
         if (current != Mode.SHOP) return@onGameThread
-        if (contract != null && !(playingAs == Role.SOLO && contractAvailable())) return@onGameThread
+        if (contract != null && when (playingAs) {
+                Role.SOLO -> !contractAvailable()
+                Role.HOST -> !world.coopContractsAllowed || !contractAvailable()
+                Role.CLIENT -> shopFlow.value?.contractDifficulty == null
+            }) return@onGameThread
         when (playingAs) {
             Role.SOLO -> {
                 if (world.shop.perkPending(HOST_PLAYER)) return@onGameThread
@@ -1055,10 +1066,16 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
                 enter(Mode.PLAYING)
             }
             Role.HOST -> {
-                host?.let{it.setReady(HOST_PLAYER,it.ready and (1 shl HOST_PLAYER)==0)}
+                host?.let {
+                    val selection = contract?.id ?: if (it.ready and (1 shl HOST_PLAYER) != 0) -1 else 0
+                    it.setReadyForStage(HOST_PLAYER, world.stage, selection)
+                }
                 publishShop()
             }
-            Role.CLIENT -> client?.action(Wire.READY,if(shopFlow.value?.selfReady==true)1 else 0)
+            Role.CLIENT -> shopFlow.value?.let { shop ->
+                val selection = contract?.id ?: if (shop.selfReady) -1 else 0
+                client?.readyForStage(shop.stage, selection)
+            }
         }
     }
 
@@ -1310,10 +1327,10 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             }
             if (h != null) {
                 if (current == Mode.SHOP && h.allReady()) {
-                    h.clearReady()
                     // What everyone bought is in now; this is where a saved run picks up.
                     keep()
-                    world.nextStage()
+                    h.advanceReadyStage()
+                    if (world.stageContracts.any { it != null }) keep()
                     restartClock()
                     enter(Mode.PLAYING)
                 } else if (current == Mode.SHOP && h.ready != publishedReady) {
@@ -2032,7 +2049,9 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             rehearsalBossStage=world.rehearsalBossStage,devPreview=canEditDev(),debugLevels=if(canEditDev())pl.levels[me].toList() else emptyList(),frame=pl.evolution[me],
             ability=s.abilityData(world,me),character=pl.character[me],look=pl.appearance[me],
             arsenal = s.arsenalRunSummary(world, me),
-            contractDifficulty = world.difficulty.takeIf { playingAs == Role.SOLO && contractAvailable() },
+            contractDifficulty = world.difficulty.takeIf {
+                (playingAs == Role.SOLO || world.coopContractsAllowed) && contractAvailable()
+            },
         )
     }
 
@@ -2057,6 +2076,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         key = key * 31 + (s.ability?.ranks?.contentHashCode()?:0)
         key = key * 31 + (s.ability?.caps?.contentHashCode()?:0)
         key = key * 31 + (s.ability?.opportunityGrades?.hashCode()?:0)
+        key = key * 31 + if (s.ability?.contractsOffered == true && campaignId != null) 1 else 0
         key = key * 31 + (s.ability?.metrics?.contentHashCode()?:0)
         key = key * 31 + s.perks[me]
         key = key * 31 + s.skillNodes[me].hashCode()
@@ -2135,6 +2155,9 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             runLayers = s.runLayers,
             freeRefreshesLeft = s.freeRefreshesLeft,
             frame=s.evolution[me],ability=s.ability,character=s.character[me],look=s.appearance[me],
+            contractDifficulty = s.difficulty.takeIf {
+                s.ability?.contractsOffered == true && campaignId != null && !excludedCampaign && !trainingFlow.value
+            },
         )
     }
 

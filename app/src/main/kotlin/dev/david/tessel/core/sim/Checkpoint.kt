@@ -82,7 +82,11 @@ class Checkpoint(
     )
 
     /** The stage played next when this run carries on. */
-    val nextStage: Int get() = if (inShop) stage + 1 else 1
+    val nextStage: Int get() = when {
+        inShop -> stage + 1
+        soloContract != null || coopContracts.any { it != null } -> stage
+        else -> 1
+    }
 
     /** Who sat in each seat: an id that stays with the phone, and the name it showed. The lobby fills these in. */
     val ids = LongArray(MAX_PLAYERS)
@@ -94,6 +98,7 @@ class Checkpoint(
     internal var soloArsenalProgress: ArsenalRunProgress? = null
     internal var soloContract: StageContract? = null
     internal val coopLoadouts = Array(MAX_PLAYERS) { ArsenalLoadout.EMPTY }
+    internal val coopContracts = arrayOfNulls<StageContract>(MAX_PLAYERS)
 
     fun write(): ByteArray {
         val raw = writeWithLoadout()
@@ -105,11 +110,14 @@ class Checkpoint(
     private fun writeWithLoadout(): ByteArray {
         val raw = writeCampaign()
         val progress = soloArsenalProgress
-        if (players > 1 && expandedSoloSkills && coopLoadouts.any { it.items.isNotEmpty() }) {
-            return ByteBuffer.allocate(4 + (0 until players).sumOf { coopLoadouts[it].coopBytes() } + raw.size)
+        val hasCoopContract = coopContracts.any { it != null }
+        if (players > 1 && expandedSoloSkills && (hasCoopContract || coopLoadouts.any { it.items.isNotEmpty() })) {
+            require(!hasCoopContract || !inShop && StageContract.offered(stage))
+            return ByteBuffer.allocate(4 + players + (0 until players).sumOf { coopLoadouts[it].coopBytes() } + raw.size)
                 .order(ByteOrder.LITTLE_ENDIAN).apply {
-                    put(84).put(77).put(1).put(players.toByte())
+                    put(84).put(77).put(2).put(players.toByte())
                     for (seat in 0 until players) coopLoadouts[seat].writeCoop(this)
+                    for (seat in 0 until players) put((coopContracts[seat]?.id ?: 0).toByte())
                     put(raw)
                 }.array()
         }
@@ -234,15 +242,24 @@ class Checkpoint(
                 return runCatching {
                     val buffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
                     buffer.position(2)
-                    require(buffer.get().toInt() == 1)
+                    val version = buffer.get().toInt()
+                    require(version in 1..2)
                     val count = buffer.get().toInt()
                     require(count in 2..MAX_PLAYERS)
                     val loadouts = List(count) { ArsenalLoadout.readCoop(buffer) }
+                    val contracts = if (version == 2) List(count) {
+                        val id = buffer.get().toInt()
+                        if (id == 0) null else requireNotNull(StageContract.fromId(id))
+                    } else List(count) { null }
                     require(buffer.remaining() >= 3 && buffer.get(buffer.position()).toInt() == 84 &&
                         buffer.get(buffer.position() + 1).toInt().toChar() in "CR")
                     val checkpoint = checkNotNull(read(bytes.copyOfRange(buffer.position(), bytes.size)))
                     require(checkpoint.players == count && checkpoint.expandedSoloSkills)
-                    for (seat in 0 until count) checkpoint.coopLoadouts[seat] = loadouts[seat]
+                    require(contracts.all { it == null } || !checkpoint.inShop && StageContract.offered(checkpoint.stage))
+                    for (seat in 0 until count) {
+                        checkpoint.coopLoadouts[seat] = loadouts[seat]
+                        checkpoint.coopContracts[seat] = contracts[seat]
+                    }
                     checkpoint
                 }.getOrNull()
             }

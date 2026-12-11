@@ -24,6 +24,7 @@ class LoopbackHost(
 ) {
     private val world = World(seed = 4242).apply {
         reset(players = PLAYERS, seed = 4242)
+        enableCoopCampaignSkills()
         players.campaignAbilities=true
         remote[YOU] = true
     }
@@ -76,8 +77,7 @@ class LoopbackHost(
             // The bot never shops; it is ready as soon as the shop opens.
             session.markReady(HOST_PLAYER)
             if (session.allReady()) {
-                session.clearReady()
-                world.nextStage()
+                session.advanceReadyStage()
             }
         }
         session.collect(world.events)
@@ -87,6 +87,7 @@ class LoopbackHost(
 
     private fun restart() {
         world.reset(players = PLAYERS, seed = System.nanoTime())
+        world.enableCoopCampaignSkills()
         world.remote[YOU] = true
         paused = false
         session.announceStart()

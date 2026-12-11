@@ -5,13 +5,20 @@ import dev.david.tessel.core.content.CardRarity
 import dev.david.tessel.core.content.Difficulty
 import dev.david.tessel.core.content.UpgradeNetwork
 import dev.david.tessel.core.content.Upgrades
+import dev.david.tessel.core.equipment.ArsenalArchetype
+import dev.david.tessel.core.equipment.ArsenalItem
+import dev.david.tessel.core.equipment.ArsenalLoadout
+import dev.david.tessel.core.equipment.ArsenalRarity
+import dev.david.tessel.core.equipment.ArsenalRunProgress
 import dev.david.tessel.core.sim.Checkpoint
 import dev.david.tessel.core.sim.Events
 import dev.david.tessel.core.sim.Phase
+import dev.david.tessel.core.sim.StageContract
 import dev.david.tessel.core.sim.TankMetric
 import dev.david.tessel.core.sim.World
 import org.junit.Assert.*
 import org.junit.Test
+import java.util.UUID
 
 class CoopCampaignRulesTest {
     @Test fun v39PeerCannotConfirmCurrentCampaignRules() {
@@ -77,5 +84,64 @@ class CoopCampaignRulesTest {
         val restored = checkNotNull(Checkpoint.read(old.write()))
         assertFalse(restored.expandedSoloSkills)
         assertEquals(Upgrades.COOP_UPGRADE_COUNT, restored.loadedUpgradeCount)
+    }
+
+    @Test fun guestPresetStaysWithItsSeatInTheLobbyStartAndSavedRun() {
+        val gear = ArsenalLoadout(listOf(ArsenalItem(1, ArsenalArchetype.LAMINATE_ARMOR, ArsenalRarity.MYTHIC, 9)))
+        val choice = LobbyChoice(equipment = gear)
+        assertEquals(gear, Wire.readLobbyChoice(Wire.lobbyChoice(1, choice))?.second?.equipment)
+        val ready = LobbyStatus(1, 1, listOf(LobbyChoice(), choice))
+        val choices = checkNotNull(Wire.readLobbyStatus(Wire.lobbyStatus(ready))).choices
+        val w = World(7).apply {
+            reset(2, 7, Difficulty.NORMAL)
+            enableCoopCampaignSkills()
+            players.applyArsenal(1, choices[1].equipment, newRun = true, progress = ArsenalRunProgress.EMPTY)
+        }
+        assertTrue(w.players.maxHp[1] > w.players.maxHp[0])
+        val guest = Wire.readStart(Wire.start(w.difficulty.ordinal, 1, 2, w.players.arsenalLoadouts.take(2)))
+        assertEquals(listOf(ArsenalLoadout.EMPTY, gear), guest.equipment)
+        val saved = checkNotNull(Checkpoint.read(w.capture().write()))
+        w.restore(saved, 8) { true }
+        assertEquals(gear, w.players.arsenalLoadouts[1])
+        assertEquals(ArsenalLoadout.EMPTY, w.players.arsenalLoadouts[0])
+        assertTrue(w.players.maxHp[1] > w.players.maxHp[0])
+    }
+
+    @Test fun hostValidatesPersonalContractReadinessAndPersistsOnlyAcceptedSeat() {
+        val w = World(5).apply {
+            reset(2, 5, Difficulty.NORMAL)
+            adopt(40, 3, Phase.SHOP, 0, 2, difficulty, -1, 0f)
+            enableCoopCampaignSkills()
+            shop.open(this)
+        }
+        val host = HostSession(w) { _, _, _ -> true }
+        host.connect(1)
+        host.setReadyForStage(0, 3, 0)
+        host.receive(1, Wire.readyForStage(3, StageContract.PURSUIT.id), 0)
+        assertFalse(host.allReady())
+        w.coopContractsAllowed = true
+        host.receive(1, Wire.readyForStage(2, StageContract.PURSUIT.id), 0)
+        assertFalse(host.allReady())
+        host.receive(1, Wire.readyForStage(3, StageContract.PURSUIT.id), 0)
+        assertTrue(host.allReady())
+        host.advanceReadyStage()
+        assertEquals(4, w.stage)
+        assertNull(w.stageContracts[0])
+        assertEquals(StageContract.PURSUIT, w.stageContracts[1])
+        assertEquals(1f, w.contractSpeed(0), 0f)
+        assertEquals(StageContract.PURSUIT.speedFactor, w.contractSpeed(1), 0f)
+
+        val checkpoint = checkNotNull(Checkpoint.read(w.capture().write()))
+        assertEquals(4, checkpoint.nextStage)
+        w.restore(checkpoint, 8) { true }
+        assertEquals(StageContract.PURSUIT, w.stageContracts[1])
+        assertNull(w.stageContracts[0])
+
+        val receipt = CampaignMessage(CampaignMessage.RECEIPT, UUID(1, 2), seat = 1, value = 5, stage = 4,
+            attempt = CampaignMessage.contractResult(StageContract.PURSUIT, won = true))
+        val decoded = checkNotNull(CampaignMessage.read(receipt.bytes()))
+        assertEquals(StageContract.PURSUIT, decoded.receiptContract())
+        assertTrue(decoded.receiptContractWon())
+        assertNull(CampaignMessage.read(receipt.copy(stage = 5).bytes()))
     }
 }

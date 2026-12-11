@@ -2,6 +2,7 @@ package dev.david.tessel.core.net
 
 import dev.david.tessel.core.content.TankEvolution
 import dev.david.tessel.core.stats.StageReceipt
+import dev.david.tessel.core.sim.StageContract
 import java.nio.ByteBuffer
 import java.util.UUID
 
@@ -18,12 +19,16 @@ data class CampaignMessage(val kind:Int,val id:UUID,val attempt:Int=0,val seat:I
         b.putInt(attempt).put(seat.toByte()).putInt(value).put(stage.toByte()).put(frame.toByte()).putShort(kills.toShort()).put(bosses.toByte())
     }
     fun receipt()=StageReceipt(id,stage,TankEvolution.entries[frame],value,kills,bosses,kind!=PARTIAL)
+    fun receiptContract(): StageContract? = StageContract.fromId(attempt and 3)
+    fun receiptContractWon(): Boolean = attempt and 4 != 0
     companion object{
         const val READY_PROMPT=2
         const val TYPE=16
         const val CAPABILITY=1;const val BEGIN=2;const val RECEIPT=3;const val DECIDE=4;const val ANSWER=5
         const val RESUME=6;const val END=7;const val COMBAT_CAP=8;const val PARTIAL=9;const val SHORT_CLEAR=10
         val ZERO=UUID(0,0)
+        fun contractResult(contract: StageContract?, won: Boolean) =
+            if (contract == null) 0 else contract.id or (if (won) 4 else 0)
         fun read(bytes:ByteArray):CampaignMessage?{
             if(bytes.size!=36||Wire.typeOf(bytes)!=TYPE)return null
             return readFields(Wire.open(bytes))
@@ -39,6 +44,9 @@ data class CampaignMessage(val kind:Int,val id:UUID,val attempt:Int=0,val seat:I
             if(kind==DECIDE && m.value !in 0..READY_PROMPT || kind==ANSWER && m.value !in 0..1)return null
             if(kind==RECEIPT&&(m.stage==0||m.value !in 1..dev.david.tessel.core.balance.GameBalance.Playtest.Xp.maxPerStage))return null
             if(kind in listOf(PARTIAL,SHORT_CLEAR)&&(m.stage==0||m.value!=0))return null
+            if (kind == PARTIAL && m.attempt != 0) return null
+            if (kind in listOf(RECEIPT, SHORT_CLEAR) && (m.attempt !in 0..7 || m.attempt == 4 ||
+                    m.attempt != 0 && !StageContract.offered(m.stage))) return null
             return m
         }
     }

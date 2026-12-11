@@ -34,6 +34,7 @@ class AbilityShopData(
     val opportunityGrades: List<Int> = emptyList(),
     val liveExtras: TankLiveExtras? = null,
     val expandedSolo: Boolean = false,
+    val contractsOffered: Boolean = false,
 ){
     companion object{
         internal fun values(p:PlayerState,seat:Int):FloatArray{
@@ -120,11 +121,12 @@ class AbilityShopData(
                 ability = ability?.name,
                 recoverySeconds = recovery,
             )
-            return AbilityShopData(ranks,caps,metrics,forecasts,grades,extras,w.expandedSoloSkills)
+            return AbilityShopData(ranks,caps,metrics,forecasts,grades,extras,w.expandedSoloSkills,
+                w.coopContractsAllowed && StageContract.offered(w.stage + 1))
         }
         fun read(buf:ByteBuffer):AbilityShopData{
-            val expanded = buf.get().toInt()
-            require(expanded in 0..1)
+            val flags = buf.get().toInt()
+            require(flags in 0..3)
             val ranks=IntArray(Upgrades.count){buf.get().toInt() and 255}
             val caps=IntArray(Upgrades.count){buf.get().toInt()}
             fun readMetrics()=FloatArray(TankMetric.entries.size){buf.float}
@@ -133,11 +135,12 @@ class AbilityShopData(
             val count = buf.get().toInt()
             require(count == 0 || count == Upgrades.count)
             val grades = List(count) { buf.get().toInt().also { require(it in 0..6) } }
-            return AbilityShopData(ranks,caps,metrics,forecasts,grades,expandedSolo=expanded==1)
+            return AbilityShopData(ranks,caps,metrics,forecasts,grades,expandedSolo=flags and 1 != 0,
+                contractsOffered=flags and 2 != 0)
         }
     }
     fun write(buf:ByteBuffer){
-        buf.put(if (expandedSolo) 1 else 0)
+        buf.put(((if (expandedSolo) 1 else 0) or (if (contractsOffered) 2 else 0)).toByte())
         for(i in 0 until Upgrades.count)buf.put(ranks[i].coerceIn(0,127).toByte())
         for(i in 0 until Upgrades.count)buf.put(caps[i].coerceIn(-1,127).toByte())
         for(value in metrics)buf.putFloat(value)

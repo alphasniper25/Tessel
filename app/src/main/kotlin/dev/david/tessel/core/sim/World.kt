@@ -334,7 +334,12 @@ class World(seed: Long = 1L) {
     /** Ticks of fighting in the current stage. */
     var stageTicks = 0
         private set
-    internal var soloContract: StageContract? = null
+    internal val stageContracts = arrayOfNulls<StageContract>(MAX_PLAYERS)
+    internal var soloContract: StageContract?
+        get() = stageContracts[0]
+        set(value) { stageContracts[0] = value }
+    internal var coopContractsAllowed = false
+    internal fun contractSpeed(seat: Int) = stageContracts[seat]?.speedFactor ?: 1f
 
     /**
      * Players on another phone. Their phone decides what their shots hit and
@@ -402,7 +407,8 @@ class World(seed: Long = 1L) {
         phase = Phase.FIGHT
         stage = 1
         stageTicks = 0
-        soloContract = null
+        stageContracts.fill(null)
+        coopContractsAllowed = false
         clearTicks = 0
         coinBase = coinBaseFor(stage)
         nextId = 1
@@ -631,7 +637,7 @@ class World(seed: Long = 1L) {
     fun nextStage() {
         if (phase != Phase.SHOP) return
         stage++
-        soloContract = null
+        stageContracts.fill(null)
         players.earned.copyInto(stageEarned); players.kills.copyInto(stageKills); rawStagePickups.fill(0)
         stageTicks = 0
         coinBase = coinBaseFor(stage)
@@ -668,6 +674,7 @@ class World(seed: Long = 1L) {
             cp.soloContract = soloContract.takeIf { phase == Phase.FIGHT }
         } else if (expandedSoloSkills) {
             pl.arsenalLoadouts.copyInto(cp.coopLoadouts)
+            if (phase == Phase.FIGHT) stageContracts.copyInto(cp.coopContracts)
         }
         for (p in 0 until playerCount) {
             cp.present[p] = pl.present[p]
@@ -756,14 +763,14 @@ class World(seed: Long = 1L) {
             for (p in 0 until cp.players)
                 pl.applyArsenal(p, cp.coopLoadouts[p], newRun = false, progress = ArsenalRunProgress.EMPTY)
         }
-        val contract = cp.soloContract.takeIf { allowArsenal && cp.players == 1 }
-        if (!cp.inShop && contract == null) return
+        if (allowArsenal && cp.players == 1) soloContract = cp.soloContract
+        if (cp.players > 1 && cp.expandedSoloSkills) cp.coopContracts.copyInto(stageContracts)
+        if (!cp.inShop && stageContracts.all { it == null }) return
         stage = cp.stage
         tick = cp.tick
         bossesDown = cp.bossesDown
         coinBase = coinBaseFor(stage)
         if (!cp.inShop) {
-            soloContract = contract
             pl.kills.copyInto(stageKills)
             pl.earned.copyInto(stageEarned)
             director.startStage()
@@ -773,8 +780,8 @@ class World(seed: Long = 1L) {
         shop.bringBack(this, cp)
     }
 
-    internal fun clearedContract(): StageContract? = soloContract?.takeIf {
-        it.cleared(players.hp[0], players.maxHp[0], players.kills[0] - stageKills[0], difficulty)
+    internal fun clearedContract(seat: Int = 0): StageContract? = stageContracts[seat]?.takeIf {
+        it.cleared(players.hp[seat], players.maxHp[seat], players.kills[seat] - stageKills[seat], difficulty)
     }
 
     /** Skips straight to the start of [stage]. For tests and the debug stress rig. */
@@ -1157,8 +1164,7 @@ class World(seed: Long = 1L) {
         val stunned = pl.stun[p] > 0
         if (stunned) pl.stun[p]--
 
-        val travel = pl.moveSpeed(p) * (if (standing) 1f else Balance.DOWNED_SPEED) * TICK_SECONDS *
-            (if (playerCount == 1 && p == 0) soloContract?.speedFactor ?: 1f else 1f)
+        val travel = pl.moveSpeed(p) * (if (standing) 1f else Balance.DOWNED_SPEED) * TICK_SECONDS * contractSpeed(p)
         val r = Balance.PLAYER_RADIUS
         if (stunned) {
             // Held in place by a strike.
@@ -1515,7 +1521,7 @@ class World(seed: Long = 1L) {
         val armored = e.elite[j] == Elite.ARMORED
         val chance=if((projectile||drone)&&owner in 0 until playerCount)players.criticalChance(owner) else 0f
         val crit=if(chance>0f&&critRng.nextFloat()<chance)players.criticalMultiplier(owner) else 1f
-        val contractDamage = if (playerCount == 1 && owner == 0) soloContract?.damageFactor ?: 1f else 1f
+        val contractDamage = stageContracts.getOrNull(owner)?.damageFactor ?: 1f
         val raw = damage * contractDamage * crit * (if (shielded) SHIELDED_DAMAGE else 1f) * (if (armored) Elite.ARMOR else 1f)
         val incoming=if(e.type[j]==Bestiary.CORE) core.hazards.absorb(raw) else if(e.signal[j]==EncounterDirector.PLATES) encounters.absorbPlate(j,raw) else raw
         val dealt=if(def.boss) bossPhaseDamage(j,incoming) else incoming
@@ -1824,7 +1830,7 @@ class World(seed: Long = 1L) {
             val incoming = if (duel.on || fixedDamage) ordinaryDamage else CampaignScaling.incomingHit(stage,difficulty,pl.maxHp[p],ordinaryDamage)
             val resistance = if (duel.on || fixedDamage) 0f else pl.damageResistance(p)
             val reduced = (incoming * (1f - resistance)).roundToInt().coerceAtLeast(1)
-            val adjustment = if (playerCount == 1 && p == 0 && !fixedDamage) soloContract?.damageShift ?: 0 else 0
+            val adjustment = if (!fixedDamage) stageContracts[p]?.damageShift ?: 0 else 0
             val adjusted = (reduced + adjustment).coerceAtLeast(1)
             val amount = if (protected) (adjusted + 1) / 2 else adjusted
             if(by in 0 until Bestiary.size && !duel.on) when(Bestiary.of(by).status) {

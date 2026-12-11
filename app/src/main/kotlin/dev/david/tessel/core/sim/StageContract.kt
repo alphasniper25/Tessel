@@ -3,7 +3,7 @@ package dev.david.tessel.core.sim
 import dev.david.tessel.core.balance.GameBalance
 import dev.david.tessel.core.content.Difficulty
 
-/** Optional solo agreement for one stage, stored only on solo checkpoints. */
+/** Optional personal agreement whose modifiers and reward belong to one seat for one stage. */
 enum class StageContract(val id: Int, val title: String, val objective: String) {
     GLASS(1, "Glass Cannon", "Clear with at least half hull remaining"),
     PURSUIT(2, "Pursuit Drill", "Clear with the listed minimum enemy defeats"),

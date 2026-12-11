@@ -130,7 +130,7 @@ object Protocol {
             buf.putInt(pl.coins[p])
             buf.putInt(pl.earned[p])
             buf.putInt(pl.kills[p])
-            buf.putFloat(pl.moveSpeed(p))
+            buf.putFloat(pl.moveSpeed(p) * w.contractSpeed(p))
             buf.putFloat(pl.fireRate(p))
             buf.putFloat(pl.bulletSpeed(p))
             buf.putFloat(pl.range(p))

@@ -306,6 +306,10 @@ class ClientSession(val me: Int, private var players: Int, private val send: (By
         }
     }
 
+    internal fun readyForStage(stage: Int, selection: Int) {
+        send(Wire.readyForStage(stage, selection), false)
+    }
+
     fun action(kind: Int, arg: Int = 0) {
         send(Wire.action(kind, arg), false)
     }

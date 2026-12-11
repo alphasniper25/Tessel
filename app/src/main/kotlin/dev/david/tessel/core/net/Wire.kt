@@ -46,6 +46,12 @@ object Wire {
     const val REVIVE_VOTE=23
     const val SET_RUN_GATES=24
     const val SET_FINISHES=25
+    const val READY_FOR_STAGE=28
+    fun readyForStage(stage: Int, selection: Int): ByteArray = buffer(8).let { b ->
+        begin(b, ACTION)
+        b.put(READY_FOR_STAGE.toByte()).putShort(stage.toShort()).put(selection.toByte())
+        finish(b)
+    }
     fun finishSelection(slots:IntArray):ByteArray = buffer(5+slots.size).let{ b ->
         begin(b,ACTION);b.put(SET_FINISHES.toByte());putFinishes(b,slots);finish(b)
     }

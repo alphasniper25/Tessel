@@ -4,6 +4,7 @@ import dev.david.tessel.core.sim.Events
 import dev.david.tessel.core.sim.Phase
 import dev.david.tessel.core.sim.MAX_PLAYERS
 import dev.david.tessel.core.sim.PlayerInput
+import dev.david.tessel.core.sim.StageContract
 import dev.david.tessel.core.sim.World
 
 /** The host is always player 0; phones that joined are 1 and up, in the order the lobby gave them. */
@@ -55,6 +56,7 @@ class HostSession(private val world: World, private val send: (player: Int, byte
 
     var ready = 0
         private set
+    private val pendingContracts = arrayOfNulls<StageContract>(MAX_PLAYERS)
 
     /** Bit p set while player p's phone is linked. The host's own bit is always set. */
     var linked = 1
@@ -88,6 +90,7 @@ class HostSession(private val world: World, private val send: (player: Int, byte
     fun disconnect(player: Int) {
         linked = linked and (1 shl player).inv()
         ready = ready and (1 shl player).inv()
+        pendingContracts[player] = null
     }
 
     fun receive(player: Int, bytes: ByteArray, nowNanos: Long) {
@@ -112,6 +115,14 @@ class HostSession(private val world: World, private val send: (player: Int, byte
                 world.players.runLayers[player] = next
                 shopRevision++
                 if(world.phase == Phase.SHOP) onShopChanged?.invoke()
+            }
+            return
+        }
+        if (type == Wire.ACTION && bytes.getOrNull(4)?.toInt() == Wire.READY_FOR_STAGE) {
+            if (bytes.size == 8) {
+                val b = Wire.open(bytes)
+                b.get()
+                setReadyForStage(player, b.short.toInt(), b.get().toInt())
             }
             return
         }
@@ -191,13 +202,32 @@ class HostSession(private val world: World, private val send: (player: Int, byte
 
     fun markReady(player: Int) = setReady(player,true)
 
+    internal fun setReadyForStage(player: Int, stage: Int, selection: Int) {
+        if (stage != world.stage) return
+        val contract = if (selection > 0) StageContract.fromId(selection) ?: return else null
+        if (selection < -1 || contract != null && (!world.coopContractsAllowed || !StageContract.offered(stage + 1))) return
+        setReady(player, selection >= 0, contract)
+    }
+
     /** READY arg 0 remains compatible; arg 1 explicitly clears readiness. */
-    fun setReady(player:Int,value:Boolean){
+    fun setReady(player:Int,value:Boolean) = setReady(player, value, null)
+
+    private fun setReady(player: Int, value: Boolean, contract: StageContract?) {
         if(world.phase!=Phase.SHOP||player !in 0 until world.playerCount||!world.players.present[player]||linked and (1 shl player)==0)return
         if(value&&world.shop.perkPending(player))return
         val bit=1 shl player
         val next=if(value)ready or bit else ready and bit.inv()
+        pendingContracts[player] = contract.takeIf { value }
         if(next!=ready){ready=next;shopRevision++;onShopChanged?.invoke()}
+    }
+
+    internal fun advanceReadyStage() {
+        if (world.phase != Phase.SHOP || !allReady()) return
+        val contracts = pendingContracts.copyOf()
+        clearReady()
+        world.nextStage()
+        if (world.coopContractsAllowed && StageContract.offered(world.stage))
+            contracts.copyInto(world.stageContracts)
     }
 
     /** The same ready mask is used on the game-over screen, but only a distinct action can set it. */
@@ -226,6 +256,7 @@ class HostSession(private val world: World, private val send: (player: Int, byte
     fun clearReady() {
         ready = 0
         rematchMasks.fill(0)
+        pendingContracts.fill(null)
     }
 
     /** Keeps the events the other phones need; call before the world's events are cleared. */
