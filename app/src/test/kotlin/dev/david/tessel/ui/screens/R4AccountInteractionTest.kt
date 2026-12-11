@@ -3,9 +3,12 @@ package dev.david.tessel.ui.screens
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import dev.david.tessel.core.content.DepotCurrency
 import dev.david.tessel.core.content.TankEvolution
 import dev.david.tessel.core.equipment.ArsenalCatalog
 import dev.david.tessel.core.equipment.ArsenalForgeAction
@@ -17,6 +20,8 @@ import dev.david.tessel.platform.store.LedgerStore
 import dev.david.tessel.ui.theme.TesselTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -140,13 +145,72 @@ class R4AccountInteractionTest {
         ui.onNodeWithText("Gear offers").performClick()
         ui.onNodeWithTag("r4-offer-${offer.productId}").assertIsNotEnabled()
         ui.onNodeWithText("Crates").performClick()
-        ui.onNodeWithText("View contents & odds").performClick()
-        ui.onNodeWithText("Drop odds").assertExists()
-        ui.onNodeWithText("Close").performClick()
+        ui.onAllNodesWithText("Drop odds").assertCountEquals(2)
+        ui.onNodeWithText("Common to Mythic equipment").assertIsDisplayed()
+        ui.onNodeWithText("Rare or better guaranteed").assertIsDisplayed()
         ui.onNodeWithText("Gold").performClick()
         for (index in 0..5) ui.onNodeWithTag("r4-gold-$index").assertIsNotEnabled()
         ui.onNodeWithText("Gems").performClick()
         for (index in 0..5) ui.onNodeWithTag("r4-gems-$index").assertIsNotEnabled()
+    }
+
+    @Test fun tenCrateRewardsSurviveReopeningAndSkipPreservesEveryPurchase() {
+        val f = R4AccountFixture(folder.root)
+        var wallet by mutableStateOf(f.wallet)
+        var store by mutableStateOf(f.store)
+        var visible by mutableStateOf(true)
+        val offer = f.store.marketView(f.now).crates.single { it.currency == DepotCurrency.GEMS && it.quantity == 10 }
+        val gems = f.wallet.state.value.gems
+        ui.setContent { TesselTheme {
+            if (visible) {
+                val ledger by wallet.state.collectAsState()
+                R4ShopScreen(store, ledger, f.day, {}, initialTab = R4ShopTab.Crates, clock = { f.now })
+            }
+        } }
+        ui.onNodeWithTag("r4-crate-${offer.productId}").assertIsDisplayed().performClick()
+        ui.onNodeWithTag("r4-buy-crates").assertIsEnabled().performClick()
+        ui.waitUntil(5_000) { store.pendingCrateReveal() != null }
+        val rewards = requireNotNull(store.pendingCrateReveal()).second
+        assertEquals(10, rewards.size)
+        assertEquals(gems - offer.price, wallet.state.value.gems)
+        assertEquals(f.items.size + 10, store.state.value.items.size)
+        ui.onNodeWithTag("r4-crate-reveal").assertIsDisplayed()
+
+        // Leave the Shop before acknowledgement and bind a new repository from the saved account.
+        ui.runOnIdle { visible = false }
+        ui.waitForIdle()
+        ui.runOnIdle {
+            wallet = LedgerStore(f.ledgerFile)
+            store = ArsenalStore(f.arsenalFile, wallet, { f.now }, { 0L })
+            visible = true
+        }
+        assertEquals(rewards, store.pendingCrateReveal()?.second)
+        assertEquals(gems - offer.price, wallet.state.value.gems)
+        skipCrateAnimation()
+        assertNotNull(store.pendingCrateReveal())
+        for (reward in rewards) ui.onNodeWithTag("r4-crate-reward-${reward.id}").assertIsDisplayed()
+        val last = rewards.last()
+        ui.onNodeWithTag("r4-crate-reward-${last.id}").performClick()
+        ui.onNodeWithTag("r4-crate-inspector-${last.id}").assertIsDisplayed()
+        ui.onNodeWithTag("r4-crate-close").performClick()
+        ui.waitUntil(5_000) { store.pendingCrateReveal() == null }
+        val reopenedWallet = LedgerStore(f.ledgerFile)
+        val reopened = ArsenalStore(f.arsenalFile, reopenedWallet, { f.now }, { 0L })
+        assertNull(reopened.pendingCrateReveal())
+        assertEquals(gems - offer.price, reopenedWallet.state.value.gems)
+        assertEquals(rewards, rewards.map { reopened.state.value.items.getValue(it.id) })
+    }
+
+    private fun skipCrateAnimation() {
+        if (ui.onAllNodesWithTag("r4-crate-skip").fetchSemanticsNodes().isNotEmpty()) {
+            ui.onNodeWithTag("r4-crate-skip").performClick()
+        }
+        ui.onNodeWithTag("r4-crate-collection").assertIsDisplayed()
+    }
+
+    private fun finishCrateReceipt() {
+        skipCrateAnimation()
+        ui.onNodeWithTag("r4-crate-close").performClick()
     }
 
     @Test fun shopAllowsOnlyTheMatchingInfiniteCurrencyAndRestoresNormalPrices() {
@@ -178,7 +242,8 @@ class R4AccountInteractionTest {
         ui.runOnIdle { wallet.setTestWallet(gold = false, gems = true) }
         ui.onNodeWithTag("r4-buy-crates").assertIsEnabled().performClick()
         ui.waitUntil(5_000) { store.state.value.items.size == 11 }
-        ui.onNodeWithText("Close").performClick()
+        finishCrateReceipt()
+        ui.waitUntil(5_000) { store.pendingCrateReveal() == null }
         ui.onNodeWithContentDescription("Gems balance, unlimited").assertIsDisplayed()
         ui.onNodeWithContentDescription("Gold balance, 0").assertIsDisplayed()
         ui.onNodeWithTag("r4-crate-101").performClick()

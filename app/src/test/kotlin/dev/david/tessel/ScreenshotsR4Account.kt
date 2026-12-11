@@ -5,6 +5,8 @@ import android.graphics.Canvas
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -16,7 +18,9 @@ import dev.david.tessel.core.equipment.ArsenalSlot
 import dev.david.tessel.core.stats.Ledger
 import dev.david.tessel.platform.store.ArsenalStore
 import dev.david.tessel.platform.store.LedgerStore
+import dev.david.tessel.ui.screens.CrateDesign
 import dev.david.tessel.ui.screens.R4AccountFixture
+import dev.david.tessel.ui.screens.R4CrateReveal
 import dev.david.tessel.ui.screens.R4ChallengesScreen
 import dev.david.tessel.ui.screens.R4EquipmentScreen
 import dev.david.tessel.ui.screens.R4GarageScreen
@@ -104,12 +108,60 @@ abstract class R4AccountScreenshotCases {
         f.store.marketView(f.now).offers.forEach { ui.onNodeWithTag("r4-offer-${it.productId}").assertIsDisplayed() }
         capture("shop-gear")
         ui.onNodeWithText("Crates").performClick()
-        ui.onNodeWithText("View contents & odds").assertIsDisplayed()
+        ui.onAllNodesWithText("Drop odds").assertCountEquals(2)
+        ui.onNodeWithTag("r4-crate-shelf-gold").assertIsDisplayed()
+        ui.onNodeWithTag("r4-crate-shelf-gems").assertIsDisplayed()
         capture("shop-crates")
         ui.onNodeWithText("Gold").performClick()
         capture("shop-gold")
         ui.onNodeWithText("Gems").performClick()
         capture("shop-gems")
+    }
+
+    @Test fun crateOpeningAndRewardCollection() {
+        val f = R4AccountFixture(folder.root)
+        val rewards = (1L..10L).map { id ->
+            val rarity = when (id) {
+                1L -> ArsenalRarity.MYTHIC
+                in 2L..4L -> ArsenalRarity.LEGENDARY
+                else -> ArsenalRarity.RARE
+            }
+            ArsenalCatalog.generate(id + 100, id * 31, rarity = rarity)
+        }
+        var show by mutableStateOf(false)
+        ui.setContent { TesselTheme {
+            R4ShopScreen(f.store, f.wallet.state.value, f.day, {}, initialTab = R4ShopTab.Crates, clock = { f.now })
+            if (show) R4CrateReveal(CrateDesign.LEGENDARY, rewards, false, "") { show = false }
+        } }
+        val shelf = rootBitmap()
+        ui.mainClock.autoAdvance = false
+        try {
+            ui.runOnIdle { show = true }
+            ui.mainClock.advanceTimeBy(260)
+            ui.onNodeWithTag("r4-crate-animation").assertIsDisplayed()
+            save("crate-opening", crateDialogBitmap(shelf))
+            ui.onNodeWithTag("r4-crate-speed-up").performClick()
+            ui.mainClock.advanceTimeBy(150)
+            ui.onNodeWithText("Opening 2 of 10").assertIsDisplayed()
+            ui.onNodeWithTag("r4-crate-skip").performClick()
+            ui.mainClock.advanceTimeByFrame()
+            ui.onNodeWithTag("r4-crate-collection").assertIsDisplayed()
+            for (reward in rewards) ui.onNodeWithTag("r4-crate-reward-${reward.id}").assertIsDisplayed()
+            save("crate-collection", crateDialogBitmap(shelf))
+        } finally {
+            ui.mainClock.autoAdvance = true
+        }
+    }
+
+    private fun crateDialogBitmap(shelf: Bitmap): Bitmap = ui.runOnIdle {
+        val window = checkNotNull(ShadowDialog.getLatestDialog()?.window)
+        val decor = window.decorView
+        checkNotNull(shelf.copy(Bitmap.Config.ARGB_8888, true)).apply {
+            val target = Canvas(this)
+            target.drawARGB((window.attributes.dimAmount * 255).toInt(), 0, 0, 0)
+            target.translate((width - decor.width) / 2f, (height - decor.height) / 2f)
+            decor.draw(target)
+        }
     }
 
     @Test fun shopGearConfirmation() {

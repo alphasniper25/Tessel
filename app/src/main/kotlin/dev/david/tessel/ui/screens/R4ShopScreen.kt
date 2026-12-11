@@ -1,6 +1,5 @@
 package dev.david.tessel.ui.screens
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -8,10 +7,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import dev.david.tessel.core.content.DepotCurrency
@@ -37,7 +32,6 @@ private sealed interface ShopDialog {
     data class Crates(val offer: ArsenalCrateOffer) : ShopDialog
     data class Refresh(val quote: ArsenalRefreshQuote) : ShopDialog
     data class Receipt(val items: List<ArsenalItem>) : ShopDialog
-    data object Odds : ShopDialog
 }
 
 @Composable
@@ -63,6 +57,7 @@ internal fun R4ShopScreen(
         }
     }
     val market = remember(inventory, now, tab) { store.marketView(now) }
+    val pendingReveal = remember(inventory, store) { store.pendingCrateReveal() }
     val canClaimDaily = canEarnRewards && ledger.canEarnAccountRewards
     val close = { if (!txn.busy) { dialog = null; txn.message = "" } }
     fun received(items: List<ArsenalItem>?) {
@@ -77,7 +72,14 @@ internal fun R4ShopScreen(
         }
     }
 
-    R4Account("Shop", ledger, onBack, "r4-shop", txn.busy) {
+    LaunchedEffect(pendingReveal?.second?.firstOrNull()?.id) {
+        if (pendingReveal != null) {
+            tab = R4ShopTab.Crates
+            dialog = null
+        }
+    }
+
+    R4Account("Shop", ledger, onBack, "r4-shop", txn.busy || pendingReveal != null) {
         Segmented(R4ShopTab.entries.map { it.label }, tab.ordinal, {
             if (!txn.busy) {
                 txn.message = ""
@@ -94,7 +96,7 @@ internal fun R4ShopScreen(
                     ) {
                         FitText("DAILY CRATE", 16f, c.ink, bold = true)
                         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                            R4CrateIcon(c.accent, Modifier.size(72.dp))
+                            R4CrateArt(CrateDesign.STANDARD, Modifier.size(82.dp))
                         }
                         FitText("Free equipment", 13f, c.ink2)
                         val label = when {
@@ -156,31 +158,10 @@ internal fun R4ShopScreen(
             }
             R4ShopTab.Crates -> {
                 Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Column(
-                        Modifier.weight(.42f).fillMaxHeight().r4Panel().padding(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(5.dp),
-                    ) {
-                        FitText("STANDARD CRATE", 17f, c.ink, Modifier.fillMaxWidth(), true)
-                        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically) {
-                            R4CrateIcon(c.accent, Modifier.size(56.dp))
-                            Column(Modifier.weight(1f)) {
-                                FitText("Equipment rewards", 15f, c.ink, Modifier.fillMaxWidth(), true)
-                                FitText("One shared reward pool", 13f, c.ink2, Modifier.fillMaxWidth(), maxLines = 2)
-                                FitText("Random type and rarity", 12f, c.ink2, Modifier.fillMaxWidth(), maxLines = 2)
-                            }
-                        }
-                        FitText("Contents & drop rates", 14f, c.ink, Modifier.fillMaxWidth(), true)
-                        DepotAction("View contents & odds", { dialog = ShopDialog.Odds },
-                            Modifier.fillMaxWidth().height(38.dp), enabled = !txn.busy)
-                    }
-                    Column(Modifier.weight(.58f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        for (row in market.crates.chunked(2)) {
-                            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                for (offer in row) ShopCrateCard(offer, Modifier.weight(1f).fillMaxHeight(), !txn.busy) {
-                                    dialog = ShopDialog.Crates(offer)
-                                }
-                            }
+                    for (currency in DepotCurrency.entries) {
+                        val offers = market.crates.filter { it.currency == currency }.sortedBy { it.quantity }
+                        CrateShelfPanel(currency, offers, Modifier.weight(1f).fillMaxHeight(), !txn.busy) {
+                            dialog = ShopDialog.Crates(it)
                         }
                     }
                 }
@@ -202,6 +183,19 @@ internal fun R4ShopScreen(
             else -> null
         }
     }
+    if (pendingReveal != null) {
+        val (currency, items) = pendingReveal
+        val firstItemId = items.firstOrNull()?.id
+        if (firstItemId != null) {
+            R4CrateReveal(CrateDesign.forCurrency(currency), items, txn.busy, txn.message) {
+                txn.run({ store.dismissCrateReveal(firstItemId) }) { saved ->
+                    if (!saved) txn.message = "Could not close the reward receipt. Try again."
+                }
+            }
+        }
+        return
+    }
+
     when (val selected = dialog) {
         is ShopDialog.Gear -> R4Modal("Confirm equipment purchase", close, wide = true) {
             val offer = selected.offer
@@ -241,15 +235,23 @@ internal fun R4ShopScreen(
         }
         is ShopDialog.Crates -> R4Modal("Confirm crate purchase", close) {
             val offer = selected.offer
-            FitText(if (offer.quantity == 1) "1 standard crate" else "${offer.quantity} standard crates", 15f, c.ink, bold = true)
-            if (offer.discountPercent > 0) FitText("Save ${offer.discountPercent}% Â· ${offer.singlePrice * offer.quantity} ${offer.currency.label} separately",
+            val design = CrateDesign.forCurrency(offer.currency)
+            FitText("${offer.quantity} × ${design.title}", 15f, c.ink, bold = true)
+            if (offer.discountPercent > 0) FitText("Save ${offer.discountPercent}% · ${offer.singlePrice * offer.quantity} ${offer.currency.label} separately",
                 13f, c.accent, Modifier.fillMaxWidth(), maxLines = 2)
             ArsenalOdds(offer.odds)
-            val issue = if (!offer.canFit) "Inventory has too little space." else cannotBuy(offer.price, offer.currency)
+            val issue = when {
+                offer !in market.crates -> "This offer changed. Open the current crate offer."
+                !offer.canFit -> "Inventory has too little space."
+                else -> cannotBuy(offer.price, offer.currency)
+            }
             R4Message(issue.orEmpty())
             R4Message(txn.message)
-            DepotAction("Buy Â· ${offer.price} ${offer.currency.label}", {
-                txn.run({ store.buyCrates(offer) }, ::received)
+            DepotAction("Open · ${offer.price} ${offer.currency.label}", {
+                txn.run({ store.buyCrates(offer) }) { items ->
+                    if (items.isNullOrEmpty()) txn.message = "Purchase could not be completed. Review the current offer and balance."
+                    else dialog = null
+                }
             }, Modifier.fillMaxWidth().height(40.dp).testTag("r4-buy-crates"), !txn.busy && issue == null, true, offer.currency)
         }
         is ShopDialog.Refresh -> R4Modal("Refresh both gear shelves", close) {
@@ -274,9 +276,6 @@ internal fun R4ShopScreen(
                     Modifier.fillMaxWidth(), maxLines = 2)
             }
             FitText("${selected.items.size} equipment received", 13f, c.ink2)
-        }
-        ShopDialog.Odds -> R4Modal("Standard crate odds", close) {
-            market.crates.firstOrNull()?.let { ArsenalOdds(it.odds) }
         }
         null -> Unit
     }
@@ -343,23 +342,36 @@ private fun ShopGearCard(offer: ArsenalMarketOffer, busy: Boolean, vertical: Boo
 }
 
 @Composable
-private fun ShopCrateCard(offer: ArsenalCrateOffer, modifier: Modifier, enabled: Boolean, inspect: () -> Unit) {
+private fun CrateShelfPanel(
+    currency: DepotCurrency, offers: List<ArsenalCrateOffer>, modifier: Modifier, enabled: Boolean,
+    onOpen: (ArsenalCrateOffer) -> Unit,
+) {
     val c = Theme.colors
-    val tint = depotTint(offer.currency)
-    Column(modifier.r4Panel(tint).padding(6.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Row(Modifier.weight(1f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            R4CrateIcon(tint, Modifier.size(32.dp))
+    val design = CrateDesign.forCurrency(currency)
+    val tint = if (design == CrateDesign.STANDARD) c.ink2 else c.coin
+    Column(
+        modifier.r4Panel(tint).padding(7.dp).testTag("r4-crate-shelf-${currency.name.lowercase()}"),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            BoxWithConstraints(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                R4CrateArt(design, Modifier.size(minOf(maxWidth, maxHeight, 117.dp)))
+            }
             Column(Modifier.weight(1f)) {
-                FitText(if (offer.quantity == 1) "Ã—1 crate" else "Ã—${offer.quantity} crates", 16f, c.ink,
-                    Modifier.fillMaxWidth(), true)
-                FitText("${if (offer.quantity == 1) "Single" else "Bundle"} Â· ${offer.currency.label}", 12f, c.ink2)
+                FitText(design.title, 19f, tint, Modifier.fillMaxWidth(), bold = true, maxLines = 2)
+                FitText(if (design == CrateDesign.STANDARD) "Common to Mythic equipment" else "Rare or better guaranteed",
+                    13f, c.ink2, Modifier.fillMaxWidth(), maxLines = 2)
             }
         }
-        FitText(if (offer.discountPercent > 0) "Save ${offer.discountPercent}%" else "Single purchase",
-            12f, if (offer.discountPercent > 0) c.accent else c.ink2)
-        DepotAction("${offer.price} ${offer.currency.label}", inspect,
-            Modifier.fillMaxWidth().height(36.dp).testTag("r4-crate-${offer.productId}"), enabled, currency = offer.currency)
+        offers.firstOrNull()?.let { ArsenalOdds(it.odds) }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            for (offer in offers) {
+                DepotAction("Open ${offer.quantity} · ${offer.price} ${currency.label}", { onOpen(offer) },
+                    Modifier.weight(1f).height(41.dp).testTag("r4-crate-${offer.productId}"),
+                    enabled = enabled, currency = currency)
+            }
+        }
     }
 }
 
@@ -393,25 +405,5 @@ private fun CurrencyShelf(currency: DepotCurrency, modifier: Modifier) {
             }
         }
         FitText("Ads and billing pending integration.", 13f, c.ink2, Modifier.fillMaxWidth())
-    }
-}
-
-@Composable
-private fun R4CrateIcon(tint: Color, modifier: Modifier) {
-    Canvas(modifier) {
-        val left = Offset(size.width * .08f, size.height * .28f)
-        val top = Offset(size.width * .5f, size.height * .08f)
-        val right = Offset(size.width * .92f, size.height * .28f)
-        val middle = Offset(size.width * .5f, size.height * .48f)
-        val bottom = Offset(size.width * .5f, size.height * .92f)
-        val silhouette = Path().apply {
-            moveTo(left.x, left.y); lineTo(top.x, top.y); lineTo(right.x, right.y)
-            lineTo(right.x, size.height * .72f); lineTo(bottom.x, bottom.y); lineTo(left.x, size.height * .72f); close()
-        }
-        drawPath(silhouette, tint.copy(alpha = .14f))
-        drawPath(silhouette, tint, style = Stroke(1.6.dp.toPx()))
-        drawLine(tint, left, middle, 1.6.dp.toPx())
-        drawLine(tint, right, middle, 1.6.dp.toPx())
-        drawLine(tint, middle, bottom, 1.6.dp.toPx())
     }
 }
