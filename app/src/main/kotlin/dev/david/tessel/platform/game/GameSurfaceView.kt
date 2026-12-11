@@ -226,6 +226,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     @Volatile var preferredCharacter: CharacterDef = CharacterDef.BALANCED
     @Volatile private var loadouts:Map<TankEvolution,TankLoadout> = emptyMap()
     @Volatile var preferredLook = TankLook()
+    @Volatile internal var coopEquipment: () -> ArsenalLoadout = { ArsenalLoadout.EMPTY }
 
     private fun localRunGates() = if(trainingFlow.value) 0 else ledger?.state?.value?.runGates ?: 0
     private fun includeLocalGates() {
@@ -494,7 +495,8 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     private fun beginTracked(id:UUID?=UUID.randomUUID(),restore:Boolean=false){
         resetDecision();attempt=0;lockedCombatStage=0;localReceipt=null;lastGuestLog=null;participation.reset();encounters.reset()
         excludedCampaign=ledger?.state?.value?.let{it.infiniteGold||it.infiniteGems}==true
-        excludedCampaign=excludedCampaign||devRun||id==unrankedCheckpoint||world.players.soloArsenal.items.any { it.testOnly }
+        excludedCampaign=excludedCampaign||devRun||id==unrankedCheckpoint||
+            world.players.arsenalLoadouts.any { kit -> kit.items.any { it.testOnly } }
         sandboxBook=if(!trainingFlow.value && BuildConfig.DEBUG && excludedCampaign && playingAs!=Role.CLIENT && !world.duel.on)CampaignBook() else null
         if(sandboxBook!=null){
             campaignId=UUID.randomUUID().also{sandboxBook!!.begin(it)}
@@ -820,12 +822,13 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             world.reset(players = players, seed = SystemClock.elapsedRealtimeNanos(), difficulty = difficulty)
             if (!trainingRoom) world.enableCoopCampaignSkills()
             for (p in 0 until players) {
-                val choice = choices.getOrNull(p) ?: continue
+                val choice = choices.getOrNull(p) ?: LobbyChoice()
                 world.players.chooseCharacter(p, choice.character, difficulty.bonusHp)
                 world.players.missionMask[p] = choice.missionMask and UpgradeOffers.LEGACY_MASK
                 if(trainingRoom)continue
                 world.players.seedResearch(p,choice.researchSkills)
                 world.players.expansionProfiles[p]=choice.expansion
+                world.players.applyArsenal(p, choice.equipment, newRun = true, progress = ArsenalRunProgress.EMPTY)
             }
         }
         if(trainingRoom && duel==null) configureTraining(List(players){choices.getOrNull(it)?.preset ?: 0})
@@ -884,13 +887,16 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         }
     }
 
-    fun startCoopClient(link: Link, you: Int, players: Int, trainingRoom:Boolean=false) = onGameThread {
+    fun startCoopClient(link: Link, you: Int, players: Int, trainingRoom:Boolean=false, equipment: List<ArsenalLoadout> = emptyList()) = onGameThread {
         dropCoop()
         becomeRole(Role.CLIENT)
         trainingFlow.value=trainingRoom
         if(trainingRoom)excludedCampaign=true
         me = you
-        client = ClientSession(you, players, link::send).also { it.reset() }
+        client = ClientSession(you, players, link::send).also { session ->
+            session.reset()
+            equipment.forEachIndexed { seat, loadout -> session.view.players.arsenalLoadouts[seat] = loadout }
+        }
         campaignClient=link
         if(localRunGates()!=0)link.send(Wire.runGates(localRunGates()),false)
         link.send(Wire.action(Wire.JOIN_CAMPAIGN),false)
@@ -1779,7 +1785,10 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         val c = client ?: return
         if (Wire.typeOf(bytes) == Wire.START) {
             // The host began a fresh run (Play Again). Same session, new game.
+            val start = runCatching { Wire.readStart(bytes) }.getOrNull() ?: return
+            if (start.you != me) return
             c.reset()
+            start.equipment.forEachIndexed { seat, loadout -> c.view.players.arsenalLoadouts[seat] = loadout }
             if(localRunGates()!=0)campaignClient?.send(Wire.runGates(localRunGates()),false)
             freshRun()
             return
@@ -1881,7 +1890,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         val masks = h.rematchMasks.copyOf()
         val research=world.players.startingSkillNodes.copyOf()
         val expansions=world.players.expansionProfiles.copyOf()
-        val gates=world.players.runLayers.map { it.gates }
+        val equipment=world.players.arsenalLoadouts.copyOf()
         // Players who left stay out of the new run too.
         val gone = BooleanArray(world.playerCount) { !world.players.present[it] }
         val setup = duelSetup
@@ -1896,7 +1905,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
                 if(trainingFlow.value)continue
                 world.players.seedResearch(p,if(p==0)researchMask() else research[p])
                 world.players.expansionProfiles[p]=if(p==0)expansionProfile() else expansions[p]
-                world.players.runLayers[p]=RunLayers(if(p==0)localRunGates() else gates[p])
+                world.players.applyArsenal(p, equipment[p], newRun = true, progress = ArsenalRunProgress.EMPTY)
             }
         }
         for (p in 1 until world.playerCount) world.remote[p] = true
@@ -2046,6 +2055,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         key = key * 31 + s.evolution[me].ordinal
         key = key * 31 + (s.ability?.ranks?.contentHashCode()?:0)
         key = key * 31 + (s.ability?.caps?.contentHashCode()?:0)
+        key = key * 31 + (s.ability?.opportunityGrades?.hashCode()?:0)
         key = key * 31 + (s.ability?.metrics?.contentHashCode()?:0)
         key = key * 31 + s.perks[me]
         key = key * 31 + s.skillNodes[me].hashCode()
@@ -2087,7 +2097,9 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
                 name = Upgrades.cardName(u,s.evolution[me]),
                 blurb = Upgrades.offerBlurb(u,s.shopLevels[slot],s.evolution[me],s.shopRarity[slot],s.ability?.expandedSolo == true),
                 level = s.shopLevel[slot],
-                maxLevel = Upgrades.runCap(u,s.ability?.expandedSolo == true),
+                maxLevel = dev.david.tessel.core.content.ArsenalUpgradeOpportunities.capacity(
+                    u, s.ability?.opportunityGrades?.getOrElse(u) { 0 } ?: 0, s.ability?.expandedSolo == true,
+                ),
                 price = s.shopPrice[slot],
                 maxed = s.shopMaxed[slot],
                 affordable = s.shopAffordable[slot],

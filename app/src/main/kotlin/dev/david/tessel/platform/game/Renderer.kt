@@ -56,35 +56,36 @@ class Renderer(private val density: Float, palette: Palette) {
     internal fun motionFor(seat: Int): TankMotion = seatMotion[seat]
 
     fun muzzle(m:dev.david.tessel.core.content.BarrelMount,tick:Int,owner:Int,equipped:Int){
-        val gear = if (owner == 0) renderedGear.muzzle else -1
+        val gear = renderedGear[owner].muzzle
         val selected = when {
             reducedFinishes -> FinishArt.STANDARD_FLASH
             gear >= 0 -> gear
             equipped >= 0 -> equipped
             else -> FinishArt.STANDARD_FLASH
         }
-        val tint = if (!reducedFinishes && gear >= 0) renderedGear.swatch(ArsenalSlot.MUZZLE_EFFECT)?.color ?: 0 else 0
+        val tint = if (!reducedFinishes && gear >= 0) renderedGear[owner].swatch(ArsenalSlot.MUZZLE_EFFECT)?.color ?: 0 else 0
         finishBursts[owner].barrel(selected, m, tick, tint)
     }
     fun cosmeticEvent(slot:dev.david.tessel.core.content.FinishSlot,x:Float,y:Float,tick:Int,owner:Int,equipped:Int,heading:Float=0f){
         if(reducedFinishes)return
-        val useGear = owner == 0 && slot == FinishSlot.HIT && renderedGear.impact >= 0
+        val gear = renderedGear[owner]
+        val useGear = slot == FinishSlot.HIT && gear.impact >= 0
         val index = when {
-            useGear -> renderedGear.impact
+            useGear -> gear.impact
             equipped >= 0 -> equipped
             slot == FinishSlot.HIT -> FinishArt.STANDARD_HIT
             slot == FinishSlot.MUZZLE -> FinishArt.STANDARD_FLASH
             else -> return
         }
-        val tint = if (useGear) renderedGear.swatch(ArsenalSlot.IMPACT_EFFECT)?.color ?: 0 else 0
+        val tint = if (useGear) gear.swatch(ArsenalSlot.IMPACT_EFFECT)?.color ?: 0 else 0
         finishBursts[owner].add(index,x,y,tick,heading,tint)
     }
     var showStats = false
     var gridStep=72f
     var zoom = 1.60f
     private val tankArt = TankArt()
-    private var renderedLoadout = ArsenalLoadout.EMPTY
-    private var renderedGear = ArsenalGearAppearance.EMPTY
+    private val renderedLoadout = Array(seatMotion.size) { ArsenalLoadout.EMPTY }
+    private val renderedGear = Array(seatMotion.size) { ArsenalGearAppearance.EMPTY }
     var names: List<String> = emptyList()
     private val teamColors = intArrayOf(0xFF49D5E7.toInt(),0xFFE9B650.toInt(),0xFFB7A0F5.toInt(),0xFF80D28A.toInt(),0xFFF19BC9.toInt(),0xFF91ADFF.toInt(),0xFFE8E8E8.toInt(),0xFFF49570.toInt())
     private val hpText = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; textSize = 10f * density; typeface = Typeface.DEFAULT_BOLD }
@@ -147,12 +148,13 @@ class Renderer(private val density: Float, palette: Palette) {
             motionStage = w.stage
         }
         motionTick = w.tick
-        val activeLoadout = if (w.playerCount == 1 && !w.duel.on) w.players.soloArsenal else ArsenalLoadout.EMPTY
-        if (renderedLoadout !== activeLoadout) {
-            // A burst never inherits the previous campaign's equipment when reusing the surface.
-            finishBursts[0].clear()
-            renderedLoadout = activeLoadout
-            renderedGear = ArsenalGearAppearance.of(activeLoadout)
+        for (seat in renderedLoadout.indices) {
+            val activeLoadout = if (seat < w.playerCount && !w.duel.on) w.players.arsenalLoadouts[seat] else ArsenalLoadout.EMPTY
+            if (renderedLoadout[seat] !== activeLoadout) {
+                finishBursts[seat].clear()
+                renderedLoadout[seat] = activeLoadout
+                renderedGear[seat] = ArsenalGearAppearance.of(activeLoadout)
+            }
         }
     }
 
@@ -179,7 +181,7 @@ class Renderer(private val density: Float, palette: Palette) {
                 motion.clear()
             }
             val showTrail = !preview && !reducedFinishes && w.players.present[seat] && w.players.hp[seat] > 0
-            val gear = if (seat == 0 && showTrail) renderedGear else ArsenalGearAppearance.EMPTY
+            val gear = if (showTrail) renderedGear[seat] else ArsenalGearAppearance.EMPTY
             val item=if(showTrail)w.players.finishes[seat][3].takeIf{it>=0} ?:
                 (if(dev.david.tessel.core.content.GarageCatalog.hull(w.players.appearance[seat],w.players.character[seat])==dev.david.tessel.core.content.HullVisual.HOVER)-1 else FinishArt.STANDARD_TREAD) else -1
             val wake = if (gear.track >= 0) gear.track else item
@@ -649,7 +651,7 @@ class Renderer(private val density: Float, palette: Palette) {
             val owner = b.owner[i]
             val validOwner = owner in 0 until w.playerCount
             val frame = if (validOwner) w.players.evolution[owner] else TankEvolution.BASIC
-            val ammo = if (owner == 0 && ArsenalGearMounts.hasProjectileMounts(frame)) renderedGear.ammo else null
+            val ammo = if (owner in renderedGear.indices && ArsenalGearMounts.hasProjectileMounts(frame)) renderedGear[owner].ammo else null
             val r = TankWeaponGeometry.shotArtRadius(frame,b.radius[i]) * view.scale
             val trail = if (validOwner && !reducedFinishes) w.players.finishes[owner][FinishSlot.DRONE.ordinal] else -1
             if (frame.laser) {
@@ -695,7 +697,7 @@ class Renderer(private val density: Float, palette: Palette) {
             val r=pl.visualBulletRadius(p)*view.scale
             val paint=dev.david.tessel.core.content.Workshop.paint(pl.finishes[p][FinishSlot.PAINT.ordinal])
                 ?: dev.david.tessel.core.content.GarageCatalog.items[pl.appearance[p].paint].color
-            val ammo = if (p == 0) renderedGear.swatch(ArsenalSlot.AMMO) else null
+            val ammo = renderedGear[p].swatch(ArsenalSlot.AMMO)
             val body=ammo?.color ?: if(paint==0)playerBody else paint
             val accent=ammo?.facet ?: if(w.playerCount>1)teamColors[p%teamColors.size] else playerFacet
             val phase=pl.activeKind(p,TechniqueKind.PHASE_WING)
@@ -786,7 +788,7 @@ class Renderer(private val density: Float, palette: Palette) {
         tankArt.draw(canvas, x, y, Balance.PLAYER_RADIUS * view.scale, motion.weaponX, motion.weaponY, pl.character[p], pl.appearance[p],
             if (hurt) palette.danger else playerBody, if (hurt) palette.danger else playerFacet, palette.ground, hurt,
             opacity, pl.evolution[p], pl.shieldCooldown[p],barrelCount=pl.volley(p),projectileRadius=pl.visualBulletRadius(p),hullHeading=hullHeading,paintOverride=dev.david.tessel.core.content.Workshop.paint(pl.finishes[p][8]),overlaySkin=pl.finishes[p][1]>=0 && !reducedFinishes,
-            gear = if (p == 0) renderedGear else ArsenalGearAppearance.EMPTY)
+            gear = renderedGear[p])
         if (!reducedFinishes) finishArt.body(canvas,pl.finishes[p],x,y,Balance.PLAYER_RADIUS*view.scale,hullHeading,opacity)
     }
 

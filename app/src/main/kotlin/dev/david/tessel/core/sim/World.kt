@@ -2,6 +2,8 @@ package dev.david.tessel.core.sim
 
 import dev.david.tessel.core.balance.GameBalance as B
 import dev.david.tessel.core.equipment.ArsenalStat
+import dev.david.tessel.core.equipment.ArsenalLoadout
+import dev.david.tessel.core.equipment.ArsenalRunProgress
 
 import dev.david.tessel.core.content.TankEvolution
 import dev.david.tessel.core.content.SkillGraph
@@ -314,6 +316,8 @@ class World(seed: Long = 1L) {
     internal fun enableCoopCampaignSkills() {
         require(playerCount > 1)
         standaloneSkillTree = true
+        for (seat in 0 until playerCount)
+            players.applyArsenal(seat, ArsenalLoadout.EMPTY, newRun = false, progress = ArsenalRunProgress.EMPTY)
     }
     var difficulty = Difficulty.NORMAL
         internal set(value) {
@@ -659,6 +663,8 @@ class World(seed: Long = 1L) {
             cp.soloArsenal = pl.soloArsenal
             cp.soloArsenalProgress = pl.soloArsenalProgress
             cp.soloContract = soloContract.takeIf { phase == Phase.FIGHT }
+        } else if (expandedSoloSkills) {
+            pl.arsenalLoadouts.copyInto(cp.coopLoadouts)
         }
         for (p in 0 until playerCount) {
             cp.present[p] = pl.present[p]
@@ -743,6 +749,9 @@ class World(seed: Long = 1L) {
         }
         if (allowArsenal && cp.players == 1) {
             pl.applySoloArsenal(cp.soloArsenal, newRun = false, progress = cp.soloArsenalProgress)
+        } else if (cp.players > 1 && cp.expandedSoloSkills) {
+            for (p in 0 until cp.players)
+                pl.applyArsenal(p, cp.coopLoadouts[p], newRun = false, progress = ArsenalRunProgress.EMPTY)
         }
         val contract = cp.soloContract.takeIf { allowArsenal && cp.players == 1 }
         if (!cp.inShop && contract == null) return
@@ -822,7 +831,7 @@ class World(seed: Long = 1L) {
     var devElites = false
 
     internal fun tacticalElitesEnabled(): Boolean =
-        playerCount == 1 && !duel.on && (players.calibratedArsenal(0) || devElites)
+        !duel.on && (players.calibratedArsenal(0) || playerCount == 1 && devElites)
 
     /** Makes enemy [i] elite with some chance for this stage, or always with the developer option. */
     fun maybeElite(i: Int) {

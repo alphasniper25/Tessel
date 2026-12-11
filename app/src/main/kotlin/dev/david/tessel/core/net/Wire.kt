@@ -1,5 +1,6 @@
 package dev.david.tessel.core.net
 
+import dev.david.tessel.core.equipment.ArsenalLoadout
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -175,20 +176,30 @@ object Wire {
     }
 
     /** A run begins. Tells each phone which player it is and how many there are. */
-    fun start(difficulty: Int, you: Int, players: Int): ByteArray {
-        val buf = buffer(8)
+    fun start(difficulty: Int, you: Int, players: Int, equipment: List<ArsenalLoadout> = List(players) { ArsenalLoadout.EMPTY }): ByteArray {
+        require(equipment.size == players)
+        val buf = buffer(7 + equipment.sumOf(ArsenalLoadout::coopBytes))
         begin(buf, START)
         buf.put(difficulty.toByte())
         buf.put(you.toByte())
         buf.put(players.toByte())
+        for (loadout in equipment) loadout.writeCoop(buf)
         return finish(buf)
     }
 
-    class Start(val difficulty: Int, val you: Int, val players: Int)
+    class Start(val difficulty: Int, val you: Int, val players: Int, val equipment: List<ArsenalLoadout>)
 
     fun readStart(bytes: ByteArray): Start {
+        require(typeOf(bytes) == START)
         val buf = open(bytes)
-        return Start(buf.get().toInt(), buf.get().toInt(), buf.get().toInt())
+        val difficulty = buf.get().toInt()
+        val you = buf.get().toInt()
+        val players = buf.get().toInt()
+        require(difficulty in dev.david.tessel.core.content.Difficulty.entries.indices)
+        require(players in 2..dev.david.tessel.core.sim.MAX_PLAYERS && you in 1 until players)
+        val equipment = List(players) { ArsenalLoadout.readCoop(buf) }
+        require(!buf.hasRemaining())
+        return Start(difficulty, you, players, equipment)
     }
 
     fun roster(names: List<String>): ByteArray {
@@ -212,6 +223,7 @@ object Wire {
         buf.putShort(choice.appearance.code().toShort())
         buf.putLong(choice.researchSkills and dev.david.tessel.core.content.SkillGraph.MASK)
         choice.expansion.write(buf)
+        choice.equipment.writeCoop(buf)
     }
     private fun getChoice(buf: ByteBuffer): LobbyChoice {
         val c = dev.david.tessel.core.content.CharacterDef.entries.getOrNull(buf.get().toInt()) ?: error("Invalid character")
@@ -224,20 +236,24 @@ object Wire {
         val research=dev.david.tessel.core.content.ResearchProgress.connectedMask(buf.long)
         val expansion=dev.david.tessel.core.content.ExpansionProfile.read(buf)
         require(research!=0L||!expansion.requiresCore())
-        return LobbyChoice(c,mask,ready==1,look,research,expansion,preset)
+        val equipment = ArsenalLoadout.readCoop(buf)
+        return LobbyChoice(c,mask,ready==1,look,research,expansion,preset,equipment)
     }
     fun lobbySync(): ByteArray { val b = buffer(8); begin(b, LOBBY_SYNC); b.putInt(LOBBY_RULES); return finish(b) }
     private const val LOBBY_RULES=0x54534031
     fun currentLobbyRules(bytes:ByteArray)=bytes.size>=8 && open(bytes).getInt(bytes.size-4)==LOBBY_RULES
     fun lobbyChoice(epoch: Int, choice: LobbyChoice): ByteArray {
-        val buf = buffer(28+dev.david.tessel.core.content.ExpansionProfile.BYTES); begin(buf, LOBBY_CHOICE); buf.putInt(epoch); putChoice(buf, choice);buf.putInt(LOBBY_RULES); return finish(buf)
+        val buf = buffer(28+dev.david.tessel.core.content.ExpansionProfile.BYTES+choice.equipment.coopBytes()); begin(buf, LOBBY_CHOICE); buf.putInt(epoch); putChoice(buf, choice);buf.putInt(LOBBY_RULES); return finish(buf)
     }
     fun readLobbyChoice(bytes: ByteArray): Pair<Int, LobbyChoice>? = runCatching {
-        require(typeOf(bytes) == LOBBY_CHOICE && currentLobbyRules(bytes) && bytes.size == 28+dev.david.tessel.core.content.ExpansionProfile.BYTES)
-        val b = open(bytes); b.int to getChoice(b)
+        require(typeOf(bytes) == LOBBY_CHOICE && currentLobbyRules(bytes))
+        val b = open(bytes); val epoch = b.int
+        val choice = getChoice(b)
+        require(b.remaining() == Int.SIZE_BYTES)
+        epoch to choice
     }.getOrNull()
     fun lobbyStatus(status: LobbyStatus): ByteArray {
-        val buf = buffer(14 + status.choices.size * (16+dev.david.tessel.core.content.ExpansionProfile.BYTES)); begin(buf, LOBBY_STATUS)
+        val buf = buffer(14 + status.choices.sumOf { 16+dev.david.tessel.core.content.ExpansionProfile.BYTES+it.equipment.coopBytes() }); begin(buf, LOBBY_STATUS)
         buf.putInt(status.revision); buf.put((status.self or (status.difficulty.ordinal shl 4) or (if(status.training) 64 else 0)).toByte()); buf.put(status.choices.size.toByte())
         for (c in status.choices) putChoice(buf, c)
         buf.putInt(LOBBY_RULES)
@@ -247,8 +263,10 @@ object Wire {
         require(typeOf(bytes) == LOBBY_STATUS && currentLobbyRules(bytes) && bytes.size >= 14)
         val b = open(bytes); val epoch = b.int; val room = b.get().toInt() and 255; val self = room and 15
         val difficulty = dev.david.tessel.core.content.Difficulty.entries[(room and 191) ushr 4]; val n = b.get().toInt()
-        require(n in 1..dev.david.tessel.core.sim.MAX_PLAYERS && self in 0 until n && b.remaining() == 4+n * (16+dev.david.tessel.core.content.ExpansionProfile.BYTES))
-        LobbyStatus(epoch, self, List(n) { getChoice(b) }, difficulty,room and 64 != 0)
+        require(n in 1..dev.david.tessel.core.sim.MAX_PLAYERS && self in 0 until n)
+        val choices = List(n) { getChoice(b) }
+        require(b.remaining() == Int.SIZE_BYTES)
+        LobbyStatus(epoch, self, choices, difficulty,room and 64 != 0)
     }.getOrNull()
 
     fun action(kind: Int, arg: Int = 0): ByteArray {

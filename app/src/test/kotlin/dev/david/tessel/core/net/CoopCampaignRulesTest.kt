@@ -29,7 +29,7 @@ class CoopCampaignRulesTest {
         assertTrue(id >= Upgrades.COOP_UPGRADE_COUNT)
         val world = World(202).apply {
             reset(2, 202, Difficulty.NORMAL)
-            adopt(40, 35, Phase.SHOP, 0, 2, difficulty, -1, 0f)
+            adopt(40, 34, Phase.SHOP, 0, 2, difficulty, -1, 0f)
             enableCoopCampaignSkills()
             shop.open(this)
         }

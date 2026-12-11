@@ -37,6 +37,12 @@ data class ArsenalLoadout internal constructor(val items: List<ArsenalItem>) {
     fun availableSlots(): List<ArsenalSlot> =
         ArsenalSlot.available(items.firstOrNull { it.slot == ArsenalSlot.BODY }?.rarity)
 
+    internal fun coopBytes(): Int = bytes(withPalette = true, withForge = true, universal = true)
+
+    internal fun writeCoop(buffer: ByteBuffer) {
+        write(buffer, withPalette = true, withForge = true, universal = true)
+    }
+
     internal fun bytes(withPalette: Boolean, withForge: Boolean, universal: Boolean): Int = 1 + items.sumOf { item ->
         ITEM_BYTES + appearanceBytes(withPalette, universal) + (if (withForge) ArsenalForgeCodec.bytes(item) else 0)
     }
@@ -60,6 +66,9 @@ data class ArsenalLoadout internal constructor(val items: List<ArsenalItem>) {
             if (universal) 2 * Short.SIZE_BYTES else if (withPalette) 1 else 0
         private fun readVisualId(buffer: ByteBuffer) =
             (buffer.short.toInt() and 0xffff).takeUnless { it == ArsenalForgeCodec.ABSENT_VISUAL_ID }
+
+        internal fun readCoop(buffer: ByteBuffer): ArsenalLoadout =
+            read(buffer, allowEmpty = true, allowExtras = true, withPalette = true, withForge = true, universal = true)
 
         internal fun read(
             buffer: ByteBuffer,

@@ -102,7 +102,8 @@ class HostSession(private val world: World, private val send: (player: Int, byte
             return
         }
         if (type == Wire.ACTION && bytes.getOrNull(4)?.toInt()==Wire.SET_RUN_GATES) {
-            if (bytes.size != 9 || world.duel.on || linked and (1 shl player) == 0 || !world.players.present[player]) return
+            if (bytes.size != 9 || world.duel.on || world.players.calibratedArsenal(player) ||
+                linked and (1 shl player) == 0 || !world.players.present[player]) return
             val gates = dev.david.tessel.core.content.RunLayers(Wire.open(bytes).getInt(5))
             if (!gates.valid()) return
             val old = world.players.runLayers[player]
@@ -236,7 +237,10 @@ class HostSession(private val world: World, private val send: (player: Int, byte
             if(kind==Events.COIN)continue
             if(kind==Events.ENEMY_HIT){
                 val owner=events.ref[i]-1
-                if(owner !in 0 until world.playerCount || world.players.finishes[owner][5]<0 || impactCount>=3)continue
+                if(owner !in 0 until world.playerCount || impactCount>=3)continue
+                if (world.players.finishes[owner][5] < 0 && world.players.arsenalLoadouts[owner].items.none {
+                        it.slot == dev.david.tessel.core.equipment.ArsenalSlot.IMPACT_EFFECT
+                    }) continue
                 impactCount++
             }
             for (p in 1 until world.playerCount) {
@@ -341,7 +345,8 @@ class HostSession(private val world: World, private val send: (player: Int, byte
             lastState[p] = -1
             sentShopRevision[p] = -1
             trail[p].reset()
-            if (linked and (1 shl p) != 0) send(p, Wire.start(world.difficulty.ordinal, p, world.playerCount), false)
+            if (linked and (1 shl p) != 0)
+                send(p, Wire.start(world.difficulty.ordinal, p, world.playerCount, world.players.arsenalLoadouts.take(world.playerCount)), false)
         }
         clearReady()
     }

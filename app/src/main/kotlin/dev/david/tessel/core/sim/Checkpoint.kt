@@ -93,6 +93,7 @@ class Checkpoint(
     internal var soloArsenal = ArsenalLoadout.EMPTY
     internal var soloArsenalProgress: ArsenalRunProgress? = null
     internal var soloContract: StageContract? = null
+    internal val coopLoadouts = Array(MAX_PLAYERS) { ArsenalLoadout.EMPTY }
 
     fun write(): ByteArray {
         val raw = writeWithLoadout()
@@ -104,6 +105,14 @@ class Checkpoint(
     private fun writeWithLoadout(): ByteArray {
         val raw = writeCampaign()
         val progress = soloArsenalProgress
+        if (players > 1 && expandedSoloSkills && coopLoadouts.any { it.items.isNotEmpty() }) {
+            return ByteBuffer.allocate(4 + (0 until players).sumOf { coopLoadouts[it].coopBytes() } + raw.size)
+                .order(ByteOrder.LITTLE_ENDIAN).apply {
+                    put(84).put(77).put(1).put(players.toByte())
+                    for (seat in 0 until players) coopLoadouts[seat].writeCoop(this)
+                    put(raw)
+                }.array()
+        }
         if (soloArsenal.items.isEmpty() && progress == null) return raw
         require(players == 1)
         val universal = soloArsenal.items.any(ArsenalForgeCodec::requiresUniversalFormat)
@@ -221,6 +230,22 @@ class Checkpoint(
         /** Null when [bytes] are not a save this version can read. */
         fun read(bytes: ByteArray): Checkpoint? {
             if(bytes.size>32768)return null
+            if (bytes.size >= 4 && bytes[0].toInt() == 84 && bytes[1].toInt() == 77) {
+                return runCatching {
+                    val buffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+                    buffer.position(2)
+                    require(buffer.get().toInt() == 1)
+                    val count = buffer.get().toInt()
+                    require(count in 2..MAX_PLAYERS)
+                    val loadouts = List(count) { ArsenalLoadout.readCoop(buffer) }
+                    require(buffer.remaining() >= 3 && buffer.get(buffer.position()).toInt() == 84 &&
+                        buffer.get(buffer.position() + 1).toInt().toChar() in "CR")
+                    val checkpoint = checkNotNull(read(bytes.copyOfRange(buffer.position(), bytes.size)))
+                    require(checkpoint.players == count && checkpoint.expandedSoloSkills)
+                    for (seat in 0 until count) checkpoint.coopLoadouts[seat] = loadouts[seat]
+                    checkpoint
+                }.getOrNull()
+            }
             if (bytes.size >= 7 && bytes[0] == 'T'.code.toByte() && bytes[1] == 'D'.code.toByte()) {
                 if (bytes[2].toInt() != 1 || bytes[4] != 'T'.code.toByte() ||
                     bytes[5].toInt().toChar() !in "ACR") return null

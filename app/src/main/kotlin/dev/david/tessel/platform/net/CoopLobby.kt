@@ -277,7 +277,7 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
         directory=if(asHost && address.startsWith("https://"))RoomDirectory(address,certificatePin) else null
         if(asHost && saved!=null) readyLobby.chooseDifficulty(saved.difficulty)
         if(asHost && saved==null)readyLobby.chooseTraining(tutorialRoomRequested)
-        if(asHost)readyLobby.set(0,readyLobby.revision,LobbyChoice(game.preferredCharacter,game.legacyOfferMask(),false,game.preferredLook,game.researchMask(),game.expansionProfile(),initialPreset))
+        if(asHost)readyLobby.set(0,readyLobby.revision,LobbyChoice(game.preferredCharacter,game.legacyOfferMask(),false,game.preferredLook,game.researchMask(),game.expansionProfile(),initialPreset,game.coopEquipment()))
         stateFlow.value=LobbyState.Connecting("Ubuntu server")
         lateinit var connection:RelayTransport
         connection=RelayTransport(address,if(asHost)RelayTransport.CREATE else RelayTransport.JOIN,myName,myId,room,allowHttp,certificatePin){
@@ -437,7 +437,7 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
         if (saved != null) readyLobby.chooseDifficulty(saved.difficulty)
         hosting = true
         if(saved==null)readyLobby.chooseTraining(tutorialRoomRequested)
-        readyLobby.set(0, readyLobby.revision, LobbyChoice(game.preferredCharacter, game.legacyOfferMask(), false, game.preferredLook,game.researchMask(),game.expansionProfile(),initialPreset))
+        readyLobby.set(0, readyLobby.revision, LobbyChoice(game.preferredCharacter, game.legacyOfferMask(), false, game.preferredLook,game.researchMask(),game.expansionProfile(),initialPreset,game.coopEquipment()))
         accessPin=LobbyAccess.newPin()
         code=LobbyAccess.id().take(12)
         publishHosting()
@@ -509,7 +509,13 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
 
     fun setReady(value: Boolean) {
         val old = if (hosting) readyLobby.get(0) else guestStatus?.let { it.choices[it.self] } ?: return
-        updateChoice(old.copy(ready = value, missionMask = game.legacyOfferMask(), appearance = game.preferredLook,researchSkills=game.researchMask(),expansion=game.expansionProfile()))
+        val equipment = game.coopEquipment()
+        if (value && !(if (hosting) readyLobby.training else guestStatus?.training == true) && equipment.items.any { it.testOnly }) {
+            end("Unequip developer equipment before joining a co-op campaign.", "Co-op equipment")
+            return
+        }
+        updateChoice(old.copy(ready = value, missionMask = game.legacyOfferMask(), appearance = game.preferredLook,
+            researchSkills=game.researchMask(),expansion=game.expansionProfile(),equipment=equipment))
     }
 
     private fun updateChoice(choice: LobbyChoice) {
@@ -531,11 +537,15 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
 
     fun start() {
         if (!hosting || playing || !readyLobby.allReady(activeLobbySeats()) || arriving.isNotEmpty() || admissions.isNotEmpty()) return
+        val choices = activeLobbySeats().map(readyLobby::get)
+        if (!readyLobby.training && choices.any { choice -> choice.equipment.items.any { it.testOnly } }) {
+            end("Every player needs a preset without developer equipment to start the campaign.", "Co-op equipment")
+            return
+        }
         if(isRelay&&!relayLocked){
             if(pendingStart==null){pendingStart={start()};if(relay?.lock()!=true){pendingStart=null;end("Unable to lock server room.")}}
             return
         }
-        val choices = activeLobbySeats().map(readyLobby::get)
         resuming?.let {
             startSaved(it)
             return
@@ -987,14 +997,18 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
                         end("Update required. The host did not confirm the current TESSEL campaign rules.")
                         return
                     }
-                    val start = Wire.readStart(bytes)
+                    val start = runCatching { Wire.readStart(bytes) }.getOrNull()
+                    if (start == null) {
+                        end("Update required. The host could not start a compatible TESSEL campaign.")
+                        return
+                    }
                     mySeat = start.you
                     playing = true
                     val encounter=java.util.UUID.randomUUID().toString()
                     lastRoster.forEachIndexed { i,n -> if(i!=mySeat)localPlayers.recentSeat(encounter,i,n) }
                     game.names = lastRoster
                     stateFlow.value = LobbyState.Playing(host = false)
-                    game.startCoopClient(toHost, start.you, start.players,guestStatus?.training==true)
+                    game.startCoopClient(toHost, start.you, start.players,guestStatus?.training==true,start.equipment)
                     savedOffer?.let {
                         savedOffer = null
                         dial(it)

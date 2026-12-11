@@ -70,7 +70,7 @@ class AbilityShopData(
             }
 
             scratch.runLayers[0]=pl.runLayers[seat]
-            scratch.previewSoloArsenal(pl,seat)
+            scratch.previewArsenal(pl,seat)
             scratch.evolution[0]=f;scratch.character[0]=pl.character[seat];scratch.perks[0]=pl.perks[seat]
             scratch.startingSkillNodes[0]=pl.startingSkillNodes[seat];scratch.setSkills(0,pl.skillMask(seat));scratch.expansionProfiles[0]=pl.expansionProfiles[seat];scratch.surge[0]=0;scratch.sinceHit[0]=0;scratch.techniqueActive[0]=0
             // Show permanent run upgrades. Low-health, no-hit and active ability bonuses expire during play.
@@ -94,7 +94,7 @@ class AbilityShopData(
                 }
                 values(scratch,0)
             }
-            val grades = if (seat == 0 && w.playerCount == 1 && pl.soloArsenal.items.isNotEmpty())
+            val grades = if (pl.arsenalLoadouts[seat].items.isNotEmpty())
                 List(Upgrades.count) { w.shop.opportunityGrade(w, seat, it) } else emptyList()
             val rank = pl.techniqueRank(seat)
             val ability = pl.technique(seat).takeIf { rank > 0 }
@@ -122,7 +122,10 @@ class AbilityShopData(
             fun readMetrics()=FloatArray(TankMetric.entries.size){buf.float}
             val metrics=readMetrics()
             val forecasts=Array(SHOP_SLOTS){readMetrics()}
-            return AbilityShopData(ranks,caps,metrics,forecasts,expandedSolo=expanded==1)
+            val count = buf.get().toInt()
+            require(count == 0 || count == Upgrades.count)
+            val grades = List(count) { buf.get().toInt().also { require(it in 0..6) } }
+            return AbilityShopData(ranks,caps,metrics,forecasts,grades,expandedSolo=expanded==1)
         }
     }
     fun write(buf:ByteBuffer){
@@ -131,5 +134,7 @@ class AbilityShopData(
         for(i in 0 until Upgrades.count)buf.put(caps[i].coerceIn(-1,127).toByte())
         for(value in metrics)buf.putFloat(value)
         for(row in forecasts)for(value in row)buf.putFloat(value)
+        buf.put(opportunityGrades.size.toByte())
+        for(grade in opportunityGrades)buf.put(grade.toByte())
     }
 }

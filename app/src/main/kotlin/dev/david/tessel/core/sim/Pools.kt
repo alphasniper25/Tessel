@@ -39,26 +39,28 @@ const val OVERCLOCK_TICKS = 8 * TICK_HZ
  */
 
 class PlayerState {
-    internal var soloArsenal = ArsenalLoadout.EMPTY
-        private set
-    internal var soloArsenalProgress: ArsenalRunProgress? = null
-        private set
+    internal val arsenalLoadouts = Array(MAX_PLAYERS) { ArsenalLoadout.EMPTY }
+    private val arsenalProgress = arrayOfNulls<ArsenalRunProgress>(MAX_PLAYERS)
+    internal val soloArsenal: ArsenalLoadout get() = arsenalLoadouts[0]
+    internal val soloArsenalProgress: ArsenalRunProgress? get() = arsenalProgress[0]
     internal var campaignDifficulty: Difficulty = Difficulty.NORMAL
-    internal fun calibratedArsenal(p: Int): Boolean = p == 0 && soloArsenalProgress != null
+    internal fun calibratedArsenal(p: Int): Boolean = arsenalProgress[p] != null
     internal fun impossibleArsenal(p: Int): Boolean = calibratedArsenal(p) && campaignDifficulty == Difficulty.IMPOSSIBLE
 
-    private var arsenalFactors: Array<FloatArray>? = null
-    private val arsenalBonuses = IntArray(SkillBonus.entries.size)
+    private val arsenalFactors = arrayOfNulls<Array<FloatArray>>(MAX_PLAYERS)
+    private val arsenalBonuses = Array(MAX_PLAYERS) { IntArray(SkillBonus.entries.size) }
 
     internal fun applySoloArsenal(
         loadout: ArsenalLoadout,
         newRun: Boolean,
         progress: ArsenalRunProgress? = null,
-    ) {
-        soloArsenal = loadout
-        soloArsenalProgress = progress
-        if (progress == null) arsenalBonuses.fill(0) else progress.fillBonuses(arsenalBonuses)
-        arsenalFactors = if (loadout.items.isEmpty() && progress == null) null else Array(TankEvolution.entries.size) { frameId ->
+    ) = applyArsenal(0, loadout, newRun, progress)
+
+    internal fun applyArsenal(p: Int, loadout: ArsenalLoadout, newRun: Boolean, progress: ArsenalRunProgress?) {
+        arsenalLoadouts[p] = loadout
+        arsenalProgress[p] = progress
+        if (progress == null) arsenalBonuses[p].fill(0) else progress.fillBonuses(arsenalBonuses[p])
+        arsenalFactors[p] = if (loadout.items.isEmpty() && progress == null) null else Array(TankEvolution.entries.size) { frameId ->
             val frame = TankEvolution.entries[frameId]
             FloatArray(ArsenalStat.entries.size) { statId ->
                 val stat = ArsenalStat.entries[statId]
@@ -67,26 +69,22 @@ class PlayerState {
             }
         }
         if (newRun) {
-            val gain = kotlin.math.ceil(maxHp[0] * loadout.balancedBonus(ArsenalStat.HULL, evolution[0]) / 100f).toInt()
-            maxHp[0] += gain
-            hp[0] += gain
+            val gain = kotlin.math.ceil(maxHp[p] * loadout.balancedBonus(ArsenalStat.HULL, evolution[p]) / 100f).toInt()
+            maxHp[p] += gain
+            hp[p] += gain
         }
     }
 
-    internal fun previewSoloArsenal(source: PlayerState, seat: Int) {
-        if (seat != 0) {
-            applySoloArsenal(ArsenalLoadout.EMPTY, newRun = false)
-            return
-        }
+    internal fun previewArsenal(source: PlayerState, seat: Int) {
         campaignDifficulty = source.campaignDifficulty
-        soloArsenal = source.soloArsenal
-        soloArsenalProgress = source.soloArsenalProgress
-        arsenalFactors = source.arsenalFactors
-        source.arsenalBonuses.copyInto(arsenalBonuses)
+        arsenalLoadouts[0] = source.arsenalLoadouts[seat]
+        arsenalProgress[0] = source.arsenalProgress[seat]
+        arsenalFactors[0] = source.arsenalFactors[seat]
+        source.arsenalBonuses[seat].copyInto(arsenalBonuses[0])
     }
 
     internal fun arsenalFactor(p: Int, stat: ArsenalStat): Float =
-        if (p == 0) arsenalFactors?.get(evolution[p].ordinal)?.get(stat.ordinal) ?: 1f else 1f
+        arsenalFactors[p]?.get(evolution[p].ordinal)?.get(stat.ordinal) ?: 1f
 
     internal fun arsenalBonus(p: Int, stat: ArsenalStat): Float = (arsenalFactor(p, stat) - 1f) * 100f
     internal fun arsenalPoints(p: Int, stat: ArsenalStat): Int =
@@ -111,10 +109,10 @@ class PlayerState {
             arsenalPoints(p, ArsenalStat.HEAL)
 
     private fun arsenalRank(p: Int, rank: ArsenalRank): Int =
-        if (p == 0) soloArsenalProgress?.rank(rank) ?: 0 else 0
+        arsenalProgress[p]?.rank(rank) ?: 0
 
     private fun arsenalPassiveAmount(p: Int, passive: ArsenalPassive): Int =
-        if (p == 0 && soloArsenalProgress?.owns(passive) == true) passive.amount else 0
+        if (arsenalProgress[p]?.owns(passive) == true) passive.amount else 0
 
     private fun arsenalPassiveFactor(p: Int, passive: ArsenalPassive): Float =
         1f + arsenalPassiveAmount(p, passive) * .01f
@@ -181,7 +179,7 @@ class PlayerState {
     fun alive(i: Int) = hp[i] > 0 && present[i]
 
     /** Upgrade levels bought so far, all kinds together. */
-    fun bought(p: Int) = levels[p].sum() + (if (p == 0) soloArsenalProgress?.purchaseCount ?: 0 else 0)
+    fun bought(p: Int) = levels[p].sum() + (arsenalProgress[p]?.purchaseCount ?: 0)
 
     /** Perks taken, as a mask of [Perks] ids. */
     val perks = IntArray(MAX_PLAYERS)
@@ -229,7 +227,7 @@ class PlayerState {
     private val graphMasks=LongArray(MAX_PLAYERS)
     private val graphBonuses=Array(MAX_PLAYERS){IntArray(SkillBonus.entries.size)}
     fun skillMask(p:Int)=graphMasks[p]
-    fun skill(p:Int,bonus:SkillBonus)=graphBonuses[p][bonus.ordinal]+if(p==0)arsenalBonuses[bonus.ordinal]else 0
+    fun skill(p:Int,bonus:SkillBonus)=graphBonuses[p][bonus.ordinal]+arsenalBonuses[p][bonus.ordinal]
     fun setSkills(p:Int,mask:Long){graphMasks[p]=mask and SkillGraph.MASK;dev.david.tessel.core.content.ResearchProgress.fillCombined(graphMasks[p],startingSkillNodes[p],graphBonuses[p])}
     fun seedResearch(p:Int,mask:Long){
         val valid=dev.david.tessel.core.content.ResearchProgress.connectedMask(mask)
@@ -410,11 +408,11 @@ class PlayerState {
 
     /** [bonusHp] comes from the difficulty: Easy starts with more health, Impossible with less. */
     fun reset(count: Int, bonusHp: Int = 0) {
-        soloArsenal = ArsenalLoadout.EMPTY
-        soloArsenalProgress = null
+        arsenalLoadouts.fill(ArsenalLoadout.EMPTY)
+        arsenalProgress.fill(null)
         campaignDifficulty = Difficulty.NORMAL
-        arsenalFactors = null
-        arsenalBonuses.fill(0)
+        arsenalFactors.fill(null)
+        for (seat in arsenalBonuses) seat.fill(0)
         for (i in 0 until MAX_PLAYERS) {
             // A lone player starts dead centre, a team stands in a row around it.
             x[i] = ARENA_W / 2f + (i - (count - 1) / 2f) * 70f

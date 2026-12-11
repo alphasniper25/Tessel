@@ -157,7 +157,7 @@ class Shop {
 
     fun canBuySkill(w:World,p:Int,id:Int):Boolean {
         if (id < 0 || !canSpendSkill(w,p)) return false
-        if (w.players.soloArsenalProgress != null) return false
+        if (w.players.calibratedArsenal(p)) return false
         if (id < SkillGraph.COUNT) return SkillGraph.canBuy(w.players.skillMask(p),id,w.stage,w.players.coins[p])
         if (id >= RunLayers.SIDE_ACTION) {
             val encoded = id - RunLayers.SIDE_ACTION
@@ -258,7 +258,7 @@ class Shop {
     fun locked(p: Int, slot: Int) = locks[p][slot]
 
     internal fun opportunityGrade(w: World, p: Int, upgrade: Int): Int =
-        if (p == 0 && w.playerCount == 1) ArsenalUpgradeOpportunities.grade(w.players.soloArsenal, upgrade) else 0
+        ArsenalUpgradeOpportunities.grade(w.players.arsenalLoadouts[p], upgrade)
 
     internal fun rankCapacity(w: World, p: Int, upgrade: Int): Int =
         ArsenalUpgradeOpportunities.capacity(upgrade, opportunityGrade(w, p, upgrade), w.expandedSoloSkills)
@@ -487,7 +487,7 @@ class Shop {
     }
 
     private fun gearGrades(w: World, p: Int): IntArray? =
-        if (p == 0 && w.playerCount == 1 && w.players.soloArsenal.items.isNotEmpty())
+        if (w.players.arsenalLoadouts[p].items.isNotEmpty())
             IntArray(Upgrades.count) { opportunityGrade(w,p,it) } else null
 
     private fun drawOffer(w: World, p: Int, available: List<Int>, gear: IntArray?): Int {

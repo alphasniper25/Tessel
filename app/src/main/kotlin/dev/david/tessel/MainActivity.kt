@@ -62,6 +62,9 @@ class MainActivity : ComponentActivity() {
         val saves = SoloSaves(profileDir)
         game = GameSurfaceView(this)
         game.ledger = ledger
+        game.coopEquipment = {
+            if (arsenal.available) arsenal.state.value.snapshot() else dev.david.tessel.core.equipment.ArsenalLoadout.EMPTY
+        }
         lobby = CoopLobby(this, game,profileDir)
         updater = ViewModelProvider(this)[Updater::class.java]
 
