@@ -88,7 +88,7 @@ class AbilityShopData(
                     val tier=w.shop.rarity(seat,slot)
                     scratch.cardQuality[0]=UpgradeOffers.withQuality(scratch.cardQuality[0],id,tier)
                     val previous = scratch.rankPowerBonus[0][id]
-                    scratch.rankPowerBonus[0][id] += Upgrades.rankPower(id,levels,tier)
+                    scratch.rankPowerBonus[0][id] += Upgrades.rankPower(id,levels,tier,w.expandedSoloSkills)
                     val hp=Upgrades.purchaseHp(id,levels,tier) + Upgrades.bonusHp(id,scratch.rankPowerBonus[0][id]) - Upgrades.bonusHp(id,previous)
                     scratch.maxHp[0]+=hp
                     scratch.hp[0]=(scratch.hp[0]+hp).coerceAtMost(scratch.maxHp[0])

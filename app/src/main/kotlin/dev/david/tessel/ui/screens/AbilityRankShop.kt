@@ -254,6 +254,7 @@ private fun UpgradeInspector(shop:ShopView,id:Int,onClose:()->Unit,onBuy:(Int)->
     val c=Theme.colors;val data=shop.ability?:return
     if(id !in 0 until Upgrades.count)return
     val offer=shop.offers.firstOrNull{!it.empty&&it.upgradeId==id}
+    val strength = offer?.let { Upgrades.offerStrengthPercent(id,it.rarity,data.expandedSolo) }
     val owned = data.ranks[id]
     val gearGrade = data.opportunityGrades.getOrElse(id) { 0 }
     val cap = ArsenalUpgradeOpportunities.capacity(id, gearGrade, data.expandedSolo)
@@ -271,7 +272,7 @@ private fun UpgradeInspector(shop:ShopView,id:Int,onClose:()->Unit,onBuy:(Int)->
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
                 Column(Modifier.weight(1f)){
                     FitText(Upgrades.cardName(id,shop.frame),18f,c.ink,Modifier.fillMaxWidth(),true)
-                    FitText(if(offer!=null)"${offer.rarity.label} · ${offer.rarity.strengthPercent}% strength"
+                    FitText(if(offer!=null)"${offer.rarity.label} · $strength% strength"
                         else if(nextRankStage>shop.stage) "Next rank at stage $nextRankStage" else "Not offered",
                         13f,tint,Modifier.fillMaxWidth())
                 }
@@ -286,7 +287,7 @@ private fun UpgradeInspector(shop:ShopView,id:Int,onClose:()->Unit,onBuy:(Int)->
                     drawCircle(if(active)tint else c.ink3.copy(alpha=.50f),rr,at,style=Stroke(.8.dp.toPx()))
                 }
             }
-            val description=if(offer!=null)Upgrades.offerBlurb(id,offer.levels,shop.frame,offer.rarity)
+            val description=if(offer!=null)Upgrades.offerBlurb(id,offer.levels,shop.frame,offer.rarity,data.expandedSolo)
                 else if(UpgradeOffers.hasQuality(id))"One rank · effect depends on rarity"
                 else Upgrades.cardBlurb(id,1,shop.frame)
             FitText(description,12f,c.ink2,Modifier.fillMaxWidth().height(if(compact)29.dp else 38.dp),maxLines=3)

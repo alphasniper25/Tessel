@@ -359,7 +359,7 @@ class Shop {
         pl.coins[p] -= paid
         pl.upgradeSpent[p][u] = (pl.upgradeSpent[p][u].toLong()+paid).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
         val previous = pl.rankPowerBonus[p][u]
-        pl.rankPowerBonus[p][u] += Upgrades.rankPower(u,n,rarity(p,slot))
+        pl.rankPowerBonus[p][u] += Upgrades.rankPower(u,n,rarity(p,slot),w.expandedSoloSkills)
         pl.levels[p][u] += n
         pl.cardQuality[p]=UpgradeOffers.withQuality(pl.cardQuality[p],u,rarity(p,slot))
         val addedHp=Upgrades.purchaseHp(u,n,rarity(p,slot)) + Upgrades.bonusHp(u,pl.rankPowerBonus[p][u]) - Upgrades.bonusHp(u,previous)

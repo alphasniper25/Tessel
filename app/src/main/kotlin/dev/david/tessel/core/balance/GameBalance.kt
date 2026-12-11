@@ -2,7 +2,7 @@
 package dev.david.tessel.core.balance
 
 object GameBalance {
-    const val CHECKSUM = "3a2c9b2b146bc4442065bc75fc01a19bea8239c5074b85cd2c154145552a3655"
+    const val CHECKSUM = "8b742992c5dad712e478bcf675c61c3df20632e09ad32c4bad641c32d268d373"
     class ArsenalCrate(
         val singlePrice: Int,
         val bundlePrice: Int,
@@ -315,6 +315,13 @@ object GameBalance {
             const val soloOpeningRanksPercent: Int = 55
             const val soloFinalRankStage: Int = 46
             const val soloResistanceCapPercent: Int = 45
+            object SoloRepeatableStrength {
+                const val common: Int = 110
+                const val uncommon: Int = 135
+                const val rare: Int = 170
+                const val epic: Int = 215
+                const val legendary: Int = 250
+            }
             const val rareExtraSlots: Int = 1
             const val legendaryExtraSlots: Int = 2
             const val directDamageExtraSlots: Int = 1

@@ -1972,7 +1972,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             offers += ShopOffer(
                 slot = slot,
                 name = Upgrades.cardName(u,pl.evolution[me]),
-                blurb = Upgrades.offerBlurb(u,s.levelsBought(world,me,slot),pl.evolution[me],s.rarity(me,slot)),
+                blurb = Upgrades.offerBlurb(u,s.levelsBought(world,me,slot),pl.evolution[me],s.rarity(me,slot),world.expandedSoloSkills),
                 level = pl.levels[me][u],
                 maxLevel = s.rankCapacity(world, me, u),
                 price = s.price(world, me, slot),

@@ -355,6 +355,16 @@
             "soloOpeningRanksPercent": {"type":"integer","minimum":25,"maximum":100},
             "soloFinalRankStage": {"type":"integer","minimum":20,"maximum":49},
             "soloResistanceCapPercent": {"type":"integer","minimum":1,"maximum":60},
+            "soloRepeatableStrength": {
+              "type": "object",
+              "properties": {
+                "common": {"type":"integer","minimum":100,"maximum":250},
+                "uncommon": {"type":"integer","minimum":100,"maximum":250},
+                "rare": {"type":"integer","minimum":100,"maximum":250},
+                "epic": {"type":"integer","minimum":100,"maximum":250},
+                "legendary": {"type":"integer","minimum":100,"maximum":250}
+              }
+            },
             "rareExtraSlots": {
               "type": "integer",
               "minimum": 0,

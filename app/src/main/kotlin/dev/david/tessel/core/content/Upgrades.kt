@@ -1,6 +1,7 @@
 package dev.david.tessel.core.content
 
 import dev.david.tessel.core.balance.GameBalance as B
+import dev.david.tessel.core.balance.GameBalance.Arsenal.CombatTree.SoloRepeatableStrength
 
 import kotlin.math.pow
 import kotlin.math.roundToInt
@@ -216,16 +217,29 @@ object Upgrades {
         val extra = base * percent / 100f
         return if(stat==UpgradeStat.MAX_HP || stat==UpgradeStat.HEAL)extra.roundToInt().toFloat() else extra
     }
-    fun rankPower(id:Int, ranks:Int, tier:CardRarity):Int =
-        if (UpgradeOffers.hasQuality(id)) 0 else ranks * (tier.strengthPercent - 100)
+    /** New solo repeatable ranks store their resolved bonus. Older ranks and quality cards keep theirs. */
+    fun offerStrengthPercent(id: Int, tier: CardRarity, expandedSolo: Boolean = false): Int {
+        if (!expandedSolo || UpgradeOffers.hasQuality(id)) return tier.strengthPercent
+        return when (tier) {
+            CardRarity.COMMON -> SoloRepeatableStrength.common
+            CardRarity.UNCOMMON -> SoloRepeatableStrength.uncommon
+            CardRarity.RARE -> SoloRepeatableStrength.rare
+            CardRarity.EPIC -> SoloRepeatableStrength.epic
+            CardRarity.LEGENDARY -> SoloRepeatableStrength.legendary
+        }
+    }
+
+    fun rankPower(id:Int, ranks:Int, tier:CardRarity, expandedSolo:Boolean=false):Int =
+        if (UpgradeOffers.hasQuality(id)) 0 else ranks * (offerStrengthPercent(id,tier,expandedSolo) - 100)
     fun bonusHp(id:Int,percent:Int)=qualityBonus(amount(id,UpgradeStat.MAX_HP),UpgradeStat.MAX_HP,percent).toInt()
     fun purchaseHp(id:Int,ranks:Int,tier:CardRarity)=(ranks*scaledAmount(id,UpgradeStat.MAX_HP,amount(id,UpgradeStat.MAX_HP),tier)).toInt()
 
-    fun offerBlurb(id:Int,ranks:Int,frame:TankEvolution,tier:CardRarity):String {
+    fun offerBlurb(id:Int,ranks:Int,frame:TankEvolution,tier:CardRarity,expandedSolo:Boolean=false):String {
         if(!UpgradeOffers.hasQuality(id)){
-            return if (tier == CardRarity.COMMON) cardBlurb(id,ranks,frame)
-                else if (ranks == 1) "One slot at ${tier.strengthPercent}% of standard rank strength"
-                else "$ranks × ${tier.strengthPercent}% rank strength"
+            val strength = offerStrengthPercent(id,tier,expandedSolo)
+            return if (strength == 100) cardBlurb(id,ranks,frame)
+                else if (ranks == 1) "One slot at $strength% of standard rank strength"
+                else "$ranks × $strength% rank strength"
         }
         fun amountFor(stat:UpgradeStat)=scaledAmount(id,stat,amount(id,stat),tier)
         fun pct(stat:UpgradeStat,factor:Float=1f):String {

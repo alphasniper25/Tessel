@@ -134,6 +134,10 @@ def check_relationships(data, schema):
     odds = [rarity[grade] for grade in ("common", "uncommon", "rare", "epic", "legendary", "mythic")]
     require(sum(odds) == 100 and odds == sorted(odds, reverse=True),
             "arsenal.rarity", "descending rarity probabilities must sum to 100")
+    solo_strength = data["arsenal"]["combatTree"]["soloRepeatableStrength"]
+    strength = [solo_strength[grade] for grade in ("common", "uncommon", "rare", "epic", "legendary")]
+    require(strength == sorted(set(strength)), "arsenal.combatTree.soloRepeatableStrength",
+            "rank strength must increase with rarity")
     for kind, crate in data["arsenal"]["crates"].items():
         path = f"arsenal.crates.{kind}"
         grades = ("common", "uncommon", "rare", "epic", "legendary", "mythic")

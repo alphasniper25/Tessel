@@ -621,6 +621,13 @@
       "soloOpeningRanksPercent": 55,
       "soloFinalRankStage": 46,
       "soloResistanceCapPercent": 45,
+      "soloRepeatableStrength": {
+        "common": 110,
+        "uncommon": 135,
+        "rare": 170,
+        "epic": 215,
+        "legendary": 250
+      },
       "rareExtraSlots": 1,
       "legendaryExtraSlots": 2,
       "directDamageExtraSlots": 1,
