@@ -57,7 +57,6 @@ import dev.david.tessel.ui.screens.BossPracticeControls
 import dev.david.tessel.ui.screens.NoticeCard
 import dev.david.tessel.ui.screens.R4ChallengesScreen
 import dev.david.tessel.ui.screens.R4EquipmentScreen
-import dev.david.tessel.ui.screens.R4EquipmentTab
 import dev.david.tessel.ui.screens.R4ShopScreen
 import dev.david.tessel.ui.screens.R4ShopTab
 import dev.david.tessel.ui.screens.UpgradeWorkspace
@@ -160,7 +159,6 @@ private fun PreviewArsenal(route: PreviewRoute, fixture: ArsenalInventory, close
     when {
         route == PreviewRoute.FORGE || route == PreviewRoute.EQUIPMENT -> R4EquipmentScreen(
             store, forgeLedger, TankEvolution.BASIC, close,
-            initialTab = if (route == PreviewRoute.FORGE) R4EquipmentTab.Forge else R4EquipmentTab.Equipment,
             developer = true,
         )
         route==PreviewRoute.MARKET -> R4ShopScreen(store,ledger,PREVIEW_DAY,close,R4ShopTab.Gear,

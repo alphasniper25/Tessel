@@ -19,7 +19,6 @@ import dev.david.tessel.platform.store.LedgerStore
 import dev.david.tessel.ui.screens.R4AccountFixture
 import dev.david.tessel.ui.screens.R4ChallengesScreen
 import dev.david.tessel.ui.screens.R4EquipmentScreen
-import dev.david.tessel.ui.screens.R4EquipmentTab
 import dev.david.tessel.ui.screens.R4GarageScreen
 import dev.david.tessel.ui.screens.R4ShopScreen
 import dev.david.tessel.ui.screens.R4ShopTab
@@ -80,12 +79,20 @@ abstract class R4AccountScreenshotCases {
         save("garage-picker", picker)
     }
 
-    @Test fun equipment() {
-        val f = R4AccountFixture(folder.root)
+    @Test fun equipmentWorkshopShowsThreeColumnsAndEngineSubtypes() {
+        val f = R4AccountFixture(folder.root, garageMaster = true)
         ui.setContent { TesselTheme { R4EquipmentScreen(f.store, f.wallet.state.value, TankEvolution.BASIC, {}) } }
         ui.onNodeWithTag("r4-equipment-items").assertIsDisplayed()
         ui.onNodeWithTag("r4-equip").assertIsDisplayed()
-        capture("equipment")
+        for (slot in ArsenalSlot.base) ui.onNodeWithTag("workshop-type-${slot.name}").assertIsDisplayed()
+        capture("workshop")
+        ui.onNodeWithTag("workshop-type-ENGINE").performClick()
+        ui.onNodeWithTag("workshop-heading-ENGINE").assertIsDisplayed()
+        ui.onNodeWithTag("workshop-heading-REAR_VENTS").assertIsDisplayed()
+        capture("workshop-engine")
+        ui.onNodeWithTag("r4-equipment-items").performScrollToKey("workshop-group-${ArsenalSlot.EXHAUST_EFFECT.id}")
+        ui.onNodeWithTag("workshop-heading-EXHAUST_EFFECT").assertIsDisplayed()
+        capture("workshop-exhaust")
     }
 
     @Test fun shopShelves() {
@@ -149,7 +156,7 @@ abstract class R4AccountScreenshotCases {
         capture("shop-infinite-gems")
     }
 
-    @Test fun forgeShowsAllSixSlotsAndPlaysRerollOnTheSharedScreen() {
+    @Test fun workshopShowsAllSixSlotsAndPlaysRerollImmediately() {
         val target = ArsenalCatalog.generate(1, 142, ArsenalSlot.BARREL, ArsenalRarity.MYTHIC, modifierCount = 6)
         val gear = listOf(target, ArsenalCatalog.generate(2, 143, ArsenalSlot.ENGINE, ArsenalRarity.RARE),
             ArsenalCatalog.generate(3, 144, ArsenalSlot.BODY, ArsenalRarity.EPIC))
@@ -160,11 +167,9 @@ abstract class R4AccountScreenshotCases {
             TesselTheme { R4EquipmentScreen(store, ledger, TankEvolution.BASIC, {}, developer = true) }
         }
         ui.onNodeWithTag("r4-equipment-items").assertIsDisplayed()
-        capture("equipment-mythic")
-        ui.onNodeWithTag("equipment-forge").performClick()
         repeat(6) { ui.onNodeWithTag("forge-lock-$it").assertIsDisplayed() }
         ui.onNodeWithTag("forge-action-reroll").assertIsEnabled()
-        capture("forge-healthy")
+        capture("workshop-mythic-healthy")
         ui.mainClock.autoAdvance = false
         try {
             ui.onNodeWithTag("forge-action-reroll").performClick()
@@ -172,18 +177,18 @@ abstract class R4AccountScreenshotCases {
             ui.mainClock.advanceTimeBy(210)
             ui.onNodeWithTag("forge-action-reroll").assertIsNotEnabled()
             ui.onNodeWithTag("forge-confirm").assertDoesNotExist()
-            save("forge-reroll-animation", ui.onRoot().captureToImage().asAndroidBitmap())
+            save("workshop-reroll-animation", ui.onRoot().captureToImage().asAndroidBitmap())
             ui.mainClock.advanceTimeBy(1_000)
         } finally {
             ui.mainClock.autoAdvance = true
         }
         ui.runOnIdle { check(store.configureForgeTestItem(target.id, 0, true)) }
         ui.onNodeWithTag("forge-action-reroll").assertIsNotEnabled()
-        capture("forge-broken")
+        capture("workshop-mythic-broken")
         ui.runOnIdle { check(store.configureForgeTestItem(target.id, 0, false)) }
         ui.onNodeWithTag("forge-action-reroll").assertIsEnabled()
         ui.onNodeWithTag("forge-risk").assertIsDisplayed()
-        capture("forge")
+        capture("workshop-mythic-cracked")
     }
 
     @Test fun challenges() {

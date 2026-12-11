@@ -112,9 +112,8 @@ class GarageMasterInteractionTest {
         ui.setContent {
             TesselTheme { R4EquipmentScreen(f.store, f.wallet.state.value, TankEvolution.BASIC, {}) }
         }
-        ui.onNodeWithTag("forge-sort-type").performClick()
-        ui.onNodeWithText("Barrel").performClick()
-        ui.onNodeWithTag("r4-equipment-rarity").performClick().assertTextEquals("Rarity: Highest")
+        ui.onNodeWithTag("workshop-type-BARREL").performClick().assertIsSelected()
+        ui.onNodeWithTag("r4-equipment-rarity").performClick()
         ui.onNodeWithTag("r4-equipment-items").performScrollToKey(muzzle.id)
         ui.onNodeWithTag("r4-owned-${muzzle.id}").performClick()
         ui.onNodeWithText("Visual equipment").assertExists()

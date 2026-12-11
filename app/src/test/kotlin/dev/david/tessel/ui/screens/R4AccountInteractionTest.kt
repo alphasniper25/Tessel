@@ -3,6 +3,7 @@ package dev.david.tessel.ui.screens
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import dev.david.tessel.core.content.TankEvolution
@@ -52,23 +53,36 @@ class R4AccountInteractionTest {
     }
 
     @Config(qualifiers = "w740dp-h320dp-land-night-240dpi")
-    @Test fun equipmentAndForgeShareSelectionFiltersAndScroll() {
+    @Test fun workshopShowsImmediateActionsAndKeepsAllSixTypeFiltersVisible() {
         val fixture = R4AccountFixture(folder.root, garageMaster = true)
-        val target = fixture.items.last().id
+        val engine = fixture.items.first { it.slot == ArsenalSlot.ENGINE }
+        var returnedHome = false
         ui.setContent {
             val ledger by fixture.wallet.state.collectAsState()
-            TesselTheme { R4EquipmentScreen(fixture.store, ledger, TankEvolution.BASIC, {}) }
+            TesselTheme { R4EquipmentScreen(fixture.store, ledger, TankEvolution.BASIC, { returnedHome = true }) }
         }
-        ui.onNodeWithTag("r4-equipment-rarity").performClick()
-        ui.onNodeWithTag("r4-equipment-items").performScrollToKey(target)
-        ui.onNodeWithTag("r4-owned-$target").performClick().assertIsSelected()
-        ui.onNodeWithTag("equipment-forge").performClick()
-        ui.onNodeWithTag("equipment-tab-forge").assertIsSelected()
-        ui.onNodeWithTag("r4-owned-$target").assertIsSelected().assertIsDisplayed()
-        ui.onNodeWithTag("r4-equipment-rarity").assertTextEquals("Rarity: Highest")
+        for (slot in ArsenalSlot.base) ui.onNodeWithTag("workshop-type-${slot.name}").assertIsDisplayed()
+        val type = ui.onNodeWithTag("workshop-type-ENGINE")
+        type.performClick().assertIsSelected()
+        ui.onNodeWithTag("workshop-heading-ENGINE").assertIsDisplayed()
+        ui.onNodeWithTag("r4-owned-${engine.id}").assertIsSelected()
+        ui.onNodeWithTag("r4-equip").assertIsDisplayed()
+        ui.onNodeWithTag("r4-favorite").assertIsDisplayed()
+        ui.onNodeWithTag("forge-action-reroll").assertIsDisplayed()
+        ui.onNodeWithTag("forge-action-repair").assertIsDisplayed()
+        ui.onNodeWithTag("forge-action-dismantle").assertIsDisplayed()
+        ui.onNodeWithTag("r4-equipment-items").performScrollToKey("workshop-group-${ArsenalSlot.EXHAUST_EFFECT.id}")
+        ui.onNodeWithTag("workshop-heading-EXHAUST_EFFECT").assertIsDisplayed()
+        type.performClick().assertIsNotSelected()
+
+        val rarity = ui.onNodeWithTag("r4-equipment-rarity")
+        for (order in listOf("Highest first", "Lowest first", "Off")) {
+            rarity.performClick().assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, order))
+        }
+        ui.onNodeWithTag("forge-favorites").performClick().assertIsSelected()
+        ui.onNodeWithTag("equipment-ability").performClick().assertIsSelected()
         ui.onNodeWithTag("equipment-back").performClick()
-        ui.onNodeWithTag("equipment-tab-equipment").assertIsSelected()
-        ui.onNodeWithTag("r4-owned-$target").assertIsSelected().assertIsDisplayed()
+        ui.runOnIdle { assertEquals(true, returnedHome) }
     }
 
     @Test fun forgeRetainsSelectionAndProtectsFavoritesAndAssignmentsFromDismantling() {
@@ -79,15 +93,13 @@ class R4AccountInteractionTest {
         val funds = fixture.wallet.state.value.gold
         ui.setContent {
             val ledger by fixture.wallet.state.collectAsState()
-            TesselTheme { R4EquipmentScreen(fixture.store, ledger, TankEvolution.BASIC, {}, initialTab = R4EquipmentTab.Forge) }
+            TesselTheme { R4EquipmentScreen(fixture.store, ledger, TankEvolution.BASIC, {}) }
         }
         ui.onNodeWithTag("r4-owned-$protected").performClick()
         ui.onNodeWithTag("forge-action-dismantle").assertIsNotEnabled()
         ui.onNodeWithTag("r4-equipment-items").performScrollToKey(target)
         ui.onNodeWithTag("r4-owned-$target").performClick()
         ui.onNodeWithTag("r4-equipment-rarity").performClick()
-        ui.onNodeWithTag("forge-sort-type").performClick()
-        ui.onNodeWithText("Group by type").performClick()
         ui.onNodeWithTag("r4-equipment-items").performScrollToKey(target)
         ui.onNodeWithTag("r4-owned-$target").assertIsSelected()
         ui.onNodeWithTag("forge-action-dismantle").assertIsEnabled().performClick()
@@ -197,7 +209,7 @@ class R4AccountInteractionTest {
         val quote = checkNotNull(store.forgeQuote(item.id, ArsenalForgeAction.REROLL))
         ui.setContent {
             val ledger by wallet.state.collectAsState()
-            TesselTheme { R4EquipmentScreen(store, ledger, TankEvolution.BASIC, {}, initialTab = R4EquipmentTab.Forge) }
+            TesselTheme { R4EquipmentScreen(store, ledger, TankEvolution.BASIC, {}) }
         }
         ui.onNodeWithTag("forge-action-reroll").assertIsNotEnabled()
         ui.runOnIdle { wallet.setTestWallet(gold = true, gems = false) }

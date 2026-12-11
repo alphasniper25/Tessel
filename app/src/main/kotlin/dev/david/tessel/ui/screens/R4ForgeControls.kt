@@ -34,7 +34,7 @@ import dev.david.tessel.ui.theme.Theme
 internal fun ForgeControls(
     item: ArsenalItem?, quotes: Map<ArsenalForgeAction, ArsenalForgeQuote>, ledger: Ledger, busy: Boolean,
     modifier: Modifier, reveal: Modifier, onAction: (ArsenalForgeQuote) -> Unit,
-    lock: (Int, Boolean) -> Unit, unlockAll: () -> Unit,
+    lock: (Int, Boolean) -> Unit, unlockAll: () -> Unit, management: @Composable () -> Unit,
 ) {
     val c = Theme.colors
     Column(modifier.r4Panel().padding(5.dp).testTag("r4-forge"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -53,14 +53,10 @@ internal fun ForgeControls(
         val reroll = quotes[ArsenalForgeAction.REROLL]
         val issue = reroll?.let { forgeIssue(it, ledger) }
         val risk = reroll?.breakChanceBp ?: 0
-        Row(Modifier.fillMaxWidth().height(17.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            when {
-                risk > 0 -> FitText("${forgePercent(risk)} break risk", 12f, c.danger,
-                    Modifier.weight(1f).testTag("forge-risk"), true)
-                issue != null -> FitText(issue, 11f, if (item.broken) c.danger else c.ink2, Modifier.weight(1f))
-                else -> Spacer(Modifier.weight(1f))
-            }
+        when {
+            risk > 0 -> FitText("${forgePercent(risk)} break risk", 12f, c.danger,
+                Modifier.fillMaxWidth().testTag("forge-risk"), true)
+            issue != null -> FitText(issue, 11f, if (item.broken) c.danger else c.ink2, Modifier.fillMaxWidth())
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             ForgeActionButton(reroll, ArsenalForgeAction.REROLL, ledger, busy, Modifier.weight(1f), onAction)
@@ -70,9 +66,10 @@ internal fun ForgeControls(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             ForgeActionButton(quotes[ArsenalForgeAction.DISMANTLE], ArsenalForgeAction.DISMANTLE, ledger, busy,
                 Modifier.weight(1f), onAction)
-            DepotAction("Unlock all", unlockAll, Modifier.weight(1f).height(32.dp).testTag("forge-unlock-all"),
+            DepotAction("Unlock all", unlockAll, Modifier.weight(1f).height(30.dp).testTag("forge-unlock-all"),
                 enabled = !busy && !item.broken && item.modifiers.any { it.locked })
         }
+        management()
     }
 }
 
@@ -157,7 +154,7 @@ private fun ForgeActionButton(
     val caption = if (quote != null && (quote.blocked == null || action != ArsenalForgeAction.DISMANTLE)) {
         "$label \u00b7 ${forgeAmounts(quote)}"
     } else label
-    DepotAction(caption, { if (quote != null) perform(quote) }, modifier.height(33.dp)
+    DepotAction(caption, { if (quote != null) perform(quote) }, modifier.height(30.dp)
         .testTag("forge-action-${action.name.lowercase()}").semantics { if (issue != null) stateDescription = issue },
         enabled = quote != null && issue == null && !busy,
         primary = action == ArsenalForgeAction.REROLL || action == ArsenalForgeAction.REPAIR && quote?.item?.broken == true)
