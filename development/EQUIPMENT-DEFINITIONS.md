@@ -22,4 +22,4 @@ SAMPLE_ENGINE(
 
 The historical disabled damage bit now represents Broken. A zero-durability item without that bit remains usable as Cracked. This keeps ledger and frozen solo checkpoint records readable with their existing IDs and binary layout.
 
-ArsenalForgeStoreTest covers wear, locks, wallet updates, preset preservation and old records. ScreenshotsR4Account covers Option D in compact and wide landscape. ScreenshotsR4ForgeWear captures the shared geometric renderer across the existing equipment catalog. Forge test items and forced damage live in the disposable developer inventory.
+ArsenalForgeStoreTest covers wear, locks, wallet updates, preset preservation and old records. ScreenshotsR4Account covers the Layout F Workshop in compact and wide landscape. ScreenshotsR4ForgeWear captures the shared geometric renderer across the existing equipment catalog. Forge test items and forced damage live in the disposable developer inventory.

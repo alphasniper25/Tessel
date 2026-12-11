@@ -144,6 +144,14 @@ def check_relationships(data, schema):
                 path, "Legendary crates guarantee Rare or better")
         require(crate["singlePrice"] <= crate["bundlePrice"] <= 10 * crate["singlePrice"],
                 path, "invalid bundle price")
+    standard = data["arsenal"]["crates"]["standard"]
+    legendary = data["arsenal"]["crates"]["legendary"]
+    gold_cost = min(10 * standard["singlePrice"], standard["bundlePrice"])
+    gem_cost = min(10 * legendary["singlePrice"], legendary["bundlePrice"])
+    for grade, forge in data["arsenal"]["forge"].items():
+        liquidation = 10 * (forge["dismantleGold"] * gem_cost + forge["dismantleGems"] * gold_cost)
+        require(liquidation < gold_cost * gem_cost, f"arsenal.forge.{grade}",
+                "combined dismantling rewards must be worth less than one crate")
     modifier_rarities = data["arsenal"]["modifierRarities"]
     modifier_grades = ("COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY", "MYTHIC")
     for grade, capacity in zip(modifier_grades, range(1, 7)):
