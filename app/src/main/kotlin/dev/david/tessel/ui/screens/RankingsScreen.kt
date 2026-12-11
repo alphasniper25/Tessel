@@ -1,5 +1,6 @@
 package dev.david.tessel.ui.screens
 
+import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -15,6 +16,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import dev.david.tessel.core.content.Difficulty
 import dev.david.tessel.platform.account.ArenaClient
+import dev.david.tessel.platform.account.ArenaCompetitions
 import dev.david.tessel.platform.account.ArenaEntry
 import dev.david.tessel.platform.account.ArenaException
 import dev.david.tessel.platform.account.ArenaPeriod
@@ -32,6 +34,8 @@ private enum class RankingTab(val label: String) {
 private enum class ArenaWindow(val key: String, val label: String) {
     WEEKLY("weekly", "Weekly"), MONTHLY("monthly", "Monthly")
 }
+
+private data class ArenaHistoryIndex(val periods: ArenaCompetitions, val playerId: String?)
 
 private enum class ArenaMode(val key: String, val label: String) {
     SOLO("solo", "Solo"), MULTIPLAYER("multiplayer", "Multiplayer")
@@ -114,7 +118,7 @@ internal fun RankingsScreen(
                         }
                         if (state is ArenaRead.Ready) {
                             val board = state.value
-                            BoardTable(board.period, board.entries, board.self, board.totalPlayers, clockSeconds)
+                            BoardTable(board.period, board.entries, board.self, board.totalPlayers, clockSeconds, board.generatedAt)
                         } else ArenaLoading(state, onProfile, retry)
                     }
                     RankingTab.PREVIOUS -> PastArenaBoards(client, window, "$difficultyKey/${mode.key}", reload,
@@ -140,12 +144,22 @@ private fun ColumnScope.PastArenaBoards(
     clockSeconds: () -> Long, onProfile: (() -> Unit)?, retry: () -> Unit,
 ) {
     val c = Theme.colors
-    val history = arenaRead(client, reload) { competitions() }
+    val history = arenaRead(client, reload) {
+        val periods = competitions()
+        val playerId = if (periods.recentFinalized.isEmpty()) null else {
+            try {
+                profile().playerId
+            } catch (e: ArenaException) {
+                if (e.status == 400) null else throw e
+            }
+        }
+        ArenaHistoryIndex(periods, playerId)
+    }
     if (history !is ArenaRead.Ready) {
         ArenaLoading(history, onProfile, retry)
         return
     }
-    val periods = history.value.recentFinalized.filter { it.kind == window.key }
+    val periods = history.value.periods.recentFinalized.filter { it.kind == window.key }
     if (periods.isEmpty()) {
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             FitText("No finalized ${window.label.lowercase(Locale.ROOT)} results yet.", 16f, c.ink2,
@@ -165,22 +179,27 @@ private fun ColumnScope.PastArenaBoards(
     val state = arenaRead(client, listOf(key, reload)) { results(key) }
     if (state is ArenaRead.Ready) {
         val board = state.value.boards[boardKey]
-        BoardTable(state.value.period, board?.entries.orEmpty(), null, board?.totalPlayers ?: 0, clockSeconds)
+        val entries = board?.entries.orEmpty()
+        val player = history.value.playerId
+        BoardTable(state.value.period, entries, entries.firstOrNull { it.playerId == player },
+            board?.totalPlayers ?: 0, clockSeconds)
     } else ArenaLoading(state, onProfile, retry, forHistory = true)
 }
 
 @Composable
 private fun ColumnScope.BoardTable(
     period: ArenaPeriod, entries: List<ArenaEntry>, self: ArenaEntry?, totalPlayers: Int,
-    clockSeconds: () -> Long,
+    clockSeconds: () -> Long, generatedAt: Instant? = null,
 ) {
     val c = Theme.colors
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         FitText(period.key, 14f, c.accent, Modifier.weight(1f), true)
         val deadline = if (period.status == "finalized") "Finalized" else {
-            val seconds by produceState(clockSeconds(), period.endsAt) {
+            val receivedAt = remember(period.key, generatedAt) { SystemClock.elapsedRealtime() }
+            val seconds by produceState(generatedAt?.epochSecond ?: clockSeconds(), period.endsAt, generatedAt) {
                 while (true) {
-                    value = clockSeconds()
+                    value = generatedAt?.let { it.epochSecond + (SystemClock.elapsedRealtime() - receivedAt) / 1_000 }
+                        ?: clockSeconds()
                     delay(1_000)
                 }
             }
