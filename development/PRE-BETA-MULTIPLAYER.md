@@ -18,7 +18,7 @@ Contracts use the existing personal catalog. Host validation ties the choice to 
 
 ## Verification and release gate
 
-The Build 90 verifier deliberately pins Android client files alongside the frozen services. It reports the intended Wire 40 changes in `CampaignMessages.kt`, `ClientSession.kt`, `HostSession.kt`, `LobbyReady.kt`, `Protocol.kt`, `Wire.kt` and `CoopLobby.kt`. The fast release gate remains blocked pending acceptance of the changed Android protocol. Its expected hashes were preserved.
+The Build 90 verifier deliberately pins Android client files alongside the frozen services. It reports the intended Wire 40 changes in `CampaignMessages.kt`, `ClientSession.kt`, `HostSession.kt`, `LobbyReady.kt`, `Protocol.kt`, `Wire.kt` and `CoopLobby.kt`. The owner explicitly chose to keep the existing pins and hold publication. The release checker and its pinned hashes remain unchanged.
 
 The server tree remains `35a52c62c5f0e286441f59f40205856e9185f7b2`, accounts `10f1dd237eba68e9e6ce6a3bc358a77d81afea5e`, and lobbies `6fe66d596d2a41f42520b09f683f675e95b0edc6`. The diff from `5aaa063` for `server/`, `accounts/`, `lobbies/`, `.github/` and Android `RelayTransport.kt` is empty. The frozen production Ubuntu services were outside this change.
 
