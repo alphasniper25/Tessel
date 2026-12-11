@@ -1,6 +1,7 @@
 # Current checkpoint
 
-- Branch `feature/arsenal-mvp`. The public updater serves [Experimental Build 97](development/ARSENAL-MVP-TRACKER.md#experimental-build-97) from source `f8d8ff1`. Build 96 is archived for rollback.
+- Branch `feature/arsenal-mvp`. The public updater serves [Experimental Build 98](development/ARSENAL-MVP-TRACKER.md#experimental-build-98) from source `aaafe2c`. Build 97 is archived for rollback.
+- The [Workshop and crate verification](development/balance/WORKSHOP-CRATE-VERIFICATION.md) records the new crate odds and prices, native economy measurements and unchanged paired combat outcomes.
 - The [master equipment verification](development/balance/MASTER-EQUIPMENT-VERIFICATION.md) records the unified Option D workspace, Forge economy and campaign experiments. Physical-phone update and late Impossible playtesting are next.
 - The [UI, equipment and progression polish](development/ARSENAL-MVP-TRACKER.md#ui-equipment-and-progression-polish) is a source-only checkpoint at `6734809`. Device feedback is the next release checkpoint.
 - The [combat, upgrade tree and tank motion checkpoint](development/ARSENAL-MVP-TRACKER.md#combat-upgrade-tree-and-tank-motion) adds calibrated solo gameplay, a restored campaign shop tree and native motion replay evidence, shipped in Build 95.
