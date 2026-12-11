@@ -149,7 +149,7 @@ class CoreFight(private val w: World) {
         if (e.type[j] != Bestiary.CORE || e.mode[j] != 1) return false
         e.mode[j] = 2
         e.modeTicks[j] = 0
-        val hp = CoreRules.HP_SECOND * w.bossHpScale() * w.devHealth[Bestiary.CORE]
+        val hp = CoreRules.HP_SECOND * w.bossHpScale() * w.soloBossHull(Bestiary.CORE) * w.devHealth[Bestiary.CORE]
         e.hp[j] = hp
         e.maxHp[j] = hp
         strike = STRIKE_NONE
@@ -158,7 +158,7 @@ class CoreFight(private val w: World) {
         if(w.devAllBosses)return true
         for (k in 0 until SLOTS) {
             val type = Bestiary.bossOrder[k]
-            val i = w.spawnEnemy(type, slotX(k), slotY(k))
+            val i = w.spawnEnemy(type, slotX(k), slotY(k), scriptedEscort = true)
             if (i < 0) continue
             e.elite[i] = Elite.TETHERED
             e.mode[i] = 1

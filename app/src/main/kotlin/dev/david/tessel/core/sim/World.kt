@@ -855,10 +855,12 @@ class World(seed: Long = 1L) {
     var onEncounter: ((Int,Int)->Unit)? = null
     var onDefeat: ((Int,Int)->Unit)? = null
 
-    fun spawnEnemy(type: Int, x: Float, y: Float): Int {
+    fun spawnEnemy(type: Int, x: Float, y: Float, scriptedEscort: Boolean = false): Int {
         val def = Bestiary.of(type)
         val lancerHull=if(type==Bestiary.LANCER && stage==10 && difficulty==Difficulty.IMPOSSIBLE) .85f else 1f
-        val hp = (if (def.boss) def.hp * bossHpScale() else def.hp * enemyHpScale()) * devHealth[type] * lancerHull
+        val hull = if (def.boss) bossHpScale() * (if (scriptedEscort) 1f else soloBossHull(type))
+            else enemyHpScale()
+        val hp = def.hp * hull * devHealth[type] * lancerHull
         val i = enemies.add(nextId++, type, x, y, hp)
         if (i >= 0) { brains.prepare(i);onEncounter?.invoke(type,stage) }
         return i
@@ -1005,6 +1007,34 @@ class World(seed: Long = 1L) {
             (if(stage==CoreRules.STAGE) CoreRules.FINAL_ROUND_SCALE else 1f + Balance.BOSS_HP_PER_ROUND * round) * (1f + B.Global.Campaign.bossHullPerLateStage * max(0,stage-B.Global.Campaign.lateHullStart)) * CampaignScaling.bossHullFactor(stage) * CampaignScaling.lateBossHealth(stage, difficulty) *
             CampaignScaling.largeTeamHull(stage,difficulty,presentCount(),boss=true) *
             (if (players.calibratedArsenal(0)) B.Arsenal.Campaign.bossHull else 1f)
+    }
+
+    internal fun soloBossHull(type: Int): Float {
+        if (playerCount != 1 || duel.on || practice) return 1f
+        val tuning = B.Global.Campaign.SoloBossHull
+        val identity = when (type) {
+            Bestiary.HEXARCH -> tuning.hexarch
+            Bestiary.LANCER -> tuning.lancer
+            Bestiary.APIARY -> tuning.apiary
+            Bestiary.GYRE -> tuning.gyre
+            Bestiary.RAMPART -> tuning.rampart
+            Bestiary.PENDULUM -> tuning.pendulum
+            Bestiary.LATTICE -> tuning.lattice
+            Bestiary.SOWER -> tuning.sower
+            Bestiary.CORE -> tuning.core
+            else -> return 1f
+        }
+        val pressure = when (difficulty) {
+            Difficulty.EASY -> tuning.easy
+            Difficulty.NORMAL -> tuning.normal
+            Difficulty.HARD -> tuning.hard
+            Difficulty.IMPOSSIBLE -> tuning.impossible
+        }
+        // Later campaign shops provide stronger expected builds. Keep this independent of an
+        // individual player's gear so upgrades always improve their time to kill.
+        val expectedPower = ((stage - tuning.lateStart).toFloat() /
+            (tuning.lateEnd - tuning.lateStart).coerceAtLeast(1)).coerceIn(0f, 1f)
+        return 1f + (identity + expectedPower * tuning.lateIncrease) * pressure
     }
 
     /** Enemies attack more often as stages go by. */

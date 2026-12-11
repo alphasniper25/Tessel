@@ -1084,6 +1084,110 @@
               "minimum": 0.1,
               "maximum": 2
             },
+            "soloBossHull": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "hexarch": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 0.2
+                },
+                "lancer": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 0.2
+                },
+                "apiary": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 0.2
+                },
+                "gyre": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 0.2
+                },
+                "rampart": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 0.2
+                },
+                "pendulum": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 0.2
+                },
+                "lattice": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 0.2
+                },
+                "sower": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 0.2
+                },
+                "core": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 0.2
+                },
+                "easy": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1.5
+                },
+                "normal": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1.5
+                },
+                "hard": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1.5
+                },
+                "impossible": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1.5
+                },
+                "lateStart": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 50
+                },
+                "lateEnd": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 50
+                },
+                "lateIncrease": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 0.2
+                }
+              },
+              "required": [
+                "hexarch",
+                "lancer",
+                "apiary",
+                "gyre",
+                "rampart",
+                "pendulum",
+                "lattice",
+                "sower",
+                "core",
+                "easy",
+                "normal",
+                "hard",
+                "impossible",
+                "lateStart",
+                "lateEnd",
+                "lateIncrease"
+              ]
+            },
             "impossibleRampStart": {
               "type": "integer",
               "minimum": 1,
@@ -1192,6 +1296,7 @@
             "bossHullPerLateStage",
             "introBossEasyNormal",
             "introBossHardImpossible",
+            "soloBossHull",
             "impossibleRampStart",
             "impossibleRampEnd",
             "impossibleLateEnemyBonus",

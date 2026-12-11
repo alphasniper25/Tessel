@@ -2,7 +2,7 @@
 package dev.david.tessel.core.balance
 
 object GameBalance {
-    const val CHECKSUM = "fdab44e055ad0b7994ab9aa42a57f1d9e2d86af2cce7755026ca9e0a16ed6dfd"
+    const val CHECKSUM = "0b94003a33a8d86ffd4b04ab906885e3d01232962879d0675c3aa48db7011aec"
     class ArsenalCrate(
         val singlePrice: Int,
         val bundlePrice: Int,
@@ -448,6 +448,24 @@ object GameBalance {
             const val bossHullPerLateStage: Float = 0.018f
             const val introBossEasyNormal: Float = 0.7f
             const val introBossHardImpossible: Float = 0.8f
+            object SoloBossHull {
+                const val hexarch: Float = 0.035f
+                const val lancer: Float = 0.08f
+                const val apiary: Float = 0.055f
+                const val gyre: Float = 0.065f
+                const val rampart: Float = 0.045f
+                const val pendulum: Float = 0.065f
+                const val lattice: Float = 0.075f
+                const val sower: Float = 0.075f
+                const val core: Float = 0.075f
+                const val easy: Float = 0.65f
+                const val normal: Float = 0.85f
+                const val hard: Float = 1.0f
+                const val impossible: Float = 1.0f
+                const val lateStart: Int = 10
+                const val lateEnd: Int = 45
+                const val lateIncrease: Float = 0.045f
+            }
             const val impossibleRampStart: Int = 3
             const val impossibleRampEnd: Int = 24
             const val impossibleLateEnemyBonus: Float = 3.65f
