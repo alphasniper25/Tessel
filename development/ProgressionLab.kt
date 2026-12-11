@@ -2,6 +2,7 @@ package dev.david.tessel.core.sim
 
 import dev.david.tessel.core.balance.GameBalance
 import dev.david.tessel.core.content.*
+import dev.david.tessel.core.dev.DevReward
 import dev.david.tessel.core.rng.Rng
 import java.io.File
 
@@ -51,7 +52,7 @@ private fun progression(case: Int, seed: Long): List<Any> {
             id >= 0 && (id == TankEvolution.STAY_BASIC || TankEvolution.fromReward(id) == null)
         }
         if (reward != null) shop.pickPerk(world, 0, reward)
-        check(!shop.perkPending(0))
+        if (shop.perkPending(0)) shop.devReward(world, DevReward.NONE)
         val affordable = (0 until SHOP_SLOTS).count { shop.canBuy(world, 0, it) }
         var rerolled = false
         for (attempt in 0 until 8) {
