@@ -26,7 +26,7 @@ class ArenaUiInteractionTest {
     @Test fun homeTrophyOpensOfflineAndBackRestoresTheHome() {
         ui.setContent { TesselTheme { HomeScreen(Settings(), Ledger(), {}, {}, {}, {}) } }
         ui.onNodeWithTag("home-rankings").assertIsDisplayed().performClick()
-        ui.onNodeWithTag("arena-state").assertTextContains("Online rankings are unavailable. Offline campaigns are available.")
+        ui.onNodeWithText("Online rankings are unavailable. Offline campaigns are available.").assertIsDisplayed()
         ui.onNodeWithTag("arena-sign-in").assertDoesNotExist()
         ui.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         ui.onNodeWithTag("h11-home").assertIsDisplayed()
@@ -87,9 +87,9 @@ class ArenaUiInteractionTest {
             f.session = null
             revision++
         }
-        waitFor("arena-profile-message")
+        val signedOut = "Sign in with Google using Account friends below."
+        ui.waitUntil(5_000) { ui.onAllNodesWithText(signedOut).fetchSemanticsNodes().isNotEmpty() }
         ui.onNodeWithTag("arena-player-id").assertDoesNotExist()
-        ui.onNodeWithText("Sign in with Google using Account friends below.").assertExists()
     }
 
     @Test fun countdownUsesUtcSecondsAndClampsPastTheDeadline() {
