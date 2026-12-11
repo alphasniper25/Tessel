@@ -113,7 +113,7 @@ data class Settings(
     val rewardedContinues:Boolean=false,
     val battleLayout: Map<BattleButton,ButtonPlacement> = emptyMap(),
     val abilityTreeShop:Boolean=true, // Legacy preference retained; live shop always uses the map.
-    val menuTheme: MenuTheme = MenuTheme.ORIGINAL,
+    val menuTheme: MenuTheme = MenuTheme.SPECTRUM,
 )
 
 /** Settings in one small preferences file. Writes happen off the main thread. */
@@ -194,7 +194,7 @@ class SettingsStore(context: Context,preferencesName:String="tessel") {
         fpsLimit=enumOr(prefs.getString("fps_limit",null),FpsLimit.SIXTY),
         rewardedContinues=prefs.getBoolean("rewarded_continues",false),
         effectsQuality=enumOr(prefs.getString("effects_quality",null),EffectsQuality.MEDIUM),
-        menuTheme = enumOr(prefs.getString("menu_theme", null), MenuTheme.ORIGINAL),
+        menuTheme = enumOr(prefs.getString("menu_theme", null), MenuTheme.SPECTRUM),
         nearbyBluetooth=prefs.getBoolean("nearby_bluetooth",true),
         nearbyWifi=prefs.getBoolean("nearby_wifi",true),
         nfcPairing=prefs.getBoolean("nfc_pairing",true),

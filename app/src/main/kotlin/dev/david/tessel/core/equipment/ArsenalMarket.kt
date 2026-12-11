@@ -1,5 +1,6 @@
 package dev.david.tessel.core.equipment
 
+import dev.david.tessel.core.balance.GameBalance
 import dev.david.tessel.core.content.DepotCurrency
 import dev.david.tessel.core.rng.Rng
 
@@ -65,17 +66,23 @@ internal object ArsenalMarket {
     const val ROTATION_MILLIS = 4 * 60 * 60 * 1000L
     private const val DAY_MILLIS = 24 * 60 * 60 * 1000L
     private const val REFRESH_GEMS = 5
-    private const val GOLD_SINGLE = 150
-    private const val GEMS_SINGLE = 8
     private const val BUNDLE_COUNT = 10
-    private const val BUNDLE_DISCOUNT = 10
     private const val PRICE_BASE = 100
     private const val PRICE_PER_GRADE = 50
     private const val SHOP_SEED = 0x54455353454C3224L
     private const val FEATURED_SEED = 0x54455353454C4645L
     private const val PALETTE_SEED = 0x54455353454C434CL
     private const val CRATE_SEED = 0x54455353454C3234L
-    private val normalOdds = ArsenalRarity.entries.associateWith { it.dailyOdds }
+    private fun crateTuning(currency: DepotCurrency) = when (currency) {
+        DepotCurrency.GOLD -> GameBalance.Arsenal.Crates.standard
+        DepotCurrency.GEMS -> GameBalance.Arsenal.Crates.legendary
+    }
+
+    private val crateOdds = DepotCurrency.entries.associateWith { currency ->
+        val tuning = crateTuning(currency)
+        ArsenalRarity.entries.zip(listOf(tuning.common, tuning.uncommon, tuning.rare, tuning.epic,
+            tuning.legendary, tuning.mythic)).toMap()
+    }
 
     fun prepare(inventory: ArsenalInventory, wallMillis: Long, elapsedMillis: Long): ArsenalInventory {
         val saved = inventory.marketRotation
@@ -145,19 +152,28 @@ internal object ArsenalMarket {
 
     fun crateOffers(inventory: ArsenalInventory): List<ArsenalCrateOffer> =
         DepotCurrency.entries.flatMap { currency ->
-            val single = if (currency == DepotCurrency.GOLD) GOLD_SINGLE else GEMS_SINGLE
+            val tuning = crateTuning(currency)
+            val single = tuning.singlePrice
             listOf(1, BUNDLE_COUNT).map { count ->
-                val discount = if (count == 1) 0 else BUNDLE_DISCOUNT
-                val total = single * count * (100 - discount) / 100
+                val total = if (count == 1) single else tuning.bundlePrice
+                val discount = 100 - (100 * total / (single * count))
                 ArsenalCrateOffer(
                     100 + currency.ordinal * 2 + if (count == 1) 0 else 1,
-                    if (count == 1) "Normal crate" else "Normal crates",
-                    currency, count, total, single, discount, normalOdds, inventory.canAddItems(count), inventory.nextId,
+                    if (currency == DepotCurrency.GOLD) "Standard Crate" else "Legendary Crate",
+                    currency, count, total, single, discount, crateOdds.getValue(currency), inventory.canAddItems(count), inventory.nextId,
                 )
             }
         }
 
-    fun crateItem(id: Long): ArsenalItem = ArsenalCatalog.generate(id, Rng(id xor CRATE_SEED).nextLong())
+    fun crateItem(id: Long, currency: DepotCurrency = DepotCurrency.GOLD): ArsenalItem {
+        val rng = Rng(id xor CRATE_SEED)
+        var roll = rng.int(1, 100)
+        val rarity = crateOdds.getValue(currency).entries.first { (_, weight) ->
+            roll -= weight
+            roll <= 0
+        }.key
+        return ArsenalCatalog.generate(id, rng.nextLong(), rarity = rarity)
+    }
 
     /** Compatibility for the disposable lab and the earlier shop screen while it is replaced. */
     fun offers(inventory: ArsenalInventory, day: Long): List<ArsenalMarketOffer> {

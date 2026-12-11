@@ -7,10 +7,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import dev.david.tessel.design.MenuTheme
 
-private val LocalColors = staticCompositionLocalOf { MenuTheme.ORIGINAL.toColors() }
+private val LocalColors = staticCompositionLocalOf { MenuTheme.SPECTRUM.toColors() }
 
 @Composable
-fun TesselTheme(theme: MenuTheme = MenuTheme.ORIGINAL, content: @Composable () -> Unit) {
+fun TesselTheme(theme: MenuTheme = MenuTheme.SPECTRUM, content: @Composable () -> Unit) {
     val colors = remember(theme) { theme.toColors() }
     CompositionLocalProvider(LocalColors provides colors, content = content)
 }

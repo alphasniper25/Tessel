@@ -163,7 +163,7 @@ class ArsenalMarketTest {
         assertEquals(10 - quote.gems, LedgerStore(accountFile).state.value.gems)
     }
 
-    @Test fun bothCurrenciesBuyTheSamePoolInAtomicReplaySafeBundles() {
+    @Test fun cratePoolsPersistAtomicReplaySafeBundlesAndResumableRewards() {
         val clock = Clock()
         fun wallet(file: File): LedgerStore {
             file.writeBytes(Ledger().apply { grantTestCurrency(2000, 100) }.write())
@@ -177,8 +177,8 @@ class ArsenalMarketTest {
         val crates = goldStore.marketView(clock.wall).crates
         assertEquals(setOf(DepotCurrency.GOLD to 1, DepotCurrency.GOLD to 10, DepotCurrency.GEMS to 1, DepotCurrency.GEMS to 10),
             crates.map { it.currency to it.quantity }.toSet())
-        assertEquals(1, crates.map { it.odds }.toSet().size)
-        assertEquals(100, crates.first().odds.values.sum())
+        assertEquals(2, crates.map { it.odds }.toSet().size)
+        assertTrue(crates.all { it.odds.values.sum() == 100 })
         val goldOffer = crates.single { it.currency == DepotCurrency.GOLD && it.quantity == 10 }
         val gemOffer = crates.single { it.currency == DepotCurrency.GEMS && it.quantity == 10 }
         for (bundle in listOf(goldOffer, gemOffer)) {
@@ -187,7 +187,10 @@ class ArsenalMarketTest {
         }
         val goldItems = goldStore.buyCrates(goldOffer)!!
         assertEquals(10, goldItems.map { it.id }.toSet().size)
-        assertEquals(goldItems, gemStore.buyCrates(gemOffer))
+        val gemItems = gemStore.buyCrates(gemOffer)!!
+        assertTrue(gemItems.all { it.rarity >= ArsenalRarity.RARE })
+        assertEquals(0, gemOffer.odds.getValue(ArsenalRarity.COMMON))
+        assertEquals(0, gemOffer.odds.getValue(ArsenalRarity.UNCOMMON))
         assertEquals(2000 - goldOffer.price, goldLedger.state.value.gold)
         assertEquals(100, goldLedger.state.value.gems)
         assertEquals(2000, gemLedger.state.value.gold)
@@ -195,6 +198,13 @@ class ArsenalMarketTest {
         assertNull(goldStore.buyCrates(goldOffer))
         assertNull(bindStore(LedgerStore(gemFile), clock).buyCrates(gemOffer))
         assertEquals(goldItems, bindStore(LedgerStore(accountFile), clock).state.value.items.values.toList())
+        val reopened = bindStore(LedgerStore(gemFile), clock)
+        assertEquals(DepotCurrency.GEMS to gemItems, reopened.pendingCrateReveal())
+        assertFalse(reopened.dismissCrateReveal(gemItems.last().id))
+        assertTrue(reopened.dismissCrateReveal(gemItems.first().id))
+        val afterClose = bindStore(LedgerStore(gemFile), clock)
+        assertNull(afterClose.pendingCrateReveal())
+        assertEquals(gemItems, afterClose.state.value.items.values.toList())
     }
 
     @Test fun legacyMarketSoldBitsRemainOnTheFirstShelfEvenAfterAClockRollbackOrReboot() {

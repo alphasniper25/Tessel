@@ -66,16 +66,16 @@ class SettingsStoreTest {
         assertTrue(custom.vibration);assertTrue(PerformancePreset.entries.none{it.matches(custom)})
     }
 
-    @Test fun menuThemeSurvivesRestartAndUnknownValuesUseOriginal() {
+    @Test fun menuThemeSurvivesRestartAndUnknownValuesUseSpectrum() {
         val name = "theme-profile"
         val prefs = context.getSharedPreferences(name, Context.MODE_PRIVATE)
         val store = SettingsStore(context, name)
-        assertEquals(MenuTheme.ORIGINAL, store.settings.value.menuTheme)
+        assertEquals(MenuTheme.SPECTRUM, store.settings.value.menuTheme)
         for (theme in MenuTheme.entries) {
             store.update { it.copy(menuTheme = theme) }
             assertEquals(theme, SettingsStore(context, name).settings.value.menuTheme)
         }
         prefs.edit().putString("menu_theme", "FUTURE_THEME").commit()
-        assertEquals(MenuTheme.ORIGINAL, SettingsStore(context, name).settings.value.menuTheme)
+        assertEquals(MenuTheme.SPECTRUM, SettingsStore(context, name).settings.value.menuTheme)
     }
 }

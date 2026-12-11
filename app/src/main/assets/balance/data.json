@@ -1,6 +1,28 @@
 {
   "schemaVersion": 2,
   "arsenal": {
+    "crates": {
+      "standard": {
+        "singlePrice": 150,
+        "bundlePrice": 1350,
+        "common": 40,
+        "uncommon": 30,
+        "rare": 18,
+        "epic": 8,
+        "legendary": 3,
+        "mythic": 1
+      },
+      "legendary": {
+        "singlePrice": 8,
+        "bundlePrice": 72,
+        "common": 0,
+        "uncommon": 0,
+        "rare": 55,
+        "epic": 30,
+        "legendary": 12,
+        "mythic": 3
+      }
+    },
     "impossibleCampaign": {
       "projectileDamage": 0.96,
       "fireRate": 0.98,

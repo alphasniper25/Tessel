@@ -2,7 +2,17 @@
 package dev.david.tessel.core.balance
 
 object GameBalance {
-    const val CHECKSUM = "ee4ffd37495d2d955d101fdadb26502145af0b510960214074b80fe0ad125dba"
+    const val CHECKSUM = "434185cd6aa2558704844d756461fe3ee23bc07ba9368885fa2a0e23b12cf45d"
+    class ArsenalCrate(
+        val singlePrice: Int,
+        val bundlePrice: Int,
+        val common: Int,
+        val uncommon: Int,
+        val rare: Int,
+        val epic: Int,
+        val legendary: Int,
+        val mythic: Int,
+    )
     class EnemyRoleAssignment(
         val role: String,
     )
@@ -201,6 +211,10 @@ object GameBalance {
     )
     const val schemaVersion: Int = 2
     object Arsenal {
+        object Crates {
+            val standard = ArsenalCrate(150, 1350, 40, 30, 18, 8, 3, 1)
+            val legendary = ArsenalCrate(8, 72, 0, 0, 55, 30, 12, 3)
+        }
         object ImpossibleCampaign {
             const val projectileDamage: Float = 0.96f
             const val fireRate: Float = 0.98f

@@ -10,6 +10,15 @@
     "arsenal": {
       "type": "object",
       "properties": {
+        "crates": {
+          "type": "object",
+          "properties": {
+            "standard": { "$ref": "#/$defs/ArsenalCrate" },
+            "legendary": { "$ref": "#/$defs/ArsenalCrate" }
+          },
+          "required": ["standard", "legendary"],
+          "additionalProperties": false
+        },
         "impossibleCampaign": {
           "type": "object",
           "properties": {
@@ -7071,6 +7080,21 @@
   "additionalProperties": false,
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {
+    "ArsenalCrate": {
+      "type": "object",
+      "properties": {
+        "singlePrice": { "type": "integer", "minimum": 1, "maximum": 100000 },
+        "bundlePrice": { "type": "integer", "minimum": 1, "maximum": 1000000 },
+        "common": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "uncommon": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "rare": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "epic": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "legendary": { "type": "integer", "minimum": 0, "maximum": 100 },
+        "mythic": { "type": "integer", "minimum": 0, "maximum": 100 }
+      },
+      "required": ["singlePrice", "bundlePrice", "common", "uncommon", "rare", "epic", "legendary", "mythic"],
+      "additionalProperties": false
+    },
     "EnemyRoleAssignment": {
       "type": "object",
       "properties": {

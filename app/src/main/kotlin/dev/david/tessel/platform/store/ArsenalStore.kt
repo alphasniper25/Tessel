@@ -12,6 +12,7 @@ import dev.david.tessel.core.equipment.ArsenalMarket
 import dev.david.tessel.core.equipment.ArsenalMarketOffer
 import dev.david.tessel.core.equipment.ArsenalMarketView
 import dev.david.tessel.core.equipment.ArsenalCrateOffer
+import dev.david.tessel.core.equipment.ArsenalCrateReceipt
 import dev.david.tessel.core.equipment.ArsenalRefreshQuote
 import dev.david.tessel.core.equipment.ArsenalCatalog
 import dev.david.tessel.core.equipment.ArsenalChallenge
@@ -233,11 +234,26 @@ class ArsenalStore private constructor(
         if (account == null || !offer.canFit) return null
         val current = inventory.value
         if (offer !in ArsenalMarket.crateOffers(current)) return null
-        val items = List(offer.quantity) { ArsenalMarket.crateItem(current.nextId + it) }
-        val next = current.copy(items = current.items + items.associateBy { it.id }, nextId = current.nextId + items.size)
+        val items = List(offer.quantity) { ArsenalMarket.crateItem(current.nextId + it, offer.currency) }
+        val receipt = ArsenalCrateReceipt(offer.currency, current.nextId, items.size)
+        val next = current.copy(items = current.items + items.associateBy { it.id },
+            nextId = current.nextId + items.size, crateReceipt = receipt)
         val gold = if (offer.currency == DepotCurrency.GOLD) offer.price else 0
         val gems = if (offer.currency == DepotCurrency.GEMS) offer.price else 0
         return if (persist(next, gold = gold, gems = gems)) items.map { inventory.value.items.getValue(it.id) } else null
+    }
+
+    fun pendingCrateReveal(): Pair<DepotCurrency, List<ArsenalItem>>? {
+        val current = inventory.value
+        val receipt = current.crateReceipt ?: return null
+        return receipt.resolve(current.items)?.let { receipt.currency to it }
+    }
+
+    @Synchronized
+    fun dismissCrateReveal(firstItemId: Long): Boolean {
+        val current = inventory.value
+        if (current.crateReceipt?.firstId != firstItemId) return false
+        return persist(current.copy(crateReceipt = null))
     }
 
     @Synchronized

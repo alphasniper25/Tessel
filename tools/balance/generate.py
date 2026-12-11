@@ -134,6 +134,16 @@ def check_relationships(data, schema):
     odds = [rarity[grade] for grade in ("common", "uncommon", "rare", "epic", "legendary", "mythic")]
     require(sum(odds) == 100 and odds == sorted(odds, reverse=True),
             "arsenal.rarity", "descending rarity probabilities must sum to 100")
+    for kind, crate in data["arsenal"]["crates"].items():
+        path = f"arsenal.crates.{kind}"
+        grades = ("common", "uncommon", "rare", "epic", "legendary", "mythic")
+        require(sum(crate[grade] for grade in grades) == 100, path, "crate odds must sum to 100")
+        require(all(crate[grade] > 0 for grade in (grades if kind == "standard" else grades[2:])),
+                path, "every eligible grade needs positive odds")
+        require(kind != "legendary" or crate["common"] == crate["uncommon"] == 0,
+                path, "Legendary crates guarantee Rare or better")
+        require(crate["singlePrice"] <= crate["bundlePrice"] <= 10 * crate["singlePrice"],
+                path, "invalid bundle price")
     modifier_rarities = data["arsenal"]["modifierRarities"]
     modifier_grades = ("COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY", "MYTHIC")
     for grade, capacity in zip(modifier_grades, range(1, 7)):

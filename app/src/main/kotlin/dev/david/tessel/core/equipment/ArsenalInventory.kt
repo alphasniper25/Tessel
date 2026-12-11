@@ -1,6 +1,7 @@
 package dev.david.tessel.core.equipment
 
 import dev.david.tessel.core.content.TankEvolution
+import dev.david.tessel.core.content.DepotCurrency
 import dev.david.tessel.core.rng.Rng
 import java.nio.ByteBuffer
 
@@ -109,6 +110,7 @@ data class ArsenalInventory internal constructor(
     internal val marketDay: Long = -1,
     internal val marketEquipmentMask: Int = 0,
     internal val marketRotation: ArsenalGearRotation? = null,
+    internal val crateReceipt: ArsenalCrateReceipt? = null,
 ) {
     fun filtered(slot: ArsenalSlot? = null, favoriteOnly: Boolean = false): List<ArsenalItem> =
         items.values.filter { (slot == null || it.slot == slot) && (!favoriteOnly || it.id in favorites) }
@@ -177,4 +179,11 @@ data class ArsenalInventory internal constructor(
         private const val FUSION_GOLD_BASE = 100
         private const val FUSION_GOLD_PER_GRADE = 50
     }
+}
+
+internal data class ArsenalCrateReceipt(val currency: DepotCurrency, val firstId: Long, val count: Int) {
+    init { require(count == 1 || count == 10); require(firstId in 1..Long.MAX_VALUE - count) }
+
+    fun resolve(items: Map<Long, ArsenalItem>): List<ArsenalItem>? =
+        List(count) { items[firstId + it] ?: return null }
 }

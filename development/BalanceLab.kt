@@ -150,8 +150,9 @@ private class BalanceLab(private val seed: Long, private val garage: Boolean) {
         val gems = if (offer.currency == DepotCurrency.GEMS) offer.price else 0
         check(ledger.spendAccount(gold, gems))
         val firstId = index.toLong() * 32 + 1
-        val items = List(offer.quantity) { ArsenalMarket.crateItem(firstId + it) }
-        val materials = if (items.size >= 2) items.take(2) else items + ArsenalMarket.crateItem(firstId + 16)
+        val items = List(offer.quantity) { ArsenalMarket.crateItem(firstId + it, offer.currency) }
+        check(offer.currency != DepotCurrency.GEMS || items.all { it.rarity >= ArsenalRarity.RARE })
+        val materials = if (items.size >= 2) items.take(2) else items + ArsenalMarket.crateItem(firstId + 16, offer.currency)
         val inventory = ArsenalInventory(items = materials.associateBy { it.id }, nextId = firstId + 17)
         val quote = checkNotNull(inventory.fusionQuote(materials.map { it.id }))
         val favored = inventory.copy(favorites = setOf(materials[0].id))

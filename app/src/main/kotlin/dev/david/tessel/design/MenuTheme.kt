@@ -5,9 +5,9 @@ enum class MenuTheme(val label: String, val accent: Int, val primary: Int) {
     ORIGINAL("Original TESSEL", 0xFFAAB4BF.toInt(), 0xFF657480.toInt()),
     ELECTRIC_BLUE("Electric Blue", 0xFF438AFF.toInt(), 0xFF2454A8.toInt()),
     EMBER_ORANGE("Ember Orange", 0xFFFF913D.toInt(), 0xFFA94D25.toInt()),
-    SPECTRUM("Spectrum", 0xFFBA87FF.toInt(), 0xFF39C9B9.toInt()),
+    SPECTRUM("Spectrum", 0xFFD2A8FF.toInt(), 0xFF54DECC.toInt()),
     VILLAIN_PURPLE("Villain Purple", 0xFFB85CFF.toInt(), 0xFF7135B0.toInt()),
-    TECHNO_GREEN("Techno Green", 0xFF92ED45.toInt(), 0xFF408D36.toInt()),
+    TECHNO_GREEN("Techno Green", 0xFFA8F75B.toInt(), 0xFF67BE4E.toInt()),
     NEON_CYAN("Neon Cyan", 0xFF22E6FF.toInt(), 0xFF2775E0.toInt());
 
     val ground = mix(0xFF17191D.toInt(), primary, .04f)
