@@ -133,6 +133,21 @@ class ExpandedSkillTreeTest {
         }
     }
 
+    @Test fun anOldSoldOutShopRecoversDirectStockWithoutPayingForAReroll() {
+        val saved = Checkpoint(Difficulty.NORMAL, 17, 100, 1, true, 3).apply {
+            loadedUpgradeCount = Upgrades.RESERVE_POWER
+            present[0] = true
+            hp[0] = 10
+            maxHp[0] = 10
+            stockSaved[0] = true
+            for (id in 0 until Upgrades.RESERVE_POWER) levels[0][id] = Upgrades.of(id).maxLevel
+        }
+        val w = World(71)
+        w.restore(saved,71,allowArsenal=true) { true }
+        assertEquals(0,w.players.coins[0])
+        assertTrue((0 until SHOP_SLOTS).all { w.shop.item(0,it) >= 0 && !Upgrades.isReserve(w.shop.item(0,it)) })
+    }
+
     @Test fun resistanceAndEfficiencyFeedTheNativeDamageAndPickupPaths() {
         fun trial(train: Boolean): Pair<Int, Int> {
             val w = shop()

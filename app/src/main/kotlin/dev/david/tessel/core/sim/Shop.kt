@@ -433,9 +433,9 @@ class Shop {
             cp.perkOffer[p].copyInto(offers[p])
             for(i in offers[p].indices)if(SkillTree.isNode(offers[p][i]) || offers[p][i]==Perks.POINT_DEFENSE)offers[p][i]=-1
             if(offerEvolution(w,p)) offers[p].fill(-1)
-            // One-time migration: an alpha.10 shop with no remaining cards can
-            // immediately offer new reserves instead of requiring a paid refresh.
-            if(!w.expandedSoloSkills && cp.loadedUpgradeCount <= Upgrades.RESERVE_POWER && Upgrades.availableAt(Upgrades.RESERVE_POWER, w.stage) &&
+            // An alpha.10 shop with no remaining cards receives the current
+            // stock for its mode once, when still using its original save layout.
+            if(cp.loadedUpgradeCount <= Upgrades.RESERVE_POWER && Upgrades.availableAt(Upgrades.RESERVE_POWER, w.stage) &&
                 (0 until SHOP_SLOTS).all { maxed(w,p,it) }) restock(w,p)
             // Replace an unsold reserve offer in its own position. Other saved offers,
             // quotes, purchased slots and reroll counters stay as the player left them.
