@@ -45,7 +45,7 @@ internal fun ForgeControls(
         }
         Column(Modifier.weight(1f).fillMaxWidth().r4Panel(fill = c.raised).padding(horizontal = 4.dp)
             .then(reveal).testTag("forge-inspector")) {
-            if (item.modifierCapacity == 0) FitText("Visual equipment", 13f, c.ink2, Modifier.padding(4.dp))
+            if (item.modifierCapacity == 0) FitText("No modifier slots", 13f, c.ink2, Modifier.padding(4.dp))
             else repeat(item.modifierCapacity) { index ->
                 ForgeModifierRow(item, index, !busy && !item.broken, Modifier.weight(1f), lock)
             }
