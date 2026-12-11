@@ -76,6 +76,7 @@ class ArsenalRunScreensTest {
         ui.inspectUpgrade(state.frame, upgrade)
         ui.onNodeWithText("(+$extra gear)", substring = true).assertIsDisplayed()
         ui.onNodeWithText("Legendary", substring = true).assertExists()
+        ui.onNodeWithText("Rank 0 → 1", substring = true).assertIsDisplayed()
         ui.onNodeWithText("Buy $price").assertIsEnabled().performClick()
         assertEquals(100_000 - price, pilot.coins[0])
 

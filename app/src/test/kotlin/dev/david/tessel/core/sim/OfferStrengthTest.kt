@@ -6,6 +6,8 @@ import dev.david.tessel.core.equipment.ArsenalItem
 import dev.david.tessel.core.equipment.ArsenalLoadout
 import dev.david.tessel.core.equipment.ArsenalRarity
 import dev.david.tessel.core.net.*
+import dev.david.tessel.core.balance.GameBalance
+import kotlin.math.roundToInt
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -20,7 +22,7 @@ class OfferStrengthTest {
         return w
     }
 
-    @Test fun previousLegendaryLockFitsTheRemainingRanksAndNeverRaisesItsQuote(){
+    @Test fun previousLegendaryLockBuysOneRankAndNeverRaisesItsQuote(){
         val w=shop()
         val cp=w.capture()
         val id=Upgrades.DAMAGE
@@ -32,15 +34,15 @@ class OfferStrengthTest {
             cp.quotes[0][0]=23
             w.restore(Checkpoint.read(cp.write())!!,63){true}
             assertEquals(CardRarity.LEGENDARY,w.shop.rarity(0,0))
-            assertEquals(room,w.shop.levelsBought(w,0,0))
+            assertEquals(1,w.shop.levelsBought(w,0,0))
             assertTrue(w.shop.locked(0,0))
             assertTrue(w.shop.price(w,0,0)<=23)
             assertTrue(w.shop.buy(w,0,0))
-            assertEquals(cap,w.players.levels[0][id])
+            assertEquals(cap-room+1,w.players.levels[0][id])
         }
     }
 
-    @Test fun normalDrawsNeverOversellARankBundleAndSinglesCanRollDifferentStrengths(){
+    @Test fun normalDrawsOfferOneRankAndSpecialCardsCanRollDifferentStrengths(){
         val w=shop()
         for(id in 0 until Upgrades.count)if(!UpgradeOffers.hasQuality(id))
             w.players.levels[0][id]=(Upgrades.runCap(id)-3).coerceAtLeast(0)
@@ -52,12 +54,65 @@ class OfferStrengthTest {
                 if(id<0)continue
                 val tier=w.shop.rarity(0,slot)
                 if(UpgradeOffers.hasQuality(id))qualities.getOrPut(id){mutableSetOf()}.add(tier)
-                else {
-                    assertEquals(minOf(tier.levels,3,Upgrades.runCap(id)-w.players.levels[0][id]),w.shop.levelsBought(w,0,slot))
-                }
+                assertEquals(1,w.shop.levelsBought(w,0,slot))
             }
         }
         assertTrue(qualities.values.any{CardRarity.LEGENDARY in it && CardRarity.COMMON in it})
+    }
+
+    @Test fun everyGradeQuotesAndBuysExactlyOneRepeatableRankAtItsOwnStrength() {
+        val upgrade = Upgrades.DAMAGE
+        var previousDamage = 0f
+        for (tier in CardRarity.entries) {
+            val w = shop()
+            val pilot = w.players
+            val shop = w.shop
+            val before = pilot.damage(0)
+            shop.devStock(w, listOf(CardCode.pack(upgrade,tier)))
+            assertEquals(1,shop.levelsBought(w,0,0))
+            val quote = shop.price(w,0,0)
+            val expected = (Upgrades.price(upgrade,0,w.stage,w.difficulty) *
+                tier.premium * GameBalance.Shop.balancedMultiplier).roundToInt().coerceAtLeast(1)
+            assertEquals(expected,quote)
+            val forecast = shop.abilityData(w,0).forecasts[0][TankMetric.DAMAGE.ordinal]
+            assertTrue(shop.buy(w,0,0))
+            assertFalse(shop.buy(w,0,0))
+            assertEquals(1,pilot.levels[0][upgrade])
+            assertEquals(tier.strengthPercent-100,pilot.rankPowerBonus[0][upgrade])
+            assertEquals(1_000_000-quote,pilot.coins[0])
+            assertEquals(quote,pilot.upgradeSpent[0][upgrade])
+            assertEquals(forecast,pilot.damage(0),.0001f)
+            val gain = Upgrades.amount(upgrade,UpgradeStat.DAMAGE)*tier.strengthPercent/100f
+            assertEquals(before*(1f+gain),pilot.damage(0),.0001f)
+            assertTrue(pilot.damage(0)>previousDamage)
+            previousDamage = pilot.damage(0)
+        }
+    }
+
+    @Test fun nativeBuild100LegendaryBundleRetainsAllPurchasedRanksAndStrength() {
+        val bytes = requireNotNull(javaClass.getResourceAsStream("/build100-legendary-bundle.bin")).use { it.readBytes() }
+        val saved = requireNotNull(Checkpoint.read(bytes))
+        val id = Upgrades.DAMAGE
+        val world = World(83)
+        val shop = world.shop
+        val pilot = world.players
+        world.restore(saved,83,allowArsenal=true) { true }
+        assertEquals(5,pilot.levels[0][id])
+        assertEquals(750,pilot.rankPowerBonus[0][id])
+        assertEquals(275,pilot.upgradeSpent[0][id])
+        assertEquals(99_725,pilot.coins[0])
+        assertEquals(4.74375f,pilot.damage(0),.0001f)
+        assertTrue(shop.locked(0,0))
+        assertEquals(CardRarity.LEGENDARY,shop.rarity(0,0))
+        assertEquals(1,shop.levelsBought(world,0,0))
+        val quote = shop.price(world,0,0)
+        assertTrue(quote<=495)
+        assertTrue(shop.buy(world,0,0))
+        val newSave = requireNotNull(Checkpoint.read(world.capture().write()))
+        assertEquals(6,newSave.levels[0][id])
+        assertEquals(750+CardRarity.LEGENDARY.strengthPercent-100,newSave.rankPowerBonus[0][id])
+        assertEquals(275+quote,newSave.upgradeSpent[0][id])
+        assertEquals(99_725-quote,newSave.coins[0])
     }
 
     @Test fun aNativeRerollCanRollLegendaryForTheOnlyRemainingRankWithOrWithoutGear() {
@@ -133,7 +188,7 @@ class OfferStrengthTest {
         w.reset(2,11)
         w.adopt(40,43,Phase.SHOP,0,2,Difficulty.NORMAL,-1,0f)
         val cp=w.capture()
-        val id=Upgrades.CORE_BREAKER
+        val id=Upgrades.DAMAGE
         for(seat in 0..1){
             cp.stockSaved[seat]=true
             cp.stock[seat][0]=CardCode.pack(id,if(seat==0)CardRarity.COMMON else CardRarity.LEGENDARY)
@@ -147,9 +202,11 @@ class OfferStrengthTest {
             Protocol.readSnapshot(Wire.open(Wire.finish(buf)),s)
             assertEquals(w.shop.rarity(seat,0),s.shopRarity[0])
             assertEquals(w.shop.price(w,seat,0),s.shopPrice[0])
+            assertEquals(1,s.shopLevels[0])
             val metric=TankMetric.DAMAGE.ordinal
             val preview=s.ability!!.forecasts[0][metric]
             assertTrue(w.shop.buy(w,seat,0))
+            assertEquals(1,w.players.levels[seat][id])
             assertEquals(preview,w.players.damage(seat),.0001f)
         }
         assertTrue(w.players.damage(1)>w.players.damage(0))

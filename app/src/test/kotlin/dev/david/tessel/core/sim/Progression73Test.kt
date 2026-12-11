@@ -22,19 +22,24 @@ class Progression73Test {
             val slot=(0 until SHOP_SLOTS).first{w.shop.item(0,it)==id}
             val tier=w.shop.rarity(0,slot)
             seen.add(tier)
-            assertEquals(minOf(2,tier.levels),w.shop.levelsBought(w,0,slot))
+            assertEquals(1,w.shop.levelsBought(w,0,slot))
         }
         assertEquals(CardRarity.entries.toSet(),seen)
         val before=p.fireRate(0)
         w.shop.devStock(w,listOf(CardCode.pack(id,CardRarity.LEGENDARY)))
         val forecast=w.shop.abilityData(w,0).forecasts[0]
         assertTrue(w.shop.buy(w,0,0))
-        assertEquals(Upgrades.runCap(id),p.levels[0][id])
-        assertEquals(300,p.rankPowerBonus[0][id])
+        assertEquals(Upgrades.runCap(id)-1,p.levels[0][id])
+        val bonus = CardRarity.LEGENDARY.strengthPercent-100
+        assertEquals(bonus,p.rankPowerBonus[0][id])
         assertTrue(p.fireRate(0)>before)
         assertArrayEquals(forecast,AbilityShopData.values(p,0),.001f)
+        w.shop.devStock(w,listOf(CardCode.pack(id,CardRarity.LEGENDARY)))
+        assertTrue(w.shop.buy(w,0,0))
+        assertEquals(Upgrades.runCap(id),p.levels[0][id])
+        assertEquals(2*bonus,p.rankPowerBonus[0][id])
         val copy=Checkpoint.read(w.capture().write())!!
-        assertEquals(300,copy.rankPowerBonus[0][id])
+        assertEquals(2*bonus,copy.rankPowerBonus[0][id])
     }
 
     @Test fun build71FinalLegendaryMigratesAtItsOriginalPower(){
