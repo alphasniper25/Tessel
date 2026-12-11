@@ -354,7 +354,7 @@ class Checkpoint(
                 if(format in 10..COMMAND_FORMAT){
                     val legacy=format==10
                     val bytes=if(legacy)ExpansionProfile.BASE_BYTES else if(format>=COMMAND_FORMAT)ExpansionProfile.BYTES+2 else if(format>=FITTING_FORMAT)ExpansionProfile.FITTING_BYTES+2 else ExpansionProfile.PRE_FITTING_BYTES+2
-                    if(buf.remaining()!=8+players*(8+bytes+(when(format){ COMMAND_FORMAT, POWER_FORMAT -> Upgrades.count*2+4; FINISH_FORMAT -> Upgrades.count; else -> 0 })+(if(format>=QUALITY_FORMAT)16 else if(format==LAYER_FORMAT)12 else 0))||buf.int!=0x52534348)return null
+                    if(buf.remaining()!=8+players*(8+bytes+(when(format){ COMMAND_FORMAT, POWER_FORMAT -> upgrades*2+4; FINISH_FORMAT -> upgrades; else -> 0 })+(if(format>=QUALITY_FORMAT)16 else if(format==LAYER_FORMAT)12 else 0))||buf.int!=0x52534348)return null
                     for(p in 0 until players)cp.startingSkillNodes[p]=dev.david.tessel.core.content.ResearchProgress.connectedMask(buf.long and cp.skillNodes[p])
                     if(buf.int!=0x4558504E)return null
                     for(p in 0 until players){cp.expansionProfiles[p]=ExpansionProfile.read(buf,legacy,format>=FITTING_FORMAT,format>=COMMAND_FORMAT);if(!legacy)cp.techniqueCooldown[p]=(buf.short.toInt() and 65535).coerceAtMost(6000)}
