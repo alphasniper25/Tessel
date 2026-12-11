@@ -313,28 +313,27 @@ class PlayDialogTest {
     }
 
     @Test
-    fun h11DailyAndDepotRoutesAreOptionalAndSeparate(){
+    fun currentDailyAndShopRoutesAreSeparate() {
+        compose.runOnIdle { arsenal = ArsenalStore(File(dir, "arsenal.dat"), accountLedger) }
         compose.onNodeWithText("Rewards").performClick()
         compose.onNodeWithText("Daily").performClick()
-        compose.waitForIdle()
-        compose.onNodeWithText("CLAIM FREE REWARD").performClick()
-        compose.onNodeWithText("NEXT REWARD TOMORROW").assertIsDisplayed()
+        compose.onNodeWithText("Daily tasks reset at 00:00 UTC.").assertIsDisplayed()
         compose.onNodeWithText("Home").performClick()
         compose.mainClock.advanceTimeBy(1000)
         compose.onNodeWithText("Shop").performClick()
-        compose.onNodeWithText("Colors").assertIsDisplayed()
-        compose.onNodeWithText("Gold & Gems").performClick()
-        compose.onNodeWithText("Gold & Gems").assertIsDisplayed()
+        compose.onNodeWithText("Crates").performClick()
+        compose.onNodeWithText("General crates").assertIsDisplayed()
         compose.onNodeWithText("Home").performClick()
         compose.mainClock.advanceTimeBy(1000)
         compose.onNodeWithText("Play").assertIsDisplayed()
     }
 
     @Test
-    fun rewardsSlideBetweenTabsAndEdgeSwipeReturnsHome(){
+    fun currentChallengeTabsAndEdgeSwipeReturnHome() {
+        compose.runOnIdle { arsenal = ArsenalStore(File(dir, "arsenal.dat"), accountLedger) }
         compose.onNodeWithText("Rewards").performClick()
-        compose.onNodeWithTag("rewards-center").performTouchInput { swipeLeft() }
-        compose.onNodeWithText("Lifetime milestones",substring=true).assertIsDisplayed()
+        compose.onNodeWithText("Combat").performClick()
+        compose.onNodeWithText("Permanent challenges never expire.").assertIsDisplayed()
         compose.onRoot().performTouchInput {
             swipe(Offset(1f,centerY),Offset(width*.35f,centerY),300)
         }

@@ -79,6 +79,7 @@ class PreBetaEpochTest {
         assertEquals("Reset and continue", notice.getButton(AlertDialog.BUTTON_POSITIVE).text.toString())
         assertTrue(old.isFile)
         notice.getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
         assertTrue(activity.isFinishing)
         assertTrue(old.isFile)
         assertEquals(PreBetaEpoch.Status.CONSENT, PreBetaEpoch(context).status())
