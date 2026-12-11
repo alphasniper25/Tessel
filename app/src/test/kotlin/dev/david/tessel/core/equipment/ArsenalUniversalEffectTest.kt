@@ -36,6 +36,35 @@ class ArsenalUniversalEffectTest {
         }
     }
 
+    @Test fun fiveEquippedEffectsChangeTheLiveSoloStatCalculations() {
+        val effects = mapOf(
+            ArsenalSlot.REAR_VENTS to ArsenalStat.MOVEMENT,
+            ArsenalSlot.IMPACT_EFFECT to ArsenalStat.DAMAGE,
+            ArsenalSlot.MUZZLE_EFFECT to ArsenalStat.FIRE_RATE,
+            ArsenalSlot.TRACK_EFFECT to ArsenalStat.MAGNET,
+            ArsenalSlot.EXHAUST_EFFECT to ArsenalStat.RECOVERY,
+        )
+        val items = effects.map { (slot, stat) ->
+            assertTrue(ArsenalCatalog.canRollModifier(slot, stat))
+            val item = ArsenalCatalog.generate(slot.id.toLong() + 1, 53, slot, ArsenalRarity.MYTHIC)
+            item.copy(modifiers = listOf(ArsenalModifier(stat, stat.rollRange(item.rarity).last)))
+        }
+        val body = ArsenalCatalog.generate(40, 53, ArsenalSlot.BODY, ArsenalRarity.MYTHIC, modifierCount = 0)
+        val player = World(737).players
+        player.applySoloArsenal(ArsenalLoadout(listOf(body)), newRun = false)
+        val speed = player.moveSpeed(0)
+        val damage = player.damage(0)
+        val rate = player.fireRate(0)
+        val magnet = player.magnet(0)
+        val recovery = player.regenIntervalTicks(0)
+        player.applySoloArsenal(ArsenalLoadout(listOf(body) + items), newRun = false)
+        assertTrue(player.moveSpeed(0) > speed)
+        assertTrue(player.damage(0) > damage)
+        assertTrue(player.fireRate(0) > rate)
+        assertTrue(player.magnet(0) > magnet)
+        assertTrue(player.regenIntervalTicks(0) < recovery)
+    }
+
     @Test fun legacyEffectsMigrateOnceWithoutLosingWearFavoritesPresetsOrAppearance() {
         val body = ArsenalItem(20, ArsenalArchetype.LAMINATE_ARMOR, ArsenalRarity.MYTHIC, 9)
         val oldEffects = effects.map { effect ->
