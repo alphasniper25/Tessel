@@ -26,8 +26,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.david.tessel.core.content.AccountProgress
 import dev.david.tessel.core.content.DepotCurrency
-import dev.david.tessel.core.content.GarageCatalog
 import dev.david.tessel.core.stats.Ledger
+import dev.david.tessel.platform.account.ArenaClient
 import dev.david.tessel.ui.components.*
 import dev.david.tessel.ui.theme.*
 
@@ -54,10 +54,14 @@ fun ProfileButton(name:String,onClick:()->Unit){
 }
 
 @Composable
-fun PlayerProfileScreen(initialName:String,ledger:Ledger,onName:(String)->Unit,onSettings:()->Unit,onStats:()->Unit,onBack:()->Unit,onDeveloper:(()->Unit)?=null){
+internal fun PlayerProfileScreen(
+    initialName: String, ledger: Ledger, onName: (String) -> Unit, onSettings: () -> Unit,
+    onStats: () -> Unit, onBack: () -> Unit, onDeveloper: (() -> Unit)? = null, arena: ArenaClient? = null,
+) {
     val c=Theme.colors
     var username by rememberSaveable(initialName){mutableStateOf(initialName)}
     var saved by rememberSaveable{mutableStateOf(false)}
+    var sessionRevision by remember { mutableIntStateOf(0) }
     val xp=ledger.accountXp
     val level=AccountProgress.level(xp)
     Column(Modifier.fillMaxSize().background(c.ground).windowInsetsPadding(WindowInsets.displayCutout).padding(horizontal=Space.x4)){
@@ -85,7 +89,8 @@ fun PlayerProfileScreen(initialName:String,ledger:Ledger,onName:(String)->Unit,o
             }
             Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(7.dp)){
                 Text("Account",Type.headline,c.ink)
-                AccountFriends()
+                ArenaProfilePanel(arena, sessionRevision)
+                AccountFriends(onSessionChanged = { sessionRevision++ })
                 Row(Modifier.fillMaxWidth().background(c.surface,RoundedCornerShape(8.dp)).padding(10.dp),verticalAlignment=Alignment.CenterVertically){
                     Canvas(Modifier.size(32.dp)){
                         val p=Path().apply{moveTo(size.width*.24f,size.height*.13f);lineTo(size.width*.82f,size.height*.5f);lineTo(size.width*.24f,size.height*.87f);close()}

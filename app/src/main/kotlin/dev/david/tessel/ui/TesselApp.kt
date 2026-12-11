@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.width
+import dev.david.tessel.platform.account.ArenaClient
 import dev.david.tessel.platform.game.GameSurfaceView
 import dev.david.tessel.platform.game.Mode
 import dev.david.tessel.platform.game.Role
@@ -60,6 +61,7 @@ import dev.david.tessel.ui.screens.MinutesPanel
 import dev.david.tessel.ui.screens.DevEnemiesScreen
 import dev.david.tessel.ui.screens.DevScreen
 import dev.david.tessel.ui.screens.HomeScreen
+import dev.david.tessel.ui.screens.RankingsScreen
 import dev.david.tessel.ui.screens.R4ChallengesScreen
 import dev.david.tessel.ui.screens.R4EquipmentScreen
 import dev.david.tessel.ui.screens.R4GarageScreen
@@ -133,6 +135,8 @@ internal fun TesselApp(
 
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     var profileOpen by rememberSaveable { mutableStateOf(false) }
+    var rankingsOpen by rememberSaveable { mutableStateOf(false) }
+    val arena = remember(game, playtestProfile) { if (playtestProfile) null else ArenaClient(game.context) }
     var profileName by remember { mutableStateOf(lobby.myName) }
     var lobbyOpen by rememberSaveable { mutableStateOf(false) }
     var statsOpen by rememberSaveable { mutableStateOf(false) }
@@ -159,11 +163,12 @@ internal fun TesselApp(
     var trainingMenu by rememberSaveable { mutableStateOf(false) }
     var preset by rememberSaveable {mutableIntStateOf(0)}
     val canShowUpdate = mode == Mode.HOME && !coop && lobbyState == LobbyState.Idle && !lobbyOpen &&
-        !playOpen && !trainingMenu && !held && !arsenalOpen && !garageOpen && !depotOpen && !dailyOpen
+        !playOpen && !trainingMenu && !held && !arsenalOpen && !garageOpen && !depotOpen && !dailyOpen && !rankingsOpen
     val builds=dev.david.tessel.core.tutorial.Showcase.entries
     val startTutorial = {
         settingsOpen = false
         profileOpen = false
+        rankingsOpen = false
         devOpen = false
         store.update { it.copy(tutorialSeen = true) }
         trainingMenu=true
@@ -187,7 +192,7 @@ internal fun TesselApp(
     }
     LaunchedEffect(shop) { shop?.let { lastShop = it } }
     // Opening the tree is always a deliberate player action.
-    LaunchedEffect(mode) { treeOpen=false;if(mode!=Mode.HOME){profileOpen=false;depotOpen=false;dailyOpen=false;arsenalOpen=false} }
+    LaunchedEffect(mode) { treeOpen=false;if(mode!=Mode.HOME){profileOpen=false;rankingsOpen=false;depotOpen=false;dailyOpen=false;arsenalOpen=false} }
     LaunchedEffect(lobbyOpen) { if(!lobbyOpen)profileName=lobby.myName }
     LaunchedEffect(summary) { summary?.let { lastSummary = it } }
     LaunchedEffect(Unit) { onStart?.invoke() }
@@ -199,6 +204,7 @@ internal fun TesselApp(
         if (s is LobbyState.Searching && s.invite != null && mode == Mode.HOME) {
             settingsOpen = false
             profileOpen = false
+            rankingsOpen = false
             garageOpen = false
             arsenalOpen = false
             depotOpen = false
@@ -329,7 +335,7 @@ internal fun TesselApp(
         }
 
         AnimatedVisibility(
-            visible = mode == Mode.HOME && !settingsOpen && !lobbyOpen && !statsOpen && !garageOpen && !treeOpen && !playOpen && !profileOpen && !depotOpen && !dailyOpen && !arsenalOpen && !devOpen,
+            visible = mode == Mode.HOME && !settingsOpen && !lobbyOpen && !statsOpen && !garageOpen && !treeOpen && !playOpen && !profileOpen && !depotOpen && !dailyOpen && !arsenalOpen && !devOpen && !rankingsOpen,
             enter = fadeIn(Springs.ui()),
             exit = fadeOut(Springs.ui()),
         ) {
@@ -361,6 +367,7 @@ internal fun TesselApp(
                 onTree = { game.menuSound();treeOpen=true },
                 onSettings = { game.menuSound();settingsOpen = true },
                 onProfile = { game.menuSound();profileOpen=true },
+                onRankings = { game.menuSound();rankingsOpen=true },
                 playerName=if(playtestProfile)"Playtest profile" else profileName,
                 onLogo = null,
             )
@@ -396,8 +403,23 @@ internal fun TesselApp(
             )
         }
 
+        if (rankingsOpen && mode == Mode.HOME && !lobbyOpen) {
+            RankingsScreen(arena, onProfile = {
+                rankingsOpen = false
+                profileOpen = true
+                game.menuSound()
+            }, onBack = { rankingsOpen = false; game.menuSound() })
+        }
+
         AnimatedVisibility(visible=profileOpen && mode==Mode.HOME && !settingsOpen && !statsOpen && !devOpen,enter=fadeIn(Springs.ui()),exit=fadeOut(Springs.ui())) {
-            dev.david.tessel.ui.screens.PlayerProfileScreen(profileName,ledger, onName={lobby.setUsername(it);profileName=lobby.myName},onSettings={settingsOpen=true;game.menuSound()},onStats={statsOpen=true;game.menuSound()},onBack={profileOpen=false;game.menuSound()},onDeveloper=if(dev.david.tessel.BuildConfig.DEBUG&&settings.devUnlocked)({devOpen=true;game.menuSound()}) else null)
+            dev.david.tessel.ui.screens.PlayerProfileScreen(
+                profileName, ledger, onName = { lobby.setUsername(it); profileName = lobby.myName },
+                onSettings = { settingsOpen = true; game.menuSound() },
+                onStats = { statsOpen = true; game.menuSound() },
+                onBack = { profileOpen = false; game.menuSound() },
+                onDeveloper = if (dev.david.tessel.BuildConfig.DEBUG && settings.devUnlocked) ({ devOpen = true; game.menuSound() }) else null,
+                arena = arena,
+            )
         }
 
         // The lobby and settings slide in from the trailing edge and leave the same way.
@@ -488,7 +510,7 @@ internal fun TesselApp(
 
         // A new install offers the tutorial once. Drawn after the home screen, or that would cover it.
         Sheet(
-            visible = onStart == null && !settings.tutorialSeen && mode == Mode.HOME && !settingsOpen && !lobbyOpen && !statsOpen && !garageOpen && !playOpen && !profileOpen && !treeOpen && !depotOpen && !dailyOpen && !arsenalOpen && !devOpen,
+            visible = onStart == null && !settings.tutorialSeen && mode == Mode.HOME && !settingsOpen && !lobbyOpen && !statsOpen && !garageOpen && !playOpen && !profileOpen && !treeOpen && !depotOpen && !dailyOpen && !arsenalOpen && !devOpen && !rankingsOpen,
             onDismiss = { store.update { it.copy(tutorialSeen = true) } },
         ) {
             Column(

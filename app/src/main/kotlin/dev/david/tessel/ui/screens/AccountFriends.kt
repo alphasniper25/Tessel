@@ -17,7 +17,7 @@ import org.json.JSONObject
 
 private tailrec fun Context.activity():Activity?=when(this){is Activity->this;is ContextWrapper->baseContext.activity();else->null}
 
-@Composable internal fun AccountFriends(shareRoom:(()->Unit)?=null){
+@Composable internal fun AccountFriends(shareRoom:(()->Unit)?=null,onSessionChanged:(()->Unit)?=null){
     val context=LocalContext.current
     val client=remember{AccountClient(context)}
     val scope=rememberCoroutineScope()
@@ -33,10 +33,11 @@ private tailrec fun Context.activity():Activity?=when(this){is Activity->this;is
         if(busy)return
         busy=true
         scope.launch{
+            val wasSigned=signed
             try{action();signed=client.signedIn();info=if(signed)client.request("list") else JSONObject()}
             catch(e:CancellationException){throw e}
             catch(e:Exception){note=e.message?.take(100)?:"Account unavailable";signed=client.signedIn()}
-            finally{busy=false}
+            finally{busy=false;if(wasSigned!=signed)onSessionChanged?.invoke()}
         }
     }
     fun command(action:String,body:JSONObject=JSONObject()){perform{client.request(action,body);note=""}}
