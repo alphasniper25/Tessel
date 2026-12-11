@@ -76,7 +76,7 @@ class ScreenshotsGarageMasterArt {
         save(gallery, "all-33-frames-with-effects")
     }
 
-    @Test fun directEffectsUseTheLiveRendererAndStaySolo() {
+    @Test fun directEffectsUseTheLiveRendererInSoloAndCooperativeCampaigns() {
         val artSlots = listOf(ArsenalSlot.AMMO, ArsenalSlot.MUZZLE_EFFECT, ArsenalSlot.IMPACT_EFFECT,
             ArsenalSlot.TRACK_EFFECT, ArsenalSlot.EXHAUST_EFFECT)
         val baseline = renderCombat(loadout(setOf(ArsenalSlot.BODY)), seats = 1)
@@ -87,10 +87,10 @@ class ScreenshotsGarageMasterArt {
         }
         save(baseline, "combat-body-only")
         val cooperative = renderCombat(ArsenalLoadout.EMPTY, seats = 2)
-        val accidentalLoadout = renderCombat(loadout(ArsenalSlot.entries.toSet()), seats = 2)
-        assertTrue("The renderer ignores equipment in a cooperative world", cooperative.sameAs(accidentalLoadout))
+        val equippedSeat = renderCombat(loadout(ArsenalSlot.entries.toSet()), seats = 2)
+        assertFalse("The renderer shows the equipped cooperative seat", cooperative.sameAs(equippedSeat))
         cooperative.recycle()
-        accidentalLoadout.recycle()
+        save(equippedSeat, "combat-cooperative-preset")
     }
 
     private fun drawPortrait(canvas: Canvas, frame: TankEvolution, loadout: ArsenalLoadout, width: Float, height: Float) {
@@ -118,7 +118,7 @@ class ScreenshotsGarageMasterArt {
         val shards = Shards()
         val movement = Array(MAX_PLAYERS) { PlayerInput() }.apply { this[0].moveX = 1f }
         // Establish several real movement stamps, then render the same simulated shot in every variant.
-        // Binding after movement also keeps any deliberately injected co-op fixture from affecting the sim.
+        // Binding after movement keeps simulation and presentation inputs separate.
         world.players.applySoloArsenal(equipment, newRun = false)
         renderer.draw(canvas, world, 1f, camera, shards, stick, stick, 0)
         for (tick in 0..20) {
