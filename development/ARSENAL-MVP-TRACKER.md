@@ -247,3 +247,9 @@ The final source validation passed 735 Android regressions, 65 native screenshot
 - Passed 766 Android regression tests, with three opt-in tests skipped, 36 Python tests, 70 protected source checks and 73 native screenshot tests. The 315 PNGs and the full logs share run ID 20261211-111848-b2869aa74ec0489eb83e4cf84dd66e31. The preview output includes r4-body-geometry/native-hull-catalog.png, r4-body-geometry/mounted-hulls.png, equipment-visual-expansion/approved-palettes.png and equipment-visual-expansion/hardware-and-effects.png.
 - The mounted-catalog desktop sweep performed 693 native draws across 21 hulls and 33 frames, with 0.754 ms median and 1.509 ms p95. Sustained phone performance and late Impossible play remain device checks.
 - Source is queued for the next authorized experimental release. Build 98 remains the public updater build.
+
+## Experimental Build 99
+
+- Published from source 409fa92002a1819973dbfdfd7e06e4d01f7908db. Includes Universal Equipment and the new-hull track-layering fix. [Release](https://github.com/alphasniper25/Tessel/releases/tag/tessel-test-experimental) · [Build 98 rollback](https://github.com/alphasniper25/Tessel/releases/tag/tessel-test-rollback-98)
+- Release validation passed 766 Android tests, 73 native screenshot tests, 36 Python tests and 70 protected source checks. Three opt-in tests were skipped. Run ID 20261211-122227-07bca6337ff14b97a6d4cf6cde35f007.
+- The Build 98 updater discovered and downloaded version code 99. The public APK matched the pinned original certificate, package com.kreatonik.tessel.debug and SHA-256 6965cdcaa9ffae3cb85823ff7a638ef476adb617718dfe885f646c94073f3228. The three release companion assets matched local copies. Physical-phone installation remains a device check.

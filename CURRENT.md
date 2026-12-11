@@ -1,7 +1,7 @@
 # Current checkpoint
 
-- Branch `feature/arsenal-mvp`. The public updater serves [Experimental Build 98](development/ARSENAL-MVP-TRACKER.md#experimental-build-98) from source `aaafe2c`. Build 97 is archived for rollback.
-- The [Universal Equipment checkpoint](development/ARSENAL-MVP-TRACKER.md#universal-equipment-and-visual-catalog) adds the approved hulls, colors and native variants, and gives every equipped slot Forge modifiers. It is validated source for the next authorized experimental release.
+- Branch `feature/arsenal-mvp`. The public updater serves [Experimental Build 99](development/ARSENAL-MVP-TRACKER.md#experimental-build-99) from source `409fa92`. Build 98 is archived for rollback.
+- The [Universal Equipment checkpoint](development/ARSENAL-MVP-TRACKER.md#universal-equipment-and-visual-catalog) adds the approved hulls, colors and native variants, and gives every equipped slot Forge modifiers. It is available in Build 99.
 - The [Workshop and crate verification](development/balance/WORKSHOP-CRATE-VERIFICATION.md) records the new crate odds and prices, native economy measurements and unchanged paired combat outcomes.
 - The [master equipment verification](development/balance/MASTER-EQUIPMENT-VERIFICATION.md) records the unified Option D workspace, Forge economy and campaign experiments. Physical-phone update and late Impossible playtesting are next.
 - The [UI, equipment and progression polish](development/ARSENAL-MVP-TRACKER.md#ui-equipment-and-progression-polish) is a source-only checkpoint at `6734809`. Device feedback is the next release checkpoint.
