@@ -134,8 +134,9 @@ internal class TankCombatPreview(
         canvas: Canvas, gear: ArsenalGearAppearance, x: Float, y: Float, radius: Float,
         aimX: Float, aimY: Float, body: Int, facet: Int, elapsed: Long?,
     ) {
-        val color = gear.ammo ?: body
-        val accent = if (gear.ammo == null) facet else mix(color, -1, .20f)
+        val ammo = gear.swatch(ArsenalSlot.AMMO)
+        val color = ammo?.color ?: body
+        val accent = ammo?.facet ?: facet
         val seconds = (elapsed ?: 2600L) / 1000f
         val scale = radius * droneRadius / Balance.PLAYER_RADIUS
         for (index in 0 until droneCount) {

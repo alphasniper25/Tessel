@@ -189,13 +189,16 @@ class Renderer(private val density: Float, palette: Palette) {
                 ArsenalGearMounts.hull(players.evolution[seat], shape, gear.body?.shape).trackY
             } else .69f
             val tint = gear.swatch(ArsenalSlot.TRACK_EFFECT)?.color ?: 0
+            val wakeVariant = gear.visual(ArsenalSlot.TRACK_EFFECT)
+            val exhaustVariant = gear.visual(ArsenalSlot.EXHAUST_EFFECT)
             wakes[seat].sample(sample, w.stage, w.tick, players.x[seat], players.y[seat], motion.hullHeading)
             if (sample != -1) wakes[seat].visible(w.tick) { wx, wy, heading, opacity ->
                 val x = view.screenX(wx)
                 val y = view.screenY(wy)
                 val r = Balance.PLAYER_RADIUS * view.scale
-                if (wake != -1) finishArt.mark(canvas, wake, x, y, r, heading, opacity, lateral = lateral, tint = tint)
-                gear.exhaust?.let { gearArt.exhaust(canvas, it, x, y, r, heading, opacity) }
+                if (wake != -1) finishArt.mark(canvas, wake, x, y, r, heading, opacity,
+                    lateral = lateral, tint = tint, arsenalVariant = wakeVariant)
+                gear.exhaust?.let { gearArt.exhaust(canvas, it, x, y, r, heading, opacity, exhaustVariant) }
             }
         }
 
@@ -669,8 +672,9 @@ class Renderer(private val density: Float, palette: Palette) {
             val r=pl.visualBulletRadius(p)*view.scale
             val paint=dev.david.tessel.core.content.Workshop.paint(pl.finishes[p][FinishSlot.PAINT.ordinal])
                 ?: dev.david.tessel.core.content.GarageCatalog.items[pl.appearance[p].paint].color
-            val body=if(paint==0)playerBody else paint
-            val accent=if(w.playerCount>1)teamColors[p%teamColors.size] else playerFacet
+            val ammo = if (p == 0) renderedGear.swatch(ArsenalSlot.AMMO) else null
+            val body=ammo?.color ?: if(paint==0)playerBody else paint
+            val accent=ammo?.facet ?: if(w.playerCount>1)teamColors[p%teamColors.size] else playerFacet
             val phase=pl.activeKind(p,TechniqueKind.PHASE_WING)
             val base=p*dev.david.tessel.core.sim.DroneWing.LIMIT
             for(i in base until base+pl.droneCapacity(p)){

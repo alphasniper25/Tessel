@@ -6,6 +6,7 @@ import android.graphics.Path
 import dev.david.tessel.core.balance.GameBalance.Playtest.Cosmetics
 import dev.david.tessel.core.content.FinishSlot
 import dev.david.tessel.core.content.Workshop
+import dev.david.tessel.core.equipment.ArsenalVisualVariant
 import kotlin.math.*
 
 /** Original TESSEL vector motifs, reused at menu and combat scale. All drawing objects are pooled. */
@@ -115,7 +116,8 @@ class FinishArt{
         c.restore()
     }
     private val intArrayOfSides=floatArrayOf(-1f,1f)
-    fun mark(c:Canvas,index:Int,x:Float,y:Float,r:Float,heading:Float,alpha:Int,lateral:Float=.69f,tint:Int=0){
+    fun mark(c:Canvas,index:Int,x:Float,y:Float,r:Float,heading:Float,alpha:Int,lateral:Float=.69f,tint:Int=0,
+             arsenalVariant:ArsenalVisualVariant?=null){
         val item=Workshop.items.getOrNull(index)
         c.save();c.translate(x,y);c.rotate(heading);c.scale(r,r)
         pen.color = if (tint != 0) tint else if (index == STANDARD_TREAD) 0xff859098.toInt() else item?.let(::swatch) ?: colors[0]
@@ -123,10 +125,34 @@ class FinishArt{
         pen.style=Paint.Style.FILL
         for(side in intArrayOfSides){
             val rail=lateral*side
-            when(item?.variant){
-                0->c.drawOval(-.42f,rail-.13f,.23f,rail+.13f,pen)
-                1->c.drawRoundRect(-.52f,rail-.08f,.28f,rail+.08f,.07f,.07f,pen)
-                else->c.drawRoundRect(-.10f,rail-.19f,.10f,rail+.19f,.035f,.035f,pen)
+            when (arsenalVariant) {
+                ArsenalVisualVariant.WAKE_ENERGY -> {
+                    pen.strokeWidth = .045f
+                    c.drawLine(-.50f, rail + side * .06f, -.11f, rail - side * .07f, pen)
+                    c.drawLine(-.11f, rail - side * .07f, .29f, rail, pen)
+                }
+                ArsenalVisualVariant.WAKE_PARTICLES -> for (particle in 0..2) {
+                    val px = .22f - particle * .25f
+                    val py = rail + (particle % 2 - .5f) * .17f
+                    val size = .076f - particle * .017f
+                    path.rewind()
+                    path.moveTo(px + size, py)
+                    path.lineTo(px, py - size)
+                    path.lineTo(px - size, py)
+                    path.lineTo(px, py + size)
+                    path.close()
+                    c.drawPath(path, pen)
+                }
+                ArsenalVisualVariant.WAKE_STREAKS -> {
+                    pen.strokeWidth = .064f
+                    c.drawLine(-.21f, rail - .079f, .24f, rail - .079f, pen)
+                    c.drawLine(-.48f, rail + .079f, -.032f, rail + .079f, pen)
+                }
+                else -> when(item?.variant){
+                    0->c.drawOval(-.42f,rail-.13f,.23f,rail+.13f,pen)
+                    1->c.drawRoundRect(-.52f,rail-.08f,.28f,rail+.08f,.07f,.07f,pen)
+                    else->c.drawRoundRect(-.10f,rail-.19f,.10f,rail+.19f,.035f,.035f,pen)
+                }
             }
         }
         c.restore()
