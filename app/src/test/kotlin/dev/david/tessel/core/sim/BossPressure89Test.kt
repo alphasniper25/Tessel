@@ -36,8 +36,8 @@ class BossPressure89Test {
         val w=World(seed=89);w.reset(1,89,Difficulty.IMPOSSIBLE);w.skipTo(10)
         val l=w.spawnEnemy(Bestiary.LANCER,500f,400f)
         val h=w.spawnEnemy(Bestiary.HEXARCH,800f,400f)
-        assertEquals(Bestiary.of(Bestiary.LANCER).hp*w.bossHpScale()*.85f,w.enemies.maxHp[l],.02f)
-        assertEquals(Bestiary.of(Bestiary.HEXARCH).hp*w.bossHpScale(),w.enemies.maxHp[h],.02f)
+        assertEquals(Bestiary.of(Bestiary.LANCER).hp*w.bossHpScale()*w.soloBossHull(Bestiary.LANCER)*.85f,w.enemies.maxHp[l],.02f)
+        assertEquals(Bestiary.of(Bestiary.HEXARCH).hp*w.bossHpScale()*w.soloBossHull(Bestiary.HEXARCH),w.enemies.maxHp[h],.02f)
     }
 
     @Test fun queenRepeatsWavesWithinCapAndDoesNotRegainShieldIndefinitely(){

@@ -20,7 +20,7 @@ class DevShopScenarioTest {
         assertEquals(raw,w.shop.raw(0,0));assertEquals(3,(0 until SHOP_SLOTS).map{w.shop.item(0,it)}.toSet().size)
         val price=w.shop.price(w,0,0)
         assertTrue(w.shop.buy(w,0,0));assertEquals(10000-price,w.players.coins[0])
-        assertEquals(3,w.players.levels[0][Upgrades.DAMAGE])
+        assertEquals(1,w.players.levels[0][Upgrades.DAMAGE])
         assertFalse(w.shop.buy(w,0,0))
     }
     @Test fun exactRankAndPerkEditsAreReversibleAndDoNotStackHealth(){

@@ -24,7 +24,7 @@ class AbilityShopDataTest{
             assertEquals(after,back.forecasts[0][TankMetric.DAMAGE.ordinal],.0001f)
             assertTrue(w.shop.buy(w,0,0))
             assertEquals(after,w.shop.abilityData(w,0).metrics[TankMetric.DAMAGE.ordinal],.0001f)
-            assertEquals(3,w.players.levels[0][Upgrades.DAMAGE])
+            assertEquals(1,w.players.levels[0][Upgrades.DAMAGE])
             for(id in 0 until Upgrades.count)if(data.caps[id]>=0)assertTrue(Upgrades.offered(id,f))
         }
     }

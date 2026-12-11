@@ -60,7 +60,7 @@ class PerksAndElitesTest {
     }
 
     @Test
-    fun rareUpgradesBuyThreeLevels() {
+    fun aRareUpgradeBuysOneRank() {
         val w = world(6)
         w.players.coins[0] = 1_000_000
         var slot = -1
@@ -74,11 +74,11 @@ class PerksAndElitesTest {
         val u = w.shop.item(0, slot)
         val before = w.players.levels[0][u]
         val coins = w.players.coins[0]
-        val single = Upgrades.price(u, before, w.stage)
         val price = w.shop.price(w, 0, slot)
-        assertTrue(price > single * 3)
+        assertEquals(1, w.shop.levelsBought(w, 0, slot))
+        assertTrue(price > 0)
         assertTrue(w.shop.buy(w, 0, slot))
-        assertEquals(before + 3, w.players.levels[0][u])
+        assertEquals(before + 1, w.players.levels[0][u])
         assertEquals(coins - price, w.players.coins[0])
     }
 

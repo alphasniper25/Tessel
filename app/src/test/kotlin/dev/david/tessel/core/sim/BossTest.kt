@@ -61,7 +61,8 @@ class BossTest {
     fun moreFriendsMeanALongerBossFight() {
         val solo = bossAt(5, players = 1)
         val four = bossAt(5, players = 4)
-        assertEquals(solo.enemies.maxHp[solo.boss] * (1f + 3 * Balance.BOSS_HP_PER_PLAYER), four.enemies.maxHp[four.boss], 0.5f)
+        val soloWithoutBonus = solo.enemies.maxHp[solo.boss] / solo.soloBossHull(solo.enemies.type[solo.boss])
+        assertEquals(soloWithoutBonus * (1f + 3 * Balance.BOSS_HP_PER_PLAYER), four.enemies.maxHp[four.boss], 0.5f)
     }
 
     @Test
