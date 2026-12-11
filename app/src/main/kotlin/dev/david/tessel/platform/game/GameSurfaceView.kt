@@ -818,6 +818,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             world.startDuel(players, SystemClock.elapsedRealtimeNanos(), duel)
         } else {
             world.reset(players = players, seed = SystemClock.elapsedRealtimeNanos(), difficulty = difficulty)
+            if (!trainingRoom) world.enableCoopCampaignSkills()
             for (p in 0 until players) {
                 val choice = choices.getOrNull(p) ?: continue
                 world.players.chooseCharacter(p, choice.character, difficulty.bonusHp)
@@ -1888,6 +1889,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             world.startDuel(world.playerCount, SystemClock.elapsedRealtimeNanos(), setup)
         } else {
             world.reset(players = world.playerCount, seed = SystemClock.elapsedRealtimeNanos(), difficulty = world.difficulty)
+            if (!trainingFlow.value) world.enableCoopCampaignSkills()
             for (p in 0 until world.playerCount) {
                 world.players.chooseCharacter(p, characters[p], world.difficulty.bonusHp)
                 world.players.missionMask[p] = masks[p]
@@ -2043,6 +2045,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         key = key * 31 + s.stage
         key = key * 31 + s.evolution[me].ordinal
         key = key * 31 + (s.ability?.ranks?.contentHashCode()?:0)
+        key = key * 31 + (s.ability?.caps?.contentHashCode()?:0)
         key = key * 31 + (s.ability?.metrics?.contentHashCode()?:0)
         key = key * 31 + s.perks[me]
         key = key * 31 + s.skillNodes[me].hashCode()
@@ -2082,9 +2085,9 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             offers += ShopOffer(
                 slot = slot,
                 name = Upgrades.cardName(u,s.evolution[me]),
-                blurb = Upgrades.offerBlurb(u,s.shopLevels[slot],s.evolution[me],s.shopRarity[slot]),
+                blurb = Upgrades.offerBlurb(u,s.shopLevels[slot],s.evolution[me],s.shopRarity[slot],s.ability?.expandedSolo == true),
                 level = s.shopLevel[slot],
-                maxLevel = Upgrades.runCap(u),
+                maxLevel = Upgrades.runCap(u,s.ability?.expandedSolo == true),
                 price = s.shopPrice[slot],
                 maxed = s.shopMaxed[slot],
                 affordable = s.shopAffordable[slot],

@@ -567,6 +567,10 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
 
     /** Carries on the saved run with whoever came back. Seats nobody filled stay empty. */
     private fun startSaved(cp: Checkpoint) {
+        if (!cp.expandedSoloSkills) {
+            end("This hosted run uses the old campaign rules. Start a new room for the current skill tree.", "New run required")
+            return
+        }
         val seated = BooleanArray(cp.players) { it == 0 || seats[it]?.connected == true }
         if (seated.count { it } < 2) return
         if (!game.canResume(cp) || !save.activate(cp)) {
@@ -909,6 +913,11 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
     }
 
     private fun receiveBytes(endpointId:String,bytes:ByteArray){
+        if (Wire.typeOf(bytes) == Wire.VERSION_MISMATCH &&
+            (if (hosting) endpointId in admissions || seatOf(endpointId) > 0 else endpointId == hostEndpoint)) {
+            end("Update required. Install the same TESSEL build on both phones to play together.")
+            return
+        }
         if(hosting){
             val pending=admissions[endpointId]
             if(pending!=null){
@@ -972,6 +981,10 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
                     if (playing) {
                         // Play Again on the host: same game, new run.
                         game.deliver(0, bytes)
+                        return
+                    }
+                    if (guestStatus == null) {
+                        end("Update required. The host did not confirm the current TESSEL campaign rules.")
                         return
                     }
                     val start = Wire.readStart(bytes)

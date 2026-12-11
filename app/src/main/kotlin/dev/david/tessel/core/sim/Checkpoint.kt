@@ -136,7 +136,7 @@ class Checkpoint(
             .put(84).put(82).put(1).putLong(id.mostSignificantBits).putLong(id.leastSignificantBits).put(raw).array()
     }
     private fun writeLegacy(): ByteArray {
-        val upgradeCount = if (players == 1 && expandedSoloSkills) Upgrades.count else Upgrades.COOP_UPGRADE_COUNT
+        val upgradeCount = if (expandedSoloSkills) Upgrades.count else Upgrades.COOP_UPGRADE_COUNT
         val buf = ByteBuffer.allocate(88 + players * (190 + upgradeCount * 8 + SHOP_SLOTS * 6 + ExpansionProfile.BYTES + 18)).order(ByteOrder.LITTLE_ENDIAN)
         buf.put('T'.code.toByte())
         buf.put('C'.code.toByte())
@@ -278,7 +278,7 @@ class Checkpoint(
                 val slots = buf.get().toInt() and 0xFF
                 val cp = Checkpoint(difficulty, stage, tick, players, inShop, bosses)
                 cp.loadedUpgradeCount = upgrades
-                cp.expandedSoloSkills = players == 1 && upgrades > Upgrades.COOP_UPGRADE_COUNT
+                cp.expandedSoloSkills = upgrades == Upgrades.count
                 for (p in 0 until players) {
                     cp.present[p] = buf.get().toInt() != 0
                     cp.ids[p] = buf.long

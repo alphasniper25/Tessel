@@ -304,10 +304,15 @@ class World(seed: Long = 1L) {
         private set
     private var standaloneSkillTree = false
     internal val expandedSoloSkills: Boolean
-        get() = playerCount == 1 && !duel.on && !practice && (standaloneSkillTree || players.soloArsenalProgress != null)
+        get() = !duel.on && !practice && (standaloneSkillTree || players.soloArsenalProgress != null)
 
     internal fun enableExpandedSoloSkills() {
         require(playerCount == 1)
+        standaloneSkillTree = true
+    }
+
+    internal fun enableCoopCampaignSkills() {
+        require(playerCount > 1)
         standaloneSkillTree = true
     }
     var difficulty = Difficulty.NORMAL
@@ -695,6 +700,7 @@ class World(seed: Long = 1L) {
     fun restore(cp: Checkpoint, seed: Long, allowArsenal: Boolean = false, seated: (Int) -> Boolean) {
         reset(players = cp.players, seed = seed, difficulty = cp.difficulty)
         if (allowArsenal && cp.players == 1) enableExpandedSoloSkills()
+        if (cp.players > 1 && cp.expandedSoloSkills) enableCoopCampaignSkills()
         val pl = players
         for (p in 0 until cp.players) {
             pl.maxHp[p] = cp.maxHp[p].coerceAtLeast(1)

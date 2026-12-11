@@ -9,7 +9,7 @@ import java.nio.ByteOrder
  * layout below changes; mismatched phones then refuse each other politely.
  */
 object Wire {
-    const val VERSION = 39 // boss tells, field layout and guided missiles
+    const val VERSION = 40 // Full campaign tree and shop data for both peers.
 
     const val HELLO = 1
     const val START = 2
@@ -227,7 +227,7 @@ object Wire {
         return LobbyChoice(c,mask,ready==1,look,research,expansion,preset)
     }
     fun lobbySync(): ByteArray { val b = buffer(8); begin(b, LOBBY_SYNC); b.putInt(LOBBY_RULES); return finish(b) }
-    private const val LOBBY_RULES=0x54533830
+    private const val LOBBY_RULES=0x54534031
     fun currentLobbyRules(bytes:ByteArray)=bytes.size>=8 && open(bytes).getInt(bytes.size-4)==LOBBY_RULES
     fun lobbyChoice(epoch: Int, choice: LobbyChoice): ByteArray {
         val buf = buffer(28+dev.david.tessel.core.content.ExpansionProfile.BYTES); begin(buf, LOBBY_CHOICE); buf.putInt(epoch); putChoice(buf, choice);buf.putInt(LOBBY_RULES); return finish(buf)

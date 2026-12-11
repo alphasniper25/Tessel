@@ -17,7 +17,7 @@ enum class TankMetric(val label:String,val unit:String){
     MAGNET("Pickup radius","u"), HEAL("Shop heal","HP"), RETALIATION("Retaliation",""), PROJECTILE_SPEED("Bullet speed","u/s"), DRONE_SIZE("Drone diameter","u"), DRONE_TARGETS("Targets / contact",""),
     DAMAGE_RESISTANCE("Damage resistance","%"), PICKUP_EFFICIENCY("Pickup efficiency bonus","%"), DRONE_SPEED("Drone speed","u/s")
 }
-/** Additional native workshop values. The co-op packet retains its original metric array. */
+/** Additional native workshop values alongside the shared metrics. */
 data class TankLiveExtras(
     val projectilesPerVolley: Int,
     val resistancePercent: Float,
@@ -34,7 +34,6 @@ class AbilityShopData(
     val expandedSolo: Boolean = false,
 ){
     companion object{
-        internal const val COOP_METRIC_COUNT = 24
         internal fun values(p:PlayerState,seat:Int):FloatArray{
             val f=p.evolution[seat]
             val a=FloatArray(TankMetric.entries.size){Float.NaN}
@@ -116,18 +115,21 @@ class AbilityShopData(
             return AbilityShopData(ranks,caps,metrics,forecasts,grades,extras,w.expandedSoloSkills)
         }
         fun read(buf:ByteBuffer):AbilityShopData{
-            val ranks=IntArray(Upgrades.count){if(it<Upgrades.COOP_UPGRADE_COUNT)buf.get().toInt() and 255 else 0}
-            val caps=IntArray(Upgrades.count){if(it<Upgrades.COOP_UPGRADE_COUNT)buf.get().toInt() else -1}
-            fun readMetrics()=FloatArray(TankMetric.entries.size){if(it<COOP_METRIC_COUNT)buf.float else Float.NaN}
+            val expanded = buf.get().toInt()
+            require(expanded in 0..1)
+            val ranks=IntArray(Upgrades.count){buf.get().toInt() and 255}
+            val caps=IntArray(Upgrades.count){buf.get().toInt()}
+            fun readMetrics()=FloatArray(TankMetric.entries.size){buf.float}
             val metrics=readMetrics()
             val forecasts=Array(SHOP_SLOTS){readMetrics()}
-            return AbilityShopData(ranks,caps,metrics,forecasts)
+            return AbilityShopData(ranks,caps,metrics,forecasts,expandedSolo=expanded==1)
         }
     }
     fun write(buf:ByteBuffer){
-        for(i in 0 until Upgrades.COOP_UPGRADE_COUNT)buf.put(ranks[i].coerceIn(0,127).toByte())
-        for(i in 0 until Upgrades.COOP_UPGRADE_COUNT)buf.put(caps[i].coerceIn(-1,127).toByte())
-        for(i in 0 until COOP_METRIC_COUNT)buf.putFloat(metrics[i])
-        for(row in forecasts)for(i in 0 until COOP_METRIC_COUNT)buf.putFloat(row[i])
+        buf.put(if (expandedSolo) 1 else 0)
+        for(i in 0 until Upgrades.count)buf.put(ranks[i].coerceIn(0,127).toByte())
+        for(i in 0 until Upgrades.count)buf.put(caps[i].coerceIn(-1,127).toByte())
+        for(value in metrics)buf.putFloat(value)
+        for(row in forecasts)for(value in row)buf.putFloat(value)
     }
 }
