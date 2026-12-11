@@ -78,7 +78,7 @@ class ScreenshotsR4Navigation {
     @Config(qualifiers="w640dp-h360dp-land-night-240dpi")
     fun compactCampaign() = campaign("compact")
 
-    @Test fun migratedPaintStillShowsUnderEquipment() {
+    @Test fun migratedPaintSurvivesButOnlyShowsWithoutEquipmentBody() {
         val paint=Workshop.items.first { it.slot==FinishSlot.PAINT }.id-Workshop.FIRST
         val oldLedger=Ledger().apply {
             campaign.ownEffect(paint)
@@ -87,13 +87,19 @@ class ScreenshotsR4Navigation {
         val restored=checkNotNull(Ledger.read(oldLedger.write()))
         assertEquals(paint,restored.campaign.selected(FinishSlot.PAINT.ordinal))
         var current by mutableStateOf(Ledger())
+        var gear by mutableStateOf(loadout)
         ui.setContent { TesselTheme {
-            R4TankPreview(TankEvolution.BASIC,loadout,Modifier.size(200.dp).testTag("paint-preview"),ledger=current)
+            R4TankPreview(TankEvolution.BASIC,gear,Modifier.size(200.dp).testTag("paint-preview"),
+                ledger=current, animated=false)
         } }
-        val plain=ui.onNodeWithTag("paint-preview").captureToImage().asAndroidBitmap()
+        fun frame() = ui.onNodeWithTag("paint-preview").captureToImage().asAndroidBitmap()
+        val original=frame()
         ui.runOnIdle { current=restored }
-        val painted=ui.onNodeWithTag("paint-preview").captureToImage().asAndroidBitmap()
-        assertFalse(plain.sameAs(painted))
+        assertTrue(original.sameAs(frame()))
+        ui.runOnIdle { gear=ArsenalLoadout.EMPTY }
+        val painted=frame()
+        ui.runOnIdle { current=Ledger() }
+        assertFalse(painted.sameAs(frame()))
     }
 
     private fun homeAndDeveloper(size:String) {

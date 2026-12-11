@@ -90,7 +90,10 @@ internal fun R4GarageScreen(
                     val cDensity = LocalDensity.current.density
                     val maxRows = maxOf(left.size, right.size)
                     val gap = if (maxRows > 3) 3.dp else 6.dp
-                    val cardHeight = ((maxHeight - gap * (maxRows - 1)) / maxRows).coerceIn(0.dp, 80.dp)
+                    val cardHeight = with(LocalDensity.current) {
+                        val usable = (constraints.maxHeight - gap.roundToPx() * (maxRows - 1)).coerceAtLeast(0)
+                        (usable / maxRows).toDp().coerceAtMost(80.dp)
+                    }
                     val dense = cardHeight < 48.dp
                     val accessibleAlternative = cardHeight.value * cDensity / physical.density < 31f || physical.fontScale > 1.35f
                     Canvas(Modifier.matchParentSize()) {
