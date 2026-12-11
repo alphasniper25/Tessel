@@ -322,8 +322,8 @@ class World(seed: Long = 1L) {
 
     /** Ticks of fighting in the current stage. */
     var stageTicks = 0
-    internal var soloContract: StageContract? = null
         private set
+    internal var soloContract: StageContract? = null
 
     /**
      * Players on another phone. Their phone decides what their shots hit and
@@ -738,13 +738,14 @@ class World(seed: Long = 1L) {
         if (allowArsenal && cp.players == 1) {
             pl.applySoloArsenal(cp.soloArsenal, newRun = false, progress = cp.soloArsenalProgress)
         }
-        if (!cp.inShop && cp.soloContract == null) return
+        val contract = cp.soloContract.takeIf { allowArsenal && cp.players == 1 }
+        if (!cp.inShop && contract == null) return
         stage = cp.stage
         tick = cp.tick
         bossesDown = cp.bossesDown
         coinBase = coinBaseFor(stage)
         if (!cp.inShop) {
-            soloContract = cp.soloContract.takeIf { allowArsenal && cp.players == 1 }
+            soloContract = contract
             pl.kills.copyInto(stageKills)
             pl.earned.copyInto(stageEarned)
             director.startStage()
