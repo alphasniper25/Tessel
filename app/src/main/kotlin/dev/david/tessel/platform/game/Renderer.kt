@@ -563,10 +563,11 @@ class Renderer(private val density: Float, palette: Palette) {
                 line.strokeWidth = (if (trait == Elite.ARMORED) 4.5f else 2.5f) * density
                 oval.set(x - ring, y - ring, x + ring, y + ring)
                 when (trait) {
-                    Elite.FAST, Elite.SUPPORT -> {
+                    Elite.FAST -> {
                         canvas.drawArc(oval, -65f, 90f, false, line)
                         canvas.drawArc(oval, 115f, 90f, false, line)
                     }
+                    Elite.SUPPORT -> repeat(4) { canvas.drawArc(oval, -112f + it * 90f, 44f, false, line) }
                     Elite.COMMANDER -> repeat(3) { canvas.drawArc(oval, -90f + it * 120f, 78f, false, line) }
                     Elite.REGENERATOR -> canvas.drawArc(oval, -90f, 270f, false, line)
                     else -> canvas.drawCircle(x, y, ring, line)

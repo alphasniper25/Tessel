@@ -345,7 +345,7 @@ internal class EnemyRoleAi(private val w: World) {
         }
         val trait = e.elite[i]
         val withdrawing = trait == Elite.REGENERATOR && e.eliteAidBudget[i] > 0f &&
-            e.hp[i] < e.maxHp[i] * .64f
+            e.hp[i] < e.maxHp[i] * .64f && e.eliteRecoveryReceived[i] < e.maxHp[i] * .24f
         if (withdrawing) {
             val retreat = config.formationWidth * 1.15f
             if (frontAlly >= 0) {
