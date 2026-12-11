@@ -10,6 +10,8 @@ Use Python 3 and JDK 17+. The launcher reads the master balance JSON, checks it 
 | Forge goals, repair costs and salvage | `python -B tools/balance/simulate.py forge --seed 20261210` |
 | Released Forge baseline | `python -B tools/balance/simulate.py forge --reference a72adfa --seed 20261210` |
 | Forge specialist builds and actual card rarity | `python -B tools/balance/simulate.py forge-combat --seed 20261210` |
+| All six body capacities with ordinary and duplicate-specialized builds | `python -B tools/balance/simulate.py capacity-combat --seed 20261211` |
+| Matching Build 98 capacity baseline | `python -B tools/balance/simulate.py capacity-combat --reference aaafe2c --seed 20261211` |
 | Every boss | `python -B tools/balance/simulate.py boss` |
 | Pickups, crates and fusion | `python -B tools/balance/simulate.py economy` |
 | Selective full campaigns | `python -B tools/balance/simulate.py campaign` |

@@ -38,5 +38,5 @@ private fun equipSpecialist(world: World, build: Int, rng: Rng): Int {
 fun main(args: Array<String>) {
     if (args[0] == "checksum") println(GameBalance.CHECKSUM)
     else runCampaignCalibration(args[2].toLong(), args[3].toInt(), args[4].toInt(), File(args[5]),
-        specialistStats.keys.toList(), ::equipSpecialist) { false }
+        specialistStats.keys.toList(), ::equipSpecialist, buySkill = { false })
 }
