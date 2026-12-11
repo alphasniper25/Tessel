@@ -527,7 +527,8 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             if(p==0){grantReceipt(r, contract, won)}
             else if(capableSeats and (1 shl p)!=0 && (cleared&&r.xp>0 || combatSeats and (1 shl p)!=0))sendCampaign(p,CampaignMessage(
                 if(!cleared)CampaignMessage.PARTIAL else if(r.xp==0)CampaignMessage.SHORT_CLEAR else CampaignMessage.RECEIPT,id,
-                attempt=CampaignMessage.contractResult(contract,won),seat=p,value=r.xp,stage=r.stage,frame=r.frame.ordinal,kills=r.kills,bosses=r.bosses))
+                seat=p,value=r.xp,stage=r.stage,frame=r.frame.ordinal,kills=r.kills,bosses=r.bosses,
+                contractOutcome=CampaignMessage.contractResult(contract,won)))
         }
     }
     private fun campaignPacket(from:Int,msg:CampaignMessage){

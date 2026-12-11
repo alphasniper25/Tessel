@@ -37,6 +37,8 @@ class AbilityShopData(
     val contractsOffered: Boolean = false,
 ){
     companion object{
+        private const val LEGACY_METRIC_COUNT = 24
+        private const val EXPANDED_PACKET = 255
         internal fun values(p:PlayerState,seat:Int):FloatArray{
             val f=p.evolution[seat]
             val a=FloatArray(TankMetric.entries.size){Float.NaN}
@@ -125,27 +127,33 @@ class AbilityShopData(
                 w.coopContractsAllowed && StageContract.offered(w.stage + 1))
         }
         fun read(buf:ByteBuffer):AbilityShopData{
-            val flags = buf.get().toInt()
-            require(flags in 0..3)
-            val ranks=IntArray(Upgrades.count){buf.get().toInt() and 255}
-            val caps=IntArray(Upgrades.count){buf.get().toInt()}
-            fun readMetrics()=FloatArray(TankMetric.entries.size){buf.float}
+            val expanded = buf.get(buf.position()).toInt() and 255 == EXPANDED_PACKET
+            val flags = if (expanded) { buf.get(); buf.get().toInt() } else 0
+            require(flags in 0..1)
+            val upgrades = if (expanded) Upgrades.count else Upgrades.COOP_UPGRADE_COUNT
+            val metricCount = if (expanded) TankMetric.entries.size else LEGACY_METRIC_COUNT
+            val ranks=IntArray(Upgrades.count){if(it<upgrades)buf.get().toInt() and 255 else 0}
+            val caps=IntArray(Upgrades.count){if(it<upgrades)buf.get().toInt() else -1}
+            fun readMetrics()=FloatArray(TankMetric.entries.size){if(it<metricCount)buf.float else Float.NaN}
             val metrics=readMetrics()
             val forecasts=Array(SHOP_SLOTS){readMetrics()}
-            val count = buf.get().toInt()
+            val count = if (expanded) buf.get().toInt() else 0
             require(count == 0 || count == Upgrades.count)
             val grades = List(count) { buf.get().toInt().also { require(it in 0..6) } }
-            return AbilityShopData(ranks,caps,metrics,forecasts,grades,expandedSolo=flags and 1 != 0,
-                contractsOffered=flags and 2 != 0)
+            return AbilityShopData(ranks,caps,metrics,forecasts,grades,expandedSolo=expanded,contractsOffered=flags==1)
         }
     }
     fun write(buf:ByteBuffer){
-        buf.put(((if (expandedSolo) 1 else 0) or (if (contractsOffered) 2 else 0)).toByte())
-        for(i in 0 until Upgrades.count)buf.put(ranks[i].coerceIn(0,127).toByte())
-        for(i in 0 until Upgrades.count)buf.put(caps[i].coerceIn(-1,127).toByte())
-        for(value in metrics)buf.putFloat(value)
-        for(row in forecasts)for(value in row)buf.putFloat(value)
-        buf.put(opportunityGrades.size.toByte())
-        for(grade in opportunityGrades)buf.put(grade.toByte())
+        val upgrades = if (expandedSolo) Upgrades.count else Upgrades.COOP_UPGRADE_COUNT
+        val metricCount = if (expandedSolo) TankMetric.entries.size else LEGACY_METRIC_COUNT
+        if (expandedSolo) buf.put(EXPANDED_PACKET.toByte()).put(if (contractsOffered) 1 else 0)
+        for(i in 0 until upgrades)buf.put(ranks[i].coerceIn(0,127).toByte())
+        for(i in 0 until upgrades)buf.put(caps[i].coerceIn(-1,127).toByte())
+        for(i in 0 until metricCount)buf.putFloat(metrics[i])
+        for(row in forecasts)for(i in 0 until metricCount)buf.putFloat(row[i])
+        if (expandedSolo) {
+            buf.put(opportunityGrades.size.toByte())
+            for(grade in opportunityGrades)buf.put(grade.toByte())
+        }
     }
 }

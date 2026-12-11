@@ -138,7 +138,7 @@ class CoopCampaignRulesTest {
         assertNull(w.stageContracts[0])
 
         val receipt = CampaignMessage(CampaignMessage.RECEIPT, UUID(1, 2), seat = 1, value = 5, stage = 4,
-            attempt = CampaignMessage.contractResult(StageContract.PURSUIT, won = true))
+            contractOutcome = CampaignMessage.contractResult(StageContract.PURSUIT, won = true))
         val decoded = checkNotNull(CampaignMessage.read(receipt.bytes()))
         assertEquals(StageContract.PURSUIT, decoded.receiptContract())
         assertTrue(decoded.receiptContractWon())
