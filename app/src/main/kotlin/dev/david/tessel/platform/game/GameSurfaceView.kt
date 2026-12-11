@@ -16,6 +16,7 @@ import dev.david.tessel.BuildConfig
 import dev.david.tessel.core.content.PassiveExpansion
 import dev.david.tessel.core.content.TankLoadout
 import dev.david.tessel.core.content.RunLayers
+import dev.david.tessel.core.content.ArsenalUpgradeOpportunities
 import dev.david.tessel.core.content.ExpansionProfile
 import dev.david.tessel.core.equipment.ArsenalLoadout
 import dev.david.tessel.core.equipment.ArsenalRunProgress
@@ -2097,7 +2098,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
                 name = Upgrades.cardName(u,s.evolution[me]),
                 blurb = Upgrades.offerBlurb(u,s.shopLevels[slot],s.evolution[me],s.shopRarity[slot],s.ability?.expandedSolo == true),
                 level = s.shopLevel[slot],
-                maxLevel = dev.david.tessel.core.content.ArsenalUpgradeOpportunities.capacity(
+                maxLevel = ArsenalUpgradeOpportunities.capacity(
                     u, s.ability?.opportunityGrades?.getOrElse(u) { 0 } ?: 0, s.ability?.expandedSolo == true,
                 ),
                 price = s.shopPrice[slot],
