@@ -1,12 +1,15 @@
 package dev.david.tessel.platform.store
 
+import android.app.AlertDialog
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import dev.david.tessel.core.stats.Ledger
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.shadows.ShadowAlertDialog
 import org.robolectric.annotation.Config
 import java.io.File
 
@@ -67,6 +70,18 @@ class PreBetaEpochTest {
         epoch.accept()
         assertFalse(old.exists())
         assertEquals(PreBetaEpoch.Status.READY, epoch.status())
+    }
+
+    @Test fun upgradeOffersAnExplicitExitBeforeAnyOldDataIsErased() {
+        val old = file("ledger.dat").apply { writeBytes(Ledger().write()) }
+        val activity = Robolectric.buildActivity(dev.david.tessel.MainActivity::class.java).setup().get()
+        val notice = checkNotNull(ShadowAlertDialog.getLatestAlertDialog())
+        assertEquals("Reset and continue", notice.getButton(AlertDialog.BUTTON_POSITIVE).text.toString())
+        assertTrue(old.isFile)
+        notice.getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
+        assertTrue(activity.isFinishing)
+        assertTrue(old.isFile)
+        assertEquals(PreBetaEpoch.Status.CONSENT, PreBetaEpoch(context).status())
     }
 
     @Test fun freshInstallationDoesNotNeedResetConsent() {
