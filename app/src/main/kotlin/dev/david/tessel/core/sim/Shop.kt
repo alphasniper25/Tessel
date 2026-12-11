@@ -284,8 +284,7 @@ class Shop {
 
     fun levelsBought(w: World, p: Int, slot: Int): Int {
         val u = item(p, slot)
-        if (u < 0) return 0
-        return minOf(rarity(p, slot).levels,remainingLevels(w,p,u))
+        return if (u >= 0 && remainingLevels(w,p,u) > 0) 1 else 0
     }
 
     private fun offerTier(w:World,p:Int,id:Int,tier:CardRarity):CardRarity {
@@ -317,8 +316,8 @@ class Shop {
     private fun calculatePrice(w: World, p: Int, slot: Int): Int {
         val u = item(p, slot)
         if (u < 0) return 0
-        var total = 0.0
-        for (k in 0 until levelsBought(w, p, slot)) total += Upgrades.price(u, w.players.levels[p][u] + k, w.stage,w.difficulty)
+        var total = if (maxed(w,p,slot)) 0.0
+            else Upgrades.price(u, w.players.levels[p][u], w.stage, w.difficulty).toDouble()
         total *= rarity(p, slot).premium * UpgradeOffers.powerScale(u,rarity(p,slot))
         if (w.players.has(p, Perks.HAGGLER)) total *= B.Shop.hagglerMultiplier
         if(w.players.character[p] == dev.david.tessel.core.content.CharacterDef.BALANCED) total *= B.Shop.balancedMultiplier

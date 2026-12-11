@@ -207,6 +207,7 @@ object Upgrades {
     fun offerBlurb(id:Int,ranks:Int,frame:TankEvolution,tier:CardRarity):String {
         if(!UpgradeOffers.hasQuality(id)){
             return if (tier == CardRarity.COMMON) cardBlurb(id,ranks,frame)
+                else if (ranks == 1) "One slot at ${tier.strengthPercent}% of standard rank strength"
                 else "$ranks × ${tier.strengthPercent}% rank strength"
         }
         fun amountFor(stat:UpgradeStat)=scaledAmount(id,stat,amount(id,stat),tier)

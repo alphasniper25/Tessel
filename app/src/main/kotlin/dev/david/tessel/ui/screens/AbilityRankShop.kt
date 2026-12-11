@@ -270,8 +270,8 @@ private fun UpgradeInspector(shop:ShopView,id:Int,onClose:()->Unit,onBuy:(Int)->
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
                 Column(Modifier.weight(1f)){
                     FitText(Upgrades.cardName(id,shop.frame),18f,c.ink,Modifier.fillMaxWidth(),true)
-                    FitText(if(offer==null)"Not offered" else if(UpgradeOffers.hasQuality(id))"${offer.rarity.label} · ${offer.rarity.strengthPercent}% strength"
-                        else "${offer.rarity.label} · ${offer.rarity.strengthPercent}% · +${offer.levels} ${if(offer.levels==1)"rank" else "ranks"}",13f,tint,Modifier.fillMaxWidth())
+                    FitText(if(offer==null)"Not offered" else "${offer.rarity.label} · ${offer.rarity.strengthPercent}% strength",
+                        13f,tint,Modifier.fillMaxWidth())
                 }
                 SmallButton("×",onClose,Modifier.width(40.dp))
             }
