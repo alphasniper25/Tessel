@@ -18,12 +18,12 @@ enum class MenuTheme(val label: String, val accent: Int, val primary: Int) {
     val line = mix(surface, accent, .21f)
     val onPrimary = if (menuContrast(WHITE, primary) >= 4.5) WHITE else 0xFF000000.toInt()
     // Buttons keep the approved fills. Small text on a tinted surface needs a lighter accent.
-    val accentInk = readableAccent(accent, track, selection)
+    val accentInk = readableMenuInk(accent, track, selection)
 }
 
-private fun readableAccent(accent: Int, track: Int, selection: Int): Int {
+internal fun readableMenuInk(ink: Int, track: Int, selection: Int): Int {
     for (step in 0..10) {
-        val candidate = mix(accent, WHITE, step * .055f)
+        val candidate = mix(ink, WHITE, step * .055f)
         if (menuContrast(candidate, track) >= 4.5 && menuContrast(candidate, selection) >= 4.5) return candidate
     }
     return WHITE
