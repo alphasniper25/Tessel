@@ -15,6 +15,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import dev.david.tessel.core.content.TankEvolution
+import dev.david.tessel.core.content.DepotCurrency
 import dev.david.tessel.core.equipment.ArsenalCatalog
 import dev.david.tessel.core.equipment.ArsenalChallenge
 import dev.david.tessel.core.equipment.ArsenalInventory
@@ -39,6 +40,7 @@ internal fun ArsenalLab(showStats: Boolean, onShowStats: (Boolean) -> Unit, onBa
     var preview by remember { mutableStateOf<List<ArsenalItem>>(emptyList()) }
     var title by remember { mutableStateOf("") }
     var crateOdds by remember { mutableStateOf<Map<ArsenalRarity, Int>>(emptyMap()) }
+    var crateReveal by remember { mutableStateOf<Pair<CrateDesign, List<ArsenalItem>>?>(null) }
     val normalCrate = remember { ArsenalMarket.crateOffers(ArsenalInventory()).first() }
 
     fun roll(id: Long, category: ArsenalSlot? = null, grade: ArsenalRarity? = null) =
@@ -117,6 +119,14 @@ internal fun ArsenalLab(showStats: Boolean, onShowStats: (Boolean) -> Unit, onBa
                         DepotAction("Preview normal crate", {
                             show("Normal crate preview", listOf(ArsenalMarket.crateItem(++seed)), odds = normalCrate.odds)
                         }, Modifier.fillMaxWidth().height(40.dp))
+                        DepotAction("Play Standard Crate reveal", {
+                            crateReveal = CrateDesign.STANDARD to listOf(ArsenalMarket.crateItem(++seed, DepotCurrency.GOLD))
+                        }, Modifier.fillMaxWidth().height(40.dp))
+                        DepotAction("Play Legendary Crate ×10 reveal", {
+                            crateReveal = CrateDesign.LEGENDARY to List(10) { index ->
+                                roll(index + 1L, grade = if (index == 9) ArsenalRarity.MYTHIC else ArsenalRarity.RARE)
+                            }
+                        }, Modifier.fillMaxWidth().height(40.dp))
                         FitText("Challenge reward", 14f, c.ink2, Modifier.fillMaxWidth(), true)
                         for (entry in ArsenalChallenge.entries) {
                             DepotAction(entry.title, {
@@ -161,6 +171,9 @@ internal fun ArsenalLab(showStats: Boolean, onShowStats: (Boolean) -> Unit, onBa
                 }
             }
         }
+    }
+    crateReveal?.let { (design, rewards) ->
+        R4CrateReveal(design, rewards, busy = false, message = "", onClose = { crateReveal = null })
     }
 }
 
