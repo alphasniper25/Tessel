@@ -1,6 +1,9 @@
 package dev.david.tessel.ui.screens
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
@@ -59,7 +62,6 @@ class GarageMasterInteractionTest {
         val effect = f.items.first { it.slot == ArsenalSlot.MUZZLE_EFFECT && it.rarity == ArsenalRarity.RARE }
         assertTrue(f.store.equip(0, ArsenalSlot.BODY, mythic.id))
         ui.setContent { TesselTheme { R4GarageScreen(f.store, f.wallet.state.value, TankEvolution.BASIC, {}) } }
-        ui.onNodeWithTag("r4-slots-left").performScrollToKey(ArsenalSlot.MUZZLE_EFFECT.id)
         ui.onNodeWithTag("r4-slot-MUZZLE_EFFECT").performClick()
         ui.onNodeWithText("SELECT MUZZLE EFFECT").assertIsDisplayed()
         ui.onNodeWithTag("r4-picker-favorites").performClick()
@@ -87,7 +89,6 @@ class GarageMasterInteractionTest {
         assertTrue(f.store.equip(0, ArsenalSlot.BODY, mythic.id))
         assertTrue(f.store.equip(0, ArsenalSlot.MUZZLE_EFFECT, effect.id))
         ui.setContent { TesselTheme { R4GarageScreen(f.store, f.wallet.state.value, TankEvolution.BASIC, {}) } }
-        ui.onNodeWithTag("r4-slots-left").performScrollToKey(ArsenalSlot.BODY.id)
         ui.onNodeWithTag("r4-slot-BODY").performClick()
         val ordinary = f.items.first { it.slot == ArsenalSlot.BODY && it.rarity == ArsenalRarity.COMMON }
         ui.onNodeWithTag("r4-picker-items").performScrollToKey(ordinary.id)
@@ -105,6 +106,22 @@ class GarageMasterInteractionTest {
         ui.onNodeWithText("Leave slot empty").performClick()
         ui.waitUntil(5_000) { f.store.state.value.presets[0][ArsenalSlot.BODY] == null }
         ui.onNodeWithText("/ 6 equipped", substring = true).assertIsDisplayed()
+    }
+
+    @Test fun largeFontAlternativeOpensBodyFirstAndNavigatesToTheNextSlot() {
+        val f = R4AccountFixture(folder.root, garageMaster = true)
+        ui.setContent {
+            val density = LocalDensity.current.density
+            CompositionLocalProvider(LocalDensity provides Density(density, 1.8f)) {
+                TesselTheme { R4GarageScreen(f.store, f.wallet.state.value, TankEvolution.BASIC, {}) }
+            }
+        }
+        ui.onNodeWithTag("r4-accessible-slots").assertIsDisplayed().performClick()
+        ui.onNodeWithText("Previous").assertIsNotEnabled()
+        ui.onNodeWithText("Next").performClick()
+        ui.onNodeWithText("Previous").performClick()
+        ui.onNodeWithText("Open slot").performClick()
+        ui.onNodeWithText("SELECT BODY").assertIsDisplayed()
     }
 
     @Test fun equipmentCategoryShowsChildrenButCannotEquipLockedSubtypes() {

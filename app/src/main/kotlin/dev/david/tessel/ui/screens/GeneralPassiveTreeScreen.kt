@@ -131,7 +131,7 @@ private fun GeneralPassiveContent(ledger:Ledger,onGold:(Int)->Unit,onLayer:(Gene
             if(showMissing)SmallButton("Clear marks",{showMissing=false},Modifier.width(72.dp))
             if(bulk!=null)BulkButton(bulk,ledger.infiniteGold&&ledger.infiniteGems)
             if(onPrestige!=null)SmallButton("Prestige",{prestige=true},Modifier.width(67.dp))
-            SmallButton("Tanks",onTanks,Modifier.width(72.dp),active=true)
+            SmallButton("Classes",onTanks,Modifier.width(72.dp),active=true)
         }
         Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
             Canvas(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(10.dp)).background(c.surface).clipToBounds()

@@ -34,6 +34,7 @@ internal fun TechniquePanel(ledger:Ledger,sector:Int,onBuy:(String)->Unit,onBack
     Column(Modifier.fillMaxSize().background(c.ground).windowInsetsPadding(WindowInsets.displayCutout).padding(8.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
             SmallButton("Back",onBack,Modifier.width(64.dp))
+            AbilityIcon(def, c.accent, Modifier.size(24.dp))
             Column(Modifier.weight(1f)){
                 FitText(def.name,19f,c.ink,Modifier.fillMaxWidth(),true)
                 FitText(frame.label,12f,c.ink2,Modifier.fillMaxWidth())
@@ -89,6 +90,10 @@ internal fun TechniqueControl(frame:TankEvolution,active:Int,cooldown:Int,choice
             else -> technique.name
         }},
         contentAlignment=Alignment.Center){
-        BattleActionLabel(label, if(seconds>0)"${seconds}s" else blocked ?: "ϟ", shape, if(active>0)c.coin else c.ink)
+        val tint = if (active > 0) c.coin else c.ink
+        val glyph: (@Composable (Modifier) -> Unit)? = if (seconds == 0 && blocked == null) {
+            { modifier -> AbilityIcon(technique, tint, modifier) }
+        } else null
+        BattleActionLabel(label, if (seconds > 0) "${seconds}s" else blocked ?: label, shape, tint, glyph)
     }
 }

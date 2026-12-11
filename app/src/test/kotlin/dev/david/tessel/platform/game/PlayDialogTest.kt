@@ -196,7 +196,7 @@ class PlayDialogTest {
         compose.onNodeWithText("Gem expansion").performClick()
         compose.onNodeWithText("Expand ·",substring=true).assertIsNotEnabled()
         compose.onNodeWithText("Reach the matching outer Gold node first.").assertExists()
-        compose.onNodeWithText("Tanks").performClick()
+        compose.onNodeWithText("Classes").performClick()
         for(tank in listOf("BASIC","TWIN","MACHINE","SNIPER","RAMMER"))
             compose.onNodeWithTag("r4-tank-$tank").assertIsDisplayed()
         compose.onNodeWithText("Passives").performClick()

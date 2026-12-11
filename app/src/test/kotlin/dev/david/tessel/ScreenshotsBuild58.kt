@@ -41,7 +41,7 @@ open class ScreenshotsBuild58 {
         compose.onNodeWithTag("r4-tank-PRISM").assertIsDisplayed()
         capture("four-starters")
         compose.onNodeWithTag("r4-tank-RAMMER").performClick()
-        compose.onNodeWithText("Tank training").performClick()
+        compose.onNodeWithText("Class training").performClick()
         compose.onNodeWithText("Unlock Rammer",substring=true).assertIsDisplayed().performClick()
         compose.onNodeWithText("Stat ranks").performClick()
         compose.onNodeWithTag("tank-rank-0").assertIsDisplayed()
@@ -133,11 +133,11 @@ open class ScreenshotsBuild58 {
         for (frame in listOf(TankEvolution.MACHINE, TankEvolution.MINIGUN, TankEvolution.GATLING,
             TankEvolution.BASIC, TankEvolution.SNIPER, TankEvolution.OVERSEER)) {
             compose.onNodeWithTag("r4-tank-${frame.name}").performClick()
-            compose.onNodeWithText("Tank training").performClick()
+            compose.onNodeWithText("Class training").performClick()
             compose.onNode(hasTestTag("selected-tank-preview") and hasContentDescription(frame.label)).assertIsDisplayed()
             compose.onNodeWithTag("r4-tank-graph").assertDoesNotExist()
             capture("frame-"+frame.name.lowercase())
-            compose.onNodeWithText("Tanks", substring = false).performClick()
+            compose.onNodeWithText("Classes", substring = false).performClick()
             compose.onNodeWithTag("r4-tank-${frame.name}").assertIsSelected()
         }
     }
@@ -148,7 +148,7 @@ open class ScreenshotsBuild58 {
         var state by mutableStateOf(l.copy())
         compose.setContent{TesselTheme{TankSpecializationScreen(state,{false},{_,_->false},{},
             onPrestige={frame,expected->l.prestige(frame,expected).also{state=l.copy()}})}}
-        compose.onNodeWithText("Tank training").performClick()
+        compose.onNodeWithText("Class training").performClick()
         compose.onNodeWithText("Stat ranks").performClick()
         for(target in 2..3){
             compose.onNodeWithText("Tier $target").performClick()
@@ -178,7 +178,7 @@ open class ScreenshotsBuild58 {
         compose.setContent{TesselTheme{TankSpecializationScreen(state,{update(l.checkoutTank(it))},{t,id->update(l.buyTankResearch(t,id))},{},
             onLevelUp={update(l.buyTankLevel(it))},onTrain={t,id->update(l.trainTankRank(t,id))},
             onMastery={t,id->update(l.buyMasteryWithGate(t,id))},onLoadout={_,_->})}}
-        compose.onNodeWithText("Tank training").performClick()
+        compose.onNodeWithText("Class training").performClick()
         compose.onNodeWithText("Level 1").assertIsDisplayed()
         compose.onNodeWithText("2 / 6 XP · Prestige 0").assertIsDisplayed()
         compose.onNodeWithText("Bullet damage").assertDoesNotExist()
@@ -215,11 +215,11 @@ open class ScreenshotsBuild58 {
             else->WorkshopStore(Settings(),state,null,{ms->if(l.campaign.acceptWindow(Workshop.window(ms),Workshop.snapshot(l)))state=l.copy()},{false},{},clock={1000000000L},adState=AdState.OFF)
         }}}
         capture("radial-overview")
-        compose.onNodeWithText("Tank training").performClick()
+        compose.onNodeWithText("Class training").performClick()
         compose.onNodeWithText("Unlock Basic", substring = true).performClick()
-        compose.onNodeWithText("Tanks", substring = false).performClick()
+        compose.onNodeWithText("Classes", substring = false).performClick()
         compose.onNodeWithTag("r4-tank-TWIN").performClick()
-        compose.onNodeWithText("Tank training").performClick()
+        compose.onNodeWithText("Class training").performClick()
         compose.onNodeWithText("Unlock Twin", substring = true).performClick()
         capture("twin-layer")
         compose.onNodeWithText("Stat ranks").performClick()

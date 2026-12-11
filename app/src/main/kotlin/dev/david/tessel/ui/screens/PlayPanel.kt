@@ -125,7 +125,7 @@ internal fun PlayPanel(
                 Text(when {
                     full -> "Delete a saved run to start another."
                     loadout.items.any { it.testOnly } -> "Test equipment · no XP or account rewards"
-                    else -> "First evolution after stage 5"
+                    else -> "First class choice after stage 5"
                 },Type.footnote,c.ink2)
             }
             PrimaryButton("New Run",{onNew(loadout)},Modifier.weight(1f),enabled=!full)

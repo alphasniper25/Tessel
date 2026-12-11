@@ -360,13 +360,13 @@ private fun RewardChoices(shop:ShopView,onPerk:(Int)->Unit){
         val landscape=maxWidth>=maxHeight*1.4f
         val columns=if(landscape)choices.size.coerceAtLeast(1) else min(2,choices.size.coerceAtLeast(1))
         Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(6.dp)){
-            FitText(if(choices.any{it.evolution!=null})"Choose your tank evolution" else "Choose your boss reward",18f,c.ink,Modifier.fillMaxWidth(),true)
+            FitText(if(choices.any{it.evolution!=null})"Choose your class" else "Choose your boss reward",18f,c.ink,Modifier.fillMaxWidth(),true)
             for(row in choices.chunked(columns))Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
                 for(offer in row)Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(10.dp)).background(c.raised).border(1.dp,c.perk,RoundedCornerShape(10.dp)).padding(7.dp)){
                     FitText(offer.name,16f,c.ink,Modifier.fillMaxWidth(),true,maxLines=2)
                     if(offer.evolution!=null)EvolutionTankPreview(shop.character,shop.look,offer.evolution,Modifier.weight(.64f).fillMaxWidth().padding(vertical=3.dp))
                     FitText(offer.blurb,13f,c.ink2,Modifier.weight(if(offer.evolution==null)1f else .36f).fillMaxWidth(),maxLines=5)
-                    SmallButton(if(offer.evolution!=null)"Evolve" else "Take",{onPerk(offer.id)},Modifier.fillMaxWidth(),enabled=!shop.selfReady,active=true)
+                    SmallButton(if(offer.evolution!=null)"Choose class" else "Take",{onPerk(offer.id)},Modifier.fillMaxWidth(),enabled=!shop.selfReady,active=true)
                 }
                 repeat(columns-row.size){Spacer(Modifier.weight(1f))}
             }

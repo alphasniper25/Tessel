@@ -59,7 +59,7 @@ internal fun BossPracticeControls(
     }
     Group(
         "Boss practice",
-        footer = "Instant solo fight. A fresh, random combat build uses estimated earnings, actual earlier shop offers, evolution choices and perks. No saved progress or account rewards.",
+        footer = "Instant solo fight. A fresh, random combat build uses estimated earnings, actual earlier shop offers, class choices and perks. No saved progress or account rewards.",
     ) {
         Column(Modifier.fillMaxWidth().padding(Space.x3), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             SecondaryButton(

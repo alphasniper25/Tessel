@@ -44,7 +44,7 @@ internal fun TankRootDetails(ledger:Ledger,frame:TankEvolution,modifier:Modifier
     val base=remember(frame){ArsenalFrameStats.forFrame(frame)}
     val actual=remember(frame,profile,ledger.researchSkills){ArsenalFrameStats.forFrame(frame,profile,ledger.researchSkills)}
     val groups=remember(base,actual){(base.primary+base.secondary).zip(actual.primary+actual.secondary)
-        .filterNot{it.first.label in listOf("Unlock","Evolves from")}.chunked(3)}
+        .filterNot{it.first.label in listOf("Unlock","Previous class")}.chunked(3)}
     Column(modifier,verticalArrangement=Arrangement.SpaceEvenly){
         Row(verticalAlignment=Alignment.CenterVertically){
             TankPreview(CharacterDef.BALANCED,TankLook(),Modifier.size(36.dp),frame)

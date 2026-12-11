@@ -134,7 +134,7 @@ private fun HomeBattleCard(coop:Boolean,onPlay:()->Unit,modifier:Modifier){
         Row(Modifier.weight(1f).fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
             Column(Modifier.weight(.65f)){
                 FitText(if(coop)"Play together" else "Campaign",22f,c.ink,Modifier.fillMaxWidth(),true,maxLines=2)
-                FitText(if(coop)"Team survival" else "Survive. Evolve. Conquer.",12f,c.ink2,Modifier.fillMaxWidth(),maxLines=2)
+                FitText(if(coop)"Team survival" else "Solo survival",12f,c.ink2,Modifier.fillMaxWidth(),maxLines=2)
             }
 
         }

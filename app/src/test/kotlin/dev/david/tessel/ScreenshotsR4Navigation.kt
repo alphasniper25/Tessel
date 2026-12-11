@@ -163,7 +163,7 @@ class ScreenshotsR4Navigation {
             ui.onNodeWithTag("selected-tank-preview").assertContentDescriptionEquals(frame.label)
             capture("$size-tanks-${frame.name.lowercase()}")
         }
-        ui.onNodeWithText("Tank training").performClick()
+        ui.onNodeWithText("Class training").performClick()
         ui.onNodeWithTag("tank-level-header").assertIsDisplayed()
         ui.onNodeWithTag("r4-tank-graph").assertDoesNotExist()
         ui.onNodeWithTag("selected-tank-preview").assertContentDescriptionEquals(TankEvolution.PRISM.label)
@@ -171,7 +171,7 @@ class ScreenshotsR4Navigation {
         capture("$size-tank-training")
         ui.onNodeWithText("Stat ranks").performClick().assertIsSelected()
         capture("$size-tank-training-ranks")
-        ui.onNodeWithText("Tanks",substring=false).performClick()
+        ui.onNodeWithText("Classes",substring=false).performClick()
         ui.onNodeWithTag("r4-tank-PRISM").assertIsSelected()
     }
 

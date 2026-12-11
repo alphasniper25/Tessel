@@ -133,14 +133,14 @@ internal fun TankSpecializationScreen(
                 Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                DepotAction(if (training) "Tanks" else backLabel, back, Modifier.width(80.dp).fillMaxHeight())
-                FitText(if (training) "Tank training" else "Tanks", 21f, c.ink, Modifier.weight(1f), true)
+                DepotAction(if (training) "Classes" else backLabel, back, Modifier.width(80.dp).fillMaxHeight())
+                FitText(if (training) "Class training" else "Classes", 21f, c.ink, Modifier.weight(1f), true)
                 if (onMaxTree != null) {
                     DeveloperTankUnlock(onMaxTree, "active profile", Modifier.width(100.dp).fillMaxHeight(), compact = true)
                 }
                 if (!training) DepotWallet(DepotCurrency.GOLD, ledger)
                 DepotWallet(DepotCurrency.GEMS, ledger)
-                if (!training) DepotAction("Find tank", { finding = true }, Modifier.width(78.dp).fillMaxHeight())
+                if (!training) DepotAction("Find class", { finding = true }, Modifier.width(78.dp).fillMaxHeight())
                 if (onPassives != null && backLabel != "Passives") {
                     DepotAction("Passives", onPassives, Modifier.width(80.dp).fillMaxHeight())
                 }
@@ -148,9 +148,10 @@ internal fun TankSpecializationScreen(
             Row(Modifier.fillMaxSize().padding(top = 5.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (!training) {
                     R4TankGraph(ledger, f, tankClass, tankLook, { focus = it.ordinal },
-                        Modifier.weight(.74f).fillMaxHeight())
+                        Modifier.weight(.74f).fillMaxHeight(), loadout)
                     R4TankInspector(f, ledger, tankClass, tankLook, loadout, { training = true },
-                        { focus = TankEvolution.BASIC.ordinal }, Modifier.weight(.26f).fillMaxHeight())
+                        { focus = TankEvolution.BASIC.ordinal }, Modifier.weight(.26f).fillMaxHeight(),
+                        ability = (loadouts[f]?.ability ?: 0).takeIf { ledger.abilityUnlocked(f, it) } ?: 0)
                 } else key(f) {
                     val sheet = remember(f, ledger, context) { context.stats(f, ledger) }
                     TankTrainingStats(
@@ -173,7 +174,7 @@ internal fun TankSpecializationScreen(
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                FitText("Find tank", 20f, c.ink, Modifier.weight(1f), true)
+                FitText("Find class", 20f, c.ink, Modifier.weight(1f), true)
                 SmallButton("Close", { finding = false })
             }
             LazyColumn(Modifier.testTag("tank-find-list"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -288,7 +289,10 @@ private fun TankTrainingActions(
 private fun LockedTank(frame: TankEvolution, ledger: Ledger, onUnlock: (TankEvolution) -> Boolean) {
     val c = Theme.colors
     val ability = Techniques.of(frame)
-    FitText(ability.name, 17f, c.accent, Modifier.fillMaxWidth(), true)
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        AbilityIcon(ability, c.accent, Modifier.size(22.dp))
+        FitText(ability.name, 17f, c.accent, Modifier.weight(1f), true)
+    }
     FitText(ability.description(1), 14f, c.ink, Modifier.fillMaxWidth(), maxLines = 4)
     FitText("Includes passive bullet interception.", 12f, c.ink2, Modifier.fillMaxWidth())
     val required = OrganicResearch.parent(frame)
@@ -335,7 +339,11 @@ private fun TankAbilities(
                         .clickable(role = Role.Button) { inspected = choice }
                         .semantics { this.selected = inspected == choice }.padding(5.dp),
                 ) {
-                    FitText(Techniques.of(frame, choice).name, 12f, c.ink, Modifier.fillMaxWidth(), true, maxLines = 2)
+                    val technique = Techniques.of(frame, choice)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                        AbilityIcon(technique, if (owned) c.accent else c.ink2, Modifier.size(20.dp))
+                        FitText(technique.name, 12f, c.ink, Modifier.weight(1f), true, maxLines = 2)
+                    }
                     FitText(if (active) "Equipped" else if (owned) "Available" else "Locked", 11f,
                         if (active) c.accent else c.ink2, Modifier.fillMaxWidth())
                 }
@@ -347,7 +355,10 @@ private fun TankAbilities(
                 FitText(mission.requirement(frame, ledger.campaign.stagesWith(frame)), 12f, c.accent,
                     Modifier.fillMaxWidth().testTag("tank-ability-mission"), maxLines = 2)
             } else {
-                FitText("Point Defense intercepts bullets passively.", 12f, c.ink2, Modifier.fillMaxWidth())
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    AbilityIcon(null, c.ink2, Modifier.size(16.dp))
+                    FitText("Point Defense intercepts bullets passively.", 12f, c.ink2, Modifier.weight(1f))
+                }
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {

@@ -57,9 +57,13 @@ internal fun R4GarageScreen(
     val preset = inventory.presets[inventory.activePreset]
     val loadout = remember(inventory) { inventory.snapshot() }
     val available = remember(inventory) { inventory.availableSlots() }
-    val physicalDensity = LocalDensity.current.density
+    val physical = LocalDensity.current
+    val left = remember(available) { available.filter { it.isLeft }.sortedBy { it != ArsenalSlot.BODY } }
+    val right = remember(available) { available.filterNot { it.isLeft } }
     val stats = remember(loadout, ledger, frame, settings) { r4TankStats(frame, loadout, ledger, settings) }
     var picker by rememberSaveable { mutableStateOf<ArsenalSlot?>(null) }
+    var accessPicker by rememberSaveable { mutableStateOf(false) }
+    var accessIndex by rememberSaveable { mutableIntStateOf(0) }
     var rename by rememberSaveable { mutableStateOf(false) }
     var name by rememberSaveable { mutableStateOf("") }
     R4Account("Tank Garage", ledger, onBack, "r4-garage", txn.busy) {
@@ -82,7 +86,13 @@ internal fun R4GarageScreen(
                         Modifier.width(91.dp).testTag("r4-slot-count"))
                 }
                 Spacer(Modifier.fillMaxWidth().height(1.dp).background(c.line))
-                Box(Modifier.weight(1f).fillMaxWidth()) {
+                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                    val cDensity = LocalDensity.current.density
+                    val maxRows = maxOf(left.size, right.size)
+                    val gap = if (maxRows > 3) 3.dp else 6.dp
+                    val cardHeight = ((maxHeight - gap * (maxRows - 1)) / maxRows).coerceIn(0.dp, 80.dp)
+                    val dense = cardHeight < 48.dp
+                    val accessibleAlternative = cardHeight.value * cDensity / physical.density < 31f || physical.fontScale > 1.35f
                     Canvas(Modifier.matchParentSize()) {
                         val dash = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()))
                         for (side in listOf(.24f, .76f)) {
@@ -92,17 +102,18 @@ internal fun R4GarageScreen(
                         }
                     }
                     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        val minTouch = 44.dp * (physicalDensity / LocalDensity.current.density)
-                        val dense = available.size > ArsenalSlot.base.size
-                        GearSlots(available.filter { it.isLeft }, preset.slots, inventory, dense, minTouch,
+                        GearSlots(left, preset.slots, inventory, cardHeight, gap, dense,
                             { picker = it }, Modifier.weight(.24f))
                         Column(Modifier.weight(.52f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
                             R4TankPreview(frame, loadout, Modifier.weight(1f).fillMaxWidth(),
                                 settings.tankClass, settings.tankLook, ledger, effectsQuality = settings.effectsQuality)
                             FitText(frame.label.uppercase(), 19f, c.ink, bold = true)
-                            FitText("Tap a slot to equip or remove gear", 12f, c.ink2)
+                            if (accessibleAlternative) {
+                                DepotAction("Choose slot", { accessIndex = 0; accessPicker = true },
+                                    Modifier.height(44.dp).widthIn(min = 105.dp).testTag("r4-accessible-slots"))
+                            } else FitText("Tap a slot to equip or remove gear", 12f, c.ink2)
                         }
-                        GearSlots(available.filterNot { it.isLeft }, preset.slots, inventory, dense, minTouch,
+                        GearSlots(right, preset.slots, inventory, cardHeight, gap, dense,
                             { picker = it }, Modifier.weight(.24f))
                     }
                 }
@@ -113,12 +124,21 @@ internal fun R4GarageScreen(
             ) {
                 FitText("TANK STATS", 16f, c.ink, Modifier.fillMaxWidth(), true)
                 FitText("Starting loadout", 12f, c.ink2, Modifier.fillMaxWidth())
-                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).testTag("r4-garage-stats")) {
-                    for (stat in stats) {
-                        Spacer(Modifier.fillMaxWidth().height(1.dp).background(c.line))
-                        Column(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
-                            FitText(stat.label, 12f, c.ink2)
-                            FitText(stat.value, 18f, c.ink, bold = true)
+                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().testTag("r4-garage-stats")) {
+                    val split = maxHeight.value < stats.size * 34f
+                    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        for (row in stats.chunked(if (split) 2 else 1)) {
+                            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                for (stat in row) {
+                                    val cell = Modifier.weight(1f).fillMaxHeight()
+                                    Column(if (split) cell.r4Panel().padding(horizontal = 4.dp) else cell,
+                                        verticalArrangement = Arrangement.Center) {
+                                        if (!split) Spacer(Modifier.fillMaxWidth().height(1.dp).background(c.line))
+                                        FitText(stat.label, 12f, c.ink2, Modifier.fillMaxWidth(), maxLines = 2)
+                                        FitText(stat.value, 17f, c.ink, Modifier.fillMaxWidth(), bold = true)
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -133,6 +153,21 @@ internal fun R4GarageScreen(
             Modifier.fillMaxWidth().height(40.dp), enabled = !txn.busy && name.isNotBlank(), primary = true)
         R4Message(txn.message)
     }
+    if (accessPicker) {
+        val slots = left + right
+        val index = accessIndex.coerceIn(slots.indices)
+        val slot = slots[index]
+        R4Modal("Choose equipment slot", { accessPicker = false }) {
+            FitText(slot.title, 22f, c.ink, Modifier.fillMaxWidth(), true, maxLines = 2)
+            FitText(preset.slots[slot]?.let(inventory.items::get)?.title ?: "Empty", 16f, c.ink2,
+                Modifier.fillMaxWidth(), maxLines = 2)
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                DepotAction("Previous", { accessIndex = index - 1 }, Modifier.weight(1f).height(48.dp), enabled = index > 0)
+                DepotAction("Next", { accessIndex = index + 1 }, Modifier.weight(1f).height(48.dp), enabled = index < slots.lastIndex)
+            }
+            DepotAction("Open slot", { accessPicker = false; picker = slot }, Modifier.fillMaxWidth().height(48.dp), primary = true)
+        }
+    }
     picker?.takeIf { it in available }?.let { slot ->
         key(inventory.activePreset, slot) {
             GearPicker(slot, inventory, frame, ledger, settings, txn, store, tapClock, onClose = { picker = null })
@@ -142,41 +177,35 @@ internal fun R4GarageScreen(
 
 @Composable
 private fun GearSlots(
-    slots: List<ArsenalSlot>, equipped: Map<ArsenalSlot, Long>, inventory: ArsenalInventory, dense: Boolean,
-    minTouch: androidx.compose.ui.unit.Dp, pick: (ArsenalSlot) -> Unit, modifier: Modifier,
+    slots: List<ArsenalSlot>, equipped: Map<ArsenalSlot, Long>, inventory: ArsenalInventory,
+    height: androidx.compose.ui.unit.Dp, gap: androidx.compose.ui.unit.Dp, dense: Boolean,
+    pick: (ArsenalSlot) -> Unit, modifier: Modifier,
 ) {
     val c = Theme.colors
-    BoxWithConstraints(modifier.fillMaxHeight()) {
-        val gap = if (dense) 4.dp else 6.dp
-        val height = ((maxHeight - gap * (slots.size - 1)) / slots.size).coerceAtLeast(minTouch)
-        LazyColumn(Modifier.fillMaxSize().testTag("r4-slots-${if (slots.first().isLeft) "left" else "right"}"),
-            verticalArrangement = Arrangement.spacedBy(gap)) {
-            items(slots, key = { it.id }) { slot ->
-                val item = equipped[slot]?.let(inventory.items::get)
-                val tint = when {
-                    item != null && item.condition != ArsenalCondition.HEALTHY -> c.danger
-                    item != null -> arsenalRarityTint(item.rarity)
-                    else -> c.ink2
-                }
-                Column(
-                    Modifier.height(height).fillMaxWidth().r4Panel(tint)
-                        .clickable(role = Role.Button) { pick(slot) }
-                        .semantics {
-                            contentDescription = "${slot.title}, ${item?.title ?: "Empty"}${if (item != null && item.condition != ArsenalCondition.HEALTHY) ", ${item.condition.label.lowercase()}" else ""}"
-                        }
-                        .testTag("r4-slot-${slot.name}").padding(horizontal = 6.dp, vertical = if (dense) 4.dp else 6.dp),
-                    verticalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        if (!dense) {
-                            if (item != null) R4GearIcon(item, Modifier.size(19.dp))
-                            else Glyph(DepotGlyph.ARSENAL, c.ink2, Modifier.size(19.dp))
-                        }
-                        FitText(slot.title, if (dense) 13f else 15f, c.ink, Modifier.weight(1f), true)
-                        FitText("›", 14f, c.ink2)
-                    }
-                    FitText(if (item != null && item.condition != ArsenalCondition.HEALTHY) item.condition.label else item?.title ?: "Empty",
-                        if (dense) 11f else 12f, tint, Modifier.fillMaxWidth())
+    Column(modifier.fillMaxHeight().testTag("r4-slots-${if (slots.first().isLeft) "left" else "right"}"),
+        verticalArrangement = Arrangement.spacedBy(gap)) {
+        for (slot in slots) {
+            val item = equipped[slot]?.let(inventory.items::get)
+            val unavailable = item != null && item.condition != ArsenalCondition.HEALTHY
+            val tint = when {
+                unavailable -> c.danger
+                item != null -> arsenalRarityTint(item.rarity)
+                slot == ArsenalSlot.BODY -> c.accent
+                else -> c.ink2
+            }
+            val description = if (unavailable) item!!.condition.label else item?.title ?: "Empty"
+            Row(
+                Modifier.height(height).fillMaxWidth().r4Panel(tint)
+                    .clickable(role = Role.Button, onClickLabel = "Open ${slot.title} slot") { pick(slot) }
+                    .semantics { contentDescription = "${slot.title}, $description" }
+                    .testTag("r4-slot-${slot.name}").padding(horizontal = 4.dp, vertical = if (dense) 1.dp else 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val icon = Modifier.size(if (dense) 15.dp else 22.dp)
+                if (item != null) R4GearIcon(item, icon) else Glyph(DepotGlyph.ARSENAL, c.ink2, icon)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+                    FitText(slot.title, if (dense) 13f else 15f, c.ink, Modifier.fillMaxWidth(), true)
+                    FitText(description, if (dense) 10f else 12f, tint, Modifier.fillMaxWidth())
                 }
             }
         }

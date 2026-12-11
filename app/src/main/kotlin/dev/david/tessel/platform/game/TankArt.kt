@@ -34,14 +34,16 @@ class TankArt {
     fun draw(c: Canvas, x: Float, y: Float, r: Float, ax: Float, ay: Float, character: CharacterDef, look: TankLook, defaultBody: Int, defaultFacet: Int, ground: Int, hurt: Boolean = false, alpha: Int = 255, evolution: TankEvolution = TankEvolution.BASIC, shieldCooldown: Int = 0, barrelCount:Int=evolution.barrels,projectileRadius:Float=TankWeaponGeometry.baseRadius(evolution),hullHeading:Float?=null,paintOverride:Int?=null,overlaySkin:Boolean=false, gear: ArsenalGearAppearance = ArsenalGearAppearance.EMPTY) {
         val savedPaint = GarageCatalog.items.getOrNull(look.paint)?.color ?: 0
         val equipmentBody = gear.body
-        val paint = paintOverride ?: savedPaint.takeIf { it != 0 } ?: equipmentBody?.color ?: 0
+        // An equipped Body supplies its palette in previews and combat. Older paint
+        // choices remain available when there is no equipped Body.
+        val paint = equipmentBody?.color ?: paintOverride ?: savedPaint
         val body = if (paint == 0 || hurt) defaultBody else paint
         val facet = when {
             paint == 0 || hurt -> defaultFacet
-            paintOverride != null || savedPaint == 0 -> dev.david.tessel.design.mix(paint, -1, .25f)
+            equipmentBody != null || paintOverride != null -> dev.david.tessel.design.mix(paint, -1, .25f)
             else -> cosmeticFacets[look.paint]
         }
-        val bodySuppliesPaint = equipmentBody != null && savedPaint == 0 && paintOverride == null
+        val bodySuppliesPaint = equipmentBody != null
         val weaponBody = if (bodySuppliesPaint) defaultBody else body
         val weaponFacet = if (bodySuppliesPaint) defaultFacet else facet
         line.color = weaponBody; line.alpha = alpha; line.strokeCap = Paint.Cap.ROUND; line.strokeWidth = r * .5f

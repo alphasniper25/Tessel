@@ -68,7 +68,9 @@ private class BentButton(val angle:Int):Shape {
 }
 /** Keep the caption upright inside the actual stroke at every rotation. */
 @Composable
-internal fun BattleActionLabel(text: String, compact: String, shape: Shape, color: Color) {
+internal fun BattleActionLabel(text: String, compact: String, shape: Shape, color: Color,
+    glyph: (@Composable (Modifier) -> Unit)? = null,
+) {
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         val bend = shape as? BentButton
         val radius = minOf(maxWidth, maxHeight)
@@ -80,7 +82,7 @@ internal fun BattleActionLabel(text: String, compact: String, shape: Shape, colo
         val width = if (bend != null) radius * .28f else maxWidth * .84f
         val height = if (bend != null) radius * .24f else maxHeight * .74f
         Box(anchor.size(width, height), contentAlignment = Alignment.Center) {
-            BasicText(
+            if (glyph != null) glyph(Modifier.size(minOf(width, height) * .85f)) else BasicText(
                 text = if (bend == null) text else compact,
                 modifier = Modifier.fillMaxWidth(),
                 style = Type.headline.copy(color = color, textAlign = TextAlign.Center,
@@ -140,7 +142,9 @@ private fun PauseGlyph(shape:Shape,color:Color) {
 }
 
 @Composable
-private fun RoundAction(label:String, action:()->Unit,selected:Boolean=false,shape:Shape=CircleShape,doubleTap:(()->Unit)?=null,description:String?=null,compact:String=label.take(1),pauseIcon:Boolean=false,hint:String?=null){
+private fun RoundAction(label:String, action:()->Unit,selected:Boolean=false,shape:Shape=CircleShape,doubleTap:(()->Unit)?=null,description:String?=null,compact:String=label.take(1),pauseIcon:Boolean=false,hint:String?=null,
+    glyph: (@Composable (Modifier) -> Unit)? = null,
+){
     val c=Theme.colors
     val tap by rememberUpdatedState(action)
     val twice by rememberUpdatedState(doubleTap)
@@ -150,7 +154,7 @@ private fun RoundAction(label:String, action:()->Unit,selected:Boolean=false,sha
     Box(Modifier.fillMaxSize().clip(shape).background(c.ground.copy(alpha=.78f))
         .border(if(selected)2.dp else 1.dp,if(selected)c.coin else c.accent,shape).then(input)
         .semantics{contentDescription=description ?: label; if(hint!=null)stateDescription=hint}, contentAlignment=Alignment.Center){
-        if(pauseIcon) PauseGlyph(shape,c.ink) else BattleActionLabel(label,compact,shape,c.ink)
+        if(pauseIcon) PauseGlyph(shape,c.ink) else BattleActionLabel(label,compact,shape,c.ink,glyph)
     }
 }
 
@@ -210,7 +214,10 @@ internal fun BattleLayoutEditor(initial:Map<BattleButton,ButtonPlacement>,save:(
                 }){shape->RoundAction(button.title,{selected=button},selected==button,shape,{
                     selected=button
                     setPlacement(button){it.doubleTap()}
-                }, compact=if(button==BattleButton.ABILITY)"ϟ" else button.title.take(1),pauseIcon=button==BattleButton.PAUSE)}
+                }, compact=button.title.take(1),pauseIcon=button==BattleButton.PAUSE,
+                    glyph=if(button==BattleButton.ABILITY) ({ glyphSize ->
+                        AbilityIcon(Techniques.of(TankEvolution.BASIC), c.ink, glyphSize)
+                    }) else null)}
             }
         }
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){

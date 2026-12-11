@@ -4,7 +4,7 @@ import dev.david.tessel.core.content.TankEvolution
 import dev.david.tessel.core.content.CharacterDef
 
 /** Transient scenario editor; deliberately not part of a campaign checkpoint or network action. */
-enum class DevReward(val label:String){ AUTO("Normal"), NONE("None"), PERKS("Perk reward"), EVOLUTION("Evolution reward") }
+enum class DevReward(val label:String){ AUTO("Normal"), NONE("None"), PERKS("Perk reward"), EVOLUTION("Class reward") }
 data class DevScenario(
     val frame:TankEvolution=TankEvolution.BASIC,
     val skillMask:Long=0L,

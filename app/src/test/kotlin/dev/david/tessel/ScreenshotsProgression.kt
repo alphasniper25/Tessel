@@ -148,7 +148,7 @@ class ScreenshotsProgression{
         compose.runOnIdle{check(l.buyLayer(GeneralTrack.FORTUNE));repeat(3){check(l.buyRepeat(GeneralTrack.FORTUNE))};state=l.copy()}
         compose.onNodeWithText("Fortune").performClick()
         capture("43-fortune-repeat-branch")
-        compose.onNodeWithText("Tanks").performClick()
+        compose.onNodeWithText("Classes").performClick()
         compose.onNodeWithTag("tank-specialization-map").assertIsDisplayed()
         capture("47-locked-research-core");inspectTankType("Tank Research Core");compose.onNodeWithText("Unlock core · "+dev.david.tessel.core.balance.GameBalance.Organic.coreGems).performClick();compose.onNodeWithText("Fit all").performClick()
         inspectTankType("Basic")
@@ -253,7 +253,7 @@ class ScreenshotsProgression{
             else WorkshopStore(dev.david.tessel.platform.store.Settings(),ledger,null,{}, {false},{},clock={now})
         }}
         compose.onNodeWithTag("r4-tank-BASIC").assertIsSelected()
-        compose.onNodeWithText("Tank training").performClick()
+        compose.onNodeWithText("Class training").performClick()
         compose.onNodeWithTag("tank-ability-1").assertIsDisplayed()
         capture("build70-core-abilities")
         compose.runOnIdle{tab=1}
@@ -307,7 +307,7 @@ class ScreenshotsProgression{
         compose.onNodeWithTag("evolution-preview-"+TankEvolution.SNIPER.ordinal).assertIsDisplayed()
         compose.onNodeWithTag("evolution-preview-"+TankEvolution.RAMMER.ordinal).assertIsDisplayed()
         capture("37-evolution-stage5-upright")
-        compose.onAllNodesWithText("Evolve")[0].performClick()
+        compose.onAllNodesWithText("Choose class")[0].performClick()
         compose.runOnIdle{check(picked==TankEvolution.REWARD_BASE+TankEvolution.TWIN.ordinal);choiceFrame=TankEvolution.TRIPLET;stage=25}
         capture("38-evolution-parallel-and-fan")
         compose.runOnIdle{choiceFrame=TankEvolution.OVERSEER;stage=25}

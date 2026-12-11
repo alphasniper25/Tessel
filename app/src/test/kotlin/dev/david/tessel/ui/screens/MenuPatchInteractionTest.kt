@@ -285,7 +285,7 @@ class MenuPatchInteractionTest{
                 onBuyAbility = { tank, choice -> ledger.buyAbility(tank, choice).also { state = ledger.copy() } })
         } }
         val before = ledger.gems
-        ui.onNodeWithText("Tank training").performClick()
+        ui.onNodeWithText("Class training").performClick()
         ui.onNodeWithText("Tank mode", substring = true).assertDoesNotExist()
         ui.onNodeWithTag("tank-training-actions").assertIsDisplayed()
         ui.onNodeWithTag("selected-tank-preview").assertIsDisplayed()
@@ -326,12 +326,12 @@ class MenuPatchInteractionTest{
         ui.setContent { TesselTheme {
             TankSpecializationScreen(ledger, { false }, { _, _ -> false }, { exits++ }, equipment = equipment)
         } }
-        ui.onNodeWithText("Find tank").performClick()
+        ui.onNodeWithText("Find class").performClick()
         val searchList = hasTestTag("tank-find-list")
         ui.onNode(searchList).performScrollToNode(hasText(frame.label))
         ui.onNode(hasText(frame.label) and hasAnyAncestor(searchList)).performClick()
         ui.onNodeWithTag("r4-tank-TRIPLET").assertIsSelected()
-        ui.onNodeWithText("Tank training").performClick()
+        ui.onNodeWithText("Class training").performClick()
         ui.onNodeWithTag("r4-tank-graph").assertDoesNotExist()
         ui.onNode(hasTestTag("selected-tank-preview") and hasContentDescription(frame.label)).assertIsDisplayed()
         ui.onNodeWithTag("tank-training-stats").assertIsDisplayed()
@@ -356,10 +356,10 @@ class MenuPatchInteractionTest{
         }}
         for(frame in TankEvolution.entries.filter{it.secret}){
             ui.onNodeWithTag("r4-tank-${frame.name}").performClick().assertIsSelected()
-            ui.onNodeWithText("Tank training").performClick()
+            ui.onNodeWithText("Class training").performClick()
             ui.onNode(hasTestTag("selected-tank-preview") and hasContentDescription(frame.label)).assertIsDisplayed()
             ui.onNodeWithText(Techniques.of(frame).name).assertIsDisplayed()
-            ui.onNodeWithText("Tanks", substring = false).performClick()
+            ui.onNodeWithText("Classes", substring = false).performClick()
             ui.onNodeWithTag("r4-tank-basic").performClick()
             ui.onNodeWithTag("r4-tank-BASIC").assertIsSelected()
         }

@@ -52,7 +52,7 @@ data class ArsenalFrameStats(val primary:List<ArsenalStat>,val secondary:List<Ar
             val extra=mutableListOf(ArsenalStat("Unlock",unlock), ArsenalStat("Hull bonus","+${frame.hullBonus} HP"))
             if(frame.parent>=0) {
                 val parent = TankEvolution.fromId(frame.parent).label
-                extra.add(1,ArsenalStat("Evolves from",parent))
+                extra.add(1,ArsenalStat("Previous class",parent))
             }
             val drone=frame.droneSpec
             val limitation=when{

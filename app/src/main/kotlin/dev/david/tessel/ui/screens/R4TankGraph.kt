@@ -24,6 +24,7 @@ import dev.david.tessel.core.content.CharacterDef
 import dev.david.tessel.core.content.TankEvolution
 import dev.david.tessel.core.content.TankEvolution.*
 import dev.david.tessel.core.content.TankLook
+import dev.david.tessel.core.content.Techniques
 import dev.david.tessel.core.equipment.ArsenalLoadout
 import dev.david.tessel.core.stats.CampaignBook
 import dev.david.tessel.core.stats.Ledger
@@ -79,6 +80,7 @@ internal fun R4TankGraph(
     look: TankLook,
     onInspect: (TankEvolution) -> Unit,
     modifier: Modifier = Modifier,
+    loadout: ArsenalLoadout = ArsenalLoadout.EMPTY,
 ) {
     val colors = Theme.colors
     BoxWithConstraints(modifier.depotPanel().testTag("r4-tank-graph")) {
@@ -115,7 +117,7 @@ internal fun R4TankGraph(
             Column(
                 Modifier.offset(maxWidth * point.x - cell / 2, maxHeight * point.y - diameter / 2)
                     .width(cell).testTag("r4-tank-${hull.name}")
-                    .clickable(role=Role.Button, onClickLabel="Inspect tank") { onInspect(hull) }
+                    .clickable(role=Role.Button, onClickLabel="Inspect class") { onInspect(hull) }
                     .semantics { contentDescription = hull.label; this.selected = selected },
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -123,7 +125,8 @@ internal fun R4TankGraph(
                     Modifier.size(diameter).background(colors.raised,CircleShape)
                         .border(if(selected) 2.dp else 1.dp,accent,CircleShape).padding(2.dp),
                 ) {
-                    TankPreview(character,look,Modifier.fillMaxSize(),evolution=hull)
+                    R4TankPreview(hull, loadout, Modifier.fillMaxSize(), character, look, ledger,
+                        animated = false, thumbnail = true)
                 }
                 Box(Modifier.background(colors.surface).padding(horizontal=1.dp)) {
                     FitText(hull.label,if(prominent) 11f else 10f,accent,Modifier.widthIn(max=cell),bold=selected)
@@ -143,6 +146,7 @@ internal fun R4TankInspector(
     onTraining: () -> Unit,
     onBasic: () -> Unit,
     modifier: Modifier = Modifier,
+    ability: Int = 0,
 ) {
     val colors=Theme.colors
     val xp=ledger.campaign.experience(frame)
@@ -162,14 +166,19 @@ internal fun R4TankInspector(
             Box(Modifier.fillMaxWidth().height(5.dp).background(colors.track,CircleShape).progressSemantics(fraction)) {
                 Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(colors.accent,CircleShape))
             }
+            val technique = Techniques.of(frame, ability)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                AbilityIcon(technique, colors.accent, Modifier.size(19.dp))
+                FitText(technique.name, 12f, colors.ink, Modifier.weight(1f))
+            }
             if(stage!=null) {
-                val evolutions = TankEvolution.options(frame,stage).size
-                FitText("Stage $stage · $evolutions evolutions",12f,colors.ink2,Modifier.fillMaxWidth())
+                val classes = TankEvolution.options(frame,stage).size
+                FitText("Stage $stage · $classes classes",12f,colors.ink2,Modifier.fillMaxWidth())
             }
             if(frame==BASIC) FitText("Stay Basic through stage 35",12f,colors.ink2,Modifier.fillMaxWidth())
             else FitText(frame.detail,12f,colors.ink2,Modifier.fillMaxWidth(),maxLines=3)
         }
-        DepotAction("Tank training",onTraining,Modifier.fillMaxWidth().height(38.dp))
+        DepotAction("Class training",onTraining,Modifier.fillMaxWidth().height(38.dp))
         DepotAction("Back to Basic",onBasic,Modifier.fillMaxWidth().height(38.dp).testTag("r4-tank-basic"))
     }
 }
