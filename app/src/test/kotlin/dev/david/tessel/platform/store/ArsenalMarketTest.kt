@@ -163,6 +163,42 @@ class ArsenalMarketTest {
         assertEquals(10 - quote.gems, LedgerStore(accountFile).state.value.gems)
     }
 
+    @Test fun allCategoryCrateOffersChargeExactlyOnceAndKeepTheirOwnPool() {
+        val clock = Clock()
+        accountFile.writeBytes(Ledger().apply { grantTestCurrency(50_000, 2_000) }.write())
+        val ledger = LedgerStore(accountFile)
+        val store = bindStore(ledger, clock)
+        val categories = listOf(null) + ArsenalSlot.base
+        val products = store.marketView(clock.wall).crates
+        assertEquals((100..127).toList(), products.map { it.productId })
+        assertEquals(categories, products.map { it.category }.distinct())
+        for ((category, group) in products.groupBy { it.category }) {
+            assertEquals(listOf(DepotCurrency.GOLD to 1, DepotCurrency.GOLD to 10,
+                DepotCurrency.GEMS to 1, DepotCurrency.GEMS to 10), group.map { it.currency to it.quantity })
+            for (product in group) {
+                val quote = store.marketView(clock.wall).crates.single { it.productId == product.productId }
+                val gold = ledger.state.value.gold
+                val gems = ledger.state.value.gems
+                val rewards = requireNotNull(store.buyCrates(quote))
+                assertEquals(quote.quantity, rewards.size)
+                assertEquals(rewards.size, rewards.map { it.id }.toSet().size)
+                assertTrue(category == null || rewards.all { it.slot.parentCategory == category })
+                if (category == ArsenalSlot.BODY) assertTrue(rewards.all { it.slot == ArsenalSlot.BODY })
+                if (quote.currency == DepotCurrency.GEMS) assertTrue(rewards.all { it.rarity >= ArsenalRarity.RARE })
+                assertEquals(gold - if (quote.currency == DepotCurrency.GOLD) quote.price else 0, ledger.state.value.gold)
+                assertEquals(gems - if (quote.currency == DepotCurrency.GEMS) quote.price else 0, ledger.state.value.gems)
+                assertEquals(quote.currency to rewards, store.pendingCrateReveal())
+                assertNull(store.buyCrates(quote))
+                assertTrue(store.dismissCrateReveal(rewards.first().id))
+                assertNull(store.buyCrates(quote))
+            }
+        }
+        val reopened = bindStore(LedgerStore(accountFile), clock)
+        assertEquals(154, reopened.state.value.items.size)
+        assertEquals(store.state.value.items, reopened.state.value.items)
+        assertNull(reopened.pendingCrateReveal())
+    }
+
     @Test fun cratePoolsPersistAtomicReplaySafeBundlesAndResumableRewards() {
         val clock = Clock()
         fun wallet(file: File): LedgerStore {
@@ -174,7 +210,7 @@ class ArsenalMarketTest {
         val gemLedger = wallet(gemFile)
         val goldStore = bindStore(goldLedger, clock)
         val gemStore = bindStore(gemLedger, clock)
-        val crates = goldStore.marketView(clock.wall).crates
+        val crates = goldStore.marketView(clock.wall).crates.filter { it.category == null }
         assertEquals(setOf(DepotCurrency.GOLD to 1, DepotCurrency.GOLD to 10, DepotCurrency.GEMS to 1, DepotCurrency.GEMS to 10),
             crates.map { it.currency to it.quantity }.toSet())
         assertEquals(2, crates.map { it.odds }.toSet().size)
@@ -272,7 +308,7 @@ class ArsenalMarketTest {
         val ledger = LedgerStore(accountFile)
         val store = bindStore(ledger, clock)
         fun crate(currency: DepotCurrency, count: Int) =
-            store.marketView(clock.wall).crates.single { it.currency == currency && it.quantity == count }
+            store.marketView(clock.wall).crates.single { it.category == null && it.currency == currency && it.quantity == count }
 
         assertNull(store.buyCrates(crate(DepotCurrency.GOLD, 1)))
         assertNull(store.buyCrates(crate(DepotCurrency.GEMS, 1)))

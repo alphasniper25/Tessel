@@ -57,10 +57,12 @@ class PreviewActivityTest {
             ui.onNodeWithTag("r4-gear-shelf").assertExists()
             ui.onNodeWithTag("r4-refresh").assertIsNotEnabled()
             ui.onNodeWithText("Crates", substring=false).performClick()
-            ui.onNodeWithTag("r4-crate-shelf-gold").assertExists()
-            ui.onNodeWithTag("r4-crate-shelf-gems").assertExists()
-            ui.onAllNodesWithText("Drop odds").assertCountEquals(2)
+            ui.onNodeWithTag("r4-crate-family-general").assertExists()
+            ui.onNodeWithTag("r4-crate-100").performClick()
             ui.onNodeWithText("40%").assertExists()
+            ui.onNodeWithTag("r4-buy-crates").assertIsNotEnabled()
+            ui.onNodeWithText("Close").performClick()
+            ui.onNodeWithTag("r4-crate-102").performClick()
             ui.onNodeWithText("55%").assertExists()
         }
 

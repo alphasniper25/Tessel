@@ -29,7 +29,10 @@ data class ArsenalCrateOffer internal constructor(
     val odds: Map<ArsenalRarity, Int>,
     val canFit: Boolean,
     internal val nextId: Long,
-)
+    val category: ArsenalSlot? = null,
+) {
+    val categoryTitle: String get() = category?.title ?: "General"
+}
 
 @ConsistentCopyVisibility
 data class ArsenalRefreshQuote internal constructor(
@@ -151,28 +154,31 @@ internal object ArsenalMarket {
     }
 
     fun crateOffers(inventory: ArsenalInventory): List<ArsenalCrateOffer> =
-        DepotCurrency.entries.flatMap { currency ->
-            val tuning = crateTuning(currency)
-            val single = tuning.singlePrice
-            listOf(1, BUNDLE_COUNT).map { count ->
-                val total = if (count == 1) single else tuning.bundlePrice
-                val discount = 100 - (100 * total / (single * count))
-                ArsenalCrateOffer(
-                    100 + currency.ordinal * 2 + if (count == 1) 0 else 1,
-                    if (currency == DepotCurrency.GOLD) "Standard Crate" else "Legendary Crate",
-                    currency, count, total, single, discount, crateOdds.getValue(currency), inventory.canAddItems(count), inventory.nextId,
-                )
+        (listOf(null) + ArsenalSlot.base).flatMap { category ->
+            DepotCurrency.entries.flatMap { currency ->
+                val tuning = crateTuning(currency)
+                val single = tuning.singlePrice
+                listOf(1, BUNDLE_COUNT).map { count ->
+                    val total = if (count == 1) single else tuning.bundlePrice
+                    val discount = 100 - (100 * total / (single * count))
+                    ArsenalCrateOffer(
+                        100 + ((category?.id ?: -1) + 1) * 4 + currency.ordinal * 2 + if (count == 1) 0 else 1,
+                        if (currency == DepotCurrency.GOLD) "Standard Crate" else "Legendary Crate",
+                        currency, count, total, single, discount, crateOdds.getValue(currency),
+                        inventory.canAddItems(count), inventory.nextId, category,
+                    )
+                }
             }
         }
 
-    fun crateItem(id: Long, currency: DepotCurrency = DepotCurrency.GOLD): ArsenalItem {
+    fun crateItem(id: Long, currency: DepotCurrency = DepotCurrency.GOLD, category: ArsenalSlot? = null): ArsenalItem {
         val rng = Rng(id xor CRATE_SEED)
         var roll = rng.int(1, 100)
         val rarity = crateOdds.getValue(currency).entries.first { (_, weight) ->
             roll -= weight
             roll <= 0
         }.key
-        return ArsenalCatalog.generate(id, rng.nextLong(), rarity = rarity)
+        return ArsenalCatalog.generate(id, rng.nextLong(), rarity = rarity, category = category)
     }
 
     /** Compatibility for the disposable lab and the earlier shop screen while it is replaced. */
@@ -183,10 +189,11 @@ internal object ArsenalMarket {
     }
 
     fun legacyOffers(view: ArsenalMarketView): List<ArsenalMarketOffer> =
-        view.offers.filterNot { it.sold } + view.crates.filter { it.currency == DepotCurrency.GOLD && it.quantity == 1 }.map {
+        view.offers.filterNot { it.sold } + view.crates.filter { it.category == null && it.currency == DepotCurrency.GOLD && it.quantity == 1 }.map {
             ArsenalMarketOffer(it.productId, it.title, it.price, null, false, it.canFit,
                 view.refresh.generation, it.odds, it)
         }
 
-    fun item(offer: ArsenalMarketOffer, id: Long): ArsenalItem = offer.preview?.copy(id = id) ?: crateItem(id)
+    fun item(offer: ArsenalMarketOffer, id: Long): ArsenalItem =
+        offer.preview?.copy(id = id) ?: crateItem(id, offer.crate?.currency ?: DepotCurrency.GOLD, offer.crate?.category)
 }

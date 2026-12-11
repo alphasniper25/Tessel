@@ -152,9 +152,11 @@ class R4AccountInteractionTest {
         ui.onNodeWithText("Gear offers").performClick()
         ui.onNodeWithTag("r4-offer-${offer.productId}").assertIsNotEnabled()
         ui.onNodeWithText("Crates").performClick()
-        ui.onAllNodesWithText("Drop odds").assertCountEquals(2)
-        ui.onNodeWithText("Common to Mythic equipment").assertIsDisplayed()
-        ui.onNodeWithText("Rare or better guaranteed").assertIsDisplayed()
+        ui.onNodeWithTag("r4-crate-family-general").assertIsDisplayed()
+        ui.onNodeWithTag("r4-crate-103").performClick()
+        ui.onNodeWithText("Drop odds").assertIsDisplayed()
+        ui.onNodeWithText("55%").assertIsDisplayed()
+        ui.onNodeWithText("Close").performClick()
         ui.onNodeWithText("Gold").performClick()
         for (index in 0..5) ui.onNodeWithTag("r4-gold-$index").assertIsNotEnabled()
         ui.onNodeWithText("Gems").performClick()
@@ -163,7 +165,7 @@ class R4AccountInteractionTest {
 
     @Test fun oneStandardCrateAutomaticallyRevealsAndOnlyDebitsGold() {
         val f = R4AccountFixture(folder.root)
-        val offer = f.store.marketView(f.now).crates.single { it.currency == DepotCurrency.GOLD && it.quantity == 1 }
+        val offer = f.store.marketView(f.now).crates.single { it.category == null && it.currency == DepotCurrency.GOLD && it.quantity == 1 }
         val startingGold = f.wallet.state.value.gold
         val startingGems = f.wallet.state.value.gems
         ui.setContent { TesselTheme {
@@ -196,7 +198,7 @@ class R4AccountInteractionTest {
         var wallet by mutableStateOf(f.wallet)
         var store by mutableStateOf(f.store)
         var visible by mutableStateOf(true)
-        val offer = f.store.marketView(f.now).crates.single { it.currency == DepotCurrency.GEMS && it.quantity == 10 }
+        val offer = f.store.marketView(f.now).crates.single { it.category == ArsenalSlot.BODY && it.currency == DepotCurrency.GEMS && it.quantity == 10 }
         val gems = f.wallet.state.value.gems
         ui.setContent { TesselTheme {
             if (visible) {
@@ -204,11 +206,14 @@ class R4AccountInteractionTest {
                 R4ShopScreen(store, ledger, f.day, {}, initialTab = R4ShopTab.Crates, clock = { f.now })
             }
         } }
+        ui.onNodeWithTag("r4-crate-families").performScrollToKey(ArsenalSlot.BODY.id)
         ui.onNodeWithTag("r4-crate-${offer.productId}").assertIsDisplayed().performClick()
+        ui.onNodeWithText("Body · 10 × Legendary Crate").assertIsDisplayed()
         ui.onNodeWithTag("r4-buy-crates").assertIsEnabled().performClick()
         ui.waitUntil(5_000) { store.pendingCrateReveal() != null }
         val rewards = requireNotNull(store.pendingCrateReveal()).second
         assertEquals(10, rewards.size)
+        assertEquals(setOf(ArsenalSlot.BODY), rewards.map { it.slot }.toSet())
         assertEquals(gems - offer.price, wallet.state.value.gems)
         assertEquals(f.items.size + 10, store.state.value.items.size)
         ui.onNodeWithTag("r4-crate-reveal").assertIsDisplayed()

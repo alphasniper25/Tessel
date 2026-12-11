@@ -234,7 +234,7 @@ class ArsenalStore private constructor(
         if (account == null || !offer.canFit) return null
         val current = inventory.value
         if (offer !in ArsenalMarket.crateOffers(current)) return null
-        val items = List(offer.quantity) { ArsenalMarket.crateItem(current.nextId + it, offer.currency) }
+        val items = List(offer.quantity) { ArsenalMarket.crateItem(current.nextId + it, offer.currency, offer.category) }
         val receipt = ArsenalCrateReceipt(offer.currency, current.nextId, items.size)
         val next = current.copy(items = current.items + items.associateBy { it.id },
             nextId = current.nextId + items.size, crateReceipt = receipt)

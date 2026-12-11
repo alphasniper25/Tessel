@@ -243,15 +243,22 @@ object ArsenalCatalog {
     private const val EFFECT_MIGRATION_SEED = 0x5445535345464645L
     private const val APPEARANCE_SEED = 0x5445535341505045L
     private val bySlot = ArsenalArchetype.entries.groupBy { it.slot }
+    private val byCategory = ArsenalArchetype.entries.groupBy { it.slot.parentCategory }
 
     /** A seeded roll has no inventory or wallet side effects. IDs come from the receiving inventory. */
     fun generate(
         id: Long, seed: Long, slot: ArsenalSlot? = null, rarity: ArsenalRarity? = null,
-        modifierCount: Int? = null, maxValues: Boolean = false,
+        modifierCount: Int? = null, maxValues: Boolean = false, category: ArsenalSlot? = null,
     ): ArsenalItem {
         val rng = Rng(seed)
         val grade = rarity ?: dailyRarity(rng.int(1, 100))
-        val pool = if (slot == null) ArsenalArchetype.entries else bySlot.getValue(slot)
+        require(category == null || category in ArsenalSlot.base)
+        require(slot == null || category == null || slot.parentCategory == category)
+        val pool = when {
+            slot != null -> bySlot.getValue(slot)
+            category != null -> byCategory.getValue(category)
+            else -> ArsenalArchetype.entries
+        }
         val type = pool[rng.int(0, pool.lastIndex)]
         val legacyValue = rng.int(grade.rollRange.first, grade.rollRange.last)
         val capacity = grade.modifierCapacity

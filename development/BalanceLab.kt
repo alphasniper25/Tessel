@@ -150,8 +150,14 @@ private class BalanceLab(private val seed: Long, private val garage: Boolean) {
         val gems = if (offer.currency == DepotCurrency.GEMS) offer.price else 0
         check(ledger.spendAccount(gold, gems))
         val firstId = index.toLong() * 32 + 1
-        val items = List(offer.quantity) { ArsenalMarket.crateItem(firstId + it, offer.currency) }
+        val items = List(offer.quantity) { ArsenalMarket.crateItem(firstId + it, offer.currency, offer.category) }
         check(offer.currency != DepotCurrency.GEMS || items.all { it.rarity >= ArsenalRarity.RARE })
+        check(offer.category == null || items.all { it.slot.parentCategory == offer.category })
+        val salvageRatio = items.sumOf { item ->
+            val tuning = GameBalance.Arsenal.Forge[item.rarity.id]
+            tuning.dismantleGold / goldCrateUnitPrice + tuning.dismantleGems / gemCrateUnitPrice
+        } / offer.quantity
+        check(salvageRatio < 1.0)
         val materials = if (items.size >= 2) items.take(2) else items + ArsenalMarket.crateItem(firstId + 16, offer.currency)
         val inventory = ArsenalInventory(items = materials.associateBy { it.id }, nextId = firstId + 17)
         val quote = checkNotNull(inventory.fusionQuote(materials.map { it.id }))
@@ -166,10 +172,12 @@ private class BalanceLab(private val seed: Long, private val garage: Boolean) {
         val roll = rng.int(1, 100)
         return listOf(index, offer.currency.name, offer.quantity, offer.price, quote.gold, fused,
             quote.output.rarity.name, ledger.gold, ledger.gems, roll, items.joinToString("|") { it.rarity.name },
-            items.joinToString("|") { it.slot.name })
+            items.joinToString("|") { it.slot.name }, offer.category?.name ?: "GENERAL", offer.productId, salvageRatio)
     }
 
     companion object {
+        private val goldCrateUnitPrice = GameBalance.Arsenal.Crates.standard.bundlePrice / 10.0
+        private val gemCrateUnitPrice = GameBalance.Arsenal.Crates.legendary.bundlePrice / 10.0
         private val WAVE_STAGES = listOf(1, 4, 9, 14, 21, 29, 34, 41, 46)
     }
 }
@@ -178,7 +186,7 @@ private val headers = mapOf(
     "equipment" to "case,frame,body,slots,damage_pct,movement_pct,recovery_pct,hull_pct,gun_dps,ram_impact,drone_impact,hp,movement,regen_ticks,pierce,build",
     "combat" to "case,initial_frame,final_frame,difficulty,start_stage,end_stage,slots,ticks,alive,victory,hp,max_hp,dealt,hits,kills,coins,bosses,shop_buys,training_buys,magnet",
     "pickup" to "case,frame,difficulty,stage,magnet,distance,raw,paid,ticks",
-    "loot" to "case,currency,quantity,price,fusion_price,fused,fusion_rarity,gold_left,gems_left,roll,rarities,slots",
+    "loot" to "case,currency,quantity,price,fusion_price,fused,fusion_rarity,gold_left,gems_left,roll,rarities,slots,category,product,salvage_ratio",
 )
 
 fun main(args: Array<String>) {

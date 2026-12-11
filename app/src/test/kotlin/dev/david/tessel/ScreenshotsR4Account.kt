@@ -112,10 +112,15 @@ abstract class R4AccountScreenshotCases {
         f.store.marketView(f.now).offers.forEach { ui.onNodeWithTag("r4-offer-${it.productId}").assertIsDisplayed() }
         capture("shop-gear")
         ui.onNodeWithText("Crates").performClick()
-        ui.onAllNodesWithText("Drop odds").assertCountEquals(2)
-        ui.onNodeWithTag("r4-crate-shelf-gold").assertIsDisplayed()
-        ui.onNodeWithTag("r4-crate-shelf-gems").assertIsDisplayed()
+        ui.onNodeWithTag("r4-crate-family-general").assertIsDisplayed()
         capture("shop-crates")
+        val families = ui.onNodeWithTag("r4-crate-families")
+        for (category in ArsenalSlot.base) {
+            families.performScrollToKey(category.id)
+            val offers = f.store.marketView(f.now).crates.filter { it.category == category }
+            offers.forEach { ui.onNodeWithTag("r4-crate-${it.productId}").assertIsDisplayed() }
+        }
+        capture("shop-crates-module")
         ui.onNodeWithText("Gold").performClick()
         capture("shop-gold")
         ui.onNodeWithText("Gems").performClick()

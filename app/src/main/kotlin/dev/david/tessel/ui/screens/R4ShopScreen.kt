@@ -1,6 +1,8 @@
 package dev.david.tessel.ui.screens
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
@@ -16,6 +18,7 @@ import dev.david.tessel.core.equipment.ArsenalCrateOffer
 import dev.david.tessel.core.equipment.ArsenalItem
 import dev.david.tessel.core.equipment.ArsenalMarketOffer
 import dev.david.tessel.core.equipment.ArsenalRefreshQuote
+import dev.david.tessel.core.equipment.ArsenalSlot
 import dev.david.tessel.core.content.ArsenalUpgradeOpportunities
 import dev.david.tessel.core.stats.Ledger
 import dev.david.tessel.platform.store.ArsenalStore
@@ -147,12 +150,13 @@ internal fun R4ShopScreen(
                 }
             }
             R4ShopTab.Crates -> {
-                Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    for (currency in DepotCurrency.entries) {
-                        val offers = market.crates.filter { it.currency == currency }.sortedBy { it.quantity }
-                        CrateShelfPanel(currency, offers, Modifier.weight(1f).fillMaxHeight(), !txn.busy) {
-                            dialog = ShopDialog.Crates(it)
-                        }
+                val families = remember(market.crates) { market.crates.groupBy { it.category }.values.toList() }
+                LazyColumn(
+                    Modifier.weight(1f).fillMaxWidth().testTag("r4-crate-families"),
+                    verticalArrangement = Arrangement.spacedBy(7.dp),
+                ) {
+                    items(families, key = { it.first().category?.id ?: -1 }) { offers ->
+                        CrateFamilyShelf(offers, !txn.busy) { dialog = ShopDialog.Crates(it) }
                     }
                 }
             }
@@ -226,7 +230,11 @@ internal fun R4ShopScreen(
         is ShopDialog.Crates -> R4Modal("Confirm crate purchase", close) {
             val offer = selected.offer
             val design = CrateDesign.forCurrency(offer.currency)
-            FitText("${offer.quantity} \u00b7 ${design.title}", 15f, c.ink, bold = true)
+            FitText("${offer.categoryTitle} · ${offer.quantity} × ${design.title}", 15f, c.ink, bold = true, maxLines = 2)
+            val pool = offer.category?.let { category ->
+                ArsenalSlot.entries.filter { it.parentCategory == category }.joinToString(" · ") { it.title }
+            } ?: "All equipment slots"
+            FitText(pool, 13f, c.ink2, Modifier.fillMaxWidth(), maxLines = 2)
             if (offer.discountPercent > 0) FitText("Save ${offer.discountPercent}% \u00b7 ${offer.singlePrice * offer.quantity} ${offer.currency.label} separately",
                 13f, c.accent, Modifier.fillMaxWidth(), maxLines = 2)
             ArsenalOdds(offer.odds)
@@ -340,34 +348,32 @@ private fun ShopGearCard(
 }
 
 @Composable
-private fun CrateShelfPanel(
-    currency: DepotCurrency, offers: List<ArsenalCrateOffer>, modifier: Modifier, enabled: Boolean,
-    onOpen: (ArsenalCrateOffer) -> Unit,
+private fun CrateFamilyShelf(
+    offers: List<ArsenalCrateOffer>, enabled: Boolean, onOpen: (ArsenalCrateOffer) -> Unit,
 ) {
     val c = Theme.colors
-    val design = CrateDesign.forCurrency(currency)
-    val tint = if (design == CrateDesign.STANDARD) c.ink2 else c.coin
-    Column(
-        modifier.r4Panel(tint).padding(7.dp).testTag("r4-crate-shelf-${currency.name.lowercase()}"),
-        verticalArrangement = Arrangement.spacedBy(5.dp),
-    ) {
-        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            BoxWithConstraints(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                R4CrateArt(design, Modifier.size(minOf(maxWidth, maxHeight, 117.dp)))
-            }
-            Column(Modifier.weight(1f)) {
-                FitText(design.title, 19f, tint, Modifier.fillMaxWidth(), bold = true, maxLines = 2)
-                FitText(if (design == CrateDesign.STANDARD) "Common to Mythic equipment" else "Rare or better guaranteed",
-                    13f, c.ink2, Modifier.fillMaxWidth(), maxLines = 2)
-            }
-        }
-        offers.firstOrNull()?.let { ArsenalOdds(it.odds) }
+    val family = offers.first()
+    val key = family.category?.name?.lowercase() ?: "general"
+    Column(Modifier.fillMaxWidth().testTag("r4-crate-family-$key"), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        FitText("${family.categoryTitle} crates", 15f, c.ink, Modifier.fillMaxWidth(), bold = true)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             for (offer in offers) {
-                DepotAction("Open ${offer.quantity} \u00b7 ${offer.price} ${currency.label}", { onOpen(offer) },
-                    Modifier.weight(1f).height(41.dp).testTag("r4-crate-${offer.productId}"),
-                    enabled = enabled, currency = currency)
+                val design = CrateDesign.forCurrency(offer.currency)
+                val tint = depotTint(offer.currency)
+                Column(
+                    Modifier.weight(1f).height(103.dp).r4Panel(tint).padding(5.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        R4CrateArt(design, Modifier.size(51.dp))
+                    }
+                    FitText(if (offer.currency == DepotCurrency.GOLD) "Common–Mythic" else "Rare–Mythic",
+                        11f, c.ink2, maxLines = 1)
+                    DepotAction("${offer.currency.label} ×${offer.quantity} · ${offer.price}", { onOpen(offer) },
+                        Modifier.fillMaxWidth().height(34.dp).testTag("r4-crate-${offer.productId}"),
+                        enabled = enabled, currency = offer.currency)
+                }
             }
         }
     }

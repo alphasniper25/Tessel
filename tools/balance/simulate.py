@@ -339,7 +339,12 @@ def summary(kind, data):
         result.update(crate_items=sum(rarity.values()), rarity=dict(rarity), slots=dict(slots),
                       fusion_completed=sum(row["fused"] == "true" for row in data),
                       protection_checks=len(data) * 3, insufficient_wallet_checks=len(data))
-        fields = ("price", "fusion_price")
+        result["products"] = dict(sorted(Counter(row["product"] for row in data).items()))
+        result["category_slots"] = {
+            category: dict(Counter(slot for row in data if row["category"] == category for slot in row["slots"].split("|")))
+            for category in sorted({row["category"] for row in data})
+        }
+        fields = ("price", "fusion_price", "salvage_ratio")
     elif kind == "pickup":
         result["pickup_count"] = sum(int(row["paid"]) > 0 for row in data)
         fields = ("paid", "ticks", "magnet")
