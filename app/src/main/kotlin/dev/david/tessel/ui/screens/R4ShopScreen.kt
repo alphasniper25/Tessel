@@ -230,9 +230,9 @@ internal fun R4ShopScreen(
         is ShopDialog.Crates -> R4Modal("Confirm crate purchase", close) {
             val offer = selected.offer
             val design = CrateDesign.forCurrency(offer.currency)
-            FitText("${offer.categoryTitle} · ${offer.quantity} × ${design.title}", 15f, c.ink, bold = true, maxLines = 2)
+            FitText("${offer.categoryTitle} Â· ${offer.quantity} Â· ${design.title}", 15f, c.ink, bold = true, maxLines = 2)
             val pool = offer.category?.let { category ->
-                ArsenalSlot.entries.filter { it.parentCategory == category }.joinToString(" · ") { it.title }
+                ArsenalSlot.entries.filter { it.parentCategory == category }.joinToString(" Â· ") { it.title }
             } ?: "All equipment slots"
             FitText(pool, 13f, c.ink2, Modifier.fillMaxWidth(), maxLines = 2)
             if (offer.discountPercent > 0) FitText("Save ${offer.discountPercent}% \u00b7 ${offer.singlePrice * offer.quantity} ${offer.currency.label} separately",
@@ -368,9 +368,9 @@ private fun CrateFamilyShelf(
                     Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                         R4CrateArt(design, Modifier.size(51.dp))
                     }
-                    FitText(if (offer.currency == DepotCurrency.GOLD) "Common–Mythic" else "Rare–Mythic",
+                    FitText(if (offer.currency == DepotCurrency.GOLD) "Commonâ€“Mythic" else "Rareâ€“Mythic",
                         11f, c.ink2, maxLines = 1)
-                    DepotAction("${offer.currency.label} ×${offer.quantity} · ${offer.price}", { onOpen(offer) },
+                    DepotAction("${offer.currency.label} Ã—${offer.quantity} Â· ${offer.price}", { onOpen(offer) },
                         Modifier.fillMaxWidth().height(34.dp).testTag("r4-crate-${offer.productId}"),
                         enabled = enabled, currency = offer.currency)
                 }
