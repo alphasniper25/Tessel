@@ -173,7 +173,7 @@ fun DevScreen(
             Modifier.fillMaxWidth().padding(horizontal = Space.x4))
         if (section == 2 && equipmentLab) {
             Row(Modifier.fillMaxWidth().padding(horizontal = Space.x4), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                for ((label, route) in listOf("Equipment" to "equipment", "Forge" to "forge",
+                for ((label, route) in listOf("Workshop" to "forge",
                     "Shop" to "market", "Challenges" to "challenges", "In-game upgrades" to "upgrades")) {
                     DepotAction(label, {
                         context.startActivity(android.content.Intent().setClassName(context,"dev.david.tessel.PreviewActivity")

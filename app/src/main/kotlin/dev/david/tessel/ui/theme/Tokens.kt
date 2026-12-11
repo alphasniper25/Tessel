@@ -13,6 +13,7 @@ import dev.david.tessel.design.MenuTheme
 import dev.david.tessel.design.Palette
 import dev.david.tessel.design.WHITE
 import dev.david.tessel.design.mix
+import dev.david.tessel.design.readableMenuInk
 import kotlin.math.PI
 
 @Immutable
@@ -50,7 +51,7 @@ internal fun MenuTheme.toColors(): Colors {
         surface = Color(surface),
         raised = Color(raised),
         ink = Color(semantic.ink),
-        ink2 = Color(dev.david.tessel.design.readableMenuInk(mix(semantic.ink2, WHITE, .14f), track, selection)),
+        ink2 = Color(readableMenuInk(mix(semantic.ink2, WHITE, .14f), track, selection)),
         ink3 = Color(semantic.ink3),
         danger = Color(semantic.danger),
         coin = Color(semantic.coin),
