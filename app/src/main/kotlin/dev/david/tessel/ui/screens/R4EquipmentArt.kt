@@ -3,7 +3,7 @@ package dev.david.tessel.ui.screens
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Modifier
@@ -17,9 +17,11 @@ import dev.david.tessel.core.content.FinishSlot
 import dev.david.tessel.core.content.GarageCatalog
 import dev.david.tessel.core.content.TankEvolution
 import dev.david.tessel.core.content.TankLook
+import dev.david.tessel.core.content.TankWeaponGeometry
 import dev.david.tessel.core.content.Workshop
 import dev.david.tessel.core.equipment.ArsenalItem
 import dev.david.tessel.core.equipment.ArsenalLoadout
+import dev.david.tessel.core.sim.PlayerState
 import dev.david.tessel.core.stats.Ledger
 import dev.david.tessel.design.mix
 import dev.david.tessel.platform.game.ArsenalGearAppearance
@@ -28,6 +30,7 @@ import dev.david.tessel.platform.game.ArsenalGearMounts
 import dev.david.tessel.platform.game.ArsenalPreviewCycle
 import dev.david.tessel.platform.game.FinishArt
 import dev.david.tessel.platform.game.TankArt
+import dev.david.tessel.platform.game.TankCombatPreview
 import dev.david.tessel.platform.store.EffectsQuality
 import dev.david.tessel.ui.theme.Theme
 import kotlinx.coroutines.delay
@@ -42,6 +45,7 @@ internal fun R4TankPreview(
     ledger: Ledger? = null,
     animated: Boolean = true,
     effectsQuality: EffectsQuality = EffectsQuality.MEDIUM,
+    combatPreview: Boolean = false,
 ) {
     val art = remember { TankArt() }
     val effects = remember { ArsenalGearArt() }
@@ -52,17 +56,28 @@ internal fun R4TankPreview(
     }
     val hasCharm = (finishes?.get(FinishSlot.CHARM.ordinal) ?: -1) >= 0
     val aim = ArsenalGearMounts.PREVIEW_AIM
-    val bounds = remember(frame, hasCharm, gear) { gear.previewBounds(frame, hasCharm) }
+    val combat = remember(frame, loadout, combatPreview) {
+        if (combatPreview) {
+            val pilot = PlayerState()
+            pilot.reset(1, 0)
+            pilot.evolution[0] = frame
+            pilot.applySoloArsenal(loadout, newRun = false)
+            TankCombatPreview(frame, pilot.bulletRadius(0), pilot.droneRadius(0), pilot.fireRate(0))
+        } else null
+    }
+    val bounds = remember(frame, hasCharm, gear, combat) {
+        combat?.bounds(gear, hasCharm) ?: gear.previewBounds(frame, hasCharm)
+    }
     val mounts = remember(frame, look, character, gear) {
         ArsenalGearMounts.hull(frame, GarageCatalog.hull(look, character), gear.body?.shape)
     }
-    val canAnimate = animated && effectsQuality != EffectsQuality.LOW && gear.hasPreviewMotion(frame)
-    val motion = remember(frame, gear, canAnimate) { mutableFloatStateOf(-1f) }
+    val canAnimate = animated && effectsQuality != EffectsQuality.LOW && (combat != null || gear.hasPreviewMotion(frame))
+    val motion = remember(frame, gear, canAnimate) { mutableLongStateOf(-1L) }
     if (canAnimate) {
         LaunchedEffect(motion) {
             val start = withFrameMillis { it }
             while (true) {
-                withFrameMillis { motion.floatValue = ArsenalPreviewCycle.phase(it - start) }
+                withFrameMillis { motion.longValue = it - start }
                 delay(ArsenalPreviewCycle.FRAME_INTERVAL_MILLIS)
             }
         }
@@ -76,14 +91,20 @@ internal fun R4TankPreview(
         val pose = bounds.fit(size.width, size.height)
         if (pose.radius > 0f) {
             val canvas = drawContext.canvas.nativeCanvas
-            val phase = motion.floatValue.takeIf { it >= 0f }
-            effects.previewWake(canvas, gear, pose.x, pose.y, pose.radius, -45f, mounts, phase)
-            art.draw(canvas, pose.x, pose.y, pose.radius, aim, -aim,
+            val elapsed = motion.longValue.takeIf { it >= 0L }
+            val phase = elapsed?.let(ArsenalPreviewCycle::phase)
+            val offset = (combat?.hullOffset(elapsed) ?: 0f) * pose.radius * aim
+            val x = pose.x + offset
+            val y = pose.y - offset
+            effects.previewWake(canvas, gear, x, y, pose.radius, -45f, mounts, phase)
+            art.draw(canvas, x, y, pose.radius, aim, -aim,
                 character, look, body, facet, ground, evolution = frame, hullHeading = -45f, gear = gear,
+                projectileRadius = combat?.projectileRadius ?: TankWeaponGeometry.baseRadius(frame),
                 paintOverride=finishes?.let { Workshop.paint(it[FinishSlot.PAINT.ordinal]) },
                 overlaySkin=(finishes?.get(FinishSlot.SKIN.ordinal) ?: -1)>=0)
-            if (finishes != null) finishArt.body(canvas, finishes, pose.x, pose.y, pose.radius, -45f)
-            effects.previewShot(canvas, gear, frame, pose.x, pose.y, pose.radius, aim, -aim, phase)
+            if (finishes != null) finishArt.body(canvas, finishes, x, y, pose.radius, -45f)
+            if (combat != null) combat.draw(canvas, gear, x, y, pose.radius, aim, -aim, body, facet, elapsed)
+            else effects.previewShot(canvas, gear, frame, x, y, pose.radius, aim, -aim, phase)
         }
     }
 }

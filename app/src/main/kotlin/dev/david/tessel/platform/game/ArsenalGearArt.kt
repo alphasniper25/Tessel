@@ -43,15 +43,21 @@ class ArsenalGearAppearance private constructor(private val slots: Array<Arsenal
         track >= 0 || exhaust != null || impact >= 0 ||
             ArsenalGearMounts.hasProjectileMounts(frame) && (muzzle >= 0 || ammo != null)
 
-    internal fun previewBounds(frame: TankEvolution, hasCharm: Boolean = false): EvolutionPreviewBounds {
+    internal fun previewBounds(
+        frame: TankEvolution, hasCharm: Boolean = false,
+        projectileRadius: Float = TankWeaponGeometry.baseRadius(frame),
+        combatOrbit: Float = 0f, showWeapon: Boolean = false, lunge: Boolean = false,
+    ): EvolutionPreviewBounds {
         val hasWeapons = ArsenalGearMounts.hasProjectileMounts(frame)
         val reach = when {
-            impact >= 0 -> ArsenalPreviewCycle.IMPACT_REACH
+            impact >= 0 || showWeapon -> ArsenalPreviewCycle.IMPACT_REACH
             ammo != null -> ArsenalPreviewCycle.PROJECTILE_REACH
             muzzle >= 0 -> .75f
             else -> 0f
         }
         val hullExtent = when {
+            combatOrbit > 0f -> combatOrbit + .6f
+            lunge -> 2.45f
             !hasWeapons && impact >= 0 -> 2.75f
             track >= 0 || exhaust != null -> 2.21f
             hasCharm -> 1.72f
@@ -59,8 +65,9 @@ class ArsenalGearAppearance private constructor(private val slots: Array<Arsenal
         }
         val aim = ArsenalGearMounts.PREVIEW_AIM
         return EvolutionPreviewGeometry.bounds(frame,
+            projectileRadius = projectileRadius,
             aimX = aim, aimY = -aim, minimumHullExtent = hullExtent,
-            weaponEffectReach = reach, weaponEffectMargin = if (impact >= 0) .96f else .26f)
+            weaponEffectReach = reach, weaponEffectMargin = if (impact >= 0 || showWeapon) .96f else .26f)
     }
 
     companion object {

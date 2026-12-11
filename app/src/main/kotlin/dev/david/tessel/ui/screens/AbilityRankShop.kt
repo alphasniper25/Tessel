@@ -7,8 +7,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.*
@@ -46,7 +44,6 @@ import dev.david.tessel.platform.game.ShopOffer
 import dev.david.tessel.platform.game.TankArt
 import dev.david.tessel.ui.components.*
 import dev.david.tessel.ui.theme.*
-import java.util.Locale
 import kotlin.math.*
 
 private fun rarityColor(r:CardRarity,dark:Boolean)=Color(
@@ -59,12 +56,6 @@ private fun category(f:CardFamily,frame:TankEvolution)=when(f){
     CardFamily.GUN->if(frame.drones)"Drone systems" else if(frame.melee)"Impact power" else "Firepower"
     CardFamily.HEALTH->"Hull & repair";CardFamily.RAM->"Impact & defense";CardFamily.MOBILITY->"Mobility";CardFamily.ECONOMY->"Economy"
 }
-private fun fmt(k:TankMetric,v:Float):String{
-    if(!v.isFinite())return "—"
-    val n=String.format(Locale.US,"%.2f",v).trimEnd('0').trimEnd('.')
-    return if(k.unit.isEmpty())n else "$n ${k.unit}"
-}
-private fun label(k:TankMetric,f:TankEvolution)=if(k==TankMetric.DAMAGE)when{f.drones->"Drone impact";f.melee->"Ram impact";else->"Bullet damage"}else k.label
 private fun better(k:TankMetric,a:Float,b:Float)=if(k in listOf(TankMetric.RELOAD,TankMetric.DRONE_REPLACE,TankMetric.SHIELD,TankMetric.REGEN))b<a else b>a
 
 /** Reusable responsive, bounded-height text and grid sizing. No scrolling
@@ -90,120 +81,14 @@ internal fun SmallButton(text:String,action:()->Unit,modifier:Modifier=Modifier,
     }
 }
 @Composable
-private fun StatCell(title:String,value:String,modifier:Modifier=Modifier,tint:Color=Theme.colors.ink,prominent:Boolean=false){
+private fun StatCell(title:String,value:String,modifier:Modifier=Modifier,tint:Color=Theme.colors.ink){
     val c=Theme.colors
     Column(modifier.clip(RoundedCornerShape(8.dp)).background(c.raised)
-        .padding(horizontal=if(prominent) 14.dp else 6.dp,vertical=if(prominent) 8.dp else 3.dp),
+        .padding(horizontal=6.dp,vertical=3.dp),
         verticalArrangement=Arrangement.Center){
-        FitText(title,if(prominent) 16f else 12f,c.ink2,Modifier.weight(if(prominent) .36f else .46f).fillMaxWidth())
-        FitText(value,if(prominent) 32f else 18f,tint,Modifier.weight(if(prominent) .64f else .54f).fillMaxWidth(),bold=true)
+        FitText(title,12f,c.ink2,Modifier.weight(.46f).fillMaxWidth())
+        FitText(value,18f,tint,Modifier.weight(.54f).fillMaxWidth(),bold=true)
     }
-}
-@Composable
-private fun StatGrid(shop:ShopView,modifier:Modifier=Modifier){
-    val data=shop.ability?:return
-    val metrics=TankMetric.entries.filter{it!=TankMetric.HP&&it!=TankMetric.MAX_HP&&data.metrics[it.ordinal].isFinite()}
-    BoxWithConstraints(modifier.fillMaxSize()){
-        // Select the number of columns that maximizes the smaller dimension
-        // of a metric cell. All supported metrics fit the same viewport.
-        val n=metrics.size.coerceAtLeast(1)
-        val cols=(2..min(6,n).coerceAtLeast(2)).maxByOrNull{k->
-            val rows=(n+k-1)/k
-            min(maxWidth.value/k/2.5f,maxHeight.value/rows)
-        }?:2
-        val rows=metrics.chunked(cols)
-        Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(4.dp)){
-            for(row in rows){
-                Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
-                    for(k in row)StatCell(label(k,shop.frame),fmt(k,data.metrics[k.ordinal]),Modifier.weight(1f).fillMaxHeight())
-                    repeat(cols-row.size){Spacer(Modifier.weight(1f))}
-                }
-            }
-        }
-    }
-}
-@Composable
-private fun TankHero(shop:ShopView,modifier:Modifier=Modifier){
-    val c=Theme.colors;val data=shop.ability
-    Column(modifier.clip(RoundedCornerShape(12.dp)).background(c.surface).padding(10.dp),horizontalAlignment=Alignment.CenterHorizontally){
-        FitText(shop.frame.label,22f,c.ink,Modifier.fillMaxWidth(),true)
-        FitText(shop.character.label+" · Stage "+shop.stage,12f,c.ink2,Modifier.fillMaxWidth())
-        TankPreview(shop.character,shop.look,Modifier.weight(1f).fillMaxWidth(),shop.frame,
-            projectileRadius=data?.metrics?.get(TankMetric.SIZE.ordinal)?.takeIf{it.isFinite()}?.div(2f)?:TankWeaponGeometry.baseRadius(shop.frame))
-        Row(Modifier.fillMaxWidth().height(38.dp),horizontalArrangement=Arrangement.spacedBy(5.dp)){
-            StatCell("Health","${shop.hp}/${shop.maxHp}",Modifier.weight(1f).fillMaxHeight(),c.accent)
-            val bought=(data?.ranks?.sum()?:0)+(shop.arsenal?.purchaseCount?:0)
-            StatCell("Upgrades",bought.toString(),Modifier.weight(1f).fillMaxHeight())
-        }
-        Spacer(Modifier.height(3.dp))
-        val owned = SkillGraph.count(shop.skillNodes)
-        if (owned > 0) FitText("$owned learned skills", 12f, c.ink2, Modifier.fillMaxWidth())
-    }
-}
-@Composable
-fun TankShopStats(shop:ShopView,modifier:Modifier=Modifier){
-    val c=Theme.colors
-    val data=shop.ability
-    if(data==null){Text("Live stats unavailable",Type.subhead,c.ink2);return}
-    if(shop.arsenal!=null){
-        var detailed by rememberSaveable { mutableStateOf(false) }
-        Column(modifier.fillMaxSize().testTag("tank-stats-dashboard"),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-            Box(Modifier.weight(1f).fillMaxWidth()) {
-                if(detailed) StatGrid(shop)
-                else {
-                    fun metric(key:TankMetric) = fmt(key,data.metrics[key.ordinal])
-                    val reload=data.metrics[TankMetric.RELOAD.ordinal]
-                    val throughput=when {
-                        shop.frame.melee -> "Shield recharge" to metric(TankMetric.SHIELD)
-                        shop.frame.drones -> "Drone replacement" to metric(TankMetric.DRONE_REPLACE)
-                        else -> "Shots / second" to if(reload.isFinite() && reload>0f) {
-                            String.format(Locale.US,"%.2f",1f/reload).trimEnd('0').trimEnd('.')+" shots/s"
-                        } else "—"
-                    }
-                    val critical=if(shop.frame.melee) {
-                        listOf("Regeneration per HP" to metric(TankMetric.REGEN),"Pickup radius" to metric(TankMetric.MAGNET))
-                    } else listOf(
-                        "Critical chance" to metric(TankMetric.CRIT_CHANCE),
-                        "Critical damage" to metric(TankMetric.CRIT_POWER),
-                    )
-                    val stats=listOf(label(TankMetric.DAMAGE,shop.frame) to metric(TankMetric.DAMAGE),throughput)+
-                        critical+listOf("Maximum HP" to shop.maxHp.toString(),"Movement speed" to metric(TankMetric.SPEED))
-                    Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(5.dp)) {
-                        for(row in stats.chunked(3)) {
-                            Row(Modifier.fillMaxWidth().weight(1f),horizontalArrangement=Arrangement.spacedBy(5.dp)) {
-                                for((name,value) in row) {
-                                    StatCell(name,value,Modifier.weight(1f).fillMaxHeight(),c.accent,prominent=true)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp),verticalAlignment=Alignment.CenterVertically) {
-                val effects=shop.arsenal.activeEquipment
-                Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-                    for(effect in effects) FitText(effect,12f,c.ink,Modifier.width(214.dp).depotPanel().padding(4.dp),maxLines=2)
-                    if(effects.isEmpty()) FitText("Live build stats",12f,c.ink2,Modifier.width(100.dp))
-                }
-                SmallButton(if(detailed) "Summary" else "All stats",{detailed=!detailed},Modifier.width(81.dp))
-            }
-        }
-        return
-    }
-    Column(modifier.fillMaxSize()){
-    Text("Build stats · temporary combat buffs excluded",Type.caption,c.ink2)
-    BoxWithConstraints(Modifier.fillMaxSize().testTag("tank-stats-dashboard")){
-        if(maxWidth>=maxHeight*1.35f){
-            Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(7.dp)){
-                TankHero(shop,Modifier.weight(.26f).fillMaxHeight())
-                StatGrid(shop,Modifier.weight(.74f).fillMaxHeight())
-            }
-        }else Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(7.dp)){
-            TankHero(shop,Modifier.weight(.30f).fillMaxWidth())
-            StatGrid(shop,Modifier.weight(.70f).fillMaxWidth())
-        }
-    }
-}
 }
 /** One camera per active run, retained across tabs, stages and overlays. */
 class UpgradeMapSession{
@@ -259,18 +144,12 @@ private fun UpgradeCanvas(shop:ShopView,map:UpgradeNetwork,camera:UpgradeMapCame
     }
     Column(modifier){
         Row(Modifier.fillMaxWidth().padding(4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
-            if(offers.isNotEmpty())SmallButton("Offers",{
-                val available=offers.values.sortedBy{it.slot}
-                val next=available[(available.indexOfFirst{it.upgradeId==selected}+1)%available.size]
-                if (next.upgradeId in map.ids) liveInspect(next.upgradeId)
-            },Modifier.width(60.dp))
             FitText("${(camera.zoom*100).roundToInt()}% · ${shop.frame.label}",12f,c.ink2,
                 Modifier.weight(1f).testTag("upgrade-map-scale").semantics(mergeDescendants=true){})
-            val availability=when {
-                offers.isNotEmpty() -> "${offers.values.count{it.affordable}} affordable · ${offers.size}/3 offers"
-                data.ranks.indices.none{data.caps[it]>data.ranks[it]} -> "All upgrade ranks owned"
-                else -> "Sold out · Reroll for offers"
+            if (shop.freeRefreshesLeft > 0) {
+                FitText("Free · ${shop.freeRefreshesLeft}",12f,c.accent,Modifier.width(70.dp))
             }
+            val availability = "${offers.values.count { it.affordable }} Affordable · ${offers.size}/$SHOP_SLOTS"
             FitText(availability,12f,c.accent,Modifier.width(146.dp))
         }
         Box(Modifier.weight(1f).fillMaxWidth()){
@@ -420,7 +299,7 @@ private fun UpgradeInspector(shop:ShopView,id:Int,onClose:()->Unit,onBuy:(Int)->
                         for(row in rows)Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
                             for(k in row){
                                 val a=data.metrics[k.ordinal];val b=data.forecasts[offer.slot][k.ordinal]
-                                StatCell(label(k,shop.frame),"${fmt(k,a)} → ${fmt(k,b)}",Modifier.weight(1f).fillMaxHeight(),if(!a.isFinite()||better(k,a,b))c.accent else c.ink)
+                                StatCell(tankStatLabel(k,shop.frame),"${formatTankMetric(k,a)} → ${formatTankMetric(k,b)}",Modifier.weight(1f).fillMaxHeight(),if(!a.isFinite()||better(k,a,b))c.accent else c.ink)
                             }
                             repeat(cols-row.size){Spacer(Modifier.weight(1f))}
                         }

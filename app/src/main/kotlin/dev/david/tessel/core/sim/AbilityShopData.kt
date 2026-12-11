@@ -1,7 +1,9 @@
 package dev.david.tessel.core.sim
 
 import dev.david.tessel.core.content.*
+import dev.david.tessel.core.equipment.ArsenalStat
 import java.nio.ByteBuffer
+import kotlin.math.roundToInt
 
 /** The real simulation's values, with unsupported metrics hidden, never fake
  * generic percentages. Shared by both shop layouts and by multiplayer. */
@@ -14,9 +16,20 @@ enum class TankMetric(val label:String,val unit:String){
     REGEN("Regeneration per HP","s"), SPEED("Movement","u/s"), WEALTH("Coin value bonus","%"),
     MAGNET("Pickup radius","u"), HEAL("Shop heal","HP"), RETALIATION("Retaliation",""), PROJECTILE_SPEED("Bullet speed","u/s"), DRONE_SIZE("Drone diameter","u"), DRONE_TARGETS("Targets / contact","")
 }
+/** Additional native workshop values. The co-op packet retains its original metric array. */
+data class TankLiveExtras(
+    val projectilesPerVolley: Int,
+    val resistancePercent: Float,
+    val pickupEfficiencyPercent: Int,
+    val experiencePercent: Int,
+    val ability: String? = null,
+    val recoverySeconds: Float? = null,
+)
+
 class AbilityShopData(
     val ranks:IntArray,val caps:IntArray,val metrics:FloatArray,val forecasts:Array<FloatArray>,
     val opportunityGrades: List<Int> = emptyList(),
+    val liveExtras: TankLiveExtras? = null,
 ){
     companion object{
         internal fun values(p:PlayerState,seat:Int):FloatArray{
@@ -79,7 +92,23 @@ class AbilityShopData(
             }
             val grades = if (seat == 0 && w.playerCount == 1 && pl.soloArsenal.items.isNotEmpty())
                 List(Upgrades.count) { w.shop.opportunityGrade(w, seat, it) } else emptyList()
-            return AbilityShopData(ranks,caps,metrics,forecasts,grades)
+            val rank = pl.techniqueRank(seat)
+            val ability = pl.technique(seat).takeIf { rank > 0 }
+            val recovery = ability?.let {
+                val reduction = pl.arsenalBonus(seat, ArsenalStat.ABILITY_COOLDOWN) * .01f
+                val ticks = (it.recovery(rank) * TICK_HZ * (1f - reduction)).roundToInt()
+                ticks.coerceAtLeast(dev.david.tessel.core.balance.GameBalance.Arsenal.ModifierLimits.minimumCooldownTicks) /
+                    TICK_HZ.toFloat()
+            }
+            val extras = TankLiveExtras(
+                projectilesPerVolley = if (f.drones || f.melee) 0 else pl.volley(seat),
+                resistancePercent = pl.arsenalBonus(seat, ArsenalStat.RESISTANCE),
+                pickupEfficiencyPercent = pl.pickupEfficiency(seat),
+                experiencePercent = pl.equipmentExperience(seat),
+                ability = ability?.name,
+                recoverySeconds = recovery,
+            )
+            return AbilityShopData(ranks,caps,metrics,forecasts,grades,extras)
         }
         fun read(buf:ByteBuffer):AbilityShopData{
             val ranks=IntArray(Upgrades.count){buf.get().toInt() and 255}
