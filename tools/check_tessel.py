@@ -1,4 +1,4 @@
-"""Check the protected Build 90 files locally. No network, Gradle or device use."""
+"""Check the protected files against the frozen baseline and reviewed Android pins. No network, Gradle or device use."""
 import hashlib
 import json
 import re
@@ -18,6 +18,17 @@ TREES = {"server": "35a52c62c5f0e286441f59f40205856e9185f7b2",
 MANIFEST = ROOT / "development" / "build90-protected.json"
 MANIFEST_SHA = "749546abde32400d57b35efa59b5ce5043cf7bee8f1b008b52550122ff5f23bb"
 
+# Owner-approved Android Wire 40 pins for Build 102. All other paths use the frozen manifest.
+ANDROID_WIRE_40 = {
+    KT + "core/net/CampaignMessages.kt": "62a4d6126d8bbb448714b67e857884651ba067388dbfe8c4d657381399aed370",
+    KT + "core/net/ClientSession.kt": "b407b9241755f95605bf317cd98279da702cc4599a02f02abeb44dca92f52e82",
+    KT + "core/net/HostSession.kt": "6b839c8329fcdc9cbd604cb9e8a48ba1566a8d09e376010df574f54dedce2af5",
+    KT + "core/net/LobbyReady.kt": "7bc53ac65bf79f83f954479ac20e68980a41a74483fc75e7a522a09ae3b715c1",
+    KT + "core/net/Protocol.kt": "d25ed74dac0c4ec941c60b1cc5801d5adc3434fab5b65f80a0666e7633d8f6a9",
+    KT + "core/net/Wire.kt": "1448ee68190bbf16f2872d202bf774bce03b35d0a162adc38c62b82267484872",
+    KT + "platform/net/CoopLobby.kt": "489478f5cd40dee59ad494721d85996a71d5290228e07e3e7fbf2944c80249ea",
+}
+
 
 def digest(file):
     return hashlib.sha256(file.read_bytes()).hexdigest()
@@ -33,6 +44,10 @@ def check():
         print("FAIL  Protected manifest differs from the workspace copy.")
         return 1
     expected = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    if not ANDROID_WIRE_40.keys() <= expected.keys():
+        print("FAIL  Android pin override is outside the protected manifest.")
+        return 1
+    expected.update(ANDROID_WIRE_40)
     found = set(FILES)
     for name in AREAS:
         folder = ROOT / name
@@ -73,10 +88,10 @@ def check():
     else:
         print("NOTE  Snapshot only. Git history and index checks unavailable.")
     if problems:
-        print("FAIL  Preserve Build 90. Investigate these differences before continuing.")
+        print("FAIL  Preserve the pinned files. Investigate these differences before continuing.")
         print("\n".join(problems))
         return 1
-    print(f"PASS  {len(expected)} protected files match Build 90. Ledger 16 and checkpoint 8 constants present.")
+    print(f"PASS  {len(expected)} protected files match their pinned hashes. Ledger 16 and checkpoint 8 constants present.")
     print("Static check only. The live service and phone behavior were not tested.")
     return 0
 
