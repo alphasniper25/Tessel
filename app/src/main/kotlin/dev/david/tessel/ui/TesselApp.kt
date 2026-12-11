@@ -287,7 +287,7 @@ internal fun TesselApp(
                         sandbox || eligibility.startsWith("Unranked")->"Test run · no XP"
                         xpNotice.isNotEmpty()->xpNotice
                         else->"${it.frame.label} · ${ledger.campaign.experience(it.frame)} XP"
-                    })
+                    }, onContract=game::startStageWithContract)
             }
         }
 

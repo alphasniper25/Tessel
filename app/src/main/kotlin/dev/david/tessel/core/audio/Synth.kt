@@ -14,7 +14,7 @@ object Synth {
     const val RATE = 22050
 
     enum class Sound { SHOT, HIT, KILL, COIN, HURT, DOWN, BOSS, CLEAR, BUY, SURGE,
-        RAPID, CANNON, SNIPER, RAIL, DRONE, RAM, BOSS_DOWN, CORE_CHANGE, REVIVE, HEAL, REROLL, LOCK, UNLOCK, SKILL, EVOLVE, MENU, START, SHOP, WIN, LOSS, WARNING, PERK_LOST }
+        RAPID, CANNON, SNIPER, RAIL, DRONE, RAM, BOSS_DOWN, CORE_CHANGE, REVIVE, HEAL, REROLL, LOCK, UNLOCK, SKILL, EVOLVE, MENU, START, SHOP, WIN, LOSS, WARNING, PERK_LOST, CRITICAL, LOW_HULL }
 
     fun weapon(frame: dev.david.tessel.core.content.TankEvolution): Sound = when {
         frame.laser -> Sound.RAIL
@@ -35,6 +35,8 @@ object Synth {
         Sound.DRONE -> layer(tone(.085f,820f,380f,.22f,.13f),tone(.06f,230f,140f,.18f,.24f))
         Sound.RAM -> layer(tone(.15f,185f,65f,.43f,.15f,4f),tone(.065f,680f,210f,.20f,.38f))
         Sound.HIT -> tone(.038f,420f,160f,.20f,.42f,8f)
+        Sound.CRITICAL -> layer(tone(.075f,1240f,510f,.23f,.25f),tone(.06f,265f,110f,.26f,.37f))
+        Sound.LOW_HULL -> notes(floatArrayOf(270f,215f),.13f,.23f)
         Sound.KILL -> layer(tone(.10f,610f,220f,.27f,.20f),tone(.055f,1120f,360f,.13f,.29f))
         Sound.COIN -> notes(floatArrayOf(880f,1320f),.055f,.19f)
         Sound.HURT -> layer(tone(.20f,240f,80f,.35f,.22f,3.8f),tone(.14f,370f,130f,.19f,.17f))

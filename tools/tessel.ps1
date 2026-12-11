@@ -16,6 +16,7 @@ param(
     [string[]]$Tests = @('*MenuPatchInteractionTest*', '*TestReleaseChannelTest*', '*Arsenal*Test*'),
     [switch]$ConfigurationCache,
     [switch]$Screenshots,
+    [switch]$OptimizedTest,
     [string]$OutputRoot,
     [string]$Apk,
     [string]$PreviousApk,
@@ -159,7 +160,9 @@ function New-SignedTestRelease {
     $releaseDir = Join-Path $releaseRoot "$Channel-$VersionCode"
     if (Test-Path -LiteralPath $releaseDir) { throw "Release output already exists at $releaseDir." }
     Invoke-Validation
-    Invoke-Logged 'Release compilation' $wrapper @('--console=plain', "-PtesselTestVersionCode=$VersionCode", 'assembleDebug')
+    $buildArgs = @('--console=plain', "-PtesselTestVersionCode=$VersionCode", 'assembleDebug')
+    if ($OptimizedTest) { $buildArgs += '-PtesselOptimizedTest=true' }
+    Invoke-Logged 'Release compilation' $wrapper $buildArgs
     $input = Join-Path $root 'app/build/outputs/apk/debug/app-debug.apk'
     New-Item -ItemType Directory -Force -Path $releaseRoot | Out-Null
     $staging = Join-Path $releaseRoot ('.tessel-release-' + [guid]::NewGuid().ToString('N'))

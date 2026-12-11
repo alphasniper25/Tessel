@@ -91,8 +91,16 @@ class Checkpoint(
 
     internal var soloArsenal = ArsenalLoadout.EMPTY
     internal var soloArsenalProgress: ArsenalRunProgress? = null
+    internal var soloContract: StageContract? = null
 
     fun write(): ByteArray {
+        val raw = writeWithLoadout()
+        val contract = soloContract ?: return raw
+        require(players == 1 && !inShop && StageContract.offered(stage))
+        return byteArrayOf('T'.code.toByte(), 'D'.code.toByte(), 1, contract.id.toByte()) + raw
+    }
+
+    private fun writeWithLoadout(): ByteArray {
         val raw = writeCampaign()
         val progress = soloArsenalProgress
         if (soloArsenal.items.isEmpty() && progress == null) return raw
@@ -209,6 +217,14 @@ class Checkpoint(
         /** Null when [bytes] are not a save this version can read. */
         fun read(bytes: ByteArray): Checkpoint? {
             if(bytes.size>32768)return null
+            if (bytes.size >= 7 && bytes[0] == 'T'.code.toByte() && bytes[1] == 'D'.code.toByte()) {
+                if (bytes[2].toInt() != 1 || bytes[4] != 'T'.code.toByte() ||
+                    bytes[5].toInt().toChar() !in "ACR") return null
+                val contract = StageContract.fromId(bytes[3].toInt()) ?: return null
+                return read(bytes.copyOfRange(4, bytes.size))?.takeIf {
+                    it.players == 1 && !it.inShop && StageContract.offered(it.stage)
+                }?.also { it.soloContract = contract }
+            }
             if (bytes.size >= 3 && bytes[0] == 'T'.code.toByte() && bytes[1] == 'A'.code.toByte()) {
                 return try {
                     val version = bytes[2].toInt()

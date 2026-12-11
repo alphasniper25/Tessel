@@ -51,6 +51,11 @@ android {
             // lets a debug build sit next to a release install on the same phone, under its own name
             applicationIdSuffix = ".debug"
             resValue("string", "app_name", "Tessel Test")
+            if (providers.gradleProperty("tesselOptimizedTest").orNull == "true") {
+                isMinifyEnabled = true
+                isShrinkResources = true
+                proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            }
         }
         release {
             isMinifyEnabled = true

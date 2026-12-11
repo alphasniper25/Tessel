@@ -314,6 +314,7 @@ class World(seed: Long = 1L) {
 
     /** Ticks of fighting in the current stage. */
     var stageTicks = 0
+    internal var soloContract: StageContract? = null
         private set
 
     /**
@@ -381,6 +382,7 @@ class World(seed: Long = 1L) {
         phase = Phase.FIGHT
         stage = 1
         stageTicks = 0
+        soloContract = null
         clearTicks = 0
         coinBase = coinBaseFor(stage)
         nextId = 1
@@ -608,6 +610,7 @@ class World(seed: Long = 1L) {
     fun nextStage() {
         if (phase != Phase.SHOP) return
         stage++
+        soloContract = null
         players.earned.copyInto(stageEarned); players.kills.copyInto(stageKills); rawStagePickups.fill(0)
         stageTicks = 0
         coinBase = coinBaseFor(stage)
@@ -640,6 +643,7 @@ class World(seed: Long = 1L) {
         if (playerCount == 1) {
             cp.soloArsenal = pl.soloArsenal
             cp.soloArsenalProgress = pl.soloArsenalProgress
+            cp.soloContract = soloContract.takeIf { phase == Phase.FIGHT }
         }
         for (p in 0 until playerCount) {
             cp.present[p] = pl.present[p]
@@ -724,13 +728,24 @@ class World(seed: Long = 1L) {
         if (allowArsenal && cp.players == 1) {
             pl.applySoloArsenal(cp.soloArsenal, newRun = false, progress = cp.soloArsenalProgress)
         }
-        if (!cp.inShop) return
+        if (!cp.inShop && cp.soloContract == null) return
         stage = cp.stage
         tick = cp.tick
         bossesDown = cp.bossesDown
         coinBase = coinBaseFor(stage)
+        if (!cp.inShop) {
+            soloContract = cp.soloContract.takeIf { allowArsenal && cp.players == 1 }
+            pl.kills.copyInto(stageKills)
+            pl.earned.copyInto(stageEarned)
+            director.startStage()
+            return
+        }
         phase = Phase.SHOP
         shop.bringBack(this, cp)
+    }
+
+    internal fun clearedContract(): StageContract? = soloContract?.takeIf {
+        it.cleared(players.hp[0], players.maxHp[0], players.kills[0] - stageKills[0], difficulty)
     }
 
     /** Skips straight to the start of [stage]. For tests and the debug stress rig. */
@@ -1061,7 +1076,8 @@ class World(seed: Long = 1L) {
         val stunned = pl.stun[p] > 0
         if (stunned) pl.stun[p]--
 
-        val travel = pl.moveSpeed(p) * (if (standing) 1f else Balance.DOWNED_SPEED) * TICK_SECONDS
+        val travel = pl.moveSpeed(p) * (if (standing) 1f else Balance.DOWNED_SPEED) * TICK_SECONDS *
+            (if (playerCount == 1 && p == 0) soloContract?.speedFactor ?: 1f else 1f)
         val r = Balance.PLAYER_RADIUS
         if (stunned) {
             // Held in place by a strike.
@@ -1416,7 +1432,8 @@ class World(seed: Long = 1L) {
         val armored = e.elite[j] == Elite.ARMORED
         val chance=if((projectile||drone)&&owner in 0 until playerCount)players.criticalChance(owner) else 0f
         val crit=if(chance>0f&&critRng.nextFloat()<chance)players.criticalMultiplier(owner) else 1f
-        val raw = damage * crit * (if (shielded) SHIELDED_DAMAGE else 1f) * (if (armored) Elite.ARMOR else 1f)
+        val contractDamage = if (playerCount == 1 && owner == 0) soloContract?.damageFactor ?: 1f else 1f
+        val raw = damage * contractDamage * crit * (if (shielded) SHIELDED_DAMAGE else 1f) * (if (armored) Elite.ARMOR else 1f)
         val incoming=if(e.type[j]==Bestiary.CORE) core.hazards.absorb(raw) else if(e.signal[j]==EncounterDirector.PLATES) encounters.absorbPlate(j,raw) else raw
         val dealt=if(def.boss) bossPhaseDamage(j,incoming) else incoming
         if(dealt<=0f)return
@@ -1430,7 +1447,9 @@ class World(seed: Long = 1L) {
             e.kx[j] += ux * Balance.KNOCKBACK / def.mass
             e.ky[j] += uy * Balance.KNOCKBACK / def.mass
         }
-        if(e.hp[j]>0f || owner in 0 until playerCount && players.finishes[owner][5]>=0)events.add(Events.ENEMY_HIT, e.type[j], e.x[j], e.y[j], ux, uy,ref=owner+1)
+        val localCritical = crit > 1f && playerCount == 1
+        if(e.hp[j]>0f || localCritical || owner in 0 until playerCount && players.finishes[owner][5]>=0)
+            events.add(Events.ENEMY_HIT, e.type[j], e.x[j], e.y[j], ux, uy, angle = if(localCritical) 1f else 0f, ref=owner+1)
         if (e.hp[j] > 0f) {
             return
         }
@@ -1675,7 +1694,9 @@ class World(seed: Long = 1L) {
             val incoming = if (duel.on || fixedDamage) ordinaryDamage else CampaignScaling.incomingHit(stage,difficulty,pl.maxHp[p],ordinaryDamage)
             val resistance = if (duel.on || fixedDamage) 0f else pl.arsenalBonus(p, ArsenalStat.RESISTANCE) * .01f
             val reduced = (incoming * (1f - resistance)).roundToInt().coerceAtLeast(1)
-            val amount = if (protected) (reduced + 1) / 2 else reduced
+            val adjustment = if (playerCount == 1 && p == 0 && !fixedDamage) soloContract?.damageShift ?: 0 else 0
+            val adjusted = (reduced + adjustment).coerceAtLeast(1)
+            val amount = if (protected) (adjusted + 1) / 2 else adjusted
             if(by in 0 until Bestiary.size && !duel.on) when(Bestiary.of(by).status) {
                 StatusEffect.BURN, StatusEffect.POISON -> if(pl.poisonTicks[p]==0) {pl.poisonTicks[p]=(if(Bestiary.of(by).status==StatusEffect.BURN)B.Enemies.Status.burnSeconds else B.Enemies.Status.poisonSeconds)*TICK_HZ;pl.poisonSource[p]=by}
                 StatusEffect.FREEZE -> pl.stun[p]=max(pl.stun[p], (TICK_HZ*B.Enemies.Status.freezeSeconds).toInt())

@@ -157,7 +157,12 @@ class LedgerStore(private val file: File) {
     @Volatile var savedCampaigns:()->Set<java.util.UUID> = {emptySet()}
     fun beginCampaign(id:java.util.UUID)=confirmed{!it.infiniteGold&&!it.infiniteGems&&it.campaign.begin(id,savedCampaigns())}
     fun grantEncounters(r:dev.david.tessel.core.net.EncounterReport,attempt:Int=0):Boolean=confirmed({retryAfter(attempt){grantEncounters(r,attempt+1)}}){!it.infiniteGold&&!it.infiniteGems&&it.campaign.encounters(r,it)}
-    fun grantStage(receipt:dev.david.tessel.core.stats.StageReceipt,day:Long,attempt:Int=0):Boolean=confirmed({retryAfter(attempt){grantStage(receipt,day,attempt+1)}}){!it.infiniteGold&&!it.infiniteGems&&it.campaign.award(receipt,day)}
+    fun grantStage(receipt:dev.david.tessel.core.stats.StageReceipt,day:Long,attempt:Int=0,contractGold:Int=0):Boolean=
+        confirmed({retryAfter(attempt){grantStage(receipt,day,attempt+1,contractGold)}}) { candidate ->
+            if (!candidate.canEarnAccountRewards || !candidate.campaign.award(receipt, day)) return@confirmed false
+            if (receipt.cleared && contractGold > 0) candidate.creditAccount(contractGold.coerceAtMost(Int.MAX_VALUE - candidate.gold),0)
+            true
+        }
     fun freezeCampaign(id:java.util.UUID,stage:Int)=confirmed{it.campaign.freeze(id,stage)}
     fun consumeTeamContinue(id:java.util.UUID,seats:Int,unranked:Boolean)=confirmed{
         it.campaign.consumeTeam(id,seats,unranked)

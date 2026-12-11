@@ -5,6 +5,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -43,7 +47,12 @@ fun HomeScreen(
     activeEquipment: ArsenalLoadout? = null,
     onDeveloper: (() -> Unit)? = null,
 ) {
+    var rankingsOpen by rememberSaveable { mutableStateOf(false) }
     AdaptiveMenu {
+    if (rankingsOpen) {
+        RankingsScreen { rankingsOpen = false }
+        return@AdaptiveMenu
+    }
     val c=Theme.colors
     val best=ledger.bestOverall()
     val xp=ledger.accountXp
@@ -59,6 +68,8 @@ fun HomeScreen(
             DepotWallet(DepotCurrency.GOLD,ledger,Modifier.widthIn(min=65.dp,max=105.dp)){onWallet(DepotCurrency.GOLD)}
             DepotWallet(DepotCurrency.GEMS,ledger,Modifier.widthIn(min=58.dp,max=85.dp)){onWallet(DepotCurrency.GEMS)}
             ProfileButton(playerName,onProfile)
+            DepotAction("Rankings", { rankingsOpen = true },
+                Modifier.widthIn(min = 60.dp).height(42.dp).testTag("home-rankings"))
             val openDeveloper = onDeveloper.takeIf { BuildConfig.DEBUG }
             DepotAction(
                 if(openDeveloper==null) "Settings" else if(settings.devUnlocked) "DEV ON" else "DEV OFF",

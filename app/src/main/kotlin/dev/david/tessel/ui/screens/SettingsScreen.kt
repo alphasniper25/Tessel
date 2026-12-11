@@ -155,6 +155,8 @@ fun SettingsScreen(
                         if(settings.rewardedContinues)SecondaryButton("Ad privacy choices",onAdPrivacy)
                     }
                     ToggleRow("Sound effects", settings.sound, { v -> onChange { it.copy(sound = v) } }, detail = "Original layered combat and reward sounds.")
+                    ToggleRow("Screen shake", settings.screenShake, { v -> onChange { it.copy(screenShake = v) } },
+                        detail = "Brief movement on impacts and boss defeats.")
                     Divider()
                     ToggleRow("Menu sounds", settings.menuSounds, { v -> onChange { it.copy(menuSounds = v) } }, enabled = settings.sound)
                     Divider()

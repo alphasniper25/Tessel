@@ -114,6 +114,7 @@ data class Settings(
     val battleLayout: Map<BattleButton,ButtonPlacement> = emptyMap(),
     val abilityTreeShop:Boolean=true, // Legacy preference retained; live shop always uses the map.
     val menuTheme: MenuTheme = MenuTheme.SPECTRUM,
+    val screenShake: Boolean = true,
 )
 
 /** Settings in one small preferences file. Writes happen off the main thread. */
@@ -145,6 +146,7 @@ class SettingsStore(context: Context,preferencesName:String="tessel") {
             .putString("fps_limit",next.fpsLimit.name)
             .putBoolean("rewarded_continues",next.rewardedContinues)
             .putString("effects_quality",next.effectsQuality.name)
+            .putBoolean("screen_shake",next.screenShake)
             .putString("menu_theme", next.menuTheme.name)
             .putBoolean("ability_tree_shop",next.abilityTreeShop)
             .putBoolean("nearby_bluetooth",next.nearbyBluetooth)
@@ -194,6 +196,7 @@ class SettingsStore(context: Context,preferencesName:String="tessel") {
         fpsLimit=enumOr(prefs.getString("fps_limit",null),FpsLimit.SIXTY),
         rewardedContinues=prefs.getBoolean("rewarded_continues",false),
         effectsQuality=enumOr(prefs.getString("effects_quality",null),EffectsQuality.MEDIUM),
+        screenShake=prefs.getBoolean("screen_shake",true),
         menuTheme = enumOr(prefs.getString("menu_theme", null), MenuTheme.SPECTRUM),
         nearbyBluetooth=prefs.getBoolean("nearby_bluetooth",true),
         nearbyWifi=prefs.getBoolean("nearby_wifi",true),

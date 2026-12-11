@@ -1,6 +1,86 @@
 {
   "type": "object",
   "properties": {
+    "contracts": {
+      "type": "object",
+      "properties": {
+        "firstStage": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 100
+        },
+        "interval": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "baseGold": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "goldPerDifficulty": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "glassDamage": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 1.5
+        },
+        "glassExtraHit": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "heavyDamage": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 1.5
+        },
+        "heavyHitReduction": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "pursuitSpeed": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 1.5
+        },
+        "pursuitDamage": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 1.5
+        },
+        "pursuitKills": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "killsPerDifficulty": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        }
+      },
+      "required": [
+        "firstStage",
+        "interval",
+        "baseGold",
+        "goldPerDifficulty",
+        "glassDamage",
+        "glassExtraHit",
+        "heavyDamage",
+        "heavyHitReduction",
+        "pursuitSpeed",
+        "pursuitDamage",
+        "pursuitKills",
+        "killsPerDifficulty"
+      ],
+      "additionalProperties": false
+    },
     "schemaVersion": {
       "type": "integer",
       "minimum": 2,
@@ -271,6 +351,8 @@
         "combatTree": {
           "type": "object",
           "properties": {
+            "soloRankBonus": {"type":"integer","minimum":0,"maximum":2},
+            "soloResistanceCapPercent": {"type":"integer","minimum":1,"maximum":60},
             "rareExtraSlots": {
               "type": "integer",
               "minimum": 0,
@@ -3917,7 +3999,10 @@
             },
             "CANNON_PAYLOAD": {
               "$ref": "#/$defs/UpgradeTuning"
-            }
+            },
+            "DAMAGE_RESISTANCE": { "$ref": "#/$defs/UpgradeTuning" },
+            "PICKUP_EFFICIENCY": { "$ref": "#/$defs/UpgradeTuning" },
+            "DRONE_SPEED": { "$ref": "#/$defs/UpgradeTuning" }
           },
           "required": [
             "DAMAGE",
@@ -3950,7 +4035,10 @@
             "CRITICAL_CHANCE",
             "CRITICAL_DAMAGE",
             "CANNON_CYCLE",
-            "CANNON_PAYLOAD"
+            "CANNON_PAYLOAD",
+            "DAMAGE_RESISTANCE",
+            "PICKUP_EFFICIENCY",
+            "DRONE_SPEED"
           ],
           "additionalProperties": false,
           "x-index": [
@@ -3984,7 +4072,10 @@
             "CRITICAL_CHANCE",
             "CRITICAL_DAMAGE",
             "CANNON_CYCLE",
-            "CANNON_PAYLOAD"
+            "CANNON_PAYLOAD",
+            "DAMAGE_RESISTANCE",
+            "PICKUP_EFFICIENCY",
+            "DRONE_SPEED"
           ],
           "x-source": "Upgrades.kt",
           "x-savedLevelFloors": {
@@ -4018,7 +4109,10 @@
             "CRITICAL_CHANCE": 5,
             "CRITICAL_DAMAGE": 5,
             "CANNON_CYCLE": 5,
-            "CANNON_PAYLOAD": 5
+            "CANNON_PAYLOAD": 5,
+            "DAMAGE_RESISTANCE": 1,
+            "PICKUP_EFFICIENCY": 1,
+            "DRONE_SPEED": 1
           }
         },
         "levelGrowth": {

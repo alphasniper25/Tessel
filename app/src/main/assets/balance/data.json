@@ -1,5 +1,19 @@
 {
   "schemaVersion": 2,
+  "contracts": {
+    "firstStage": 4,
+    "interval": 5,
+    "baseGold": 8,
+    "goldPerDifficulty": 4,
+    "glassDamage": 1.25,
+    "glassExtraHit": 1,
+    "heavyDamage": 0.85,
+    "heavyHitReduction": 1,
+    "pursuitSpeed": 0.85,
+    "pursuitDamage": 1.15,
+    "pursuitKills": 15,
+    "killsPerDifficulty": 5
+  },
   "arsenal": {
     "crates": {
       "standard": {
@@ -603,6 +617,8 @@
       }
     },
     "combatTree": {
+      "soloRankBonus": 1,
+      "soloResistanceCapPercent": 45,
       "rareExtraSlots": 1,
       "legendaryExtraSlots": 2,
       "directDamageExtraSlots": 1,
@@ -2290,7 +2306,7 @@
       "RANGE": {
         "secondaryStep": 0.0,
         "basePrice": 7,
-        "maxLevel": 10,
+        "maxLevel": 12,
         "step": 0.12,
         "runCap": 10,
         "firstStage": 1,
@@ -2335,7 +2351,7 @@
       "CALIBER": {
         "secondaryStep": 0.0,
         "basePrice": 8,
-        "maxLevel": 8,
+        "maxLevel": 10,
         "step": 0.15,
         "runCap": 8,
         "firstStage": 1,
@@ -2344,7 +2360,7 @@
       "RAM_DAMAGE": {
         "secondaryStep": 0.0,
         "basePrice": 15,
-        "maxLevel": 15,
+        "maxLevel": 17,
         "step": 1.0,
         "runCap": 15,
         "firstStage": 1,
@@ -2353,7 +2369,7 @@
       "HEAL_POWER": {
         "secondaryStep": 0.0,
         "basePrice": 17,
-        "maxLevel": 5,
+        "maxLevel": 7,
         "step": 1.0,
         "runCap": 5,
         "firstStage": 1,
@@ -2398,7 +2414,7 @@
       "REGEN": {
         "secondaryStep": 0.0,
         "basePrice": 20,
-        "maxLevel": 3,
+        "maxLevel": 5,
         "step": 1.0,
         "runCap": 3,
         "firstStage": 1,
@@ -2407,7 +2423,7 @@
       "SHIELD_RECHARGE": {
         "secondaryStep": 0.0,
         "basePrice": 23,
-        "maxLevel": 4,
+        "maxLevel": 6,
         "step": 0.12,
         "runCap": 4,
         "firstStage": 1,
@@ -2488,7 +2504,7 @@
       "CRITICAL_CHANCE": {
         "secondaryStep": 0.0,
         "basePrice": 17,
-        "maxLevel": 5,
+        "maxLevel": 7,
         "step": 0.03,
         "runCap": 5,
         "firstStage": 1,
@@ -2497,7 +2513,7 @@
       "CRITICAL_DAMAGE": {
         "secondaryStep": 0.0,
         "basePrice": 18,
-        "maxLevel": 5,
+        "maxLevel": 7,
         "step": 0.15,
         "runCap": 5,
         "firstStage": 1,
@@ -2506,7 +2522,7 @@
       "CANNON_CYCLE": {
         "secondaryStep": 0.0,
         "basePrice": 15,
-        "maxLevel": 5,
+        "maxLevel": 7,
         "step": 0.08,
         "runCap": 5,
         "firstStage": 1,
@@ -2515,11 +2531,38 @@
       "CANNON_PAYLOAD": {
         "secondaryStep": 0.1,
         "basePrice": 22,
-        "maxLevel": 5,
+        "maxLevel": 7,
         "step": 0.08,
         "runCap": 5,
         "firstStage": 1,
         "availability": "HEAVY"
+      },
+      "DAMAGE_RESISTANCE": {
+        "secondaryStep": 0.0,
+        "basePrice": 24,
+        "maxLevel": 5,
+        "step": 0.035,
+        "runCap": 3,
+        "firstStage": 5,
+        "availability": "ALL"
+      },
+      "PICKUP_EFFICIENCY": {
+        "secondaryStep": 0.0,
+        "basePrice": 15,
+        "maxLevel": 5,
+        "step": 0.04,
+        "runCap": 3,
+        "firstStage": 3,
+        "availability": "ALL"
+      },
+      "DRONE_SPEED": {
+        "secondaryStep": 0.0,
+        "basePrice": 18,
+        "maxLevel": 6,
+        "step": 0.07,
+        "runCap": 4,
+        "firstStage": 1,
+        "availability": "DRONE"
       }
     },
     "levelGrowth": 1.23,

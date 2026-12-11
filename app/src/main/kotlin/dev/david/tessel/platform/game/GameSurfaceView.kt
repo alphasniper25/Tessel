@@ -63,6 +63,7 @@ import dev.david.tessel.core.sim.MAX_PLAYERS
 import dev.david.tessel.core.sim.Phase
 import dev.david.tessel.core.sim.PlayerInput
 import dev.david.tessel.core.sim.SHOP_SLOTS
+import dev.david.tessel.core.sim.StageContract
 import dev.david.tessel.core.sim.TICK_HZ
 import dev.david.tessel.core.sim.World
 import dev.david.tessel.core.stats.RunEntry
@@ -124,6 +125,9 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     private val sfx = Sfx(context)
     private var lastSurgeSound = 0
     private var lastWarning = false
+    private var lowHull = false
+    private var motionFeedback = true
+    private var impactUntil = 0L
     private var lastDroneCount = 0
     private var lastDroneHits = 0
     private var lastRamDamage = 0f
@@ -464,10 +468,12 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     private val participation=CampaignProgress()
     private val xpNoticeFlow = MutableStateFlow("")
     val xpNotice:StateFlow<String> = xpNoticeFlow
-    private fun grantReceipt(r:dev.david.tessel.core.stats.StageReceipt) {
+    private fun grantReceipt(r:dev.david.tessel.core.stats.StageReceipt, contract: StageContract? = null) {
         localReceipt=r
         val before=ledger?.state?.value?.campaign?.experience(r.frame) ?: return
-        if(ledger?.grantStage(r,System.currentTimeMillis()/86400000L)!=true || !r.cleared)return
+        val won = contract != null && world.clearedContract() == contract && r.cleared
+        val reward = if (won) contract?.gold(world.difficulty) ?: 0 else 0
+        if(ledger?.grantStage(r,System.currentTimeMillis()/86400000L,contractGold=reward)!=true || !r.cleared)return
         val after=ledger?.state?.value?.campaign?.experience(r.frame) ?: return
         val level=CampaignBook.level(after)
         val gained=level-CampaignBook.level(before)
@@ -476,6 +482,10 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             after>before -> "${r.frame.label} +${after-before} XP · Lv $level"
             level==CampaignBook.levels.size -> "${r.frame.label} · Level $level · XP full"
             else -> "${r.frame.label} · +0 XP"
+        } + when {
+            won -> " · Contract +$reward Gold"
+            contract != null -> " · Contract failed"
+            else -> ""
         }
     }
     private var lockedCombatStage=0
@@ -506,7 +516,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         for(p in 0 until world.playerCount){
             if(unreachable and (1 shl p)!=0)continue
             val r=participation.receipt(world,id,p,cleared)?:continue
-            if(p==0){grantReceipt(r)}
+            if(p==0){grantReceipt(r, world.soloContract.takeIf { playingAs == Role.SOLO })}
             else if(capableSeats and (1 shl p)!=0 && (cleared&&r.xp>0 || combatSeats and (1 shl p)!=0))sendCampaign(p,CampaignMessage(
                 if(!cleared)CampaignMessage.PARTIAL else if(r.xp==0)CampaignMessage.SHORT_CLEAR else CampaignMessage.RECEIPT,id,seat=p,value=r.xp,stage=r.stage,frame=r.frame.ordinal,kills=r.kills,bosses=r.bosses))
         }
@@ -1007,8 +1017,11 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     }
 
     /** Alone this starts the next stage; in co-op it marks this player ready. */
-    fun nextStage() = onGameThread {
+    fun nextStage() = startStageWithContract(null)
+
+    fun startStageWithContract(contract: StageContract?) = onGameThread {
         if (current != Mode.SHOP) return@onGameThread
+        if (contract != null && !(playingAs == Role.SOLO && contractAvailable())) return@onGameThread
         when (playingAs) {
             Role.SOLO -> {
                 if (world.shop.perkPending(HOST_PLAYER)) return@onGameThread
@@ -1018,7 +1031,11 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
                         publishShop()
                         return@onGameThread
                     }
-                } else world.nextStage()
+                } else {
+                    world.nextStage()
+                    world.soloContract = contract
+                    if (contract != null) keep()
+                }
                 restartClock()
                 enter(Mode.PLAYING)
             }
@@ -1029,6 +1046,10 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             Role.CLIENT -> client?.action(Wire.READY,if(shopFlow.value?.selfReady==true)1 else 0)
         }
     }
+
+    private fun contractAvailable(): Boolean = campaignId != null && !excludedCampaign && !cheating &&
+        !devRun && practice == null && !world.duel.on && world.rehearsalBossStage == 0 &&
+        StageContract.offered(world.stage + 1)
 
     /** A phone dropped out mid-game ([player] 0 on a joining phone means the host). */
     fun linkLost(player: Int) = onGameThread {
@@ -1100,6 +1121,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             renderer.zoom = s.cameraZoom
             renderTarget=s.fpsLimit.fps
             renderer.reducedFinishes=s.effectsQuality.label=="Low"
+            motionFeedback = s.screenShake && !renderer.reducedFinishes
             renderer.gridStep=s.effectsQuality.gridStep
             shards.limit=s.effectsQuality.particles
             renderPacer.reset()
@@ -1336,8 +1358,15 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
                     renderer.names = names
                     val aiming = current == Mode.PLAYING &&
                         (inputs[0].aimX * inputs[0].aimX + inputs[0].aimY * inputs[0].aimY > .0001f)
+                    val remainingImpact = if (motionFeedback && current == Mode.PLAYING) (impactUntil - now).coerceIn(0L, 160L) else 0L
+                    canvas.save()
+                    if (remainingImpact > 0) {
+                        val shift = remainingImpact * .018f
+                        canvas.translate(if (remainingImpact / 18 % 2 == 0L) shift else -shift, shift * .45f)
+                    }
                     renderer.draw(canvas, shown, blend, viewport, shards, moveView, aimView, me,
                         frameTimeNanos = frameTimeNanos, localAiming = aiming)
+                    canvas.restore()
                     if (inEnemyTrial && shown.enemyAiDiagnosticsEnabled) enemyAiOverlay.draw(canvas, shown, viewport)
                     val inset = cutout
                     hud.names = names
@@ -1582,6 +1611,10 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         val warn=shown.core.strike==CoreFight.STRIKE_WARN || shown.core.hazards.warning>0
         if(warn && !lastWarning) sfx.play(Sound.WARNING,now,300L,.85f)
         lastWarning=warn
+        val hp = shown.players.hp[me]
+        val criticalHull = hp > 0 && hp * 4 <= shown.players.maxHp[me]
+        if (criticalHull && !lowHull) sfx.play(Sound.LOW_HULL, now, 1200L, .64f)
+        lowHull = criticalHull
         val drones=shown.droneWing.count(me)
         if(drones>lastDroneCount) sfx.play(Sound.DRONE,now,250L,.45f)
         lastDroneCount=drones
@@ -1637,7 +1670,10 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
                     val frame=if(playingAs==Role.CLIENT) client?.latest?.evolution?.get(me) ?: TankEvolution.BASIC else world.players.evolution[me]
                     sfx.play(Synth.weapon(frame), now, 65L, .72f)
                 }
-                Events.ENEMY_HIT -> sfx.play(Sound.HIT, now, 60L, .50f)
+                Events.ENEMY_HIT -> if (playingAs == Role.SOLO && ev.angle[i] == 1f && ev.ref[i] == me + 1) {
+                    sfx.play(Sound.CRITICAL, now, 95L, .75f)
+                    if (motionFeedback) impactUntil = maxOf(impactUntil, now + 65)
+                } else sfx.play(Sound.HIT, now, 60L, .50f)
                 Events.COIN -> if (ev.who[i] == me) sfx.play(Sound.COIN, now, 35L, 0.8f)
                 Events.STAGE_CLEAR -> sfx.play(Sound.CLEAR, now)
                 Events.ENEMY_KILLED, Events.ENEMY_GONE -> {
@@ -1667,7 +1703,11 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
                     hud.announce(ev.who[i], now)
                     haptics.down()
                 }
-                Events.BOSS_DOWN -> { haptics.down();sfx.play(Sound.BOSS_DOWN,now,250L) }
+                Events.BOSS_DOWN -> {
+                    haptics.down()
+                    sfx.play(Sound.BOSS_DOWN,now,250L)
+                    if (motionFeedback) impactUntil = now + 160
+                }
                 Events.PERK_STOLEN -> if (ev.who[i] == me) {
                     sfx.play(Sound.PERK_LOST,now,200L)
                     hud.notice("Core stole ${Perks.of(ev.ref[i].coerceIn(0, Perks.count - 1)).name}", now)
@@ -1685,6 +1725,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
                 Events.PLAYER_HIT -> if (ev.who[i] == me) {
                     haptics.hurt()
                     sfx.play(Sound.HURT, now, 80L)
+                    if (motionFeedback) impactUntil = maxOf(impactUntil, now + 90)
                 }
                 Events.PLAYER_DOWN -> if (ev.who[i] == me) {
                     haptics.down()
@@ -1871,7 +1912,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         shopFlow.value = null
         summaryFlow.value = null
         clientShopKey = 0
-        lastSurgeSound=0;lastWarning=false;lastDroneCount=0;lastDroneHits=0;lastRamDamage=0f;shopSoundPending=null
+        lastSurgeSound=0;lastWarning=false;lowHull=false;impactUntil=0L;lastDroneCount=0;lastDroneHits=0;lastRamDamage=0f;shopSoundPending=null
         restartClock()
         enter(Mode.PLAYING)
     }
@@ -1972,6 +2013,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             rehearsalBossStage=world.rehearsalBossStage,devPreview=canEditDev(),debugLevels=if(canEditDev())pl.levels[me].toList() else emptyList(),frame=pl.evolution[me],
             ability=s.abilityData(world,me),character=pl.character[me],look=pl.appearance[me],
             arsenal = s.arsenalRunSummary(world, me),
+            contractDifficulty = world.difficulty.takeIf { playingAs == Role.SOLO && contractAvailable() },
         )
     }
 

@@ -374,15 +374,17 @@ private fun RewardChoices(shop:ShopView,onPerk:(Int)->Unit){
 /** The campaign rank map, current offers and stats share one stage-shop workspace. */
 @Composable
 fun UpgradeWorkspace(shop:ShopView,vibrate:Boolean,onBuy:(Int)->Unit,onHeal:()->Unit,onReroll:()->Unit,onNext:()->Unit,
-    onPerk:(Int)->Unit,onLock:(Int,Boolean)->Unit,onSave:()->Unit,onDev:(()->Unit)?=null,session:UpgradeMapSession=rememberUpgradeMapSession(),xpNotice:String=""){
+    onPerk:(Int)->Unit,onLock:(Int,Boolean)->Unit,onSave:()->Unit,onDev:(()->Unit)?=null,session:UpgradeMapSession=rememberUpgradeMapSession(),xpNotice:String="",
+    onContract: ((dev.david.tessel.core.sim.StageContract) -> Unit)? = null) {
     val c=Theme.colors;val view=LocalView.current
     fun feedback(){if(vibrate)view.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)}
     var tab by rememberSaveable{mutableIntStateOf(0)}
     var exit by rememberSaveable{mutableStateOf(false)}
+    var contractOpen by rememberSaveable { mutableStateOf(false) }
     val pending=shop.perkOffers.isNotEmpty()
     val arsenal=shop.arsenal!=null
     val tabs = listOf(if (pending) "Boss reward" else "Upgrade Tree", "Stats")
-    BackHandler{if(exit)exit=false else if(tab!=0)tab=0 else if(session.selected>=0)session.selected=-1 else exit=true}
+    BackHandler{if(contractOpen)contractOpen=false else if(exit)exit=false else if(tab!=0)tab=0 else if(session.selected>=0)session.selected=-1 else exit=true}
     Column(Modifier.fillMaxSize().background(c.ground).windowInsetsPadding(WindowInsets.displayCutout).padding(horizontal=8.dp,vertical=5.dp).testTag("upgrade-workspace"),verticalArrangement=Arrangement.spacedBy(5.dp)){
         BoxWithConstraints(Modifier.fillMaxWidth()){
             val wide=maxWidth>=610.dp
@@ -431,7 +433,16 @@ fun UpgradeWorkspace(shop:ShopView,vibrate:Boolean,onBuy:(Int)->Unit,onHeal:()->
                 val finished=shop.ability?.let{data->data.ranks.indices.none{data.caps[it]>data.ranks[it]}}==true
                 SmallButton(if(allLocked)"Unlock an offer" else if(finished)"All ranks complete" else if(shop.rerollPrice==0)"Reroll · FREE (${shop.freeRefreshesLeft})" else "Reroll · ${shop.rerollPrice}",{feedback();onReroll()},Modifier.weight(1f),shop.canReroll&&!shop.selfReady&&!exit)
             }
+            if (!pending && shop.contractDifficulty != null && onContract != null)
+                SmallButton("Contracts", { contractOpen = true }, Modifier.weight(.72f), enabled = !exit)
             SmallButton(if(shop.selfReady)"Not Ready" else if(shop.coop)"Ready" else if(shop.rehearsalBossStage==shop.stage+1)"Fight boss" else if(shop.rehearsalBossStage>0)"Next shop" else if(arsenal)"Continue · Stage ${shop.stage+1}" else "Next Stage",{feedback();onNext()},Modifier.weight(.95f),(!pending||shop.selfReady)&&!exit,active=true)
+        }
+    }
+    if (contractOpen && shop.contractDifficulty != null && onContract != null) {
+        ContractPanel(shop.contractDifficulty, shop.stage + 1, { contractOpen = false }) {
+            contractOpen = false
+            feedback()
+            onContract(it)
         }
     }
 }

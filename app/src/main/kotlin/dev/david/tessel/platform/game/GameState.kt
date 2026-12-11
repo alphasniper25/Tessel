@@ -74,6 +74,7 @@ class ShopView(
     val runLayers:dev.david.tessel.core.content.RunLayers=dev.david.tessel.core.content.RunLayers.EMPTY,
     val rehearsalBossStage:Int=0,
     val arsenal: ArsenalRunSummary? = null,
+    val contractDifficulty: dev.david.tessel.core.content.Difficulty? = null,
 )
 
 /** One player's column in the run's statistics. */
