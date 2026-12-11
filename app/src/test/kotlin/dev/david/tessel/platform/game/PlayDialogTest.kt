@@ -30,6 +30,7 @@ import dev.david.tessel.core.equipment.ArsenalCatalog
 import dev.david.tessel.core.equipment.ArsenalInventory
 import dev.david.tessel.core.equipment.ArsenalSlot
 import dev.david.tessel.core.sim.Checkpoint
+import dev.david.tessel.inspectUpgrade
 import dev.david.tessel.platform.net.CoopLobby
 import dev.david.tessel.platform.store.ArsenalStore
 import dev.david.tessel.platform.store.LedgerStore
@@ -234,7 +235,8 @@ class PlayDialogTest {
         compose.onNodeWithText("Passives").assertDoesNotExist()
         val shop = game.shop.value!!
         val offer = shop.offers.first { !it.empty && !it.maxed }
-        compose.onNodeWithText("Offers").performClick()
+        compose.onNodeWithText("Offers").assertDoesNotExist()
+        compose.inspectUpgrade(shop.frame, offer.upgradeId)
         compose.onNodeWithText("Buy ${offer.price}").performClick()
         compose.waitUntil(5000) { game.shop.value!!.coins == shop.coins - offer.price }
         assertEquals(offer.level + offer.levels, game.shop.value!!.ability!!.ranks[offer.upgradeId])
@@ -258,6 +260,7 @@ class PlayDialogTest {
         for(id in 0 until u.count)if(id !in u.RESERVE_POWER..u.RESERVE_DRIVE && u.offered(id,cp.evolution[0]))cp.levels[0][id]=u.runCap(id)
         saves.write(1,cp)
         compose.onNodeWithText("Play").performClick();compose.onNodeWithText("Continue").performClick();waitForMode(Mode.SHOP)
+        compose.onNodeWithText("Free · 1").assertIsDisplayed()
         compose.onNodeWithText("Reroll · FREE (1)").performClick()
         compose.waitUntil(5000){game.shop.value?.freeRefreshesLeft==0}
         assertEquals(808,game.shop.value!!.coins)
@@ -286,7 +289,7 @@ class PlayDialogTest {
         }
         val zoomed = scale.fetchSemanticsNode().config[SemanticsProperties.Text].single().text
         check(zoomed != originalZoom)
-        compose.onNodeWithText("Offers").performClick()
+        compose.inspectUpgrade(shop.frame, offer.upgradeId)
         compose.onNodeWithText("Lock").performClick()
         compose.waitUntil(5000){game.shop.value!!.offers[offer.slot].locked}
         compose.onNodeWithText("Reroll ·",substring=true).performClick()

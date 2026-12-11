@@ -13,6 +13,7 @@ import dev.david.tessel.core.equipment.ArsenalLoadout
 import dev.david.tessel.core.equipment.ArsenalRarity
 import dev.david.tessel.core.equipment.ArsenalRunProgress
 import dev.david.tessel.core.sim.World
+import dev.david.tessel.inspectUpgrade
 import dev.david.tessel.platform.game.ShopOffer
 import dev.david.tessel.platform.game.ShopView
 import dev.david.tessel.ui.theme.TesselTheme
@@ -59,7 +60,7 @@ class ArsenalRunScreensTest {
             }, onHeal = {}, onReroll = {}, onNext = {}, onPerk = {}, onLock = { _, _ -> }, onSave = {})
         } }
         val map = ui.onNodeWithTag("upgrade-map").assertIsDisplayed()
-        for (control in listOf("+", "−", "Fit")) ui.onNodeWithText(control).assertDoesNotExist()
+        for (control in listOf("+", "−", "Fit", "Offers")) ui.onNodeWithText(control).assertDoesNotExist()
         val actions = map.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.CustomActions]
         val zoomIn = actions.single { it.label == "Zoom in" }
         val reset = actions.single { it.label == "Reset map view" }
@@ -70,13 +71,19 @@ class ArsenalRunScreensTest {
         ui.onNodeWithText("Passives").assertDoesNotExist()
         ui.onNodeWithText("Equipment skills").assertDoesNotExist()
         ui.onNodeWithText("Reroll ·", substring = true).assertIsDisplayed()
-        ui.onNodeWithText("Offers").performClick()
+        ui.onNodeWithText("1 Affordable · 1/3").assertIsDisplayed()
+        ui.onNodeWithText("Shots per second").assertDoesNotExist()
+        ui.inspectUpgrade(state.frame, upgrade)
         ui.onNodeWithText("(+$extra gear)", substring = true).assertIsDisplayed()
         ui.onNodeWithText("Legendary", substring = true).assertExists()
         ui.onNodeWithText("Buy $price").assertIsEnabled().performClick()
         assertEquals(100_000 - price, pilot.coins[0])
 
         ui.onNodeWithText("Stats").performClick()
+        ui.onNodeWithText("Offense").assertIsDisplayed()
+        ui.onNodeWithText("Projectiles").assertIsDisplayed()
+        ui.onNodeWithText("Shots per second").assertIsDisplayed()
+        ui.onNodeWithText("Movement speed").assertIsDisplayed()
         ui.onNodeWithText("Prism Railgun bonus inactive", substring = true).assertIsDisplayed()
         ui.onNodeWithTag("tank-stats-dashboard").assertIsDisplayed()
         ui.onNodeWithText("Upgrade Tree").performClick()

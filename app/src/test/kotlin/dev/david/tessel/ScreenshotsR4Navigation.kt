@@ -20,6 +20,7 @@ import dev.david.tessel.core.equipment.ArsenalCatalog
 import dev.david.tessel.core.equipment.ArsenalInventory
 import dev.david.tessel.core.equipment.ArsenalLoadout
 import dev.david.tessel.core.equipment.ArsenalRunProgress
+import dev.david.tessel.core.equipment.ArsenalRarity
 import dev.david.tessel.core.equipment.ArsenalSlot
 import dev.david.tessel.core.sim.World
 import dev.david.tessel.core.sim.SHOP_SLOTS
@@ -143,8 +144,11 @@ class ScreenshotsR4Navigation {
 
     private fun tanks(size:String) {
         val trained=Ledger().apply { maxTankTree() }
+        val previewLoadout = ArsenalLoadout(ArsenalSlot.available(ArsenalRarity.MYTHIC).map { slot ->
+            ArsenalCatalog.generate(slot.id + 1L, 200L + slot.id, slot, ArsenalRarity.MYTHIC)
+        })
         ui.setContent { TesselTheme {
-            TankSpecializationScreen(trained,onUnlock={false},onBuy={_,_->false},onBack={},equipment=loadout)
+            TankSpecializationScreen(trained,onUnlock={false},onBuy={_,_->false},onBack={},equipment=previewLoadout)
         } }
         ui.onNodeWithTag("r4-tank-graph").assertIsDisplayed()
         capture("$size-tanks")
@@ -153,8 +157,12 @@ class ScreenshotsR4Navigation {
             ui.onNodeWithTag("r4-tank-basic").performClick()
             ui.onNodeWithTag("r4-tank-BASIC").assertIsSelected()
         }
-        ui.onNodeWithTag("r4-tank-PRISM").performClick()
-        capture("$size-tanks-prism")
+        for (frame in listOf(TankEvolution.TWIN, TankEvolution.RAMMER, TankEvolution.MOTHERSHIP,
+            TankEvolution.TEMPEST, TankEvolution.PRISM)) {
+            ui.onNodeWithTag("r4-tank-${frame.name}").performClick()
+            ui.onNodeWithTag("selected-tank-preview").assertContentDescriptionEquals(frame.label)
+            capture("$size-tanks-${frame.name.lowercase()}")
+        }
         ui.onNodeWithText("Tank training").performClick()
         ui.onNodeWithTag("tank-level-header").assertIsDisplayed()
         ui.onNodeWithTag("r4-tank-graph").assertDoesNotExist()
@@ -206,11 +214,12 @@ class ScreenshotsR4Navigation {
         ui.onNodeWithText("Equipment skills").assertDoesNotExist()
         ui.onNodeWithText("Passives").assertDoesNotExist()
         capture("$size-upgrade-tree")
-        ui.onNodeWithText("Offers").performClick()
+        ui.onNodeWithText("Offers").assertDoesNotExist()
+        ui.inspectUpgrade(view.frame, offers.first().upgradeId)
         capture("$size-upgrade-offers")
         ui.onNodeWithText("Stats").performClick()
         ui.onNodeWithText("Movement speed",substring=false).assertIsDisplayed()
-        ui.onNodeWithText(" u/s",substring=true).assertIsDisplayed()
+        ui.onAllNodesWithText(" m/s",substring=true).onFirst().assertIsDisplayed()
         capture("$size-stats")
     }
 

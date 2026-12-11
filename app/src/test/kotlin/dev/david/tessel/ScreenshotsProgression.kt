@@ -350,7 +350,7 @@ class ScreenshotsProgression{
         capture("08-upgrade-inspector")
         compose.onNodeWithText("×").performClick()
         compose.onNodeWithTag("upgrade-overview").assertDoesNotExist()
-        listOf("+","−","Fit").forEach { compose.onNodeWithText(it).assertDoesNotExist() }
+        listOf("+","−","Fit","Offers").forEach { compose.onNodeWithText(it).assertDoesNotExist() }
         compose.onNodeWithTag("upgrade-map").performTouchInput{
             pinch(Offset(width*.4f,height*.5f), Offset(width*.6f,height*.5f),
                 Offset(width*.3f,height*.5f), Offset(width*.7f,height*.5f))
@@ -366,7 +366,8 @@ class ScreenshotsProgression{
             click(Offset(cam.sx(target.x,width.toFloat(),height.toFloat(),graph),cam.sy(target.y,width.toFloat(),height.toFloat(),graph)))
         }
         compose.onNodeWithTag("upgrade-inspector").assertExists()
-        compose.onNodeWithText("Offers").performClick();compose.onNodeWithTag("upgrade-inspector").assertExists()
+        compose.inspectUpgrade(fixture.frame, fixture.offers.first { !it.empty && !it.maxed }.upgradeId)
+        compose.onNodeWithTag("upgrade-inspector").assertExists()
         compose.onNodeWithTag("upgrade-overview").assertDoesNotExist()
         capture("29-fit-with-offer")
         compose.onNodeWithText("×").performClick()
