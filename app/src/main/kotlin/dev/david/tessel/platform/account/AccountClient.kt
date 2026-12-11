@@ -29,6 +29,10 @@ internal interface SessionStorage {
 }
 
 internal class SessionVault(context:Context):SessionStorage{
+    private companion object {
+        val diskLock = Any()
+    }
+
     private val file=AtomicFile(File(context.noBackupFilesDir,"social.session"))
     private val alias="tessel.account.session.v1"
     private fun key():SecretKey{
@@ -39,9 +43,9 @@ internal class SessionVault(context:Context):SessionStorage{
                 .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build())
         }.generateKey()
     }
-    @Synchronized override fun read():String? {
-        if(!file.baseFile.exists())return null
-        return runCatching{
+    override fun read():String? = synchronized(diskLock) {
+        if(!file.baseFile.exists())return@synchronized null
+        runCatching{
             val data=file.readFully()
             require(data.size in 29..512)
             val cipher=Cipher.getInstance("AES/GCM/NoPadding")
@@ -49,14 +53,14 @@ internal class SessionVault(context:Context):SessionStorage{
             String(cipher.doFinal(data,12,data.size-12),Charsets.UTF_8)
         }.getOrNull()
     }
-    @Synchronized override fun write(value:String){
+    override fun write(value:String) = synchronized(diskLock) {
         val cipher=Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE,key())
         val data=cipher.iv+cipher.doFinal(value.toByteArray())
         val stream=file.startWrite()
         try{stream.write(data);file.finishWrite(stream)}catch(e:Exception){file.failWrite(stream);throw e}
     }
-    @Synchronized override fun clear()=file.delete()
+    override fun clear() = synchronized(diskLock) { file.delete() }
 }
 
 internal class AccountClient(

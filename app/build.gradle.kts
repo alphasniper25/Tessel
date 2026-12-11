@@ -19,7 +19,7 @@ android {
         applicationId = "com.kreatonik.tessel"
         minSdk = 26
         targetSdk = 37
-        for ((key,field) in mapOf("tesselBillingOrigin" to "BILLING_ORIGIN","tesselAccountOrigin" to "ACCOUNT_ORIGIN","tesselGoogleAudience" to "GOOGLE_AUDIENCE")) {
+        for ((key,field) in mapOf("tesselBillingOrigin" to "BILLING_ORIGIN","tesselAccountOrigin" to "ACCOUNT_ORIGIN","tesselGoogleAudience" to "GOOGLE_AUDIENCE","tesselArenaOrigin" to "ARENA_ORIGIN")) {
             val value=providers.gradleProperty(key).orNull.orEmpty()
             require(value.all { it.isLetterOrDigit() || it in ":/-._" })
             buildConfigField("String",field,"\"" + value + "\"")

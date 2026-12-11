@@ -1,0 +1,300 @@
+{
+  "captured_at": 1797008504,
+  "captured_from": "tessel-arena staging (live server capture)",
+  "redactions": {
+    "<SESSION_BEARER>": "session token issued by the accounts service (Google token exchange)",
+    "<RUN_TICKET>": "one-time ticket returned by /v1/runs/ticket"
+  },
+  "requests": [
+    {
+      "name": "health",
+      "method": "GET",
+      "path": "/healthz",
+      "auth": "none",
+      "request_body": null,
+      "response_status": 200,
+      "response": {
+        "status": "ok",
+        "service": "tessel-arena",
+        "version": "1.0.0-staging",
+        "time": 1797008504,
+        "db": "ok"
+      },
+      "note": "no auth; monitoring endpoint"
+    },
+    {
+      "name": "profile_create",
+      "method": "POST",
+      "path": "/v1/profile",
+      "auth": "Bearer <SESSION_BEARER>",
+      "request_body": {
+        "display_name": "DOCS-DEMO"
+      },
+      "response_status": 200,
+      "response": {
+        "player_id": "PLR-6Z9193JQEC",
+        "display_name": "DOCS-DEMO",
+        "created_at": 1797008487,
+        "updated_at": 1797008504
+      },
+      "note": ""
+    },
+    {
+      "name": "profile_reread",
+      "method": "POST",
+      "path": "/v1/profile",
+      "auth": "Bearer <SESSION_BEARER>",
+      "request_body": {},
+      "response_status": 200,
+      "response": {
+        "player_id": "PLR-6Z9193JQEC",
+        "display_name": "DOCS-DEMO",
+        "created_at": 1797008487,
+        "updated_at": 1797008504
+      },
+      "note": "empty object; returns the existing profile, never creates a second one"
+    },
+    {
+      "name": "run_ticket",
+      "method": "POST",
+      "path": "/v1/runs/ticket",
+      "auth": "Bearer <SESSION_BEARER>",
+      "request_body": {
+        "difficulty": "easy",
+        "mode": "solo",
+        "build_id": "99",
+        "ruleset_id": "classic-1"
+      },
+      "response_status": 200,
+      "response": {
+        "run_id": "RUN-81a4771411924201",
+        "ticket": "<RUN_TICKET>",
+        "expires_at": 1797012104,
+        "difficulty": "easy",
+        "mode": "solo",
+        "build_id": "99",
+        "ruleset_id": "classic-1",
+        "requirements": {
+          "builds": [
+            "99"
+          ],
+          "rulesets": [
+            "classic-1"
+          ],
+          "ticket_ttl": 3600,
+          "verification": "unverified"
+        }
+      },
+      "note": ""
+    },
+    {
+      "name": "run_submit",
+      "method": "POST",
+      "path": "/v1/runs",
+      "auth": "Bearer <SESSION_BEARER>",
+      "request_body": {
+        "run_id": "RUN-81a4771411924201",
+        "ticket": "<RUN_TICKET>",
+        "score": 2500,
+        "stage": 12
+      },
+      "response_status": 200,
+      "response": {
+        "run_id": "RUN-81a4771411924201",
+        "status": "accepted",
+        "verification": "unverified",
+        "weekly_period": "2026-W50",
+        "monthly_period": "2026-12",
+        "board_eligible": true,
+        "submitted_at": 1797008504
+      },
+      "note": "ticket is single-use; redacted in request_body"
+    },
+    {
+      "name": "leaderboard_weekly_easy_solo",
+      "method": "POST",
+      "path": "/v1/leaderboard",
+      "auth": "Bearer <SESSION_BEARER>",
+      "request_body": {
+        "board": "weekly",
+        "difficulty": "easy",
+        "mode": "solo"
+      },
+      "response_status": 200,
+      "response": {
+        "board": "weekly",
+        "period": {
+          "key": "2026-W50",
+          "kind": "weekly",
+          "starts_at": 1796601600,
+          "ends_at": 1797206400,
+          "starts_iso": "2026-12-07T00:00:00Z",
+          "ends_iso": "2026-12-14T00:00:00Z",
+          "status": "open",
+          "finalized_at": null,
+          "verification_level": "test"
+        },
+        "difficulty": "easy",
+        "mode": "solo",
+        "entries": [
+          {
+            "rank": 1,
+            "player_id": "PLR-6Z9193JQEC",
+            "display_name": "DOCS-DEMO",
+            "score": 2500,
+            "stage": 12
+          }
+        ],
+        "self": {
+          "rank": 1,
+          "player_id": "PLR-6Z9193JQEC",
+          "display_name": "DOCS-DEMO",
+          "score": 2500,
+          "stage": 12
+        },
+        "total_players": 1,
+        "verification_level": "test",
+        "score_source": "client_reported_unverified",
+        "generated_at": 1797008504
+      },
+      "note": ""
+    },
+    {
+      "name": "competitions_current",
+      "method": "POST",
+      "path": "/v1/competitions",
+      "auth": "Bearer <SESSION_BEARER>",
+      "request_body": {},
+      "response_status": 200,
+      "response": {
+        "current": {
+          "weekly": {
+            "key": "2026-W50",
+            "kind": "weekly",
+            "starts_at": 1796601600,
+            "ends_at": 1797206400,
+            "starts_iso": "2026-12-07T00:00:00Z",
+            "ends_iso": "2026-12-14T00:00:00Z",
+            "status": "open",
+            "finalized_at": null,
+            "verification_level": "test"
+          },
+          "monthly": {
+            "key": "2026-12",
+            "kind": "monthly",
+            "starts_at": 1796083200,
+            "ends_at": 1798761600,
+            "starts_iso": "2026-12-01T00:00:00Z",
+            "ends_iso": "2027-01-01T00:00:00Z",
+            "status": "open",
+            "finalized_at": null,
+            "verification_level": "test"
+          }
+        },
+        "recent_finalized": [],
+        "rewards_enabled": false,
+        "verification_level": "test",
+        "server_time": 1797008504
+      },
+      "note": ""
+    },
+    {
+      "name": "competition_results_open_period",
+      "method": "POST",
+      "path": "/v1/competitions/results",
+      "auth": "Bearer <SESSION_BEARER>",
+      "request_body": {
+        "period_key": "2026-W50"
+      },
+      "response_status": 409,
+      "response": {
+        "error": "Competition has not finalized yet"
+      },
+      "note": "409 while open; finalized shape in API.md"
+    },
+    {
+      "name": "rewards_listing",
+      "method": "POST",
+      "path": "/v1/rewards",
+      "auth": "Bearer <SESSION_BEARER>",
+      "request_body": {},
+      "response_status": 200,
+      "response": {
+        "rewards_enabled": false,
+        "verification_level": "test",
+        "entitlements": []
+      },
+      "note": ""
+    },
+    {
+      "name": "reward_claim_gated",
+      "method": "POST",
+      "path": "/v1/rewards/claim",
+      "auth": "Bearer <SESSION_BEARER>",
+      "request_body": {
+        "entitlement_id": "RWD-0000000000000000"
+      },
+      "response_status": 403,
+      "response": {
+        "error": "Competitive reward payouts are disabled pending score verification"
+      },
+      "note": "403 while TESSEL_ARENA_REWARDS_MODE=off"
+    },
+    {
+      "name": "profile_lookup",
+      "method": "POST",
+      "path": "/v1/profile/lookup",
+      "auth": "Bearer <SESSION_BEARER>",
+      "request_body": {
+        "player_id": "PLR-6Z9193JQEC"
+      },
+      "response_status": 200,
+      "response": {
+        "player_id": "PLR-6Z9193JQEC",
+        "display_name": "DOCS-DEMO"
+      },
+      "note": ""
+    },
+    {
+      "name": "profile_delete",
+      "method": "POST",
+      "path": "/v1/profile/delete",
+      "auth": "Bearer <SESSION_BEARER>",
+      "request_body": {
+        "confirm": "DELETE"
+      },
+      "response_status": 200,
+      "response": {
+        "ok": true,
+        "note": "Arena data erased. Account deletion itself is /v1/delete on the accounts service."
+      },
+      "note": "erases arena data for the calling account"
+    }
+  ],
+  "errors": [
+    {
+      "name": "missing_auth",
+      "path": "/v1/profile",
+      "status": 401,
+      "response": {
+        "error": "Sign in again"
+      }
+    },
+    {
+      "name": "unapproved_build",
+      "path": "/v1/runs/ticket",
+      "status": 403,
+      "response": {
+        "error": "Build not approved for ranked play"
+      }
+    },
+    {
+      "name": "invalid_session",
+      "path": "/v1/profile",
+      "status": 401,
+      "response": {
+        "error": "Sign in again"
+      }
+    }
+  ]
+}
