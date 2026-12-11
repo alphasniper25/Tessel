@@ -40,7 +40,7 @@ class ArsenalRunScreensTest {
         pilot.coins[0] = 100_000
         shop.devStock(world, listOf(CardCode.pack(upgrade, CardRarity.LEGENDARY)))
         val price = shop.price(world, 0, 0)
-        val extra = shop.rankCapacity(world, 0, upgrade) - Upgrades.runCap(upgrade)
+        val extra = shop.rankCapacity(world, 0, upgrade) - Upgrades.runCap(upgrade, world.expandedSoloSkills)
 
         fun view(): ShopView {
             val offer = if (shop.item(0, 0) != upgrade) emptyList() else listOf(
