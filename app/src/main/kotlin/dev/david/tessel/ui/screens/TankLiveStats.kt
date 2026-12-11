@@ -1,12 +1,16 @@
 package dev.david.tessel.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import dev.david.tessel.core.content.Balance
@@ -18,6 +22,7 @@ import dev.david.tessel.ui.theme.Theme
 import dev.david.tessel.ui.theme.Type
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 /** Presentation scale for distance and speed. Physics and stat forecasts use world units. */
@@ -54,11 +59,10 @@ internal fun formatTankMetric(metric: TankMetric, value: Float): String {
     return when (metric) {
         TankMetric.SIZE -> "${displayNumber(100f * value / (2f * Balance.PLAYER_RADIUS))}% of hull"
         TankMetric.CRIT_POWER -> "${displayNumber(value * 100f)}%"
-        TankMetric.SPEED, TankMetric.PROJECTILE_SPEED -> "${displayNumber(value / WORLD_UNITS_PER_METER)} m/s"
-        TankMetric.RANGE, TankMetric.MAGNET, TankMetric.COMMAND_RANGE, TankMetric.DRONE_SIZE ->
-            "${displayNumber(value / WORLD_UNITS_PER_METER)} m"
         TankMetric.RELOAD -> "${displayNumber(value, decimal = true)} s"
         else -> when (metric.unit) {
+            "u/s" -> "${displayNumber(value / WORLD_UNITS_PER_METER)} m/s"
+            "u" -> "${displayNumber(value / WORLD_UNITS_PER_METER)} m"
             "%" -> "${displayNumber(value)}%"
             "" -> displayNumber(value)
             else -> "${displayNumber(value)} ${metric.unit}"
@@ -66,48 +70,48 @@ internal fun formatTankMetric(metric: TankMetric, value: Float): String {
     }
 }
 
-private data class StatGroup(val title: String, val values: List<Pair<String, String>>)
+private val priorityMetrics = listOf(
+    TankMetric.DAMAGE, TankMetric.CRIT_CHANCE, TankMetric.CRIT_POWER, TankMetric.MAX_HP, TankMetric.SPEED,
+)
 
-private fun tankStatGroups(shop: ShopView): List<StatGroup> {
+internal fun tankLiveTiles(shop: ShopView): List<Pair<String, String>> {
     val data = shop.ability ?: return emptyList()
     val frame = shop.frame
     val extras = data.liveExtras
-    fun metrics(vararg keys: TankMetric) = keys.mapNotNull { metric ->
-        data.metrics[metric.ordinal].takeIf { it.isFinite() }?.let {
-            tankStatLabel(metric, frame) to formatTankMetric(metric, it)
+    fun metric(key: TankMetric) = data.metrics.getOrNull(key.ordinal) ?: Float.NaN
+    fun formatted(key: TankMetric) = metric(key).takeIf { it.isFinite() }?.let {
+        tankStatLabel(key, frame) to formatTankMetric(key, it)
+    }
+
+    val reload = metric(TankMetric.RELOAD)
+    val damage = metric(TankMetric.DAMAGE)
+    val expectedCritical = 1f + metric(TankMetric.CRIT_CHANCE) * .01f * (metric(TankMetric.CRIT_POWER) - 1f)
+    // Older co-op views send DPS and individual shot statistics in the existing packet.
+    val projectiles = if (frame.melee || frame.drones) 0 else extras?.projectilesPerVolley
+        ?: (metric(TankMetric.DPS) * reload / (damage * expectedCritical))
+            .takeIf { it.isFinite() }?.roundToInt() ?: 0
+    return buildList {
+        formatted(TankMetric.DAMAGE)?.let(::add)
+        if (projectiles > 0 && reload.isFinite() && reload > 0f) {
+            add("Shots per second" to displayNumber(projectiles / reload, decimal = true))
+        }
+        priorityMetrics.drop(1).mapNotNullTo(this, ::formatted)
+        TankMetric.entries.filterNot { it in priorityMetrics }.mapNotNullTo(this, ::formatted)
+        if (projectiles > 1) add("Projectiles per volley" to projectiles.toString())
+        if (frame.projectileArmor > 0) add("Projectile armor" to frame.projectileArmor.toString())
+        if (extras != null) {
+            if (none { it.first == "Damage resistance" }) {
+                add("Damage resistance" to "${displayNumber(extras.resistancePercent)}%")
+            }
+            if (none { it.first == "Pickup efficiency bonus" }) {
+                add("Pickup efficiency bonus" to "${extras.pickupEfficiencyPercent}%")
+            }
+            add("Experience gain bonus" to "${extras.experiencePercent}%")
+            val ability = extras.ability
+            val recovery = extras.recoverySeconds
+            if (ability != null && recovery != null) add(ability to "${displayNumber(recovery)} s recovery")
         }
     }
-    val reload = data.metrics[TankMetric.RELOAD.ordinal]
-    val damage = data.metrics[TankMetric.DAMAGE.ordinal]
-    val expectedCritical = 1f + data.metrics[TankMetric.CRIT_CHANCE.ordinal] * .01f *
-        (data.metrics[TankMetric.CRIT_POWER.ordinal] - 1f)
-    // Older co-op views send DPS and individual shot statistics in the existing packet.
-    val projectiles = extras?.projectilesPerVolley
-        ?: (data.metrics[TankMetric.DPS.ordinal] * reload / (damage * expectedCritical))
-            .takeIf { it.isFinite() }?.roundToInt() ?: 0
-    val fireRate = if (projectiles > 0 && reload.isFinite() && reload > 0f) {
-        listOf("Shots per second" to displayNumber(projectiles / reload, decimal = true))
-    } else emptyList()
-    val resistance = extras?.let { listOf("Damage resistance" to "${displayNumber(it.resistancePercent)}%") }.orEmpty()
-    val accountBonuses = extras?.let {
-        listOf("Pickup efficiency bonus" to "${it.pickupEfficiencyPercent}%",
-            "Experience gain bonus" to "${it.experiencePercent}%")
-    }.orEmpty()
-    val ability = extras?.ability?.let { name ->
-        extras.recoverySeconds?.let { listOf(name to "${displayNumber(it)} s recovery") }
-    }.orEmpty()
-    return listOf(
-        StatGroup("Offense", metrics(TankMetric.DAMAGE, TankMetric.DPS, TankMetric.CRIT_CHANCE, TankMetric.CRIT_POWER) + fireRate),
-        StatGroup("Projectiles", metrics(TankMetric.PROJECTILE_SPEED, TankMetric.SIZE, TankMetric.RANGE, TankMetric.PIERCE, TankMetric.RELOAD) +
-            if (projectiles > 1) listOf("Projectiles per volley" to projectiles.toString()) else emptyList()),
-        StatGroup("Defense", metrics(TankMetric.HP, TankMetric.MAX_HP, TankMetric.REGEN, TankMetric.SHIELD, TankMetric.RETALIATION) + resistance),
-        StatGroup("Mobility", metrics(TankMetric.SPEED)),
-        StatGroup("Economy and utility", metrics(TankMetric.MAGNET, TankMetric.WEALTH, TankMetric.HEAL) + accountBonuses),
-        StatGroup("Tank mechanics", metrics(
-            TankMetric.DRONE_COUNT, TankMetric.DRONE_HP, TankMetric.DRONE_REPLACE, TankMetric.COMMAND_RANGE,
-            TankMetric.DRONE_SIZE, TankMetric.DRONE_TARGETS,
-        ) + ability),
-    )
 }
 
 @Composable
@@ -117,22 +121,9 @@ fun TankShopStats(shop: ShopView, modifier: Modifier = Modifier) {
         Text("Live stats unavailable", Type.subhead, colors.ink2)
         return
     }
-    val sections = remember(shop.ability, shop.frame) { tankStatGroups(shop) }
+    val tiles = remember(shop.ability, shop.frame) { tankLiveTiles(shop) }
     Column(modifier.fillMaxSize().testTag("tank-stats-dashboard"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            val columns = if (maxWidth >= 630.dp) 3 else 2
-            val groups = sections.chunked(if (columns == 3) 2 else 3)
-            Row(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-            ) {
-                for (column in groups) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        for (group in column) if (group.values.isNotEmpty()) LiveStatGroup(group)
-                    }
-                }
-            }
-        }
+        LiveStatGrid(tiles, Modifier.weight(1f).fillMaxWidth())
         val effects = shop.arsenal?.activeEquipment.orEmpty()
         if (effects.isNotEmpty()) {
             Row(
@@ -145,16 +136,50 @@ fun TankShopStats(shop: ShopView, modifier: Modifier = Modifier) {
     }
 }
 
+/** Restores the native grid's aspect-ratio scoring and same-sized cells. Balance a short row with unpainted margins. */
 @Composable
-private fun LiveStatGroup(group: StatGroup) {
-    val colors = Theme.colors
-    Column(Modifier.fillMaxWidth().depotPanel().padding(horizontal = 8.dp, vertical = 4.dp)) {
-        FitText(group.title, 14f, colors.accent, Modifier.fillMaxWidth(), bold = true)
-        for ((label, value) in group.values) {
-            Row(Modifier.fillMaxWidth().height(17.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                FitText(label, 12f, colors.ink2, Modifier.weight(.60f))
-                FitText(value, 12f, colors.ink, Modifier.weight(.40f), bold = true)
+private fun LiveStatGrid(tiles: List<Pair<String, String>>, modifier: Modifier) {
+    if (tiles.isEmpty()) return
+    BoxWithConstraints(modifier.testTag("tank-stat-grid")) {
+        val gap = 4.dp
+        val count = tiles.size
+        val columns = (1..min(6, count)).maxByOrNull { candidate ->
+            val rows = (count + candidate - 1) / candidate
+            val width = (maxWidth - gap * (candidate - 1)).value / candidate
+            val height = (maxHeight - gap * (rows - 1)).value / rows
+            min(width / 2.5f, height)
+        } ?: 1
+        val rows = (count + columns - 1) / columns
+        val cellWidth = with(LocalDensity.current) {
+            ((maxWidth - gap * (columns - 1)) / columns).toPx().toInt().toDp()
+        }
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(gap)) {
+            var start = 0
+            repeat(rows) { row ->
+                val rowSize = count / rows + if (row < count % rows) 1 else 0
+                Row(
+                    Modifier.weight(1f).fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(gap, Alignment.CenterHorizontally),
+                ) {
+                    for ((label, value) in tiles.subList(start, start + rowSize)) {
+                        LiveStatCell(label, value, Modifier.width(cellWidth).fillMaxHeight())
+                    }
+                }
+                start += rowSize
             }
         }
+    }
+}
+
+@Composable
+private fun LiveStatCell(label: String, value: String, modifier: Modifier) {
+    val colors = Theme.colors
+    Column(
+        modifier.testTag("tank-stat-tile").clip(RoundedCornerShape(8.dp)).background(colors.raised)
+            .padding(horizontal = 6.dp, vertical = 3.dp),
+        verticalArrangement = Arrangement.Center,
+    ) {
+        FitText(label, 12f, colors.ink2, Modifier.weight(.46f).fillMaxWidth())
+        FitText(value, 18f, colors.ink, Modifier.weight(.54f).fillMaxWidth(), bold = true)
     }
 }

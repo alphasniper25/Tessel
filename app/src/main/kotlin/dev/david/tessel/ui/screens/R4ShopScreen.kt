@@ -8,6 +8,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.david.tessel.core.content.DepotCurrency
 import dev.david.tessel.core.content.TankEvolution
@@ -111,7 +112,7 @@ internal fun R4ShopScreen(
                             primary = true, enabled = !txn.busy && canClaimDaily && inventory.canClaimDailyCrate(day))
                     }
                     for (offer in market.featured) {
-                        ShopGearCard(offer, txn.busy, vertical = true, modifier = Modifier.weight(1f).fillMaxHeight()) {
+                        ShopGearCard(offer, txn.busy, modifier = Modifier.weight(1f).fillMaxHeight()) {
                             dialog = ShopDialog.Gear(offer)
                         }
                     }
@@ -126,19 +127,8 @@ internal fun R4ShopScreen(
                     FitText("ROTATING EQUIPMENT", 15f, c.ink, Modifier.weight(1f), true)
                     FitText("${market.offers.size} offers", 12f, c.ink2)
                 }
-                Column(
-                    Modifier.weight(1f).fillMaxWidth().testTag("r4-gear-shelf"),
-                    verticalArrangement = Arrangement.spacedBy(5.dp),
-                ) {
-                    for (row in market.offers.chunked(4)) {
-                        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            for (offer in row) {
-                                ShopGearCard(offer, txn.busy, vertical = false, modifier = Modifier.weight(1f).fillMaxHeight()) {
-                                    dialog = ShopDialog.Gear(offer)
-                                }
-                            }
-                        }
-                    }
+                GearOffersGrid(market.offers, txn.busy, Modifier.weight(1f).fillMaxWidth()) { offer ->
+                    dialog = ShopDialog.Gear(offer)
                 }
                 Row(
                     Modifier.fillMaxWidth().height(44.dp).r4Panel().padding(horizontal = 7.dp),
@@ -303,37 +293,48 @@ private fun PurchaseGearInspector(
 }
 
 @Composable
-private fun ShopGearCard(offer: ArsenalMarketOffer, busy: Boolean, vertical: Boolean, modifier: Modifier, inspect: () -> Unit) {
-    val c = Theme.colors
-    val item = offer.preview
-    val tint = item?.let { arsenalRarityTint(it.rarity) } ?: c.ink2
-    val details: @Composable ColumnScope.() -> Unit = {
-        FitText(offer.title, 15f, c.ink, bold = true, maxLines = 2)
-        item?.let { FitText("${it.rarity.title} · ${it.slot.title}", 11f, tint, maxLines = 2) }
-    }
-    Column(
-        modifier.r4Panel(tint).padding(5.dp),
-        horizontalAlignment = if (vertical) Alignment.CenterHorizontally else Alignment.Start,
-        verticalArrangement = Arrangement.spacedBy(3.dp),
-    ) {
-        if (vertical) {
-            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                item?.let { R4GearIcon(it, Modifier.size(60.dp)) }
-            }
-            details()
-        } else {
-            Row(Modifier.weight(1f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                item?.let { R4GearIcon(it, Modifier.size(27.dp)) }
-                Column(Modifier.weight(1f), content = details)
-            }
-            item?.let {
-                val detail = it.modifierSummary()
-                FitText(detail, 11f, c.ink2, Modifier.fillMaxWidth())
+private fun GearOffersGrid(
+    offers: List<ArsenalMarketOffer>, busy: Boolean, modifier: Modifier,
+    inspect: (ArsenalMarketOffer) -> Unit,
+) {
+    val scroll = rememberScrollState()
+    BoxWithConstraints(modifier.testTag("r4-gear-shelf")) {
+        val gap = 5.dp
+        val rowHeight = ((maxHeight - gap) / 2).coerceAtLeast(105.dp)
+        Column(Modifier.fillMaxWidth().verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(gap)) {
+            for ((index, row) in offers.chunked(4).withIndex()) {
+                Row(Modifier.fillMaxWidth().height(rowHeight).testTag("r4-stock-row-$index"),
+                    horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    for (offer in row) {
+                        ShopGearCard(offer, busy, Modifier.weight(1f).fillMaxHeight().testTag("r4-offer-card-${offer.productId}"),
+                            iconSize = 42.dp, actionHeight = 32.dp) { inspect(offer) }
+                    }
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun ShopGearCard(
+    offer: ArsenalMarketOffer, busy: Boolean, modifier: Modifier,
+    iconSize: Dp = 60.dp, actionHeight: Dp = 36.dp, inspect: () -> Unit,
+) {
+    val colors = Theme.colors
+    val item = offer.preview
+    val tint = item?.let { arsenalRarityTint(it.rarity) } ?: colors.ink2
+    Column(
+        modifier.r4Panel(tint).padding(5.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            item?.let { R4GearIcon(it, Modifier.size(iconSize)) }
+        }
+        FitText(offer.title, 15f, colors.ink, bold = true, maxLines = 2)
+        item?.let { FitText("${it.rarity.title} · ${it.slot.title}", 11f, tint, maxLines = 2) }
         DepotAction(if (offer.sold) "Purchased" else "${offer.gold} Gold", inspect,
-            Modifier.fillMaxWidth().height(36.dp).testTag("r4-offer-${offer.productId}"),
+            Modifier.fillMaxWidth().height(actionHeight).testTag("r4-offer-${offer.productId}"),
             enabled = !busy && !offer.sold, currency = DepotCurrency.GOLD.takeUnless { offer.sold })
     }
 }

@@ -7,6 +7,7 @@ import dev.david.tessel.core.sim.AbilityShopData
 import dev.david.tessel.core.sim.SHOP_SLOTS
 import dev.david.tessel.core.sim.TankMetric
 import dev.david.tessel.core.sim.World
+import dev.david.tessel.platform.game.ShopView
 import java.nio.ByteBuffer
 import org.junit.Assert.*
 import org.junit.Test
@@ -21,6 +22,34 @@ class TankLiveStatsTest {
         assertEquals("0.04 s", formatTankMetric(TankMetric.RELOAD, .04f))
         assertEquals("Ram damage", tankStatLabel(TankMetric.DAMAGE, TankEvolution.RAMMER))
         assertEquals("Drone impact damage", tankStatLabel(TankMetric.DAMAGE, TankEvolution.MOTHERSHIP))
+    }
+
+    @Test fun allThirtyThreeTankReadoutsShowOnlyApplicableNativeMetrics() {
+        val world = World(seed = 41)
+        world.reset(1, 41)
+        world.devOpenShop()
+        assertEquals(33, TankEvolution.entries.size)
+        for (frame in TankEvolution.entries) {
+            world.players.evolution[0] = frame
+            val data = world.shop.abilityData(world, 0)
+            val shop = ShopView(world.stage, 0, world.players.hp[0], world.players.maxHp[0], emptyList(),
+                0, 0, false, 0, false, frame = frame, ability = data)
+            val values = tankLiveTiles(shop)
+            val labels = values.map { it.first }
+            for (metric in TankMetric.entries) {
+                val value = data.metrics.getOrNull(metric.ordinal)
+                if (value?.isFinite() == true) {
+                    assertTrue(frame.label, (tankStatLabel(metric, frame) to formatTankMetric(metric, value)) in values)
+                }
+            }
+            assertEquals(frame.label, labels.size, labels.toSet().size)
+            assertFalse(frame.label, values.any { it.second.isBlank() || it.second == "\u2014" })
+            assertEquals(frame.label, !frame.melee && !frame.drones, "Shots per second" in labels)
+            assertEquals(frame.label, !frame.melee && !frame.drones, "Bullet diameter" in labels)
+            assertEquals(frame.label, frame.melee, "Shield recharge" in labels)
+            assertEquals(frame.label, frame.drones, "Drone capacity" in labels)
+            assertTrue(frame.label, "Maximum HP" in labels && "Movement speed" in labels)
+        }
     }
 
     @Test fun localExtrasDoNotChangeTheExistingCoopStatsPayload() {

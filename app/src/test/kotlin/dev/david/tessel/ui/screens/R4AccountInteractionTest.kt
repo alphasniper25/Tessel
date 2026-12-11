@@ -129,7 +129,14 @@ class R4AccountInteractionTest {
                 R4ShopScreen(fixture.store, ledger, fixture.day, {}, initialTab = R4ShopTab.Gear, clock = { fixture.now })
             }
         }
-        for (listed in quotes.offers) ui.onNodeWithTag("r4-offer-${listed.productId}").assertIsDisplayed()
+        assertEquals(8, quotes.offers.size)
+        val cards = quotes.offers.map { listed ->
+            ui.onNodeWithTag("r4-offer-${listed.productId}").assertIsDisplayed()
+            ui.onNodeWithTag("r4-offer-card-${listed.productId}").getUnclippedBoundsInRoot()
+        }
+        assertEquals(2, cards.map { it.top }.distinct().size)
+        assertEquals(4, cards.map { it.left }.distinct().size)
+        for (index in 0..1) ui.onNodeWithTag("r4-stock-row-$index").assertIsDisplayed()
         ui.onNodeWithTag("r4-offer-${offer.productId}").performClick()
         ui.onNodeWithText("CONFIRM EQUIPMENT PURCHASE").assertIsDisplayed()
         ui.onAllNodesWithText("Innate passive bonuses").assertCountEquals(2)

@@ -80,8 +80,9 @@ class ArsenalRunScreensTest {
         assertEquals(100_000 - price, pilot.coins[0])
 
         ui.onNodeWithText("Stats").performClick()
-        ui.onNodeWithText("Offense").assertIsDisplayed()
-        ui.onNodeWithText("Projectiles").assertIsDisplayed()
+        ui.onNodeWithText("Damage per bullet").assertIsDisplayed()
+        ui.onNodeWithText("Bullet speed").assertIsDisplayed()
+        ui.onAllNodesWithTag("tank-stat-tile").assertCountEquals(tankLiveTiles(state).size)
         ui.onNodeWithText("Shots per second").assertIsDisplayed()
         ui.onNodeWithText("Movement speed").assertIsDisplayed()
         ui.onNodeWithText("Prism Railgun bonus inactive", substring = true).assertIsDisplayed()
