@@ -167,8 +167,9 @@ internal fun calibrationSkill(world: World): Boolean =
             core = source_root / CORE.relative_to(ROOT)
             palette = source_root / PALETTE.relative_to(ROOT)
             generated = (core / "balance/GameBalance.kt").read_text(encoding="utf-8")
-        lab = [ROOT / "development" / ("ProgressionLab.kt" if task == "progression" else "RoleCampaignLab.kt"),
-               source_root / "development/HeadlessMonth.kt"]
+        lab = [ROOT / "development/RoleCampaignLab.kt", source_root / "development/HeadlessMonth.kt"]
+        if task == "progression" or "fun soloBossHull(" in (core / "sim/World.kt").read_text(encoding="utf-8"):
+            lab.append(ROOT / "development/ProgressionLab.kt")
         equipped = (core / "equipment/ArsenalCatalog.kt").is_file()
         if equipped:
             lab.append(ROOT / "development/RoleEquipment.kt")
