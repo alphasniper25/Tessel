@@ -32,7 +32,9 @@ class FrameCardBalanceTest {
             }else if(frame.melee){
                 assertEquals("Ram Impact",Upgrades.cardName(Upgrades.DAMAGE,frame))
                 assertTrue(p.shieldTicks(0)>=45)
-                for(id in listOf(Upgrades.FIRE_RATE,Upgrades.RANGE,Upgrades.PIERCE,Upgrades.CALIBER,Upgrades.DRONE_POWER,Upgrades.DRONE_RELAY,Upgrades.PHASE_CAPACITOR,Upgrades.CORE_BREAKER))assertFalse("${frame.label}: $id",Upgrades.offered(id,frame))
+                for(id in listOf(Upgrades.FIRE_RATE,Upgrades.RANGE,Upgrades.PIERCE,Upgrades.DRONE_POWER,Upgrades.DRONE_RELAY,Upgrades.PHASE_CAPACITOR,Upgrades.CORE_BREAKER))assertFalse("${frame.label}: $id",Upgrades.offered(id,frame))
+                assertTrue(Upgrades.offered(Upgrades.CALIBER,frame))
+                assertEquals("Ram Size",Upgrades.cardName(Upgrades.CALIBER,frame))
                 assertTrue(Upgrades.offered(Upgrades.SHIELD_RECHARGE,frame))
             }else{
                 assertEquals("Damage",Upgrades.cardName(Upgrades.DAMAGE,frame))
@@ -64,7 +66,7 @@ class FrameCardBalanceTest {
         p.levels[0][Upgrades.REGEN]=2
         assertEquals(0,p.usefulCardLevels(0,Upgrades.REGEN,1))
     }
-    @Test fun meleeShieldStillProtectsAtRestButOnlyApproachingDealsImpact(){
+    @Test fun meleeShieldStillProtectsAtRestWithoutDealingImpact(){
         for(frame in TankEvolution.entries.filter{it.melee}){
             val w=World(seed=42);w.reset(seed=42);w.spawning=false;w.devSetFrame(frame)
             val p=w.players
@@ -72,21 +74,10 @@ class FrameCardBalanceTest {
                 val j=w.spawnEnemy(Bestiary.SLAB,p.x[0]+dx,p.y[0])
                 w.enemies.hp[j]=10000f;w.enemies.maxHp[j]=10000f;return j
             }
-            var j=enemy(25f);val hp=p.hp[0]
+            val j=enemy(25f);val hp=p.hp[0]
             w.hurtPlayer(0,Cause.touch(Bestiary.SLAB))
             assertTrue(p.hp[0] in 1 until hp);assertEquals(10000f,w.enemies.hp[j],.001f)
             assertTrue(p.shieldCooldown[0]>0)
-            w.enemies.clear();p.invuln[0]=0;p.shieldCooldown[0]=0
-            val inputs=Array(MAX_PLAYERS){PlayerInput()};inputs[0].moveX=1f
-            w.step(inputs);j=enemy(-25f)
-            assertTrue(p.ramMoving(0))
-            w.hurtPlayer(0,Cause.touch(Bestiary.SLAB))
-            assertEquals(10000f,w.enemies.hp[j],.001f)
-            w.enemies.clear();p.invuln[0]=0;p.shieldCooldown[0]=0
-            w.step(inputs);j=enemy(25f)
-            w.hurtPlayer(0,Cause.touch(Bestiary.SLAB))
-            assertTrue(frame.label,w.enemies.hp[j]<10000f)
-            w.enemies.clear();inputs[0].clear();w.step(inputs);assertFalse(p.ramMoving(0))
         }
     }
     @Test fun evolvingIntoDronesPreservesPurchasedDamage(){

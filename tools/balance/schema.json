@@ -1944,6 +1944,31 @@
           ],
           "additionalProperties": false
         },
+        "ram": {
+          "type": "object",
+          "properties": {
+            "damageScale": {"type":"number","minimum":0.3,"maximum":1},
+            "maximumSizeScale": {"type":"number","minimum":1,"maximum":2},
+            "rankCaliberShare": {"type":"number","minimum":0,"maximum":1},
+            "gearCaliberShare": {"type":"number","minimum":0,"maximum":1},
+            "rankKnockbackShare": {"type":"number","minimum":0,"maximum":0.1},
+            "gearKnockbackShare": {"type":"number","minimum":0,"maximum":1},
+            "maximumKnockback": {"type":"number","minimum":50,"maximum":240},
+            "knockbackLockoutTicks": {"type":"integer","minimum":20,"maximum":120},
+            "frames": {
+              "type": "object",
+              "properties": {
+                "RAMMER": {"$ref":"#/$defs/RamFrameTuning"},
+                "SMASHER": {"$ref":"#/$defs/RamFrameTuning"},
+                "FORTRESS": {"$ref":"#/$defs/RamFrameTuning"},
+                "SPIKE": {"$ref":"#/$defs/RamFrameTuning"},
+                "BLITZ": {"$ref":"#/$defs/RamFrameTuning"},
+                "LANDMINE": {"$ref":"#/$defs/RamFrameTuning"},
+                "GUARDIAN": {"$ref":"#/$defs/RamFrameTuning"}
+              }
+            }
+          }
+        },
         "hull": {
           "type": "object",
           "properties": {
@@ -8037,6 +8062,15 @@
         "availability"
       ],
       "additionalProperties": false
+    },
+    "RamFrameTuning": {
+      "type": "object",
+      "properties": {
+        "reach": {"type":"number","minimum":8,"maximum":30},
+        "headRadius": {"type":"number","minimum":5,"maximum":16},
+        "contactTicks": {"type":"integer","minimum":20,"maximum":75},
+        "knockback": {"type":"number","minimum":30,"maximum":180}
+      }
     },
     "RarityTuning": {
       "type": "object",

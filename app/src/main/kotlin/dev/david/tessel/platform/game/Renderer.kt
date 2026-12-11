@@ -788,7 +788,11 @@ class Renderer(private val density: Float, palette: Palette) {
         tankArt.draw(canvas, x, y, Balance.PLAYER_RADIUS * view.scale, motion.weaponX, motion.weaponY, pl.character[p], pl.appearance[p],
             if (hurt) palette.danger else playerBody, if (hurt) palette.danger else playerFacet, palette.ground, hurt,
             opacity, pl.evolution[p], pl.shieldCooldown[p],barrelCount=pl.volley(p),projectileRadius=pl.visualBulletRadius(p),hullHeading=hullHeading,paintOverride=dev.david.tessel.core.content.Workshop.paint(pl.finishes[p][8]),overlaySkin=pl.finishes[p][1]>=0 && !reducedFinishes,
+<<<<<<< HEAD
             gear = renderedGear[p])
+=======
+            gear = if (p == 0) renderedGear else ArsenalGearAppearance.EMPTY,
+            ramHeadRadius = if (pl.evolution[p].melee) pl.visualBulletRadius(p) else 0f)
         if (!reducedFinishes) finishArt.body(canvas,pl.finishes[p],x,y,Balance.PLAYER_RADIUS*view.scale,hullHeading,opacity)
     }
 

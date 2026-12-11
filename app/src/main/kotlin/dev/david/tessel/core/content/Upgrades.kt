@@ -113,6 +113,7 @@ object Upgrades {
         if (expandedSolo && isReserve(id)) return false
         if (!expandedSolo && id >= COOP_UPGRADE_COUNT) return false
         if (expandedSolo && id == VELOCITY) return !frame.melee && !frame.drones
+        if (id == CALIBER && frame.melee) return true
         return when (availability.getOrNull(id)) {
             Availability.ALL -> true
             Availability.NON_MELEE -> !frame.melee
@@ -126,7 +127,11 @@ object Upgrades {
     fun retainsPurchased(id: Int, frame: TankEvolution, expandedSolo: Boolean): Boolean =
         isReserve(id) || offered(id, frame, expandedSolo) || frame == TankEvolution.BASIC && (id == MULTISHOT || id == VELOCITY)
     /** Mixed hull upgrades stay useful to all frames, but retaliation is melee-only. */
-    fun family(id:Int,frame:TankEvolution)=if(id==TITAN_PLATING&&!frame.melee)CardFamily.HEALTH else of(id).family
+    fun family(id:Int,frame:TankEvolution)=when {
+        id==TITAN_PLATING&&!frame.melee -> CardFamily.HEALTH
+        id==CALIBER&&frame.melee -> CardFamily.RAM
+        else -> of(id).family
+    }
     // The rank ID, price and ownership stay the same when the weapon changes.
     fun cardName(id:Int,frame:TankEvolution):String=when{
         frame.drones->when(id){
@@ -135,7 +140,7 @@ object Upgrades {
             CORE_BREAKER->"Core Breaker"; RESERVE_POWER->"Reserve Power"
             else->defs[id].name
         }
-        frame.melee->when(id){DAMAGE->"Ram Impact";RESERVE_POWER->"Reserve Impact";RAM_DAMAGE->"Impact Force";else->defs[id].name}
+        frame.melee->when(id){DAMAGE->"Ram Impact";RESERVE_POWER->"Reserve Impact";RAM_DAMAGE->"Impact Force";CALIBER->"Ram Size";else->defs[id].name}
         else->if(id==PIERCE)"Penetration" else defs[id].name
     }
     fun cardBlurb(id:Int,levels:Int,frame:TankEvolution):String{
@@ -155,9 +160,10 @@ object Upgrades {
             else->blurb(id,levels)
         }
         if(frame.melee)return when(id){
-            DAMAGE->"+${15*n}% base ram impact while moving into enemies"
-            RESERVE_POWER->"+${3*n}% base ram impact while moving into enemies"
-            RAM_DAMAGE->"+$n impact damage; +${(7.5f*n).roundToInt()}% base ram impact"
+            DAMAGE->"+${15*n}% base ram impact"
+            RESERVE_POWER->"+${3*n}% base ram impact"
+            RAM_DAMAGE->"Improves ram damage and knockback"
+            CALIBER->"Widens the striking face and extends its reach"
             TITAN_PLATING->"+4 max HP, filled; +3 impact damage and +22.5% base ram impact"
             else->blurb(id,levels)
         }

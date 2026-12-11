@@ -59,7 +59,7 @@ internal fun R4TankPreview(
     val hasCharm = (finishes?.get(FinishSlot.CHARM.ordinal) ?: -1) >= 0
     val aim = ArsenalGearMounts.PREVIEW_AIM
     val combat = remember(frame, loadout, combatPreview) {
-        if (combatPreview) {
+        if (combatPreview || frame.melee) {
             val pilot = PlayerState()
             pilot.reset(1, 0)
             pilot.evolution[0] = frame
@@ -105,7 +105,8 @@ internal fun R4TankPreview(
                 character, look, body, facet, ground, evolution = frame, hullHeading = -45f, gear = gear,
                 projectileRadius = combat?.projectileRadius ?: TankWeaponGeometry.baseRadius(frame),
                 paintOverride=finishes?.let { Workshop.paint(it[FinishSlot.PAINT.ordinal]) },
-                overlaySkin=(finishes?.get(FinishSlot.SKIN.ordinal) ?: -1)>=0)
+                overlaySkin=(finishes?.get(FinishSlot.SKIN.ordinal) ?: -1)>=0,
+                ramHeadRadius = if (frame.melee) combat?.projectileRadius ?: gear.ramRadius(frame) else 0f)
             if (finishes != null) finishArt.body(canvas, finishes, x, y, pose.radius, -45f)
             if (combat != null) combat.draw(canvas, gear, x, y, pose.radius, aim, -aim, body, facet, elapsed)
             else if (!thumbnail) effects.previewShot(canvas, gear, frame, x, y, pose.radius, aim, -aim, phase)

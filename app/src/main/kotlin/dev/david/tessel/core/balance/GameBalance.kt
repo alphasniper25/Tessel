@@ -2,7 +2,7 @@
 package dev.david.tessel.core.balance
 
 object GameBalance {
-    const val CHECKSUM = "5546c9f634585919cbbc9b40f9d802ddfef8c83bcfda981ee8931801be5b5a6d"
+    const val CHECKSUM = "b47fe222c5bf2fefce7c79863256d3a01de7fbe8865f3e9da73dcbdb7e2f17f7"
     class ArsenalCrate(
         val singlePrice: Int,
         val bundlePrice: Int,
@@ -129,6 +129,12 @@ object GameBalance {
         val secondaryStep: Float,
         val firstStage: Int,
         val availability: String,
+    )
+    class RamFrameTuning(
+        val reach: Float,
+        val headRadius: Float,
+        val contactTicks: Int,
+        val knockback: Float,
     )
     class RarityTuning(
         val weight: Int,
@@ -614,6 +620,25 @@ object GameBalance {
             const val mothershipRefillFloorTicks: Int = 4
             const val minDroneRate: Float = 0.5f
             const val maxDroneRate: Float = 3.0f
+        }
+        object Ram {
+            const val damageScale: Float = 0.62f
+            const val maximumSizeScale: Float = 1.65f
+            const val rankCaliberShare: Float = 0.32f
+            const val gearCaliberShare: Float = 0.8f
+            const val rankKnockbackShare: Float = 0.035f
+            const val gearKnockbackShare: Float = 0.5f
+            const val maximumKnockback: Float = 155.0f
+            const val knockbackLockoutTicks: Int = 42
+            object Frames {
+                val RAMMER = RamFrameTuning(16.0f, 9.0f, 36, 86.0f)
+                val SMASHER = RamFrameTuning(19.0f, 9.0f, 30, 100.0f)
+                val FORTRESS = RamFrameTuning(12.0f, 12.0f, 42, 114.0f)
+                val SPIKE = RamFrameTuning(23.0f, 7.5f, 35, 126.0f)
+                val BLITZ = RamFrameTuning(15.0f, 8.0f, 25, 76.0f)
+                val LANDMINE = RamFrameTuning(16.0f, 15.0f, 44, 145.0f)
+                val GUARDIAN = RamFrameTuning(18.0f, 12.0f, 38, 112.0f)
+            }
         }
         object Hull {
             const val ramHpPerTier: Int = 3

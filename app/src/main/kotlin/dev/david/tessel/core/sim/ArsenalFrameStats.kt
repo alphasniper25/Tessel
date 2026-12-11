@@ -77,9 +77,12 @@ data class ArsenalFrameStats(val primary:List<ArsenalStat>,val secondary:List<Ar
                     main+=ArsenalStat("Shield recharge","${f(p.shieldTicks(0)/TICK_HZ.toFloat())} s")
                     extra+=listOf(ArsenalStat("Regeneration","${p.regenSeconds(0)} s per HP"),
                         ArsenalStat("Pulse reach","${f(p.pulseReach(0))} u"),
-                        ArsenalStat("Impact radius","${f(frame.impactRadius)} u"),
+                        ArsenalStat("Ram reach","${f(p.ramReach(0))} u beyond hull"),
+                        ArsenalStat("Ram head diameter","${f(2*p.ramRadius(0))} u"),
+                        ArsenalStat("Ram knockback","${f(p.ramKnockback(0))} u/s"),
+                        ArsenalStat("Ram contact interval","${f(p.ramContactTicks(0)/TICK_HZ.toFloat())} s"),
                         ArsenalStat("Defense","Enemy bullets pass through. A charged shield halves contact damage."))
-                    "Must move into enemies to deal impact damage"
+                    "Aim and hold attack to engage the ram"
                 }
                 else->{
                     main+=ArsenalStat("Bullet damage",f(p.damage(0)))

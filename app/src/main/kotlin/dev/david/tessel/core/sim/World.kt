@@ -4,6 +4,7 @@ import dev.david.tessel.core.balance.GameBalance as B
 import dev.david.tessel.core.equipment.ArsenalStat
 import dev.david.tessel.core.equipment.ArsenalLoadout
 import dev.david.tessel.core.equipment.ArsenalRunProgress
+import dev.david.tessel.core.content.RamGeometry
 
 import dev.david.tessel.core.content.TankEvolution
 import dev.david.tessel.core.content.SkillGraph
@@ -25,6 +26,7 @@ import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.ceil
 import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
@@ -565,6 +567,7 @@ class World(seed: Long = 1L) {
         grid.clear()
         for (i in 0 until enemies.count) if (!Bestiary.of(enemies.type[i]).boss) grid.insert(i, enemies.x[i], enemies.y[i])
         separateEnemies()
+        ramAttacks()
         droneWing.step(this, inputs)
         moveBullets()
         if (duel.on) duelStep()
@@ -643,7 +646,7 @@ class World(seed: Long = 1L) {
                 players.killedBy[p] = Cause.NONE
             }
         }
-        for (p in 0 until playerCount) { players.windUsed[p] = false; players.shieldCooldown[p] = 0; players.ramMoveX[p]=0f;players.ramMoveY[p]=0f; players.poisonTicks[p] = 0; players.poisonSource[p]=-1; players.stun[p]=0 }
+        for (p in 0 until playerCount) { players.windUsed[p] = false; players.shieldCooldown[p] = 0; players.ramMoveX[p]=0f;players.ramMoveY[p]=0f;players.ramEngaged[p]=false; players.poisonTicks[p] = 0; players.poisonSource[p]=-1; players.stun[p]=0 }
         players.remember()
         nextBarrel.fill(0)
         director.startStage()
@@ -1197,6 +1200,7 @@ class World(seed: Long = 1L) {
         val aimLen = sqrt(ax*ax+ay*ay)
         val aiming = aimLen > 0.0001f
         if (aiming) { pl.aimX[p] = ax / aimLen; pl.aimY[p] = ay / aimLen }
+        pl.ramEngaged[p] = standing && !stunned && pl.evolution[p].melee && firing && aiming
 
         if (!standing) {
             pl.reload[p] = 0f
@@ -1494,7 +1498,8 @@ class World(seed: Long = 1L) {
         return true
     }
 
-    internal fun damageEnemy(j: Int, damage: Float, ux: Float, uy: Float, owner: Int,projectile:Boolean=false,drone:Boolean=false) {
+    internal fun damageEnemy(j: Int, damage: Float, ux: Float, uy: Float, owner: Int,
+                             projectile:Boolean=false,drone:Boolean=false,applyKnockback:Boolean=true) {
         val e = enemies
         val def = Bestiary.of(e.type[j])
         if(!canDamageEnemy(j)){
@@ -1521,7 +1526,7 @@ class World(seed: Long = 1L) {
         e.flash[j] = FLASH_TICKS
         // Heavy cannon shells do damage and pierce without shoving targets.
         // Leave the player's defensive hit-shove and all other weapons intact.
-        if(!projectile||owner !in 0 until playerCount||!players.evolution[owner].heavyCannon){
+        if(applyKnockback&&(!projectile||owner !in 0 until playerCount||!players.evolution[owner].heavyCannon)){
             e.kx[j] += ux * Balance.KNOCKBACK / def.mass
             e.ky[j] += uy * Balance.KNOCKBACK / def.mass
         }
@@ -1686,6 +1691,53 @@ class World(seed: Long = 1L) {
         }
     }
 
+    private fun ramAttacks() {
+        if (practice || duel.on) return
+        val pl = players
+        for (p in 0 until playerCount) {
+            if (!pl.alive(p) || !pl.ramEngaged[p]) continue
+            val radius = pl.ramRadius(p)
+            val offset = RamGeometry.offset(pl.evolution[p],radius)
+            val dx = pl.aimX[p] * offset
+            val dy = pl.aimY[p] * offset
+            val ax = pl.prevX[p] + dx
+            val ay = pl.prevY[p] + dy
+            val bx = pl.x[p] + dx
+            val by = pl.y[p] + dy
+            if (encounters.field.contact(pl.x[p],pl.y[p],bx,by,radius)>=0) continue
+            val reach = hypot(bx-ax,by-ay) + radius + Bestiary.maxRegularRadius + GRID_CELL
+            val damage = pl.ramDamage(p)
+            val kick = pl.ramKnockback(p)
+            forEnemiesNear(bx,by,reach) { target ->
+                ramContact(p,target,ax,ay,bx,by,radius,damage,kick)
+            }
+            for (k in 0 until bigCount) ramContact(p,bigs[k],ax,ay,bx,by,radius,damage,kick)
+        }
+    }
+
+    private fun ramContact(p:Int,j:Int,ax:Float,ay:Float,bx:Float,by:Float,radius:Float,damage:Float,kick:Float) {
+        val e = enemies
+        val pl = players
+        val hitAt = e.ramHitAt[p]
+        if (e.hp[j] <= 0f || hitAt[j] > tick || !canDamageEnemy(j)) return
+        if (e.type[j] == Bestiary.CORE && core.hazards.hidden > 0) return
+        val def = Bestiary.of(e.type[j])
+        val contact = contactTime(ax,ay,bx,by,e.prevX[j],e.prevY[j],e.x[j],e.y[j],radius+def.radius)
+        if (!contact.isFinite() || encounters.field.contact(pl.x[p],pl.y[p],e.x[j],e.y[j],0f)>=0) return
+        // A wide face can overlap an enemy behind the hull at very close range.
+        // Only the forward face of the weapon engages.
+        if ((e.x[j]-pl.x[p])*pl.aimX[p] + (e.y[j]-pl.y[p])*pl.aimY[p] <= 0f) return
+        hitAt[j] = tick + pl.ramContactTicks(p)
+        val before = pl.dealt[p]
+        damageEnemy(j,damage,pl.aimX[p],pl.aimY[p],p,applyKnockback=false)
+        if (pl.dealt[p] <= before || e.hp[j] <= 0f || def.boss || e.ramKnockbackAt[j] > tick) return
+        val remaining = (B.Tanks.Ram.maximumKnockback - hypot(e.kx[j],e.ky[j])).coerceAtLeast(0f)
+        val impulse = min(kick/def.mass,remaining)
+        e.kx[j] += pl.aimX[p]*impulse
+        e.ky[j] += pl.aimY[p]*impulse
+        e.ramKnockbackAt[j] = tick+B.Tanks.Ram.knockbackLockoutTicks
+    }
+
     private fun touchPlayers() {
         val e = enemies
         val pl = players
@@ -1793,37 +1845,6 @@ class World(seed: Long = 1L) {
         pl.hurt[p]=HURT_TICKS
         events.add(Events.PLAYER_HIT,p,px,py,ref=if(!allowRam)1 else 0)
 
-        // Ram damage is a trade: it triggers only on an accepted contact hit, not a projectile or PvP hit.
-        if (allowRam && !practice && !duel.on && !Cause.isShot(cause) && Cause.type(cause) >= 0 && pl.ramDamage(p) > 0f && (!pl.evolution[p].melee || pl.ramMoving(p))) {
-            var nearest = -1
-            var nearestDistance = Float.MAX_VALUE
-            for (j in 0 until e.count) {
-                if (e.hp[j] <= 0f || e.type[j] != Cause.type(cause) || core.docked(j)) continue
-                val dx = e.x[j] - px; val dy = e.y[j] - py
-                if(pl.evolution[p].melee&&!pl.ramToward(p,dx,dy))continue
-                val d2 = dx * dx + dy * dy
-                val reach = Balance.PLAYER_RADIUS + Bestiary.of(e.type[j]).radius + 18f
-                if (d2 <= reach * reach && d2 < nearestDistance) { nearest = j; nearestDistance = d2 }
-            }
-            if (nearest >= 0) {
-                val d = sqrt(nearestDistance).coerceAtLeast(0.001f)
-                val frame = pl.evolution[p]
-                val impact = pl.ramDamage(p)
-                // Shielded contact has a bounded splash; use the actual collision centre and
-                // only the enemies already present, never newly spawned fragments.
-                val cx=e.x[nearest]; val cy=e.y[nearest]; val n=e.count
-                damageEnemy(nearest, impact, (cx - px) / d, (cy - py) / d, p)
-                if(protected && frame.impactRadius>0f) {
-                    for(j in 0 until n) {
-                        if(j==nearest || e.hp[j]<=0f || core.docked(j) || Bestiary.of(e.type[j]).boss) continue
-                        val dx=e.x[j]-cx; val dy=e.y[j]-cy; val ds=dx*dx+dy*dy
-                        if(ds>=frame.impactRadius*frame.impactRadius) continue
-                        val dist=sqrt(ds).coerceAtLeast(.001f)
-                        damageEnemy(j, impact*frame.impactSplash, dx/dist, dy/dist,p)
-                    }
-                }
-            }
-        }
         val radius = if(protected) Balance.PLAYER_RADIUS*2f else Balance.HIT_SHOVE_RADIUS
         for (j in 0 until e.count) {
             if (j == boss) continue

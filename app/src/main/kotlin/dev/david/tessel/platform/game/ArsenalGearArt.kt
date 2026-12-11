@@ -8,6 +8,7 @@ import dev.david.tessel.core.content.BarrelMount
 import dev.david.tessel.core.content.EvolutionPreviewBounds
 import dev.david.tessel.core.content.EvolutionPreviewGeometry
 import dev.david.tessel.core.content.HullVisual
+import dev.david.tessel.core.content.RamGeometry
 import dev.david.tessel.core.content.TankEvolution
 import dev.david.tessel.core.content.TankWeaponGeometry
 import dev.david.tessel.core.equipment.ArsenalCondition
@@ -17,6 +18,7 @@ import dev.david.tessel.core.equipment.ArsenalMount
 import dev.david.tessel.core.equipment.ArsenalPalette
 import dev.david.tessel.core.equipment.ArsenalShape
 import dev.david.tessel.core.equipment.ArsenalSlot
+import dev.david.tessel.core.equipment.ArsenalStat
 import dev.david.tessel.core.equipment.ArsenalVisualVariant
 import dev.david.tessel.core.equipment.ArsenalVisualVariant.*
 import dev.david.tessel.core.equipment.ArsenalVisuals
@@ -29,7 +31,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /** Visual slots are rebuilt only when the frozen loadout changes. Rank and rarity do not repaint a hull. */
-class ArsenalGearAppearance private constructor(private val slots: Array<ArsenalItem?>) {
+class ArsenalGearAppearance private constructor(private val slots: Array<ArsenalItem?>, loadout: ArsenalLoadout) {
     private val colors = Array(slots.size) { i -> slots[i]?.let { ArsenalPalette.forItem(it) } }
     private val visuals = Array(slots.size) { i -> slots[i]?.let(ArsenalVisuals::forItem) }
     internal fun visual(slot: ArsenalSlot): ArsenalVisualVariant? = visuals[slot.ordinal]
@@ -40,6 +42,13 @@ class ArsenalGearAppearance private constructor(private val slots: Array<Arsenal
     internal val track = visual(ArsenalSlot.TRACK_EFFECT)?.finishIndex ?: -1
     internal val exhaust = swatch(ArsenalSlot.EXHAUST_EFFECT)?.color
     internal val ammo = swatch(ArsenalSlot.AMMO)?.color
+    private val ramRadii = FloatArray(TankEvolution.entries.size) { i ->
+        val frame = TankEvolution.entries[i]
+        if (!frame.melee) 0f else RamGeometry.baseRadius(frame) *
+            RamGeometry.sizeScale(0f, loadout.balancedBonus(ArsenalStat.CALIBER, frame))
+    }
+
+    internal fun ramRadius(frame: TankEvolution): Float = ramRadii[frame.ordinal]
 
     internal fun hasPreviewMotion(frame: TankEvolution): Boolean =
         track >= 0 || exhaust != null || impact >= 0 ||
@@ -47,7 +56,7 @@ class ArsenalGearAppearance private constructor(private val slots: Array<Arsenal
 
     internal fun previewBounds(
         frame: TankEvolution, hasCharm: Boolean = false,
-        projectileRadius: Float = TankWeaponGeometry.baseRadius(frame),
+        projectileRadius: Float = if (frame.melee) ramRadius(frame) else TankWeaponGeometry.baseRadius(frame),
         combatOrbit: Float = 0f, showWeapon: Boolean = false, lunge: Boolean = false,
     ): EvolutionPreviewBounds {
         val hasWeapons = ArsenalGearMounts.hasProjectileMounts(frame)
@@ -69,17 +78,18 @@ class ArsenalGearAppearance private constructor(private val slots: Array<Arsenal
         return EvolutionPreviewGeometry.bounds(frame,
             projectileRadius = projectileRadius,
             aimX = aim, aimY = -aim, minimumHullExtent = hullExtent,
-            weaponEffectReach = reach, weaponEffectMargin = if (impact >= 0 || showWeapon) .96f else .26f)
+            weaponEffectReach = reach, weaponEffectMargin = if (impact >= 0 || showWeapon) .96f else .26f,
+            ramPreviewPadding = if (lunge) .9f else 0f)
     }
 
     companion object {
-        val EMPTY = ArsenalGearAppearance(arrayOfNulls(ArsenalSlot.entries.size))
+        val EMPTY = ArsenalGearAppearance(arrayOfNulls(ArsenalSlot.entries.size), ArsenalLoadout.EMPTY)
 
         internal fun of(loadout: ArsenalLoadout): ArsenalGearAppearance {
             if (loadout.items.isEmpty()) return EMPTY
             val slots = arrayOfNulls<ArsenalItem>(ArsenalSlot.entries.size)
             for (item in loadout.items) slots[item.slot.ordinal] = item
-            return ArsenalGearAppearance(slots)
+            return ArsenalGearAppearance(slots, loadout)
         }
     }
 }

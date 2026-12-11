@@ -15,7 +15,9 @@ enum class TankMetric(val label:String,val unit:String){
     DRONE_HP("Drone durability","HP"), COMMAND_RANGE("Command range","u"), SHIELD("Shield recharge","s"),
     REGEN("Regeneration per HP","s"), SPEED("Movement","u/s"), WEALTH("Coin value bonus","%"),
     MAGNET("Pickup radius","u"), HEAL("Shop heal","HP"), RETALIATION("Retaliation",""), PROJECTILE_SPEED("Bullet speed","u/s"), DRONE_SIZE("Drone diameter","u"), DRONE_TARGETS("Targets / contact",""),
-    DAMAGE_RESISTANCE("Damage resistance","%"), PICKUP_EFFICIENCY("Pickup efficiency bonus","%"), DRONE_SPEED("Drone speed","u/s")
+    DAMAGE_RESISTANCE("Damage resistance","%"), PICKUP_EFFICIENCY("Pickup efficiency bonus","%"), DRONE_SPEED("Drone speed","u/s"),
+    RAM_REACH("Ram reach beyond hull","u"), RAM_SIZE("Ram head diameter","u"),
+    RAM_KNOCKBACK("Ram knockback","u/s"), RAM_CONTACT("Ram contact interval","s")
 }
 /** Additional native workshop values alongside the shared metrics. */
 data class TankLiveExtras(
@@ -46,7 +48,13 @@ class AbilityShopData(
             put(TankMetric.HEAL,p.shopHeal(seat).toFloat())
             put(TankMetric.DAMAGE_RESISTANCE,p.damageResistance(seat)*100f)
             put(TankMetric.PICKUP_EFFICIENCY,p.pickupEfficiency(seat).toFloat())
-            if(f.melee)put(TankMetric.SHIELD,p.shieldTicks(seat)/TICK_HZ.toFloat())
+            if(f.melee){
+                put(TankMetric.SHIELD,p.shieldTicks(seat)/TICK_HZ.toFloat())
+                put(TankMetric.RAM_REACH,p.ramReach(seat))
+                put(TankMetric.RAM_SIZE,p.ramRadius(seat)*2f)
+                put(TankMetric.RAM_KNOCKBACK,p.ramKnockback(seat))
+                put(TankMetric.RAM_CONTACT,p.ramContactTicks(seat)/TICK_HZ.toFloat())
+            }
             else if(f.drones){
                 val d=f.droneSpec!!
                 put(TankMetric.DRONE_REPLACE,p.droneReplacementTicks(seat)/TICK_HZ.toFloat())

@@ -34,6 +34,7 @@ internal object EvolutionPreviewGeometry{
         minimumHullExtent: Float = 0f,
         weaponEffectReach: Float = 0f,
         weaponEffectMargin: Float = 0f,
+        ramPreviewPadding: Float = 0f,
     ): EvolutionPreviewBounds {
         val hull = max(if (frame.melee) 1.41f else 1.03f, minimumHullExtent)
         var left=-hull;var top=-hull;var right=hull;var bottom=hull
@@ -42,6 +43,11 @@ internal object EvolutionPreviewGeometry{
             val y = localX * aimY + localY * aimX
             left=min(left,x-margin);right=max(right,x+margin)
             top=min(top,y-margin);bottom=max(bottom,y+margin)
+        }
+        if (frame.melee) {
+            val face = max(projectileRadius, RamGeometry.baseRadius(frame))
+            val offset = RamGeometry.offset(frame, face) / Balance.PLAYER_RADIUS
+            include(offset + ramPreviewPadding, 0f, face / Balance.PLAYER_RADIUS + .04f)
         }
         val mounts=TankWeaponGeometry.mounts(frame,projectileRadius=projectileRadius)
         if(TankWeaponGeometry.usesYoke(frame)&&mounts.size>1){

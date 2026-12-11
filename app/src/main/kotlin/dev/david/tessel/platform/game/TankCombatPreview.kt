@@ -3,6 +3,7 @@ package dev.david.tessel.platform.game
 import android.graphics.Canvas
 import android.graphics.Paint
 import dev.david.tessel.core.content.Balance
+import dev.david.tessel.core.content.RamGeometry
 import dev.david.tessel.core.content.TankEvolution
 import dev.david.tessel.core.content.TankWeaponGeometry
 import dev.david.tessel.core.content.droneSpec
@@ -18,7 +19,7 @@ import kotlin.math.sin
 /** Fit a demonstration of the native weapon layout in the progression inspector. */
 internal class TankCombatPreview(
     val frame: TankEvolution,
-    val projectileRadius: Float = TankWeaponGeometry.baseRadius(frame),
+    val projectileRadius: Float = if (frame.melee) RamGeometry.baseRadius(frame) else TankWeaponGeometry.baseRadius(frame),
     private val droneRadius: Float = DroneWing.RADIUS,
     volleysPerSecond: Float = 1000f / ArsenalPreviewCycle.PERIOD_MILLIS,
 ) {
@@ -56,8 +57,9 @@ internal class TankCombatPreview(
             frame.melee -> {
                 val hit = if (phase == null) .32f else ArsenalPreviewCycle.progress(phase, .36f, .74f)
                 if (hit != null) {
-                    impact(canvas, gear, x + aimX * radius * 1.28f, y + aimY * radius * 1.28f,
-                        radius * (frame.impactRadius / Balance.PLAYER_RADIUS).coerceIn(.65f, 1.50f), hit, facet)
+                    val scale = radius / Balance.PLAYER_RADIUS
+                    val front = (Balance.PLAYER_RADIUS + RamGeometry.reach(frame, projectileRadius)) * scale
+                    impact(canvas, gear, x + aimX * front, y + aimY * front, projectileRadius * scale, hit, facet)
                 }
             }
             else -> drawVolley(canvas, gear, x, y, radius, aimX, aimY, facet,

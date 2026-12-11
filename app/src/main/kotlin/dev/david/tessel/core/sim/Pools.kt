@@ -3,6 +3,7 @@ package dev.david.tessel.core.sim
 import dev.david.tessel.core.balance.GameBalance as B
 
 import dev.david.tessel.core.content.TankEvolution
+import dev.david.tessel.core.content.RamGeometry
 import dev.david.tessel.core.content.droneSpec
 import dev.david.tessel.core.content.Balance
 import dev.david.tessel.core.content.CharacterDef
@@ -129,6 +130,7 @@ class PlayerState {
     val shieldCooldown = IntArray(MAX_PLAYERS)
     val ramMoveX=FloatArray(MAX_PLAYERS)
     val ramMoveY=FloatArray(MAX_PLAYERS)
+    internal val ramEngaged=BooleanArray(MAX_PLAYERS)
     val lastEvolutionStage = IntArray(MAX_PLAYERS)
     val upgradeSpent = Array(MAX_PLAYERS) { IntArray(Upgrades.count) }
     val character = Array(MAX_PLAYERS) { CharacterDef.BALANCED }
@@ -297,7 +299,32 @@ class PlayerState {
     fun range(p: Int) = (selectedMode(p)?.range ?: 1f) * scaled(p, UpgradeStat.RANGE, Balance.BULLET_RANGE) * evolution[p].reach * skillFactor(p,SkillBonus.RANGE) * signatureFactor(p,SignatureEffect.RANGE) * techniqueMultiplier(p,TechniqueBoost.RANGE) * signatureFactor(p,SignatureEffect.FIRING) * (if(PassiveExpansion.signature(evolution[p])==SignatureEffect.CALIBER)fitting(p) else 1f) * arsenalFactor(p,ArsenalStat.RANGE)
     fun moveSpeed(p: Int) = finalMove(p) * techniqueMultiplier(p,TechniqueBoost.MOVEMENT) * (selectedMode(p)?.movement ?: 1f) * scaled(p, UpgradeStat.SPEED, Balance.PLAYER_SPEED) * character[p].speedScale * evolution[p].move * (1f + upgradeDelta(p,UpgradeStat.SPEED_BONUS)) * skillFactor(p,SkillBonus.SPEED) * expansionFactor(p,ExpansionEffect.MOBILITY) * signatureFactor(p,SignatureEffect.RAM_POWER) * (if (has(p, Perks.QUICK_FEET)) B.Tanks.Perks.quickFeetMove else 1f) * arsenalFactor(p,ArsenalStat.MOVEMENT) * if (hp[p] < maxHp[p]) arsenalPassiveFactor(p, ArsenalPassive.FOOTWORK) else 1f
     private fun lastStandFactor(p:Int)=if(has(p,Perks.LAST_STAND) && hp[p] in 1..2) B.Tanks.Perks.lastStandDamage else 1f
-    fun ramDamage(p: Int) = if(!evolution[p].melee)0f else (if(has(p,Perks.FINAL_FORM))B.Global.Evolution.finalFormPower else 1f) * techniqueMultiplier(p,TechniqueBoost.RAM) * (selectedMode(p)?.ram ?: 1f) * (character[p].ramBase + upgradeDelta(p,UpgradeStat.RAM) + evolution[p].ram * (1f + upgradeDelta(p,UpgradeStat.DAMAGE) + B.Tanks.Combat.ramStatShare * upgradeDelta(p,UpgradeStat.RAM))) * skillFactor(p,SkillBonus.DAMAGE) * expansionFactor(p,ExpansionEffect.POWER) * signatureFactor(p,SignatureEffect.RAM_POWER) * lastStandFactor(p) * (arsenalFactor(p,ArsenalStat.DAMAGE) + arsenalFactor(p,ArsenalStat.IMPACT) - 1f)
+    fun ramDamage(p: Int): Float {
+        val frame = evolution[p]
+        if (!frame.melee) return 0f
+        val impactRanks = upgradeDelta(p,UpgradeStat.RAM)
+        val core = character[p].ramBase + impactRanks +
+            frame.ram * (1f + upgradeDelta(p,UpgradeStat.DAMAGE) + B.Tanks.Combat.ramStatShare * impactRanks)
+        val finalPower = if (has(p,Perks.FINAL_FORM)) B.Global.Evolution.finalFormPower else 1f
+        val gear = arsenalFactor(p,ArsenalStat.DAMAGE) + arsenalFactor(p,ArsenalStat.IMPACT) - 1f
+        return core * B.Tanks.Ram.damageScale * finalPower * techniqueMultiplier(p,TechniqueBoost.RAM) *
+            (selectedMode(p)?.ram ?: 1f) * skillFactor(p,SkillBonus.DAMAGE) * expansionFactor(p,ExpansionEffect.POWER) *
+            signatureFactor(p,SignatureEffect.RAM_POWER) * lastStandFactor(p) * gear
+    }
+
+    internal fun ramRadius(p: Int): Float = RamGeometry.baseRadius(evolution[p]) *
+        RamGeometry.sizeScale(upgradeDelta(p,UpgradeStat.CALIBER),arsenalBonus(p,ArsenalStat.CALIBER))
+
+    internal fun ramReach(p: Int): Float = RamGeometry.reach(evolution[p],ramRadius(p))
+
+    internal fun ramKnockback(p: Int): Float {
+        val profile = RamGeometry.profile(evolution[p]) ?: return 0f
+        val growth = 1f + upgradeDelta(p,UpgradeStat.RAM)*B.Tanks.Ram.rankKnockbackShare +
+            arsenalBonus(p,ArsenalStat.IMPACT)*.01f*B.Tanks.Ram.gearKnockbackShare
+        return (profile.knockback * growth).coerceAtMost(B.Tanks.Ram.maximumKnockback)
+    }
+
+    internal fun ramContactTicks(p: Int): Int = RamGeometry.profile(evolution[p])?.contactTicks ?: 0
     val regenProgress=IntArray(MAX_PLAYERS)
     fun damagePerSecond(p:Int) = damage(p) * volley(p) * fireRate(p) * (1f + criticalChance(p) * (criticalMultiplier(p)-1f))
     fun criticalChance(p:Int)=if(evolution[p].melee)0f else ((if(evolution[p].precisionCrit)B.Tanks.Combat.precisionCritChance else B.Tanks.Combat.critChance)+expansionProfiles[p].critTraining / 100f+upgradeDelta(p,UpgradeStat.CRIT_CHANCE)+ArsenalRank.CRIT.amount*arsenalRank(p,ArsenalRank.CRIT)*.0001f+arsenalBonus(p,ArsenalStat.CRIT_CHANCE)*.01f).coerceAtMost(B.Tanks.Combat.maxCritChance)
@@ -321,10 +348,6 @@ class PlayerState {
     }
     fun shieldTicks(p:Int,extra:Float=0f) = if(!evolution[p].melee)0 else (evolution[p].shieldSeconds*TICK_HZ / ((1f+upgradeDelta(p,UpgradeStat.SHIELD_RECHARGE)+extra)*expansionFactor(p,ExpansionEffect.TEMPO)*arsenalFactor(p,ArsenalStat.SHIELD_RECHARGE))).toInt().coerceAtLeast(B.Tanks.Combat.minShieldTicks)
     fun ramMoving(p:Int)=ramMoveX[p]*ramMoveX[p]+ramMoveY[p]*ramMoveY[p]>.0001f
-    fun ramToward(p:Int,dx:Float,dy:Float):Boolean{
-        val x=ramMoveX[p];val y=ramMoveY[p];val dot=x*dx+y*dy
-        return ramMoving(p)&&dot>0f&&dot*dot>=.04f*(x*x+y*y)*(dx*dx+dy*dy)
-    }
     fun droneImpact(p:Int)=evolution[p].droneSpec?.let{(selectedMode(p)?.impact ?: 1f)*damage(p)*it.impact*signatureFactor(p,SignatureEffect.DRONE_POWER)*techniqueMultiplier(p,TechniqueBoost.DRONE_IMPACT)*arsenalFactor(p,ArsenalStat.DRONES)}?:0f
     fun droneCapacity(p:Int):Int {
         val frame=evolution[p]
@@ -357,6 +380,14 @@ class PlayerState {
         if(id==Upgrades.SHIELD_RECHARGE){
             val delta=Upgrades.amount(id,UpgradeStat.SHIELD_RECHARGE)
             return (1..requested).lastOrNull{shieldTicks(p,it*delta)<shieldTicks(p,(it-1)*delta)}?:0
+        }
+        if(evolution[p].melee && id==Upgrades.CALIBER){
+            val current=upgradeDelta(p,UpgradeStat.CALIBER)
+            val gear=arsenalBonus(p,ArsenalStat.CALIBER)
+            val step=Upgrades.amount(id,UpgradeStat.CALIBER)
+            return (1..requested).lastOrNull {
+                RamGeometry.sizeScale(current+step*it,gear)>RamGeometry.sizeScale(current+step*(it-1),gear)+.0001f
+            } ?: 0
         }
         if(id==Upgrades.CRITICAL_CHANCE){
             val step=Upgrades.amount(id,UpgradeStat.CRIT_CHANCE)
@@ -399,7 +430,12 @@ class PlayerState {
     }
     fun droneTargets(p:Int)=if(evolution[p].drones)(1+upgradeDelta(p,UpgradeStat.PIERCE).toInt()+arsenalPoints(p,ArsenalStat.PIERCE)+if(has(p,Perks.HEAVY_ROUNDS))1 else 0).coerceIn(1,5) else 0
     // Snapshot radius is the current weapon's physical contact radius.
-    fun bulletRadius(p: Int) = if(evolution[p].drones)droneRadius(p) else (if(activeKind(p,TechniqueKind.RAIL_BURST))B.Abilities.Curves.railWidthMultiplier else 1f)*scaled(p, UpgradeStat.CALIBER, dev.david.tessel.core.content.TankWeaponGeometry.baseRadius(evolution[p]))*signatureFactor(p,SignatureEffect.CALIBER)*(if(PassiveExpansion.signature(evolution[p])!=SignatureEffect.CALIBER)fitting(p) else 1f)*arsenalFactor(p,ArsenalStat.CALIBER)
+    fun bulletRadius(p: Int) = when {
+        evolution[p].drones -> droneRadius(p)
+        // The existing snapshot radius is the active weapon geometry for every class.
+        evolution[p].melee -> ramRadius(p)
+        else -> (if(activeKind(p,TechniqueKind.RAIL_BURST))B.Abilities.Curves.railWidthMultiplier else 1f)*scaled(p, UpgradeStat.CALIBER, dev.david.tessel.core.content.TankWeaponGeometry.baseRadius(evolution[p]))*signatureFactor(p,SignatureEffect.CALIBER)*(if(PassiveExpansion.signature(evolution[p])!=SignatureEffect.CALIBER)fitting(p) else 1f)*arsenalFactor(p,ArsenalStat.CALIBER)
+    }
     // A joining phone uses the actual host radius, not its partial replica ranks.
     val remoteVisualRadius=FloatArray(MAX_PLAYERS)
     fun visualBulletRadius(p:Int)=remoteVisualRadius[p].takeIf{it>0f}?:bulletRadius(p)
@@ -425,7 +461,7 @@ class PlayerState {
             evolution[i] = TankEvolution.BASIC
             defenseCooldown[i]=0
             shieldCooldown[i] = 0
-            ramMoveX[i]=0f;ramMoveY[i]=0f;regenProgress[i]=0;remoteVisualRadius[i]=0f
+            ramMoveX[i]=0f;ramMoveY[i]=0f;ramEngaged[i]=false;regenProgress[i]=0;remoteVisualRadius[i]=0f
             lastEvolutionStage[i] = 0
             upgradeSpent[i].fill(0)
             finishes[i].fill(-1)
@@ -580,6 +616,8 @@ class EnemyPool(private val capacity: Int) {
     val kx = FloatArray(capacity)
     val ky = FloatArray(capacity)
     val hp = FloatArray(capacity)
+    internal val ramHitAt = Array(MAX_PLAYERS) { IntArray(capacity) }
+    internal val ramKnockbackAt = IntArray(capacity)
 
     /** Ticks left of the white hit flash. */
     val flash = IntArray(capacity)
@@ -660,6 +698,8 @@ class EnemyPool(private val capacity: Int) {
         eliteRecoveryReceived[i] = 0f
         eliteAidAt[i] = 0
         eliteAidPulseUntil[i] = 0
+        for (seat in ramHitAt.indices) ramHitAt[seat][i] = 0
+        ramKnockbackAt[i] = 0
         return i
     }
 
@@ -687,6 +727,8 @@ class EnemyPool(private val capacity: Int) {
         prevY[i] = prevY[last]
         kx[i] = kx[last]
         ky[i] = ky[last]
+        for (seat in ramHitAt.indices) ramHitAt[seat][i] = ramHitAt[seat][last]
+        ramKnockbackAt[i] = ramKnockbackAt[last]
         hp[i] = hp[last]
         maxHp[i] = maxHp[last]
         flash[i] = flash[last]
