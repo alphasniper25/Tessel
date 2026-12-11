@@ -5,10 +5,14 @@ import dev.david.tessel.core.equipment.ArsenalArchetype
 import dev.david.tessel.core.equipment.ArsenalItem
 import dev.david.tessel.core.equipment.ArsenalLoadout
 import dev.david.tessel.core.equipment.ArsenalRarity
+import java.security.MessageDigest
 import org.junit.Assert.*
 import org.junit.Test
 
 class ExpandedSkillTreeTest {
+    private fun fingerprint(bytes: ByteArray): String =
+        MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+
     private fun shop(frame: TankEvolution = TankEvolution.BASIC, difficulty: Difficulty = Difficulty.NORMAL): World {
         return World(71).apply {
             reset(1,71,difficulty)
@@ -68,6 +72,9 @@ class ExpandedSkillTreeTest {
             rerolls[0] = 4
         }
         val originalBytes = stock.write()
+        // Generated with the Build 99 native compiler artifact and the same legacy inputs.
+        assertEquals(646,originalBytes.size)
+        assertEquals("7a1e6cc31d3d905a43fe2e301a2f38589c85b40215f0d7ccfa454cee972afbb1",fingerprint(originalBytes))
         var saved = checkNotNull(Checkpoint.read(originalBytes))
         assertEquals(31,saved.loadedUpgradeCount)
         assertArrayEquals(originalBytes,saved.write())
@@ -161,6 +168,8 @@ class ExpandedSkillTreeTest {
         assertTrue(w.shop.reservesOpen(w,0))
         assertFalse(w.shop.offered(w,0,Upgrades.DAMAGE_RESISTANCE))
         val encoded = w.capture().write()
+        assertEquals(532,encoded.size)
+        assertEquals("fb4d99a1416f50537cefde5160fd14b4f00ee4279c0df36dc4ea3f1249335357",fingerprint(encoded))
         assertEquals(31,checkNotNull(Checkpoint.read(encoded)).loadedUpgradeCount)
         assertArrayEquals(encoded,checkNotNull(Checkpoint.read(encoded)).write())
     }

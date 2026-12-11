@@ -26,8 +26,8 @@ class UpgradeNetworkTest{
     }
 
     @Test fun allRenderedEdgesArePlanarAndClearOfUnrelatedRanks(){
-        for(frame in TankEvolution.entries){
-            val graph=UpgradeNetwork.create(frame)
+        for(frame in TankEvolution.entries) for (expandedSolo in listOf(false, true)) {
+            val graph=UpgradeNetwork.createWithEquipment(frame, emptyList(), expandedSolo)
             val edges=graph.edges
             for((i,edge) in edges.withIndex()){
                 assertNotEquals(frame.label,edge.a,edge.b)
