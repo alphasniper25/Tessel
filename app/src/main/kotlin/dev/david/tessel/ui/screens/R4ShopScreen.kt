@@ -236,8 +236,8 @@ internal fun R4ShopScreen(
         is ShopDialog.Crates -> R4Modal("Confirm crate purchase", close) {
             val offer = selected.offer
             val design = CrateDesign.forCurrency(offer.currency)
-            FitText("${offer.quantity} × ${design.title}", 15f, c.ink, bold = true)
-            if (offer.discountPercent > 0) FitText("Save ${offer.discountPercent}% · ${offer.singlePrice * offer.quantity} ${offer.currency.label} separately",
+            FitText("${offer.quantity} \u00b7 ${design.title}", 15f, c.ink, bold = true)
+            if (offer.discountPercent > 0) FitText("Save ${offer.discountPercent}% \u00b7 ${offer.singlePrice * offer.quantity} ${offer.currency.label} separately",
                 13f, c.accent, Modifier.fillMaxWidth(), maxLines = 2)
             ArsenalOdds(offer.odds)
             val issue = when {
@@ -247,7 +247,7 @@ internal fun R4ShopScreen(
             }
             R4Message(issue.orEmpty())
             R4Message(txn.message)
-            DepotAction("Open · ${offer.price} ${offer.currency.label}", {
+            DepotAction("Open \u00b7 ${offer.price} ${offer.currency.label}", {
                 txn.run({ store.buyCrates(offer) }) { items ->
                     if (items.isNullOrEmpty()) txn.message = "Purchase could not be completed. Review the current offer and balance."
                     else dialog = null
@@ -367,7 +367,7 @@ private fun CrateShelfPanel(
         offers.firstOrNull()?.let { ArsenalOdds(it.odds) }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             for (offer in offers) {
-                DepotAction("Open ${offer.quantity} · ${offer.price} ${currency.label}", { onOpen(offer) },
+                DepotAction("Open ${offer.quantity} \u00b7 ${offer.price} ${currency.label}", { onOpen(offer) },
                     Modifier.weight(1f).height(41.dp).testTag("r4-crate-${offer.productId}"),
                     enabled = enabled, currency = currency)
             }

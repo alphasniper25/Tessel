@@ -3,6 +3,7 @@ package dev.david.tessel.ui.screens
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -19,6 +20,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
@@ -250,10 +252,15 @@ private fun WorkshopInventory(
         }
         Row(Modifier.fillMaxWidth().height(29.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
             for (slot in ArsenalSlot.base) {
-                SmallButton(slot.title, { chooseCategory(slot) },
-                    Modifier.weight(1f).fillMaxHeight().testTag("workshop-type-${slot.name}").semantics {
-                        this.selected = category == slot
-                    }, active = category == slot, enabled = !busy)
+                val active = category == slot
+                Box(
+                    Modifier.weight(1f).fillMaxHeight().r4Panel(fill = if (active) c.pill else c.track)
+                        .clickable(enabled = !busy, role = Role.Button) { chooseCategory(slot) }
+                        .testTag("workshop-type-${slot.name}").semantics { this.selected = active }.padding(horizontal = 2.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    FitText(slot.title, 11f, if (active) c.accent else c.ink, bold = true)
+                }
             }
         }
         if (listed.isEmpty()) FitText(if (favorites) "No favorites match." else "No matching equipment.",

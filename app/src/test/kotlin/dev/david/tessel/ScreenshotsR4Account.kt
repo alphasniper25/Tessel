@@ -3,11 +3,15 @@ package dev.david.tessel
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import dev.david.tessel.core.content.TankEvolution
@@ -128,18 +132,20 @@ abstract class R4AccountScreenshotCases {
             }
             ArsenalCatalog.generate(id + 100, id * 31, rarity = rarity)
         }
-        var show by mutableStateOf(false)
-        ui.setContent { TesselTheme {
-            R4ShopScreen(f.store, f.wallet.state.value, f.day, {}, initialTab = R4ShopTab.Crates, clock = { f.now })
-            if (show) R4CrateReveal(CrateDesign.LEGENDARY, rewards, false, "") { show = false }
-        } }
-        val shelf = rootBitmap()
+        var rewardCount by mutableStateOf(10)
         ui.mainClock.autoAdvance = false
+        ui.setContent { TesselTheme { Box(Modifier.fillMaxSize()) {
+            R4ShopScreen(f.store, f.wallet.state.value, f.day, {}, initialTab = R4ShopTab.Crates, clock = { f.now })
+            if (rewardCount > 0) R4CrateReveal(
+                if (rewardCount == 1) CrateDesign.STANDARD else CrateDesign.LEGENDARY,
+                if (rewardCount == 1) rewards.takeLast(1) else rewards,
+                false, "", separateWindow = false,
+            ) { rewardCount = 0 }
+        } } }
         try {
-            ui.runOnIdle { show = true }
             ui.mainClock.advanceTimeBy(260)
+            save("crate-opening", ui.onRoot().captureToImage().asAndroidBitmap())
             ui.onNodeWithTag("r4-crate-animation").assertIsDisplayed()
-            save("crate-opening", crateDialogBitmap(shelf))
             ui.onNodeWithTag("r4-crate-speed-up").performClick()
             ui.mainClock.advanceTimeBy(150)
             ui.onNodeWithText("Opening 2 of 10").assertIsDisplayed()
@@ -147,20 +153,16 @@ abstract class R4AccountScreenshotCases {
             ui.mainClock.advanceTimeByFrame()
             ui.onNodeWithTag("r4-crate-collection").assertIsDisplayed()
             for (reward in rewards) ui.onNodeWithTag("r4-crate-reward-${reward.id}").assertIsDisplayed()
-            save("crate-collection", crateDialogBitmap(shelf))
+            save("crate-collection", ui.onRoot().captureToImage().asAndroidBitmap())
+            ui.runOnIdle {
+                rewardCount = 1
+                Snapshot.sendApplyNotifications()
+            }
+            ui.mainClock.advanceTimeBy(900)
+            ui.onNodeWithTag("r4-crate-reward-${rewards.last().id}").assertIsDisplayed()
+            save("crate-single", ui.onRoot().captureToImage().asAndroidBitmap())
         } finally {
             ui.mainClock.autoAdvance = true
-        }
-    }
-
-    private fun crateDialogBitmap(shelf: Bitmap): Bitmap = ui.runOnIdle {
-        val window = checkNotNull(ShadowDialog.getLatestDialog()?.window)
-        val decor = window.decorView
-        checkNotNull(shelf.copy(Bitmap.Config.ARGB_8888, true)).apply {
-            val target = Canvas(this)
-            target.drawARGB((window.attributes.dimAmount * 255).toInt(), 0, 0, 0)
-            target.translate((width - decor.width) / 2f, (height - decor.height) / 2f)
-            decor.draw(target)
         }
     }
 

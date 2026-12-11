@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -12,6 +13,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -28,6 +30,7 @@ internal fun R4CrateReveal(
     rewards: List<ArsenalItem>,
     busy: Boolean,
     message: String,
+    separateWindow: Boolean = true,
     onClose: () -> Unit,
 ) {
     val receiptId = rewards.firstOrNull()?.id ?: return
@@ -51,9 +54,7 @@ internal fun R4CrateReveal(
     }
 
     val c = Theme.colors
-    Dialog(onDismissRequest = {
-        if (!complete) index = rewards.size
-    }, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false)) {
+    val panel: @Composable () -> Unit = {
         Column(
             Modifier.fillMaxWidth(.90f).fillMaxHeight(.90f).r4Panel().padding(10.dp)
                 .testTag("r4-crate-reveal"),
@@ -109,6 +110,15 @@ internal fun R4CrateReveal(
                 DepotAction("Speed up", { fast = true }, Modifier.fillMaxWidth().height(38.dp).testTag("r4-crate-speed-up"))
             }
             if (complete) R4Message(message)
+        }
+    }
+    if (separateWindow) {
+        Dialog(onDismissRequest = {
+            if (!complete) index = rewards.size
+        }, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false), content = panel)
+    } else {
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .55f)), contentAlignment = Alignment.Center) {
+            panel()
         }
     }
 }

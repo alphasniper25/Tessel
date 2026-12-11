@@ -43,11 +43,14 @@ internal fun ForgeControls(
             FitText("Select equipment to forge.", 13f, c.ink2)
             return
         }
-        Column(Modifier.weight(1f).fillMaxWidth().r4Panel(fill = c.raised).padding(horizontal = 4.dp)
-            .then(reveal).testTag("forge-inspector")) {
-            if (item.modifierCapacity == 0) FitText("No modifier slots", 13f, c.ink2, Modifier.padding(4.dp))
-            else repeat(item.modifierCapacity) { index ->
-                ForgeModifierRow(item, index, !busy && !item.broken, Modifier.weight(1f), lock)
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            val rowHeight = (maxHeight / ArsenalRarity.MYTHIC.modifierCapacity).coerceAtMost(34.dp)
+            Column(Modifier.fillMaxWidth().r4Panel(fill = c.raised).padding(horizontal = 4.dp)
+                .then(reveal).testTag("forge-inspector")) {
+                if (item.modifierCapacity == 0) FitText("No modifier slots", 13f, c.ink2, Modifier.padding(4.dp))
+                else repeat(item.modifierCapacity) { index ->
+                    ForgeModifierRow(item, index, !busy && !item.broken, Modifier.height(rowHeight), lock)
+                }
             }
         }
         val reroll = quotes[ArsenalForgeAction.REROLL]
