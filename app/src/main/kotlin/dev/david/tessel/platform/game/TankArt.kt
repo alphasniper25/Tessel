@@ -54,7 +54,8 @@ class TankArt {
         val shape = GarageCatalog.hull(look, character)
         val gearMounts = if (gear === ArsenalGearAppearance.EMPTY) null else ArsenalGearMounts.hull(evolution, shape, equipmentBody?.shape)
         val weaponGear = gearMounts != null && ArsenalGearMounts.hasProjectileMounts(evolution)
-        if (gearMounts != null) gearArt.drawTracks(c, x, y, r, heading, gearMounts, gear, alpha)
+        val fittedTracks = equipmentBody?.shape?.legacy == false
+        if (gearMounts != null && !fittedTracks) gearArt.drawTracks(c, x, y, r, heading, gearMounts, gear, alpha)
         val mounts=TankWeaponGeometry.mounts(evolution,barrelCount,projectileRadius)
         val turret=GarageCatalog.items[look.turret]
         if(TankWeaponGeometry.usesYoke(evolution)&&mounts.size>1){
@@ -106,6 +107,8 @@ class TankArt {
         fill.color = body; fill.alpha = alpha
         if (equipmentBody != null) {
             gearArt.drawBody(c, equipmentBody.shape, x, y, r, body, facet, ground, alpha)
+            // Fitted rails overlap the side plates; draw them on the hull without applying its rotation twice.
+            if (fittedTracks && gearMounts != null) gearArt.drawTracks(c, x, y, r, 0f, gearMounts, gear, alpha)
         } else if (shape==HullVisual.CRAWLER || shape==HullVisual.HOVER || shape==HullVisual.WEDGE) {
             c.save();c.translate(x,y);c.scale(r,r)
             for(side in SIDES){
