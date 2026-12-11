@@ -17,7 +17,11 @@ internal class PreBetaEpoch(private val context: Context) {
 
     enum class Status { READY, CONSENT, RESUME }
 
-    fun status(): Status = when (readMarker()) {
+    fun status(): Status = synchronized(epochLock) {
+        statusLocked()
+    }
+
+    private fun statusLocked(): Status = when (readMarker()) {
         COMPLETE -> Status.READY
         ACCEPTED -> Status.RESUME
         null -> if (legacyFiles().isNotEmpty() || prefsNeedCleanup()) Status.CONSENT else {
@@ -29,9 +33,9 @@ internal class PreBetaEpoch(private val context: Context) {
     }
 
     /** Writing ACCEPTED commits consent and the preserved billing ledger before deleting any old data. */
-    fun accept() {
-        when (status()) {
-            Status.READY -> return
+    fun accept() = synchronized(epochLock) {
+        when (statusLocked()) {
+            Status.READY -> return@synchronized
             Status.CONSENT -> {
                 val legacy = File(context.filesDir, "ledger.dat")
                 if (legacy.exists()) {
@@ -94,6 +98,7 @@ internal class PreBetaEpoch(private val context: Context) {
     }
 
     companion object {
+        private val epochLock = Any()
         const val DIRECTORY = "prebeta-1"
         const val DEVELOPER_PREFS = "prebeta-1-developer"
         private const val ACCEPTED = "prebeta-1:accepted"
