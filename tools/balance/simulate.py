@@ -28,11 +28,11 @@ GRADES = ("common", "uncommon", "rare", "epic", "legendary", "mythic")
 COUNTS = {
     "equipment": 110_000, "combat": 10_032, "boss": 240,
     "campaign": 16, "calibration": 528, "pickup": 2_000, "loot": 20_000, "forge": 24_000,
-    "forge-combat": 1_188, "capacity-combat": 1_584, "role-ai": 1_584, "role-endurance": 48,
+    "forge-combat": 1_188, "capacity-combat": 1_584, "role-ai": 1_584, "role-endurance": 48, "progression": 792,
 }
 CHUNK = {"equipment": 10_000, "combat": 836, "boss": 40, "campaign": 4,
          "pickup": 500, "loot": 2_000, "calibration": 24, "forge": 2_000, "forge-combat": 24,
-         "capacity-combat": 24, "role-ai": 24, "role-endurance": 6}
+         "capacity-combat": 24, "role-ai": 24, "role-endurance": 6, "progression": 66}
 CALIBRATION_TASKS = ("calibration", "forge-combat", "capacity-combat")
 
 
@@ -159,15 +159,16 @@ internal fun calibrationSkill(world: World): Boolean =
         if task == "capacity-combat":
             main = "EquipmentCapacityLabKt"
             lab.append(ROOT / "development/EquipmentCapacityLab.kt")
-    if task in ("role-ai", "role-endurance"):
-        main = "RoleCampaignLabKt"
+    if task in ("role-ai", "role-endurance", "progression"):
+        main = "ProgressionLabKt" if task == "progression" else "RoleCampaignLabKt"
         source_root = ROOT
         if reference:
             source_root, _ = historical_core(out, reference)
             core = source_root / CORE.relative_to(ROOT)
             palette = source_root / PALETTE.relative_to(ROOT)
             generated = (core / "balance/GameBalance.kt").read_text(encoding="utf-8")
-        lab = [ROOT / "development/RoleCampaignLab.kt", source_root / "development/HeadlessMonth.kt"]
+        lab = [ROOT / "development" / ("ProgressionLab.kt" if task == "progression" else "RoleCampaignLab.kt"),
+               source_root / "development/HeadlessMonth.kt"]
         equipped = (core / "equipment/ArsenalCatalog.kt").is_file()
         if equipped:
             lab.append(ROOT / "development/RoleEquipment.kt")
@@ -262,7 +263,9 @@ def summary(kind, data):
         return {"mean": round(statistics.fmean(values), 4), "max": values[-1],
                 "p95": values[math.ceil(0.95 * len(values)) - 1]}
 
-    if kind in ("role-ai", "role-endurance"):
+    if kind == "progression":
+        fields = tuple(field for field in data[0] if field.rsplit("_", 1)[-1].isdigit())
+    elif kind in ("role-ai", "role-endurance"):
         def total(field, subset):
             return sum(max(0.0, float(row[field])) for row in subset)
 
@@ -381,7 +384,7 @@ def simulate(options, config, generated):
     output.mkdir(parents=True, exist_ok=True)
     if options.task in ("full", "quick"):
         counts = {kind: count for kind, count in COUNTS.items()
-                  if kind not in (*CALIBRATION_TASKS, "forge", "role-ai", "role-endurance")} if options.task == "full" else {
+                  if kind not in (*CALIBRATION_TASKS, "forge", "role-ai", "role-endurance", "progression")} if options.task == "full" else {
             "equipment": 360, "combat": 132, "boss": 40, "campaign": 4, "pickup": 132, "loot": 80,
         }
     elif options.task == "economy":
@@ -513,7 +516,7 @@ def main():
     options = parser.parse_args()
     if not 1 <= options.workers <= 8 or options.samples is not None and options.samples < 1:
         parser.error("Use positive sample counts and 1–8 workers.")
-    if options.reference and options.task not in ("forge", *CALIBRATION_TASKS, "role-ai", "role-endurance"):
+    if options.reference and options.task not in ("forge", *CALIBRATION_TASKS, "role-ai", "role-endurance", "progression"):
         parser.error("--reference is only available for Forge, calibration and enemy role benchmarks")
     options.out = options.out.resolve()
     options.config = options.config.resolve()

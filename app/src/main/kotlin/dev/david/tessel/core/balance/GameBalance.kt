@@ -2,7 +2,7 @@
 package dev.david.tessel.core.balance
 
 object GameBalance {
-    const val CHECKSUM = "0b94003a33a8d86ffd4b04ab906885e3d01232962879d0675c3aa48db7011aec"
+    const val CHECKSUM = "70ff6feddc22e2387d910773dca26ec03c768ec50518479402542548b86b7643"
     class ArsenalCrate(
         val singlePrice: Int,
         val bundlePrice: Int,
@@ -1063,10 +1063,10 @@ object GameBalance {
         const val healBase: Int = 8
         object Rarities {
             val COMMON = RarityTuning(50, 1, 100, 1.0)
-            val UNCOMMON = RarityTuning(27, 2, 120, 1.03)
-            val RARE = RarityTuning(15, 3, 150, 1.1)
-            val EPIC = RarityTuning(7, 4, 190, 1.15)
-            val LEGENDARY = RarityTuning(1, 5, 250, 1.2)
+            val UNCOMMON = RarityTuning(27, 1, 120, 1.03)
+            val RARE = RarityTuning(15, 1, 150, 1.1)
+            val EPIC = RarityTuning(7, 1, 190, 1.15)
+            val LEGENDARY = RarityTuning(1, 1, 250, 1.2)
             private val rows = arrayOf(
                 COMMON, UNCOMMON, RARE, EPIC, LEGENDARY,
             )

@@ -217,7 +217,7 @@ def check_relationships(data, schema):
     require(sum(r["weight"] for r in tiers.values()) == 100, "shop.rarities", "weights must sum to 100")
     strengths = [tiers[name]["strengthPercent"] for name in ("COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY")]
     require(strengths[0] == 100 and strengths == sorted(set(strengths)), "shop.rarities", "single-rank strength must increase from 100 percent")
-    require(tiers["COMMON"]["levels"] == 1, "shop.rarities.COMMON.levels", "a single remaining rank must always fit")
+    require(all(tier["levels"] == 1 for tier in tiers.values()), "shop.rarities", "each purchase must fill one rank")
     require(tiers["COMMON"]["weight"] >= 2 * shop["maxLuckShift"], "shop.maxLuckShift", "can make Common negative")
     bands = economy["clearBands"]
     order = schema["properties"]["economy"]["properties"]["clearBands"]["x-index"]
