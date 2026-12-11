@@ -267,8 +267,14 @@ class Shop {
         Upgrades.offered(upgrade, w.players.evolution[p], w.expandedSoloSkills)
 
     internal fun remainingLevels(w: World, p: Int, upgrade: Int): Int =
-        w.players.usefulCardLevels(p, upgrade, (rankCapacity(w, p, upgrade) - w.players.levels[p][upgrade]).coerceAtLeast(0),
+        usefulLevels(w, p, upgrade, legacyLock = false)
+
+    private fun usefulLevels(w: World, p: Int, upgrade: Int, legacyLock: Boolean): Int {
+        val capacity = rankCapacity(w, p, upgrade)
+        val limit = if (w.expandedSoloSkills && !legacyLock) Upgrades.soloRankLimit(capacity, w.stage) else capacity
+        return w.players.usefulCardLevels(p, upgrade, (limit - w.players.levels[p][upgrade]).coerceAtLeast(0),
             w.expandedSoloSkills)
+    }
 
     fun reservesOpen(w: World, p: Int): Boolean {
         if (w.expandedSoloSkills) return false
@@ -284,7 +290,8 @@ class Shop {
 
     fun levelsBought(w: World, p: Int, slot: Int): Int {
         val u = item(p, slot)
-        return if (u >= 0 && remainingLevels(w,p,u) > 0) 1 else 0
+        // A locked offer from an earlier build remains redeemable at its saved quote.
+        return if (u >= 0 && usefulLevels(w, p, u, legacyLock = locked(p, slot)) > 0) 1 else 0
     }
 
     private fun offerTier(w:World,p:Int,id:Int,tier:CardRarity):CardRarity {

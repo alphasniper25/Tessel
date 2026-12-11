@@ -24,6 +24,45 @@ class ExpandedSkillTreeTest {
         }
     }
 
+    @Test fun allShownSlotsBecomePurchasableByLateCampaign() {
+        for (capacity in 1..16) {
+            var previous = 0
+            for (stage in 1..50) {
+                val limit = Upgrades.soloRankLimit(capacity, stage)
+                assertTrue(limit in maxOf(1, previous)..capacity)
+                for (rank in 1..capacity) {
+                    assertEquals(rank <= limit, Upgrades.soloRankStage(rank, capacity) <= stage)
+                }
+                previous = limit
+            }
+            assertEquals(capacity, previous)
+        }
+    }
+
+    @Test fun overLimitLegacyRanksAndLockedQuoteSurviveUntilFutureSlotsOpen() {
+        val w = shop()
+        val id = Upgrades.DAMAGE
+        val capacity = w.shop.rankCapacity(w, 0, id)
+        val currentLimit = Upgrades.soloRankLimit(capacity, w.stage)
+        assertTrue(currentLimit < capacity)
+        val save = w.capture().apply {
+            stockSaved[0] = true
+            levels[0][id] = currentLimit
+            stock[0][0] = CardCode.pack(id, CardRarity.LEGENDARY)
+            locked[0][0] = true
+            quotes[0][0] = 33
+        }
+        w.restore(checkNotNull(Checkpoint.read(save.write())), 71, allowArsenal = true) { true }
+        assertEquals(0, w.shop.remainingLevels(w, 0, id))
+        assertEquals(1, w.shop.levelsBought(w, 0, 0))
+        assertTrue(w.shop.price(w, 0, 0) <= 33)
+        assertTrue(w.shop.buy(w, 0, 0))
+        assertEquals(currentLimit + 1, w.players.levels[0][id])
+        w.restore(checkNotNull(Checkpoint.read(w.capture().write())), 72, allowArsenal = true) { true }
+        assertEquals(currentLimit + 1, w.players.levels[0][id])
+        assertEquals(0, w.shop.remainingLevels(w, 0, id))
+    }
+
     @Test fun directSoloLanesFollowTheActualFrameAcrossEveryDifficulty() {
         for (frame in TankEvolution.entries) {
             val map = UpgradeNetwork.createWithEquipment(frame, emptyList(), expandedSolo = true)

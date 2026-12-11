@@ -618,6 +618,8 @@
     },
     "combatTree": {
       "soloRankBonus": 1,
+      "soloOpeningRanksPercent": 55,
+      "soloFinalRankStage": 46,
       "soloResistanceCapPercent": 45,
       "rareExtraSlots": 1,
       "legendaryExtraSlots": 2,

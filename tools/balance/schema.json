@@ -352,6 +352,8 @@
           "type": "object",
           "properties": {
             "soloRankBonus": {"type":"integer","minimum":0,"maximum":2},
+            "soloOpeningRanksPercent": {"type":"integer","minimum":25,"maximum":100},
+            "soloFinalRankStage": {"type":"integer","minimum":20,"maximum":49},
             "soloResistanceCapPercent": {"type":"integer","minimum":1,"maximum":60},
             "rareExtraSlots": {
               "type": "integer",

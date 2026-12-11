@@ -172,6 +172,23 @@ object Upgrades {
     }
 
 
+    private fun soloOpeningRanks(capacity: Int) =
+        (capacity * B.Arsenal.CombatTree.soloOpeningRanksPercent / 100).coerceAtLeast(1)
+
+    fun soloRankLimit(capacity: Int, stage: Int): Int {
+        val opening = soloOpeningRanks(capacity)
+        val span = B.Arsenal.CombatTree.soloFinalRankStage - 1
+        return opening + (capacity - opening) * (stage - 1).coerceIn(0, span) / span
+    }
+
+    fun soloRankStage(rank: Int, capacity: Int): Int {
+        val opening = soloOpeningRanks(capacity)
+        if (rank <= opening || rank > capacity) return 1
+        val later = capacity - opening
+        val span = B.Arsenal.CombatTree.soloFinalRankStage - 1
+        return 1 + ((rank - opening) * span + later - 1) / later
+    }
+
     // Compiled once. The hot simulation traverses only the relevant effect(s), without filtering or allocation.
     private class Contribution(val id: Int, val amount: Float)
     private val byStat = Array(UpgradeStat.entries.size) { i ->

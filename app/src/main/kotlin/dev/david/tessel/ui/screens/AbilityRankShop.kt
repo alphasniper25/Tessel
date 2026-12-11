@@ -259,6 +259,7 @@ private fun UpgradeInspector(shop:ShopView,id:Int,onClose:()->Unit,onBuy:(Int)->
     val cap = ArsenalUpgradeOpportunities.capacity(id, gearGrade, data.expandedSolo)
     val extra = cap - Upgrades.runCap(id, data.expandedSolo)
     val capacityLabel = if (extra > 0) "$cap (+$extra gear)" else cap.toString()
+    val nextRankStage = if (data.expandedSolo) Upgrades.soloRankStage(owned + 1, cap) else 1
     val tint=offer?.let{rarityColor(it.rarity,c.dark)}?:familyColor(Upgrades.family(id,shop.frame),c.dark)
     val canBuy=offer!=null&&offer.affordable&&!offer.maxed&&!shop.selfReady&&shop.perkOffers.isEmpty()
     val changed=if(offer!=null)data.forecasts[offer.slot].let{after->TankMetric.entries.filter{
@@ -270,7 +271,8 @@ private fun UpgradeInspector(shop:ShopView,id:Int,onClose:()->Unit,onBuy:(Int)->
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
                 Column(Modifier.weight(1f)){
                     FitText(Upgrades.cardName(id,shop.frame),18f,c.ink,Modifier.fillMaxWidth(),true)
-                    FitText(if(offer==null)"Not offered" else "${offer.rarity.label} · ${offer.rarity.strengthPercent}% strength",
+                    FitText(if(offer!=null)"${offer.rarity.label} · ${offer.rarity.strengthPercent}% strength"
+                        else if(nextRankStage>shop.stage) "Next rank at stage $nextRankStage" else "Not offered",
                         13f,tint,Modifier.fillMaxWidth())
                 }
                 SmallButton("×",onClose,Modifier.width(40.dp))
