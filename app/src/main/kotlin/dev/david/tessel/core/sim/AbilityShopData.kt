@@ -14,7 +14,8 @@ enum class TankMetric(val label:String,val unit:String){
     CRIT_POWER("Critical multiplier","x"), DRONE_REPLACE("Drone replacement","s"), DRONE_COUNT("Drone capacity",""),
     DRONE_HP("Drone durability","HP"), COMMAND_RANGE("Command range","u"), SHIELD("Shield recharge","s"),
     REGEN("Regeneration per HP","s"), SPEED("Movement","u/s"), WEALTH("Coin value bonus","%"),
-    MAGNET("Pickup radius","u"), HEAL("Shop heal","HP"), RETALIATION("Retaliation",""), PROJECTILE_SPEED("Bullet speed","u/s"), DRONE_SIZE("Drone diameter","u"), DRONE_TARGETS("Targets / contact","")
+    MAGNET("Pickup radius","u"), HEAL("Shop heal","HP"), RETALIATION("Retaliation",""), PROJECTILE_SPEED("Bullet speed","u/s"), DRONE_SIZE("Drone diameter","u"), DRONE_TARGETS("Targets / contact",""),
+    DAMAGE_RESISTANCE("Damage resistance","%"), PICKUP_EFFICIENCY("Pickup efficiency bonus","%"), DRONE_SPEED("Drone speed","u/s")
 }
 /** Additional native workshop values. The co-op packet retains its original metric array. */
 data class TankLiveExtras(
@@ -30,8 +31,10 @@ class AbilityShopData(
     val ranks:IntArray,val caps:IntArray,val metrics:FloatArray,val forecasts:Array<FloatArray>,
     val opportunityGrades: List<Int> = emptyList(),
     val liveExtras: TankLiveExtras? = null,
+    val expandedSolo: Boolean = false,
 ){
     companion object{
+        internal const val COOP_METRIC_COUNT = 24
         internal fun values(p:PlayerState,seat:Int):FloatArray{
             val f=p.evolution[seat]
             val a=FloatArray(TankMetric.entries.size){Float.NaN}
@@ -42,6 +45,8 @@ class AbilityShopData(
             put(TankMetric.SPEED,p.moveSpeed(seat));put(TankMetric.WEALTH,p.wealth(seat)*100f)
             put(TankMetric.MAGNET,p.magnet(seat))
             put(TankMetric.HEAL,p.shopHeal(seat).toFloat())
+            put(TankMetric.DAMAGE_RESISTANCE,p.damageResistance(seat)*100f)
+            put(TankMetric.PICKUP_EFFICIENCY,p.pickupEfficiency(seat).toFloat())
             if(f.melee)put(TankMetric.SHIELD,p.shieldTicks(seat)/TICK_HZ.toFloat())
             else if(f.drones){
                 val d=f.droneSpec!!
@@ -49,6 +54,7 @@ class AbilityShopData(
                 put(TankMetric.DRONE_COUNT,d.cap.toFloat());put(TankMetric.DRONE_HP,p.droneHealth(seat).toFloat())
                 put(TankMetric.COMMAND_RANGE,p.droneCommandRange(seat))
                 put(TankMetric.DRONE_SIZE,p.droneRadius(seat)*2f);put(TankMetric.DRONE_TARGETS,p.droneTargets(seat).toFloat())
+                put(TankMetric.DRONE_SPEED,p.droneSpeed(seat))
             }else{
                 put(TankMetric.DPS,p.damagePerSecond(seat));put(TankMetric.RELOAD,1f/p.fireRate(seat))
                 put(TankMetric.RANGE,p.range(seat));put(TankMetric.SIZE,p.bulletRadius(seat)*2f)
@@ -59,10 +65,9 @@ class AbilityShopData(
         }
         fun capture(w:World,seat:Int,scratch:PlayerState):AbilityShopData{
             val pl=w.players;val f=pl.evolution[seat];val ranks=pl.levels[seat].copyOf()
-            val reservesOpen=w.shop.reservesOpen(w,seat)
             val caps=IntArray(Upgrades.count){id->
-                if(!Upgrades.offered(id,f)||(!Upgrades.availableAt(id,w.stage)&&!(reservesOpen && id in Upgrades.RESERVE_POWER..Upgrades.RESERVE_DRIVE)&&ranks[id]==0))-1
-                else ranks[id]+pl.usefulCardLevels(seat,id,(w.shop.rankCapacity(w,seat,id)-ranks[id]).coerceAtLeast(0))
+                if(!w.shop.offered(w,seat,id)||(!w.shop.available(w,seat,id)&&ranks[id]==0))-1
+                else ranks[id]+w.shop.remainingLevels(w,seat,id)
             }
 
             scratch.runLayers[0]=pl.runLayers[seat]
@@ -78,7 +83,7 @@ class AbilityShopData(
                 val id=w.shop.item(seat,slot);val levels=w.shop.levelsBought(w,seat,slot)
                 pl.rankPowerBonus[seat].copyInto(scratch.rankPowerBonus[0]);scratch.cardQuality[0]=pl.cardQuality[seat]
                 ranks.copyInto(scratch.levels[0]);scratch.hp[0]=pl.hp[seat];scratch.maxHp[0]=pl.maxHp[seat]
-                if(id>=0&&levels>0&&Upgrades.offered(id,f)){
+                if(id>=0&&levels>0&&w.shop.offered(w,seat,id)){
                     scratch.levels[0][id]+=levels
                     val tier=w.shop.rarity(seat,slot)
                     scratch.cardQuality[0]=UpgradeOffers.withQuality(scratch.cardQuality[0],id,tier)
@@ -102,26 +107,27 @@ class AbilityShopData(
             }
             val extras = TankLiveExtras(
                 projectilesPerVolley = if (f.drones || f.melee) 0 else pl.volley(seat),
-                resistancePercent = pl.arsenalBonus(seat, ArsenalStat.RESISTANCE),
+                resistancePercent = pl.damageResistance(seat) * 100f,
                 pickupEfficiencyPercent = pl.pickupEfficiency(seat),
                 experiencePercent = pl.equipmentExperience(seat),
                 ability = ability?.name,
                 recoverySeconds = recovery,
             )
-            return AbilityShopData(ranks,caps,metrics,forecasts,grades,extras)
+            return AbilityShopData(ranks,caps,metrics,forecasts,grades,extras,w.expandedSoloSkills)
         }
         fun read(buf:ByteBuffer):AbilityShopData{
-            val ranks=IntArray(Upgrades.count){buf.get().toInt() and 255}
-            val caps=IntArray(Upgrades.count){buf.get().toInt()}
-            val metrics=FloatArray(TankMetric.entries.size){buf.float}
-            val forecasts=Array(SHOP_SLOTS){FloatArray(TankMetric.entries.size){buf.float}}
+            val ranks=IntArray(Upgrades.count){if(it<Upgrades.COOP_UPGRADE_COUNT)buf.get().toInt() and 255 else 0}
+            val caps=IntArray(Upgrades.count){if(it<Upgrades.COOP_UPGRADE_COUNT)buf.get().toInt() else -1}
+            fun readMetrics()=FloatArray(TankMetric.entries.size){if(it<COOP_METRIC_COUNT)buf.float else Float.NaN}
+            val metrics=readMetrics()
+            val forecasts=Array(SHOP_SLOTS){readMetrics()}
             return AbilityShopData(ranks,caps,metrics,forecasts)
         }
     }
     fun write(buf:ByteBuffer){
-        for(n in ranks)buf.put(n.coerceIn(0,127).toByte())
-        for(n in caps)buf.put(n.coerceIn(-1,127).toByte())
-        for(v in metrics)buf.putFloat(v)
-        for(row in forecasts)for(v in row)buf.putFloat(v)
+        for(i in 0 until Upgrades.COOP_UPGRADE_COUNT)buf.put(ranks[i].coerceIn(0,127).toByte())
+        for(i in 0 until Upgrades.COOP_UPGRADE_COUNT)buf.put(caps[i].coerceIn(-1,127).toByte())
+        for(i in 0 until COOP_METRIC_COUNT)buf.putFloat(metrics[i])
+        for(row in forecasts)for(i in 0 until COOP_METRIC_COUNT)buf.putFloat(row[i])
     }
 }

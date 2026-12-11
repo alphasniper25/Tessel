@@ -51,7 +51,8 @@ class Checkpoint(
     val locked = Array(MAX_PLAYERS) { BooleanArray(SHOP_SLOTS) }
     val quotes = Array(MAX_PLAYERS) { IntArray(SHOP_SLOTS) }
     val stockSaved = BooleanArray(MAX_PLAYERS)
-    internal var loadedUpgradeCount = Upgrades.count
+    internal var loadedUpgradeCount = Upgrades.COOP_UPGRADE_COUNT
+    internal var expandedSoloSkills = false
     val lastEvolutionStage = IntArray(MAX_PLAYERS)
     val upgradeSpent = Array(MAX_PLAYERS) { IntArray(Upgrades.count) }
     val evolution = Array(MAX_PLAYERS) { dev.david.tessel.core.content.TankEvolution.BASIC }
@@ -135,11 +136,14 @@ class Checkpoint(
             .put(84).put(82).put(1).putLong(id.mostSignificantBits).putLong(id.leastSignificantBits).put(raw).array()
     }
     private fun writeLegacy(): ByteArray {
-        val buf = ByteBuffer.allocate(88 + players * (190 + Upgrades.count * 8 + SHOP_SLOTS * 6 + ExpansionProfile.BYTES + 18)).order(ByteOrder.LITTLE_ENDIAN)
+        val upgradeCount = if (players == 1 && expandedSoloSkills) Upgrades.count else Upgrades.COOP_UPGRADE_COUNT
+        val buf = ByteBuffer.allocate(88 + players * (190 + upgradeCount * 8 + SHOP_SLOTS * 6 + ExpansionProfile.BYTES + 18)).order(ByteOrder.LITTLE_ENDIAN)
         buf.put('T'.code.toByte())
         buf.put('C'.code.toByte())
         val commands=(0 until players).any { expansionProfiles[it].hasDroneCommands() }
-        val finished=commands || (0 until players).any{p->rankPowerBonus[p].any{it>0} || runLayers[p].extraRanks!=0}
+        val finished=commands || (0 until players).any{p->
+            (0 until upgradeCount).any { rankPowerBonus[p][it] > 0 } || runLayers[p].extraRanks!=0
+        }
         val fitted=finished || (0 until players).any{expansionProfiles[it].hasFittings()}
         val graded=fitted || (0 until players).any{cardQuality[it]!=0}
         val layered=graded || (0 until players).any { runLayers[it].gates != 0 }
@@ -151,7 +155,7 @@ class Checkpoint(
         buf.put(players.toByte())
         buf.put((if (inShop) 1 else 0).toByte())
         buf.putShort(bossesDown.toShort())
-        buf.put(Upgrades.count.toByte())
+        buf.put(upgradeCount.toByte())
         buf.put(SHOP_SLOTS.toByte())
         for (p in 0 until players) {
             buf.put((if (present[p]) 1 else 0).toByte())
@@ -170,7 +174,7 @@ class Checkpoint(
             buf.putInt(taken[p])
             buf.putInt(downs[p])
             buf.putInt(revived[p])
-            for (u in 0 until Upgrades.count) buf.put(levels[p][u].toByte())
+            for (u in 0 until upgradeCount) buf.put(levels[p][u].toByte())
             for (slot in 0 until SHOP_SLOTS) buf.putShort(stock[p][slot].toShort())
             buf.putInt(rerolls[p])
             buf.put(heals[p].toByte())
@@ -181,7 +185,7 @@ class Checkpoint(
             buf.putShort(appearance[p].code().toShort())
             buf.put(evolution[p].ordinal.toByte())
             buf.putShort(lastEvolutionStage[p].toShort())
-            for(u in 0 until Upgrades.count) buf.putInt(upgradeSpent[p][u])
+            for(u in 0 until upgradeCount) buf.putInt(upgradeSpent[p][u])
             buf.put(if (stockSaved[p]) 1.toByte() else 0.toByte())
             for (slot in 0 until SHOP_SLOTS) {
                 buf.put(if (locked[p][slot]) 1.toByte() else 0.toByte())
@@ -195,7 +199,7 @@ class Checkpoint(
         if(expanded){buf.putInt(0x4558504E);for(p in 0 until players){expansionProfiles[p].write(buf,fitted,commands);buf.putShort(techniqueCooldown[p].coerceIn(0,6000).toShort())}}
         if(layered)for(p in 0 until players)runLayers[p].write(buf,finished)
         if(graded)for(p in 0 until players)buf.putInt(cardQuality[p])
-        if(finished)for(p in 0 until players)for (bonus in rankPowerBonus[p]) buf.putShort(bonus.toShort())
+        if(finished)for(p in 0 until players)for (u in 0 until upgradeCount)buf.putShort(rankPowerBonus[p][u].toShort())
         val out = ByteArray(buf.position())
         buf.flip()
         buf.get(out)
@@ -274,6 +278,7 @@ class Checkpoint(
                 val slots = buf.get().toInt() and 0xFF
                 val cp = Checkpoint(difficulty, stage, tick, players, inShop, bosses)
                 cp.loadedUpgradeCount = upgrades
+                cp.expandedSoloSkills = players == 1 && upgrades > Upgrades.COOP_UPGRADE_COUNT
                 for (p in 0 until players) {
                     cp.present[p] = buf.get().toInt() != 0
                     cp.ids[p] = buf.long
@@ -355,14 +360,17 @@ class Checkpoint(
                     for(p in 0 until players){cp.expansionProfiles[p]=ExpansionProfile.read(buf,legacy,format>=FITTING_FORMAT,format>=COMMAND_FORMAT);if(!legacy)cp.techniqueCooldown[p]=(buf.short.toInt() and 65535).coerceAtMost(6000)}
                     if(format>=LAYER_FORMAT)for(p in 0 until players)cp.runLayers[p]=dev.david.tessel.core.content.RunLayers.read(buf)
                     if(format>=QUALITY_FORMAT)for(p in 0 until players)cp.cardQuality[p]=buf.int.also{require(dev.david.tessel.core.content.UpgradeOffers.validQuality(it))}
-                    if (format >= FINISH_FORMAT) for (p in 0 until players) for (id in 0 until Upgrades.count) {
+                    if (format >= FINISH_FORMAT) for (p in 0 until players) for (id in 0 until upgrades) {
                         val bonus = if (format == FINISH_FORMAT) {
                             val code = buf.get().toInt()
                             require(code in 0..5)
                             if (code == 0) 0 else dev.david.tessel.core.content.CardRarity.entries[code-1].strengthPercent - 100
                         } else buf.short.toInt()
-                        require(bonus in 0..(cp.levels[p][id]*150))
-                        cp.rankPowerBonus[p][id] = bonus
+                        require(bonus >= 0)
+                        if (id < Upgrades.count) {
+                            require(bonus <= cp.levels[p][id]*150)
+                            cp.rankPowerBonus[p][id] = bonus
+                        }
                     }
                     require(!buf.hasRemaining())
                 }else if(format==8&&buf.remaining()==4+players*8){

@@ -8,16 +8,16 @@ import dev.david.tessel.core.equipment.ArsenalSlot
 /** Frozen campaign equipment opens ranks in existing lanes and modestly favors matching offers. */
 internal object ArsenalUpgradeOpportunities {
     private val bySlot = mapOf(
-        ArsenalSlot.ENGINE to setOf(Upgrades.SPEED, Upgrades.AFTERBURNER, Upgrades.RESERVE_DRIVE),
+        ArsenalSlot.ENGINE to setOf(Upgrades.SPEED, Upgrades.AFTERBURNER),
         ArsenalSlot.BODY to setOf(Upgrades.MAX_HEALTH, Upgrades.TITAN_PLATING, Upgrades.REGEN,
-            Upgrades.SHIELD_RECHARGE, Upgrades.RESERVE_HULL),
+            Upgrades.SHIELD_RECHARGE, Upgrades.DAMAGE_RESISTANCE),
         ArsenalSlot.BARREL to setOf(Upgrades.FIRE_RATE, Upgrades.RANGE, Upgrades.CALIBER, Upgrades.CANNON_CYCLE),
         ArsenalSlot.AMMO to setOf(Upgrades.DAMAGE, Upgrades.VELOCITY, Upgrades.PIERCE, Upgrades.CORE_BREAKER,
             Upgrades.CRITICAL_DAMAGE, Upgrades.CANNON_PAYLOAD, Upgrades.RAM_DAMAGE),
-        ArsenalSlot.TRACKS to setOf(Upgrades.SPEED, Upgrades.MAGNET, Upgrades.AFTERBURNER),
+        ArsenalSlot.TRACKS to setOf(Upgrades.SPEED, Upgrades.MAGNET, Upgrades.AFTERBURNER, Upgrades.PICKUP_EFFICIENCY),
         ArsenalSlot.MODULE to setOf(Upgrades.WEALTH, Upgrades.MAGNET, Upgrades.HEAL_POWER, Upgrades.FIELD_MEDIC,
             Upgrades.SCAVENGER, Upgrades.DRONE_POWER, Upgrades.DRONE_RELAY, Upgrades.PHASE_CAPACITOR,
-            Upgrades.GUARDIAN_KIT),
+            Upgrades.GUARDIAN_KIT, Upgrades.DRONE_SPEED),
     )
     private val damageLanes = setOf(Upgrades.DAMAGE, Upgrades.FIRE_RATE, Upgrades.PIERCE, Upgrades.DRONE_POWER)
     private fun rarityGrade(rarity: ArsenalRarity) = rarity.id + 1
@@ -28,8 +28,8 @@ internal object ArsenalUpgradeOpportunities {
         } else 0
     } ?: 0
 
-    fun capacity(upgrade: Int, grade: Int): Int {
-        val base = Upgrades.runCap(upgrade)
+    fun capacity(upgrade: Int, grade: Int, expandedSolo: Boolean = false): Int {
+        val base = Upgrades.runCap(upgrade, expandedSolo)
         val bonus = when {
             grade >= rarityGrade(ArsenalRarity.LEGENDARY) -> CombatTree.legendaryExtraSlots
             grade >= rarityGrade(ArsenalRarity.RARE) -> CombatTree.rareExtraSlots

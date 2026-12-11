@@ -68,10 +68,11 @@ class OfferStrengthTest {
             val pilot = w.players
             val shop = w.shop
             val upgrade = Upgrades.DAMAGE
+            w.enableExpandedSoloSkills()
             pilot.applySoloArsenal(loadout, newRun = false)
             for (id in 0 until Upgrades.count) pilot.levels[0][id] = shop.rankCapacity(w, 0, id)
             val capacity = pilot.levels[0][upgrade]
-            assertEquals(Upgrades.runCap(upgrade) + if (loadout.items.isEmpty()) 0 else 1, capacity)
+            assertEquals(Upgrades.runCap(upgrade, expandedSolo = true) + if (loadout.items.isEmpty()) 0 else 1, capacity)
             pilot.levels[0][upgrade]--
             shop.open(w)
 

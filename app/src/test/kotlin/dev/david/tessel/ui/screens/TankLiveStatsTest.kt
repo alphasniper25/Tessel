@@ -59,7 +59,7 @@ class TankLiveStatsTest {
         world.devOpenShop()
         val data = world.shop.abilityData(world, 0)
         assertEquals(2, data.liveExtras?.projectilesPerVolley)
-        val wireBytes = Upgrades.count * 2 + (SHOP_SLOTS + 1) * 24 * Float.SIZE_BYTES
+        val wireBytes = 31 * 2 + (SHOP_SLOTS + 1) * 24 * Float.SIZE_BYTES
         val packet = ByteBuffer.allocate(wireBytes)
         data.write(packet)
         assertEquals(wireBytes, packet.position())
@@ -67,6 +67,8 @@ class TankLiveStatsTest {
         val decoded = AbilityShopData.read(packet)
         assertFalse(packet.hasRemaining())
         assertNull(decoded.liveExtras)
-        assertArrayEquals(data.metrics, decoded.metrics, 0f)
+        assertArrayEquals(data.metrics.copyOf(24), decoded.metrics.copyOf(24), 0f)
+        assertTrue(decoded.metrics.drop(24).all { it.isNaN() })
+        assertTrue(decoded.caps.drop(Upgrades.COOP_UPGRADE_COUNT).all { it == -1 })
     }
 }

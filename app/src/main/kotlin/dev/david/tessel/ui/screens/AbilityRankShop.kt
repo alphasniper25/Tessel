@@ -256,8 +256,8 @@ private fun UpgradeInspector(shop:ShopView,id:Int,onClose:()->Unit,onBuy:(Int)->
     val offer=shop.offers.firstOrNull{!it.empty&&it.upgradeId==id}
     val owned = data.ranks[id]
     val gearGrade = data.opportunityGrades.getOrElse(id) { 0 }
-    val cap = ArsenalUpgradeOpportunities.capacity(id, gearGrade)
-    val extra = cap - Upgrades.runCap(id)
+    val cap = ArsenalUpgradeOpportunities.capacity(id, gearGrade, data.expandedSolo)
+    val extra = cap - Upgrades.runCap(id, data.expandedSolo)
     val capacityLabel = if (extra > 0) "$cap (+$extra gear)" else cap.toString()
     val tint=offer?.let{rarityColor(it.rarity,c.dark)}?:familyColor(Upgrades.family(id,shop.frame),c.dark)
     val canBuy=offer!=null&&offer.affordable&&!offer.maxed&&!shop.selfReady&&shop.perkOffers.isEmpty()
@@ -326,8 +326,8 @@ private fun UpgradeInspector(shop:ShopView,id:Int,onClose:()->Unit,onBuy:(Int)->
 @Composable
 fun AbilityRankShop(shop:ShopView,onBuy:(Int)->Unit,onLock:(Int,Boolean)->Unit,session:UpgradeMapSession=rememberUpgradeMapSession()){
     val data = shop.ability ?: return
-    val map = remember(shop.frame, data.opportunityGrades) {
-        UpgradeNetwork.createWithEquipment(shop.frame, data.opportunityGrades)
+    val map = remember(shop.frame, data.opportunityGrades, data.expandedSolo) {
+        UpgradeNetwork.createWithEquipment(shop.frame, data.opportunityGrades, data.expandedSolo)
     }
     LaunchedEffect(shop.frame){session.useFrame(shop.frame)}
     val camera=if(session.frame==shop.frame.ordinal)session.camera else UpgradeMapCamera()

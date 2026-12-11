@@ -72,14 +72,13 @@ class ArsenalCampaignTest {
         assertEquals(ArsenalLoadout.EMPTY, restoredWithoutEquipment.players.soloArsenal)
     }
 
-    @Test fun emptyLoadoutKeepsHistoricalOffersAndRejectsRetiredPurchases() {
-        val original = World(seed = 7)
+    @Test fun emptyLoadoutKeepsTheBaseTreeAndRejectsRetiredPurchases() {
         val world = World(seed = 7)
         world.players.applySoloArsenal(ArsenalLoadout.EMPTY, newRun = true, progress = ArsenalRunProgress.EMPTY)
-        original.devOpenShop()
         world.devOpenShop()
         val shop = world.shop
-        assertEquals((0 until SHOP_SLOTS).map { original.shop.raw(0, it) }, (0 until SHOP_SLOTS).map { shop.raw(0, it) })
+        assertTrue(shop.abilityData(world, 0).expandedSolo)
+        assertTrue((0 until SHOP_SLOTS).all { shop.item(0, it) >= 0 && !Upgrades.isReserve(shop.item(0, it)) })
         world.players.coins[0] = 100_000
         val slot = (0 until SHOP_SLOTS).first { shop.canBuy(world, 0, it) }
         val card = shop.item(0, slot)
@@ -109,10 +108,10 @@ class ArsenalCampaignTest {
         assertTrue(speedCap > Upgrades.runCap(Upgrades.SPEED))
         assertEquals(engine.rarity.id + 1, shop.opportunityGrade(world, 0, Upgrades.SPEED))
         assertEquals(0, shop.opportunityGrade(world, 0, Upgrades.WEALTH))
-        assertEquals(Upgrades.runCap(Upgrades.WEALTH), shop.rankCapacity(world, 0, Upgrades.WEALTH))
+        assertEquals(Upgrades.runCap(Upgrades.WEALTH, expandedSolo = true), shop.rankCapacity(world, 0, Upgrades.WEALTH))
         assertEquals(0, shop.opportunityGrade(world, 1, Upgrades.DAMAGE))
         val data = shop.abilityData(world, 0)
-        val map = UpgradeNetwork.createWithEquipment(TankEvolution.BASIC, data.opportunityGrades)
+        val map = UpgradeNetwork.createWithEquipment(TankEvolution.BASIC, data.opportunityGrades, data.expandedSolo)
         assertEquals(speedCap, map.lanes.first { it.id == Upgrades.SPEED }.nodes.size)
 
         pilot.levels[0][Upgrades.DAMAGE] = cap - 1

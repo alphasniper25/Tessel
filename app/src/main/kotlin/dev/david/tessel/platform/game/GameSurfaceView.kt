@@ -633,6 +633,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         if (withDev) lastDevScenario = scenario
         applyDev()
         world.reset(players = 1, seed = SystemClock.elapsedRealtimeNanos(), difficulty = difficulty)
+        world.enableExpandedSoloSkills()
         val enemyTrial = scenario.enemyTrial.takeIf { withDev }
         world.enemyAiDiagnosticsEnabled = enemyTrial?.showDiagnostics == true
         enemyTrialFlow.value = enemyTrial != null

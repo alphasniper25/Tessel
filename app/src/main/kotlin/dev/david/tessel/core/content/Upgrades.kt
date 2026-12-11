@@ -5,7 +5,7 @@ import dev.david.tessel.core.balance.GameBalance as B
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
-enum class UpgradeStat { DAMAGE, DAMAGE_BONUS, FIRE_RATE, VOLLEY, VELOCITY, PIERCE, RANGE, SPEED, SPEED_BONUS, MAX_HP, WEALTH, MAGNET, CALIBER, RAM, HEAL, REGEN, SHIELD_RECHARGE, DRONE_POWER, CRIT_CHANCE, CRIT_POWER }
+enum class UpgradeStat { DAMAGE, DAMAGE_BONUS, FIRE_RATE, VOLLEY, VELOCITY, PIERCE, RANGE, SPEED, SPEED_BONUS, MAX_HP, WEALTH, MAGNET, CALIBER, RAM, HEAL, REGEN, SHIELD_RECHARGE, DRONE_POWER, CRIT_CHANCE, CRIT_POWER, DAMAGE_RESISTANCE, PICKUP_EFFICIENCY, DRONE_SPEED }
 
 data class StatEffect(val stat: UpgradeStat, val amount: Float)
 
@@ -57,12 +57,17 @@ object Upgrades {
     const val CRITICAL_DAMAGE=28
     const val CANNON_CYCLE=29
     const val CANNON_PAYLOAD=30
+    // The original co-op packet has a fixed 31-lane payload.
+    const val COOP_UPGRADE_COUNT=31
+    const val DAMAGE_RESISTANCE=31
+    const val PICKUP_EFFICIENCY=32
+    const val DRONE_SPEED=33
 
     private val defs = arrayOf(
         UpgradeDef("Damage", "+15% base weapon damage: bullets, drones or ram impact", B.Shop.Upgrades.DAMAGE, stat = UpgradeStat.DAMAGE),
         UpgradeDef("Fire Rate", "+10% shot or drone replacement rate", B.Shop.Upgrades.FIRE_RATE, stat = UpgradeStat.FIRE_RATE),
         UpgradeDef("Multishot", "One more bullet per shot", B.Shop.Upgrades.MULTISHOT, stat = UpgradeStat.VOLLEY),
-        UpgradeDef("Velocity", "+10% bullet speed", B.Shop.Upgrades.VELOCITY, stat = UpgradeStat.VELOCITY),
+        UpgradeDef("Projectile Speed", "+10% bullet speed", B.Shop.Upgrades.VELOCITY, stat = UpgradeStat.VELOCITY),
         UpgradeDef("Pierce", "Bullets go through one more enemy", B.Shop.Upgrades.PIERCE, stat = UpgradeStat.PIERCE),
         UpgradeDef("Range", "+12% bullet range; drones gain half as much command range", B.Shop.Upgrades.RANGE, stat = UpgradeStat.RANGE),
         UpgradeDef("Speed", "+6% move speed", B.Shop.Upgrades.SPEED, family = CardFamily.MOBILITY, stat = UpgradeStat.SPEED),
@@ -90,6 +95,11 @@ object Upgrades {
         UpgradeDef("Critical Damage","+0.15x critical hit multiplier", B.Shop.Upgrades.CRITICAL_DAMAGE,stat=UpgradeStat.CRIT_POWER),
         UpgradeDef("Cannon Cycle","+8% cannon firing rate", B.Shop.Upgrades.CANNON_CYCLE,stat=UpgradeStat.FIRE_RATE),
         UpgradeDef("Heavy Payload","+8% base cannon damage; +10% projectile size", B.Shop.Upgrades.CANNON_PAYLOAD,stat=UpgradeStat.DAMAGE,secondaryStat=UpgradeStat.CALIBER),
+        UpgradeDef("Damage Resistance", "Reduces incoming campaign damage", B.Shop.Upgrades.DAMAGE_RESISTANCE,
+            family=CardFamily.HEALTH,stat=UpgradeStat.DAMAGE_RESISTANCE),
+        UpgradeDef("Pickup Efficiency", "Recovers additional coins from collected pickups", B.Shop.Upgrades.PICKUP_EFFICIENCY,
+            family=CardFamily.ECONOMY,stat=UpgradeStat.PICKUP_EFFICIENCY),
+        UpgradeDef("Drone Speed", "Increases drone movement speed", B.Shop.Upgrades.DRONE_SPEED,stat=UpgradeStat.DRONE_SPEED),
     )
 
     val count get() = defs.size
@@ -97,14 +107,23 @@ object Upgrades {
     fun availableAt(id: Int, stage: Int) = id in 0 until count && stage>=firstStage(id)
     private enum class Availability { ALL, NON_MELEE, MELEE, HEAVY, DRONE, RETIRED }
     private val availability = Array(count) { Availability.valueOf(B.Shop.Upgrades[it].availability) }
-    fun offered(id: Int, frame: TankEvolution): Boolean = when (availability.getOrNull(id)) {
-        Availability.ALL -> true
-        Availability.NON_MELEE -> !frame.melee
-        Availability.MELEE -> frame.melee
-        Availability.HEAVY -> frame.heavyCannon
-        Availability.DRONE -> frame.drones
-        Availability.RETIRED, null -> false
+    fun isReserve(id: Int): Boolean = id in RESERVE_POWER..RESERVE_DRIVE
+    fun offered(id: Int, frame: TankEvolution, expandedSolo: Boolean = false): Boolean {
+        if (expandedSolo && isReserve(id)) return false
+        if (!expandedSolo && id >= COOP_UPGRADE_COUNT) return false
+        if (expandedSolo && id == VELOCITY) return !frame.melee && !frame.drones
+        return when (availability.getOrNull(id)) {
+            Availability.ALL -> true
+            Availability.NON_MELEE -> !frame.melee
+            Availability.MELEE -> frame.melee
+            Availability.HEAVY -> frame.heavyCannon
+            Availability.DRONE -> frame.drones
+            Availability.RETIRED, null -> false
+        }
     }
+
+    fun retainsPurchased(id: Int, frame: TankEvolution, expandedSolo: Boolean): Boolean =
+        isReserve(id) || offered(id, frame, expandedSolo) || frame == TankEvolution.BASIC && (id == MULTISHOT || id == VELOCITY)
     /** Mixed hull upgrades stay useful to all frames, but retaliation is melee-only. */
     fun family(id:Int,frame:TankEvolution)=if(id==TITAN_PLATING&&!frame.melee)CardFamily.HEALTH else of(id).family
     // The rank ID, price and ownership stay the same when the weapon changes.
@@ -143,7 +162,14 @@ object Upgrades {
         }
         return when(id){DAMAGE->"+${15*n}% damage per bullet";CORE_BREAKER->"+80% bullet damage";else->blurb(id,levels)}
     }
-    fun runCap(id: Int) = B.Shop.Upgrades[id].runCap
+    private val expandedDirect = setOf(DAMAGE,FIRE_RATE,PIERCE,RANGE,SPEED,MAX_HEALTH,WEALTH,MAGNET,CALIBER,RAM_DAMAGE,
+        HEAL_POWER,REGEN,SHIELD_RECHARGE,DRONE_POWER,CRITICAL_CHANCE,CRITICAL_DAMAGE,CANNON_CYCLE,CANNON_PAYLOAD)
+
+    fun runCap(id: Int, expandedSolo: Boolean = false): Int {
+        val tuning = B.Shop.Upgrades[id]
+        val extra = if (expandedSolo && id in expandedDirect) B.Arsenal.CombatTree.soloRankBonus else 0
+        return (tuning.runCap + extra).coerceAtMost(tuning.maxLevel)
+    }
 
 
     // Compiled once. The hot simulation traverses only the relevant effect(s), without filtering or allocation.
@@ -209,6 +235,15 @@ object Upgrades {
 
     /** What [levels] levels bought together add, for a rare upgrade's card. */
     fun blurb(id: Int, levels: Int): String {
+        if(id in DAMAGE_RESISTANCE..DRONE_SPEED) {
+            val tenths = (defs[id].step * levels * 1000f).roundToInt()
+            val percent = if (tenths % 10 == 0) "${tenths / 10}" else "${tenths / 10}.${tenths % 10}"
+            return when(id) {
+                DAMAGE_RESISTANCE -> "+$percent percentage points damage resistance"
+                PICKUP_EFFICIENCY -> "+$percent percentage points pickup efficiency"
+                else -> "+$percent% drone movement speed"
+            }
+        }
         if(id==CRITICAL_CHANCE)return "+${3*levels} percentage points critical hit chance"
         if(id==CRITICAL_DAMAGE)return "+${(15*levels)/100f}x critical hit multiplier"
         if(id==CANNON_CYCLE)return "+${8*levels}% cannon firing rate"

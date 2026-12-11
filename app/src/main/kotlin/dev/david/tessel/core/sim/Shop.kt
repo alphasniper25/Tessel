@@ -113,7 +113,7 @@ class Shop {
             val next=TankEvolution.fromReward(chosen) ?: return false
             if(next !in TankEvolution.options(pl.evolution[p],w.stage)) return false
             // Refund legacy multishot; pre-evolution gun cards have a use in melee except these incompatible effects.
-            for(u in 0 until Upgrades.count) if(!Upgrades.offered(u,next) && pl.levels[p][u]>0){
+            for(u in 0 until Upgrades.count) if(!Upgrades.retainsPurchased(u,next,w.expandedSoloSkills) && pl.levels[p][u]>0){
                 // Refund actual spend; legacy saves estimate from uninflated base prices.
                 pl.coins[p] = dev.david.tessel.core.content.CampaignEconomy.addCoins(pl.coins[p], (pl.upgradeSpent[p][u]*B.Shop.refundShare).toInt())
                 pl.upgradeSpent[p][u]=0
@@ -213,18 +213,18 @@ class Shop {
         val used=mutableSetOf<Int>()
         for(slot in 0 until SHOP_SLOTS){
             val raw=requested.getOrElse(slot){-1};val id=CardCode.item(raw)
-            if(id>=0&&Upgrades.offered(id,w.players.evolution[0])&&remainingLevels(w,0,id)>0&&used.add(id))stock[0][slot]=CardCode.pack(id,offerTier(w,0,id,CardCode.tier(raw)))
+            if(id>=0&&offered(w,0,id)&&remainingLevels(w,0,id)>0&&used.add(id))stock[0][slot]=CardCode.pack(id,offerTier(w,0,id,CardCode.tier(raw)))
         }
         // Preserve the original random choices where they do not conflict with a forced node.
         for(slot in 0 until SHOP_SLOTS){
             if(stock[0][slot]>=0)continue
             val id=CardCode.item(original[slot])
-            if(id>=0&&Upgrades.offered(id,w.players.evolution[0])&&remainingLevels(w,0,id)>0&&used.add(id))stock[0][slot]=original[slot]
+            if(id>=0&&offered(w,0,id)&&remainingLevels(w,0,id)>0&&used.add(id))stock[0][slot]=original[slot]
         }
         for(slot in 0 until SHOP_SLOTS){
             if(item(0,slot)>=0)continue
             val candidates=(0 until Upgrades.count).filter { id->
-                id !in used&&Upgrades.availableAt(id,w.stage)&&Upgrades.offered(id,w.players.evolution[0])&&
+                id !in used&&Upgrades.availableAt(id,w.stage)&&offered(w,0,id)&&
                     remainingLevels(w,0,id)>0
             }
             if(candidates.isNotEmpty()){
@@ -261,12 +261,17 @@ class Shop {
         if (p == 0 && w.playerCount == 1) ArsenalUpgradeOpportunities.grade(w.players.soloArsenal, upgrade) else 0
 
     internal fun rankCapacity(w: World, p: Int, upgrade: Int): Int =
-        ArsenalUpgradeOpportunities.capacity(upgrade, opportunityGrade(w, p, upgrade))
+        ArsenalUpgradeOpportunities.capacity(upgrade, opportunityGrade(w, p, upgrade), w.expandedSoloSkills)
 
-    private fun remainingLevels(w: World, p: Int, upgrade: Int): Int =
-        w.players.usefulCardLevels(p, upgrade, (rankCapacity(w, p, upgrade) - w.players.levels[p][upgrade]).coerceAtLeast(0))
+    internal fun offered(w: World, p: Int, upgrade: Int): Boolean =
+        Upgrades.offered(upgrade, w.players.evolution[p], w.expandedSoloSkills)
+
+    internal fun remainingLevels(w: World, p: Int, upgrade: Int): Int =
+        w.players.usefulCardLevels(p, upgrade, (rankCapacity(w, p, upgrade) - w.players.levels[p][upgrade]).coerceAtLeast(0),
+            w.expandedSoloSkills)
 
     fun reservesOpen(w: World, p: Int): Boolean {
+        if (w.expandedSoloSkills) return false
         if (Upgrades.availableAt(Upgrades.RESERVE_POWER,w.stage)) return true
         val reserves = Upgrades.RESERVE_POWER..Upgrades.RESERVE_DRIVE
         val player = w.players
@@ -274,8 +279,8 @@ class Shop {
             (0 until Upgrades.count).none { it !in reserves && Upgrades.availableAt(it,w.stage) &&
                 Upgrades.offered(it,player.evolution[p]) && remainingLevels(w,p,it) > 0 }
     }
-    private fun available(w: World,p: Int,id: Int) = Upgrades.availableAt(id,w.stage) ||
-        (id in Upgrades.RESERVE_POWER..Upgrades.RESERVE_DRIVE && reservesOpen(w,p))
+    internal fun available(w: World,p: Int,id: Int) = offered(w,p,id) &&
+        (Upgrades.availableAt(id,w.stage) || (Upgrades.isReserve(id) && reservesOpen(w,p)))
 
     fun levelsBought(w: World, p: Int, slot: Int): Int {
         val u = item(p, slot)
@@ -337,7 +342,7 @@ class Shop {
     }
 
     fun canBuy(w: World, p: Int, slot: Int) = p in 0 until w.playerCount && slot in 0 until SHOP_SLOTS &&
-        !perkPending(p) && available(w,p,item(p,slot)) && Upgrades.offered(item(p,slot),w.players.evolution[p]) && !maxed(w, p, slot) && w.players.coins[p] >= price(w, p, slot)
+        !perkPending(p) && available(w,p,item(p,slot)) && !maxed(w, p, slot) && w.players.coins[p] >= price(w, p, slot)
 
     fun buy(w: World, p: Int, slot: Int): Boolean {
         if (!canBuy(w, p, slot)) return false
@@ -390,7 +395,7 @@ class Shop {
 
     fun canReroll(w: World, p: Int) = p in 0 until w.playerCount &&
         !perkPending(p) && (0 until SHOP_SLOTS).any { !locked(p,it) || maxed(w,p,it) } && w.players.coins[p] >= rerollPrice(w, p) &&
-        (0 until Upgrades.count).any { u -> available(w,p,u) && Upgrades.offered(u,w.players.evolution[p]) && remainingLevels(w,p,u)>0 &&
+        (0 until Upgrades.count).any { u -> available(w,p,u) && remainingLevels(w,p,u)>0 &&
             (0 until SHOP_SLOTS).none { slot -> locked(p, slot) && !maxed(w,p,slot) && item(p, slot) == u } }
 
     fun reroll(w: World, p: Int): Boolean {
@@ -430,15 +435,25 @@ class Shop {
             if(offerEvolution(w,p)) offers[p].fill(-1)
             // One-time migration: an alpha.10 shop with no remaining cards can
             // immediately offer new reserves instead of requiring a paid refresh.
-            if(cp.loadedUpgradeCount <= Upgrades.RESERVE_POWER && Upgrades.availableAt(Upgrades.RESERVE_POWER, w.stage) &&
+            if(!w.expandedSoloSkills && cp.loadedUpgradeCount <= Upgrades.RESERVE_POWER && Upgrades.availableAt(Upgrades.RESERVE_POWER, w.stage) &&
                 (0 until SHOP_SLOTS).all { maxed(w,p,it) }) restock(w,p)
+            // Replace an unsold reserve offer in its own position. Other saved offers,
+            // quotes, purchased slots and reroll counters stay as the player left them.
+            if (w.expandedSoloSkills) for (slot in 0 until SHOP_SLOTS) {
+                if (!Upgrades.isReserve(item(p,slot))) continue
+                val candidates = (0 until Upgrades.count).filter { u -> available(w,p,u) &&
+                    remainingLevels(w,p,u)>0 && (0 until SHOP_SLOTS).none { item(p,it)==u } }
+                stock[p][slot] = if (candidates.isEmpty()) -1 else drawOffer(w,p,candidates,gearGrades(w,p))
+                locks[p][slot] = false
+                quotes[p][slot] = 0
+            }
             for(slot in 0 until SHOP_SLOTS) if(locks[p][slot] && maxed(w,p,slot)) {
                 locks[p][slot]=false; quotes[p][slot]=0; stock[p][slot]=-1
             }
             for(slot in 0 until SHOP_SLOTS)fitSlot(w,p,slot)
             // Old saved offers may contain retired cards.
-            for(slot in 0 until SHOP_SLOTS) if(item(p,slot)>=0 && (!available(w,p,item(p,slot)) || !Upgrades.offered(item(p,slot),w.players.evolution[p]))) {
-                val available=(0 until Upgrades.count).filter { u -> available(w,p,u) && Upgrades.offered(u,w.players.evolution[p]) && remainingLevels(w,p,u)>0 && (0 until SHOP_SLOTS).none{item(p,it)==u} }
+            for(slot in 0 until SHOP_SLOTS) if(item(p,slot)>=0 && !available(w,p,item(p,slot))) {
+                val available=(0 until Upgrades.count).filter { u -> available(w,p,u) && remainingLevels(w,p,u)>0 && (0 until SHOP_SLOTS).none{item(p,it)==u} }
                 stock[p][slot]=if(available.isEmpty()) -1 else CardCode.pack(available[w.rng.int(0,available.lastIndex)],CardRarity.COMMON)
                 locks[p][slot]=false;quotes[p][slot]=0
             }
@@ -451,50 +466,58 @@ class Shop {
         for (slot in 0 until SHOP_SLOTS) {
             val u = item(p, slot)
             fitSlot(w,p,slot)
-            if (locked(p, slot) && u >= 0 && available(w,p,u) && Upgrades.offered(u,w.players.evolution[p]) && !maxed(w, p, slot)) used[u] = true
+            if (locked(p, slot) && u >= 0 && available(w,p,u) && !maxed(w, p, slot)) used[u] = true
             else { locks[p][slot] = false; stock[p][slot] = -1; quotes[p][slot] = 0 }
         }
-        val character = w.players.character[p]
-        val gear = if (p == 0 && w.playerCount == 1 && w.players.soloArsenal.items.isNotEmpty())
-            IntArray(Upgrades.count) { opportunityGrade(w, p, it) } else null
+        val gear = gearGrades(w,p)
         for (slot in 0 until SHOP_SLOTS) {
             if (locked(p, slot)) continue
-            val available = (0 until Upgrades.count).filter { !used[it] && available(w,p,it) && Upgrades.offered(it,w.players.evolution[p]) && remainingLevels(w,p,it)>0 }
+            val available = (0 until Upgrades.count).filter { !used[it] && available(w,p,it) && remainingLevels(w,p,it)>0 }
             if (available.isEmpty()) continue
-            val luck = w.players.skill(p, SkillBonus.LUCK) +
-                w.players.arsenalPoints(p, ArsenalStat.UPGRADE_LUCK)
-            var tier = CardRarity.roll(w.rng, luck)
-            var pool = available.filter { UpgradeOffers.inDrawPool(it, tier) }
-            // Only if every starter is capped/retained: still offer an eligible fixed-rarity upgrade.
-            if (pool.isEmpty()) {
-                tier = UpgradeOffers.referenceRarity(available.first())!!
-                pool = available.filter { UpgradeOffers.inDrawPool(it, tier) }
-            }
-            // Roll family first: adding more cards to a family does not inflate its odds.
-            val families = CardFamily.entries.filter { family -> pool.any { Upgrades.family(it,w.players.evolution[p]) == family } }
-            fun weight(family: CardFamily): Int {
-                val frame = w.players.evolution[p]
-                val base = character.weight(family) * when {
-                    frame.melee && (family == CardFamily.RAM || family == CardFamily.HEALTH) -> 3
-                    !frame.melee && frame.tier > 0 && family == CardFamily.GUN -> 2
-                    else -> 1
-                }
-                if (gear == null) return base
-                val grade = pool.filter { Upgrades.family(it, frame) == family }.maxOf { gear[it] }
-                return base * (10000 + ArsenalUpgradeOpportunities.familyWeightBoostBp(grade))
-            }
-            val weights = families.map(::weight)
-            var ticket = w.rng.int(1, weights.sum())
-            val family = families[weights.indexOfFirst { ticket -= it; ticket <= 0 }]
-            val candidates = pool.filter { Upgrades.family(it,w.players.evolution[p]) == family }
-            val u = candidates[w.rng.int(0, candidates.lastIndex)]
-            used[u] = true
-            val quality=if(UpgradeOffers.hasQuality(u))CardRarity.roll(w.rng,luck) else tier
-            val boost = w.players.runLayers[p].sideRank(RunLayers.RARITY) * B.Shop.PassivePrices.qualityBoostBpPerRank +
-                ArsenalUpgradeOpportunities.rarityBoostBp(gear?.get(u) ?: 0)
-            val boosted = if(boost>0 && quality!=CardRarity.LEGENDARY && w.rng.int(1,10000)<=boost)
-                CardRarity.entries[quality.ordinal+1] else quality
-            stock[p][slot] = CardCode.pack(u,offerTier(w,p,u,boosted))
+            val offer = drawOffer(w,p,available,gear)
+            used[CardCode.item(offer)] = true
+            stock[p][slot] = offer
         }
+    }
+
+    private fun gearGrades(w: World, p: Int): IntArray? =
+        if (p == 0 && w.playerCount == 1 && w.players.soloArsenal.items.isNotEmpty())
+            IntArray(Upgrades.count) { opportunityGrade(w,p,it) } else null
+
+    private fun drawOffer(w: World, p: Int, available: List<Int>, gear: IntArray?): Int {
+        val character = w.players.character[p]
+        val luck = w.players.skill(p, SkillBonus.LUCK) +
+            w.players.arsenalPoints(p, ArsenalStat.UPGRADE_LUCK)
+        var tier = CardRarity.roll(w.rng, luck)
+        var pool = available.filter { UpgradeOffers.inDrawPool(it, tier) }
+        // Only if every starter is capped/retained: still offer an eligible fixed-rarity upgrade.
+        if (pool.isEmpty()) {
+            tier = UpgradeOffers.referenceRarity(available.first())!!
+            pool = available.filter { UpgradeOffers.inDrawPool(it, tier) }
+        }
+        // Roll family first: adding more cards to a family does not inflate its odds.
+        val families = CardFamily.entries.filter { family -> pool.any { Upgrades.family(it,w.players.evolution[p]) == family } }
+        fun weight(family: CardFamily): Int {
+            val frame = w.players.evolution[p]
+            val base = character.weight(family) * when {
+                frame.melee && (family == CardFamily.RAM || family == CardFamily.HEALTH) -> 3
+                !frame.melee && frame.tier > 0 && family == CardFamily.GUN -> 2
+                else -> 1
+            }
+            if (gear == null) return base
+            val grade = pool.filter { Upgrades.family(it, frame) == family }.maxOf { gear[it] }
+            return base * (10000 + ArsenalUpgradeOpportunities.familyWeightBoostBp(grade))
+        }
+        val weights = families.map(::weight)
+        var ticket = w.rng.int(1, weights.sum())
+        val family = families[weights.indexOfFirst { ticket -= it; ticket <= 0 }]
+        val candidates = pool.filter { Upgrades.family(it,w.players.evolution[p]) == family }
+        val u = candidates[w.rng.int(0, candidates.lastIndex)]
+        val quality=if(UpgradeOffers.hasQuality(u))CardRarity.roll(w.rng,luck) else tier
+        val boost = w.players.runLayers[p].sideRank(RunLayers.RARITY) * B.Shop.PassivePrices.qualityBoostBpPerRank +
+            ArsenalUpgradeOpportunities.rarityBoostBp(gear?.get(u) ?: 0)
+        val boosted = if(boost>0 && quality!=CardRarity.LEGENDARY && w.rng.int(1,10000)<=boost)
+            CardRarity.entries[quality.ordinal+1] else quality
+        return CardCode.pack(u,offerTier(w,p,u,boosted))
     }
 }

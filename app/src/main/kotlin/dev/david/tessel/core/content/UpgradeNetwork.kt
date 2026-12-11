@@ -47,16 +47,17 @@ class UpgradeNetwork(val branches:List<UpgradeBranch>,val width:Float,val height
         // Legacy overload: stock, caps and gates never change geometry.
         @Suppress("UNUSED_PARAMETER")
         fun create(frame:TankEvolution,caps:IntArray,offered:Set<Int> = emptySet())=create(frame)
-        fun create(frame:TankEvolution):UpgradeNetwork = build(frame, Upgrades::runCap)
+        fun create(frame:TankEvolution):UpgradeNetwork = build(frame, false) { Upgrades.runCap(it) }
 
-        internal fun createWithEquipment(frame: TankEvolution, opportunityGrades: List<Int>): UpgradeNetwork =
-            if (opportunityGrades.isEmpty()) create(frame)
-            else build(frame) { ArsenalUpgradeOpportunities.capacity(it, opportunityGrades[it]) }
+        internal fun createWithEquipment(
+            frame: TankEvolution, opportunityGrades: List<Int>, expandedSolo: Boolean = false,
+        ): UpgradeNetwork =
+            build(frame, expandedSolo) { ArsenalUpgradeOpportunities.capacity(it, opportunityGrades.getOrElse(it) { 0 }, expandedSolo) }
 
-        private fun build(frame: TankEvolution, capacity: (Int) -> Int): UpgradeNetwork {
+        private fun build(frame: TankEvolution, expandedSolo: Boolean, capacity: (Int) -> Int): UpgradeNetwork {
             val groups=order.mapNotNull{f->
                 val ids=(0 until Upgrades.count).filter{id->
-                    Upgrades.family(id,frame)==f&&Upgrades.offered(id,frame)
+                    Upgrades.family(id,frame)==f&&Upgrades.offered(id,frame,expandedSolo)
                 }
                 if(ids.isEmpty())null else f to ids
             }

@@ -301,6 +301,14 @@ class World(seed: Long = 1L) {
     var tick = 0
         private set
     var playerCount = 1
+    private var standaloneSkillTree = false
+    internal val expandedSoloSkills: Boolean
+        get() = playerCount == 1 && !duel.on && !practice && (standaloneSkillTree || players.soloArsenalProgress != null)
+
+    internal fun enableExpandedSoloSkills() {
+        require(playerCount == 1)
+        standaloneSkillTree = true
+    }
         private set
     var difficulty = Difficulty.NORMAL
         internal set(value) {
@@ -372,6 +380,7 @@ class World(seed: Long = 1L) {
     }
 
     fun reset(players: Int = 1, seed: Long = rng.nextLong(), difficulty: Difficulty = this.difficulty) {
+        standaloneSkillTree = false
         rng.seed(seed)
         critRng.seed(seed xor 0x43524954L)
         rehearsalBossStage = 0
@@ -639,6 +648,7 @@ class World(seed: Long = 1L) {
      */
     fun capture(): Checkpoint {
         val cp = Checkpoint(difficulty, stage, tick, playerCount, phase == Phase.SHOP, bossesDown)
+        cp.expandedSoloSkills = expandedSoloSkills
         val pl = players
         if (playerCount == 1) {
             cp.soloArsenal = pl.soloArsenal
@@ -684,6 +694,7 @@ class World(seed: Long = 1L) {
      */
     fun restore(cp: Checkpoint, seed: Long, allowArsenal: Boolean = false, seated: (Int) -> Boolean) {
         reset(players = cp.players, seed = seed, difficulty = cp.difficulty)
+        if (allowArsenal && cp.players == 1) enableExpandedSoloSkills()
         val pl = players
         for (p in 0 until cp.players) {
             pl.maxHp[p] = cp.maxHp[p].coerceAtLeast(1)
@@ -713,8 +724,7 @@ class World(seed: Long = 1L) {
             // and converted drone ranks, mixed hull health, and legacy gun
             // multishot/velocity on Basic for save compatibility.
             for(u in 0 until Upgrades.count){
-                val legacy=u==Upgrades.MULTISHOT||u==Upgrades.VELOCITY
-                if(pl.levels[p][u]<=0||Upgrades.offered(u,pl.evolution[p])||(legacy&&pl.evolution[p]==TankEvolution.BASIC))continue
+                if(pl.levels[p][u]<=0||Upgrades.retainsPurchased(u,pl.evolution[p],expandedSoloSkills))continue
                 val refund=if(u==Upgrades.RAM_DAMAGE)pl.upgradeSpent[p][u] else (pl.upgradeSpent[p][u]*.7).toInt()
                 pl.coins[p]=(pl.coins[p].toLong()+refund.coerceAtLeast(0)).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
                 pl.upgradeSpent[p][u]=0;pl.levels[p][u]=0
@@ -1714,7 +1724,7 @@ class World(seed: Long = 1L) {
             val late=CampaignScaling.damage(stage,difficulty,by in 0 until Bestiary.size && Bestiary.of(by).boss)
             val ordinaryDamage = if(loss>0) loss else (base+late-if(Cause.isShot(cause)) pl.evolution[p].projectileArmor else 0).coerceAtLeast(1)
             val incoming = if (duel.on || fixedDamage) ordinaryDamage else CampaignScaling.incomingHit(stage,difficulty,pl.maxHp[p],ordinaryDamage)
-            val resistance = if (duel.on || fixedDamage) 0f else pl.arsenalBonus(p, ArsenalStat.RESISTANCE) * .01f
+            val resistance = if (duel.on || fixedDamage) 0f else pl.damageResistance(p)
             val reduced = (incoming * (1f - resistance)).roundToInt().coerceAtLeast(1)
             val adjustment = if (playerCount == 1 && p == 0 && !fixedDamage) soloContract?.damageShift ?: 0 else 0
             val adjusted = (reduced + adjustment).coerceAtLeast(1)

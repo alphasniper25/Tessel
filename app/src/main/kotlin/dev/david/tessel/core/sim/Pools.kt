@@ -28,6 +28,7 @@ import dev.david.tessel.core.equipment.ArsenalPassive
 import dev.david.tessel.core.equipment.ArsenalRank
 import dev.david.tessel.core.equipment.ArsenalRunProgress
 import dev.david.tessel.core.equipment.ArsenalStat
+import kotlin.math.roundToInt
 
 /** Ticks without a hit before Overclock kicks in. */
 const val OVERCLOCK_TICKS = 8 * TICK_HZ
@@ -99,7 +100,12 @@ class PlayerState {
     }
 
     internal fun equipmentExperience(p: Int): Int = arsenalPoints(p, ArsenalStat.EXPERIENCE)
-    internal fun pickupEfficiency(p: Int): Int = arsenalPoints(p, ArsenalStat.PICKUP_EFFICIENCY)
+    internal fun pickupEfficiency(p: Int): Int = arsenalPoints(p, ArsenalStat.PICKUP_EFFICIENCY) +
+        (upgradeDelta(p, UpgradeStat.PICKUP_EFFICIENCY) * 100f).roundToInt()
+
+    internal fun damageResistance(p: Int): Float =
+        (arsenalBonus(p, ArsenalStat.RESISTANCE) * .01f + upgradeDelta(p, UpgradeStat.DAMAGE_RESISTANCE))
+            .coerceAtMost(B.Arsenal.CombatTree.soloResistanceCapPercent * .01f)
     internal fun shopHeal(p: Int): Int =
         Upgrades.HEAL_AMOUNT + upgradeDelta(p, UpgradeStat.HEAL).toInt() + skill(p, SkillBonus.HEAL_POWER) +
             arsenalPoints(p, ArsenalStat.HEAL)
@@ -342,8 +348,14 @@ class PlayerState {
         val floor=if(evolution[p]==TankEvolution.MOTHERSHIP)B.Tanks.Combat.mothershipRefillFloorTicks else B.Tanks.Combat.minRefillTicks
         return (spec.respawn*TICK_HZ/rate.coerceIn(B.Tanks.Combat.minDroneRate,B.Tanks.Combat.maxDroneRate)).toInt().coerceAtLeast(floor)
     }
-    fun usefulCardLevels(p:Int,id:Int,requested:Int):Int {
-        if(requested<=0||!Upgrades.offered(id,evolution[p]))return 0
+    fun usefulCardLevels(p:Int,id:Int,requested:Int,expandedSolo:Boolean=false):Int {
+        if(requested<=0||!Upgrades.offered(id,evolution[p],expandedSolo))return 0
+        if(id==Upgrades.DAMAGE_RESISTANCE){
+            val current=damageResistance(p)
+            val limit=B.Arsenal.CombatTree.soloResistanceCapPercent*.01f
+            val step=Upgrades.amount(id,UpgradeStat.DAMAGE_RESISTANCE)
+            return (1..requested).lastOrNull{(current+step*it).coerceAtMost(limit)>(current+step*(it-1)).coerceAtMost(limit)+.0001f}?:0
+        }
         if(id==Upgrades.SHIELD_RECHARGE){
             val delta=Upgrades.amount(id,UpgradeStat.SHIELD_RECHARGE)
             return (1..requested).lastOrNull{shieldTicks(p,it*delta)<shieldTicks(p,(it-1)*delta)}?:0
@@ -373,6 +385,16 @@ class PlayerState {
     fun wealth(p: Int) = (runLayers[p].factor(GeneralTrack.FORTUNE)-1f) + upgradeDelta(p,UpgradeStat.WEALTH)+(if(has(p,Perks.SIPHON))B.Tanks.Perks.siphonShare else 0f) + arsenalBonus(p,ArsenalStat.COIN_INCOME)*.01f
     fun magnet(p: Int) = scaled(p, UpgradeStat.MAGNET, Balance.MAGNET_RADIUS) * arsenalFactor(p, ArsenalStat.MAGNET) * skillFactor(p,SkillBonus.PICKUP) * (1f + .015f * runLayers[p].sideRank(0)) * if (has(p, Perks.MAGNET_CORE)) B.Tanks.Perks.magnetFactor else 1f
     fun droneRadius(p:Int)=(if(evolution[p]==TankEvolution.MOTHERSHIP)B.Tanks.DroneControl.fleetRadiusScale else 1f)*scaled(p,UpgradeStat.CALIBER,DroneWing.RADIUS)*signatureFactor(p,SignatureEffect.DRONE_RADIUS)*signatureFactor(p,SignatureEffect.DRONE_POWER)*arsenalFactor(p,ArsenalStat.CALIBER)
+    internal fun droneSpeed(p:Int):Float {
+        val frame=evolution[p]
+        val spec=frame.droneSpec ?: return 0f
+        val velocity=(bulletSpeed(p)/(Balance.BULLET_SPEED*frame.velocity)).coerceIn(1f,3f)
+        val cruise=spec.speed*(if(has(p,Perks.FINAL_FORM))B.Global.Evolution.finalFormHandling else 1f)*
+            (1f+(velocity-1f)*B.Tanks.DroneControl.velocityShare)
+        return maxOf(cruise,moveSpeed(p)*B.Tanks.DroneControl.escortSpeedRatio)*
+            (if(activeKind(p,TechniqueKind.WING_SURGE))B.Abilities.Curves.wingSpeedMultiplier else 1f)*
+            arsenalFactor(p,ArsenalStat.DRONE_SPEED)*(1f+upgradeDelta(p,UpgradeStat.DRONE_SPEED))
+    }
     fun droneHealth(p: Int): Int {
         val base = evolution[p].droneSpec?.hp ?: return 0
         return kotlin.math.ceil(base * arsenalFactor(p, ArsenalStat.DRONE_HEALTH)).toInt()
