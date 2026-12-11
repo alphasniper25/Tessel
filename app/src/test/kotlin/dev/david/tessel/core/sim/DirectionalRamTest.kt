@@ -104,7 +104,8 @@ class DirectionalRamTest {
         val frame = TankEvolution.SPIKE
         val p = PlayerState().apply { reset(1); evolution[0] = frame }
         val base = p.ramRadius(0)
-        val item = ArsenalItem(1, ArsenalArchetype.DENSE_AMMO, ArsenalRarity.EPIC, 8,
+        val rarity = ArsenalRarity.EPIC
+        val item = ArsenalItem(1, ArsenalArchetype.DENSE_AMMO, rarity, rarity.rollRange.last,
             modifiers = listOf(ArsenalModifier(ArsenalStat.CALIBER, 8)))
         p.applySoloArsenal(ArsenalLoadout(listOf(item)), newRun = true)
         assertTrue(p.ramRadius(0) > base)

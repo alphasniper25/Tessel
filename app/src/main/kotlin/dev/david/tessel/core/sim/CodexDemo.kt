@@ -73,7 +73,7 @@ class CodexDemo(val frame:TankEvolution,private val enemyType:Int?=null,val upgr
             if(nearest>=0){
                 val dx=e.x[nearest]-px;val dy=e.y[nearest]-py
                 val d=sqrt(dx*dx+dy*dy).coerceAtLeast(.01f)
-                out.aimX=dx/d;out.aimY=dy/d;out.fire=enemyType==null&&!frame.melee
+                out.aimX=dx/d;out.aimY=dy/d;out.fire=enemyType==null
                 if(enemyType!=null){
                     // Move into a projectile path or approach contact-only enemies.
                     val def=Bestiary.of(enemyType)
