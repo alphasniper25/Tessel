@@ -340,6 +340,7 @@ class World(seed: Long = 1L) {
         set(value) { stageContracts[0] = value }
     internal var coopContractsAllowed = false
     internal fun contractSpeed(seat: Int) = stageContracts[seat]?.speedFactor ?: 1f
+    internal fun contractDamage(seat: Int) = stageContracts.getOrNull(seat)?.damageFactor ?: 1f
 
     /**
      * Players on another phone. Their phone decides what their shots hit and
@@ -1522,7 +1523,7 @@ class World(seed: Long = 1L) {
         val armored = e.elite[j] == Elite.ARMORED
         val chance=if((projectile||drone)&&owner in 0 until playerCount)players.criticalChance(owner) else 0f
         val crit=if(chance>0f&&critRng.nextFloat()<chance)players.criticalMultiplier(owner) else 1f
-        val contractDamage = stageContracts.getOrNull(owner)?.damageFactor ?: 1f
+        val contractDamage = contractDamage(owner)
         val raw = damage * contractDamage * crit * (if (shielded) SHIELDED_DAMAGE else 1f) * (if (armored) Elite.ARMOR else 1f)
         val incoming=if(e.type[j]==Bestiary.CORE) core.hazards.absorb(raw) else if(e.signal[j]==EncounterDirector.PLATES) encounters.absorbPlate(j,raw) else raw
         val dealt=if(def.boss) bossPhaseDamage(j,incoming) else incoming

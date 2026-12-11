@@ -135,7 +135,7 @@ object Protocol {
             buf.putFloat(pl.bulletSpeed(p))
             buf.putFloat(pl.range(p))
             buf.putFloat(pl.bulletRadius(p))
-            buf.putFloat(pl.damage(p))
+            buf.putFloat(pl.damage(p) * w.contractDamage(p))
             buf.put(pl.volley(p).toByte())
             buf.put(pl.pierce(p).toByte())
             // The run's statistics, so every phone can show everyone's.
