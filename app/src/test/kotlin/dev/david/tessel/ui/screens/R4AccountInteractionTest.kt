@@ -154,6 +154,35 @@ class R4AccountInteractionTest {
         for (index in 0..5) ui.onNodeWithTag("r4-gems-$index").assertIsNotEnabled()
     }
 
+    @Test fun oneStandardCrateAutomaticallyRevealsAndOnlyDebitsGold() {
+        val f = R4AccountFixture(folder.root)
+        val offer = f.store.marketView(f.now).crates.single { it.currency == DepotCurrency.GOLD && it.quantity == 1 }
+        val startingGold = f.wallet.state.value.gold
+        val startingGems = f.wallet.state.value.gems
+        ui.setContent { TesselTheme {
+            val ledger by f.wallet.state.collectAsState()
+            R4ShopScreen(f.store, ledger, f.day, {}, initialTab = R4ShopTab.Crates, clock = { f.now })
+        } }
+        ui.onNodeWithTag("r4-crate-${offer.productId}").assertIsDisplayed().performClick()
+        ui.mainClock.autoAdvance = false
+        try {
+            ui.onNodeWithTag("r4-buy-crates").assertIsEnabled().performClick()
+            ui.waitUntil(5_000) { f.store.pendingCrateReveal() != null }
+            val item = requireNotNull(f.store.pendingCrateReveal()).second.single()
+            ui.mainClock.advanceTimeBy(200)
+            ui.onNodeWithTag("r4-crate-animation").assertIsDisplayed()
+            ui.mainClock.advanceTimeBy(900)
+            ui.onNodeWithTag("r4-crate-reward-${item.id}").assertIsDisplayed()
+            ui.onNodeWithTag("r4-crate-inspector-${item.id}").assertIsDisplayed()
+            assertEquals(startingGold - offer.price, f.wallet.state.value.gold)
+            assertEquals(startingGems, f.wallet.state.value.gems)
+            ui.onNodeWithTag("r4-crate-close").performClick()
+            ui.waitUntil(5_000) { f.store.pendingCrateReveal() == null }
+        } finally {
+            ui.mainClock.autoAdvance = true
+        }
+    }
+
     @Test fun tenCrateRewardsSurviveReopeningAndSkipPreservesEveryPurchase() {
         val f = R4AccountFixture(folder.root)
         var wallet by mutableStateOf(f.wallet)
