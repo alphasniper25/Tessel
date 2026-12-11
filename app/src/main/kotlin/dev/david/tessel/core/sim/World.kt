@@ -465,7 +465,8 @@ class World(seed: Long = 1L) {
         events.add(Events.TECHNIQUE,p,pl.x[p],pl.y[p])
         if(def.kind==dev.david.tessel.core.content.TechniqueKind.PULSE || def.kind==dev.david.tessel.core.content.TechniqueKind.SHOCKWAVE){
             val e=enemies;val reach=pl.pulseReach(p)
-            val hit=maxOf(pl.ramDamage(p),pl.damage(p))*def.pulseStrength(rank)
+            val impact = if (pl.evolution[p].melee) pl.ramDamage(p) else pl.damage(p)
+            val hit = impact * def.pulseStrength(rank)
             if(def.deflects)reflectIncoming(p,reach,hit)
             val limit=e.count
             for(j in 0 until limit){

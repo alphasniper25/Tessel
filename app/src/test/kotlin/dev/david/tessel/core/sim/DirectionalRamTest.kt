@@ -4,6 +4,9 @@ import dev.david.tessel.core.balance.GameBalance
 import dev.david.tessel.core.content.Balance
 import dev.david.tessel.core.content.Bestiary
 import dev.david.tessel.core.content.Difficulty
+import dev.david.tessel.core.content.ExpansionProfile
+import dev.david.tessel.core.content.OrganicResearch
+import dev.david.tessel.core.content.PassiveExpansion
 import dev.david.tessel.core.content.RamGeometry
 import dev.david.tessel.core.content.TankEvolution
 import dev.david.tessel.core.content.Upgrades
@@ -114,6 +117,21 @@ class DirectionalRamTest {
         p.levels[0][Upgrades.CALIBER] = 100
         assertEquals(base * GameBalance.Tanks.Ram.maximumSizeScale, p.ramRadius(0), .001f)
         assertEquals(0, p.usefulCardLevels(0, Upgrades.CALIBER, 1))
+    }
+
+    @Test fun defaultPulseUsesTheRamImpactEvenWithTheShieldDepleted() {
+        for (frame in melee) {
+            val w = World(10L).apply { devSetFrame(frame); spawning = false }
+            val p = w.players
+            p.expansionProfiles[0] = ExpansionProfile.fromOwned(setOf(OrganicResearch.root(frame),
+                PassiveExpansion.root(PassiveExpansion.familyId(frame))))
+            p.shieldCooldown[0] = 100
+            val j = target(w, p.x[0] + p.pulseReach(0) * .5f, p.y[0])
+            val expected = p.ramDamage(0) * p.technique(0).pulseStrength(p.techniqueRank(0))
+            assertTrue(frame.label, w.activateTechnique(0))
+            assertEquals(frame.label, expected, HP - w.enemies.hp[j], .002f)
+            assertEquals(frame.label, 100, p.shieldCooldown[0])
+        }
     }
 
     private fun target(world: World, x: Float, y: Float): Int =
