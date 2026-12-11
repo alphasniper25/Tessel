@@ -90,6 +90,7 @@
     "arsenal": {
       "type": "object",
       "properties": {
+        "developerMaxQuantity": {"type":"integer","minimum":1,"maximum":4000},
         "crates": {
           "type": "object",
           "properties": {

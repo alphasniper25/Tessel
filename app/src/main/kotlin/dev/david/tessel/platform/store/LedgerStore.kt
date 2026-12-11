@@ -119,7 +119,17 @@ class LedgerStore(private val file: File) {
         gemReward: Int = 0,
         requiresHome: Boolean = false,
         testMutationId: Long? = null,
+        developerCrateCurrency: dev.david.tessel.core.content.DepotCurrency? = null,
     ) = confirmed { candidate ->
+        if (developerCrateCurrency != null) {
+            val infinite = when (developerCrateCurrency) {
+                dev.david.tessel.core.content.DepotCurrency.GOLD -> candidate.infiniteGold
+                dev.david.tessel.core.content.DepotCurrency.GEMS -> candidate.infiniteGems
+            }
+            if (!dev.david.tessel.BuildConfig.DEBUG || !developerUnlocked || !accountAtHome || !infinite) {
+                return@confirmed false
+            }
+        }
         val paid = gold != 0 || gems != 0
         val earns = goldReward != 0 || gemReward != 0
         if (candidate.arsenalInventory != expected ||

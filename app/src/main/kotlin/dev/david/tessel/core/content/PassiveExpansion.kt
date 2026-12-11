@@ -161,6 +161,17 @@ class ExpansionProfile private constructor(private val counts:List<Int>, private
         updated[frame.ordinal]=(updated[frame.ordinal] and 15) or (command shl 4)
         return ExpansionProfile(counts,updated)
     }
+    internal fun withSelectedTechnique(frame: TankEvolution, current: ExpansionProfile): ExpansionProfile {
+        val sector = PassiveExpansion.frameId(frame)
+        if (ExpansionEffect.entries.none { count(sector, it) > 0 }) return this
+        val at = BASE_BYTES + frame.ordinal
+        val updatedCounts = counts.toMutableList()
+        updatedCounts[at] = (counts[at] and 128) or current.techniqueRank(frame)
+        val updatedFlags = loadFlags.toMutableList()
+        updatedFlags[frame.ordinal] = (loadFlags[frame.ordinal] and 3.inv()) or current.choice(frame)
+        return ExpansionProfile(updatedCounts, updatedFlags)
+    }
+
     fun droneCommand(frame:TankEvolution) = loadFlags[frame.ordinal] ushr 4
     fun hasDroneCommands() = droneFrames.any { droneCommand(it) != 0 }
     fun cycling(frame:TankEvolution)=frame.barrels>1 && !frame.drones && modeIndex(frame)==1

@@ -416,6 +416,16 @@ class Ledger {
         creditedCoins=maxOf(creditedCoins,coins);creditedGems=maxOf(creditedGems,gems)
         return true
     }
+    /** The old verifier stored lifetime paid totals, but tracked spending in a combined wallet. */
+    internal fun preBetaPurchaseLedger() = Ledger().also { next ->
+        next.purchaseWallet = purchaseWallet
+        next.creditedCoins = creditedCoins
+        next.creditedGems = creditedGems
+        next.researchCores = minOf(researchCores.toLong(), creditedCoins).toInt()
+        next.gemBalance = minOf(gemBalance.toLong(), creditedGems).toInt()
+        next.arsenalInventory = dev.david.tessel.core.equipment.ArsenalInventory()
+    }
+
     val gold get()=if(infiniteGold)Int.MAX_VALUE else researchCores
     var cosmeticOwned=GarageCatalog.defaultMask; private set
     var garageMigrated=false; private set

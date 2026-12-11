@@ -387,10 +387,12 @@ internal fun TesselApp(
                 onDifficulty = { d -> store.update { it.copy(difficulty = d) } },
                 onNew = { loadout ->
                     playOpen = false
+                    game.applySettings(store.settings.value)
                     game.startRun(settings.difficulty, settings.tankClass, loadout)
                 },
                 onContinue = { slot ->
                     playOpen = false
+                    game.applySettings(store.settings.value)
                     game.continueRun(slot)
                 },
                 onDelete = game::discardSave,
@@ -582,6 +584,8 @@ internal fun TesselApp(
                 version = updater.installed,
                 onCheckUpdates = if (canShowUpdate && updater.updatesEnabled) updater::check else null,
                 equipmentLab = mode==Mode.HOME,
+                developerCrateStore = arsenal.takeIf { settings.devUnlocked && playtestProfile &&
+                    mode == Mode.HOME && lobbyState == LobbyState.Idle && !lobbyOpen },
                 inRun = mode != Mode.HOME,
                 onChange = store::update,
                 onBreakNow = {

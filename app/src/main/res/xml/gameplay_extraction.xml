@@ -1,0 +1,38 @@
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="ledger.dat" />
+        <exclude domain="file" path="ledger.dat.new" />
+        <exclude domain="file" path="ledger.dat.before-arsenal" />
+        <exclude domain="file" path="arsenal.dat" />
+        <exclude domain="file" path="hosted-runs" />
+        <exclude domain="file" path="coop.save" />
+        <exclude domain="file" path="solo-1.save" />
+        <exclude domain="file" path="solo-2.save" />
+        <exclude domain="file" path="solo-3.save" />
+        <exclude domain="file" path="solo-4.save" />
+        <exclude domain="file" path="solo-5.save" />
+        <exclude domain="root" path="app_playtest-profile" />
+        <exclude domain="sharedpref" path="tessel.xml" />
+        <exclude domain="sharedpref" path="playtest-settings.xml" />
+        <exclude domain="sharedpref" path="developer-profiles.xml" />
+        <exclude domain="sharedpref" path="recent-crews.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="ledger.dat" />
+        <exclude domain="file" path="ledger.dat.new" />
+        <exclude domain="file" path="ledger.dat.before-arsenal" />
+        <exclude domain="file" path="arsenal.dat" />
+        <exclude domain="file" path="hosted-runs" />
+        <exclude domain="file" path="coop.save" />
+        <exclude domain="file" path="solo-1.save" />
+        <exclude domain="file" path="solo-2.save" />
+        <exclude domain="file" path="solo-3.save" />
+        <exclude domain="file" path="solo-4.save" />
+        <exclude domain="file" path="solo-5.save" />
+        <exclude domain="root" path="app_playtest-profile" />
+        <exclude domain="sharedpref" path="tessel.xml" />
+        <exclude domain="sharedpref" path="playtest-settings.xml" />
+        <exclude domain="sharedpref" path="developer-profiles.xml" />
+        <exclude domain="sharedpref" path="recent-crews.xml" />
+    </device-transfer>
+</data-extraction-rules>

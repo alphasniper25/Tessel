@@ -785,6 +785,12 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         }
         dropCoop()
         world.restore(saved.checkpoint, SystemClock.elapsedRealtimeNanos(),allowArsenal=true) { it == HOST_PLAYER }
+        val pilot = world.players
+        val frame = pilot.evolution[0]
+        if (frame in loadouts) ledger?.state?.value?.let { account ->
+            val selected = account.equippedProfile(loadouts, includeGeneralResearch = false)
+            pilot.expansionProfiles[0] = pilot.expansionProfiles[0].withSelectedTechnique(frame, selected)
+        }
         includeLocalGates()
         world.players.appearance[0] = preferredLook
         soloSlot = slot

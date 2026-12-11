@@ -24,6 +24,9 @@ import dev.david.tessel.platform.game.StressRig
 import dev.david.tessel.platform.net.CoopLobby
 import dev.david.tessel.platform.net.LobbyState
 import dev.david.tessel.platform.store.LedgerStore
+import dev.david.tessel.platform.store.PreBetaEpoch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import dev.david.tessel.platform.store.SettingsStore
 import dev.david.tessel.platform.store.SoloSaves
 import dev.david.tessel.platform.update.Updater
@@ -42,7 +45,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         LogExport.installCrashNote(this)
-        val profiles=getSharedPreferences("developer-profiles",MODE_PRIVATE)
+        if (!openCurrentEpoch()) return
+        val profiles=getSharedPreferences(PreBetaEpoch.DEVELOPER_PREFS, MODE_PRIVATE)
         val playtest=BuildConfig.DEBUG && profiles.getBoolean("playtest",false)
         val profile=dev.david.tessel.platform.store.LocalProfile(this,playtest)
         val profileDir=profile.directory
@@ -116,22 +120,57 @@ class MainActivity : ComponentActivity() {
         hideSystemBars()
     }
 
+    private fun openCurrentEpoch(): Boolean {
+        val epoch = PreBetaEpoch(this)
+        val state = runCatching { epoch.status() }.getOrNull()
+        if (state == PreBetaEpoch.Status.READY) return true
+        fun applyReset() {
+            lifecycleScope.launch {
+                val completed = withContext(Dispatchers.IO) { runCatching { epoch.accept() }.isSuccess }
+                if (completed) recreate()
+                else android.app.AlertDialog.Builder(this@MainActivity)
+                    .setTitle("TESSEL reset could not finish")
+                    .setMessage("The game will remain closed until the migration is complete. Retry the reset or exit.")
+                    .setPositiveButton("Retry") { _, _ -> recreate() }
+                    .setNegativeButton("Exit") { _, _ -> finish() }
+                    .setCancelable(false).show()
+            }
+        }
+        if (state == PreBetaEpoch.Status.RESUME) {
+            applyReset()
+        } else if (state == PreBetaEpoch.Status.CONSENT) {
+            android.app.AlertDialog.Builder(this)
+                .setTitle("One-time pre-beta reset")
+                .setMessage("Continue to permanently erase older local gameplay progress, including gear, currencies, unlocks, builds, history and saved runs. Your online identity and verified purchase records stay available. Reinstalling an older build cannot restore erased progress.")
+                .setPositiveButton("Reset and continue") { _, _ -> applyReset() }
+                .setNegativeButton("Exit") { _, _ -> finish() }
+                .setCancelable(false).show()
+        } else {
+            android.app.AlertDialog.Builder(this).setTitle("TESSEL cannot read its save epoch")
+                .setMessage("Exit to protect the existing save.")
+                .setPositiveButton("Exit") { _, _ -> finish() }.setCancelable(false).show()
+        }
+        return false
+    }
+
     override fun onResume() {
         super.onResume()
         payShop?.resume()
-        game.setResumed(true)
+        if (::game.isInitialized) game.setResumed(true)
     }
 
     override fun onPause() {
         // Coming back to a run that kept going without you is no fun. In co-op this pauses both phones.
-        game.pause()
-        game.setResumed(false)
+        if (::game.isInitialized) {
+            game.pause()
+            game.setResumed(false)
+        }
         super.onPause()
     }
 
     override fun onDestroy() {
         payShop?.close()
-        if (isFinishing) lobby.leave()
+        if (isFinishing && ::lobby.isInitialized) lobby.leave()
         super.onDestroy()
     }
 
@@ -142,6 +181,7 @@ class MainActivity : ComponentActivity() {
      */
     override fun dispatchGenericMotionEvent(ev: MotionEvent): Boolean {
         // Always read, so a stick let go in a menu is not still pushed when the run resumes.
+        if (!::game.isInitialized) return super.dispatchGenericMotionEvent(ev)
         val fromController = game.gamepad.onMotion(ev)
         if (fromController && game.mode.value == Mode.PLAYING) return true
         return super.dispatchGenericMotionEvent(ev)
@@ -149,7 +189,7 @@ class MainActivity : ComponentActivity() {
 
     /** Start pauses and resumes. B already acts as Back, which the menus handle. */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (event.keyCode == KeyEvent.KEYCODE_BUTTON_START) {
+        if (::game.isInitialized && event.keyCode == KeyEvent.KEYCODE_BUTTON_START) {
             if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
                 when (game.mode.value) {
                     Mode.PLAYING -> game.pause()

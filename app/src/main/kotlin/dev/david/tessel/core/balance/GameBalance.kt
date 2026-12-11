@@ -2,7 +2,7 @@
 package dev.david.tessel.core.balance
 
 object GameBalance {
-    const val CHECKSUM = "8b742992c5dad712e478bcf675c61c3df20632e09ad32c4bad641c32d268d373"
+    const val CHECKSUM = "5546c9f634585919cbbc9b40f9d802ddfef8c83bcfda981ee8931801be5b5a6d"
     class ArsenalCrate(
         val singlePrice: Int,
         val bundlePrice: Int,
@@ -230,6 +230,7 @@ object GameBalance {
     }
     const val schemaVersion: Int = 2
     object Arsenal {
+        const val developerMaxQuantity: Int = 1000
         object Crates {
             val standard = ArsenalCrate(150, 1350, 40, 30, 18, 8, 3, 1)
             val legendary = ArsenalCrate(8, 72, 0, 0, 55, 30, 12, 3)

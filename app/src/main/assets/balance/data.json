@@ -15,6 +15,7 @@
     "killsPerDifficulty": 5
   },
   "arsenal": {
+    "developerMaxQuantity": 1000,
     "crates": {
       "standard": {
         "singlePrice": 150,

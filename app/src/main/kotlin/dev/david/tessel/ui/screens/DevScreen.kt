@@ -125,6 +125,7 @@ fun DevScreen(
     currentRun: dev.david.tessel.platform.game.RunSummary? = null,
     aiReadout: String? = null,
     onSpawnTrialEnemy: ((Int) -> Unit)? = null,
+    developerCrateStore: dev.david.tessel.platform.store.ArsenalStore? = null,
 ) {
     if (!BuildConfig.DEBUG) return
     val c = Theme.colors
@@ -242,6 +243,7 @@ fun DevScreen(
                         }
                     }
                 }
+                if (section == 1 && !inRun && developerCrateStore != null) DeveloperBulkCrates(developerCrateStore)
                 if(section == 1 && !inRun){
                     if (arsenalLedger != null) {
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
