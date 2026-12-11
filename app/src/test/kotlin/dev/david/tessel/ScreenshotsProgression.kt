@@ -285,7 +285,7 @@ class ScreenshotsProgression{
         if(dev.david.tessel.platform.net.Readiness.internet(compose.activity).canAttempt)create.assertIsEnabled() else create.assertIsNotEnabled()
         capture("28-unified-server-hub")
     }
-    @Test fun uprightEvolutionChoices(){
+    @Test fun uprightClassChoices(){
         var choiceFrame by mutableStateOf(TankEvolution.BASIC)
         var stage by mutableStateOf(5)
         var picked by mutableIntStateOf(-1)
@@ -301,7 +301,7 @@ class ScreenshotsProgression{
                 UpgradeWorkspace(shop,false,{},{},{},{},{picked=it},{_,_->},{})
             }
         }
-        compose.onNodeWithText("Choose your tank evolution").assertExists()
+        compose.onNodeWithText("Choose your class").assertExists()
         compose.onNodeWithTag("evolution-preview-"+TankEvolution.TWIN.ordinal).assertIsDisplayed()
         compose.onNodeWithTag("evolution-preview-"+TankEvolution.MACHINE.ordinal).assertIsDisplayed()
         compose.onNodeWithTag("evolution-preview-"+TankEvolution.SNIPER.ordinal).assertIsDisplayed()
