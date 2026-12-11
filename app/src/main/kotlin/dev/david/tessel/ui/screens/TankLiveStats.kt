@@ -58,6 +58,8 @@ internal fun formatTankMetric(metric: TankMetric, value: Float): String {
     if (!value.isFinite()) return "—"
     return when (metric) {
         TankMetric.SIZE -> "${displayNumber(100f * value / (2f * Balance.PLAYER_RADIUS))}% of hull"
+        TankMetric.RAM_REACH, TankMetric.RAM_SIZE ->
+            "${String.format(Locale.US, "%.2f", value / WORLD_UNITS_PER_METER)} m"
         TankMetric.CRIT_POWER -> "${displayNumber(value * 100f)}%"
         TankMetric.RELOAD -> "${displayNumber(value, decimal = true)} s"
         else -> when (metric.unit) {

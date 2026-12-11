@@ -2402,7 +2402,7 @@
         "step": 0.15,
         "runCap": 8,
         "firstStage": 1,
-        "availability": "NON_MELEE"
+        "availability": "ALL"
       },
       "RAM_DAMAGE": {
         "secondaryStep": 0.0,

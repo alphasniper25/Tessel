@@ -57,7 +57,24 @@ private class RoleDriver(seed: Long, private val style: Driver) {
 }
 
 private data class RunCase(val frame: TankEvolution, val difficulty: Difficulty, val style: Driver,
-    val loadout: Int, val spending: Boolean, val capSeconds: Int, val seed: Long)
+    val loadout: Int, val spending: Boolean, val capSeconds: Int, val seed: Long,
+    val startStage: Int = 1, val ramBenchmark: Boolean = false)
+
+private val ramFrames = TankEvolution.entries.filter { it.melee } +
+    listOf(TankEvolution.TWIN, TankEvolution.OVERSEER)
+
+private fun ramScenario(seed: Long, index: Int): RunCase {
+    val pair = index % (ramFrames.size * Difficulty.entries.size)
+    val block = index / (ramFrames.size * Difficulty.entries.size)
+    val frame = ramFrames[pair % ramFrames.size]
+    val difficulty = Difficulty.entries[pair / ramFrames.size]
+    val late = block in 3..5
+    val endurance = block >= 6
+    val gear = if (endurance) 5 else listOf(0, 2, 5)[block % 3]
+    return RunCase(frame, difficulty, if (frame.melee) Driver.AGGRESSIVE else Driver.EVASIVE,
+        gear, true, if (endurance) 2_100 else 360, seed + 2_000_003L + pair * 7_919L,
+        if (late) 28 else 1, ramBenchmark = true)
+}
 
 private fun scenario(seed: Long, index: Int, endurance: Boolean): RunCase {
     val frames = TankEvolution.entries
@@ -87,9 +104,11 @@ private class RoleCampaignLab {
         val rng = Rng(seed)
         world.reset(1, seed, difficulty)
         enableRoleCampaignFeatures(world)
+        if (setup.startStage > 1) world.skipTo(setup.startStage)
         world.devSetFrame(frame)
         val p = world.players
         val equipped = roleEquip(world, gear, rng)
+        if (setup.startStage > 1) presetLateSkills(world, frame)
         beginRoleMetrics(world)
         val driver = RoleDriver(seed, style)
         val timed = LongArray(capSeconds * TICK_HZ / 8 + 1)
@@ -108,6 +127,10 @@ private class RoleCampaignLab {
         var formationSamples = 0
         var surrounded = 0
         var clustered = 0.0
+        var shieldReady = 0
+        var damageTicks = 0
+        var depletedDamage = 0f
+        var kickPeak = 0f
         while (!world.over && ticks < capSeconds * TICK_HZ) {
             if (world.phase == Phase.SHOP) {
                 shops++
@@ -131,6 +154,11 @@ private class RoleCampaignLab {
                 world.nextStage()
             }
             driver.drive(world, input[0])
+            // Hold the same command in both builds. A melee pilot tracks the closest threat
+            // even while its shield is recharging. Nonmelee controls use their normal weapon rules.
+            if (setup.ramBenchmark && frame.melee) input[0].fire = input[0].aimX != 0f || input[0].aimY != 0f
+            val shieldWasReady = frame.melee && p.shieldCooldown[0] == 0
+            val dealt = p.dealt[0]
             if (spending && ticks % 120 == 0) world.activateTechnique(0)
             val hp = p.hp[0]
             if (ticks % 8 == 0) {
@@ -139,6 +167,16 @@ private class RoleCampaignLab {
                 timed[samples++] = System.nanoTime() - start
             } else world.step(input)
             lostHp += (hp - p.hp[0]).coerceAtLeast(0)
+            if (setup.ramBenchmark) {
+                if (shieldWasReady) shieldReady++
+                if (p.dealt[0] > dealt) {
+                    damageTicks++
+                    if (frame.melee && !shieldWasReady) depletedDamage += p.dealt[0] - dealt
+                    if (frame.melee) for (j in 0 until world.enemies.count) {
+                        kickPeak = max(kickPeak, hypot(world.enemies.kx[j], world.enemies.ky[j]))
+                    }
+                }
+            }
             for (event in 0 until world.events.count) {
                 when (world.events.kind[event]) {
                     Events.HOSTILE_SPAWN -> projectileSpawns++
@@ -170,10 +208,23 @@ private class RoleCampaignLab {
         timed.sort(0, samples)
         val meanNs = if (samples > 0) timed.take(samples).average() else 0.0
         val p95Ns = if (samples > 0) timed[(ceil(samples * .95).toInt() - 1).coerceAtLeast(0)] else 0L
-        return listOf(frame.name, difficulty.name, style.name, gearLabels[gear], equipped, spending, seed,
+        val report = listOf(frame.name, difficulty.name, style.name, gearLabels[gear], equipped, spending, seed,
             ticks, world.stage, p.alive(0), world.victory, p.taken[0], lostHp, projectileSpawns, projectileHits,
             formationSamples, surrounded, clustered, p.earned[0], firstCoins, shops, affordable, buys,
             firstBossTicks, p.kills[0], world.bossesDown, meanNs, p95Ns) + readRoleMetrics(world)
+        return if (!setup.ramBenchmark) report else report + listOf(setup.startStage,
+            p.dealt[0], p.dealt[0] * TICK_HZ / max(1, ticks), damageTicks,
+            shieldReady.toFloat() / max(1, ticks), depletedDamage, kickPeak)
+    }
+
+    private fun presetLateSkills(world: World, frame: TankEvolution) {
+        for ((id, ranks) in listOf(Upgrades.DAMAGE to 5, Upgrades.MAX_HEALTH to 5,
+            Upgrades.REGEN to 2, Upgrades.SPEED to 3, Upgrades.CALIBER to 4,
+            Upgrades.RAM_DAMAGE to 4, Upgrades.SHIELD_RECHARGE to 3,
+            Upgrades.FIRE_RATE to 4, Upgrades.RANGE to 4, Upgrades.PIERCE to 3)) {
+            if (Upgrades.offered(id, frame) || frame.melee && id == Upgrades.CALIBER)
+                world.devSetUpgrade(id, ranks)
+        }
     }
 }
 
@@ -184,14 +235,17 @@ fun main(args: Array<String>) {
     }
     val seed = args[2].toLong()
     val endurance = args[0] == "role-endurance"
+    val ram = args[0] == "ram-combat"
     val lab = RoleCampaignLab()
     File(args[5]).bufferedWriter().use { writer ->
         writer.appendLine("case,frame,difficulty,style,loadout,slots,spending,seed,ticks,stage,alive,victory,hits,hp_lost," +
             "hostile_spawns,hostile_hit_events,formation_samples,surrounded,cluster_total,income,first_coins,shops,affordable,buys," +
             "boss_ticks,kills,bosses,step_mean_ns,step_p95_ns,decisions,projectile_checks,dodge_attempts,dodges," +
-            "interception_attempts,interceptions,native_hostile_shots,native_hostile_hits,tactical_ns")
+            "interception_attempts,interceptions,native_hostile_shots,native_hostile_hits,tactical_ns" +
+            if (ram) ",start_stage,damage_dealt,effective_dps,damage_ticks,shield_uptime,damage_without_shield,contested_kick_peak" else "")
         for (index in args[3].toInt() until args[4].toInt()) {
-            writer.appendLine((listOf(index) + lab.run(scenario(seed, index, endurance))).joinToString(","))
+            val setup = if (ram) ramScenario(seed, index) else scenario(seed, index, endurance)
+            writer.appendLine((listOf(index) + lab.run(setup)).joinToString(","))
         }
     }
 }

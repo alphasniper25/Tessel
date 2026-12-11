@@ -28,11 +28,12 @@ GRADES = ("common", "uncommon", "rare", "epic", "legendary", "mythic")
 COUNTS = {
     "equipment": 110_000, "combat": 10_032, "boss": 240,
     "campaign": 16, "calibration": 528, "pickup": 2_000, "loot": 20_000, "forge": 24_000,
-    "forge-combat": 1_188, "capacity-combat": 1_584, "role-ai": 1_584, "role-endurance": 48, "progression": 792,
+    "forge-combat": 1_188, "capacity-combat": 1_584, "role-ai": 1_584, "role-endurance": 48,
+    "progression": 792, "ram-combat": 252,
 }
 CHUNK = {"equipment": 10_000, "combat": 836, "boss": 40, "campaign": 4,
          "pickup": 500, "loot": 2_000, "calibration": 24, "forge": 2_000, "forge-combat": 24,
-         "capacity-combat": 24, "role-ai": 24, "role-endurance": 6, "progression": 66}
+         "capacity-combat": 24, "role-ai": 24, "role-endurance": 6, "progression": 66, "ram-combat": 12}
 CALIBRATION_TASKS = ("calibration", "forge-combat", "capacity-combat")
 
 
@@ -159,7 +160,7 @@ internal fun calibrationSkill(world: World): Boolean =
         if task == "capacity-combat":
             main = "EquipmentCapacityLabKt"
             lab.append(ROOT / "development/EquipmentCapacityLab.kt")
-    if task in ("role-ai", "role-endurance", "progression"):
+    if task in ("role-ai", "role-endurance", "progression", "ram-combat"):
         main = "ProgressionLabKt" if task == "progression" else "RoleCampaignLabKt"
         source_root = ROOT
         if reference:
@@ -258,7 +259,7 @@ def summary(kind, data):
 
     def numeric(field):
         values = sorted(float(row[field]) for row in data
-                        if kind not in (*CALIBRATION_TASKS, "role-ai", "role-endurance") or float(row[field]) >= 0)
+                        if kind not in (*CALIBRATION_TASKS, "role-ai", "role-endurance", "ram-combat") or float(row[field]) >= 0)
         if not values:
             return {"mean": 0.0, "max": 0.0, "p95": 0.0}
         return {"mean": round(statistics.fmean(values), 4), "max": values[-1],
@@ -266,7 +267,7 @@ def summary(kind, data):
 
     if kind == "progression":
         fields = tuple(field for field in data[0] if field.rsplit("_", 1)[-1].isdigit())
-    elif kind in ("role-ai", "role-endurance"):
+    elif kind in ("role-ai", "role-endurance", "ram-combat"):
         def total(field, subset):
             return sum(max(0.0, float(row[field])) for row in subset)
 
@@ -295,6 +296,23 @@ def summary(kind, data):
         fields = ("ticks", "stage", "hits", "hp_lost", "income", "first_coins", "affordable", "buys", "boss_ticks",
                   "step_mean_ns", "step_p95_ns", "decisions", "projectile_checks", "dodge_attempts", "dodges",
                   "interception_attempts", "interceptions", "native_hostile_shots", "native_hostile_hits", "tactical_ns")
+        if kind == "ram-combat":
+            fields += ("damage_dealt", "effective_dps", "damage_ticks", "shield_uptime",
+                       "damage_without_shield", "contested_kick_peak", "kills", "bosses")
+            result["frames"] = {
+                frame: {
+                    "runs": len(group),
+                    "alive": sum(row["alive"] == "true" for row in group),
+                    "victories": sum(row["victory"] == "true" for row in group),
+                    "boss_clears": sum(int(row["boss_ticks"]) >= 0 for row in group),
+                    "survival_seconds": round(total("ticks", group) / len(group) / 60, 2),
+                    "damage_per_second": round(total("damage_dealt", group) * 60 / max(1.0, total("ticks", group)), 2),
+                    "shield_uptime": round(statistics.fmean(float(row["shield_uptime"]) for row in group), 4),
+                    "damage_without_shield": total("damage_without_shield", group),
+                }
+                for frame in sorted({row["frame"] for row in data})
+                if (group := [row for row in data if row["frame"] == frame])
+            }
     elif kind in CALIBRATION_TASKS:
         result.update(
             frame_difficulty_pairs=len({(row["frame"], row["difficulty"]) for row in data}),
@@ -385,7 +403,7 @@ def simulate(options, config, generated):
     output.mkdir(parents=True, exist_ok=True)
     if options.task in ("full", "quick"):
         counts = {kind: count for kind, count in COUNTS.items()
-                  if kind not in (*CALIBRATION_TASKS, "forge", "role-ai", "role-endurance", "progression")} if options.task == "full" else {
+                  if kind not in (*CALIBRATION_TASKS, "forge", "role-ai", "role-endurance", "progression", "ram-combat")} if options.task == "full" else {
             "equipment": 360, "combat": 132, "boss": 40, "campaign": 4, "pickup": 132, "loot": 80,
         }
     elif options.task == "economy":
@@ -510,15 +528,15 @@ def main():
     parser.add_argument("--out", type=Path, default=ROOT.parent / "Builds/Balance")
     parser.add_argument("--mode", choices=("base", "garage"), default="garage")
     parser.add_argument("--against", type=Path)
-    parser.add_argument("--reference", help="Historical Git commit for Forge, calibration and enemy role benchmarks")
+    parser.add_argument("--reference", help="Historical Git commit for comparative benchmarks")
     parser.add_argument("--seed", type=int, default=20261210)
     parser.add_argument("--samples", type=int)
     parser.add_argument("--workers", type=int, default=min(4, os.cpu_count() or 1))
     options = parser.parse_args()
     if not 1 <= options.workers <= 8 or options.samples is not None and options.samples < 1:
         parser.error("Use positive sample counts and 1–8 workers.")
-    if options.reference and options.task not in ("forge", *CALIBRATION_TASKS, "role-ai", "role-endurance", "progression"):
-        parser.error("--reference is only available for Forge, calibration and enemy role benchmarks")
+    if options.reference and options.task not in ("forge", *CALIBRATION_TASKS, "role-ai", "role-endurance", "progression", "ram-combat"):
+        parser.error("--reference is only available for comparative benchmarks")
     options.out = options.out.resolve()
     options.config = options.config.resolve()
     options.out.mkdir(parents=True, exist_ok=True)

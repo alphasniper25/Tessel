@@ -2,7 +2,7 @@
 package dev.david.tessel.core.balance
 
 object GameBalance {
-    const val CHECKSUM = "b47fe222c5bf2fefce7c79863256d3a01de7fbe8865f3e9da73dcbdb7e2f17f7"
+    const val CHECKSUM = "50f6e9811115d96c2f68fe67ba9dfcb70349f8f88b2860edd725fbbacc5282ea"
     class ArsenalCrate(
         val singlePrice: Int,
         val bundlePrice: Int,
@@ -1055,7 +1055,7 @@ object GameBalance {
             val MAX_HEALTH = UpgradeTuning(21, 10, 7, 1.0f, 0.0f, 1, "ALL")
             val WEALTH = UpgradeTuning(18, 10, 5, 0.15f, 0.0f, 1, "ALL")
             val MAGNET = UpgradeTuning(6, 10, 8, 0.25f, 0.0f, 1, "ALL")
-            val CALIBER = UpgradeTuning(8, 10, 8, 0.15f, 0.0f, 1, "NON_MELEE")
+            val CALIBER = UpgradeTuning(8, 10, 8, 0.15f, 0.0f, 1, "ALL")
             val RAM_DAMAGE = UpgradeTuning(15, 17, 15, 1.0f, 0.0f, 1, "MELEE")
             val HEAL_POWER = UpgradeTuning(17, 7, 5, 1.0f, 0.0f, 1, "ALL")
             val FIELD_MEDIC = UpgradeTuning(22, 1, 1, 2.0f, 0.0f, 1, "ALL")

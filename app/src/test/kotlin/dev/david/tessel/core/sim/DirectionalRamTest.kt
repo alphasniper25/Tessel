@@ -13,6 +13,11 @@ import dev.david.tessel.core.equipment.ArsenalLoadout
 import dev.david.tessel.core.equipment.ArsenalModifier
 import dev.david.tessel.core.equipment.ArsenalRarity
 import dev.david.tessel.core.equipment.ArsenalStat
+import dev.david.tessel.core.net.Echo
+import dev.david.tessel.core.net.MAX_MESSAGE
+import dev.david.tessel.core.net.Protocol
+import dev.david.tessel.core.net.Snapshot
+import dev.david.tessel.core.net.Wire
 import org.junit.Assert.*
 import org.junit.Test
 import kotlin.math.hypot
@@ -72,6 +77,13 @@ class DirectionalRamTest {
         assertTrue(e.ramHitAt[1][j] > world.tick)
         assertEquals(0, e.ramHitAt[0][j])
         assertTrue(hypot(e.kx[j], e.ky[j]) in 1f..GameBalance.Tanks.Ram.maximumKnockback)
+        val packet = Wire.buffer(MAX_MESSAGE * 2)
+        val events = Events()
+        Protocol.writeSnapshot(packet, world, false, false, 0, events, events, events, 1, Echo())
+        val snapshot = Snapshot()
+        Protocol.readSnapshot(Wire.open(Wire.finish(packet)), snapshot)
+        assertEquals(1f, snapshot.aimX[1], .01f)
+        assertEquals(p.ramRadius(1), snapshot.bulletRadius[1], 0f)
         repeat(p.ramContactTicks(1) - 1) { stepPinned() }
         assertEquals(damage, p.dealt[1], .001f)
         stepPinned()

@@ -113,7 +113,6 @@ object Upgrades {
         if (expandedSolo && isReserve(id)) return false
         if (!expandedSolo && id >= COOP_UPGRADE_COUNT) return false
         if (expandedSolo && id == VELOCITY) return !frame.melee && !frame.drones
-        if (id == CALIBER && frame.melee) return true
         return when (availability.getOrNull(id)) {
             Availability.ALL -> true
             Availability.NON_MELEE -> !frame.melee
