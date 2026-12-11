@@ -37,7 +37,7 @@ internal object ArsenalForge {
     ): ArsenalForgeQuote? {
         val item = inventory.items[itemId] ?: return null
         val tuning = GameBalance.Arsenal.Forge[item.rarity.id]
-        val canForge = item.archetype.gameplay && item.forgeRevision < Long.MAX_VALUE
+        val canForge = item.forgeRevision < Long.MAX_VALUE
         val locked = item.modifiers.count { it.locked }
         val emptySlots = item.modifierCapacity - item.modifiers.size
         val notUsable = when {

@@ -23,7 +23,7 @@ internal object ArsenalUpgradeOpportunities {
     private fun rarityGrade(rarity: ArsenalRarity) = rarity.id + 1
 
     fun grade(loadout: ArsenalLoadout, upgrade: Int): Int = loadout.items.maxOfOrNull { item ->
-        if (item.archetype.gameplay && bySlot[item.slot.parentCategory]?.contains(upgrade) == true) {
+        if (item.archetype.affectsUpgradeTree && bySlot[item.slot.parentCategory]?.contains(upgrade) == true) {
             rarityGrade(item.rarity)
         } else 0
     } ?: 0

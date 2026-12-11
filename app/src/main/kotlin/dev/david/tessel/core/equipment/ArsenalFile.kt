@@ -30,6 +30,7 @@ internal object ArsenalFile {
     private const val PALETTE_FORMAT = 6
     private const val FORGE_FORMAT = 7
     private const val CRATE_RECEIPT_FORMAT = 8
+    private const val UNIVERSAL_FORMAT = 9
     private val archetypes = ArsenalArchetype.entries.associateBy { it.id }
     private val rarities = ArsenalRarity.entries.associateBy { it.id }
 
@@ -37,11 +38,13 @@ internal object ArsenalFile {
         out.writeInt(MAGIC)
         val rotation = inventory.marketRotation
         val receipt = inventory.crateReceipt?.takeIf { it.resolve(inventory.items) != null }
-        val withForge = receipt != null || inventory.items.values.any(ArsenalForgeCodec::requiresExtension)
+        val universal = inventory.items.values.any(ArsenalForgeCodec::requiresUniversalFormat)
+        val withForge = universal || receipt != null || inventory.items.values.any(ArsenalForgeCodec::requiresExtension)
         val withPalette = withForge || inventory.items.values.any { it.paletteId != null } ||
             (rotation?.soldMask ?: 0) ushr ArsenalMarket.OFFERS != 0
         val expanded = withPalette || inventory.items.values.any { it.slot !in ArsenalSlot.base }
         val format = when {
+            universal -> UNIVERSAL_FORMAT
             receipt != null -> CRATE_RECEIPT_FORMAT
             withForge -> FORGE_FORMAT
             withPalette -> PALETTE_FORMAT
@@ -58,7 +61,10 @@ internal object ArsenalFile {
             out.writeByte(item.rarity.id)
             out.writeByte(item.percent)
             out.writeBoolean(item.id in inventory.favorites)
-            if (withPalette) out.writeByte(item.paletteId ?: -1)
+            if (universal) {
+                out.writeShort(item.paletteId ?: ArsenalForgeCodec.ABSENT_VISUAL_ID)
+                out.writeShort(item.visualId ?: ArsenalForgeCodec.ABSENT_VISUAL_ID)
+            } else if (withPalette) out.writeByte(item.paletteId ?: -1)
             if (withForge) out.write(ArsenalForgeCodec.encode(item))
         }
         out.writeByte(inventory.activePreset)
@@ -84,6 +90,7 @@ internal object ArsenalFile {
             out.writeLong(rotation.elapsedAtMillis)
             out.writeLong(rotation.remainingMillis)
         }
+        if (universal) out.writeBoolean(receipt != null)
         if (receipt != null) {
             out.writeByte(receipt.currency.ordinal)
             out.writeLong(receipt.firstId)
@@ -93,7 +100,7 @@ internal object ArsenalFile {
 
     fun read(input: DataInputStream): ArsenalInventory {
         require(input.readInt() == MAGIC)
-        val format = input.readUnsignedByte().also { require(it in 1..CRATE_RECEIPT_FORMAT) }
+        val format = input.readUnsignedByte().also { require(it in 1..UNIVERSAL_FORMAT) }
         val nextId = input.readLong().also { require(it > 0) }
         val daily = input.readLong().also { require(it >= -1) }
         val count = input.readUnsignedShort().also { require(it <= ArsenalInventory.MAX_ITEMS) }
@@ -107,9 +114,16 @@ internal object ArsenalFile {
             val grade = requireNotNull(rarities[input.readUnsignedByte()])
             val percent = input.readUnsignedByte()
             if (input.readBoolean()) favorites.add(id)
-            val palette = if (format >= PALETTE_FORMAT) input.readByte().toInt().takeUnless { it == -1 } else null
-            val item = ArsenalItem(id, type, grade, percent, palette)
-            items[id] = if (format >= FORGE_FORMAT) ArsenalForgeCodec.read(input, item) else item
+            val universal = format >= UNIVERSAL_FORMAT
+            val palette = when {
+                universal -> input.readUnsignedShort().takeUnless { it == ArsenalForgeCodec.ABSENT_VISUAL_ID }
+                format >= PALETTE_FORMAT -> input.readByte().toInt().takeUnless { it == -1 }
+                else -> null
+            }
+            val visual = if (universal) input.readUnsignedShort().takeUnless { it == ArsenalForgeCodec.ABSENT_VISUAL_ID } else null
+            val base = ArsenalItem(id, type, grade, percent, palette, visualId = visual)
+            val item = if (format >= FORGE_FORMAT) ArsenalForgeCodec.read(input, base) else base
+            items[id] = if (universal) item else ArsenalCatalog.migrateLegacyEffect(item)
         }
         val active = input.readUnsignedByte().also { require(it < ArsenalInventory.PRESET_COUNT) }
         val presets = List(ArsenalInventory.PRESET_COUNT) {
@@ -152,7 +166,7 @@ internal object ArsenalFile {
             val sold = if (format >= PALETTE_FORMAT) input.readUnsignedShort() else input.readUnsignedByte()
             ArsenalGearRotation(generation, sold, input.readLong(), input.readLong())
         } else null
-        val receipt = if (format >= CRATE_RECEIPT_FORMAT) {
+        val receipt = if (format == CRATE_RECEIPT_FORMAT || format >= UNIVERSAL_FORMAT && input.readBoolean()) {
             val currency = requireNotNull(DepotCurrency.entries.getOrNull(input.readUnsignedByte()))
             ArsenalCrateReceipt(currency, input.readLong(), input.readUnsignedByte()).also {
                 require(it.resolve(items) != null)

@@ -292,14 +292,11 @@ private fun PurchaseGearInspector(
     ) {
         FitText(heading, 12f, c.ink2, Modifier.fillMaxWidth(), bold = true, maxLines = 2)
         R4ItemDetails(item, iconSize = 52.dp, showPassiveHeading = true)
-        if (item.archetype.gameplay) {
+        if (item.archetype.affectsUpgradeTree) {
             FitText("Upgrade tree · ${ArsenalUpgradeOpportunities.laneLabel(item.slot)}", 13f, c.ink,
                 Modifier.fillMaxWidth(), bold = true, maxLines = 2)
             FitText("Improves rarity potential in matching lanes. Rare equipment can open more ranks.",
                 13f, c.ink2, Modifier.fillMaxWidth(), maxLines = 3)
-        } else {
-            FitText("Cosmetic appearance", 13f, c.ink2,
-                Modifier.fillMaxWidth(), maxLines = 2)
         }
         if (gold != null) R4Price(gold, DepotCurrency.GOLD)
     }

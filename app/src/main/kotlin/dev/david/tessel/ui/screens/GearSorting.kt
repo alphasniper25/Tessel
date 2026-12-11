@@ -33,12 +33,12 @@ internal fun sortGear(
     if (!groupEffects) return items.sortedWith(order)
 
     // Group by the first shown modifier and its conditional affinity.
-    // Visual equipment has no gameplay stat and groups by the exact effect slot instead.
+    // A deliberately empty developer item falls back to its exact slot.
     val byEffect = compareBy<ArsenalItem>(
-        { !it.archetype.gameplay },
+        { it.modifiers.isEmpty() },
         { it.modifiers.firstOrNull()?.stat },
         { it.modifiers.firstOrNull()?.legacyAffinity },
-        { it.slot.takeUnless { _ -> it.archetype.gameplay } },
+        { it.slot.takeIf { _ -> it.modifiers.isEmpty() } },
     )
     return items.sortedWith(byEffect.then(order))
 }

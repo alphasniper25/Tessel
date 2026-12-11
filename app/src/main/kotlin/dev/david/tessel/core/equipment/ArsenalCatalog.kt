@@ -105,14 +105,18 @@ enum class ArsenalStat(val id: Int, val title: String, private val unit: String 
     fun formatValue(value: Int): String = "+${value}${unit} ${title}"
     fun formatValue(value: Float): String = "+${formatArsenalValue(value)}${unit} ${title}"
 
-    internal fun weight(slot: ArsenalSlot): Int = when (slot.parentCategory) {
+    internal fun weight(slot: ArsenalSlot): Int = when (slot) {
         ArsenalSlot.ENGINE -> tuning.engine
         ArsenalSlot.BODY -> tuning.body
         ArsenalSlot.BARREL -> tuning.barrel
         ArsenalSlot.TRACKS -> tuning.tracks
         ArsenalSlot.AMMO -> tuning.ammo
-        ArsenalSlot.MODULE -> tuning.module
-        else -> 0
+        ArsenalSlot.MODULE, ArsenalSlot.SECONDARY_MODULE, ArsenalSlot.ADDITIONAL_MODULE -> tuning.module
+        ArsenalSlot.REAR_VENTS -> tuning.rearVents
+        ArsenalSlot.IMPACT_EFFECT -> tuning.impactEffect
+        ArsenalSlot.MUZZLE_EFFECT -> tuning.muzzleEffect
+        ArsenalSlot.TRACK_EFFECT -> tuning.trackEffect
+        ArsenalSlot.EXHAUST_EFFECT -> tuning.exhaustEffect
     }
 
     companion object {
@@ -144,7 +148,10 @@ enum class ArsenalArchetype(
     val slot: ArsenalSlot,
     val stat: ArsenalStat,
     val affinity: ArsenalAffinity? = null,
-    val gameplay: Boolean = true,
+    val isVisualEffect: Boolean = false,
+    val hasTraining: Boolean = true,
+    val hasPassive: Boolean = true,
+    val affectsUpgradeTree: Boolean = true,
     val geometry: ArsenalGeometry = slot.geometry,
     val innatePassives: List<ArsenalInnatePassive> = emptyList(),
 ) {
@@ -164,16 +171,18 @@ enum class ArsenalArchetype(
     REPAIR_MODULE(11, "Repair Module", ArsenalSlot.MODULE, ArsenalStat.RECOVERY),
     FLEET_MODULE(12, "Fleet Module", ArsenalSlot.MODULE, ArsenalStat.HULL, ArsenalAffinity.DRONE,
         geometry = ArsenalSlot.MODULE.geometry.copy(variant = ArsenalShapeVariant.FLEET)),
-    SPOKED_VENTS(13, "Spoked Vents", ArsenalSlot.REAR_VENTS, ArsenalStat.MOVEMENT, gameplay = false),
-    ARC_IMPACT(14, "Arc Impact", ArsenalSlot.IMPACT_EFFECT, ArsenalStat.IMPACT, gameplay = false),
-    NEEDLE_MUZZLE(15, "Needle Muzzle", ArsenalSlot.MUZZLE_EFFECT, ArsenalStat.RELOAD, gameplay = false),
-    SLIPSTREAM_TRAIL(16, "Slipstream Trail", ArsenalSlot.TRACK_EFFECT, ArsenalStat.MOVEMENT, gameplay = false),
-    PULSE_EXHAUST(17, "Pulse Exhaust", ArsenalSlot.EXHAUST_EFFECT, ArsenalStat.MOVEMENT, gameplay = false),
+    SPOKED_VENTS(13, "Spoked Vents", ArsenalSlot.REAR_VENTS, ArsenalStat.MOVEMENT,
+        isVisualEffect = true, hasTraining = false, hasPassive = false, affectsUpgradeTree = false),
+    ARC_IMPACT(14, "Arc Impact", ArsenalSlot.IMPACT_EFFECT, ArsenalStat.IMPACT,
+        isVisualEffect = true, hasTraining = false, hasPassive = false, affectsUpgradeTree = false),
+    NEEDLE_MUZZLE(15, "Needle Muzzle", ArsenalSlot.MUZZLE_EFFECT, ArsenalStat.RELOAD,
+        isVisualEffect = true, hasTraining = false, hasPassive = false, affectsUpgradeTree = false),
+    SLIPSTREAM_TRAIL(16, "Slipstream Trail", ArsenalSlot.TRACK_EFFECT, ArsenalStat.MOVEMENT,
+        isVisualEffect = true, hasTraining = false, hasPassive = false, affectsUpgradeTree = false),
+    PULSE_EXHAUST(17, "Pulse Exhaust", ArsenalSlot.EXHAUST_EFFECT, ArsenalStat.MOVEMENT,
+        isVisualEffect = true, hasTraining = false, hasPassive = false, affectsUpgradeTree = false),
     SUPPORT_MODULE(18, "Support Module", ArsenalSlot.SECONDARY_MODULE, ArsenalStat.RECOVERY),
-    COMMAND_MODULE(19, "Command Module", ArsenalSlot.ADDITIONAL_MODULE, ArsenalStat.HULL, ArsenalAffinity.DRONE);
-
-    val hasTraining: Boolean get() = gameplay
-    val hasPassive: Boolean get() = gameplay
+    COMMAND_MODULE(19, "Command Module", ArsenalSlot.ADDITIONAL_MODULE, ArsenalStat.HULL, ArsenalAffinity.DRONE)
 }
 
 data class ArsenalModifier(
@@ -191,7 +200,7 @@ data class ArsenalModifier(
 }
 
 private fun legacyArsenalModifiers(archetype: ArsenalArchetype, percent: Int): List<ArsenalModifier> =
-    if (archetype.gameplay) listOf(ArsenalModifier(archetype.stat, percent, legacyAffinity = archetype.affinity))
+    if (!archetype.isVisualEffect) listOf(ArsenalModifier(archetype.stat, percent, legacyAffinity = archetype.affinity))
     else emptyList()
 
 data class ArsenalItem(
@@ -205,6 +214,7 @@ data class ArsenalItem(
     val broken: Boolean = false,
     val forgeRevision: Long = 0,
     val testOnly: Boolean = false,
+    val visualId: Int? = null,
 ) {
     val slot: ArsenalSlot get() = archetype.slot
     val title: String get() = archetype.title
@@ -214,12 +224,13 @@ data class ArsenalItem(
             durability == 0 -> ArsenalCondition.CRACKED
             else -> ArsenalCondition.HEALTHY
         }
-    val modifierCapacity: Int get() = if (archetype.gameplay) rarity.modifierCapacity else 0
+    val modifierCapacity: Int get() = rarity.modifierCapacity
     val usesLegacyModifiers: Boolean get() = modifiers == legacyArsenalModifiers(archetype, percent)
 
     init {
         require(id > 0 && percent in rarity.rollRange)
-        require(paletteId == null || paletteId in 0 until ArsenalPalette.SIZE)
+        require(paletteId == null || paletteId in 0 until ArsenalPalette.SIZE && paletteId < 0xffff)
+        require(visualId == null || visualId in 0 until 0xffff)
         require(durability in 0..255 && (!broken || durability == 0) && forgeRevision >= 0L)
         require(modifiers.size <= modifierCapacity)
     }
@@ -229,6 +240,8 @@ data class ArsenalItem(
 }
 
 object ArsenalCatalog {
+    private const val EFFECT_MIGRATION_SEED = 0x5445535345464645L
+    private const val APPEARANCE_SEED = 0x5445535341505045L
     private val bySlot = ArsenalArchetype.entries.groupBy { it.slot }
 
     /** A seeded roll has no inventory or wallet side effects. IDs come from the receiving inventory. */
@@ -241,21 +254,31 @@ object ArsenalCatalog {
         val pool = if (slot == null) ArsenalArchetype.entries else bySlot.getValue(slot)
         val type = pool[rng.int(0, pool.lastIndex)]
         val legacyValue = rng.int(grade.rollRange.first, grade.rollRange.last)
-        val capacity = if (type.gameplay) grade.modifierCapacity else 0
+        val capacity = grade.modifierCapacity
         val full = Balance.Arsenal.ModifierRarities[grade.id].fillChancePercent
         val count = modifierCount?.coerceIn(0, capacity) ?: (0 until capacity).count { it == 0 || rng.int(1, 100) <= full }
         val rolls = List(count) {
             val roll = requireNotNull(rollModifier(type.slot, grade, rng))
             if (maxValues) roll.copy(value = roll.stat.rollRange(grade).last) else roll
         }
-        return ArsenalItem(id, type, grade, legacyValue, modifiers = rolls)
+        val appearance = Rng(seed xor APPEARANCE_SEED)
+        val palette = ArsenalPalette.roll(appearance.nextLong()).id
+        val visualSeed = appearance.nextLong()
+        val visual = if (type.slot == ArsenalSlot.BODY) ArsenalBodyGeometry.forRoll(visualSeed).id
+            else ArsenalVisuals.roll(type.slot, visualSeed, id)
+        return ArsenalItem(id, type, grade, legacyValue, paletteId = palette, modifiers = rolls, visualId = visual)
     }
 
-    private val modifierPools by lazy {
-        ArsenalSlot.entries.associateWith { slot ->
-            if (bySlot.getValue(slot).none { it.gameplay }) emptyList()
-            else ArsenalStat.entries.filter { it.weight(slot) > 0 }
-        }
+    /** Old effect pieces had no rolls. Seed their first modifier once from their persisted identity. */
+    internal fun migrateLegacyEffect(item: ArsenalItem): ArsenalItem {
+        if (!item.archetype.isVisualEffect || item.modifiers.isNotEmpty()) return item
+        val rng = Rng(EFFECT_MIGRATION_SEED xor item.id xor (item.archetype.id.toLong() shl 32))
+        val modifier = requireNotNull(rollModifier(item.slot, item.rarity, rng))
+        return item.copy(modifiers = listOf(modifier))
+    }
+
+    private val modifierPools = ArsenalSlot.entries.associateWith { slot ->
+        ArsenalStat.entries.filter { it.weight(slot) > 0 }
     }
 
     fun canRollModifier(slot: ArsenalSlot, stat: ArsenalStat): Boolean = stat in modifierPools.getValue(slot)

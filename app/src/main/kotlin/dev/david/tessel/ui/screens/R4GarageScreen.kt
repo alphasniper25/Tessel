@@ -283,8 +283,7 @@ private fun GearPicker(
                         if (item != null && draft != null) {
                             if (slot == ArsenalSlot.BODY) FitText("${draft.availableSlots().size} slots available", 13f, c.ink2,
                                 Modifier.testTag("r4-draft-slot-count"))
-                            if (item.archetype.gameplay) R4Compare(inventory, item, frame, ledger, settings)
-                            else FitText("Visual equipment · No stat change", 12f, c.ink2, Modifier.fillMaxWidth(), maxLines = 2)
+                            R4Compare(inventory, item, frame, ledger, settings)
                             FitText("Keyboard: Shift+Enter equips", 12f, c.ink2, Modifier.fillMaxWidth(), maxLines = 2)
                         }
                         R4Message(txn.message)

@@ -6,6 +6,7 @@ import java.nio.ByteOrder
 
 /** Shared Forge extension for inventory records and immutable solo loadouts. */
 internal object ArsenalForgeCodec {
+    const val ABSENT_VISUAL_ID = 0xffff
     private const val HEADER_BYTES = 11
     private const val MODIFIER_BYTES = 4
     // The historical 'cracked' flag disabled a piece. It therefore means Broken in the current rules.
@@ -15,6 +16,10 @@ internal object ArsenalForgeCodec {
     fun requiresExtension(item: ArsenalItem): Boolean =
         !item.usesLegacyModifiers || item.durability != item.rarity.forgeDurability ||
             item.broken || item.forgeRevision != 0L || item.testOnly
+
+    fun requiresUniversalFormat(item: ArsenalItem): Boolean =
+        item.visualId != null || (item.paletteId ?: 0) > Byte.MAX_VALUE ||
+            item.archetype.isVisualEffect && (!item.usesLegacyModifiers || item.testOnly)
 
     fun bytes(item: ArsenalItem) = HEADER_BYTES + MODIFIER_BYTES * item.modifiers.size
 

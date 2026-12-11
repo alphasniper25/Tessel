@@ -142,7 +142,7 @@ class ArsenalStore private constructor(
         if (!sandbox) return false
         val current = inventory.value
         val item = current.items[itemId] ?: return false
-        if (!item.archetype.gameplay || durability !in 0..item.rarity.forgeDurability ||
+        if (durability !in 0..item.rarity.forgeDurability ||
             item.forgeRevision == Long.MAX_VALUE) return false
         return persist(current.replacing(item.copy(durability = if (broken) 0 else durability,
             broken = broken, forgeRevision = item.forgeRevision + 1, testOnly = true)))

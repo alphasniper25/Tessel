@@ -14,6 +14,11 @@ class ArsenalCatalogTest {
                     assertEquals(slot, item.slot)
                     assertEquals(grade, item.rarity)
                     assertTrue(item.percent in grade.rollRange)
+                    assertTrue(item.modifiers.isNotEmpty())
+                    assertEquals(grade.modifierCapacity, item.modifierCapacity)
+                    assertTrue(item.modifiers.all {
+                        ArsenalCatalog.canRollModifier(slot, it.stat) && it.value in it.stat.rollRange(grade)
+                    })
                     assertEquals(item, ArsenalCatalog.generate(1, seed, slot, grade))
                     definitions.add(item.archetype)
                 }

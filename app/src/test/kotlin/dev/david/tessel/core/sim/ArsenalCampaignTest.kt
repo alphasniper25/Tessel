@@ -234,7 +234,11 @@ class ArsenalCampaignTest {
 
         val restored = World(seed = 8)
         restored.restore(Checkpoint.read(checkpointBytes)!!, 8, allowArsenal = true) { true }
-        assertEquals(equipped, restored.players.soloArsenal)
+        val migrated = restored.players.soloArsenal
+        val movedVents = migrated.items.single { it.id == vents.id }
+        assertEquals(1, movedVents.modifiers.size)
+        assertEquals(vents, movedVents.copy(modifiers = emptyList()))
+        assertEquals(equipped.items.filter { it.id != vents.id }, migrated.items.filter { it.id != vents.id })
         val restoredProgress = restored.players.soloArsenalProgress!!
         assertTrue(restoredProgress.trained(ArsenalSlot.BODY))
         assertTrue(restoredProgress.trained(ArsenalSlot.SECONDARY_MODULE))
@@ -242,7 +246,8 @@ class ArsenalCampaignTest {
         assertFalse(restoredProgress.trained(ArsenalSlot.REAR_VENTS))
         assertEquals(3, restoredProgress.purchaseCount)
         assertEquals(world.players.maxHp[0], restored.players.maxHp[0])
-        assertEquals(world.players.regenIntervalTicks(0), restored.players.regenIntervalTicks(0))
-        assertArrayEquals(checkpointBytes, Checkpoint.read(checkpointBytes)!!.write())
+        val updatedCheckpoint = restored.capture().write()
+        assertEquals(6.toByte(), updatedCheckpoint[2])
+        assertEquals(migrated, Checkpoint.read(updatedCheckpoint)!!.soloArsenal)
     }
 }

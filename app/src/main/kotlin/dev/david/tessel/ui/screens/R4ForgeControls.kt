@@ -47,8 +47,7 @@ internal fun ForgeControls(
             val rowHeight = (maxHeight / ArsenalRarity.MYTHIC.modifierCapacity).coerceAtMost(34.dp)
             Column(Modifier.fillMaxWidth().r4Panel(fill = c.raised).padding(horizontal = 4.dp)
                 .then(reveal).testTag("forge-inspector")) {
-                if (item.modifierCapacity == 0) FitText("No modifier slots", 13f, c.ink2, Modifier.padding(4.dp))
-                else repeat(item.modifierCapacity) { index ->
+                repeat(item.modifierCapacity) { index ->
                     ForgeModifierRow(item, index, !busy && !item.broken, Modifier.height(rowHeight), lock)
                 }
             }
@@ -190,7 +189,7 @@ internal fun ForgeTestTools(
     val c = Theme.colors
     var grade by rememberSaveable { mutableStateOf(item?.rarity ?: ArsenalRarity.COMMON) }
     fun generate(rarity: ArsenalRarity?, count: Int? = null, max: Boolean = false) {
-        val slot = if (rarity == null) null else item?.takeIf { it.archetype.gameplay }?.slot ?: ArsenalSlot.ENGINE
+        val slot = if (rarity == null) null else item?.slot ?: ArsenalSlot.ENGINE
         txn.run({ store.generateForgeTestItem(slot, rarity, count, max) }) { generated ->
             if (generated != null) selected(generated.id) else txn.message = "Could not generate test equipment."
         }

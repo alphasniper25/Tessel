@@ -8,6 +8,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import dev.david.tessel.core.content.TankEvolution
 import dev.david.tessel.core.equipment.ArsenalRarity
 import dev.david.tessel.core.equipment.ArsenalSlot
+import dev.david.tessel.core.equipment.combinedModifiers
 import dev.david.tessel.ui.theme.TesselTheme
 import org.junit.Assert.*
 import org.junit.Rule
@@ -116,7 +117,7 @@ class GarageMasterInteractionTest {
         ui.onNodeWithTag("r4-equipment-rarity").performClick()
         ui.onNodeWithTag("r4-equipment-items").performScrollToKey(muzzle.id)
         ui.onNodeWithTag("r4-owned-${muzzle.id}").performClick()
-        ui.onNodeWithText("Visual equipment").assertExists()
+        ui.onNodeWithText(muzzle.combinedModifiers().first().label()).assertExists()
         ui.onNodeWithTag("r4-equip").assertIsNotEnabled()
         ui.onNodeWithText("Unlock this slot with a higher-rarity body.").assertExists()
     }

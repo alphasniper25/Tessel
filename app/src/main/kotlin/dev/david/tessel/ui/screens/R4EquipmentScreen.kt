@@ -335,7 +335,7 @@ private fun EquipmentShowcase(
             FitText(info.title, 17f, tint, Modifier.fillMaxWidth(), true, maxLines = 2)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 FitText(info.rarity.title, 11f, tint, Modifier.weight(1f), true)
-                if (info.archetype.gameplay) FitText("Durability ${info.durability}/${info.rarity.forgeDurability}",
+                FitText("Durability ${info.durability}/${info.rarity.forgeDurability}",
                     10f, c.ink2, Modifier.testTag("forge-durability"), true)
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -346,16 +346,16 @@ private fun EquipmentShowcase(
                 }
                 FitText(condition, 11f, if (info.broken || info.durability == 0) c.danger else c.ink2, Modifier.weight(1f))
             }
-            if (info.archetype.gameplay) {
-                ForgeDurability(info)
-                Column(Modifier.fillMaxWidth().forgeReveal(animation, progress, reveal)) {
-                    EquipmentBonuses(info, compact = true)
-                }
+            ForgeDurability(info)
+            Column(Modifier.fillMaxWidth().forgeReveal(animation, progress, reveal)) {
+                EquipmentBonuses(info, compact = true)
+            }
+            if (info.archetype.affectsUpgradeTree) {
                 FitText(ArsenalUpgradeOpportunities.laneLabel(info.slot).replaceFirstChar(Char::uppercaseChar),
                     11f, c.ink2, Modifier.fillMaxWidth())
-                SmallButton("Details", inspect, Modifier.fillMaxWidth().height(25.dp).testTag("equipment-bonuses-details"),
-                    enabled = !busy)
-            } else FitText("Visual equipment", 12f, c.ink2)
+            }
+            SmallButton("Details", inspect, Modifier.fillMaxWidth().height(25.dp).testTag("equipment-bonuses-details"),
+                enabled = !busy)
         }
     }
 }
@@ -381,7 +381,7 @@ private fun EquipmentBonuses(item: ArsenalItem, compact: Boolean = false) {
             repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
         }
     }
-    if (!compact && item.archetype.hasTraining) {
+    if (!compact && item.archetype.affectsUpgradeTree) {
         FitText("Campaign skill tree \u00b7 ${ArsenalUpgradeOpportunities.laneLabel(item.slot)}", 14f, c.ink2,
             Modifier.fillMaxWidth(), maxLines = 2)
     }

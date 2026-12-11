@@ -44,10 +44,16 @@ class GarageMasterStoreTest {
         val engine = ArsenalItem(3, ArsenalArchetype.PULSE_ENGINE, ArsenalRarity.COMMON, 3)
         val vents = ArsenalItem(4, ArsenalArchetype.SPOKED_VENTS, ArsenalRarity.COMMON, 3)
         val addon = ArsenalItem(5, ArsenalArchetype.COMMAND_MODULE, ArsenalRarity.EPIC, 6)
-        val owned = listOf(mythic, rare, engine, vents, addon).associateBy { it.id }
-        file.writeBytes(ArsenalFile.encode(ArsenalInventory(items = owned, nextId = 6)))
+        val legacy = listOf(mythic, rare, engine, vents, addon).associateBy { it.id }
+        file.writeBytes(ArsenalFile.encode(ArsenalInventory(items = legacy, nextId = 6)))
+
+        assertEquals(5, file.readBytes()[4].toInt())
 
         val store = ArsenalStore(file)
+        val owned = store.state.value.items
+        val updatedVents = owned.getValue(vents.id)
+        assertEquals(vents, updatedVents.copy(modifiers = emptyList()))
+        assertEquals(1, updatedVents.modifiers.size)
         assertNull(store.state.value.draftLoadout(0, vents.slot, vents.id))
         assertFalse(store.equip(0, addon.slot, addon.id))
         assertTrue(store.equip(0, mythic.slot, mythic.id))
@@ -61,7 +67,7 @@ class GarageMasterStoreTest {
         assertNull(initial.draftLoadout(0, ArsenalSlot.MODULE, addon.id))
         assertNull(initial.draftLoadout(0, addon.slot, 999L))
         val proposed = initial.draftLoadout(0, ArsenalSlot.BODY, rare.id)!!
-        assertEquals(setOf(rare, engine, vents), proposed.items.toSet())
+        assertEquals(setOf(rare, engine, updatedVents), proposed.items.toSet())
         assertEquals(8, proposed.availableSlots().size)
         assertEquals(initial, store.state.value)
 
@@ -74,7 +80,7 @@ class GarageMasterStoreTest {
         assertEquals(owned, store.state.value.items)
 
         val reopened = ArsenalStore(file)
-        assertEquals(5, file.readBytes()[4].toInt())
+        assertEquals(9, file.readBytes()[4].toInt())
         assertEquals(store.state.value, reopened.state.value)
         assertTrue(reopened.equip(0, ArsenalSlot.BODY, null))
         assertEquals(ArsenalSlot.base, reopened.state.value.availableSlots(0))

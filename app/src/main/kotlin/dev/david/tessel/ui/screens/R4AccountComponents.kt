@@ -88,7 +88,6 @@ internal fun R4GearCard(
 }
 
 internal fun ArsenalItem.modifierSummary(): String {
-    if (!archetype.gameplay) return "Visual equipment"
     val combined = combinedModifiers()
     val first = combined.firstOrNull() ?: return "No modifiers"
     val more = if (combined.size > 1) " · +${combined.size - 1} more" else ""
@@ -112,11 +111,8 @@ internal fun R4ItemDetails(
     if (item.testOnly) FitText("Test equipment", 12f, c.ink2, Modifier.fillMaxWidth())
     if (!showModifiers) return
     Spacer(Modifier.fillMaxWidth().height(1.dp).background(c.line))
-    if (!item.archetype.gameplay) {
-        FitText("Visual equipment", 16f, c.accent, Modifier.fillMaxWidth())
-        return
-    }
-    if (showPassiveHeading) FitText("Innate passive bonuses", 13f, c.ink, Modifier.fillMaxWidth(), bold = true)
+    if (showPassiveHeading) FitText(if (item.archetype.hasPassive) "Innate passive bonuses" else "Stat bonuses",
+        13f, c.ink, Modifier.fillMaxWidth(), bold = true)
     for (passive in item.archetype.innatePassives) {
         FitText(passive.label(), 14f, c.accent, Modifier.fillMaxWidth(), maxLines = 2)
     }

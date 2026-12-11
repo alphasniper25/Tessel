@@ -38,15 +38,18 @@ data class ArsenalLoadout internal constructor(val items: List<ArsenalItem>) {
     fun availableSlots(): List<ArsenalSlot> =
         ArsenalSlot.available(items.firstOrNull { it.slot == ArsenalSlot.BODY }?.rarity)
 
-    internal fun bytes(withPalette: Boolean, withForge: Boolean = false): Int = 1 + items.sumOf { item ->
-        ITEM_BYTES + (if (withPalette) 1 else 0) + (if (withForge) ArsenalForgeCodec.bytes(item) else 0)
+    internal fun bytes(withPalette: Boolean, withForge: Boolean, universal: Boolean): Int = 1 + items.sumOf { item ->
+        ITEM_BYTES + appearanceBytes(withPalette, universal) + (if (withForge) ArsenalForgeCodec.bytes(item) else 0)
     }
 
-    internal fun write(buffer: ByteBuffer, withPalette: Boolean, withForge: Boolean = false) {
+    internal fun write(buffer: ByteBuffer, withPalette: Boolean, withForge: Boolean, universal: Boolean) {
         buffer.put(items.size.toByte())
         for (item in items) {
             buffer.putLong(item.id).put(item.archetype.id.toByte()).put(item.rarity.id.toByte()).put(item.percent.toByte())
-            if (withPalette) buffer.put((item.paletteId ?: -1).toByte())
+            if (universal) {
+                buffer.putShort((item.paletteId ?: ArsenalForgeCodec.ABSENT_VISUAL_ID).toShort())
+                buffer.putShort((item.visualId ?: ArsenalForgeCodec.ABSENT_VISUAL_ID).toShort())
+            } else if (withPalette) buffer.put((item.paletteId ?: -1).toByte())
             if (withForge) buffer.put(ArsenalForgeCodec.encode(item))
         }
     }
@@ -54,6 +57,10 @@ data class ArsenalLoadout internal constructor(val items: List<ArsenalItem>) {
     companion object {
         val EMPTY = ArsenalLoadout(emptyList())
         private const val ITEM_BYTES = Long.SIZE_BYTES + 3
+        private fun appearanceBytes(withPalette: Boolean, universal: Boolean) =
+            if (universal) 2 * Short.SIZE_BYTES else if (withPalette) 1 else 0
+        private fun readVisualId(buffer: ByteBuffer) =
+            (buffer.short.toInt() and 0xffff).takeUnless { it == ArsenalForgeCodec.ABSENT_VISUAL_ID }
 
         internal fun read(
             buffer: ByteBuffer,
@@ -61,11 +68,12 @@ data class ArsenalLoadout internal constructor(val items: List<ArsenalItem>) {
             allowExtras: Boolean = false,
             withPalette: Boolean = false,
             withForge: Boolean = false,
+            universal: Boolean = false,
         ): ArsenalLoadout {
             val count = buffer.get().toInt()
             if (allowEmpty && count == 0) return EMPTY
             val known = if (allowExtras) ArsenalSlot.entries else ArsenalSlot.base
-            require(count in 1..known.size && buffer.remaining() >= count * (ITEM_BYTES + if (withPalette) 1 else 0))
+            require(count in 1..known.size && buffer.remaining() >= count * (ITEM_BYTES + appearanceBytes(withPalette, universal)))
             val items = List(count) {
                 val id = buffer.long
                 val archetype = buffer.get().toInt()
@@ -77,9 +85,15 @@ data class ArsenalLoadout internal constructor(val items: List<ArsenalItem>) {
                     type,
                     requireNotNull(ArsenalRarity.entries.firstOrNull { it.id == rarity }),
                     buffer.get().toInt(),
-                    if (withPalette) buffer.get().toInt().takeUnless { it == -1 } else null,
+                    when {
+                        universal -> readVisualId(buffer)
+                        withPalette -> buffer.get().toInt().takeUnless { it == -1 }
+                        else -> null
+                    },
+                    visualId = if (universal) readVisualId(buffer) else null,
                 )
-                if (withForge) ArsenalForgeCodec.read(buffer, item) else item
+                val loaded = if (withForge) ArsenalForgeCodec.read(buffer, item) else item
+                if (universal) loaded else ArsenalCatalog.migrateLegacyEffect(loaded)
             }
             require(items.distinctBy { it.slot }.size == count && items.distinctBy { it.id }.size == count)
             return ArsenalLoadout(items).also { loadout ->

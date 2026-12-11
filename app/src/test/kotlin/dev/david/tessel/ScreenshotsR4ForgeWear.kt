@@ -54,15 +54,13 @@ class ScreenshotsR4ForgeWear {
             )
             val original = pixels(frames[0])
             assertTrue(archetype.title, original.any { Color.alpha(it) > 0 })
-            if (archetype.gameplay) {
-                val worn = pixels(frames[1])
-                assertFalse(archetype.title, original.contentEquals(worn))
-                assertTrue(archetype.title, worn.indices.none { Color.alpha(worn[it]) > 0 && Color.alpha(original[it]) == 0 })
-                assertFalse(archetype.title, worn.contentEquals(pixels(frames[2])))
-                assertFalse(archetype.title, worn.contentEquals(pixels(frames[3])))
-                assertFalse(archetype.title, pixels(frames[4]).contentEquals(pixels(frames[5])))
-                assertArrayEquals(archetype.title, original, pixels(render(healthy, ArsenalForgeMotion.REPAIR, ArsenalCondition.BROKEN, 1f)))
-            }
+            val worn = pixels(frames[1])
+            assertFalse(archetype.title, original.contentEquals(worn))
+            assertTrue(archetype.title, worn.indices.none { Color.alpha(worn[it]) > 0 && Color.alpha(original[it]) == 0 })
+            assertFalse(archetype.title, worn.contentEquals(pixels(frames[2])))
+            assertFalse(archetype.title, worn.contentEquals(pixels(frames[3])))
+            assertFalse(archetype.title, pixels(frames[4]).contentEquals(pixels(frames[5])))
+            assertArrayEquals(archetype.title, original, pixels(render(healthy, ArsenalForgeMotion.REPAIR, ArsenalCondition.BROKEN, 1f)))
             gallery.drawText(archetype.title, 8f, 36f + size * row + size / 2f, label)
             frames.forEachIndexed { index, bitmap ->
                 gallery.drawBitmap(bitmap, (140 + index * size).toFloat(), (32 + row * size).toFloat(), null)

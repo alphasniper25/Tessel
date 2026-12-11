@@ -48,7 +48,11 @@ class ArsenalRunProgress private constructor(
     val purchaseCount: Int = ArsenalRank.entries.sumOf(::rank) + Integer.bitCount(equipment) + Integer.bitCount(passives)
 
     fun summary(loadout: ArsenalLoadout, frame: TankEvolution): ArsenalRunSummary = ArsenalRunSummary(
-        loadout.items.filter { it.archetype.hasPassive }.map { item ->
+        loadout.items.filter { it.modifiers.isNotEmpty() || it.archetype.hasPassive }.map { item ->
+            if (item.archetype.isVisualEffect) {
+                val bonuses = item.combinedModifiers().filter { it.condition?.matches(frame) != false }
+                return@map (listOf(item.title) + bonuses.map { it.label() }).joinToString(" · ")
+            }
             val affinity = item.archetype.affinity
             val note = when {
                 affinity == null -> ""
