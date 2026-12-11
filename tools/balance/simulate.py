@@ -177,6 +177,9 @@ internal fun calibrationSkill(world: World): Boolean =
 internal fun roleBuyLegacySkill(world: World) =
     SkillGraph.nodes.any { world.shop.buySkill(world, 0, it.id) }"""
         world_source = (core / "sim/World.kt").read_text(encoding="utf-8")
+        solo_adapter = ("internal fun enableRoleCampaignFeatures(world: World) = world.enableExpandedSoloSkills()"
+                        if "fun enableExpandedSoloSkills(" in world_source else
+                        "internal fun enableRoleCampaignFeatures(world: World) = Unit")
         if "fun enemyAiMetrics(" in world_source:
             telemetry_adapter = """internal fun beginRoleMetrics(world: World) { world.enemyAiDiagnosticsEnabled = true }
 internal fun readRoleMetrics(world: World): List<Long> = with(world.enemyAiMetrics()) {
@@ -189,7 +192,7 @@ internal fun readRoleMetrics(world: World) = List(9) { -1L }"""
         adapter_body = ('@file:Suppress("UNUSED_PARAMETER")\npackage dev.david.tessel.core.sim\n'
                         'import dev.david.tessel.core.content.SkillGraph\n'
                         'import dev.david.tessel.core.rng.Rng\n\n'
-                        + equipment_adapter + "\n\n" + telemetry_adapter + "\n")
+                        + equipment_adapter + "\n\n" + telemetry_adapter + "\n\n" + solo_adapter + "\n")
         adapter_digest = hashlib.sha256(adapter_body.encode()).hexdigest()[:12]
         adapter = out / f"role-adapter-{adapter_digest}.kt"
         atomic_text(adapter, adapter_body)

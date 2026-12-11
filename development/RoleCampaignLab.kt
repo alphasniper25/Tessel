@@ -86,6 +86,7 @@ private class RoleCampaignLab {
         val (frame, difficulty, style, gear, spending, capSeconds, seed) = setup
         val rng = Rng(seed)
         world.reset(1, seed, difficulty)
+        enableRoleCampaignFeatures(world)
         world.devSetFrame(frame)
         val p = world.players
         val equipped = roleEquip(world, gear, rng)
