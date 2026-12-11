@@ -100,8 +100,9 @@ class ArsenalCampaignTest {
         val body = ArsenalItem(4, ArsenalArchetype.LAMINATE_ARMOR, ArsenalRarity.RARE, 6)
         val gear = ArsenalLoadout(listOf(engine, tracks, ammo, body))
         pilot.applySoloArsenal(gear, newRun = true, progress = ArsenalRunProgress.EMPTY)
-        world.devOpenShop()
+        world.adopt(40,49,Phase.SHOP,0,1,Difficulty.NORMAL,-1,0f)
         val shop = world.shop
+        shop.open(world)
         val cap = shop.rankCapacity(world, 0, Upgrades.DAMAGE)
         val speedCap = shop.rankCapacity(world, 0, Upgrades.SPEED)
         assertTrue(cap > Upgrades.runCap(Upgrades.DAMAGE))

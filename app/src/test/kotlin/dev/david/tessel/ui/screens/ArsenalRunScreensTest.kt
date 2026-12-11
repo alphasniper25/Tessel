@@ -6,6 +6,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import dev.david.tessel.core.content.CardCode
 import dev.david.tessel.core.content.CardRarity
+import dev.david.tessel.core.balance.GameBalance.Arsenal.CombatTree.SoloRepeatableStrength
 import dev.david.tessel.core.content.Upgrades
 import dev.david.tessel.core.equipment.ArsenalArchetype
 import dev.david.tessel.core.equipment.ArsenalItem
@@ -38,7 +39,7 @@ class ArsenalRunScreensTest {
         val shop = world.shop
         val upgrade = Upgrades.FIRE_RATE
         pilot.coins[0] = 100_000
-        shop.devStock(world, listOf(CardCode.pack(upgrade, CardRarity.LEGENDARY)))
+        shop.devStock(world, listOf(CardCode.pack(upgrade, CardRarity.EPIC)))
         val price = shop.price(world, 0, 0)
         val extra = shop.rankCapacity(world, 0, upgrade) - Upgrades.runCap(upgrade, world.expandedSoloSkills)
 
@@ -75,7 +76,7 @@ class ArsenalRunScreensTest {
         ui.onNodeWithText("Shots per second").assertDoesNotExist()
         ui.inspectUpgrade(state.frame, upgrade)
         ui.onNodeWithText("(+$extra gear)", substring = true).assertIsDisplayed()
-        ui.onNodeWithText("Legendary", substring = true).assertExists()
+        ui.onNodeWithText("Epic · ${SoloRepeatableStrength.epic}% strength").assertIsDisplayed()
         ui.onNodeWithText("Rank 0 → 1", substring = true).assertIsDisplayed()
         ui.onNodeWithText("Buy $price").assertIsEnabled().performClick()
         assertEquals(100_000 - price, pilot.coins[0])

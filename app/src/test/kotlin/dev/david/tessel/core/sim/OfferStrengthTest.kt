@@ -7,15 +7,16 @@ import dev.david.tessel.core.equipment.ArsenalLoadout
 import dev.david.tessel.core.equipment.ArsenalRarity
 import dev.david.tessel.core.net.*
 import dev.david.tessel.core.balance.GameBalance
+import dev.david.tessel.core.balance.GameBalance.Arsenal.CombatTree.SoloRepeatableStrength
 import kotlin.math.roundToInt
 import org.junit.Assert.*
 import org.junit.Test
 
 class OfferStrengthTest {
-    private fun shop(frame:TankEvolution=TankEvolution.BASIC):World {
+    private fun shop(frame:TankEvolution=TankEvolution.BASIC, stage:Int=43):World {
         val w=World(seed=63)
         w.reset(1,63)
-        w.adopt(40,43,Phase.SHOP,0,1,Difficulty.NORMAL,-1,0f)
+        w.adopt(40,stage,Phase.SHOP,0,1,Difficulty.NORMAL,-1,0f)
         w.players.evolution[0]=frame
         w.players.coins[0]=1_000_000
         w.shop.open(w)
@@ -115,11 +116,57 @@ class OfferStrengthTest {
         assertEquals(99_725-quote,newSave.coins[0])
     }
 
+    @Test fun soloRepeatableCurveMatchesTheOfferForecastAndSavedPurchase() {
+        val strengths = with(SoloRepeatableStrength) { listOf(common,uncommon,rare,epic,legendary) }
+        val upgrade = Upgrades.DAMAGE
+        for (tier in CardRarity.entries) {
+            val w = shop()
+            w.enableExpandedSoloSkills()
+            val pilot = w.players
+            val before = pilot.damage(0)
+            val strength = strengths[tier.ordinal]
+            assertEquals(strength,Upgrades.offerStrengthPercent(upgrade,tier,expandedSolo=true))
+            assertEquals(tier.strengthPercent,Upgrades.offerStrengthPercent(upgrade,tier))
+            val blurb = Upgrades.offerBlurb(upgrade,1,TankEvolution.BASIC,tier,expandedSolo=true)
+            if (strength == 100) assertEquals(Upgrades.cardBlurb(upgrade,1,TankEvolution.BASIC),blurb)
+            else assertTrue(blurb.contains("$strength%"))
+            w.shop.devStock(w,listOf(CardCode.pack(upgrade,tier)))
+            val forecast = w.shop.abilityData(w,0).forecasts[0][TankMetric.DAMAGE.ordinal]
+            assertTrue(w.shop.buy(w,0,0))
+            assertEquals(1,pilot.levels[0][upgrade])
+            assertEquals(strength-100,pilot.rankPowerBonus[0][upgrade])
+            val gain = Upgrades.amount(upgrade,UpgradeStat.DAMAGE)*strength/100f
+            assertEquals(before*(1f+gain),forecast,.0001f)
+            assertEquals(forecast,pilot.damage(0),.0001f)
+            val saved = requireNotNull(Checkpoint.read(w.capture().write()))
+            w.restore(saved,63,allowArsenal=true) { true }
+            assertEquals(forecast,pilot.damage(0),.0001f)
+        }
+    }
+
+    @Test fun anExistingNumericRareRankKeepsItsValueBesideANewSoloRank() {
+        val w = shop()
+        val upgrade = Upgrades.DAMAGE
+        val old = w.capture().apply {
+            levels[0][upgrade] = 4
+            rankPowerBonus[0][upgrade] = 50
+        }
+        w.restore(requireNotNull(Checkpoint.read(old.write())),63,allowArsenal=true) { true }
+        val pilot = w.players
+        val step = Upgrades.amount(upgrade,UpgradeStat.DAMAGE)
+        assertEquals(4.5f*step,pilot.upgradeDelta(0,UpgradeStat.DAMAGE),.0001f)
+        w.shop.devStock(w,listOf(CardCode.pack(upgrade,CardRarity.RARE)))
+        assertTrue(w.shop.buy(w,0,0))
+        assertEquals(5,pilot.levels[0][upgrade])
+        assertEquals(50+SoloRepeatableStrength.rare-100,pilot.rankPowerBonus[0][upgrade])
+        assertEquals((4.5f+SoloRepeatableStrength.rare/100f)*step,pilot.upgradeDelta(0,UpgradeStat.DAMAGE),.0001f)
+    }
+
     @Test fun aNativeRerollCanRollLegendaryForTheOnlyRemainingRankWithOrWithoutGear() {
         val ammo = ArsenalItem(1, ArsenalArchetype.DENSE_AMMO, ArsenalRarity.MYTHIC, 9)
         val loadouts = listOf(ArsenalLoadout.EMPTY, ArsenalLoadout(listOf(ammo)))
         for (loadout in loadouts) {
-            val w = shop()
+            val w = shop(stage=49)
             val pilot = w.players
             val shop = w.shop
             val upgrade = Upgrades.DAMAGE
@@ -162,6 +209,8 @@ class OfferStrengthTest {
             val byTier=mutableListOf<FloatArray>()
             for(tier in CardRarity.entries){
                 val w=shop(frame)
+                w.enableExpandedSoloSkills()
+                assertEquals(tier.strengthPercent,Upgrades.offerStrengthPercent(id,tier,expandedSolo=true))
                 w.shop.devStock(w,listOf(CardCode.pack(id,tier)))
                 val quote=w.shop.price(w,0,0)
                 val before=w.players.coins[0]
