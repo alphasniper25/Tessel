@@ -4,6 +4,7 @@ import dev.david.tessel.core.balance.GameBalance as B
 import dev.david.tessel.core.content.Bestiary
 import dev.david.tessel.core.content.CoreRules
 import dev.david.tessel.core.content.EnemyDef
+import dev.david.tessel.core.content.Elite
 import dev.david.tessel.core.content.Move
 import kotlin.math.atan2
 import kotlin.math.ceil
@@ -111,6 +112,8 @@ internal class EnemyRoleAi(private val w: World) {
     private var right = 0
     private var screenAlly = -1
     private var frontAlly = -1
+    private var commanderNearby = false
+    private var recoveryAlly = -1
 
     var diagnostics = false
         set(value) {
@@ -240,7 +243,8 @@ internal class EnemyRoleAi(private val w: World) {
         if (diagnostics && trackedShot[i] >= 0 && tick > trackedUntil[i]) confirmDodge(i)
         if (tick >= nextDecision[i]) {
             val start = if (diagnostics) System.nanoTime() else 0L
-            val role = EnemyRoleCatalog.role(e.type[i])
+            val role = if (w.tacticalElitesEnabled() && e.elite[i] == Elite.ARMORED) EnemyRole.DEFENDER
+                else EnemyRoleCatalog.role(e.type[i])
             val rangeX = pl.x[target] - e.x[i]
             val rangeY = pl.y[target] - e.y[i]
             val distance = sqrt(rangeX * rangeX + rangeY * rangeY).coerceAtLeast(.001f)
@@ -316,9 +320,10 @@ internal class EnemyRoleAi(private val w: World) {
 
         val available = distance > def.radius + 22f
         if (available && profile.coordination > .05f) scanAllies(i, target, ux, uy)
-        else { left = 0; right = 0; screenAlly = -1; frontAlly = -1 }
+        else { left = 0; right = 0; screenAlly = -1; frontAlly = -1; recoveryAlly = -1; commanderNearby = false }
         val side = if (left == right) if (e.id[i] and 1 == 0) 1f else -1f else if (left < right) 1f else -1f
-        val lateral = if (available) side * config.formationWidth * roleTuning.lateral * steering *
+        val formation = if (commanderNearby) (steering * 1.22f).coerceAtMost(1f) else steering
+        val lateral = if (available) side * config.formationWidth * roleTuning.lateral * formation *
             ((distance - 32f) / 140f).coerceIn(0f, 1f) else 0f
         val standOff = when {
             def.move == Move.HOVER || def.move == Move.ORBIT -> def.range * roleTuning.preferredRange
@@ -331,11 +336,28 @@ internal class EnemyRoleAi(private val w: World) {
             val forward = config.formationWidth * .42f
             x = allyX[screenAlly] + ux * forward - uy * lateral
             y = allyY[screenAlly] + uy * forward + ux * lateral
-        } else if (role == EnemyRole.SUPPORT && frontAlly >= 0) {
+        } else if (frontAlly >= 0 && (role == EnemyRole.SUPPORT || e.elite[i] == Elite.SUPPORT ||
+                w.tacticalElitesEnabled() && role == EnemyRole.MARKSMAN && e.elite[frontAlly] == Elite.ARMORED)) {
             // Keep the existing spawn/support effect behind an actual frontline body.
             val behind = config.formationWidth * .68f
             x = allyX[frontAlly] - ux * behind - uy * lateral
             y = allyY[frontAlly] - uy * behind + ux * lateral
+        }
+        val trait = e.elite[i]
+        val withdrawing = trait == Elite.REGENERATOR && e.eliteAidBudget[i] > 0f &&
+            e.hp[i] < e.maxHp[i] * .64f
+        if (withdrawing) {
+            val retreat = config.formationWidth * 1.15f
+            if (frontAlly >= 0) {
+                x = allyX[frontAlly] - ux * retreat
+                y = allyY[frontAlly] - uy * retreat
+            } else {
+                x = e.x[i] - ux * retreat - uy * lateral
+                y = e.y[i] - uy * retreat + ux * lateral
+            }
+            if (distance > config.neighborRadius * .80f) heal(i, i)
+        } else if (trait == Elite.SUPPORT && recoveryAlly >= 0 && distance > config.neighborRadius * .45f) {
+            heal(i, recoveryAlly)
         }
         x = x.coerceIn(def.radius, ARENA_W - def.radius)
         y = y.coerceIn(def.radius, ARENA_H - def.radius)
@@ -346,7 +368,7 @@ internal class EnemyRoleAi(private val w: World) {
         val scale = speed / sqrt(dx * dx + dy * dy).coerceAtLeast(22f)
         goalVx[i] = dx * scale
         goalVy[i] = dy * scale
-        blend[i] = (steering * roleTuning.steering).coerceIn(0f, 1f)
+        blend[i] = if (withdrawing) .88f else (formation * roleTuning.steering).coerceIn(0f, 1f)
         if (diagnostics && role == EnemyRole.INTERCEPTOR && horizon > .08f &&
             squared(tx - pl.x[target], ty - pl.y[target]) >= 12f * 12f
         ) {
@@ -360,6 +382,10 @@ internal class EnemyRoleAi(private val w: World) {
         right = 0
         screenAlly = -1
         frontAlly = -1
+        commanderNearby = false
+        recoveryAlly = -1
+        val tactical = w.tacticalElitesEnabled()
+        var candidateWound = .72f
         val x = e.x[i]
         val y = e.y[i]
         val range = config.neighborRadius
@@ -376,27 +402,58 @@ internal class EnemyRoleAi(private val w: World) {
                 while (j >= 0 && checked++ < config.allySampleLimit) {
                     val ally = j
                     j = allies.next[j]
-                    if (allyId[ally] == e.id[i]) continue
+                    if (ally >= e.count || allyId[ally] != e.id[ally] || e.hp[ally] <= 0f || ally == i) continue
                     val dx = allyX[ally] - x
                     val dy = allyY[ally] - y
                     val distance = squared(dx, dy)
                     if (distance > limit) continue
                     if (ux * dy - uy * dx > 0f) left++ else right++
-                    when (EnemyRoleCatalog.role(allyType[ally])) {
+                    val trait = e.elite[ally]
+                    if (tactical && trait == Elite.COMMANDER) commanderNearby = true
+                    if (tactical && e.elite[i] == Elite.SUPPORT && e.eliteAidBudget[i] > 0f &&
+                        e.eliteRecoveryReceived[ally] < e.maxHp[ally] * .24f) {
+                        val wound = e.hp[ally] / e.maxHp[ally]
+                        if (wound < candidateWound) {
+                            candidateWound = wound
+                            recoveryAlly = ally
+                        }
+                    }
+                    val allyRole = if (tactical && trait == Elite.ARMORED) EnemyRole.DEFENDER
+                        else EnemyRoleCatalog.role(allyType[ally])
+                    when (allyRole) {
                         EnemyRole.MARKSMAN, EnemyRole.SUPPORT -> if (distance < nearestScreen) {
                             nearestScreen = distance
                             screenAlly = ally
                         }
-                        EnemyRole.PURSUER, EnemyRole.DEFENDER, EnemyRole.INTERCEPTOR, EnemyRole.HEAVY_ASSAULT ->
-                            if (distance < nearestFront && squared(tx - allyX[ally], ty - allyY[ally]) < ourDistance) {
-                                nearestFront = distance
+                        EnemyRole.PURSUER, EnemyRole.DEFENDER, EnemyRole.INTERCEPTOR, EnemyRole.HEAVY_ASSAULT -> {
+                            val priority = if (tactical && trait == Elite.ARMORED) distance * .35f else distance
+                            if (priority < nearestFront && squared(tx - allyX[ally], ty - allyY[ally]) < ourDistance) {
+                                nearestFront = priority
                                 frontAlly = ally
                             }
+                        }
                         else -> Unit
                     }
                 }
             }
         }
+    }
+
+    /** Both the source and each receiver have a lifetime budget; swapping pool rows preserves them. */
+    private fun heal(source: Int, target: Int) {
+        if (w.tick < e.eliteAidAt[source] || w.tick < e.eliteAidPulseUntil[target]) return
+        val maxHp = e.maxHp[target]
+        val room = (maxHp * .24f - e.eliteRecoveryReceived[target]).coerceAtLeast(0f)
+        val amount = minOf(e.eliteAidBudget[source], room, maxHp - e.hp[target],
+            maxHp * (.045f + profile.coordination * .025f))
+        if (amount <= 0f) return
+        val cooldown = (config.groupInterval * (6f - 2f * profile.coordination)).roundToInt()
+        e.eliteAidAt[source] = w.tick + cooldown.coerceAtLeast(config.groupInterval)
+        e.eliteAidBudget[source] -= amount
+        e.eliteRecoveryReceived[target] += amount
+        e.hp[target] += amount
+        e.eliteAidPulseUntil[source] = w.tick + config.groupInterval * 2
+        e.eliteAidPulseUntil[target] = w.tick + config.groupInterval * 2
     }
 
     private fun prepareShots() {

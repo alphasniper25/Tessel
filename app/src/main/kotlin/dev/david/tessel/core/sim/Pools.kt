@@ -595,6 +595,10 @@ class EnemyPool(private val capacity: Int) {
 
     /** An [Elite] trait, or 0. */
     val elite = IntArray(capacity)
+    internal val eliteAidBudget = FloatArray(capacity)
+    internal val eliteRecoveryReceived = FloatArray(capacity)
+    internal val eliteAidAt = IntArray(capacity)
+    internal val eliteAidPulseUntil = IntArray(capacity)
 
     var count = 0
         private set
@@ -632,6 +636,10 @@ class EnemyPool(private val capacity: Int) {
         aux[i] = 0f
         cue[i] = 0f
         elite[i] = 0
+        eliteAidBudget[i] = 0f
+        eliteRecoveryReceived[i] = 0f
+        eliteAidAt[i] = 0
+        eliteAidPulseUntil[i] = 0
         return i
     }
 
@@ -679,6 +687,10 @@ class EnemyPool(private val capacity: Int) {
         aux[i] = aux[last]
         cue[i] = cue[last]
         elite[i] = elite[last]
+        eliteAidBudget[i] = eliteAidBudget[last]
+        eliteRecoveryReceived[i] = eliteRecoveryReceived[last]
+        eliteAidAt[i] = eliteAidAt[last]
+        eliteAidPulseUntil[i] = eliteAidPulseUntil[last]
         dodgeX[i] = dodgeX[last]
         dodgeY[i] = dodgeY[last]
     }

@@ -804,19 +804,41 @@ class World(seed: Long = 1L) {
     /** Developer option: every enemy that turns up is elite. */
     var devElites = false
 
+    internal fun tacticalElitesEnabled(): Boolean =
+        playerCount == 1 && !duel.on && (players.calibratedArsenal(0) || devElites)
+
     /** Makes enemy [i] elite with some chance for this stage, or always with the developer option. */
     fun maybeElite(i: Int) {
         if (i < 0) return
-        val def = Bestiary.of(enemies.type[i])
+        val type = enemies.type[i]
+        val def = Bestiary.of(type)
         if (def.boss || def.from == 0 || def.cost < 1f) return
-        if (!devElites && rng.nextFloat() >= Elite.chance(stage)) return
-        makeElite(i, rng.int(1, Elite.COUNT - 1))
+        val tactical = tacticalElitesEnabled()
+        val roleProfile = B.Enemies.RoleAi.Difficulties[difficulty.ordinal]
+        val frequency = if (tactical) .90f + .22f * roleProfile.coordination else 1f
+        if (!devElites && rng.nextFloat() >= Elite.chance(stage) * frequency) return
+        val base = rng.int(1, Elite.COUNT - 1)
+        val trait = if (tactical && rng.nextFloat() < roleProfile.coordination * .37f) {
+            when (EnemyRoleCatalog.role(type)) {
+                EnemyRole.SUPPORT, EnemyRole.MARKSMAN -> Elite.SUPPORT
+                EnemyRole.PURSUER, EnemyRole.HEAVY_ASSAULT, EnemyRole.EVASIVE -> Elite.REGENERATOR
+                EnemyRole.DEFENDER, EnemyRole.SUPPRESSOR, EnemyRole.FLANKER, EnemyRole.INTERCEPTOR -> Elite.COMMANDER
+            }
+        } else base
+        makeElite(i, trait)
     }
 
     fun makeElite(i: Int, trait: Int) {
+        if (Elite.isTactical(trait) && (!tacticalElitesEnabled() || Bestiary.of(enemies.type[i]).boss)) return
         enemies.elite[i] = trait
-        enemies.hp[i] *= Elite.HEALTH
-        enemies.maxHp[i] *= Elite.HEALTH
+        if (Elite.isTactical(trait)) {
+            val support = if (trait == Elite.SUPPORT) .32f else .24f
+            enemies.eliteAidBudget[i] = enemies.maxHp[i] * support
+            enemies.eliteAidAt[i] = tick
+        } else {
+            enemies.hp[i] *= Elite.HEALTH
+            enemies.maxHp[i] *= Elite.HEALTH
+        }
     }
 
     var onEncounter: ((Int,Int)->Unit)? = null
@@ -1483,7 +1505,7 @@ class World(seed: Long = 1L) {
         events.add(Events.ENEMY_KILLED, e.type[j], e.x[j], e.y[j], ux, uy, e.angle[j], e.id[j],owner)
         players.kills[owner]++
         onDefeat?.invoke(e.type[j],stage)
-        val elite = e.elite[j] in 1 until Elite.COUNT
+        val elite = Elite.isElite(e.elite[j])
         players.points[owner] += Scoring.kill(e.type[j]) * (if (elite) 3 else 1)
         if (elite && rng.nextFloat() < Elite.SURGE_CHANCE) players.surge[owner] = Elite.SURGE_SECONDS * TICK_HZ
         val broodBonus=if(e.type[j]==Bestiary.DRONE && e.pattern[j]!=0) 2 else 0

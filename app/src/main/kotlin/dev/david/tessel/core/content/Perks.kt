@@ -108,7 +108,15 @@ object Elite {
     /** Marks a boss the Core has borrowed. Never picked at random, so it sits past [COUNT]. */
     const val TETHERED = 5
 
-    private val names = arrayOf("", "Armored", "Fast", "Splitting", "Bursting", "Tethered")
+    const val COMMANDER = 6
+    const val REGENERATOR = 7
+    const val SUPPORT = 8
+
+    private val names = arrayOf("", "Armored", "Swift", "Splitter", "Volatile", "Tethered",
+        "Commander", "Regenerator", "Support")
+
+    fun isTactical(trait: Int) = trait in COMMANDER..SUPPORT
+    fun isElite(trait: Int) = trait in 1 until COUNT || isTactical(trait)
 
     fun name(trait: Int) = names[trait]
 

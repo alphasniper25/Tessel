@@ -552,12 +552,34 @@ class Renderer(private val density: Float, palette: Palette) {
             val trait = e.elite[i]
             if (trait != 0 && trait != Elite.TETHERED) {
                 line.strokeCap = Paint.Cap.BUTT
-                line.color = palette.coin
-                line.strokeWidth = (if (trait == Elite.ARMORED) 4.5f else 2.5f) * density
-                canvas.drawCircle(x, y, r * 1.3f + 2f * density, line)
-                if (trait == Elite.SPLITTING || trait == Elite.BURSTING) {
-                    canvas.drawCircle(x, y, r * 1.3f + 7f * density, line)
+                val ring = r * 1.3f + 2f * density
+                line.color = when (trait) {
+                    Elite.COMMANDER -> palette.coin
+                    Elite.REGENERATOR -> palette.zone(3)
+                    Elite.SUPPORT -> palette.zone(5)
+                    Elite.BURSTING -> palette.danger
+                    else -> palette.coin
                 }
+                line.strokeWidth = (if (trait == Elite.ARMORED) 4.5f else 2.5f) * density
+                oval.set(x - ring, y - ring, x + ring, y + ring)
+                when (trait) {
+                    Elite.FAST, Elite.SUPPORT -> {
+                        canvas.drawArc(oval, -65f, 90f, false, line)
+                        canvas.drawArc(oval, 115f, 90f, false, line)
+                    }
+                    Elite.COMMANDER -> repeat(3) { canvas.drawArc(oval, -90f + it * 120f, 78f, false, line) }
+                    Elite.REGENERATOR -> canvas.drawArc(oval, -90f, 270f, false, line)
+                    else -> canvas.drawCircle(x, y, ring, line)
+                }
+                if (trait == Elite.SPLITTING || trait == Elite.BURSTING) {
+                    canvas.drawCircle(x, y, ring + 5f * density, line)
+                }
+            }
+            if (e.eliteAidPulseUntil[i] > w.tick) {
+                val pulse = r * 1.65f + 4f * density
+                line.color = palette.zone(5)
+                line.strokeWidth = 2f * density
+                canvas.drawCircle(x, y, pulse, line)
             }
             if(type==Bestiary.CORE && w.core.hazards.shieldShare>0f){line.color=palette.ink;line.strokeWidth=3f*density;oval.set(x-r*1.35f,y-r*1.35f,x+r*1.35f,y+r*1.35f);canvas.drawArc(oval,-90f,360f*w.core.hazards.shieldShare,false,line)}
             // The Apiary's shield while its drones fly.
