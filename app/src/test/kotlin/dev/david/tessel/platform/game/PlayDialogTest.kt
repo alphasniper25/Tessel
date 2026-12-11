@@ -315,7 +315,7 @@ class PlayDialogTest {
     @Test
     fun currentDailyAndShopRoutesAreSeparate() {
         compose.runOnIdle { arsenal = ArsenalStore(File(dir, "arsenal.dat"), accountLedger) }
-        compose.onNodeWithText("Rewards").performClick()
+        compose.onNodeWithText("Challenges").performClick()
         compose.onNodeWithText("Daily").performClick()
         compose.onNodeWithText("Daily tasks reset at 00:00 UTC.").assertIsDisplayed()
         compose.onNodeWithText("Home").performClick()
@@ -331,7 +331,7 @@ class PlayDialogTest {
     @Test
     fun currentChallengeTabsAndEdgeSwipeReturnHome() {
         compose.runOnIdle { arsenal = ArsenalStore(File(dir, "arsenal.dat"), accountLedger) }
-        compose.onNodeWithText("Rewards").performClick()
+        compose.onNodeWithText("Challenges").performClick()
         compose.onNodeWithText("Combat").performClick()
         compose.onNodeWithText("Permanent challenges never expire.").assertIsDisplayed()
         compose.onRoot().performTouchInput {
