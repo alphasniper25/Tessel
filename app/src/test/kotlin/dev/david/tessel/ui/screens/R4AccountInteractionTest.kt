@@ -164,9 +164,10 @@ class R4AccountInteractionTest {
             R4ShopScreen(f.store, ledger, f.day, {}, initialTab = R4ShopTab.Crates, clock = { f.now })
         } }
         ui.onNodeWithTag("r4-crate-${offer.productId}").assertIsDisplayed().performClick()
+        val confirmPurchase = ui.onNodeWithTag("r4-buy-crates").assertIsEnabled()
         ui.mainClock.autoAdvance = false
         try {
-            ui.onNodeWithTag("r4-buy-crates").assertIsEnabled().performClick()
+            confirmPurchase.performClick()
             ui.waitUntil(5_000) { f.store.pendingCrateReveal() != null }
             val item = requireNotNull(f.store.pendingCrateReveal()).second.single()
             ui.mainClock.advanceTimeBy(200)

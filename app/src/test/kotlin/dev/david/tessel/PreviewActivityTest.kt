@@ -57,8 +57,11 @@ class PreviewActivityTest {
             ui.onNodeWithTag("r4-gear-shelf").assertExists()
             ui.onNodeWithTag("r4-refresh").assertIsNotEnabled()
             ui.onNodeWithText("Crates", substring=false).performClick()
-            ui.onNodeWithText("View contents & odds").performClick()
-            ui.onNodeWithText("Standard crate odds",ignoreCase=true).assertExists()
+            ui.onNodeWithTag("r4-crate-shelf-gold").assertExists()
+            ui.onNodeWithTag("r4-crate-shelf-gems").assertExists()
+            ui.onAllNodesWithText("Drop odds").assertCountEquals(2)
+            ui.onNodeWithText("40%").assertExists()
+            ui.onNodeWithText("55%").assertExists()
         }
 
         assertEquals(sentinel, ledger.readText())
