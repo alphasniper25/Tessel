@@ -250,6 +250,38 @@ The final source validation passed 735 Android regressions, 65 native screenshot
 
 ## Experimental Build 99
 
-- Published from source 409fa92002a1819973dbfdfd7e06e4d01f7908db. Includes Universal Equipment and the new-hull track-layering fix. [Release](https://github.com/alphasniper25/Tessel/releases/tag/tessel-test-experimental) · [Build 98 rollback](https://github.com/alphasniper25/Tessel/releases/tag/tessel-test-rollback-98)
+- Published from source 409fa92002a1819973dbfdfd7e06e4d01f7908db. Includes Universal Equipment and the new-hull track-layering fix. [Release](https://github.com/alphasniper25/Tessel/releases/tag/tessel-test-rollback-99) · [Build 98 rollback](https://github.com/alphasniper25/Tessel/releases/tag/tessel-test-rollback-98)
 - Release validation passed 766 Android tests, 73 native screenshot tests, 36 Python tests and 70 protected source checks. Three opt-in tests were skipped. Run ID 20261211-122227-07bca6337ff14b97a6d4cf6cde35f007.
 - The Build 98 updater discovered and downloaded version code 99. The public APK matched the pinned original certificate, package com.kreatonik.tessel.debug and SHA-256 6965cdcaa9ffae3cb85823ff7a638ef476adb617718dfe885f646c94073f3228. The three release companion assets matched local copies. Physical-phone installation remains a device check.
+
+## R2 update
+
+Baseline was Experimental 99 from `409fa92`. Android source is on `feature/arsenal-mvp`.
+
+| ID | Delivered |
+| --- | --- |
+| UI-01 | Restored the historical Stats tiles with tank-specific values. Native checks exercise all 33 tanks in compact and wide landscape. |
+| SHOP-01 | General and six targeted families share the same vertically scrolling crate view and atomic purchase receipt. Each family offers Gold and Gems in quantities one and ten. |
+| SHOP-02 | Gear Offers presents eight positions in two rows of four and retains sold state, inspection and refresh behavior. |
+| SKILL-01 | The original solo tree now offers direct resistance, pickup efficiency and drone speed. Existing Reserve purchases retain their effect and spend; legacy solo stock is refreshed free when stale. Existing checkpoint byte fixtures and co-op widths are covered. |
+| RUN-01 | Glass Cannon, Pursuit Drill and Heavy Hull use the solo stage decision screen, with a choice to skip. Stage restart carries the selected contract and Gold shares the stage receipt. Co-op contracts await peer capability negotiation and disconnect/rejoin validation. |
+| AI-01 | Commander, Regenerator and Support extend the existing elite roles in solo. Support scans use the existing spatial grid and bounded healing. The existing co-op role encoding is preserved. |
+| COMBAT-01 | Added distinctive critical and low-hull cues and adjustable impact shake using the existing native feedback pipeline. Dense-wave frame pacing and controller/UI feedback still need device playtesting. |
+| SIZE-01 | Added APK ZIP size reporting and an opt-in R8/resource shrink candidate. Build 99 was 19,283,970 bytes, of which compressed DEX accounted for 18,005,498 and bundled assets for 17,090. |
+| CONTENT-01 | Equipment visuals, gameplay rules, local shop and balance remain packaged with Android. |
+| ONLINE-01 | Home opens the Rankings screen. The v0.2 fixture reader accepts test/unrewarded data only. The app shows unavailable without configuration. Live identity changes, score submissions and payouts depend on Hermes confirming the service, auth scope and verified scoring. See [the v0.2 handoff](IDENTITY-RANKINGS-CONTRACT-V0.2.md). |
+
+The crate simulation evaluated 20,160 native loot purchases, covering all 28 choices with 720 cases per choice. Evidence is under `Builds/Balance/r2-category-crates`.
+
+The campaign comparison used 1,584 paired runs per build across 33 tanks, four difficulties, six drivers and two spending policies with seed `20261210`. Spending runs had median stages `9 / 8 / 7 / 2` on Build 99 and `9 / 8 / 8 / 2` on R2. Impossible boss clears changed from 61 to 57 with spending and from 34 to 30 without spending, each out of 198 runs. Its spending cohort's median per-run p95 simulation step was 0.023 ms on Build 99 and 0.025 ms on R2. These are JVM simulation measurements. Device rendering and dense-wave frame pacing remain to be checked. Raw rows and cohort summaries are under `Builds/Balance/r2-baseline`, `Builds/Balance/r2-candidate-final` and `Builds/Balance/r2-comparison.json`.
+
+Build 99 APK Analyzer attributed 8,506,690 defined-code bytes to AndroidX (including 5,377,067 Compose bytes), 6,126,023 to Google Play services and 2,681,675 to TESSEL code. These are APK Analyzer package totals, separate from compressed archive measurements. No dependency or supported SDK was removed. The local bundle boundary permits identity, rankings and rewards metadata only.
+
+## Experimental Build 100
+
+- Published from source `1ea82bcce6d52e2a7f304dff25b11fd9b6185b20` with version code 100, package `com.kreatonik.tessel.debug` and the permanent TESSEL test certificate. [GitHub release](https://github.com/alphasniper25/Tessel/releases/tag/tessel-test-experimental) · [APK](https://github.com/alphasniper25/Tessel/releases/download/tessel-test-experimental/TESSEL-test-experimental-100.apk) · [Build 99 rollback](https://github.com/alphasniper25/Tessel/releases/tag/tessel-test-rollback-99)
+- Final release gate passed 780 Android regression tests, 75 native screenshot tests and 36 Python tests. Three opt-in Android balance tests were skipped. The regression included the frozen relay, Build 71 and 99 checkpoint fixtures, the 28 crate purchases and crash recovery.
+- Run ID `20261211-154910-5018951c262d49c6b1545458d020a8a2` connects `Builds/Validation`, `Builds/Logs` and 323 PNGs under `Builds/Previews`. See `r4-stats-tiles` and `r4-account` for compact and wide native captures. Package size is 19,316,738 bytes.
+- The Build 99 updater parser found Build 100 from the public endpoint. The downloaded APK matched the signed local APK, original certificate and SHA-256 `82f685caaf1aa63e5a86f121d8762433e66b77436fa30122dfb9f4119bdb7b13`. The three public companion assets matched local copies.
+- Physical phone in-place install and save resume, dense-wave frame pacing and two-phone multiplayer are still device checks. On Build 99, open Settings from Home, set Updates to Experimental, and select Check for Updates.
+- The matched local Build 100 debug specimens were 19,257,384 bytes with standard packaging and 19,236,875 bytes with opt-in shrinking. The 20,509-byte reduction (0.11%) did not warrant changing the public variant before device parity testing. The APK report and ads debug runtime dependency trace are under `Builds/Size-R2`. Installed size and Play device-split AAB estimates remain unmeasured.
