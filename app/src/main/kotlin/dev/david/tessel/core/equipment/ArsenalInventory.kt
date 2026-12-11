@@ -125,6 +125,7 @@ data class ArsenalInventory internal constructor(
     internal val marketEquipmentMask: Int = 0,
     internal val marketRotation: ArsenalGearRotation? = null,
     internal val crateReceipt: ArsenalCrateReceipt? = null,
+    internal val competitiveReceipts: Set<Long> = emptySet(),
 ) {
     fun filtered(slot: ArsenalSlot? = null, favoriteOnly: Boolean = false): List<ArsenalItem> =
         items.values.filter { (slot == null || it.slot == slot) && (!favoriteOnly || it.id in favorites) }

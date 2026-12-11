@@ -229,6 +229,36 @@ class ArsenalStore private constructor(
         return if (persist(next, gold = offer.gold)) inventory.value.items[item.id] else null
     }
 
+    /**
+     * Durable grant boundary for a future authenticated claim. The staging client never calls it.
+     * The reward and its replay receipt must be written in the same wallet transaction.
+     */
+    @Synchronized
+    internal fun applyCompetitiveCrates(
+        receipt: CompetitiveCrateReceipt,
+        activePlayerId: String,
+        developerMode: Boolean,
+    ): Boolean {
+        if (account == null || developerMode || receipt.verification != "verified" ||
+            receipt.playerId != activePlayerId || !competitivePlayerId.matches(activePlayerId)) return false
+        val id = receipt.entitlementId.removePrefix("RWD-")
+        if (id.length != 16 || "RWD-$id" != receipt.entitlementId || id.any { it !in "0123456789abcdef" }) return false
+        val key = id.toULong(16).toLong()
+        if (receipt.standard !in 0..10 || receipt.premium !in 0..10) return false
+        val current = inventory.value
+        if (key in current.competitiveReceipts) return true
+        val count = receipt.standard + receipt.premium
+        if (count !in 1..10 || current.competitiveReceipts.size >= ArsenalFile.MAX_COMPETITIVE_RECEIPTS ||
+            !current.canAddItems(count)) return false
+        val items = List(count) { index ->
+            val currency = if (index < receipt.standard) DepotCurrency.GOLD else DepotCurrency.GEMS
+            ArsenalMarket.crateItem(current.nextId + index, currency)
+        }
+        return persist(current.copy(items = current.items + items.associateBy { it.id },
+            nextId = current.nextId + count, competitiveReceipts = current.competitiveReceipts + key),
+            reward = true, requiresHome = true)
+    }
+
     @Synchronized
     fun buyCrates(offer: ArsenalCrateOffer): List<ArsenalItem>? {
         if (account == null || !offer.canFit) return null

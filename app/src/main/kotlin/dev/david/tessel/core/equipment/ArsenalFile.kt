@@ -31,6 +31,8 @@ internal object ArsenalFile {
     private const val FORGE_FORMAT = 7
     private const val CRATE_RECEIPT_FORMAT = 8
     private const val UNIVERSAL_FORMAT = 9
+    private const val COMPETITIVE_FORMAT = 10
+    const val MAX_COMPETITIVE_RECEIPTS = 1024
     private val archetypes = ArsenalArchetype.entries.associateBy { it.id }
     private val rarities = ArsenalRarity.entries.associateBy { it.id }
 
@@ -38,12 +40,14 @@ internal object ArsenalFile {
         out.writeInt(MAGIC)
         val rotation = inventory.marketRotation
         val receipt = inventory.crateReceipt?.takeIf { it.resolve(inventory.items) != null }
-        val universal = inventory.items.values.any(ArsenalForgeCodec::requiresUniversalFormat)
+        val competitive = inventory.competitiveReceipts.isNotEmpty()
+        val universal = competitive || inventory.items.values.any(ArsenalForgeCodec::requiresUniversalFormat)
         val withForge = universal || receipt != null || inventory.items.values.any(ArsenalForgeCodec::requiresExtension)
         val withPalette = withForge || inventory.items.values.any { it.paletteId != null } ||
             (rotation?.soldMask ?: 0) ushr ArsenalMarket.OFFERS != 0
         val expanded = withPalette || inventory.items.values.any { it.slot !in ArsenalSlot.base }
         val format = when {
+            competitive -> COMPETITIVE_FORMAT
             universal -> UNIVERSAL_FORMAT
             receipt != null -> CRATE_RECEIPT_FORMAT
             withForge -> FORGE_FORMAT
@@ -96,11 +100,16 @@ internal object ArsenalFile {
             out.writeLong(receipt.firstId)
             out.writeByte(receipt.count)
         }
+        if (competitive) {
+            require(inventory.competitiveReceipts.size <= MAX_COMPETITIVE_RECEIPTS)
+            out.writeShort(inventory.competitiveReceipts.size)
+            inventory.competitiveReceipts.sorted().forEach(out::writeLong)
+        }
     }
 
     fun read(input: DataInputStream): ArsenalInventory {
         require(input.readInt() == MAGIC)
-        val format = input.readUnsignedByte().also { require(it in 1..UNIVERSAL_FORMAT) }
+        val format = input.readUnsignedByte().also { require(it in 1..COMPETITIVE_FORMAT) }
         val nextId = input.readLong().also { require(it > 0) }
         val daily = input.readLong().also { require(it >= -1) }
         val count = input.readUnsignedShort().also { require(it <= ArsenalInventory.MAX_ITEMS) }
@@ -172,9 +181,13 @@ internal object ArsenalFile {
                 require(it.resolve(items) != null)
             }
         } else null
+        val competitiveReceipts = if (format >= COMPETITIVE_FORMAT) {
+            val size = input.readUnsignedShort().also { require(it in 1..MAX_COMPETITIVE_RECEIPTS) }
+            buildSet { repeat(size) { require(add(input.readLong())) } }
+        } else emptySet()
         require(input.read() == -1)
         val inventory = ArsenalInventory(items.toMap(), favorites.toSet(), presets, active, daily, nextId, claimed,
-            marketDay, marketMask, marketRotation, receipt)
+            marketDay, marketMask, marketRotation, receipt, competitiveReceipts)
         return inventory.copy(presets = presets.map(inventory::usablePreset))
     }
 }
