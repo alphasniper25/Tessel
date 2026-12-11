@@ -230,7 +230,7 @@ internal fun R4ShopScreen(
         is ShopDialog.Crates -> R4Modal("Confirm crate purchase", close) {
             val offer = selected.offer
             val design = CrateDesign.forCurrency(offer.currency)
-            FitText("${offer.categoryTitle} · ${offer.quantity} · ${design.title}", 15f, c.ink, bold = true, maxLines = 2)
+            FitText("${offer.categoryTitle} · ${offer.quantity} × ${design.title}", 15f, c.ink, bold = true, maxLines = 2)
             val pool = offer.category?.let { category ->
                 ArsenalSlot.entries.filter { it.parentCategory == category }.joinToString(" · ") { it.title }
             } ?: "All equipment slots"

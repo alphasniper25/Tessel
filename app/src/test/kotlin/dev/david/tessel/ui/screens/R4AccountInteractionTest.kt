@@ -153,6 +153,7 @@ class R4AccountInteractionTest {
         ui.onNodeWithTag("r4-offer-${offer.productId}").assertIsNotEnabled()
         ui.onNodeWithText("Crates").performClick()
         ui.onNodeWithTag("r4-crate-family-general").assertIsDisplayed()
+        ui.onAllNodesWithText("Common–Mythic").onFirst().assertIsDisplayed()
         ui.onNodeWithTag("r4-crate-103").performClick()
         ui.onNodeWithText("Drop odds").assertIsDisplayed()
         ui.onNodeWithText("55%").assertIsDisplayed()
@@ -208,7 +209,7 @@ class R4AccountInteractionTest {
         } }
         ui.onNodeWithTag("r4-crate-families").performScrollToKey(ArsenalSlot.BODY.id)
         ui.onNodeWithTag("r4-crate-${offer.productId}").assertIsDisplayed().performClick()
-        ui.onNodeWithText("Body � 10 � Legendary Crate").assertIsDisplayed()
+        ui.onNodeWithText("Body · 10 × Legendary Crate").assertIsDisplayed()
         ui.onNodeWithTag("r4-buy-crates").assertIsEnabled().performClick()
         ui.waitUntil(5_000) { store.pendingCrateReveal() != null }
         val rewards = requireNotNull(store.pendingCrateReveal()).second
@@ -278,6 +279,7 @@ class R4AccountInteractionTest {
         ui.waitUntil(5_000) { store.state.value.items.size == 1 }
         ui.onNodeWithTag("r4-offer-${featured.productId}").assertIsNotEnabled()
         ui.onNodeWithText("Crates").performClick()
+        ui.onAllNodesWithText("Common–Mythic").onFirst().assertIsDisplayed()
         ui.onNodeWithTag("r4-crate-103").performClick()
         ui.onNodeWithTag("r4-buy-crates").assertIsNotEnabled()
 
