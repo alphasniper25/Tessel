@@ -65,13 +65,63 @@ class ArsenalGearMountsTest {
             })
             visual
         }
-        assertEquals(ArsenalBodyShape.entries.toSet(), seen.map { it.shape }.toSet())
+        assertEquals(ArsenalBodyShape.entries.filter { it.legacy }.toSet(), seen.map { it.shape }.toSet())
         assertEquals(6, seen.map { it.color }.toSet().size)
         for (frame in TankEvolution.entries) for (shape in ArsenalBodyShape.entries) {
             val hull = ArsenalGearMounts.hull(frame, HullVisual.CIRCLE, shape)
-            assertTrue(hypot(hull.trackHalfLength, hull.trackY + hull.trackHalfWidth) <= ArsenalGearMounts.MAX_HULL_EXTENT)
+            assertTrue(hypot(abs(hull.trackX) + hull.trackHalfLength, hull.trackY + hull.trackHalfWidth) <= ArsenalGearMounts.MAX_HULL_EXTENT)
             assertTrue(hull.engineX + .17f * hull.engineScale < 0f)
         }
+    }
+
+    @Test fun newBodyIdsSurviveRarityChangesAndOldItemsKeepTheirSixShapeCycle() {
+        val legacy = ArsenalBodyShape.entries.filter { it.legacy }
+        val fresh = ArsenalBodyShape.entries.filterNot { it.legacy }
+        assertEquals(6, legacy.size)
+        assertEquals((6..20).toList(), fresh.map { it.id })
+        for (id in 1L..128L) {
+            val item = ArsenalItem(id, ArsenalArchetype.LAMINATE_ARMOR, ArsenalRarity.COMMON, 3)
+            assertEquals(legacy[((id - 1) % 6).toInt()], ArsenalBodyVisual.of(item).shape)
+            for (shape in fresh) {
+                val shown = item.copy(visualId = shape.id)
+                val improved = shown.copy(rarity = ArsenalRarity.MYTHIC, percent = ArsenalRarity.MYTHIC.rollRange.first)
+                assertEquals(shape, ArsenalBodyVisual.of(improved).shape)
+                assertEquals(ArsenalBodyVisual.of(shown), ArsenalBodyVisual.of(improved))
+            }
+        }
+        assertEquals(ArsenalBodyShape.entries.toSet(), (0L..1_024L).map { ArsenalBodyShape.forRoll(it) }.toSet())
+    }
+
+    @Test fun visualLabMountsRemainAttachedAcrossAllTankTypes() {
+        for (shape in ArsenalBodyShape.entries.filterNot { it.legacy }) {
+            for (frame in TankEvolution.entries) {
+                val mounts = ArsenalGearMounts.hull(frame, HullVisual.CIRCLE, shape)
+                val context = "${shape.title} on ${frame.label}"
+                assertTrue(context, inside(shape, mounts.trackX, mounts.trackY - mounts.trackHalfWidth * .76f))
+                assertTrue(context, inside(shape, mounts.engineX - .23f * mounts.engineScale, .218f * mounts.engineScale))
+                assertTrue(context, inside(shape, mounts.engineX + .17f * mounts.engineScale, .218f * mounts.engineScale))
+                assertTrue(context, inside(shape, mounts.ventX - .124f * mounts.ventScale, .318f * mounts.ventScale))
+                assertTrue(context, inside(shape, mounts.ventX + .088f * mounts.ventScale, .318f * mounts.ventScale))
+                assertTrue(context, inside(shape, -.20f * mounts.moduleScale, .487f * mounts.moduleScale))
+                assertTrue(context, inside(shape, .055f * mounts.moduleScale, .487f * mounts.moduleScale))
+            }
+        }
+    }
+
+    private fun inside(shape: ArsenalBodyShape, x: Float, y: Float): Boolean {
+        val points = shape.vertices
+        var result = false
+        var previous = points.size - 2
+        for (index in points.indices step 2) {
+            val y1 = points[previous + 1]
+            val y2 = points[index + 1]
+            if ((y1 > y) != (y2 > y)) {
+                val edge = points[previous] + (points[index] - points[previous]) * ((y - y1) / (y2 - y1))
+                if (x < edge) result = !result
+            }
+            previous = index
+        }
+        return result
     }
 
     @Test fun pairedHullMountsAndFortyFiveDegreePortraitsFitEveryFrame() {

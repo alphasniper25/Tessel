@@ -26,6 +26,7 @@ import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /** Visual slots are rebuilt only when the frozen loadout changes. Rank and rarity do not repaint a hull. */
 class ArsenalGearAppearance private constructor(private val slots: Array<ArsenalItem?>) {
@@ -101,33 +102,10 @@ internal object ArsenalPreviewCycle {
         if (phase >= begin && phase < end) (phase - begin) / (end - begin) else null
 }
 
-internal enum class ArsenalBodyShape(val sides: Int, val start: Double = 0.0) {
-    CIRCLE(0), TRIANGLE(3), HEXAGON(6), SQUARE(4, PI / 4), PENTAGON(5), OCTAGON(8, PI / 8);
-
-    val vertices = FloatArray(sides * 2) { entry ->
-        val angle = start + (entry / 2) * 2 * PI / sides
-        if (entry % 2 == 0) cos(angle).toFloat() else sin(angle).toFloat()
-    }
-
-    fun outline(path: Path, x: Float, y: Float, r: Float) {
-        path.rewind()
-        if (sides == 0) {
-            path.addCircle(x, y, r, Path.Direction.CW)
-        } else {
-            path.moveTo(x + r * vertices[0], y + r * vertices[1])
-            for (index in 2 until vertices.size step 2) {
-                path.lineTo(x + r * vertices[index], y + r * vertices[index + 1])
-            }
-            path.close()
-        }
-    }
-}
-
 internal data class ArsenalBodyVisual(val shape: ArsenalBodyShape, val color: Int) {
     companion object {
         fun of(item: ArsenalItem): ArsenalBodyVisual {
-            val index = ((item.id - 1) % ArsenalBodyShape.entries.size).toInt()
-            return ArsenalBodyVisual(ArsenalBodyShape.entries[index], ArsenalPalette.forItem(item).color)
+            return ArsenalBodyVisual(ArsenalBodyShape.forItem(item.id, item.visualId), ArsenalPalette.forItem(item).color)
         }
     }
 }
@@ -145,6 +123,10 @@ internal object ArsenalGearMounts {
         val trackY: Float,
         val trackHalfLength: Float,
         val trackHalfWidth: Float,
+        val trackX: Float = 0f,
+        val ventX: Float = engineX + .11f,
+        val ventScale: Float = engineScale,
+        val moduleScale: Float = 1f,
     )
 
     private val round = Hull(-.61f, 1f, .86f, .71f, .16f)
@@ -162,16 +144,63 @@ internal object ArsenalGearMounts {
         }
     }
     private val carrier = byShape.map { it.copy(trackHalfLength = it.trackHalfLength * .78f) }
-    private val byBody = listOf(round, Hull(-.30f, .73f, .88f, .60f, .13f), hex, square,
+    private val legacyBody = listOf(round, Hull(-.30f, .73f, .88f, .60f, .13f), hex, square,
         Hull(-.57f, .86f, .85f, .68f, .14f), round)
-    private val bodyCarrier = byBody.map { it.copy(trackHalfLength = it.trackHalfLength * .78f) }
+    private val byBody = ArsenalBodyShape.entries.associateWith { shape ->
+        if (shape.legacy) legacyBody[shape.id] else visualLabMounts(shape)
+    }
+    private val bodyCarrier = byBody.mapValues { (_, hull) -> hull.copy(trackHalfLength = hull.trackHalfLength * .78f) }
 
     fun hull(frame: TankEvolution, shape: HullVisual, body: ArsenalBodyShape? = null): Hull =
         if (body != null) {
-            (if (frame.drones) bodyCarrier else byBody)[body.ordinal]
+            (if (frame.drones) bodyCarrier else byBody).getValue(body)
         } else {
             (if (frame.drones) carrier else byShape)[shape.ordinal]
         }
+
+    /** Fit the body-mounted pieces once, against a symmetric horizontal cross-section of the outline. */
+    private fun visualLabMounts(shape: ArsenalBodyShape): Hull {
+        val outline = shape.vertices
+        val top = outline.indices.filter { it % 2 == 1 }.maxOf { outline[it] }
+        val rear = outline.indices.filter { it % 2 == 0 }.minOf { outline[it] }
+        val width = (top * .17f).coerceIn(.105f, .147f)
+        val trackY = top * .84f
+        val trackChord = chord(outline, trackY - width * .65f)
+        val trackX = (trackChord.start + trackChord.endInclusive) * .5f
+        val limit = sqrt(MAX_HULL_EXTENT * MAX_HULL_EXTENT - (trackY + width) * (trackY + width)) - abs(trackX)
+        val trackLength = ((trackChord.endInclusive - trackChord.start) * .5f + .06f).coerceIn(.26f, minOf(.64f, limit))
+        val engine = rear * .58f
+        val vent = engine + .11f
+        val engineScale = fit(outline, engine, -.23f, .17f, .218f)
+        val ventScale = fit(outline, vent, -.124f, .088f, .318f)
+        val moduleScale = fit(outline, 0f, -.20f, .055f, .487f)
+        return Hull(engine, engineScale, trackY, trackLength, width, trackX, vent, ventScale, moduleScale)
+    }
+
+    private fun fit(outline: FloatArray, center: Float, left: Float, right: Float, height: Float): Float {
+        for (scale in floatArrayOf(.92f, .83f, .74f, .65f, .56f)) {
+            val span = chord(outline, height * scale)
+            if (center + left * scale >= span.start && center + right * scale <= span.endInclusive) return scale
+        }
+        return .47f
+    }
+
+    private fun chord(outline: FloatArray, y: Float): ClosedFloatingPointRange<Float> {
+        var minimum = Float.POSITIVE_INFINITY
+        var maximum = Float.NEGATIVE_INFINITY
+        var previous = outline.size - 2
+        for (next in outline.indices step 2) {
+            val y1 = outline[previous + 1]
+            val y2 = outline[next + 1]
+            if ((y1 <= y && y2 > y) || (y2 <= y && y1 > y)) {
+                val x = outline[previous] + (outline[next] - outline[previous]) * ((y - y1) / (y2 - y1))
+                minimum = minOf(minimum, x)
+                maximum = maxOf(maximum, x)
+            }
+            previous = next
+        }
+        return minimum..maximum
+    }
 
     fun hasProjectileMounts(frame: TankEvolution): Boolean = ArsenalMount.MUZZLE.supports(frame)
 
@@ -198,22 +227,24 @@ internal class ArsenalGearArt {
         canvas.drawPath(path, paint)
         canvas.save()
         canvas.clipPath(path)
-        val seamX = x - radius * .5f
-        val seamY = radius * .8660254f
+        val facetReach = if (shape.legacy) 1f else 3f
+        val seamReach = if (shape.legacy) 1f else 2.5f
+        val seamX = x - radius * .5f * facetReach
+        val seamY = radius * .8660254f * facetReach
         path.rewind()
         path.moveTo(x, y)
         path.lineTo(seamX, y - seamY)
-        path.lineTo(x - radius * 2f, y - seamY)
-        path.lineTo(x - radius * 2f, y + seamY)
+        path.lineTo(x - radius * (if (shape.legacy) 2f else 3f), y - seamY)
+        path.lineTo(x - radius * (if (shape.legacy) 2f else 3f), y + seamY)
         path.lineTo(seamX, y + seamY)
         path.close()
         color(facet, alpha)
         canvas.drawPath(path, paint)
         color(ground, alpha)
         paint.strokeWidth = radius * .08f
-        canvas.drawLine(x, y, x + radius, y, paint)
-        canvas.drawLine(x, y, seamX, y - seamY, paint)
-        canvas.drawLine(x, y, seamX, y + seamY, paint)
+        canvas.drawLine(x, y, x + radius * (if (shape.legacy) 1f else 2f), y, paint)
+        canvas.drawLine(x, y, x - radius * .5f * seamReach, y - radius * .8660254f * seamReach, paint)
+        canvas.drawLine(x, y, x - radius * .5f * seamReach, y + radius * .8660254f * seamReach, paint)
         canvas.restore()
     }
 
@@ -226,6 +257,7 @@ internal class ArsenalGearArt {
         canvas.translate(x, y)
         canvas.rotate(heading)
         canvas.scale(radius, radius)
+        canvas.translate(mounts.trackX, 0f)
         tracks(canvas, mounts, gear.visual(ArsenalSlot.TRACKS), tint, alpha)
         canvas.restore()
     }
@@ -282,8 +314,8 @@ internal class ArsenalGearArt {
         canvas.scale(radius, radius)
         if (ventTint != null) {
             canvas.save()
-            canvas.translate(mounts.engineX + .11f, 0f)
-            canvas.scale(mounts.engineScale, mounts.engineScale)
+            canvas.translate(mounts.ventX, 0f)
+            canvas.scale(mounts.ventScale, mounts.ventScale)
             vents(canvas, gear.visual(ArsenalSlot.REAR_VENTS), ventTint, alpha)
             canvas.restore()
         }
@@ -294,6 +326,7 @@ internal class ArsenalGearArt {
             engine(canvas, gear.visual(ArsenalSlot.ENGINE), engineTint, alpha)
             canvas.restore()
         }
+        canvas.scale(mounts.moduleScale, mounts.moduleScale)
         if (secondary != null) modulePair(canvas, gear.visual(ArsenalSlot.SECONDARY_MODULE), secondary, alpha)
         if (additional != null) moduleRing(canvas, gear.visual(ArsenalSlot.ADDITIONAL_MODULE), additional, alpha)
         if (moduleTint != null) {
@@ -590,7 +623,7 @@ internal class ArsenalGearArt {
         for (sample in 0..2) {
             if (gear.track >= 0) {
                 val age = ((phase ?: .035f) * 3f + sample / 3f) % 1f
-                val distance = radius * (mounts.trackHalfLength + .20f + age * .62f)
+                val distance = radius * (mounts.trackHalfLength - mounts.trackX + .20f + age * .62f)
                 val alpha = (205f * (1f - age)).toInt()
                 finishes.mark(canvas, gear.track, x - distance * dx, y - distance * dy, radius, heading,
                     alpha, lateral = mounts.trackY, tint = gear.swatch(ArsenalSlot.TRACK_EFFECT)?.color ?: 0,
