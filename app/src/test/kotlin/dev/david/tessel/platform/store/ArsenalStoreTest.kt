@@ -58,53 +58,6 @@ class ArsenalStoreTest {
         assertEquals(listOf(item), saved.filtered(item.slot, favoriteOnly = true))
     }
 
-    @Test fun fusionRevalidatesAllPresetsAndFavoritesAndCannotConsumeTwice() {
-        val file = saveFile()
-        val account = account(gold = 1000)
-        val materials = listOf(
-            ArsenalCatalog.generate(1,10,ArsenalSlot.ENGINE),
-            ArsenalCatalog.generate(2,11,ArsenalSlot.BARREL),
-        )
-        assertTrue(account.adoptArsenal(ArsenalInventory(items=materials.associateBy { it.id },nextId=3)))
-        val store = ArsenalStore(file, account)
-        val ids = materials.map { it.id }
-        val quote = store.fusionQuote(ids)!!
-        val item = materials.first()
-        assertTrue(store.equip(2, item.slot, item.id))
-        assertNull(store.fuse(quote))
-        assertTrue(store.equip(2, item.slot, null))
-        assertTrue(store.setFavorite(item.id, true))
-        assertNull(store.fuse(quote))
-        assertTrue(store.setFavorite(item.id, false))
-        assertEquals(1000, account.state.value.gold)
-
-        assertEquals(quote.output, store.fuse(quote))
-        val reloaded = LedgerStore(ledgerFile())
-        val loaded = ArsenalStore(file, reloaded)
-        assertEquals(1000 - quote.gold, reloaded.state.value.gold)
-        assertEquals(listOf(quote.output), loaded.state.value.items.values.toList())
-        assertNull(loaded.fuse(quote))
-        assertTrue(loaded.claimDailyCrate(13)!!.id > quote.output.id)
-    }
-
-    @Test fun unavailableDiskLeavesMaterialsAndQuoteUsableAfterRetry() {
-        val account = account()
-        val store = ArsenalStore(saveFile(), account)
-        val ids = (15L..16L).map { store.claimDailyCrate(it)!!.id }
-        val quote = store.fusionQuote(ids)!!
-        assertNull(store.fuse(quote))
-        account.grantTestCurrency(500, 0)
-        account.settle()
-        val obstruction = folder.root.toPath().resolve("ledger.dat.new")
-        Files.createDirectory(obstruction)
-        assertNull(store.fuse(quote))
-        assertEquals(ids, store.state.value.items.keys.toList())
-        assertEquals(500, account.state.value.gold)
-        Files.delete(obstruction)
-        assertEquals(quote.output, store.fuse(quote))
-        assertEquals(500 - quote.gold, account.state.value.gold)
-    }
-
     @Test fun competingDailyClaimsPersistOneItemAcrossRelaunch() {
         val file = saveFile()
         val store = ArsenalStore(file)
@@ -132,7 +85,7 @@ class ArsenalStoreTest {
         assertArrayEquals(corrupt, file.readBytes())
     }
 
-    @Test fun challengeRewardsUseCountedProgressAndSurviveFusionWithoutDuplicateClaims() {
+    @Test fun challengeRewardsUseCountedProgressAndSurviveRestartWithoutDuplicateClaims() {
         val file = saveFile()
         val account = account(gold = 500)
         val store = ArsenalStore(file, account)
@@ -152,10 +105,9 @@ class ArsenalStoreTest {
         val granted = firstChallenges.map { challenge ->
             store.claimChallenge(challenge, progress)!!.also { assertEquals(challenge.reward, it.rarity) }
         }
-        val result = store.fuse(store.fusionQuote(granted.take(2).map { it.id })!!)!!
 
         val loaded = ArsenalStore(file, LedgerStore(ledgerFile()))
-        assertEquals(setOf(result.id, granted.last().id), loaded.state.value.items.keys)
+        assertEquals(granted.map { it.id }.toSet(), loaded.state.value.items.keys)
         assertEquals(firstChallenges.toSet(), loaded.state.value.claimedChallenges)
         for (challenge in firstChallenges) assertNull(loaded.claimChallenge(challenge, progress))
     }

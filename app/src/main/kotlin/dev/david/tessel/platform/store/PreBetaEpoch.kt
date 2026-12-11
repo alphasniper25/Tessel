@@ -1,16 +1,17 @@
 package dev.david.tessel.platform.store
 
 import android.content.Context
-import android.util.AtomicFile
 import dev.david.tessel.core.stats.Ledger
 import java.io.File
-import java.io.FileNotFoundException
+import java.io.FileOutputStream
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.io.IOException
 
 /** This epoch is a one-off migration. Future versions continue using the same profile paths. */
 internal class PreBetaEpoch(private val context: Context) {
     private val directory = File(context.filesDir, DIRECTORY)
-    private val marker = AtomicFile(File(directory, "epoch"))
+    private val marker = File(directory, "epoch")
     private val legacyProfile = File(context.applicationInfo.dataDir, "app_playtest-profile")
     private val legacySettings = context.getSharedPreferences("tessel", Context.MODE_PRIVATE)
 
@@ -40,7 +41,7 @@ internal class PreBetaEpoch(private val context: Context) {
                     val prior = Ledger.read(legacy.readBytes())
                         ?: throw IOException("Previous purchase records could not be read")
                     if (prior.purchaseWallet != null) {
-                        write(AtomicFile(File(directory, "ledger.dat")), prior.preBetaPurchaseLedger().write())
+                        write(File(directory, "ledger.dat"), prior.preBetaPurchaseLedger().write())
                     }
                 }
                 write(marker, ACCEPTED)
@@ -74,24 +75,21 @@ internal class PreBetaEpoch(private val context: Context) {
         if (legacyProfile.isDirectory && legacyProfile.list()?.isNotEmpty() == true) add(legacyProfile)
     }
 
-    private fun readMarker(): String? = try {
-        marker.readFully().decodeToString()
-    } catch (_: FileNotFoundException) {
-        null
-    }
+    private fun readMarker(): String? = if (marker.exists()) marker.readText() else null
 
-    private fun write(file: AtomicFile, value: String) = write(file, value.encodeToByteArray())
+    private fun write(file: File, value: String) = write(file, value.encodeToByteArray())
 
-    private fun write(file: AtomicFile, bytes: ByteArray) {
+    private fun write(file: File, bytes: ByteArray) {
         if (!directory.isDirectory && !directory.mkdirs()) throw IOException("TESSEL profile could not be initialized")
-        val stream = file.startWrite()
+        val pending = Files.createTempFile(directory.toPath(), "epoch-", ".pending")
         try {
-            stream.write(bytes)
-            stream.fd.sync()
-            file.finishWrite(stream)
-        } catch (failure: IOException) {
-            file.failWrite(stream)
-            throw failure
+            FileOutputStream(pending.toFile()).use { stream ->
+                stream.write(bytes)
+                stream.fd.sync()
+            }
+            Files.move(pending, file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        } finally {
+            Files.deleteIfExists(pending)
         }
     }
 

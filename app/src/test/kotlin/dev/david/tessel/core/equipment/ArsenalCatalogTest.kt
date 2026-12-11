@@ -71,20 +71,4 @@ class ArsenalCatalogTest {
         assertTrue(combined.value < 72f)
     }
 
-    @Test fun mixedFusionWarnsForHigherMaterialsAndMythicCapsOutput() {
-        val materials = listOf(
-            ArsenalItem(1, ArsenalArchetype.PULSE_ENGINE, ArsenalRarity.MYTHIC, 9),
-            ArsenalItem(2, ArsenalArchetype.IMPACT_ARMOR, ArsenalRarity.COMMON, 2),
-        )
-        val inventory = ArsenalInventory(items = materials.associateBy { it.id }, nextId = 3)
-        val quote = inventory.fusionQuote(listOf(2, 1))!!
-        assertEquals(ArsenalRarity.UNCOMMON, quote.output.rarity)
-        assertTrue(quote.consumesHigherRarity)
-        assertTrue(quote.gold > 0)
-        assertEquals(quote, inventory.fusionQuote(listOf(1, 2)))
-        assertNull(inventory.fusionQuote(listOf(1, 1)))
-        assertNull(inventory.fusionQuote(listOf(1, 2, 3)))
-        val mythic = inventory.copy(items = materials.associate { it.id to it.copy(rarity = ArsenalRarity.MYTHIC, percent = 9) })
-        assertEquals(ArsenalRarity.MYTHIC, mythic.fusionQuote(listOf(1, 2))!!.output.rarity)
-    }
 }

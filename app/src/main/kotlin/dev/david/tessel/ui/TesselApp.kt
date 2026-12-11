@@ -95,7 +95,6 @@ internal fun TesselApp(
     soloSaves: SoloSaves,
     updater: Updater,
     onStart: (() -> Unit)?,
-    payShop:dev.david.tessel.platform.billing.PlayShop?=null,
     playtestProfile:Boolean=false,switchProfile:(()->Unit)?=null,
     arsenal: ArsenalStore? = null,
 ) {
@@ -145,10 +144,7 @@ internal fun TesselApp(
     var shopTab by rememberSaveable { mutableStateOf(R4ShopTab.Featured) }
     val inventory = arsenal?.takeIf { it.available }?.state?.collectAsState()?.value
     val activeEquipment = arsenal?.let { inventory?.snapshot() ?: ArsenalLoadout.EMPTY }
-    var depotCurrency by rememberSaveable { mutableStateOf<dev.david.tessel.core.content.DepotCurrency?>(null) }
-    var garageItem by rememberSaveable { mutableStateOf<Int?>(null) }
     var depotOpen by rememberSaveable { mutableStateOf(false) }
-    var rewardTab by rememberSaveable { mutableStateOf(0) }
     var dailyOpen by rememberSaveable { mutableStateOf(false) }
     var today by remember { mutableStateOf(System.currentTimeMillis()/86_400_000L) }
     LaunchedEffect(Unit){while(true){today=System.currentTimeMillis()/86_400_000L;delay(30_000)}}
@@ -345,16 +341,15 @@ internal fun TesselApp(
                 onPlay = { game.menuSound();playOpen = true },
                 onTogether = { game.menuSound();lobby.tutorialRoomRequested=false;lobby.initialPreset=0;lobbyOpen = true },
                 onStats = { game.menuSound();statsOpen = true },
-                onGarage = { game.menuSound();garageItem=null;garageOpen = true },
+                onGarage = { game.menuSound();garageOpen = true },
                 onArsenal = arsenal?.let { { game.menuSound();arsenalOpen=true } },
                 onShop = {
                     game.menuSound()
-                    depotCurrency=null;shopTab=R4ShopTab.Featured;depotOpen=true
+                    shopTab=R4ShopTab.Featured;depotOpen=true
 
                 },
                 onWallet = { currency ->
                     game.menuSound()
-                    depotCurrency=currency
                     shopTab=if(currency==dev.david.tessel.core.content.DepotCurrency.GOLD) R4ShopTab.Gold else R4ShopTab.Gems
                     depotOpen=true
                 },
@@ -362,7 +357,7 @@ internal fun TesselApp(
                 onDeveloper=if(dev.david.tessel.BuildConfig.DEBUG) ({
                     devOpen=true;game.menuSound()
                 }) else null,
-                onRewards={game.menuSound();rewardTab=1;dailyOpen=true},
+                onRewards={game.menuSound();dailyOpen=true},
                 dailyReady=ledger.canClaimDaily(today),
                 onTree = { game.menuSound();treeOpen=true },
                 onSettings = { game.menuSound();settingsOpen = true },
@@ -460,7 +455,6 @@ internal fun TesselApp(
         AnimatedVisibility(visible = garageOpen && mode == Mode.HOME, enter = fadeIn(Springs.ui()), exit = fadeOut(Springs.ui())) {
             if(arsenal?.available==true) R4GarageScreen(arsenal,ledger,dev.david.tessel.core.content.TankEvolution.BASIC,
                 onBack={garageOpen=false;game.menuSound()},settings=settings)
-            else if(arsenal==null) dev.david.tessel.ui.screens.GarageScreen(settings, ledger, store::update, onBack = { garageOpen = false },equipFinish={ledgerStore.equipFinish(it)},resetFinishes={ledgerStore.resetFinishes()},initialItem=garageItem)
         }
 
         if(arsenal?.available==true && arsenalOpen && mode==Mode.HOME){
@@ -472,26 +466,6 @@ internal fun TesselApp(
             R4ShopScreen(arsenal,ledger,today,onBack={depotOpen=false;game.menuSound()},
                 initialTab=shopTab)
         }
-        if(depotOpen&&mode==Mode.HOME&&arsenal==null){
-            LaunchedEffect(payShop){payShop?.resume()}
-            val payment=payShop?.state?.collectAsState()?.value?:dev.david.tessel.platform.billing.PayShelf()
-            dev.david.tessel.ui.screens.WorkshopStore(settings,ledger,null,{ms->kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){ledgerStore.tickShop(ms)}},{q->
-                val bought=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){ledgerStore.checkout(q,System.currentTimeMillis())}
-                if(bought)game.menuSound()
-                bought
-            },{depotOpen=false;game.menuSound()},initialCurrency=depotCurrency,
-                onGarage={item -> depotOpen=false;garageItem=item;garageOpen=true;game.menuSound()},
-                onRewards={depotOpen=false;rewardTab=0;dailyOpen=true;game.menuSound()},payment=payment,onPay={payShop?.buy(it)},adState=if(dev.david.tessel.BuildConfig.DEBUG)adState else null,onShopAd={currency->
-                if(adState==dev.david.tessel.platform.ads.AdState.READY){
-                    val token=java.util.UUID.randomUUID().leastSignificantBits
-                    val day=System.currentTimeMillis()/86400000L
-                    val gems=currency==dev.david.tessel.core.content.DepotCurrency.GEMS
-                    if(ledgerStore.reserveShopAd(day,token,gems)){
-                        requestAd(dev.david.tessel.platform.ads.AdPlacement.SHOP){ledgerStore.redeemShopAd(day,token,gems)}
-                    }
-                }else requestAd(dev.david.tessel.platform.ads.AdPlacement.SHOP){}
-            })
-        }
         if(dailyOpen && mode==Mode.HOME && arsenal?.available==true){
             R4ChallengesScreen(arsenal,ledger,today,onBack={dailyOpen=false;game.menuSound()},
                 onClaimDailyTask={ metric ->
@@ -499,10 +473,6 @@ internal fun TesselApp(
                         if(it) game.menuSound()
                     }
                 })
-        }
-        if(dailyOpen&&mode==Mode.HOME&&arsenal==null){
-            dev.david.tessel.ui.screens.RewardsScreen(ledger,today,rewardTab,{if(ledgerStore.claimDaily(today))game.menuSound()},
-                {m,mile,expected->if(ledgerStore.claimTask(m,mile,today,expected))game.menuSound()},{dailyOpen=false;game.menuSound()})
         }
         if(arsenal?.available==false && mode==Mode.HOME && (garageOpen || arsenalOpen || depotOpen || dailyOpen)) {
             NoticeCard("Arsenal unavailable","The equipment inventory could not be opened. You can still continue your existing campaigns.","Home",{

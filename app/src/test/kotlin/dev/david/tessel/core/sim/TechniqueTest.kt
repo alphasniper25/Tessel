@@ -220,6 +220,29 @@ class TechniqueTest{
         assertEquals(drive,Checkpoint.read(w.capture().write())!!.expansionProfiles[0])
     }
 
+    @Test fun resumedAimCheckpointUsesExplicitlyEquippedFieldRepair() {
+        val frame = TankEvolution.BASIC
+        val account = Ledger().apply { grantTestCurrency(0, 10000) }
+        assertTrue(account.checkoutTank(frame))
+        repeat(3) { assertTrue(account.buyTankLevel(account.tankLevelQuote(frame)!!)) }
+        val starting = World(211)
+        starting.players.expansionProfiles[0] = account.equippedProfile(emptyMap())
+        val old = checkNotNull(Checkpoint.read(starting.capture().write()))
+        assertEquals(0, old.expansionProfiles[0].choice(frame))
+
+        val profile = mapOf(frame to TankLoadout.DEFAULT.equipAbility(1))
+        val selected = account.equippedProfile(TankLoadout.decode(TankLoadout.encode(profile)))
+        val resumed = World(211)
+        resumed.restore(old, 211, allowArsenal = true) { true }
+        val player = resumed.players
+        player.expansionProfiles[0] = player.expansionProfiles[0].withSelectedTechnique(frame, selected)
+        assertEquals(TechniqueKind.FIELD_REPAIR, player.technique(0).kind)
+        player.hp[0] = 1
+        assertTrue(resumed.activateTechnique(0))
+        assertTrue(player.hp[0] > 1)
+        assertEquals(1, checkNotNull(Checkpoint.read(resumed.capture().write())).expansionProfiles[0].choice(frame))
+    }
+
     @Test fun roomDifficultySurvivesWireAndInvalidatesEarlierReadyVotes() {
         val lobby=LobbyReady()
         for (difficulty in Difficulty.entries) {

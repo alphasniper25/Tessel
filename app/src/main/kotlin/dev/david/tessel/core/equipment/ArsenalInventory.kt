@@ -2,7 +2,6 @@ package dev.david.tessel.core.equipment
 
 import dev.david.tessel.core.content.TankEvolution
 import dev.david.tessel.core.content.DepotCurrency
-import dev.david.tessel.core.rng.Rng
 import java.nio.ByteBuffer
 
 @ConsistentCopyVisibility
@@ -105,14 +104,6 @@ data class ArsenalLoadout internal constructor(val items: List<ArsenalItem>) {
 }
 
 @ConsistentCopyVisibility
-data class ArsenalFusionQuote internal constructor(
-    val materials: List<Long>,
-    val output: ArsenalItem,
-    val consumesHigherRarity: Boolean,
-    val gold: Int,
-)
-
-@ConsistentCopyVisibility
 data class ArsenalInventory internal constructor(
     val items: Map<Long, ArsenalItem> = emptyMap(),
     val favorites: Set<Long> = emptySet(),
@@ -175,24 +166,9 @@ data class ArsenalInventory internal constructor(
     fun canClaimChallenge(challenge: ArsenalChallenge, progress: ArsenalChallengeProgress): Boolean =
         canAddItem && challenge !in claimedChallenges && progress.reached(challenge)
 
-    fun fusionQuote(itemIds: Collection<Long>): ArsenalFusionQuote? {
-        if (itemIds.size != 2 || nextId == Long.MAX_VALUE) return null
-        val materials = itemIds.sorted()
-        if (materials[0] == materials[1] || materials.any(::isProtected)) return null
-        val inputs = materials.map { items[it]?.takeUnless(ArsenalItem::broken) ?: return null }
-        val rarity = inputs.minBy { it.rarity.id }.rarity.higher()
-        val seed = materials.fold(FUSION_SEED) { mixed, id -> Rng(mixed xor id).nextLong() }
-        val output = ArsenalCatalog.generate(nextId, seed, rarity = rarity).copy(testOnly = inputs.any(ArsenalItem::testOnly))
-        return ArsenalFusionQuote(materials, output, inputs.any { it.rarity.id > rarity.id },
-            FUSION_GOLD_BASE + FUSION_GOLD_PER_GRADE * rarity.id)
-    }
-
     companion object {
         const val PRESET_COUNT = 3
         internal const val MAX_ITEMS = 4096
-        private const val FUSION_SEED = 0x54455353454C324CL
-        private const val FUSION_GOLD_BASE = 100
-        private const val FUSION_GOLD_PER_GRADE = 50
     }
 }
 

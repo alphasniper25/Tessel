@@ -17,7 +17,6 @@ import dev.david.tessel.core.equipment.ArsenalRefreshQuote
 import dev.david.tessel.core.equipment.ArsenalCatalog
 import dev.david.tessel.core.equipment.ArsenalChallenge
 import dev.david.tessel.core.equipment.ArsenalChallengeProgress
-import dev.david.tessel.core.equipment.ArsenalFusionQuote
 import dev.david.tessel.core.equipment.ArsenalInventory
 import dev.david.tessel.core.equipment.ArsenalItem
 import dev.david.tessel.core.equipment.ArsenalPreset
@@ -164,20 +163,6 @@ class ArsenalStore private constructor(
 
     private fun ArsenalInventory.replacing(item: ArsenalItem) = copy(items = items + (item.id to item))
 
-    fun fusionQuote(itemIds: Collection<Long>): ArsenalFusionQuote? = inventory.value.fusionQuote(itemIds)
-
-    /** Recheck the current materials under the same lock as the durable replacement. */
-    @Synchronized
-    fun fuse(quote: ArsenalFusionQuote): ArsenalItem? {
-        val current = inventory.value
-        val updated = current.fusionQuote(quote.materials) ?: return null
-        if (updated != quote) return null
-        val item = updated.output
-        val next = current.copy(items = (current.items - updated.materials.toSet()) + (item.id to item), nextId = item.id + 1)
-        return if (persist(next, gold = updated.gold)) inventory.value.items[item.id] else null
-    }
-
-    /** Day numbers are UTC epoch days supplied by the normal Rewards/Depot entry point. */
     @Synchronized
     fun claimDailyCrate(day: Long): ArsenalItem? {
         val current = inventory.value

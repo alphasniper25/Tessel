@@ -86,7 +86,7 @@ class MainActivity : ComponentActivity() {
         val menus = ComposeView(this).apply {
             setContent {
                 TesselTheme(theme = store.settings.collectAsState().value.menuTheme) {
-                    TesselApp(game, lobby, store, ledger, saves, updater, onStart, payShop, playtest, {
+                    TesselApp(game, lobby, store, ledger, saves, updater, onStart, playtest, {
                         if (BuildConfig.DEBUG && game.mode.value == Mode.HOME && store.settings.value.devUnlocked) {
                             if (!playtest) {
                                 dev.david.tessel.platform.store.LocalProfile(this@MainActivity, true).settings.update { current ->

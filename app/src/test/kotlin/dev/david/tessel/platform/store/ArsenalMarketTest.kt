@@ -317,24 +317,19 @@ class ArsenalMarketTest {
         ledger.accountAtHome = false
         assertNull(store.checkoutGear(firstGear, clock.wall))
         ledger.accountAtHome = true
-        val gear = store.checkoutGear(firstGear, clock.wall)!!
+        assertNotNull(store.checkoutGear(firstGear, clock.wall))
         assertNull(store.checkoutGear(firstGear, clock.wall))
-        val single = store.buyCrates(crate(DepotCurrency.GOLD, 1))!!.single()
+        assertEquals(1, store.buyCrates(crate(DepotCurrency.GOLD, 1))!!.size)
         assertEquals(10, store.buyCrates(crate(DepotCurrency.GOLD, 10))!!.size)
         assertNull(store.buyCrates(crate(DepotCurrency.GEMS, 1)))
         assertNull(store.buyCrates(crate(DepotCurrency.GEMS, 10)))
         assertFalse(store.refreshMarket(store.marketView(clock.wall).refresh, clock.wall))
-        val fusion = store.fusionQuote(listOf(gear.id, single.id))!!
-        assertEquals(fusion.output, store.fuse(fusion))
-        assertNull(store.fuse(fusion))
         assertNull(store.claimDailyCrate(50))
 
         ledger.setTestWallet(gold = false, gems = true)
         val beforeRefresh = store.marketView(clock.wall)
         assertNull(store.checkoutGear(beforeRefresh.offers.last(), clock.wall))
         assertNull(store.buyCrates(crate(DepotCurrency.GOLD, 1)))
-        val nextFusion = store.fusionQuote(store.state.value.items.keys.take(2))!!
-        assertNull(store.fuse(nextFusion))
         assertEquals(1, store.buyCrates(crate(DepotCurrency.GEMS, 1))!!.size)
         val gemBundle = crate(DepotCurrency.GEMS, 10)
         assertEquals(10, store.buyCrates(gemBundle)!!.size)

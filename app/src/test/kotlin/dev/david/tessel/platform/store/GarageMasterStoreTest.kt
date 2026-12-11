@@ -75,7 +75,6 @@ class GarageMasterStoreTest {
         assertEquals(proposed, store.state.value.snapshot())
         assertTrue(addon in frozen.items)
         assertTrue(store.state.value.isProtected(addon.id))
-        assertNull(store.fusionQuote(listOf(addon.id, engine.id)))
         assertEquals(setOf(mythic, addon), store.state.value.snapshot(2).items.toSet())
         assertEquals(owned, store.state.value.items)
 
