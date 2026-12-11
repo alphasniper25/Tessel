@@ -95,9 +95,9 @@ class MenuPatchInteractionTest{
         val store=dev.david.tessel.platform.store.SettingsStore(ui.activity)
         var saved=false
         ui.setContent { TesselTheme { BattleLayoutEditor(emptyMap(),{layout->store.update { it.copy(battleLayout=layout) };saved=true},{}) } }
-        ui.onNodeWithText("Ability",useUnmergedTree=true).performTouchInput { swipe(center,center+androidx.compose.ui.geometry.Offset(-80f,55f),400) }
+        ui.onNodeWithContentDescription("Ability",useUnmergedTree=true).performTouchInput { swipe(center,center+androidx.compose.ui.geometry.Offset(-80f,55f),400) }
         repeat(3){
-            ui.onNodeWithText("Ability",useUnmergedTree=true).performTouchInput { doubleClick() }
+            ui.onNodeWithContentDescription("Ability",useUnmergedTree=true).performTouchInput { doubleClick() }
             ui.mainClock.advanceTimeBy(400)
         }
         ui.onNodeWithText("Bent pill").assertExists()
