@@ -178,14 +178,12 @@ class Renderer(private val density: Float, palette: Palette) {
         for(seat in 0 until w.playerCount){
             val motion = seatMotion[seat]
             if (players.present[seat] && players.alive(seat)) {
-                val ram = RamGeometry.weapon(players.evolution[seat])
-                val command = weaponSnapshot?.droneCommand?.get(seat) ?: players.ramCommand(seat)
-                val independentRotor = ram != null && (ram.centered || command == 1)
+                val independentRam = players.evolution[seat].melee
                 motion.update(frameTimeNanos, w.tick, lerp(players.prevX[seat], players.x[seat], blend),
                     lerp(players.prevY[seat], players.y[seat], blend),
-                    if (independentRotor) 0f else players.aimX[seat],
-                    if (independentRotor) 0f else players.aimY[seat],
-                    aiming = seat == me && localAiming && !independentRotor)
+                    if (independentRam) 0f else players.aimX[seat],
+                    if (independentRam) 0f else players.aimY[seat],
+                    aiming = seat == me && localAiming && !independentRam)
             } else {
                 motion.clear()
             }
