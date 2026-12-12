@@ -47,7 +47,7 @@ private fun circlePath(a: UpgradeMapPoint, b: UpgradeMapPoint): List<UpgradeMapE
     if (abs(ring - radius(b)) > .01f) return listOf(UpgradeMapEdge(a, b))
     val start = angle(a)
     val sweep = ((angle(b) - start + TURN * 1.5f) % TURN) - TURN * .5f
-    val slices = ceil(abs(sweep) / .092f).toInt().coerceAtLeast(1)
+    val slices = ceil(abs(sweep) / .092f).toInt().coerceAtLeast(2)
     val points = List(slices + 1) { index ->
         when (index) {
             0 -> a
