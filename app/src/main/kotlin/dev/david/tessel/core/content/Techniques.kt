@@ -120,12 +120,10 @@ internal data class TankAbilityMission(val kind: TankAbilityMissionKind, val tar
 
     fun requirement(frame: TankEvolution): String = when (kind) {
         TankAbilityMissionKind.NONE -> "Included with this class."
-        TankAbilityMissionKind.CLEAR_STAGES -> "Clear $target stages as ${frame.label}."
+        TankAbilityMissionKind.CLEAR_STAGES -> "Clear $target ${if (target == 1) "stage" else "stages"} as ${frame.label}."
         TankAbilityMissionKind.STAGE_KILLS -> "Clear a stage as ${frame.label} after defeating $target enemies in it."
         TankAbilityMissionKind.CLEAR_BOSS -> "Clear a boss stage from stage $target onward as ${frame.label}."
     }
-
-
 }
 
 data class TechniquePurchase(val id:String,val sector:Int,val title:String,val price:Int,val parent:String)

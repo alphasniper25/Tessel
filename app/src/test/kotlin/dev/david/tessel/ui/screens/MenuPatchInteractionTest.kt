@@ -272,6 +272,19 @@ class MenuPatchInteractionTest{
 
     @Test
     @Config(qualifiers="w740dp-h320dp-land-night-240dpi")
+    fun classAbilitiesCanBeInspectedBeforeTheClassIsOwned() {
+        val ledger = Ledger()
+        ui.setContent { TesselTheme { TankSpecializationScreen(ledger, { false }, { _, _ -> false }, {}) } }
+        ui.onNodeWithText("Class training").performClick()
+        ui.onNodeWithTag("tank-ability-3").performClick()
+        val objective = TankAbilityRoster.get(TankEvolution.BASIC, 3)!!.achievement
+        ui.onNodeWithText(objective.requirement(TankEvolution.BASIC)).performScrollTo().assertIsDisplayed()
+        ui.onNodeWithTag("unlock-tank-ability").assertDoesNotExist()
+        ui.onNodeWithText("Unlock Basic", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers="w740dp-h320dp-land-night-240dpi")
     fun tankTrainingShowsMissionCostsAndEquipsOwnedAbilitiesOnTheCompactScreen() {
         val frame = TankEvolution.BASIC
         val ledger = Ledger().apply {

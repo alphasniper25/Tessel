@@ -277,7 +277,7 @@ private fun TankTrainingActions(
                 verticalArrangement = Arrangement.spacedBy(5.dp),
             ) {
                 when {
-                    opened == 0 -> LockedTank(frame, ledger, onUnlock)
+                    opened == 0 -> LockedTank(frame, ledger, context, onUnlock)
                     page == 0 -> TankAbilities(frame, ledger, context, canTrain, onBuy, onLoadout, onBuyAbility, onTrain,
                         Modifier.weight(1f))
                     page == 2 && onLoadout != null -> TankDroneOrders(frame, context, onLoadout)
@@ -290,15 +290,12 @@ private fun TankTrainingActions(
 }
 
 @Composable
-private fun LockedTank(frame: TankEvolution, ledger: Ledger, onUnlock: (TankEvolution) -> Boolean) {
+private fun ColumnScope.LockedTank(
+    frame: TankEvolution, ledger: Ledger, context: TankTrainingContext, onUnlock: (TankEvolution) -> Boolean,
+) {
     val c = Theme.colors
-    val ability = Techniques.of(frame)
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-        AbilityIcon(ability, c.accent, Modifier.size(22.dp))
-        FitText(ability.name, 17f, c.accent, Modifier.weight(1f), true)
-    }
-    FitText(ability.description(1), 14f, c.ink, Modifier.fillMaxWidth(), maxLines = 4)
-    FitText("Includes passive bullet interception.", 12f, c.ink2, Modifier.fillMaxWidth())
+    TankAbilities(frame, ledger, context, canTrain = false, onBuy = { _, _ -> false }, onLoadout = null,
+        onBuyAbility = null, onTrain = null, modifier = Modifier.weight(1f))
     val required = OrganicResearch.parent(frame)
     if (required != null && !ledger.ownsTank(required)) {
         FitText("Unlock ${required.label} first", 14f, c.ink2, Modifier.fillMaxWidth())
@@ -327,16 +324,19 @@ private fun TankAbilities(
     val selected = kit.ability.takeIf { ledger.abilityUnlocked(frame, it) }
     var inspected by rememberSaveable(frame) { mutableIntStateOf(selected ?: 0) }
     val rank = Techniques.rank(frame, ledger.expansions)
+    val ownsClass = ledger.ownsTank(frame)
     val unlocked = ledger.abilityUnlocked(frame, inspected)
     val equipped = unlocked && selected == inspected && kit.equipped(TankLoadout.ABILITY)
     val ability = roster[inspected]
     val option = ability.technique
-    val reach = option.pulseReach(rank) * remember(ledger, context) { context.profile(ledger).fittingFactor(frame) }
+    val previewRank = rank.coerceAtLeast(1)
+    val reach = option.pulseReach(previewRank) * remember(ledger, context) { context.profile(ledger).fittingFactor(frame) }
     val mission = ability.achievement
     val progress = mission.achieved(ledger.campaign.abilityProgress(frame))
     val detailScroll = key(inspected) { rememberScrollState() }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        FitText("Active ability · Rank $rank", 17f, c.accent, Modifier.fillMaxWidth(), true)
+        FitText(if (ownsClass) "Active ability · Rank $rank" else "Class abilities", 17f, c.accent,
+            Modifier.fillMaxWidth(), true)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             for (entry in roster) {
                 val choice = entry.choice
@@ -360,10 +360,11 @@ private fun TankAbilities(
         }
         Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(detailScroll),
             verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            FitText(option.description(rank, reach), 13f, c.ink, Modifier.fillMaxWidth(), maxLines = 4)
+            FitText(option.description(previewRank, reach), 13f, c.ink, Modifier.fillMaxWidth(), maxLines = 4)
             FitText(mission.requirement(frame), 12f, c.ink2,
                 Modifier.fillMaxWidth().testTag("tank-ability-mission"), maxLines = 2)
             val status = when {
+                progress >= mission.target && !ownsClass -> "Achievement complete · Unlock class first"
                 progress >= mission.target -> "Achievement complete · Unlocked"
                 unlocked -> "$progress / ${mission.target} · Unlocked"
                 else -> "$progress / ${mission.target} · ${ability.gems} Gems to unlock early"
@@ -389,7 +390,7 @@ private fun TankAbilities(
                     onLoadout(frame, updated)
                 }, Modifier.weight(1f).height(38.dp).testTag("equip-tank-ability"), primary = !equipped)
             }
-            if (rank < Techniques.MAX_RANK) {
+            if (ownsClass && rank < Techniques.MAX_RANK) {
                 val id = Techniques.rankId(frame, rank + 1)
                 val free = canTrain && ledger.canTrainTankAbility(frame, id)
                 SmallButton(

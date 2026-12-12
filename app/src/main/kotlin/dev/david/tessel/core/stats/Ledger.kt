@@ -577,8 +577,11 @@ class Ledger {
             else freeLevel || tankLevel >= Techniques.earlyLevels[choice] && flightGoal
     }
     private fun migrateAbilityUnlocks() {
-        for (frame in TankEvolution.entries) for (ability in TankAbilityRoster.forClass(frame)) {
-            if (legacyAbilityUnlocked(frame, ability.choice)) campaign.unlockAbility(frame, ability.choice)
+        for (frame in TankEvolution.entries) {
+            if (!ownsTank(frame)) continue
+            for (ability in TankAbilityRoster.forClass(frame)) {
+                if (legacyAbilityUnlocked(frame, ability.choice)) campaign.unlockAbility(frame, ability.choice)
+            }
         }
     }
 

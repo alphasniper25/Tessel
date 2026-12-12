@@ -10,6 +10,7 @@ import dev.david.tessel.core.sim.MAX_PLAYERS
 import dev.david.tessel.core.sim.PlayerInput
 import dev.david.tessel.core.sim.World
 import dev.david.tessel.platform.store.LedgerStore
+import java.io.File
 import java.util.UUID
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
@@ -102,6 +103,21 @@ class ClassAbilityProgressTest {
         assertTrue(reopened.state.value.abilityUnlocked(basic, 3))
         assertFalse(reopened.buyAbility(basic, 3))
         assertEquals(wallet - price, reopened.state.value.gems)
+    }
+
+    @Test fun aFailedCommitLeavesTheGemBalanceAndEntitlementsTogether() {
+        val ledger = account()
+        val dir = folder.newFolder("account")
+        val file = File(dir, "ledger.dat").apply { writeBytes(ledger.write()) }
+        val store = LedgerStore(file)
+        assertTrue(dir.renameTo(File(folder.root, "moved")))
+        dir.writeText("simulate an unavailable account directory")
+        assertFalse(store.buyAbility(basic, 2))
+        assertEquals(ledger.gems, store.state.value.gems)
+        assertFalse(store.state.value.abilityUnlocked(basic, 2))
+        val persisted = Ledger.read(File(folder.root, "moved/ledger.dat").readBytes())!!
+        assertFalse(persisted.abilityUnlocked(basic, 2))
+        assertEquals(ledger.gems, persisted.gems)
     }
 
     @Test fun prismBroadsideRailStillRunsTheExistingWideBeam() {
