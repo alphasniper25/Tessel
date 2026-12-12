@@ -125,6 +125,42 @@ class UpgradeNetworkTest{
             assertEquals(map.branches.size,map.branches.map{it.family}.toSet().size)
         }
     }
+
+    @Test fun straightFamilyDividersStayClearOfRanksLabelsAndLinks() {
+        val hub = UpgradeMapPoint(0f, 0f)
+        for (frame in TankEvolution.entries) {
+            for (extra in listOf(0, 78)) {
+                val map = UpgradeNetwork.createWithAffinities(frame, enableUtility = true) { id ->
+                    if (id == Upgrades.REGEN) extra else 0
+                }
+                assertTrue(frame.label, map.familyDividers.isNotEmpty())
+                for (divider in map.familyDividers) {
+                    assertEquals(0.0, cross(hub, divider.a, divider.b), .015)
+                    assertTrue(frame.label, map.edges.none { intersects(it, divider) })
+                    assertTrue(frame.label, map.nodes.all {
+                        divider.distanceTo(it.point) >= UpgradeNetwork.MAX_VISUAL_RADIUS + 1f
+                    })
+                    for (branch in map.branches) {
+                        val dx = branch.labelHalfWidth
+                        val dy = UpgradeNetwork.LABEL_HALF_HEIGHT
+                        val corners = listOf(
+                            UpgradeMapPoint(branch.labelX - dx, branch.labelY - dy),
+                            UpgradeMapPoint(branch.labelX + dx, branch.labelY - dy),
+                            UpgradeMapPoint(branch.labelX + dx, branch.labelY + dy),
+                            UpgradeMapPoint(branch.labelX - dx, branch.labelY + dy),
+                        )
+                        assertTrue(frame.label, listOf(divider.a, divider.b).none {
+                            abs(it.x - branch.labelX) <= dx && abs(it.y - branch.labelY) <= dy
+                        })
+                        assertTrue(frame.label, (corners + corners.first()).zipWithNext().none { (a, b) ->
+                            intersects(UpgradeMapEdge(a, b), divider)
+                        })
+                    }
+                }
+            }
+        }
+    }
+
     @Test fun everyFrameCatalogRemainsStableEvenWhenAllOffersAreSoldOrLocked(){
         for(f in TankEvolution.entries){
             val empty=IntArray(Upgrades.count){-1}

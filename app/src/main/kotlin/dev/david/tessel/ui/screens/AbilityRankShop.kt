@@ -209,9 +209,13 @@ private fun UpgradeCanvas(
                 drawContext.canvas.nativeCanvas.drawText(v, at.x, at.y + sz * .34f, paint)
             }
             val r = UpgradeNetwork.NODE_RADIUS * scale
-            val hr = 22f * scale
+            val hr = 28f * scale
             val hub = pos(0f, 0f)
             val dash = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 2.dp.toPx()))
+            for (divider in map.familyDividers) {
+                drawLine(c.ink2.copy(alpha = .24f), pos(divider.a.x, divider.a.y), pos(divider.b.x, divider.b.y),
+                    strokeWidth = .75.dp.toPx())
+            }
             fun link(parts: List<UpgradeMapEdge>, tint: Color, width: Float, dashed: Boolean = false) {
                 val first = parts.first().a
                 val point = pos(first.x, first.y)
@@ -270,7 +274,7 @@ private fun UpgradeCanvas(
                         val focusRank = if (selectedRank > 0) selectedRank else (live.firstOrNull()?.upgradeRank(owned) ?: owned.coerceAtLeast(1))
                         if (id == selected && n.rank == focusRank)
                             drawCircle(c.ink, r * 1.47f, at, style = Stroke(1.05.dp.toPx()))
-                        if (r >= 2.6.dp.toPx()) upgradeGlyph(id, at, r * .61f,
+                        if (r >= 1.8.dp.toPx()) upgradeGlyph(id, at, r * .61f,
                             if (own) c.ground else offeredTint ?: tint.copy(alpha = .72f), utility = data.utilityEnabled)
                         if (own && (id to n.rank) in acquired && pulse.value > 0f)
                             drawCircle(currentTint.copy(alpha = pulse.value * .75f), r * (1.15f + (1f - pulse.value) * .85f),
@@ -281,9 +285,9 @@ private fun UpgradeCanvas(
             for (branch in map.branches) {
                 val at = pos(branch.labelX, branch.labelY)
                 val title = category(branch.family, shop.frame).uppercase()
-                val target = max(8.dp.toPx(), 13f * scale)
+                val target = max(9.dp.toPx(), 16f * scale)
                 paint.textSize = target
-                val width = 2f * UpgradeNetwork.LABEL_HALF_WIDTH * scale
+                val width = 2f * branch.labelHalfWidth * scale
                 val height = 2f * UpgradeNetwork.LABEL_HALF_HEIGHT * scale
                 val sz = minOf(target, target * width / paint.measureText(title).coerceAtLeast(1f), height * .8f)
                 text(title, at, sz, familyColor(branch.family, c.dark))

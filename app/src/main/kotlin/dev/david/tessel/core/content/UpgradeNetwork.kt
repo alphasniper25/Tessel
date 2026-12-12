@@ -32,12 +32,14 @@ data class UpgradeLane internal constructor(
 data class UpgradeBranch(
     val family: CardFamily, val x: Float, val y: Float, val labelX: Float, val labelY: Float,
     val lanes: List<UpgradeLane>, val trunk: List<UpgradeMapEdge>,
+    val labelHalfWidth: Float = UpgradeNetwork.LABEL_HALF_WIDTH,
 )
 
 class UpgradeNetwork(
     val branches: List<UpgradeBranch>, val width: Float, val height: Float,
     val centerX: Float = 0f, val centerY: Float = 0f,
     val extensionX: Float = 0f, val extensionY: Float = 0f,
+    val familyDividers: List<UpgradeMapEdge> = emptyList(),
 ) {
     val lanes = branches.flatMap { it.lanes }
     val nodes = lanes.flatMap { it.nodes }
@@ -47,19 +49,19 @@ class UpgradeNetwork(
     companion object {
         const val NODE_RADIUS = 12f
         const val MAX_VISUAL_RADIUS = NODE_RADIUS * 2f
-        const val STEP = 52f
+        const val STEP = 50f
         const val EDGE_CLEARANCE = MAX_VISUAL_RADIUS
-        const val LABEL_HALF_WIDTH = 67f
-        const val LABEL_HALF_HEIGHT = 17f
+        const val LABEL_HALF_WIDTH = 104f
+        const val LABEL_HALF_HEIGHT = 20f
         private const val JUNCTION_RADIUS = 64f
-        private const val FIRST_RADIUS = 185f
+        private const val FIRST_RADIUS = 149f
         private const val FAMILY_GAP = .115f
         private val order = listOf(CardFamily.GUN, CardFamily.RAM, CardFamily.ECONOMY, CardFamily.MOBILITY, CardFamily.HEALTH)
 
         private fun point(radius: Float, angle: Float) =
             UpgradeMapPoint(radius * cos(angle), radius * sin(angle))
 
-        private fun weight(capacity: Int) = capacity.toFloat().pow(.72f) + 1.4f
+        private fun weight(capacity: Int) = capacity.toFloat().pow(.70f) + 1.8f
 
         // Offers never determine which lanes or nodes exist.
         @Suppress("UNUSED_PARAMETER")
@@ -99,7 +101,9 @@ class UpgradeNetwork(
             val usableAngle = 2f * PI.toFloat() - FAMILY_GAP * groups.size
             var cursor = -PI.toFloat() * .43f
             val hub = UpgradeMapPoint(0f, 0f)
+            val dividerAngles = mutableListOf<Float>()
             val unlabelled = groups.map { (family, ids) ->
+                dividerAngles += cursor
                 val span = usableAngle * ids.sumOf { laneWeight(it).toDouble() }.toFloat() / totalWeight
                 val start = cursor + FAMILY_GAP * .5f
                 val middle = start + span * .5f
@@ -111,7 +115,7 @@ class UpgradeNetwork(
                     val mid = angle + width * .5f
                     val tap = taps.getOrPut(mid) { point(JUNCTION_RADIUS, mid) }
                     val ranks = capacity(id)
-                    val clearance = MAX_VISUAL_RADIUS + 3f
+                    val clearance = MAX_VISUAL_RADIUS + 1.5f
                     var radius = max(FIRST_RADIUS, clearance / sin(width * .5f) + 1f)
                     var tail = mid
                     val nodes = ArrayList<UpgradeRankNode>(ranks)
@@ -142,50 +146,98 @@ class UpgradeNetwork(
             }
             val nodes = unlabelled.flatMap { it.lanes }.flatMap { it.nodes }
             val branches = placeLabels(unlabelled, nodes)
+            val dividers = familyDividers(branches, dividerAngles)
             val pad = MAX_VISUAL_RADIUS + 10f
             val left = minOf(nodes.minOfOrNull { it.x }?.minus(pad) ?: -pad,
-                branches.minOfOrNull { it.labelX - LABEL_HALF_WIDTH } ?: 0f)
+                branches.minOfOrNull { it.labelX - it.labelHalfWidth } ?: 0f,
+                dividers.minOfOrNull { min(it.a.x, it.b.x) - 4f } ?: 0f)
             val right = maxOf(nodes.maxOfOrNull { it.x }?.plus(pad) ?: pad,
-                branches.maxOfOrNull { it.labelX + LABEL_HALF_WIDTH } ?: 0f)
+                branches.maxOfOrNull { it.labelX + it.labelHalfWidth } ?: 0f,
+                dividers.maxOfOrNull { max(it.a.x, it.b.x) + 4f } ?: 0f)
             val top = minOf(nodes.minOfOrNull { it.y }?.minus(pad) ?: -pad,
-                branches.minOfOrNull { it.labelY - LABEL_HALF_HEIGHT } ?: 0f)
+                branches.minOfOrNull { it.labelY - LABEL_HALF_HEIGHT } ?: 0f,
+                dividers.minOfOrNull { min(it.a.y, it.b.y) - 4f } ?: 0f)
             val bottom = maxOf(nodes.maxOfOrNull { it.y }?.plus(pad) ?: pad,
-                branches.maxOfOrNull { it.labelY + LABEL_HALF_HEIGHT } ?: 0f)
-            return UpgradeNetwork(branches, right - left, bottom - top, (left + right) * .5f, (top + bottom) * .5f)
+                branches.maxOfOrNull { it.labelY + LABEL_HALF_HEIGHT } ?: 0f,
+                dividers.maxOfOrNull { max(it.a.y, it.b.y) + 4f } ?: 0f)
+            return UpgradeNetwork(branches, right - left, bottom - top, (left + right) * .5f, (top + bottom) * .5f,
+                familyDividers = dividers)
+        }
+
+        /** The rays run in the actual gaps between classic family wedges.
+         * Skip the portions underneath labels, and keep guides out of the rank graph. */
+        private fun familyDividers(branches: List<UpgradeBranch>, angles: List<Float>): List<UpgradeMapEdge> {
+            if (branches.size < 2) return emptyList()
+            val reach = branches.map { branch -> branch.lanes.maxOf { lane ->
+                lane.nodes.maxOf { hypot(it.x, it.y) }
+            } }
+            fun axisInterval(center: Float, half: Float, unit: Float): Pair<Float, Float>? {
+                if (abs(unit) < .0001f) return if (abs(center) <= half)
+                    Float.NEGATIVE_INFINITY to Float.POSITIVE_INFINITY else null
+                val a = (center - half) / unit
+                val b = (center + half) / unit
+                return min(a, b) to max(a, b)
+            }
+            return buildList {
+                angles.forEachIndexed { index, angle ->
+                    val previous = (index + branches.lastIndex) % branches.size
+                    val end = (min(reach[previous], reach[index]) * .76f).coerceIn(174f, 300f)
+                    val horizontal = cos(angle)
+                    val vertical = sin(angle)
+                    val gaps = branches.mapNotNull { label ->
+                        val x = axisInterval(label.labelX, label.labelHalfWidth + 4f, horizontal) ?: return@mapNotNull null
+                        val y = axisInterval(label.labelY, LABEL_HALF_HEIGHT + 4f, vertical) ?: return@mapNotNull null
+                        val near = max(x.first, y.first)
+                        val far = min(x.second, y.second)
+                        (near to far).takeIf { near < far }
+                    }.sortedBy { it.first }
+                    var from = JUNCTION_RADIUS + 19f
+                    fun emit(until: Float) {
+                        if (until - from >= 20f) add(UpgradeMapEdge(point(from, angle), point(until, angle)))
+                    }
+                    for ((near, far) in gaps) {
+                        emit(min(near, end))
+                        from = max(from, far)
+                    }
+                    emit(end)
+                }
+            }
         }
 
         private fun placeLabels(
             branches: List<UpgradeBranch>, nodes: List<UpgradeRankNode>,
         ): List<UpgradeBranch> {
-            val placed = mutableListOf<UpgradeMapPoint>()
-            fun distanceToLabel(at: UpgradeMapPoint, x: Float, y: Float) = hypot(
-                (abs(at.x - x) - LABEL_HALF_WIDTH).coerceAtLeast(0f),
+            val placed = mutableListOf<UpgradeBranch>()
+            fun distanceToLabel(at: UpgradeMapPoint, halfWidth: Float, x: Float, y: Float) = hypot(
+                (abs(at.x - x) - halfWidth).coerceAtLeast(0f),
                 (abs(at.y - y) - LABEL_HALF_HEIGHT).coerceAtLeast(0f),
             )
             return branches.map { branch ->
                 val angle = atan2(branch.y, branch.x)
-                fun clear(at: UpgradeMapPoint) =
-                    distanceToLabel(at, 0f, 0f) >= 26f &&
-                        placed.none { abs(it.x - at.x) < LABEL_HALF_WIDTH * 2f + 4f &&
-                            abs(it.y - at.y) < LABEL_HALF_HEIGHT * 2f + 4f } &&
-                        nodes.none { distanceToLabel(at, it.x, it.y) < MAX_VISUAL_RADIUS + 2f }
-                val label = sequence {
-                    for (radius in 110..230 step 12) {
-                        for (offset in listOf(0f, .14f, -.14f, .28f, -.28f, .42f, -.42f, .56f, -.56f, .70f, -.70f)) {
-                            yield(point(radius.toFloat(), angle + offset))
+                fun clear(at: UpgradeMapPoint, halfWidth: Float) =
+                    distanceToLabel(at, halfWidth, 0f, 0f) >= 33f &&
+                        placed.none { abs(it.labelX - at.x) < it.labelHalfWidth + halfWidth + 4f &&
+                            abs(it.labelY - at.y) < LABEL_HALF_HEIGHT * 2f + 4f } &&
+                        nodes.none { distanceToLabel(at, halfWidth, it.x, it.y) < MAX_VISUAL_RADIUS + 2f }
+                val minimumWidth = 56f
+                var bestScore = Float.POSITIVE_INFINITY
+                var best: UpgradeBranch? = null
+                for (radius in 110..230 step 10) {
+                    for (offset in listOf(0f, .14f, -.14f, .28f, -.28f, .42f, -.42f, .58f, -.58f, .78f, -.78f)) {
+                        val at = point(radius.toFloat(), angle + offset)
+                        for (halfWidth in listOf(LABEL_HALF_WIDTH, 92f, 80f, 68f, minimumWidth)) {
+                            val score = radius + abs(offset) * 55f + (LABEL_HALF_WIDTH - halfWidth) * .75f
+                            if (score < bestScore && clear(at, halfWidth)) {
+                                bestScore = score
+                                best = branch.copy(labelX = at.x, labelY = at.y, labelHalfWidth = halfWidth)
+                            }
                         }
                     }
-                    for (radius in 98..182 step 12) {
-                        for (offset in listOf(.84f, -.84f, .98f, -.98f, 1.12f, -1.12f)) {
-                            yield(point(radius.toFloat(), angle + offset))
-                        }
-                    }
-                    // Rare asymmetric loadouts can occupy every inner pocket.
-                    // Keep the label on its own radial heading if it needs room outside.
-                    for (radius in generateSequence(242f) { it + 12f }) yield(point(radius, angle))
-                }.first(::clear)
-                placed += label
-                branch.copy(labelX = label.x, labelY = label.y)
+                }
+                val label = best ?: generateSequence(242f) { it + 12f }
+                    .map { point(it, angle) }.first { clear(it, minimumWidth) }
+                    .let { branch.copy(labelX = it.x, labelY = it.y, labelHalfWidth = minimumWidth) }
+                label.also { placed += it }
             }
         }
 
