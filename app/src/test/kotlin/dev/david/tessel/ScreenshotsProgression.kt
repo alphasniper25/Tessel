@@ -182,6 +182,7 @@ class ScreenshotsProgression{
         l.setTestWallet(true,true)
         val frame=TankEvolution.BASIC
         l.prepareAncestors(frame);check(l.unlockTank(frame))
+        l.campaign.unlockAbility(frame,0)
         val gate=TankMastery.id(frame,ExpansionEffect.POWER,1,true)
         check(l.buyTankResearch(frame,gate))
         repeat(8){check(l.buyTankResearch(frame,TankMastery.id(frame,ExpansionEffect.POWER,it+1)))}
@@ -189,7 +190,7 @@ class ScreenshotsProgression{
         val tally=dev.david.tessel.core.stats.Tally()
         tally.discover(TankEvolution.OVERSEER);l.merge(tally)
         l.prepareAncestors(TankEvolution.OVERSEER);check(l.ownsTank(TankEvolution.OVERSEER))
-        check(l.buyAbility(TankEvolution.OVERSEER,0))
+        l.campaign.unlockAbility(TankEvolution.OVERSEER,0)
         check(l.expansionProfile.techniqueRank(TankEvolution.OVERSEER)==1)
         var state by mutableStateOf(l.copy())
         compose.setContent{TesselTheme{
