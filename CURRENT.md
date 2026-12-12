@@ -1,6 +1,7 @@
 # Current checkpoint
 
-- Branch `feature/arsenal-mvp`. [Experimental Build 109](https://github.com/alphasniper25/Tessel/releases/tag/tessel-test-experimental) is public from `e24cb1c`. It includes the centered circular tree and verified quick purchases. [Release validation](development/ARSENAL-MVP-TRACKER.md#experimental-build-109-circular-tree-and-quick-purchases).
+- Branch `feature/arsenal-mvp`. [Experimental Build 110](https://github.com/alphasniper25/Tessel/releases/tag/tessel-test-experimental) is public from `657f9bc`. It restores classic stat branches and adds one-tap playtest crates. [Release validation](development/ARSENAL-MVP-TRACKER.md#experimental-build-110-classic-branches-and-developer-crates).
+- [Build 109 rollback](https://github.com/alphasniper25/Tessel/releases/tag/tessel-test-rollback-109) retains the prior signed APK and matching release assets.
 - [Build 108 rollback](https://github.com/alphasniper25/Tessel/releases/tag/tessel-test-rollback-108) retains the prior signed APK and matching release assets.
 - [Build 107 rollback](https://github.com/alphasniper25/Tessel/releases/tag/tessel-test-rollback-107) retains the prior signed APK and release assets.
 - Branch `feature/arsenal-mvp`. [Build 106 rollback](https://github.com/alphasniper25/Tessel/releases/tag/tessel-test-rollback-106) is preserved from `85aee10`. It includes the circular tree, campaign economy, weapon feedback, shiny gear, and developer telemetry. [Validation and remaining device checks](development/ARSENAL-MVP-TRACKER.md#build-106-visual-and-campaign-polish).
