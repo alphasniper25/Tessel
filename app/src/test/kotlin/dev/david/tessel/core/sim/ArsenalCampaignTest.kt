@@ -1,5 +1,6 @@
 package dev.david.tessel.core.sim
 
+import dev.david.tessel.core.content.ArsenalUpgradeOpportunities
 import dev.david.tessel.core.content.CardCode
 import dev.david.tessel.core.content.CardRarity
 import dev.david.tessel.core.content.Upgrades
@@ -105,14 +106,17 @@ class ArsenalCampaignTest {
         shop.open(world)
         val cap = shop.rankCapacity(world, 0, Upgrades.DAMAGE)
         val speedCap = shop.rankCapacity(world, 0, Upgrades.SPEED)
-        assertTrue(cap > Upgrades.runCap(Upgrades.DAMAGE))
-        assertTrue(speedCap > Upgrades.runCap(Upgrades.SPEED))
+        for (id in listOf(Upgrades.SPEED, Upgrades.DAMAGE, Upgrades.WEALTH)) {
+            assertEquals(Upgrades.runCap(id, true) + ArsenalUpgradeOpportunities.extraRanks(gear, TankEvolution.BASIC, id),
+                shop.rankCapacity(world, 0, id))
+        }
         assertEquals(engine.rarity.id + 1, shop.opportunityGrade(world, 0, Upgrades.SPEED))
-        assertEquals(0, shop.opportunityGrade(world, 0, Upgrades.WEALTH))
-        assertEquals(Upgrades.runCap(Upgrades.WEALTH, expandedSolo = true), shop.rankCapacity(world, 0, Upgrades.WEALTH))
         assertEquals(0, shop.opportunityGrade(world, 1, Upgrades.DAMAGE))
         val data = shop.abilityData(world, 0)
-        val map = UpgradeNetwork.createWithEquipment(TankEvolution.BASIC, data.opportunityGrades, data.expandedSolo)
+        assertTrue(data.revisedProgression)
+        val map = UpgradeNetwork.createWithAffinities(TankEvolution.BASIC) { id ->
+            ArsenalUpgradeOpportunities.extraRanks(gear, TankEvolution.BASIC, id)
+        }
         assertEquals(speedCap, map.lanes.first { it.id == Upgrades.SPEED }.nodes.size)
 
         pilot.levels[0][Upgrades.DAMAGE] = cap - 1

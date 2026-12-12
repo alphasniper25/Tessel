@@ -171,10 +171,12 @@ class OfferStrengthTest {
             val shop = w.shop
             val upgrade = Upgrades.DAMAGE
             w.enableExpandedSoloSkills()
+            w.progressionPromotions = false
             pilot.applySoloArsenal(loadout, newRun = false)
             for (id in 0 until Upgrades.count) pilot.levels[0][id] = shop.rankCapacity(w, 0, id)
             val capacity = pilot.levels[0][upgrade]
-            assertEquals(Upgrades.runCap(upgrade, expandedSolo = true) + if (loadout.items.isEmpty()) 0 else 1, capacity)
+            assertEquals(Upgrades.runCap(upgrade, true) +
+                dev.david.tessel.core.content.ArsenalUpgradeOpportunities.extraRanks(loadout, TankEvolution.BASIC, upgrade), capacity)
             pilot.levels[0][upgrade]--
             shop.open(w)
 
