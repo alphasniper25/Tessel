@@ -1687,8 +1687,8 @@ class World(seed: Long = 1L) {
             for(p in 0 until playerCount){
                 val frame = pl.evolution[p]
                 val catches = !duel.on && RamGeometry.catchesIncoming(frame)
-                if(!pl.alive(p)||pl.invuln[p]>0||!duel.on && frame.melee && !catches ||
-                    remote[p] && !frame.drones && !catches && !hostDecidesHits)continue
+                if(!pl.alive(p)||pl.invuln[p]>0 ||
+                    remote[p] && !frame.drones && !frame.melee && !hostDecidesHits)continue
                 val reach=h.radius[i]+Balance.PLAYER_RADIUS*GRAZE
                 val hull=contactTime(ax,ay,bx,by,pl.prevX[p],pl.prevY[p],pl.x[p],pl.y[p],reach)
                 val collar=if(catches){

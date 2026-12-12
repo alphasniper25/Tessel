@@ -15,6 +15,14 @@
     "killsPerDifficulty": 5
   },
   "arsenal": {
+    "shiny": {
+      "epicPercent": 4,
+      "legendaryPercent": 8,
+      "mythicPercent": 12,
+      "maxEmittersPerTank": 4,
+      "mediumParticles": 12,
+      "highParticles": 22
+    },
     "developerMaxQuantity": 1000,
     "crates": {
       "standard": {

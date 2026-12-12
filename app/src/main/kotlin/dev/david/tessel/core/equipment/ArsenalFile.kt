@@ -67,7 +67,7 @@ internal object ArsenalFile {
             out.writeBoolean(item.id in inventory.favorites)
             if (universal) {
                 out.writeShort(item.paletteId ?: ArsenalForgeCodec.ABSENT_VISUAL_ID)
-                out.writeShort(item.visualId ?: ArsenalForgeCodec.ABSENT_VISUAL_ID)
+                out.writeShort(ArsenalVisualWord.encode(item))
             } else if (withPalette) out.writeByte(item.paletteId ?: -1)
             if (withForge) out.write(ArsenalForgeCodec.encode(item))
         }
@@ -129,8 +129,9 @@ internal object ArsenalFile {
                 format >= PALETTE_FORMAT -> input.readByte().toInt().takeUnless { it == -1 }
                 else -> null
             }
-            val visual = if (universal) input.readUnsignedShort().takeUnless { it == ArsenalForgeCodec.ABSENT_VISUAL_ID } else null
-            val base = ArsenalItem(id, type, grade, percent, palette, visualId = visual)
+            val visual = if (universal) input.readUnsignedShort() else ArsenalForgeCodec.ABSENT_VISUAL_ID
+            val shiny = ArsenalVisualWord.shiny(visual,grade,type.slot)
+            val base = ArsenalItem(id,type,grade,percent,palette,visualId=ArsenalVisualWord.geometry(visual,shiny),shiny=shiny)
             val item = if (format >= FORGE_FORMAT) ArsenalForgeCodec.read(input, base) else base
             items[id] = if (universal) item else ArsenalCatalog.migrateLegacyEffect(item)
         }

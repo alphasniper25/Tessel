@@ -1,5 +1,6 @@
 package dev.david.tessel.core.equipment
 
+import dev.david.tessel.core.balance.GameBalance
 import dev.david.tessel.core.content.Workshop
 import dev.david.tessel.core.rng.Rng
 
@@ -59,14 +60,22 @@ enum class ArsenalVisualVariant(val slot: ArsenalSlot, val id: Int, val title: S
     WAKE_TREAD(ArsenalSlot.TRACK_EFFECT, 2, "Tread marks", 225),
     WAKE_ENERGY(ArsenalSlot.TRACK_EFFECT, 3, "Energy trail", 160),
     WAKE_PARTICLES(ArsenalSlot.TRACK_EFFECT, 4, "Geometric particles", 161),
-    WAKE_STREAKS(ArsenalSlot.TRACK_EFFECT, 5, "Short streaks", 162);
+    WAKE_STREAKS(ArsenalSlot.TRACK_EFFECT, 5, "Short streaks", 162),
+    BARREL_TAPERED(ArsenalSlot.BARREL, 5, "Tapered sleeve"),
+    BARREL_SPLIT(ArsenalSlot.BARREL, 6, "Split sleeve");
 
     val finishIndex: Int get() = finishId?.minus(Workshop.FIRST) ?: -1
+}
+
+enum class ArsenalShiny(val id: Int, val title: String) {
+    EDGY(1,"Angular sparks"), CUTE(2,"Hearts and stars"), COSMIC(3,"Orbiting stars"),
+    ELECTRIC(4,"Geometric lightning"), ELEGANT(5,"Glints"), NATURE(6,"Leaves and petals")
 }
 
 object ArsenalVisuals {
     private const val VARIANT_SALT = 0x56495355414C524FL
     private const val INSTANCE_SALT = -7046029254386353131L
+    private const val SHINY_SALT = 0x5348494E594944L
     private val bySlot = ArsenalVisualVariant.entries.groupBy { it.slot }
     private val ids = bySlot.mapValues { (_, variants) -> variants.associateBy { it.id } }
 
@@ -76,6 +85,20 @@ object ArsenalVisuals {
         val variants = bySlot[slot] ?: return null
         val rng = Rng(seed xor (itemId * INSTANCE_SALT) xor VARIANT_SALT)
         return variants[rng.int(0, variants.lastIndex)].id
+    }
+
+    fun shinyChance(rarity: ArsenalRarity): Int = when (rarity) {
+        ArsenalRarity.EPIC -> GameBalance.Arsenal.Shiny.epicPercent
+        ArsenalRarity.LEGENDARY -> GameBalance.Arsenal.Shiny.legendaryPercent
+        ArsenalRarity.MYTHIC -> GameBalance.Arsenal.Shiny.mythicPercent
+        else -> 0
+    }
+
+    internal fun rollShiny(seed: Long, rarity: ArsenalRarity): ArsenalShiny? {
+        val odds = shinyChance(rarity)
+        if (odds == 0) return null
+        val random = Rng(seed xor SHINY_SALT)
+        return if (random.int(1,100) <= odds) ArsenalShiny.entries[random.int(0,ArsenalShiny.entries.lastIndex)] else null
     }
 
     fun forItem(item: ArsenalItem): ArsenalVisualVariant? {
@@ -94,4 +117,28 @@ object ArsenalVisuals {
         }
         return fromId(slot, id)
     }
+}
+
+/** Reuses the existing unsigned-short appearance word. Earlier readers retain it as an opaque
+ * visual ID, so a save or loadout round trip through them keeps the cosmetic identity. */
+internal object ArsenalVisualWord {
+    private const val TAG = 0xd000
+    private const val TAG_MASK = 0xf800
+    const val NO_SHAPE = 255
+
+    fun encode(item: ArsenalItem): Int = item.shiny?.let { TAG or (it.id shl 8) or (item.visualId ?: NO_SHAPE) }
+        ?: item.visualId ?: ArsenalForgeCodec.ABSENT_VISUAL_ID
+
+    fun shiny(raw: Int, rarity: ArsenalRarity, slot: ArsenalSlot): ArsenalShiny? {
+        if (raw and TAG_MASK != TAG || rarity.id < ArsenalRarity.EPIC.id) return null
+        val shape = raw and 255
+        val recognized = shape == NO_SHAPE || if (slot == ArsenalSlot.BODY)
+            ArsenalBodyGeometry.entries.any { it.id == shape } else ArsenalVisuals.fromId(slot,shape) != null
+        if (!recognized) return null
+        return ArsenalShiny.entries.firstOrNull { it.id == (raw ushr 8 and 7) }
+    }
+
+    fun geometry(raw: Int, shiny: ArsenalShiny?): Int? = if (shiny == null)
+        raw.takeUnless { it == ArsenalForgeCodec.ABSENT_VISUAL_ID }
+    else (raw and 255).takeUnless { it == NO_SHAPE }
 }

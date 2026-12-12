@@ -19,7 +19,8 @@ internal class RamArt {
     private val border = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
 
     fun draw(canvas: Canvas, x: Float, y: Float, radius: Float, ax: Float, ay: Float,
-        frame: TankEvolution, head: Float, body: Int, facet: Int, ground: Int, alpha: Int, running: Boolean) {
+        frame: TankEvolution, head: Float, body: Int, facet: Int, ground: Int, alpha: Int, running: Boolean,
+        activity: Float) {
         val weapon = RamGeometry.weapon(frame) ?: return
         val size = head.takeIf { it > 0f } ?: RamGeometry.baseRadius(frame)
         val outer = RamGeometry.outer(frame,size)
@@ -53,6 +54,16 @@ internal class RamArt {
             fill.alpha = if (running) alpha else alpha*2/3
             oval.set(-outer,-outer,outer,outer)
             repeat(3) { i -> canvas.drawArc(oval, i*120f+12f, 35f, true, fill) }
+            if (running) {
+                val speed = activity.coerceIn(0f,1f)
+                val edge = inner + (outer-inner)*.65f
+                oval.set(-edge,-edge,edge,edge)
+                border.color=facet
+                border.alpha=(alpha*(.36f+speed*.28f)).toInt()
+                border.strokeWidth=.57f+speed*.78f
+                val sweep=if(weapon==RamWeapon.SAW) 6f+speed*37f else 10f+speed*20f
+                repeat(3){i->canvas.drawArc(oval,i*120f+24f,sweep,false,border)}
+            }
             if (weapon == RamWeapon.DOUBLE) {
                 border.strokeWidth = 1.65f
                 canvas.drawCircle(0f,0f,inner+(outer-inner)*.43f,border)
@@ -75,7 +86,7 @@ internal class RamArt {
                 fill.alpha = alpha
                 canvas.drawPath(face,fill)
                 fill.color = facet
-                fill.alpha = alpha
+                fill.alpha = (alpha*(.67f+.33f*activity.coerceIn(0f,1f))).toInt()
                 canvas.drawPath(highlight,fill)
                 canvas.drawPath(face,border)
                 canvas.rotate(120f)

@@ -159,7 +159,8 @@ class TankTechPerksTest {
         assertEquals(0,w.bullets.count)
         val hp=p.hp[0]
         repeat(15){w.step(input)}
-        assertEquals(hp,p.hp[0])
+        assertTrue(p.hp[0]<hp)
+        assertEquals(1,p.taken[0])
         assertFalse(w.activateTechnique(0))
     }
 

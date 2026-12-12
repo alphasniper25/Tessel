@@ -18,7 +18,7 @@ internal object ArsenalForgeCodec {
             item.broken || item.forgeRevision != 0L || item.testOnly
 
     fun requiresUniversalFormat(item: ArsenalItem): Boolean =
-        item.visualId != null || (item.paletteId ?: 0) > Byte.MAX_VALUE ||
+        item.visualId != null || item.shiny != null || (item.paletteId ?: 0) > Byte.MAX_VALUE ||
             item.archetype.isVisualEffect && (!item.usesLegacyModifiers || item.testOnly)
 
     fun bytes(item: ArsenalItem) = HEADER_BYTES + MODIFIER_BYTES * item.modifiers.size

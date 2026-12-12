@@ -1,5 +1,6 @@
 package dev.david.tessel.ui
 import dev.david.tessel.ui.screens.menuBackGesture
+import dev.david.tessel.ui.screens.ShinyPreviewEnvironment
 
 import dev.david.tessel.platform.ads.requestRewarded
 import androidx.activity.compose.BackHandler
@@ -230,6 +231,7 @@ internal fun TesselApp(
 
     val dispatcher=androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     val menuOpen=mode!=Mode.PLAYING && (mode!=Mode.HOME || profileOpen || settingsOpen || lobbyOpen || statsOpen || garageOpen || arsenalOpen || devOpen || treeOpen || playOpen || depotOpen || dailyOpen)
+    ShinyPreviewEnvironment(menuOpen && settings.cosmeticParticles,settings.effectsQuality) {
     Box(Modifier.fillMaxSize().then(if(menuOpen)Modifier.menuBackGesture { dispatcher?.onBackPressed() } else Modifier)) {
         val tutorialNow = tutorial
         if(training && mode==Mode.PLAYING){
@@ -627,6 +629,7 @@ internal fun TesselApp(
         }
     }
 
+    }
     if (canShowUpdate && updater.updatesEnabled) UpdateDialog(updater, updateState) {
         (game.context as? androidx.activity.ComponentActivity)?.let(updater::openPermission)
     }

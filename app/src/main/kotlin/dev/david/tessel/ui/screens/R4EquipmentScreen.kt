@@ -360,6 +360,7 @@ private fun EquipmentShowcase(
 ) {
     val c = Theme.colors
     val art = remember { ArsenalGearArt() }
+    val shinyPreview=LocalShinyPreview.current
     Column(modifier.r4Panel().padding(5.dp).testTag("equipment-showcase"), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Box(Modifier.weight(1f, fill = false).heightIn(max = 108.dp).fillMaxWidth().r4Panel(fill = c.ground),
             contentAlignment = Alignment.Center) {
@@ -377,8 +378,10 @@ private fun EquipmentShowcase(
                 drawCircle(c.raised, r * 1.24f, center)
                 drawCircle(ring, r * (1.24f + pulse * .13f), center, style = Stroke(1.3.dp.toPx()))
                 drawCircle(c.line, r * 1.08f, center, style = Stroke(1.dp.toPx()))
-                art.drawIcon(drawContext.canvas.nativeCanvas, artItem, center.x, center.y, r, animation?.motion,
-                    animation?.previous?.condition ?: artItem.condition, phase)
+                val effects=shinyPreview.takeIf{artItem.shiny!=null}
+                art.drawIcon(drawContext.canvas.nativeCanvas,artItem,center.x,center.y,r,animation?.motion,
+                    animation?.previous?.condition ?: artItem.condition,phase,effects?.clock?.longValue?:0L,
+                    effects?.frameBudget())
             }
         }
         if (info != null) {

@@ -215,6 +215,7 @@ data class ArsenalItem(
     val forgeRevision: Long = 0,
     val testOnly: Boolean = false,
     val visualId: Int? = null,
+    val shiny: ArsenalShiny? = null,
 ) {
     val skillAffinity: Int get() = dev.david.tessel.core.content.ArsenalUpgradeOpportunities.affinity(this)
     val slot: ArsenalSlot get() = archetype.slot
@@ -232,6 +233,7 @@ data class ArsenalItem(
         require(id > 0 && percent in rarity.rollRange)
         require(paletteId == null || paletteId in 0 until ArsenalPalette.SIZE && paletteId < 0xffff)
         require(visualId == null || visualId in 0 until 0xffff)
+        require(shiny == null || rarity.id >= ArsenalRarity.EPIC.id && (visualId ?: 0) < ArsenalVisualWord.NO_SHAPE)
         require(durability in 0..255 && (!broken || durability == 0) && forgeRevision >= 0L)
         require(modifiers.size <= modifierCapacity)
     }
@@ -274,7 +276,8 @@ object ArsenalCatalog {
         val visualSeed = appearance.nextLong()
         val visual = if (type.slot == ArsenalSlot.BODY) ArsenalBodyGeometry.forRoll(visualSeed).id
             else ArsenalVisuals.roll(type.slot, visualSeed, id)
-        return ArsenalItem(id, type, grade, legacyValue, paletteId = palette, modifiers = rolls, visualId = visual)
+        return ArsenalItem(id, type, grade, legacyValue, paletteId = palette, modifiers = rolls, visualId = visual,
+            shiny = ArsenalVisuals.rollShiny(seed,grade))
     }
 
     /** Old effect pieces had no rolls. Seed their first modifier once from their persisted identity. */

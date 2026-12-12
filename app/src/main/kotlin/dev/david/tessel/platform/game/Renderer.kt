@@ -36,7 +36,10 @@ import dev.david.tessel.design.Palette
 import dev.david.tessel.design.WHITE
 import dev.david.tessel.design.mix
 import dev.david.tessel.platform.input.StickView
+import dev.david.tessel.platform.store.EffectsQuality
 import kotlin.math.PI
+import kotlin.math.atan2
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.sin
@@ -44,11 +47,20 @@ import kotlin.math.sqrt
 
 class Renderer(private val density: Float, palette: Palette) {
     var reducedFinishes=false
+    var effectsQuality=EffectsQuality.MEDIUM
+    var cosmeticParticles=true
     private val finishArt=FinishArt()
     private val gearArt = ArsenalGearArt()
+    private val shinyBudget = ShinyBudget()
     private val wakes=Array(dev.david.tessel.core.sim.MAX_PLAYERS){AfterburnTrail()}
     private val finishBursts=Array(dev.david.tessel.core.sim.MAX_PLAYERS){CosmeticBursts()}
     private val seatMotion = Array(dev.david.tessel.core.sim.MAX_PLAYERS) { TankMotion() }
+    private val lastHealth=IntArray(seatMotion.size){-1}
+    private val lastShield=IntArray(seatMotion.size){-1}
+    private val lastBladeTick=IntArray(seatMotion.size){-1}
+    private val lastBladeX=FloatArray(seatMotion.size)
+    private val lastBladeY=FloatArray(seatMotion.size)
+    private val bladeSpeed=FloatArray(seatMotion.size)
     private var motionWorld: World? = null
     private var motionStage = -1
     private var motionTick = -1
@@ -170,6 +182,7 @@ class Renderer(private val density: Float, palette: Palette) {
     internal fun bindArsenal(w: World) {
         if (motionWorld !== w || motionStage != w.stage || w.tick < motionTick) {
             for (motion in seatMotion) motion.clear()
+            lastHealth.fill(-1);lastShield.fill(-1);lastBladeTick.fill(-1);bladeSpeed.fill(0f)
             motionWorld = w
             motionStage = w.stage
         }
@@ -192,6 +205,7 @@ class Renderer(private val density: Float, palette: Palette) {
         weaponSnapshot: Snapshot? = null,
     ) {
         bindArsenal(w)
+        shinyBudget.reset(effectsQuality,cosmeticParticles)
         // Only shows on screens that are not 20:9; marks where the arena stops.
         canvas.drawColor(palette.surface)
         fill.color = palette.ground
@@ -199,6 +213,16 @@ class Renderer(private val density: Float, palette: Palette) {
         drawFloor(canvas, view)
         val players = w.players
         for(seat in 0 until w.playerCount){
+            val health=players.hp[seat]
+            val shield=players.shieldCooldown[seat]
+            if (!preview && w.phase==dev.david.tessel.core.sim.Phase.FIGHT && health>0) {
+                if(lastHealth[seat]>0 && health>lastHealth[seat])
+                    finishBursts[seat].add(FinishArt.HEAL_PULSE,players.x[seat],players.y[seat]-Balance.PLAYER_RADIUS,w.tick,tint=palette.ink)
+                if(lastShield[seat]>0 && shield==0)
+                    finishBursts[seat].add(FinishArt.SHIELD_PULSE,players.x[seat],players.y[seat],w.tick,tint=palette.coin)
+            }
+            lastHealth[seat]=health
+            lastShield[seat]=shield
             val motion = seatMotion[seat]
             if (players.present[seat] && players.alive(seat)) {
                 val independentRam = players.evolution[seat].melee
@@ -820,14 +844,37 @@ class Renderer(private val density: Float, palette: Palette) {
         val command = weaponSnapshot?.droneCommand?.get(p) ?: pl.ramCommand(p)
         val ramAimX = weaponSnapshot?.aimX?.get(p) ?: pl.aimX[p]
         val ramAimY = weaponSnapshot?.aimY?.get(p) ?: pl.aimY[p]
+        val activity=when {
+            ram==RamWeapon.SAW && command!=0 -> 0f
+            ram==RamWeapon.SAW && weaponSnapshot!=null -> replicatedBladeSpeed(p,weaponSnapshot.tick,ramAimX,ramAimY)
+            ram==RamWeapon.SAW -> pl.sawSpeed[p]
+            pl.ramEngaged[p] || ram?.centered==true || command==1 -> 1f
+            else -> 0f
+        }
         tankArt.draw(canvas, x, y, Balance.PLAYER_RADIUS * view.scale,
             if (ram != null) ramAimX else motion.weaponX, if (ram != null) ramAimY else motion.weaponY, pl.character[p], pl.appearance[p],
             if (hurt) palette.danger else playerBody, if (hurt) palette.danger else playerFacet, palette.ground, hurt,
             opacity, pl.evolution[p], pl.shieldCooldown[p],barrelCount=pl.volley(p),projectileRadius=pl.visualBulletRadius(p),hullHeading=hullHeading,paintOverride=dev.david.tessel.core.content.Workshop.paint(pl.finishes[p][8]),overlaySkin=pl.finishes[p][1]>=0 && !reducedFinishes,
             gear = renderedGear[p],
             ramHeadRadius = if (ram != null) pl.visualBulletRadius(p) else 0f,
-            ramRunning = ram != RamWeapon.SAW || command == 0)
+            ramRunning = ram != RamWeapon.SAW || command == 0, ramActivity=activity)
+        gearArt.drawShiny(canvas,renderedGear[p],x,y,Balance.PLAYER_RADIUS*view.scale,hullHeading,w.tick.toLong(),shinyBudget)
         if (!reducedFinishes) finishArt.body(canvas,pl.finishes[p],x,y,Balance.PLAYER_RADIUS*view.scale,hullHeading,opacity)
+    }
+
+    private fun replicatedBladeSpeed(seat:Int,tick:Int,x:Float,y:Float):Float {
+        val previous=lastBladeTick[seat]
+        if (previous==tick) return bladeSpeed[seat]
+        if (previous>=0 && tick>previous) {
+            val angle=abs(atan2(lastBladeX[seat]*y-lastBladeY[seat]*x,lastBladeX[seat]*x+lastBladeY[seat]*y))
+            val unloaded=(RamGeometry.profile(TankEvolution.FORTRESS)!!.rotationDegrees*PI/180/
+                dev.david.tessel.core.sim.TICK_HZ).toFloat()
+            bladeSpeed[seat]=(angle/((tick-previous)*unloaded)).coerceIn(0f,1f)
+        }
+        lastBladeTick[seat]=tick
+        lastBladeX[seat]=x
+        lastBladeY[seat]=y
+        return bladeSpeed[seat]
     }
 
     private fun drawHealth(canvas: Canvas, w: World, p: Int, blend: Float, view: Viewport, self: Boolean) {

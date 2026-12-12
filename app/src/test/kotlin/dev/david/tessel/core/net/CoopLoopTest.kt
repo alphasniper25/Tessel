@@ -191,7 +191,7 @@ class CoopLoopTest {
     }
 
     @Test
-    fun rammerPhasesEnemyFireOnHostAndGuest(){
+    fun rammerPulseStillTakesIncomingHullDamageOnHostAndGuest(){
         val rammer=dev.david.tessel.core.content.TankEvolution.RAMMER
         val pl=world.players
         world.spawning=false
@@ -205,8 +205,9 @@ class CoopLoopTest {
         assertEquals(0,world.bullets.count)
         run(.32f,false)
         assertEquals(0,client.view.bullets.count)
-        assertTrue(world.hostile.count>0)
-        assertEquals(pl.maxHp[0],pl.hp[0])
+        assertEquals(0,world.hostile.count)
+        assertTrue(pl.hp[0]<pl.maxHp[0])
+        assertEquals(pl.hp[0],client.latest!!.hp[0])
     }
 
     @Test fun collarDamageIsHostAuthoritativeAndReplicatesOnlyOnce() {

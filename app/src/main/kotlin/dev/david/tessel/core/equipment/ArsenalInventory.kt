@@ -53,7 +53,7 @@ data class ArsenalLoadout internal constructor(val items: List<ArsenalItem>) {
             buffer.putLong(item.id).put(item.archetype.id.toByte()).put(item.rarity.id.toByte()).put(item.percent.toByte())
             if (universal) {
                 buffer.putShort((item.paletteId ?: ArsenalForgeCodec.ABSENT_VISUAL_ID).toShort())
-                buffer.putShort((item.visualId ?: ArsenalForgeCodec.ABSENT_VISUAL_ID).toShort())
+                buffer.putShort(ArsenalVisualWord.encode(item).toShort())
             } else if (withPalette) buffer.put((item.paletteId ?: -1).toByte())
             if (withForge) buffer.put(ArsenalForgeCodec.encode(item))
         }
@@ -88,17 +88,21 @@ data class ArsenalLoadout internal constructor(val items: List<ArsenalItem>) {
                 val rarity = buffer.get().toInt()
                 val type = requireNotNull(ArsenalArchetype.entries.firstOrNull { it.id == archetype })
                 require(type.slot in known)
+                val grade = requireNotNull(ArsenalRarity.entries.firstOrNull { it.id == rarity })
+                val percent = buffer.get().toInt()
+                val palette = when {
+                    universal -> readVisualId(buffer)
+                    withPalette -> buffer.get().toInt().takeUnless { it == -1 }
+                    else -> null
+                }
+                val visual = if (universal) buffer.short.toInt() and 0xffff else ArsenalForgeCodec.ABSENT_VISUAL_ID
+                val shiny = ArsenalVisualWord.shiny(visual,grade,type.slot)
                 val item = ArsenalItem(
                     id,
                     type,
-                    requireNotNull(ArsenalRarity.entries.firstOrNull { it.id == rarity }),
-                    buffer.get().toInt(),
-                    when {
-                        universal -> readVisualId(buffer)
-                        withPalette -> buffer.get().toInt().takeUnless { it == -1 }
-                        else -> null
-                    },
-                    visualId = if (universal) readVisualId(buffer) else null,
+                    grade,percent,palette,
+                    visualId = ArsenalVisualWord.geometry(visual,shiny),
+                    shiny = shiny,
                 )
                 val loaded = if (withForge) ArsenalForgeCodec.read(buffer, item) else item
                 if (universal) loaded else ArsenalCatalog.migrateLegacyEffect(loaded)

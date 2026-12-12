@@ -19,8 +19,10 @@ class FinishArt{
         const val BEAM_CONTACT = -6
         const val INCOMING_CONTACT = -7
         const val DRONE_PULSE = -8
+        const val HEAL_PULSE = -9
+        const val SHIELD_PULSE = -10
 
-        fun functionalContact(index: Int): Boolean = index in DRONE_PULSE..MELEE_CONTACT
+        fun functionalContact(index: Int): Boolean = index in SHIELD_PULSE..MELEE_CONTACT
         const val FLASH_SCALE = .70f
         fun muzzleScale(tipWidth:Float) = (.28f + tipWidth*.65f).coerceIn(.35f,.92f)
         fun impactRadius(phase: Float) = 13f + 10f * phase
@@ -75,6 +77,16 @@ class FinishArt{
             DRONE_PULSE -> {
                 c.drawArc(x-span,y-span,x+span,y+span,-75f,120f,false,pen)
                 c.drawArc(x-span,y-span,x+span,y+span,105f,120f,false,pen)
+            }
+            HEAL_PULSE -> {
+                val rise = size*(.4f+phase)
+                c.drawLine(x-span*.63f,y-rise,x+span*.63f,y-rise,pen)
+                c.drawLine(x,y-rise-span*.63f,x,y-rise+span*.63f,pen)
+            }
+            SHIELD_PULSE -> {
+                val ring=span*2.7f
+                c.drawArc(x-ring,y-ring,x+ring,y+ring,195f,150f,false,pen)
+                c.drawArc(x-ring,y-ring,x+ring,y+ring,15f,150f,false,pen)
             }
         }
         pen.style = Paint.Style.FILL
@@ -161,15 +173,12 @@ class FinishArt{
                     c.drawLine(-.50f, rail + side * .06f, -.11f, rail - side * .07f, pen)
                     c.drawLine(-.11f, rail - side * .07f, .29f, rail, pen)
                 }
-                ArsenalVisualVariant.WAKE_PARTICLES -> for (particle in 0..2) {
-                    val px = .22f - particle * .25f
-                    val py = rail + (particle % 2 - .5f) * .17f
-                    val size = .076f - particle * .017f
+                ArsenalVisualVariant.WAKE_PARTICLES -> {
                     path.rewind()
-                    path.moveTo(px + size, py)
-                    path.lineTo(px, py - size)
-                    path.lineTo(px - size, py)
-                    path.lineTo(px, py + size)
+                    path.moveTo(.23f,rail)
+                    path.lineTo(-.21f,rail-.091f)
+                    path.lineTo(-.49f,rail)
+                    path.lineTo(-.21f,rail+.091f)
                     path.close()
                     c.drawPath(path, pen)
                 }

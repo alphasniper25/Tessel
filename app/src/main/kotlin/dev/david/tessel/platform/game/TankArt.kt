@@ -33,7 +33,7 @@ class TankArt {
         val start = if (shape == HullVisual.SQUARE) PI/4 else -PI/2
         FloatArray(n*2) { i -> val a=start+(i/2)*2*PI/n; if(i%2==0) cos(a).toFloat() else sin(a).toFloat() }
     }
-    fun draw(c: Canvas, x: Float, y: Float, r: Float, ax: Float, ay: Float, character: CharacterDef, look: TankLook, defaultBody: Int, defaultFacet: Int, ground: Int, hurt: Boolean = false, alpha: Int = 255, evolution: TankEvolution = TankEvolution.BASIC, shieldCooldown: Int = 0, barrelCount:Int=evolution.barrels,projectileRadius:Float=TankWeaponGeometry.baseRadius(evolution),hullHeading:Float?=null,paintOverride:Int?=null,overlaySkin:Boolean=false, gear: ArsenalGearAppearance = ArsenalGearAppearance.EMPTY, ramHeadRadius: Float = gear.ramRadius(evolution), ramRunning: Boolean = true) {
+    fun draw(c: Canvas, x: Float, y: Float, r: Float, ax: Float, ay: Float, character: CharacterDef, look: TankLook, defaultBody: Int, defaultFacet: Int, ground: Int, hurt: Boolean = false, alpha: Int = 255, evolution: TankEvolution = TankEvolution.BASIC, shieldCooldown: Int = 0, barrelCount:Int=evolution.barrels,projectileRadius:Float=TankWeaponGeometry.baseRadius(evolution),hullHeading:Float?=null,paintOverride:Int?=null,overlaySkin:Boolean=false, gear: ArsenalGearAppearance = ArsenalGearAppearance.EMPTY, ramHeadRadius: Float = gear.ramRadius(evolution), ramRunning: Boolean = true, ramActivity:Float=1f) {
         val savedPaint = GarageCatalog.items.getOrNull(look.paint)?.color ?: 0
         val equipmentBody = gear.body
         // An equipped Body supplies its palette in previews and combat. Older paint
@@ -109,7 +109,7 @@ class TankArt {
         if (evolution.melee) {
             val fitted = gear.swatch(ArsenalSlot.BARREL)?.takeUnless { hurt }
             ramArt.draw(c,x,y,r,ux,uy,evolution,ramHeadRadius,
-                fitted?.color ?: weaponBody,fitted?.facet ?: weaponFacet,ground,alpha,ramRunning)
+                fitted?.color ?: weaponBody,fitted?.facet ?: weaponFacet,ground,alpha,ramRunning,ramActivity)
         }
         c.save()
         c.rotate(heading, x, y)

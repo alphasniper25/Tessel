@@ -121,6 +121,8 @@ fun SettingsScreen(
                         Segmented(FpsLimit.entries.map{it.label},settings.fpsLimit.ordinal,{i->onChange{it.copy(fpsLimit=FpsLimit.entries[i])}})
                         Text("Visual effects",Type.body,c.ink)
                         Segmented(EffectsQuality.entries.map{it.label},settings.effectsQuality.ordinal,{i->onChange{it.copy(effectsQuality=EffectsQuality.entries[i])}})
+                        ToggleRow("Shiny particles",settings.cosmeticParticles,{v->onChange{it.copy(cosmeticParticles=v)}},
+                            detail="Decorative equipment effects. Combat cues stay visible.")
                         Text("Display-native uses the refresh rate the phone permits. Combat, hitboxes, enemy counts and multiplayer simulation stay the same.",Type.footnote,c.ink2)
                     }
                 }

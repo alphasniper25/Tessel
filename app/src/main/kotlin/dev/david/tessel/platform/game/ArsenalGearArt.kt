@@ -43,6 +43,7 @@ class ArsenalGearAppearance private constructor(private val slots: Array<Arsenal
     internal val track = visual(ArsenalSlot.TRACK_EFFECT)?.finishIndex ?: -1
     internal val exhaust = swatch(ArsenalSlot.EXHAUST_EFFECT)?.color
     internal val ammo = swatch(ArsenalSlot.AMMO)?.color
+    internal val shinyItems = loadout.items.filter { it.shiny != null && !it.broken }.sortedByDescending { it.rarity.id }
     private val ramRadii = FloatArray(TankEvolution.entries.size) { i ->
         val frame = TankEvolution.entries[i]
         if (!frame.melee) 0f else RamGeometry.baseRadius(frame) *
@@ -225,6 +226,7 @@ internal object ArsenalGearMounts {
 
 /** Native, normalized geometric overlays. Instances reuse all drawing primitives. */
 internal class ArsenalGearArt {
+    private val shiny = ShinyDecoration()
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val path = Path()
     private val finishes = FinishArt()
@@ -544,6 +546,26 @@ internal class ArsenalGearArt {
             BARREL_RIBBED -> for (rib in 0..2) {
                 muzzleBand(canvas, x, y, dx, dy, radius, mount, .34f + rib * .1f, .44f, .035f, tint.facet, alpha)
             }
+            BARREL_TAPERED, BARREL_SPLIT -> {
+                val back = if (variant == BARREL_TAPERED) .71f else .59f
+                val width = ArsenalGearMounts.barrelWidth(mount,back)*radius
+                val tip = mount.tipWidth*radius
+                val sx=x-dx*radius*back
+                val sy=y-dy*radius*back
+                val tx=x-dx*radius*.11f
+                val ty=y-dy*radius*.11f
+                for(i in 0..1){
+                    val side=if(i==0)-1f else 1f
+                    path.rewind()
+                    path.moveTo(sx-dy*width*.51f*side,sy+dx*width*.51f*side)
+                    path.lineTo(sx-dy*width*.19f*side,sy+dx*width*.19f*side)
+                    path.lineTo(tx-dy*tip*.16f*side,ty+dx*tip*.16f*side)
+                    path.lineTo(tx-dy*tip*.48f*side,ty+dx*tip*.48f*side)
+                    path.close()
+                    color(if(side>0f)tint.facet else tint.color,alpha)
+                    canvas.drawPath(path,paint)
+                }
+            }
             else -> Unit
         }
     }
@@ -593,17 +615,16 @@ internal class ArsenalGearArt {
                 paint.strokeWidth = .027f
                 for (side in -1..1) {
                     canvas.drawLine(.19f, side * .026f, -.29f + .09f * abs(side), side * .123f, paint)
-                    canvas.drawCircle(-.43f + .06f * abs(side), side * .15f, .028f, paint)
                 }
             }
-            EXHAUST_PARTICLES -> for (particle in 0..3) {
-                val px = .15f - particle * .17f
-                val py = (particle % 2 - .5f) * .14f
-                color(if (particle % 2 == 0) color else mix(color, -1, .25f), alpha)
-                canvas.save()
-                canvas.translate(px, py)
-                diamond(canvas, .071f - .01f * particle)
-                canvas.restore()
+            EXHAUST_PARTICLES -> {
+                path.rewind()
+                path.moveTo(.20f,0f)
+                path.lineTo(-.13f,-.13f)
+                path.lineTo(-.50f,0f)
+                path.lineTo(-.13f,.13f)
+                path.close()
+                canvas.drawPath(path,paint)
             }
             else -> flame(canvas, color, alpha)
         }
@@ -719,6 +740,7 @@ internal class ArsenalGearArt {
     fun drawIcon(
         canvas: Canvas, item: ArsenalItem, x: Float, y: Float, radius: Float,
         motion: ArsenalForgeMotion? = null, previous: ArsenalCondition = item.condition, phase: Float = 1f,
+        shinyTime: Long = 0L, shinyBudget: ShinyBudget? = null,
     ) {
         val tint = ArsenalPalette.forItem(item)
         canvas.save()
@@ -735,6 +757,29 @@ internal class ArsenalGearArt {
         if (motion != null) forge.sparks(canvas, motion, phase,
             if (motion == ArsenalForgeMotion.BREAK) 0xFFFF6262.toInt() else tint.facet)
         canvas.restore()
+        if (item.shiny != null && motion != ArsenalForgeMotion.BREAK) {
+            shiny.badge(canvas,x+radius*.80f,y-radius*.80f,radius*.21f,tint.facet)
+            shinyBudget?.let { shiny.emit(canvas,item,tint,x,y,radius*.72f,shinyTime,it) }
+        }
+    }
+
+    fun drawShiny(canvas:Canvas,gear:ArsenalGearAppearance,x:Float,y:Float,radius:Float,
+        heading:Float,time:Long,budget:ShinyBudget) {
+        if (budget.left==0 || gear.shinyItems.isEmpty()) return
+        val radians=(heading*PI/180).toFloat()
+        val dx=cos(radians)
+        val dy=sin(radians)
+        val count=minOf(gear.shinyItems.size,dev.david.tessel.core.balance.GameBalance.Arsenal.Shiny.maxEmittersPerTank)
+        for(i in 0 until count){
+            val item=gear.shinyItems[i]
+            val palette=gear.swatch(item.slot) ?: continue
+            val rear=item.slot in REAR_SHINY
+            val ahead=item.slot==ArsenalSlot.BARREL || item.slot==ArsenalSlot.MUZZLE_EFFECT
+            val along=if(rear)-.68f else if(ahead).62f else 0f
+            val side=if(item.slot==ArsenalSlot.TRACKS).50f else 0f
+            shiny.emit(canvas,item,palette,x+(dx*along-dy*side)*radius,y+(dy*along+dx*side)*radius,
+                radius*.65f,time,budget)
+        }
     }
 
     private fun iconGeometry(canvas: Canvas, item: ArsenalItem, tint: ArsenalPalette) {
@@ -817,6 +862,7 @@ internal class ArsenalGearArt {
         private val EDGE = 0xFF253139.toInt()
 
         private val SLEEVE_ICON = BarrelMount(-.50f, 0f, 0f, 1.33f, .41f)
+        private val REAR_SHINY = setOf(ArsenalSlot.ENGINE,ArsenalSlot.REAR_VENTS,ArsenalSlot.EXHAUST_EFFECT)
 
         // Stable finish IDs select the native motif. The equipment does not grant old shop items.
         fun muzzleFinish(item: ArsenalItem): Int = ArsenalVisuals.forItem(item)?.finishIndex ?: -1

@@ -510,7 +510,7 @@ class ClientSession(val me: Int, private var players: Int, private val send: (By
     }
 
     private fun hostDecidesShots(s:Snapshot)=s.evolution[me].drones || !s.duel &&
-        (dev.david.tessel.core.content.RamGeometry.catchesIncoming(s.evolution[me]) || (0 until MAX_PLAYERS).any{p->
+        (s.evolution[me].melee || (0 until MAX_PLAYERS).any{p->
         s.present and (1 shl p)!=0 && (s.tankModeUnlocked[p] || s.perks[p] and (1 shl Perks.POINT_DEFENSE)!=0 ||
             s.evolution[p]==TankEvolution.RAMMER && s.techniqueRank[p]>0)
     })

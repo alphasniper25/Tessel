@@ -1159,6 +1159,8 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             renderer.zoom = s.cameraZoom
             renderTarget=s.fpsLimit.fps
             renderer.reducedFinishes=s.effectsQuality.label=="Low"
+            renderer.effectsQuality=s.effectsQuality
+            renderer.cosmeticParticles=s.cosmeticParticles
             motionFeedback = s.screenShake && !renderer.reducedFinishes
             renderer.gridStep=s.effectsQuality.gridStep
             shards.limit=s.effectsQuality.particles
@@ -1669,8 +1671,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         val shown = if (playingAs == Role.CLIENT) client?.view ?: world else world
         renderer.bindArsenal(shown)
         for (i in 0 until ev.count) {
-            if (ev.kind[i]==Events.PLAYER_HIT && ev.ref[i]==1 && ev.who[i] in 0 until shown.playerCount &&
-                dev.david.tessel.core.content.RamGeometry.catchesIncoming(shown.players.evolution[ev.who[i]]))
+            if (ev.kind[i]==Events.PLAYER_HIT && ev.ref[i]==1 && ev.who[i] in 0 until shown.playerCount)
                 renderer.incomingContact(ev.who[i],ev.x[i],ev.y[i],shown.tick)
             val visual=when(ev.kind[i]){
                 Events.SHOT->FinishSlot.MUZZLE

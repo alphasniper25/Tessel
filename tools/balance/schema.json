@@ -90,6 +90,19 @@
     "arsenal": {
       "type": "object",
       "properties": {
+        "shiny": {
+          "type": "object",
+          "properties": {
+            "epicPercent": {"type":"integer","minimum":0,"maximum":100},
+            "legendaryPercent": {"type":"integer","minimum":0,"maximum":100},
+            "mythicPercent": {"type":"integer","minimum":0,"maximum":100},
+            "maxEmittersPerTank": {"type":"integer","minimum":1,"maximum":8},
+            "mediumParticles": {"type":"integer","minimum":1,"maximum":32},
+            "highParticles": {"type":"integer","minimum":1,"maximum":48}
+          },
+          "required": ["epicPercent","legendaryPercent","mythicPercent","maxEmittersPerTank","mediumParticles","highParticles"],
+          "additionalProperties": false
+        },
         "developerMaxQuantity": {"type":"integer","minimum":1,"maximum":4000},
         "crates": {
           "type": "object",
