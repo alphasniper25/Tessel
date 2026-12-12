@@ -38,7 +38,7 @@ class SpecialistProgressionTest{
     }
     @Test fun allFramesRegenerateAndSalvagerIsEconomyOnly(){
         val p=PlayerState().apply{reset(1)}
-        for(f in TankEvolution.entries){p.evolution[0]=f;assertTrue(p.regenSeconds(0)>0)}
+        for(f in TankEvolution.entries){p.evolution[0]=f;assertTrue(p.regenIntervalTicks(0)>0)}
         p.perks[0]=1 shl Perks.SIPHON;assertEquals(.15f,p.wealth(0),.001f)
     }
 }

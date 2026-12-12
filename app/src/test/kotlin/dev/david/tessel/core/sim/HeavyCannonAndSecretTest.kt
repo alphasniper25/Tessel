@@ -26,7 +26,7 @@ class HeavyCannonAndSecretTest {
         assertFalse(TankEvolution.options(TankEvolution.BASIC,34).any{it.secret})
         for(f in TankEvolution.entries.filter{it.secret}){
             val w=World(seed=1);val hp=w.players.maxHp[0];w.devSetFrame(f)
-            assertEquals(hp+6,w.players.maxHp[0]);assertEquals(8,w.players.regenSeconds(0))
+            assertEquals(hp+6,w.players.maxHp[0]);assertEquals(8 * TICK_HZ,w.players.regenIntervalTicks(0))
         }
         assertEquals(11f,TankEvolution.PRISM.damage,.001f)
         assertEquals(16,TankEvolution.DREADNOUGHT.droneSpec!!.cap)
