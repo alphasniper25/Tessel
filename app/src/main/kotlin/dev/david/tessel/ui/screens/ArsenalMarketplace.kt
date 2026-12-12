@@ -158,20 +158,20 @@ internal fun ArsenalMarketDetails(offer: ArsenalMarketOffer) {
 @Composable
 internal fun ArsenalOdds(odds: Map<ArsenalRarity, Int>) {
     val c = Theme.colors
-    FitText("Drop odds", 13f, c.ink2, Modifier.fillMaxWidth(), true)
+    val showsShiny = ArsenalRarity.entries.any { (odds[it] ?: 0) > 0 && ArsenalVisuals.shinyChance(it) > 0 }
+    FitText(if (showsShiny) "Drop odds · ✦ shiny chance within rarity" else "Drop odds",
+        13f, c.ink2, Modifier.fillMaxWidth(), true)
     for (row in ArsenalRarity.entries.chunked(3)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             for (rarity in row) {
                 Column(Modifier.weight(1f).depotPanel(c.raised).padding(horizontal = 4.dp, vertical = 3.dp)) {
                     FitText(rarity.title, 11f, arsenalRarityTint(rarity), Modifier.fillMaxWidth())
-                    FitText("${odds[rarity] ?: 0}%", 13f, c.ink, Modifier.fillMaxWidth(), true)
+                    val chance = odds[rarity] ?: 0
+                    val shiny = ArsenalVisuals.shinyChance(rarity)
+                    val caption = if (chance > 0 && shiny > 0) "$chance% · ✦ $shiny%" else "$chance%"
+                    FitText(caption, 13f, c.ink, Modifier.fillMaxWidth(), true)
                 }
             }
         }
-    }
-    val shiny=ArsenalRarity.entries.filter{(odds[it]?:0)>0 && ArsenalVisuals.shinyChance(it)>0}
-    if(shiny.isNotEmpty()){
-        val rates=shiny.joinToString(" · "){"${it.title} ${ArsenalVisuals.shinyChance(it)}%"}
-        FitText("Shiny chance within rarity · $rates",11f,c.ink2,Modifier.fillMaxWidth(),maxLines=2)
     }
 }
