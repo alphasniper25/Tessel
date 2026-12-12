@@ -86,6 +86,38 @@ abstract class CircularTreeScreens {
         ui.onNodeWithText("All ranks complete").assertIsNotEnabled()
     }
 
+    @Test fun directPromotionRemainsAvailableWithNoNewNodeStock() {
+        var shop by mutableStateOf(sample(stock = 0, direct = true))
+        var purchased = false
+        ui.setContent { TesselTheme {
+            UpgradeWorkspace(shop, false, onBuy = { error("No random offer") }, onHeal = {},
+                onReroll = { error("Reroll is unavailable") }, onNext = {}, onPerk = {},
+                onLock = { _, _ -> error("Offer locking is unavailable") }, onSave = {},
+                onPromote = { id, rank, from ->
+                    assertEquals(Upgrades.DAMAGE, id)
+                    assertEquals(2, rank)
+                    assertEquals(CardRarity.RARE, from)
+                    purchased = true
+                    shop = sample(stock = 0, direct = true, promoted = true)
+                })
+        } }
+        ui.onNodeWithText("No eligible new nodes").assertIsDisplayed()
+        ui.onNodeWithText("Select an owned node to upgrade its rarity.").assertIsDisplayed()
+        ui.onNodeWithText("No offers this stage").assertIsNotEnabled()
+        ui.inspectUpgrade(shop.frame, Upgrades.DAMAGE)
+        ui.onNodeWithText("Maximum rarity reached").assertIsDisplayed()
+        val inspector = ui.onNodeWithTag("upgrade-inspector")
+        val previous = inspector.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.CustomActions]
+            .single { it.label == "Previous node" }
+        ui.runOnIdle { check(previous.action()) }
+        ui.onNodeWithText("Rare · owned").assertIsDisplayed()
+        ui.onNodeWithText("Epic · 40 coins").assertIsDisplayed()
+        capture("direct-rank-promotion")
+        ui.onNodeWithTag("upgrade-promote").assertIsEnabled().performClick()
+        ui.onNodeWithText("Epic · owned").assertIsDisplayed()
+        ui.runOnIdle { assertTrue(purchased); assertEquals(3, shop.ability!!.ranks[Upgrades.DAMAGE]) }
+    }
+
     private fun capture(name: String) {
         val image = ui.onRoot().captureToImage().asAndroidBitmap()
         val dir = File(System.getProperty("shots.dir") ?: "docs", "circular-tree/$viewport").apply { mkdirs() }
@@ -96,7 +128,7 @@ abstract class CircularTreeScreens {
         ArsenalCatalog.generate(id, id * 17, ArsenalSlot.ENGINE, ArsenalRarity.MYTHIC)
     }.first { it.skillAffinity == Upgrades.SPEED }))
 
-    private fun sample(stock: Int = 3, promoted: Boolean = false, free: Int = 1, flexible: Boolean = true): ShopView {
+    private fun sample(stock: Int = 3, promoted: Boolean = false, free: Int = 1, flexible: Boolean = true, direct: Boolean = false): ShopView {
         val cards = listOf(
             ShopOffer(0, "Damage", "", 3, 8, 40, false, true,
                 levels = 0, rarity = CardRarity.EPIC, upgradeId = Upgrades.DAMAGE,
@@ -120,7 +152,11 @@ abstract class CircularTreeScreens {
                 if (promoted) CardRarity.EPIC else CardRarity.RARE, CardRarity.LEGENDARY) else emptyList()
         }
         val data = AbilityShopData(ranks, caps, metrics, forecasts, grades, expandedSolo = true,
-            ownedRarities = owned, luckPoints = 0, rarityWeights = CardRarity.weights(0), eligibleOfferCount = cards.size)
+            ownedRarities = owned, luckPoints = 0, rarityWeights = CardRarity.weights(0, mythic = direct), eligibleOfferCount = cards.size,
+            directPromotions = direct,
+            promotionPrices = if (direct) List(Upgrades.count) { id ->
+                if (id == Upgrades.DAMAGE) mapOf(CardRarity.RARE to 40, CardRarity.EPIC to 80) else emptyMap()
+            } else emptyList())
         return ShopView(18, 110, 12, 14, cards, 2, 0, false, 12, cards.isNotEmpty(),
             freeRefreshesLeft = free, frame = TankEvolution.BASIC, ability = data, classPreviewEquipment = kit)
     }

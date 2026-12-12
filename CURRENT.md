@@ -1,5 +1,6 @@
 # Current checkpoint
 
+- Source checkpoint on `feature/arsenal-mvp` includes the solo skill tree progression correction. [Balance and validation evidence](development/ARSENAL-MVP-TRACKER.md#solo-skill-tree-progression-correction).
 - Branch `feature/arsenal-mvp`. [Experimental Build 106](https://github.com/alphasniper25/Tessel/releases/tag/tessel-test-experimental) is public from `85aee10`. It includes the circular tree, campaign economy, weapon feedback, shiny gear, and developer telemetry. [Validation and remaining device checks](development/ARSENAL-MVP-TRACKER.md#build-106-visual-and-campaign-polish).
 - [Build 105 rollback](https://github.com/alphasniper25/Tessel/releases/tag/tessel-test-rollback-105) retains the prior signed APK and release assets.
 - [Build 103 rollback](https://github.com/alphasniper25/Tessel/releases/tag/tessel-test-rollback-103) preserves the prior signed APK. [Build 105 release evidence](development/SKILL-TREE-REWORK.md#release-validation) records results and remaining physical-device checks.

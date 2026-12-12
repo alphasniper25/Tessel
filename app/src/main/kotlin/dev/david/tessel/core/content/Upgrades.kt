@@ -248,6 +248,7 @@ object Upgrades {
             CardRarity.RARE -> SoloRepeatableStrength.rare
             CardRarity.EPIC -> SoloRepeatableStrength.epic
             CardRarity.LEGENDARY -> SoloRepeatableStrength.legendary
+            CardRarity.MYTHIC -> SoloRepeatableStrength.mythic
         }
     }
 

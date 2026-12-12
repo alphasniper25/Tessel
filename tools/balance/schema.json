@@ -381,7 +381,9 @@
                 "newRankGrowth": {"type":"number","minimum":0,"maximum":0.05},
                 "newRankGrowthCap": {"type":"number","minimum":0,"maximum":1},
                 "promotionBase": {"type":"number","minimum":0.2,"maximum":1},
-                "promotionStep": {"type":"number","minimum":0.03,"maximum":0.25}
+                "promotionStep": {"type":"number","minimum":0.03,"maximum":0.25},
+                "promotionEarlyMultiplier": {"type":"number","minimum":1,"maximum":5},
+                "promotionRampStages": {"type":"integer","minimum":1,"maximum":49}
               }
             },
             "soloRepeatableStrength": {
@@ -391,7 +393,8 @@
                 "uncommon": {"type":"integer","minimum":100,"maximum":250},
                 "rare": {"type":"integer","minimum":100,"maximum":250},
                 "epic": {"type":"integer","minimum":100,"maximum":250},
-                "legendary": {"type":"integer","minimum":100,"maximum":250}
+                "legendary": {"type":"integer","minimum":100,"maximum":250},
+                "mythic": {"type":"integer","minimum":251,"maximum":400}
               }
             },
             "rareExtraSlots": {
@@ -4366,6 +4369,9 @@
             },
             "LEGENDARY": {
               "$ref": "#/$defs/RarityTuning"
+            },
+            "MYTHIC": {
+              "$ref": "#/$defs/RarityTuning"
             }
           },
           "required": [
@@ -4373,7 +4379,8 @@
             "UNCOMMON",
             "RARE",
             "EPIC",
-            "LEGENDARY"
+            "LEGENDARY",
+            "MYTHIC"
           ],
           "additionalProperties": false,
           "x-index": [
@@ -4381,7 +4388,8 @@
             "UNCOMMON",
             "RARE",
             "EPIC",
-            "LEGENDARY"
+            "LEGENDARY",
+            "MYTHIC"
           ],
           "x-source": "BuildCatalog.kt"
         },

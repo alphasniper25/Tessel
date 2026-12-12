@@ -58,18 +58,19 @@ class SkillTreeReworkTest {
             stockSaved[0] = true
         }
         w.restore(checkNotNull(Checkpoint.read(save.write())), 72, allowArsenal = true) { true }
-        assertEquals(CardRarity.COMMON, w.shop.promotionFrom(w, 0, 0))
-        assertEquals(0, w.shop.levelsBought(w, 0, 0))
-        assertTrue(w.shop.canBuy(w, 0, 0))
-        val forecast = w.shop.abilityData(w, 0).forecasts[0][TankMetric.SPEED.ordinal]
+        // A saved random promotion becomes a new-rank quote. It never removes the owned rank.
+        assertFalse(w.shop.isPromotion(0, 0))
+        val stock = (0 until SHOP_SLOTS).map { w.shop.raw(0, it) }
         val before = w.players.coins[0]
-        val cost = w.shop.price(w, 0, 0)
-        assertTrue(w.shop.buy(w, 0, 0))
-        assertFalse(w.shop.buy(w, 0, 0))
+        val speed = w.players.moveSpeed(0)
+        val cost = checkNotNull(w.shop.promotionPrice(w, 0, id, CardRarity.COMMON))
+        assertTrue(w.shop.promote(w, 0, id, 1, CardRarity.COMMON))
+        assertFalse(w.shop.promote(w, 0, id, 1, CardRarity.COMMON))
+        assertEquals(stock, (0 until SHOP_SLOTS).map { w.shop.raw(0, it) })
         assertEquals(before - cost, w.players.coins[0])
         assertEquals(1, w.players.levels[0][id])
         assertEquals(Upgrades.rankPower(id, 1, CardRarity.UNCOMMON, true), w.players.rankPowerBonus[0][id])
-        assertEquals(forecast, w.players.moveSpeed(0), .0001f)
+        assertTrue(w.players.moveSpeed(0) > speed)
         val loaded = checkNotNull(Checkpoint.read(w.capture().write()))
         assertEquals(1, loaded.rankTiers[0][id * CardRarity.entries.size + CardRarity.UNCOMMON.ordinal].toInt())
         assertEquals(1, loaded.levels[0][id])

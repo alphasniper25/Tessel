@@ -148,7 +148,7 @@ class ArsenalCampaignTest {
             seen += shop.rarity(0, 0)
             assertTrue(shop.reroll(world, 0))
         }
-        assertEquals(CardRarity.entries.toSet(), seen)
+        assertEquals(CardRarity.entries.take(CardRarity.MYTHIC.ordinal).toSet(), seen)
     }
 
     @Test fun legacyPurchasesSurviveRepeatedResumesWithoutNewChargesOrDoubleBenefits() {

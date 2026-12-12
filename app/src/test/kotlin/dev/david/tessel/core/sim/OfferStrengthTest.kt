@@ -117,7 +117,7 @@ class OfferStrengthTest {
     }
 
     @Test fun soloRepeatableCurveMatchesTheOfferForecastAndSavedPurchase() {
-        val strengths = with(SoloRepeatableStrength) { listOf(common,uncommon,rare,epic,legendary) }
+        val strengths = with(SoloRepeatableStrength) { listOf(common,uncommon,rare,epic,legendary,mythic) }
         val upgrade = Upgrades.DAMAGE
         for (tier in CardRarity.entries) {
             val w = shop()

@@ -135,7 +135,7 @@ def check_relationships(data, schema):
     require(sum(odds) == 100 and odds == sorted(odds, reverse=True),
             "arsenal.rarity", "descending rarity probabilities must sum to 100")
     solo_strength = data["arsenal"]["combatTree"]["soloRepeatableStrength"]
-    strength = [solo_strength[grade] for grade in ("common", "uncommon", "rare", "epic", "legendary")]
+    strength = [solo_strength[grade] for grade in ("common", "uncommon", "rare", "epic", "legendary", "mythic")]
     require(strength == sorted(set(strength)), "arsenal.combatTree.soloRepeatableStrength",
             "rank strength must increase with rarity")
     for kind, crate in data["arsenal"]["crates"].items():
@@ -218,8 +218,11 @@ def check_relationships(data, schema):
     require(combat["minDroneRate"] <= combat["maxDroneRate"], "tanks.combat", "invalid drone refill range")
     shop, economy = data["shop"], data["economy"]
     tiers = shop["rarities"]
-    require(sum(r["weight"] for r in tiers.values()) == 100, "shop.rarities", "weights must sum to 100")
-    strengths = [tiers[name]["strengthPercent"] for name in ("COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY")]
+    require(sum(r["weight"] for name, r in tiers.items() if name != "MYTHIC") == 100,
+            "shop.rarities", "legacy weights must sum to 100")
+    require(0 < tiers["MYTHIC"]["weight"] <= tiers["COMMON"]["weight"] - 2 * shop["maxLuckShift"],
+            "shop.rarities.MYTHIC", "solo Mythic odds must fit inside the remaining Common weight")
+    strengths = [tiers[name]["strengthPercent"] for name in ("COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY", "MYTHIC")]
     require(strengths[0] == 100 and strengths == sorted(set(strengths)), "shop.rarities", "single-rank strength must increase from 100 percent")
     require(all(tier["levels"] == 1 for tier in tiers.values()), "shop.rarities", "each purchase must fill one rank")
     require(tiers["COMMON"]["weight"] >= 2 * shop["maxLuckShift"], "shop.maxLuckShift", "can make Common negative")

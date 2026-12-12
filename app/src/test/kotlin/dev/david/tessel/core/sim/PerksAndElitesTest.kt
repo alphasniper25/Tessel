@@ -1,5 +1,6 @@
 package dev.david.tessel.core.sim
 
+import dev.david.tessel.core.content.CardRarity
 import dev.david.tessel.core.content.Bestiary
 import dev.david.tessel.core.content.Elite
 import dev.david.tessel.core.content.Perks
@@ -90,7 +91,7 @@ class PerksAndElitesTest {
             w.shop.open(w)
             for (s in 0 until SHOP_SLOTS) seen += w.shop.rarity(0, s)
         }
-        assertEquals(dev.david.tessel.core.content.CardRarity.entries.toSet(), seen)
+        assertEquals(CardRarity.entries.take(CardRarity.MYTHIC.ordinal).toSet(), seen)
     }
 
     @Test

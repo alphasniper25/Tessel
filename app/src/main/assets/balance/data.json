@@ -640,14 +640,17 @@
         "newRankGrowth": 0.006,
         "newRankGrowthCap": 0.45,
         "promotionBase": 0.46,
-        "promotionStep": 0.12
+        "promotionStep": 0.12,
+        "promotionEarlyMultiplier": 2.2,
+        "promotionRampStages": 24
       },
       "soloRepeatableStrength": {
         "common": 110,
         "uncommon": 135,
         "rare": 170,
         "epic": 215,
-        "legendary": 250
+        "legendary": 250,
+        "mythic": 300
       },
       "rareExtraSlots": 1,
       "legendaryExtraSlots": 2,
@@ -2685,6 +2688,12 @@
         "levels": 1,
         "premium": 1.2,
         "strengthPercent": 250
+      },
+      "MYTHIC": {
+        "weight": 1,
+        "levels": 1,
+        "premium": 1.35,
+        "strengthPercent": 300
       }
     },
     "maxLuckShift": 12,

@@ -95,6 +95,8 @@ private fun chooseReward(world: World, target: TankEvolution, synthetic: Boolean
     if (shop.perkPending(0) && !synthetic) chooseReward(world, target, synthetic)
 }
 
+private data class DirectQuote(val id: Int, val rank: Int, val from: CardRarity, val price: Int)
+
 private class ShopTelemetry {
     val stages = ArrayList<String>(50)
     val rarities = IntArray(CardRarity.entries.size)
@@ -125,7 +127,8 @@ private class ShopTelemetry {
         val owned = current.sumOf { player.levels[0][it] }
         val capacity = current.sumOf { r5Capacity(world, 0, it) }
         val ready = current.filter { shop.available(world, 0, it) }.sumOf { shop.remainingLevels(world, 0, it) }
-        val promotionOffers = (0 until SHOP_SLOTS).count { r5Promotion(world, 0, it) }
+        val promotionOffers = (0 until SHOP_SLOTS).count { r5Promotion(world, 0, it) } +
+            current.sumOf { id -> r5Ranks(world, id).count { r5Quote(world, id, it) != null } }
         val future = r5Future(world, 0)
         check(future || ready == 0 && promotionOffers == 0) { "A reachable upgrade was reported complete at stage ${world.stage}" }
         if (firstCapped == 0 && !future) firstCapped = world.stage
@@ -181,6 +184,30 @@ private class ShopTelemetry {
                 refreshes++
             } else break
         }
+        val promotionBudget = when (case.policy) {
+            Policy.ZERO, Policy.BEGINNER -> 0
+            Policy.OPTIMIZE, Policy.ECONOMY -> if (world.stage >= 30) 16 else 5
+            else -> if (world.stage >= 30) 8 else 3
+        }
+        for (attempt in 0 until promotionBudget) {
+            val quote = current.asSequence().flatMap { id ->
+                val ranks = r5Ranks(world, id)
+                ranks.distinct().asSequence().mapNotNull { tier ->
+                    val cost = r5Quote(world, id, tier) ?: return@mapNotNull null
+                    DirectQuote(id, ranks.indexOf(tier) + 1, tier, cost)
+                }
+            }.filter { it.price <= player.coins[0] }.maxByOrNull {
+                val next = CardRarity.entries[it.from.ordinal + 1]
+                val delta = Upgrades.offerStrengthPercent(it.id, next, world.expandedSoloSkills) -
+                    Upgrades.offerStrengthPercent(it.id, it.from, world.expandedSoloSkills)
+                weight(it.id, frame, case.policy) * delta.toDouble() / it.price
+            } ?: break
+            check(r5Promote(world, quote.id, quote.rank, quote.from))
+            promoted++
+            promotionRarities[quote.from.ordinal + 1]++
+            stagePromotionSpent += quote.price
+        }
+        val recordedRanks = current.flatMap { r5Ranks(world, it) }
         val shopSpend = bank - player.coins[0]
         purchases += actions
         promotions += promoted
@@ -195,7 +222,9 @@ private class ShopTelemetry {
         stages += listOf(world.stage, frame.name, owned, capacity, ready, offers, affordable, promotionOffers,
             if (future) 1 else 0, actions, promoted, refreshes, free, income, shopSpend, player.coins[0],
             player.damagePerSecond(0), player.damagePerSecond(0) - preDamage, player.hp[0], player.maxHp[0],
-            player.taken[0], bossTicks, stagePromotionSpent, stageRankSpent, stageRerollSpent).joinToString(":")
+            player.taken[0], bossTicks, stagePromotionSpent, stageRankSpent, stageRerollSpent,
+            recordedRanks.count { it.name == "LEGENDARY" }, recordedRanks.count { it.name == "MYTHIC" },
+            recordedRanks.size).joinToString(":")
     }
 }
 

@@ -48,8 +48,8 @@ internal fun List<Color>.forRank(data: AbilityShopData, id: Int, rank: Int, unkn
 internal fun offerOdds(weights: List<Int>): String {
     val total = weights.sum()
     if (total <= 0) return ""
-    return weights.take(CardRarity.entries.size).mapIndexed { index, weight ->
-        "${CardRarity.entries[index].label} ${(weight * 100f / total).roundToInt()}%"
+    return weights.take(CardRarity.entries.size).mapIndexedNotNull { index, weight ->
+        if (weight <= 0) null else "${CardRarity.entries[index].label} ${(weight * 100f / total).roundToInt()}%"
     }.joinToString(separator = " · ", prefix = " · ")
 }
 
@@ -65,11 +65,12 @@ internal fun CurrentUpgradeOffers(shop: ShopView, onInspect: (Int, Int) -> Unit,
         FitText("Current offers · ${offers.size}/$SHOP_SLOTS", 16f, c.ink, Modifier.fillMaxWidth(), true)
         if (offers.isEmpty()) {
             val complete = upgradeProgressionComplete(shop)
-            FitText(if (complete) "Progression complete" else "No current offers", 13f,
+            FitText(if (complete) "Progression complete" else if (data.directPromotions && data.eligibleOfferCount == 0) "No eligible new nodes" else "No current offers", 13f,
                 if (complete) c.accent else c.ink2, Modifier.fillMaxWidth().testTag("upgrade-offer-status"), true)
             val note = when {
                 complete -> "All ranks and rarity promotions are complete."
-                data.eligibleOfferCount == 0 -> "More ranks or promotions can become available later."
+                data.promotionPrices.any { it.isNotEmpty() } -> "Select an owned node to upgrade its rarity."
+                data.eligibleOfferCount == 0 -> "More ranks can become eligible at a later stage."
                 shop.canReroll -> "Reroll to see new offers."
                 else -> "Check available upgrades at the next shop."
             }

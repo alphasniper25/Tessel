@@ -2,7 +2,7 @@
 package dev.david.tessel.core.balance
 
 object GameBalance {
-    const val CHECKSUM = "2c5b10a2041838f6f5a481c9dc889aaa8ca8909a485702559fd4c205f9930dc0"
+    const val CHECKSUM = "16fa6cead9d96f82be6471225ef0c19a34b560e78f9b171c737db6cb4f34603f"
     class ArsenalCrate(
         val singlePrice: Int,
         val bundlePrice: Int,
@@ -344,6 +344,8 @@ object GameBalance {
                 const val newRankGrowthCap: Float = 0.45f
                 const val promotionBase: Float = 0.46f
                 const val promotionStep: Float = 0.12f
+                const val promotionEarlyMultiplier: Float = 2.2f
+                const val promotionRampStages: Int = 24
             }
             object SoloRepeatableStrength {
                 const val common: Int = 110
@@ -351,6 +353,7 @@ object GameBalance {
                 const val rare: Int = 170
                 const val epic: Int = 215
                 const val legendary: Int = 250
+                const val mythic: Int = 300
             }
             const val rareExtraSlots: Int = 1
             const val legendaryExtraSlots: Int = 2
@@ -1139,8 +1142,9 @@ object GameBalance {
             val RARE = RarityTuning(17, 1, 150, 1.1)
             val EPIC = RarityTuning(8, 1, 190, 1.15)
             val LEGENDARY = RarityTuning(3, 1, 250, 1.2)
+            val MYTHIC = RarityTuning(1, 1, 300, 1.35)
             private val rows = arrayOf(
-                COMMON, UNCOMMON, RARE, EPIC, LEGENDARY,
+                COMMON, UNCOMMON, RARE, EPIC, LEGENDARY, MYTHIC,
             )
             operator fun get(id: Int) = rows[id]
         }

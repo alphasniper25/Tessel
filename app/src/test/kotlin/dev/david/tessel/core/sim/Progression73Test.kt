@@ -24,7 +24,7 @@ class Progression73Test {
             seen.add(tier)
             assertEquals(1,w.shop.levelsBought(w,0,slot))
         }
-        assertEquals(CardRarity.entries.toSet(),seen)
+        assertEquals(CardRarity.entries.take(CardRarity.MYTHIC.ordinal).toSet(),seen)
         val before=p.fireRate(0)
         w.shop.devStock(w,listOf(CardCode.pack(id,CardRarity.LEGENDARY)))
         val forecast=w.shop.abilityData(w,0).forecasts[0]

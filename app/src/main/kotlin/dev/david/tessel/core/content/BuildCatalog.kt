@@ -30,18 +30,20 @@ enum class CharacterDef(
 /** Rarity is sampled independently of family and character and sets one rank's strength. */
 enum class CardRarity(val label: String, val weight: Int, val levels: Int, val premium: Double, val strengthPercent:Int) {
     COMMON("Common", B.Shop.Rarities.COMMON.weight, B.Shop.Rarities.COMMON.levels, B.Shop.Rarities.COMMON.premium, B.Shop.Rarities.COMMON.strengthPercent), UNCOMMON("Uncommon", B.Shop.Rarities.UNCOMMON.weight, B.Shop.Rarities.UNCOMMON.levels, B.Shop.Rarities.UNCOMMON.premium, B.Shop.Rarities.UNCOMMON.strengthPercent),
-    RARE("Rare", B.Shop.Rarities.RARE.weight, B.Shop.Rarities.RARE.levels, B.Shop.Rarities.RARE.premium, B.Shop.Rarities.RARE.strengthPercent), EPIC("Epic", B.Shop.Rarities.EPIC.weight, B.Shop.Rarities.EPIC.levels, B.Shop.Rarities.EPIC.premium, B.Shop.Rarities.EPIC.strengthPercent), LEGENDARY("Legendary", B.Shop.Rarities.LEGENDARY.weight, B.Shop.Rarities.LEGENDARY.levels, B.Shop.Rarities.LEGENDARY.premium, B.Shop.Rarities.LEGENDARY.strengthPercent);
+    RARE("Rare", B.Shop.Rarities.RARE.weight, B.Shop.Rarities.RARE.levels, B.Shop.Rarities.RARE.premium, B.Shop.Rarities.RARE.strengthPercent), EPIC("Epic", B.Shop.Rarities.EPIC.weight, B.Shop.Rarities.EPIC.levels, B.Shop.Rarities.EPIC.premium, B.Shop.Rarities.EPIC.strengthPercent), LEGENDARY("Legendary", B.Shop.Rarities.LEGENDARY.weight, B.Shop.Rarities.LEGENDARY.levels, B.Shop.Rarities.LEGENDARY.premium, B.Shop.Rarities.LEGENDARY.strengthPercent),
+    MYTHIC("Mythic", B.Shop.Rarities.MYTHIC.weight, B.Shop.Rarities.MYTHIC.levels, B.Shop.Rarities.MYTHIC.premium, B.Shop.Rarities.MYTHIC.strengthPercent);
     companion object {
         fun fromId(id: Int) = entries.getOrElse(id) { COMMON }
-        fun weightFor(tier: CardRarity, luck: Int): Int {
+        fun weightFor(tier: CardRarity, luck: Int, mythic: Boolean = false): Int {
+            if (tier == MYTHIC) return if (mythic) MYTHIC.weight else 0
             val shift = luck.coerceIn(0, B.Shop.maxLuckShift)
-            return tier.weight + when (tier) { COMMON -> -2 * shift; EPIC, LEGENDARY -> shift; else -> 0 }
+            return tier.weight + when (tier) { COMMON -> -2 * shift - if (mythic) MYTHIC.weight else 0; EPIC, LEGENDARY -> shift; else -> 0 }
         }
-        fun weights(luck: Int): List<Int> = entries.map { weightFor(it, luck) }
-        fun roll(rng: Rng, luck: Int = 0): CardRarity {
+        fun weights(luck: Int, mythic: Boolean = false): List<Int> = entries.map { weightFor(it, luck, mythic) }
+        fun roll(rng: Rng, luck: Int = 0, mythic: Boolean = false): CardRarity {
             var ticket = rng.int(1, 100)
             for (tier in entries) {
-                val weight = weightFor(tier, luck)
+                val weight = weightFor(tier, luck, mythic)
                 ticket -= weight
                 if (ticket <= 0) return tier
             }

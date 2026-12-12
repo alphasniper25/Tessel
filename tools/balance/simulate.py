@@ -248,6 +248,20 @@ internal fun r5Future(w: World, p: Int) = (0 until dev.david.tessel.core.content
 }
 internal fun r5Affinity(item: dev.david.tessel.core.equipment.ArsenalItem) = -1
 """
+        if "fun promotionPrice(" in shop:
+            bindings += """
+internal fun r5Ranks(w: World, id: Int) = w.shop.ownedRarities(w, 0, id)
+internal fun r5Quote(w: World, id: Int, from: dev.david.tessel.core.content.CardRarity) =
+    w.shop.promotionPrice(w, 0, id, from)
+internal fun r5Promote(w: World, id: Int, rank: Int, from: dev.david.tessel.core.content.CardRarity) =
+    w.shop.promote(w, 0, id, rank, from)
+"""
+        else:
+            bindings += """
+internal fun r5Ranks(w: World, id: Int): List<dev.david.tessel.core.content.CardRarity> = emptyList()
+internal fun r5Quote(w: World, id: Int, from: dev.david.tessel.core.content.CardRarity): Int? = null
+internal fun r5Promote(w: World, id: Int, rank: Int, from: dev.david.tessel.core.content.CardRarity) = false
+"""
         binding_id = hashlib.sha256(bindings.encode()).hexdigest()[:12]
         adapter = out / f"r5-adapter-{binding_id}.kt"
         atomic_text(adapter, '@file:Suppress("UNUSED_PARAMETER")\npackage dev.david.tessel.core.sim\n' + bindings)
@@ -487,7 +501,7 @@ def summary(kind, data):
 R5_STAGES = ("stage", "frame", "owned", "capacity", "stage_ranks", "offers", "affordable", "promotion_offers",
              "future", "purchases", "promotions", "rerolls", "free_upgrades", "income", "spent", "coins",
              "dps", "dps_delta", "hp", "max_hp", "cumulative_hits", "boss_ticks",
-             "promotion_spent", "rank_spent", "reroll_spent")
+             "promotion_spent", "rank_spent", "reroll_spent", "legendary_owned", "mythic_owned", "rarity_tracked")
 
 
 def r5_stage_report(output, data):

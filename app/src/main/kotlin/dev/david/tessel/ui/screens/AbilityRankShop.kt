@@ -319,6 +319,8 @@ private fun UpgradeCanvas(
 @Composable
 private fun UpgradeInspector(
     shop: ShopView, lane: UpgradeLane, rank: Int, onClose: () -> Unit, onBuy: (Int) -> Unit, modifier: Modifier = Modifier,
+    onPromote: (Int, Int, CardRarity) -> Unit,
+    onSelectRank: (Int) -> Unit,
 ) {
     val c = Theme.colors
     val data = shop.ability ?: return
@@ -339,6 +341,7 @@ private fun UpgradeInspector(
     val buyable = offer?.affordable == true && !shop.selfReady && shop.perkOffers.isEmpty()
     val palette = upgradeRarityPalette()
     val currentRarity = data.ownedRarities.getOrNull(id)?.getOrNull(shownRank - 1) ?: offer?.promotionFrom
+    val promotionPrice = currentRarity?.let { data.promotionPrices.getOrNull(id)?.get(it) }
     val tint = offer?.let { palette[it.rarity.ordinal] } ?: c.ink2
     val changed = if (offer != null) data.forecasts.getOrNull(offer.slot)?.let { after ->
         TankMetric.entries.filter { metric ->
@@ -347,7 +350,12 @@ private fun UpgradeInspector(
             b.isFinite() && (!a.isFinite() || abs(a - b) > .0001f)
         }
     }.orEmpty() else emptyList()
-    BoxWithConstraints(modifier.r4Panel().padding(7.dp).testTag("upgrade-inspector")) {
+    BoxWithConstraints(modifier.r4Panel().padding(7.dp).testTag("upgrade-inspector").semantics {
+        customActions = buildList {
+            if (shownRank > 1) add(CustomAccessibilityAction("Previous node") { onSelectRank(shownRank - 1); true })
+            if (shownRank < cap) add(CustomAccessibilityAction("Next node") { onSelectRank(shownRank + 1); true })
+        }
+    }) {
         val compact = maxHeight < 220.dp
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 5.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -368,6 +376,24 @@ private fun UpgradeInspector(
             if (offer == null || shownRank <= owned) {
                 FitText(status, 13f, currentRarity?.let { palette[it.ordinal] } ?: c.ink2,
                     Modifier.fillMaxWidth().testTag("upgrade-owned-rarity"), true)
+            }
+            if (data.directPromotions && currentRarity != null && !utility) {
+                val currentBonus = Upgrades.offerBlurb(id, 1, shop.frame, currentRarity, data.expandedSolo)
+                FitText(currentBonus, 12f, c.ink2, Modifier.fillMaxWidth(), maxLines = 2)
+                if (promotionPrice != null) {
+                    val next = CardRarity.entries[currentRarity.ordinal + 1]
+                    FitText("${next.label} · $promotionPrice coins", 13f, palette[next.ordinal], Modifier.fillMaxWidth(), true)
+                    FitText(Upgrades.offerBlurb(id, 1, shop.frame, next, data.expandedSolo), 12f, c.ink2,
+                        Modifier.fillMaxWidth(), maxLines = 2)
+                    Spacer(Modifier.weight(1f))
+                    val affordable = shop.coins >= promotionPrice && !shop.selfReady && shop.perkOffers.isEmpty()
+                    if (shop.coins < promotionPrice) FitText("Insufficient campaign coins", 12f, c.ink2)
+                    SmallButton("Upgrade · $promotionPrice", { onPromote(id, shownRank, currentRarity) },
+                        Modifier.fillMaxWidth().testTag("upgrade-promote"), enabled = affordable, active = affordable)
+                } else if (currentRarity.ordinal >= CardRarity.LEGENDARY.ordinal) {
+                    FitText("Maximum rarity reached", 12f, c.ink2, Modifier.fillMaxWidth())
+                }
+                return@Column
             }
             if (offer != null) {
                 val label = when {
@@ -434,7 +460,9 @@ private fun UpgradeInspector(
 
 @Suppress("UNUSED_PARAMETER")
 @Composable
-fun AbilityRankShop(shop: ShopView, onBuy: (Int) -> Unit, onLock: (Int, Boolean) -> Unit, session: UpgradeMapSession = rememberUpgradeMapSession()) {
+fun AbilityRankShop(shop: ShopView, onBuy: (Int) -> Unit, onLock: (Int, Boolean) -> Unit, session: UpgradeMapSession = rememberUpgradeMapSession(),
+    onPromote: (Int, Int, CardRarity) -> Unit = { _, _, _ -> },
+) {
     val data = shop.ability ?: return
     val map = remember(shop.frame, data.opportunityGrades, data.expandedSolo, data.revisedProgression, data.utilityEnabled,
         shop.classPreviewEquipment, data.ranks.contentHashCode()) {
@@ -455,12 +483,12 @@ fun AbilityRankShop(shop: ShopView, onBuy: (Int) -> Unit, onLock: (Int, Boolean)
             UpgradeCanvas(shop, map, camera, selected, session.selectedRank, ::move, ::choose, it)
         }
         val panel: @Composable (Modifier) -> Unit = { modifier ->
-            if (lane != null) UpgradeInspector(shop, lane, session.selectedRank, { session.inspect(-1) }, onBuy, modifier)
+            if (lane != null) UpgradeInspector(shop, lane, session.selectedRank, { session.inspect(-1) }, onBuy, modifier, onPromote) { choose(lane.id, it) }
             else CurrentUpgradeOffers(shop, ::choose, modifier)
         }
         if (maxWidth >= maxHeight * 1.35f) {
             Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                val details = if (lane != null) .37f else .28f
+                val details = .28f
                 canvas(Modifier.weight(1f - details).fillMaxHeight())
                 panel(Modifier.weight(details).fillMaxHeight())
             }
@@ -507,6 +535,7 @@ fun UpgradeWorkspace(shop:ShopView,vibrate:Boolean,onBuy:(Int)->Unit,onHeal:()->
     onPerk:(Int)->Unit,onLock:(Int,Boolean)->Unit,onSave:()->Unit,onDev:(()->Unit)?=null,session:UpgradeMapSession=rememberUpgradeMapSession(),xpNotice:String="",
     onContract: ((dev.david.tessel.core.sim.StageContract) -> Unit)? = null,
     effectsQuality: EffectsQuality = EffectsQuality.MEDIUM,
+    onPromote: (Int, Int, CardRarity) -> Unit = { _, _, _ -> },
 ) {
     val c=Theme.colors;val view=LocalView.current
     fun feedback(){if(vibrate)view.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)}
@@ -551,7 +580,10 @@ fun UpgradeWorkspace(shop:ShopView,vibrate:Boolean,onBuy:(Int)->Unit,onHeal:()->
                 }
                 pending && tab==0->RewardChoices(shop,effectsQuality){feedback();onPerk(it)}
                 tab==1->TankShopStats(shop)
-                else->AbilityRankShop(shop,{feedback();onBuy(it)},{slot,v->feedback();onLock(slot,v)},session)
+                else->AbilityRankShop(shop,{feedback();onBuy(it)},{slot,v->feedback();onLock(slot,v)},session) { id, rank, from ->
+                    feedback()
+                    onPromote(id, rank, from)
+                }
             }
         }
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp),verticalAlignment=Alignment.CenterVertically){

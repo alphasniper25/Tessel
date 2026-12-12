@@ -67,6 +67,7 @@ class Checkpoint(
     val rankPowerBonus=Array(MAX_PLAYERS){IntArray(Upgrades.count)}
     val cardQuality=IntArray(MAX_PLAYERS)
     internal var utilityShop = false
+    internal val rankOrder = arrayOfNulls<List<dev.david.tessel.core.content.CardRarity>>(Upgrades.count)
     internal val rankTiers = Array(MAX_PLAYERS) { ByteArray(Upgrades.count * dev.david.tessel.core.content.CardRarity.entries.size) }
     val runLayers = Array(MAX_PLAYERS) { dev.david.tessel.core.content.RunLayers.EMPTY }
     val techniqueCooldown=IntArray(MAX_PLAYERS)
@@ -110,9 +111,22 @@ class Checkpoint(
             byteArrayOf('T'.code.toByte(), 'D'.code.toByte(), 1, contract.id.toByte()) + raw
         }
         if (!utilityShop && (0 until players).none { seat -> rankTiers[seat].any { it != 0.toByte() } }) return payload
-        return ByteBuffer.allocate(4 + players * rankTiers[0].size + payload.size).apply {
-            put(84).put(80).put(if (utilityShop) 2 else 1).put(players.toByte())
-            for (p in 0 until players) put(rankTiers[p])
+        val tiers = dev.david.tessel.core.content.CardRarity.entries.size
+        val mythic = (0 until players).any { seat ->
+            (0 until Upgrades.count).any { id -> rankTiers[seat][id * tiers + tiers - 1] > 0 }
+        }
+        val ordered = players == 1 && rankOrder.any { ranks -> ranks != null && ranks != ranks.sorted() }
+        val extended = mythic || ordered
+        val storedTiers = if (extended) tiers else tiers - 1
+        val orderBytes = if (extended) Upgrades.count + rankOrder.sumOf { it?.size ?: 0 } else 0
+        return ByteBuffer.allocate(4 + players * Upgrades.count * storedTiers + orderBytes + payload.size).apply {
+            put(84).put(80).put(if (extended) 3 else if (utilityShop) 2 else 1).put(players.toByte())
+            for (p in 0 until players) for (id in 0 until Upgrades.count)
+                put(rankTiers[p], id * tiers, storedTiers)
+            if (extended) for (ranks in rankOrder) {
+                put((ranks?.size ?: 0).toByte())
+                ranks?.forEach { put(it.ordinal.toByte()) }
+            }
             put(payload)
         }.array()
     }
@@ -251,17 +265,37 @@ class Checkpoint(
             if (bytes.size >= 7 && bytes[0].toInt() == 84 && bytes[1].toInt() == 80) {
                 val count = bytes[3].toInt()
                 val tiers = dev.david.tessel.core.content.CardRarity.entries.size
-                val stride = Upgrades.count * tiers
-                val end = 4 + count * stride
                 val version = bytes[2].toInt()
-                if (version !in 1..2 || count !in 1..MAX_PLAYERS || end + 3 > bytes.size ||
+                val storedTiers = if (version == 3) tiers else tiers - 1
+                val stride = Upgrades.count * storedTiers
+                var end = 4 + count * stride
+                if (version !in 1..3 || count !in 1..MAX_PLAYERS || end > bytes.size || version == 3 && count != 1)
+                    return null
+                val order = arrayOfNulls<List<dev.david.tessel.core.content.CardRarity>>(Upgrades.count)
+                if (version == 3) for (id in 0 until Upgrades.count) {
+                    if (end >= bytes.size) return null
+                    val length = bytes[end++].toInt()
+                    if (length !in 0..127 || end + length > bytes.size) return null
+                    if (length > 0) {
+                        val ranks = List(length) { index ->
+                            dev.david.tessel.core.content.CardRarity.entries.getOrNull(bytes[end + index].toInt()) ?: return null
+                        }
+                        if ((0 until tiers).any { tier -> ranks.count { it.ordinal == tier } != bytes[4 + id * tiers + tier].toInt() })
+                            return null
+                        order[id] = ranks
+                        end += length
+                    }
+                }
+                if (end + 3 > bytes.size ||
                     bytes[end].toInt() != 84 || bytes[end + 1].toInt().toChar() !in "ACDMR") return null
                 val cp = read(bytes.copyOfRange(end, bytes.size))?.takeIf { it.players == count && it.expandedSoloSkills }
                     ?: return null
-                cp.utilityShop = version == 2
+                cp.utilityShop = version >= 2
+                order.copyInto(cp.rankOrder)
                 for (p in 0 until count) {
-                    bytes.copyInto(cp.rankTiers[p], 0, 4 + p * stride, 4 + (p + 1) * stride)
                     for (id in 0 until Upgrades.count) {
+                        val offset = 4 + p * stride + id * storedTiers
+                        bytes.copyInto(cp.rankTiers[p], id * tiers, offset, offset + storedTiers)
                         val ranks = (0 until tiers).map { cp.rankTiers[p][id * tiers + it].toInt() }
                         val cap = if (cp.utilityShop && Upgrades.isUtility(id)) Upgrades.utilityCapacity(id) else cp.levels[p][id]
                         if (ranks.any { it < 0 } || ranks.sum() > cap) return null
@@ -441,7 +475,10 @@ class Checkpoint(
                         } else buf.short.toInt()
                         require(bonus >= 0)
                         if (id < Upgrades.count) {
-                            require(bonus <= cp.levels[p][id]*150)
+                            val maxPerRank = if (players == 1 && format > FINISH_FORMAT)
+                                Upgrades.rankPower(id, 1, dev.david.tessel.core.content.CardRarity.MYTHIC, true)
+                                    .coerceAtLeast(150) else 150
+                            require(bonus <= cp.levels[p][id] * maxPerRank)
                             cp.rankPowerBonus[p][id] = bonus
                         }
                     }

@@ -39,6 +39,8 @@ class AbilityShopData(
     val luckPoints: Int = 0,
     val rarityWeights: List<Int> = emptyList(),
     val eligibleOfferCount: Int = -1,
+    val promotionPrices: List<Map<CardRarity, Int>> = emptyList(),
+    val directPromotions: Boolean = false,
 ){
     val utilityEnabled: Boolean get() = expandedSolo && opportunityGrades.getOrNull(Upgrades.RESERVE_HULL) == 6
     val revisedProgression: Boolean get() = expandedSolo && opportunityGrades.getOrNull(Upgrades.RESERVE_POWER) == 6
@@ -140,7 +142,14 @@ class AbilityShopData(
             return AbilityShopData(ranks,caps,metrics,forecasts,grades,extras,w.expandedSoloSkills,
                 w.coopContractsAllowed && StageContract.offered(w.stage + 1),
                 ownedRarities = List(Upgrades.count) { w.shop.ownedRarities(w, seat, it) }, luckPoints = luck,
-                rarityWeights = CardRarity.weights(luck), eligibleOfferCount = w.shop.eligibleOfferCount(w, seat))
+                rarityWeights = CardRarity.weights(luck, mythic = w.shop.directPromotions(w)),
+                eligibleOfferCount = w.shop.eligibleOfferCount(w, seat),
+                promotionPrices = if (w.shop.directPromotions(w)) List(Upgrades.count) { id ->
+                    w.shop.ownedRarities(w, seat, id).distinct().mapNotNull { tier ->
+                        w.shop.promotionPrice(w, seat, id, tier)?.let { tier to it }
+                    }.toMap()
+                } else emptyList(),
+                directPromotions = w.shop.directPromotions(w))
         }
         fun read(buf:ByteBuffer):AbilityShopData{
             val expanded = buf.get(buf.position()).toInt() and 255 == EXPANDED_PACKET
