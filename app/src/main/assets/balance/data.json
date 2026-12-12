@@ -1443,7 +1443,7 @@
         "rankRate": 0.075,
         "rankAcceleration": 0.03,
         "gearBonusMultiplier": 2.4,
-        "minimumIntervalTicks": 45
+        "minimumIntervalTicks": 54
       },
       "frames": {
         "RAMMER": {"reach":16.0,"headRadius":9.0,"contactTicks":36,"knockback":86.0},

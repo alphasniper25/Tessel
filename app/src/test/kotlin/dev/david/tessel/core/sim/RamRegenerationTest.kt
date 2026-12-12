@@ -47,6 +47,7 @@ class RamRegenerationTest {
             p.applySoloArsenal(recoveryKit(), newRun = false)
             val interval = p.regenIntervalTicks(0)
             assertEquals(GameBalance.Tanks.Ram.Regeneration.minimumIntervalTicks, interval)
+            assertTrue(interval > INVULN_TICKS)
             assertEquals(0, p.usefulCardLevels(0, Upgrades.REGEN, 1))
             p.hp[0] = 1
             p.shieldCooldown[0] = TICK_HZ * 10

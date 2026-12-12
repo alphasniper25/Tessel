@@ -2,7 +2,7 @@
 package dev.david.tessel.core.balance
 
 object GameBalance {
-    const val CHECKSUM = "27a2ae4252ff0948cd6e9e187b9070120a4f1b137427722da9e25ae5eddda3b0"
+    const val CHECKSUM = "2286df6fab5fa374129777adac7f5a2a4c0c51601c89029dd4965350297731f9"
     class ArsenalCrate(
         val singlePrice: Int,
         val bundlePrice: Int,
@@ -635,7 +635,7 @@ object GameBalance {
                 const val rankRate: Float = 0.075f
                 const val rankAcceleration: Float = 0.03f
                 const val gearBonusMultiplier: Float = 2.4f
-                const val minimumIntervalTicks: Int = 45
+                const val minimumIntervalTicks: Int = 54
             }
             object Frames {
                 val RAMMER = RamFrameTuning(16.0f, 9.0f, 36, 86.0f)
