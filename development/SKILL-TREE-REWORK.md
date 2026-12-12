@@ -1,0 +1,23 @@
+# Skill tree rework
+
+The checkpoint starts from the signed Build 104 source. Build 103 remains the public rollback baseline. The rework uses the same package and save epoch.
+
+## Campaign tree and saves
+
+- Expanded campaigns still draw the full native class tree. Gear appends nodes after each existing lane. The original node positions, fit scale, and pinch gestures stay available. Panning reaches the new outer ranks.
+- Skill Affinity uses a stable seed from the existing equipment roll. Older items without a stored visual roll use their durable inventory ID. The seed and weighted pools form part of save compatibility. Gear previews and purchases resolve the same affinity, and Forge rerolls preserve it. Affinities grant one through six ranks based on rarity. Incompatible lanes fall back to Movement Speed. The locked run loadout drives the additional ranks for each seat.
+- Promotions consume coins, increase one owned rank's rarity, and apply the incremental effect. Existing checkpoints contain an aggregate rank bonus and omit the original tier of each purchase. The migration infers a tier distribution for these old ranks and preserves the exact stored aggregate effect. New ranks retain their tiers. The current reader accepts old checkpoints. Keep a pre-update copy for a binary rollback because the old reader cannot open the new progression record.
+- The shop tests future eligible ranks and meaningful promotions separately from the current stage's effective cap. Co-op keeps its existing packet layout and server relay. Current clients recognize new promotion information through the existing shop fields. Frozen relay and host/guest checks cover the online protocol path locally.
+
+## Class progression and melee
+
+- Class experience and permanent level bonuses continue on their original progression. Class ability entitlements now use a class achievement or a direct Gem purchase. Choice IDs, previously valid selections, and Prism's wide-beam effect carry through. [Ability roster](CLASS-ABILITY-ROSTER.md)
+- The seven existing melee classes keep their IDs and roles with native directional, triple-ram, saw, spiked, reinforced, and double-shell geometry. The defensive shield is independent. Rotation runs on simulation ticks. Contact slows the saw and the hit budget is independent of the number of visible teeth. [Simulation commands](SIMULATION_GUIDE.md)
+
+## Progression calibration
+
+The fast model and native campaigns use the real production shop API. The fast model advances synthetic shop states with calibrated income. Its counts measure progression trajectories. Native engine runs and physical playtests are separate evidence.
+
+The matched fast screen covered 1,000 trajectories per variant and 35,000 visits per variant at stages 6 through 40. Meaningful offers appeared in 58.67% of baseline visits, 100% with promotions, 77.82% with affinities, and 100% with both. Each modeled variant recorded zero true whole-tree caps by stage 20. The combined batch took 40.70 seconds and used about 152 MiB of summed worker peak heap. That observed rate projects approximately 11.8 hours per million trajectories before storage overhead. The paired study used smaller measured batches.
+
+The release validation includes a deterministic stage-six Rammer regression. It checks that an empty stage-gated pool with reachable future nodes never reports completion. It also checks promotion cost and replay, the five-node Legendary Movement Speed case, preview consistency, and per-seat purchases.
