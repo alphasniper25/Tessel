@@ -1,6 +1,6 @@
 # Skill tree rework
 
-The checkpoint starts from the signed Build 104 source. Build 103 remains the public rollback baseline. The rework uses the same package and save epoch.
+The checkpoint starts from the signed Build 104 source. Build 103 is the archived public rollback baseline. The rework uses the same package and save epoch.
 
 ## Campaign tree and saves
 
@@ -23,3 +23,12 @@ The fast model and native campaigns use the real production shop API. The fast m
 The matched fast screen covered 1,000 trajectories per variant and 35,000 visits per variant at stages 6 through 40. Meaningful offers appeared in 58.67% of baseline visits, 100% with promotions, 77.82% with affinities, and 100% with both. Each modeled variant recorded zero true whole-tree caps by stage 20. The combined batch took 40.70 seconds and used about 152 MiB of summed worker peak heap. That observed rate projects approximately 11.8 hours per million trajectories before storage overhead. The paired study used smaller measured batches.
 
 The release validation includes a deterministic stage-six Rammer regression. It checks that an empty stage-gated pool with reachable future nodes never reports completion. It also checks promotion cost and replay, the five-node Legendary Movement Speed case, preview consistency, and per-seat purchases.
+
+The corrected 132-run native holdout recorded affordable, meaningful offers in 2,200 of 2,200 combined visits and 1,462 of 2,545 baseline visits at stages 6 through 40. Stage 20 reach was 64 of 132 combined versus 79 of 132 baseline. Campaign victories were 19 versus 18. The study retains the current prices while reporting the survival tradeoff for tester review. [Full progression study](balance/R5-PROGRESSION-EVIDENCE.md)
+
+## Release validation
+
+- Build 105 was published from `c1bdb4540a18c955939c76ccfef9f019e8720adf`. The signed APK is 9,744,507 bytes and matches the original TESSEL test certificate, package `com.kreatonik.tessel.debug`, and increasing version code 105.
+- Release run `20261212-104621-c08454bcca2847bfa35520e6c3c1c945` passed 840 Android regression tests, 78 native screenshot tests, 38 Python tests and all 70 integrity pins. Three opt-in Android tests were skipped. The matching `Builds/Logs`, `Builds/Validation` and `Builds/Previews` folders contain test reports and 339 PNGs, including `r4-body-geometry/mounted-hulls.png`.
+- The signed DEX retains the `WorkDatabase_Impl` public no-argument constructor. The public Build 105 APK downloaded with matching SHA-256 `26fe2716ec46636e34a8e3f86ca5f1facd588fa9872ea2738eab211aaf59a9c5`. Build 103 updater discovery, package, version, certificate and the three companion assets were verified. [Experimental release](https://github.com/alphasniper25/Tessel/releases/tag/tessel-test-experimental) · [Build 103 rollback](https://github.com/alphasniper25/Tessel/releases/tag/tessel-test-rollback-103)
+- No physical Android device was attached for this release. In-place installation, real device frame pacing and live two-phone co-op remain open. Source, Wire 40 fixtures, relay pins and server files were checked locally.
