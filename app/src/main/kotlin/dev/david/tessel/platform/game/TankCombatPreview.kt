@@ -16,7 +16,7 @@ import kotlin.math.cos
 import kotlin.math.roundToLong
 import kotlin.math.sin
 
-/** Fit a demonstration of the native weapon layout in the progression inspector. */
+/** Fit a demonstration of the native weapon layout in the class previews. */
 internal class TankCombatPreview(
     val frame: TankEvolution,
     val projectileRadius: Float = if (frame.melee) RamGeometry.baseRadius(frame) else TankWeaponGeometry.baseRadius(frame),
@@ -76,7 +76,7 @@ internal class TankCombatPreview(
         val flight = if (phase == null) .52f else ArsenalPreviewCycle.progress(
             phase, ArsenalPreviewCycle.SHOT_START, ArsenalPreviewCycle.IMPACT_START,
         )
-        val hit = if (phase == null) null else ArsenalPreviewCycle.progress(
+        val hit = if (phase == null) .28f.takeIf { gear.impact >= 0 } else ArsenalPreviewCycle.progress(
             phase, ArsenalPreviewCycle.IMPACT_START, ArsenalPreviewCycle.IMPACT_END,
         )
         val shotRadius = TankWeaponGeometry.shotArtRadius(frame, projectileRadius) * radius / Balance.PLAYER_RADIUS
@@ -141,6 +141,14 @@ internal class TankCombatPreview(
         val accent = ammo?.facet ?: facet
         val seconds = (elapsed ?: 2600L) / 1000f
         val scale = radius * droneRadius / Balance.PLAYER_RADIUS
+        if (gear.impact >= 0) {
+            val phase = elapsed?.let(ArsenalPreviewCycle::phase)
+            val hit = if (phase == null) .28f else ArsenalPreviewCycle.progress(phase, .58f, .90f)
+            if (hit != null) {
+                val reach = orbit * radius
+                impact(canvas, gear, x + aimX * reach, y + aimY * reach, .54f * radius, hit, color)
+            }
+        }
         for (index in 0 until droneCount) {
             val sector = if (fleet) index / 4 else index
             val port = ports[if (fleet) sector else index % ports.size]

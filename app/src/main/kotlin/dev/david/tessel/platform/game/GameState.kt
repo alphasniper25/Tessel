@@ -3,6 +3,7 @@ package dev.david.tessel.platform.game
 import dev.david.tessel.core.content.Difficulty
 import dev.david.tessel.core.content.CardRarity
 import dev.david.tessel.core.content.Scoring
+import dev.david.tessel.core.equipment.ArsenalLoadout
 import dev.david.tessel.core.equipment.ArsenalRunSummary
 import dev.david.tessel.core.sim.Cause
 import dev.david.tessel.core.tutorial.TutorialStep
@@ -75,6 +76,9 @@ class ShopView(
     val rehearsalBossStage:Int=0,
     val arsenal: ArsenalRunSummary? = null,
     val contractDifficulty: dev.david.tessel.core.content.Difficulty? = null,
+    /** The same equipped items and finishes that the current player uses in this run. */
+    val classPreviewEquipment: ArsenalLoadout = ArsenalLoadout.EMPTY,
+    val classPreviewFinishes: List<Int> = emptyList(),
 )
 
 /** One player's column in the run's statistics. */

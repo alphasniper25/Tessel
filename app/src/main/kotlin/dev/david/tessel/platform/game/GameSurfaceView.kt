@@ -2050,6 +2050,8 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             rehearsalBossStage=world.rehearsalBossStage,devPreview=canEditDev(),debugLevels=if(canEditDev())pl.levels[me].toList() else emptyList(),frame=pl.evolution[me],
             ability=s.abilityData(world,me),character=pl.character[me],look=pl.appearance[me],
             arsenal = s.arsenalRunSummary(world, me),
+            classPreviewEquipment = pl.arsenalLoadouts[me],
+            classPreviewFinishes = pl.finishes[me].toList(),
             contractDifficulty = world.difficulty.takeIf {
                 (playingAs == Role.SOLO || world.coopContractsAllowed) && contractAvailable()
             },
@@ -2074,6 +2076,8 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         key = key * 31 + s.rerollPrice
         key = key * 31 + s.stage
         key = key * 31 + s.evolution[me].ordinal
+        key = key * 31 + s.appearance[me].code()
+        key = key * 31 + s.finishes[me].contentHashCode()
         key = key * 31 + (s.ability?.ranks?.contentHashCode()?:0)
         key = key * 31 + (s.ability?.caps?.contentHashCode()?:0)
         key = key * 31 + (s.ability?.opportunityGrades?.hashCode()?:0)
@@ -2156,6 +2160,8 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             runLayers = s.runLayers,
             freeRefreshesLeft = s.freeRefreshesLeft,
             frame=s.evolution[me],ability=s.ability,character=s.character[me],look=s.appearance[me],
+            classPreviewEquipment = client?.view?.players?.arsenalLoadouts?.get(me) ?: ArsenalLoadout.EMPTY,
+            classPreviewFinishes = s.finishes[me].toList(),
             contractDifficulty = s.difficulty.takeIf {
                 s.ability?.contractsOffered == true && campaignId != null && !excludedCampaign && !trainingFlow.value
             },

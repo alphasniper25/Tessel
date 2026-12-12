@@ -48,13 +48,15 @@ internal fun R4TankPreview(
     effectsQuality: EffectsQuality = EffectsQuality.MEDIUM,
     combatPreview: Boolean = false,
     thumbnail: Boolean = false,
+    runFinishes: List<Int> = emptyList(),
 ) {
     val art = remember { TankArt() }
     val effects = remember { ArsenalGearArt() }
     val finishArt = remember { FinishArt() }
     val gear = remember(loadout) { ArsenalGearAppearance.of(loadout) }
-    val finishes = remember(ledger) {
-        ledger?.campaign?.let { book -> IntArray(FinishSlot.entries.size) { book.selected(it) } }
+    val finishes = remember(ledger, runFinishes) {
+        runFinishes.takeIf { it.isNotEmpty() }?.toIntArray()
+            ?: ledger?.campaign?.let { book -> IntArray(FinishSlot.entries.size) { book.selected(it) } }
     }
     val hasCharm = (finishes?.get(FinishSlot.CHARM.ordinal) ?: -1) >= 0
     val aim = ArsenalGearMounts.PREVIEW_AIM

@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.sp
 import dev.david.tessel.core.content.*
 import dev.david.tessel.core.sim.*
 import dev.david.tessel.platform.game.ShopView
+import dev.david.tessel.platform.store.EffectsQuality
 import dev.david.tessel.platform.game.ShopOffer
 import dev.david.tessel.platform.game.TankArt
 import dev.david.tessel.ui.components.*
@@ -354,7 +355,7 @@ fun AbilityRankShop(shop:ShopView,onBuy:(Int)->Unit,onLock:(Int,Boolean)->Unit,s
 
 /** All reward cards remain mandatory and use the original reward transaction. */
 @Composable
-private fun RewardChoices(shop:ShopView,onPerk:(Int)->Unit){
+private fun RewardChoices(shop: ShopView, effectsQuality: EffectsQuality, onPerk: (Int) -> Unit) {
     val c=Theme.colors;val choices=shop.perkOffers.filter{it.id!=TankEvolution.STAY_BASIC&&it.name!="Stay Basic"}
     BoxWithConstraints(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp)).background(c.surface).padding(8.dp)){
         val landscape=maxWidth>=maxHeight*1.4f
@@ -364,7 +365,13 @@ private fun RewardChoices(shop:ShopView,onPerk:(Int)->Unit){
             for(row in choices.chunked(columns))Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
                 for(offer in row)Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(10.dp)).background(c.raised).border(1.dp,c.perk,RoundedCornerShape(10.dp)).padding(7.dp)){
                     FitText(offer.name,16f,c.ink,Modifier.fillMaxWidth(),true,maxLines=2)
-                    if(offer.evolution!=null)EvolutionTankPreview(shop.character,shop.look,offer.evolution,Modifier.weight(.64f).fillMaxWidth().padding(vertical=3.dp))
+                    if (offer.evolution != null) R4TankPreview(
+                        offer.evolution, shop.classPreviewEquipment,
+                        Modifier.weight(.64f).fillMaxWidth().padding(vertical = 3.dp)
+                            .testTag("evolution-preview-${offer.evolution.ordinal}"),
+                        shop.character, shop.look, effectsQuality = effectsQuality, combatPreview = true,
+                        runFinishes = shop.classPreviewFinishes,
+                    )
                     FitText(offer.blurb,13f,c.ink2,Modifier.weight(if(offer.evolution==null)1f else .36f).fillMaxWidth(),maxLines=5)
                     SmallButton(if(offer.evolution!=null)"Choose class" else "Take",{onPerk(offer.id)},Modifier.fillMaxWidth(),enabled=!shop.selfReady,active=true)
                 }
@@ -378,7 +385,9 @@ private fun RewardChoices(shop:ShopView,onPerk:(Int)->Unit){
 @Composable
 fun UpgradeWorkspace(shop:ShopView,vibrate:Boolean,onBuy:(Int)->Unit,onHeal:()->Unit,onReroll:()->Unit,onNext:()->Unit,
     onPerk:(Int)->Unit,onLock:(Int,Boolean)->Unit,onSave:()->Unit,onDev:(()->Unit)?=null,session:UpgradeMapSession=rememberUpgradeMapSession(),xpNotice:String="",
-    onContract: ((dev.david.tessel.core.sim.StageContract) -> Unit)? = null) {
+    onContract: ((dev.david.tessel.core.sim.StageContract) -> Unit)? = null,
+    effectsQuality: EffectsQuality = EffectsQuality.MEDIUM,
+) {
     val c=Theme.colors;val view=LocalView.current
     fun feedback(){if(vibrate)view.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)}
     var tab by rememberSaveable{mutableIntStateOf(0)}
@@ -420,7 +429,7 @@ fun UpgradeWorkspace(shop:ShopView,vibrate:Boolean,onBuy:(Int)->Unit,onHeal:()->
                         PrimaryButton(if(shop.devPreview)"Exit trial" else if(shop.coop)"Save co-op run" else "Save & Exit",onSave)
                     }
                 }
-                pending && tab==0->RewardChoices(shop){feedback();onPerk(it)}
+                pending && tab==0->RewardChoices(shop,effectsQuality){feedback();onPerk(it)}
                 tab==1->TankShopStats(shop)
                 else->AbilityRankShop(shop,{feedback();onBuy(it)},{slot,v->feedback();onLock(slot,v)},session)
             }
