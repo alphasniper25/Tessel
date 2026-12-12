@@ -30,6 +30,21 @@ Promotion and Combined spent means of 5,108 and 5,568 across all shop actions. T
 
 The original pilot's seed `20261213` holdout had 18 wins, 77 defeats, 37 timeouts and 82 stage-20 arrivals in Baseline. Combined had 20 wins, 88 defeats, 24 timeouts and 66 stage-20 arrivals. Sixteen short two-seat engine samples each completed their 180-second tick budget and recorded 172,800 total ticks.
 
+## Incremental-promotion holdout
+
+The corrected pilot compiled integrated production commit `279b0d0` with scoring commit `60ba38f`. Its deterministic buyer compares the production strength difference between source and destination rarity for a promotion. The random buyer still selects randomly. The same seed `20261213` now tests both current production variants under the same spending policy. Because the native source also changed, the effect of this policy change alone cannot be isolated by comparing the two studies.
+
+| Variant | Wins | Defeats | Timeouts | Reached stage 20 | Eligible and affordable visits, stages 6–40 | Engine ticks | Batch wall seconds |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Baseline | 18 | 79 | 35 | 79 / 132 | 1,462 / 2,545 | 8,979,080 | 43.11 |
+| Combined | 19 | 89 | 24 | 64 / 132 | 2,200 / 2,200 | 8,031,207 | 37.66 |
+
+Combined recorded 19 paired stage-20 regressions and four gains. Nine baseline wins were lost and ten new wins appeared. The 95% Wilson win intervals were 8.8–20.5% and 9.4–21.4%. Among Baseline and Combined stage-20 survivors, eight and nine were ordinary pilots respectively, and neither group reached its full effective cap by stage 20.
+
+Combined averaged 49.0 promotions and 68.55 new-rank purchases. Mean promotion spending was 2,974.65, or 55.7% of 5,336.88 mean shop spending. New ranks averaged 2,274.72 and rerolls 79.89. At stage 20, Combined visitors averaged 10,735 coins after shopping and three affordable offers on entry. Baseline visitors averaged 8,794 coins and 0.35 affordable offers. At stage 10, Combined visitors averaged 41.43 in spending on new ranks and 17.40 DPS. Baseline visitors averaged 56.91 and 30.10. These are survivor-specific means. The holdout supports investigating offer composition and purchase order. It did not establish promotion affordability as the cause of the survival difference or test a reduced promotion price.
+
+Incremental holdout exports are under `Builds/Balance/R5-Incremental`.
+
 ## Reproduce the study
 
 Use the [simulation guide](../SIMULATION_GUIDE.md) for seed, variant, income-profile and comparison switches. Run `progression-validate` before using its `income-profile.csv` in `progression-optimize`. Original local CSV, JSON and Markdown exports are under `Builds/Balance/R5-Matched`. Kotlin and Python reports use per-visit denominators and separate modeled trajectories, ended campaigns and timeouts. The alternate-seed stage-six fixture ran 132 cases with the combined rules. The numeric 50/98 tester state in the report was unavailable, so the fixture creates the stage-six empty-shelf shape and sets the observed 263 coins.
