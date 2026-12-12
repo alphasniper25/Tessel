@@ -32,4 +32,25 @@ class DeveloperBulkCrateTest {
         assertEquals(0, ledger.state.value.gold)
         assertEquals(0, ledger.state.value.gems)
     }
+    @Test fun playtestShortcutsGenerateTenHundredAndThousandWithoutInfiniteCurrency() {
+        val file = File(folder.root, "playtest-ledger.dat")
+        val ledger = LedgerStore(file, isolatedPlaytest = true).apply { developerUnlocked = true }
+        val inventoryFile = File(folder.root, "playtest-arsenal.dat")
+        val store = ArsenalStore(inventoryFile, ledger)
+        for (total in listOf(10, 100, 1000)) {
+            var remaining = total
+            while (remaining > 0) {
+                val count = minOf(remaining, ArsenalStore.DEVELOPER_BATCH)
+                val batch = checkNotNull(store.openDeveloperCrateBatch(count, DepotCurrency.GOLD, null))
+                assertEquals(count, batch.size)
+                assertTrue(batch.all { it.testOnly })
+                remaining -= count
+            }
+        }
+        assertEquals(1110, store.state.value.items.size)
+        val reloaded = LedgerStore(file, isolatedPlaytest = true)
+        assertEquals(0, reloaded.state.value.gold)
+        assertEquals(0, reloaded.state.value.gems)
+        assertEquals(store.state.value.items, ArsenalStore(inventoryFile, reloaded).state.value.items)
+    }
 }
