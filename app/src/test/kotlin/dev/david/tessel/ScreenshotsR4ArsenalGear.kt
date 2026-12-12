@@ -86,16 +86,25 @@ class ScreenshotsR4ArsenalGear {
         save(all, "all-33-frames")
     }
 
-    @Test fun incompatibleBarrelAndAmmoLeaveMeleeAndDronePortsUntouched() {
-        val weaponOnly = ArsenalGearAppearance.of(loadout(setOf(ArsenalSlot.BARREL, ArsenalSlot.AMMO)))
+    @Test fun ramUsesBarrelTintWithoutAddingGunOrAmmunitionEffects() {
+        fun render(frame: TankEvolution, gear: ArsenalGearAppearance) =
+            Bitmap.createBitmap(170, 130, Bitmap.Config.ARGB_8888).also {
+                portrait(Canvas(it), frame, gear, 170f, 130f)
+            }
+        val barrel = ArsenalGearAppearance.of(loadout(setOf(ArsenalSlot.BARREL)))
+        val ammo = ArsenalGearAppearance.of(loadout(setOf(ArsenalSlot.AMMO)))
+        val both = ArsenalGearAppearance.of(loadout(setOf(ArsenalSlot.BARREL, ArsenalSlot.AMMO)))
         for (frame in TankEvolution.entries) {
-            val bare = Bitmap.createBitmap(170, 130, Bitmap.Config.ARGB_8888)
-            val fitted = Bitmap.createBitmap(170, 130, Bitmap.Config.ARGB_8888)
-            portrait(Canvas(bare), frame, none, 170f, 130f)
-            portrait(Canvas(fitted), frame, weaponOnly, 170f, 130f)
-            assertEquals(frame.label, frame.melee || frame.drones, bare.sameAs(fitted))
-            bare.recycle()
-            fitted.recycle()
+            val bare = render(frame, none)
+            val withBarrel = render(frame, barrel)
+            val withAmmo = render(frame, ammo)
+            val withBoth = render(frame, both)
+            assertEquals(frame.label, frame.drones, bare.sameAs(withBoth))
+            if (frame.melee) {
+                assertEquals(frame.label, true, bare.sameAs(withAmmo))
+                assertEquals(frame.label, true, withBarrel.sameAs(withBoth))
+            }
+            for (bitmap in listOf(bare, withBarrel, withAmmo, withBoth)) bitmap.recycle()
         }
     }
 
