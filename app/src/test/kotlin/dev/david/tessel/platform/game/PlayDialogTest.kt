@@ -235,10 +235,10 @@ class PlayDialogTest {
         compose.onNodeWithTag("upgrade-map").assertIsDisplayed()
         compose.onNodeWithText("Passives").assertDoesNotExist()
         val shop = game.shop.value!!
-        val offer = shop.offers.first { !it.empty && !it.maxed }
+        val offer = shop.offers.first { !it.empty && !it.maxed && it.affordable }
         compose.onNodeWithText("Offers").assertDoesNotExist()
-        compose.inspectUpgrade(shop.frame, offer.upgradeId)
-        compose.onNodeWithText("Buy ${offer.price}").performClick()
+        compose.onNodeWithTag("upgrade-offer-${offer.slot}").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("upgrade-buy-${offer.slot}").assertIsEnabled().performClick()
         compose.waitUntil(5000) { game.shop.value!!.coins == shop.coins - offer.price }
         assertEquals(offer.level + offer.levels, game.shop.value!!.ability!!.ranks[offer.upgradeId])
     }
