@@ -118,6 +118,38 @@ abstract class CircularTreeScreens {
         ui.runOnIdle { assertTrue(purchased); assertEquals(3, shop.ability!!.ranks[Upgrades.DAMAGE]) }
     }
 
+    @Test fun circularFitWithEmptyMixedAndThirteenSlotLoadouts() {
+        val mixed = ArsenalLoadout(ArsenalSlot.available(ArsenalRarity.EPIC).mapIndexed { i, slot ->
+            val tier = if (slot == ArsenalSlot.BODY) ArsenalRarity.EPIC else ArsenalRarity.entries[i % 4]
+            ArsenalCatalog.generate(i + 1L, i * 19L + 1, slot, tier)
+        })
+        val mythicSlots = ArsenalSlot.available(ArsenalRarity.MYTHIC)
+        val balanced = ArsenalLoadout(mythicSlots.mapIndexed { i, slot ->
+            ArsenalCatalog.generate(i + 1L, i * 29L + 1, slot, ArsenalRarity.MYTHIC)
+        })
+        val concentrated = ArsenalLoadout(mythicSlots.mapIndexed { i, slot ->
+            val sample = ArsenalCatalog.generate(i + 1L, i * 31L + 1, slot, ArsenalRarity.MYTHIC)
+            (1L..500L).asSequence().map { serial ->
+                sample.copy(id = i * 1000L + serial, visualId = null, shiny = null)
+            }.first { it.skillAffinity == Upgrades.REGEN }
+        })
+        assertEquals(13, concentrated.items.size)
+        var shop by mutableStateOf(sample(stock = 0, equipment = ArsenalLoadout.EMPTY))
+        ui.setContent { TesselTheme {
+            UpgradeWorkspace(shop, false, {}, {}, {}, {}, {}, { _, _ -> }, {})
+        } }
+        for ((name, frame, loadout) in listOf(
+            Triple("empty-projectile", TankEvolution.BASIC, ArsenalLoadout.EMPTY),
+            Triple("mixed-drone", TankEvolution.MOTHERSHIP, mixed),
+            Triple("balanced-mythic", TankEvolution.PRISM, balanced),
+            Triple("concentrated-mythic-ram", TankEvolution.RAMMER, concentrated),
+        )) {
+            ui.runOnIdle { shop = sample(stock = 0, frame = frame, equipment = loadout) }
+            ui.onNodeWithTag("upgrade-map").assertIsDisplayed()
+            capture(name)
+        }
+    }
+
     private fun capture(name: String) {
         val image = ui.onRoot().captureToImage().asAndroidBitmap()
         val dir = File(System.getProperty("shots.dir") ?: "docs", "circular-tree/$viewport").apply { mkdirs() }
@@ -128,7 +160,8 @@ abstract class CircularTreeScreens {
         ArsenalCatalog.generate(id, id * 17, ArsenalSlot.ENGINE, ArsenalRarity.MYTHIC)
     }.first { it.skillAffinity == Upgrades.SPEED }))
 
-    private fun sample(stock: Int = 3, promoted: Boolean = false, free: Int = 1, flexible: Boolean = true, direct: Boolean = false): ShopView {
+    private fun sample(stock: Int = 3, promoted: Boolean = false, free: Int = 1, flexible: Boolean = true, direct: Boolean = false,
+        frame: TankEvolution = TankEvolution.BASIC, equipment: ArsenalLoadout = kit): ShopView {
         val cards = listOf(
             ShopOffer(0, "Damage", "", 3, 8, 40, false, true,
                 levels = 0, rarity = CardRarity.EPIC, upgradeId = Upgrades.DAMAGE,
@@ -158,7 +191,7 @@ abstract class CircularTreeScreens {
                 if (id == Upgrades.DAMAGE) mapOf(CardRarity.RARE to 40, CardRarity.EPIC to 80) else emptyMap()
             } else emptyList())
         return ShopView(18, 110, 12, 14, cards, 2, 0, false, 12, cards.isNotEmpty(),
-            freeRefreshesLeft = free, frame = TankEvolution.BASIC, ability = data, classPreviewEquipment = kit)
+            freeRefreshesLeft = free, frame = frame, ability = data, classPreviewEquipment = equipment)
     }
 }
 

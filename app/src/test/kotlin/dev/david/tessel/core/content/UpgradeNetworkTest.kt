@@ -37,11 +37,13 @@ class UpgradeNetworkTest{
                     assertTrue(abs(p.y-graph.centerY)<=graph.height/2f)
                 }
                 for(j in i+1 until edges.size){
-                    assertFalse("${frame.label}: crossing/overlapping edges $edge and ${edges[j]}",intersects(edge,edges[j]))
+                    if (intersects(edge, edges[j]))
+                        fail("${frame.label}: crossing/overlapping edges $edge and ${edges[j]}")
                 }
                 for(node in graph.nodes){
                     if(edge.connects(node.point))continue
-                    assertTrue("${frame.label}: edge $edge touches unrelated rank $node",edge.distanceTo(node.point)>=UpgradeNetwork.EDGE_CLEARANCE-.02f)
+                    if (edge.distanceTo(node.point) < UpgradeNetwork.EDGE_CLEARANCE - .02f)
+                        fail("${frame.label}: edge $edge touches unrelated rank $node")
                 }
             }
         }
@@ -160,23 +162,19 @@ class UpgradeNetworkTest{
             }
         }
     }
-    @Test fun concentratedExtensionsBendWithoutMovingTheBaselineOrCrossingRanks() {
-        for (frame in listOf(TankEvolution.BASIC, TankEvolution.RAMMER, TankEvolution.MOTHERSHIP, TankEvolution.PRISM)) {
+    @Test fun concentratedExtensionsPreserveEveryRankAndKeepTheCircularFit() {
+        for (frame in TankEvolution.entries.filter { it.melee || it.drones || it == TankEvolution.BASIC || it == TankEvolution.PRISM }) {
             val base = UpgradeNetwork.createWithAffinities(frame, enableUtility = true) { 0 }
             val expanded = UpgradeNetwork.createWithAffinities(frame, enableUtility = true) { id ->
                 when (id) {
-                    Upgrades.SPEED -> 47
-                    Upgrades.MAX_HEALTH -> 56
-                    Upgrades.DAMAGE -> 19
+                    Upgrades.REGEN -> 78
                     else -> 0
                 }
             }
             assertEquals(base.width, base.height, 0f)
             assertEquals(0f, base.centerX, 0f)
             assertEquals(0f, base.centerY, 0f)
-            assertEquals(base.width, expanded.width, 0f)
-            assertEquals(expanded.extensionX, expanded.extensionY, 0f)
-            assertTrue(expanded.extensionX > 0f)
+            assertEquals(expanded.width, expanded.height, 0f)
             for (id in listOf(Upgrades.UPGRADE_LUCK, Upgrades.FREE_REROLL)) {
                 val utility = expanded.lanes.single { it.id == id }
                 assertEquals(Upgrades.utilityCapacity(id), utility.nodes.size)
@@ -184,17 +182,22 @@ class UpgradeNetworkTest{
             }
             for (lane in base.lanes) {
                 val detailed = expanded.lanes.single { it.id == lane.id }
-                assertEquals(lane.nodes, detailed.nodes.take(lane.nodes.size))
+                assertEquals(lane.nodes.map { it.rank }, detailed.nodes.take(lane.nodes.size).map { it.rank })
+                assertEquals(lane.baselineCapacity, detailed.baselineCapacity)
+                val radii = detailed.nodes.map { hypot(it.x, it.y) }
+                assertTrue(radii.max() - radii.min() <= 4 * UpgradeNetwork.STEP + .01f)
                 if (detailed.nodes.size > lane.nodes.size + 10)
                     assertTrue("${frame.label}, ${lane.id} uses curved extension links",
                         detailed.rankPaths.drop(lane.nodes.size).any { it.size > 1 })
             }
             for ((i, edge) in expanded.edges.withIndex()) {
                 for (j in i + 1 until expanded.edges.size)
-                    assertFalse("${frame.label}: $edge crosses ${expanded.edges[j]}", intersects(edge, expanded.edges[j]))
+                    if (intersects(edge, expanded.edges[j]))
+                        fail("${frame.label}: $edge crosses ${expanded.edges[j]}")
                 for (node in expanded.nodes) {
                     if (edge.connects(node.point)) continue
-                    assertTrue("${frame.label}: $edge too close to $node", edge.distanceTo(node.point) >= UpgradeNetwork.EDGE_CLEARANCE - .02f)
+                    if (edge.distanceTo(node.point) < UpgradeNetwork.EDGE_CLEARANCE - .02f)
+                        fail("${frame.label}: $edge too close to $node")
                 }
             }
             val outer = expanded.nodes.maxBy { hypot(it.x, it.y) }

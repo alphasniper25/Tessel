@@ -76,7 +76,7 @@ class SkillTreeReworkTest {
         assertEquals(1, loaded.levels[0][id])
     }
 
-    @Test fun legendaryMovementBarrelAddsFiveWithoutMovingBaselineNodes() {
+    @Test fun legendaryMovementBarrelAddsFiveWithoutRemovingBaselineRanks() {
         val w = shop()
         val barrel = (1L..500).asSequence().map {
             ArsenalItem(it, ArsenalArchetype.RAIL_BARREL, ArsenalRarity.LEGENDARY,
@@ -88,9 +88,9 @@ class SkillTreeReworkTest {
             ArsenalUpgradeOpportunities.extraRanks(equipped, TankEvolution.BASIC, id)
         }
         assertEquals(base.nodes.size + 5, expanded.nodes.size)
-        assertEquals(base.nodes.toSet(), expanded.nodes.filter { it in base.nodes }.toSet())
-        assertEquals(base.width, expanded.width)
-        assertEquals(base.height, expanded.height)
+        val ranks = expanded.nodes.map { it.id to it.rank }.toSet()
+        assertTrue(base.nodes.all { (it.id to it.rank) in ranks })
+        assertEquals(expanded.width, expanded.height)
         assertEquals(Upgrades.runCap(Upgrades.SPEED, true), w.shop.rankCapacity(w, 0, Upgrades.SPEED))
         w.players.applyArsenal(0, equipped, newRun = false, progress = ArsenalRunProgress.EMPTY)
         assertEquals(Upgrades.runCap(Upgrades.SPEED, true) + 5, w.shop.rankCapacity(w, 0, Upgrades.SPEED))

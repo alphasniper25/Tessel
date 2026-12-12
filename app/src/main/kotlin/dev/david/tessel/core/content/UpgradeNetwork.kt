@@ -23,10 +23,9 @@ data class UpgradeRankNode(val id: Int, val rank: Int, val x: Float, val y: Floa
 }
 
 data class UpgradeLane internal constructor(
-    val id: Int, val nodes: List<UpgradeRankNode>, val entry: UpgradeMapPoint,
-    val baselineCapacity: Int, internal val start: Float, internal val span: Float,
+    val id: Int, val nodes: List<UpgradeRankNode>, val entrance: List<UpgradeMapEdge>,
+    val baselineCapacity: Int,
 ) {
-    val entrance = UpgradeMapEdge(entry, nodes.first().point)
     val rankPaths = nodes.zipWithNext { a, b -> circlePath(a.point, b.point) }
     val rankEdges = rankPaths.flatten()
 }
@@ -44,7 +43,10 @@ private const val TURN = 6.2831855f
 /** Unit-circle arcs rendered and tested with the same short segments. */
 private fun circlePath(a: UpgradeMapPoint, b: UpgradeMapPoint): List<UpgradeMapEdge> {
     val ring = radius(a)
-    if (abs(ring - radius(b)) > .01f) return listOf(UpgradeMapEdge(a, b))
+    if (abs(ring - radius(b)) > .01f) {
+        val bend = polar((ring + radius(b)) * .5f, angle(a) + .008f)
+        return listOf(UpgradeMapEdge(a, bend, a, b), UpgradeMapEdge(bend, b, a, b))
+    }
     val start = angle(a)
     val sweep = ((angle(b) - start + TURN * 1.5f) % TURN) - TURN * .5f
     val slices = ceil(abs(sweep) / .092f).toInt().coerceAtLeast(2)
@@ -66,7 +68,7 @@ class UpgradeNetwork(
     val lanes = branches.flatMap { it.lanes }
     val nodes = lanes.flatMap { it.nodes }
     val ids = lanes.map { it.id }
-    val edges = branches.flatMap { branch -> branch.trunk + branch.lanes.flatMap { listOf(it.entrance) + it.rankEdges } }
+    val edges = branches.flatMap { branch -> branch.trunk + branch.lanes.flatMap { it.entrance + it.rankEdges } }
 
     companion object {
         const val NODE_RADIUS = 11f
@@ -76,8 +78,27 @@ class UpgradeNetwork(
         private const val JUNCTION_RADIUS = 64f
         private const val OUTER_PADDING = NODE_RADIUS * 2.2f
         private const val GAP = .115f
+        private const val ENTRANCE_TURN = .31f
         private val order = listOf(CardFamily.GUN, CardFamily.RAM, CardFamily.ECONOMY, CardFamily.MOBILITY, CardFamily.HEALTH)
-        private fun weight(capacity: Int) = capacity.toFloat().pow(.72f) + 1.4f
+        private data class Cluster(val id: Int, val baseline: Int, val rows: List<Int>, val inner: Float) {
+            val clearance = asin((STEP * .5f + 1f) / inner)
+            val arc = rows.indices.maxOf { i ->
+                val r = inner + i * STEP
+                (rows[i] - 1) * 2f * asin(STEP / (2f * r))
+            }
+            val width = arc + 2f * clearance
+        }
+
+        private fun cluster(id: Int, count: Int, baseline: Int, inner: Float): Cluster {
+            val bands = minOf(count, if (count > 24) 5 else 3 + id % 2)
+            val weights = List(bands) { i -> inner + i * STEP }
+            val total = weights.sum()
+            val shares = weights.map { (count - bands) * it / total }
+            val rows = shares.map { floor(it).toInt() + 1 }.toMutableList()
+            val priority = shares.indices.sortedByDescending { shares[it] - floor(shares[it]) }
+            repeat(count - rows.sum()) { rows[priority[it]]++ }
+            return Cluster(id, baseline, rows, inner)
+        }
 
         // Offers never determine which lanes or nodes exist.
         @Suppress("UNUSED_PARAMETER")
@@ -92,25 +113,10 @@ class UpgradeNetwork(
 
         internal fun createWithAffinities(
             frame: TankEvolution, enableUtility: Boolean = false, extraRanks: (Int) -> Int,
-        ): UpgradeNetwork {
-            val baseline = build(frame, true, enableUtility) { Upgrades.runCap(it, true) }
-            val branches = baseline.branches.map { branch ->
-                branch.copy(lanes = branch.lanes.map { lane ->
-                    val extra = if (enableUtility && Upgrades.isUtility(lane.id)) 0 else
-                        extraRanks(lane.id).coerceIn(0, 127 - lane.nodes.size)
-                    if (extra == 0) lane else lane.copy(nodes = rankNodes(
-                        lane.id, lane.nodes.size + extra, lane.start, lane.span, lane.nodes,
-                    ))
-                })
-            }
-            val maxOuter = outerRadius(branches)
-            val growth = (maxOuter - baseline.width * .5f).coerceAtLeast(0f)
-            // Keep the baseline fit and permit panning into asymmetric later rings.
-            return UpgradeNetwork(branches, baseline.width, baseline.height, extensionX = growth, extensionY = growth)
+        ): UpgradeNetwork = build(frame, true, enableUtility) { id ->
+            val base = Upgrades.runCap(id, true)
+            base + extraRanks(id).coerceIn(0, 127 - base)
         }
-
-        private fun outerRadius(branches: List<UpgradeBranch>): Float =
-            (branches.flatMap { it.lanes }.maxOfOrNull { radius(it.nodes.last().point) } ?: FIRST_RADIUS) + OUTER_PADDING
 
         private fun build(
             frame: TankEvolution, expandedSolo: Boolean, enableUtility: Boolean, stockCapacity: (Int) -> Int,
@@ -124,25 +130,65 @@ class UpgradeNetwork(
                 }
                 if (ids.isEmpty()) null else family to ids
             }
-            val total = groups.sumOf { group -> group.second.sumOf { weight(capacity(it)).toDouble() } }.toFloat().coerceAtLeast(1f)
+            // Fit every lane into a small number of circular bands. A concentrated
+            // loadout earns angular room instead of extending a radial spoke.
+            var inner = FIRST_RADIUS
+            var clusters: List<Pair<CardFamily, List<Cluster>>>
+            val availableAngle = TURN - GAP * groups.size
+            do {
+                clusters = groups.map { (family, ids) -> family to ids.map { id ->
+                    val base = if (utility(id)) capacity(id) else Upgrades.runCap(id, expandedSolo)
+                    cluster(id, capacity(id), base, inner + (id * 17 % 31))
+                } }
+                inner += STEP
+            } while (clusters.sumOf { (_, lanes) -> lanes.sumOf { it.width.toDouble() } } > availableAngle)
+            val firstBand = inner - STEP
+            val usedAngle = clusters.sumOf { (_, lanes) -> lanes.sumOf { it.width.toDouble() } }.toFloat()
+            val stretch = if (usedAngle > 0f) availableAngle / usedAngle else 1f
             var cursor = -PI.toFloat() * .43f
-            val branches = groups.map { (family, ids) ->
-                val groupWeight = ids.sumOf { weight(capacity(it)).toDouble() }.toFloat()
-                val sectorSpan = (TURN - GAP * groups.size) * groupWeight / total
+            val branches = clusters.map { (family, layouts) ->
                 var begin = cursor + GAP * .5f
+                val sectorSpan = layouts.sumOf { it.width.toDouble() }.toFloat() * stretch
                 val middle = begin + sectorSpan * .5f
-                val joint = polar(JUNCTION_RADIUS, middle)
+                val joint = polar(JUNCTION_RADIUS, middle - ENTRANCE_TURN)
                 val taps = mutableListOf(middle to joint)
-                val lanes = ids.map { id ->
-                    val cap = capacity(id)
-                    val span = sectorSpan * weight(cap) / groupWeight
-                    val nodes = rankNodes(id, cap, begin, span)
+                val lanes = layouts.map { layout ->
+                    val span = layout.width * stretch
+                    val middleAngle = begin + span * .5f
+                    val halfArc = (span * .5f - layout.clearance).coerceAtLeast(0f)
+                    var from = middleAngle - halfArc
+                    var to = middleAngle + halfArc
+                    val nodes = buildList {
+                        for ((row, count) in layout.rows.withIndex()) {
+                            for (i in 0 until count) {
+                                val angle = if (count == 1) from else from + (to - from) * i / (count - 1)
+                                val p = polar(layout.inner + row * STEP, angle)
+                                add(UpgradeRankNode(layout.id, size + 1, p.x, p.y))
+                            }
+                            if (count > 1) {
+                                val previous = from
+                                from = to
+                                to = previous
+                            }
+                        }
+                    }
                     val firstAngle = atan2(nodes.first().y, nodes.first().x)
-                    val firstWithinSector = begin + ((firstAngle - begin + TURN) % TURN)
-                    val entry = if (abs(firstWithinSector - middle) < .00001f) joint else
-                        polar(JUNCTION_RADIUS, firstWithinSector).also { taps += firstWithinSector to it }
-                    val baseline = if (utility(id)) cap else Upgrades.runCap(id, expandedSolo)
-                    UpgradeLane(id, nodes, entry, baseline, begin, span).also { begin += span }
+                    val tapAngle = begin + ((firstAngle - begin + TURN) % TURN)
+                    val entry = if (abs(tapAngle - middle) < .00001f) joint else
+                        polar(JUNCTION_RADIUS, tapAngle - ENTRANCE_TURN).also { taps += tapAngle to it }
+                    val end = nodes.first().point
+                    val points = buildList {
+                        add(entry)
+                        repeat(6) { index ->
+                            val t = (index + 1) / 7f
+                            val remaining = 1f - t
+                            add(polar(JUNCTION_RADIUS + (firstBand - JUNCTION_RADIUS) * t,
+                                firstAngle - ENTRANCE_TURN * remaining * remaining))
+                        }
+                        add(end)
+                    }
+                    val entrance = points.zipWithNext { a, b -> UpgradeMapEdge(a, b, entry, end) }
+                    UpgradeLane(layout.id, nodes, entrance, layout.baseline).also { begin += span }
                 }
                 cursor += sectorSpan + GAP
                 val path = taps.sortedBy { it.first }.map { it.second }.zipWithNext(::circlePath).flatten()
@@ -150,42 +196,11 @@ class UpgradeNetwork(
                 UpgradeBranch(family, joint.x, joint.y, label.x, label.y, lanes,
                     listOf(UpgradeMapEdge(UpgradeMapPoint(0f, 0f), joint)) + path)
             }
-            val diameter = outerRadius(branches) * 2f
+            val diameter = 2f * ((branches.flatMap { it.lanes }.maxOfOrNull { radius(it.nodes.last().point) }
+                ?: FIRST_RADIUS) + OUTER_PADDING)
             return UpgradeNetwork(branches, diameter, diameter)
         }
 
-        private fun rankNodes(
-            id: Int, capacity: Int, start: Float, span: Float, base: List<UpgradeRankNode> = emptyList(),
-        ): List<UpgradeRankNode> = buildList {
-            addAll(base)
-            val center = start + span * .5f
-            var tail = base.lastOrNull()?.let { start + ((angle(it.point) - start + TURN) % TURN) } ?: center
-            var r = base.lastOrNull()?.let { radius(it.point) + STEP } ?:
-                max(FIRST_RADIUS, (NODE_RADIUS + 5f) / sin(span * .5f).coerceAtLeast(.02f) + 1f)
-            while (size < capacity) {
-                val margin = asin(((NODE_RADIUS + 5f) / r).coerceIn(0f, .99f))
-                val pitch = 2f * asin((STEP / (2f * r)).coerceIn(0f, .99f))
-                val low = start + margin
-                val high = start + span - margin
-                val first = if (isEmpty()) {
-                    val count = minOf(capacity, 7, (floor((high - low).coerceAtLeast(0f) / pitch + .0001f).toInt() + 1))
-                    List(count) { center + (it - (count - 1) * .5f) * pitch }
-                } else {
-                    // Each new ring starts directly outside the previous tail. Only the
-                    // arc within that ring bends, so connectors never cut across ranks.
-                    val direction = if (high - tail >= tail - low) 1f else -1f
-                    val reach = if (direction > 0f) high - tail else tail - low
-                    val count = minOf(capacity - size, 7, floor(reach.coerceAtLeast(0f) / pitch + .0001f).toInt() + 1)
-                    List(count) { tail + direction * it * pitch }
-                }
-                for (a in first) {
-                    val point = polar(r, a)
-                    add(UpgradeRankNode(id, size + 1, point.x, point.y))
-                }
-                tail = first.last()
-                r += STEP
-            }
-        }
     }
 }
 

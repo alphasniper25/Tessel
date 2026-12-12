@@ -233,7 +233,7 @@ private fun UpgradeCanvas(
                     val live = byLane[id].orEmpty()
                     fun matching(rank: Int) = live.firstOrNull { it.matchesUpgradeRank(rank, owned) }
                     val active = owned > 0 || live.isNotEmpty() || id == selected
-                    link(listOf(lane.entrance), tint.copy(alpha = if (active) .75f else .38f), 1.dp.toPx())
+                    link(lane.entrance, tint.copy(alpha = if (active) .75f else .38f), 1.dp.toPx())
                     for ((index, path) in lane.rankPaths.withIndex()) {
                         val rank = lane.nodes[index + 1].rank
                         val activeEdge = rank <= owned || matching(rank) != null

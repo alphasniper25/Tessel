@@ -38,8 +38,11 @@ internal fun ShopOffer.matchesUpgradeRank(rank: Int, owned: Int): Boolean {
 
 /** Share the active theme's equipment rarity tokens with the campaign tree. */
 @Composable
-internal fun upgradeRarityPalette(): List<Color> = CardRarity.entries.map { tier ->
-    arsenalRarityTint(ArsenalRarity.entries[tier.ordinal])
+internal fun upgradeRarityPalette(): List<Color> {
+    val uncommon = if (Theme.colors.dark) Color(0xFF75D59B) else Color(0xFF227446)
+    return CardRarity.entries.map { tier ->
+        if (tier == CardRarity.UNCOMMON) uncommon else arsenalRarityTint(ArsenalRarity.entries[tier.ordinal])
+    }
 }
 
 internal fun List<Color>.forRank(data: AbilityShopData, id: Int, rank: Int, unknown: Color): Color =
