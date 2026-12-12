@@ -245,7 +245,9 @@ fun main(args: Array<String>) {
             if (ram) ",start_stage,damage_dealt,effective_dps,damage_ticks,shield_uptime,damage_without_shield,contested_kick_peak" else "")
         for (index in args[3].toInt() until args[4].toInt()) {
             val setup = if (ram) ramScenario(seed, index) else scenario(seed, index, endurance)
-            writer.appendLine((listOf(index) + lab.run(setup)).joinToString(","))
+            // A paired campaign must be independent of earlier cases in its shard.
+            val runner = if (ram) RoleCampaignLab() else lab
+            writer.appendLine((listOf(index) + runner.run(setup)).joinToString(","))
         }
     }
 }
