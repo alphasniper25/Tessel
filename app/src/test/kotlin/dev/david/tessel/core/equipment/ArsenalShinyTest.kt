@@ -60,4 +60,21 @@ class ArsenalShinyTest {
         assertEquals(ArsenalVisualVariant.BARREL_TAPERED,ArsenalVisuals.forItem(vintage.copy(visualId=5)))
         assertEquals(ArsenalVisualVariant.BARREL_SPLIT,ArsenalVisuals.forItem(vintage.copy(visualId=6)))
     }
+
+    @Test fun forgedAndDismantledShinyEquipmentUsesTheSameRulesAndRewards() {
+        val item=ArsenalCatalog.generate(1L,916L,ArsenalSlot.BARREL,ArsenalRarity.LEGENDARY)
+            .copy(shiny=ArsenalShiny.NATURE)
+        val plain=item.copy(shiny=null)
+        val state=ArsenalInventory(items=mapOf(1L to item),nextId=2)
+        val other=state.copy(items=mapOf(1L to plain))
+        val reroll=ArsenalForge.quote(state,1L,ArsenalForgeAction.REROLL)!!
+        val normalReroll=ArsenalForge.quote(other,1L,ArsenalForgeAction.REROLL)!!
+        val changed=ArsenalForge.commit(reroll)!!.item!!
+        assertEquals(item.shiny,changed.shiny)
+        assertEquals(ArsenalForge.commit(normalReroll)!!.item,changed.copy(shiny=null))
+        val salvage=ArsenalForge.quote(state,1L,ArsenalForgeAction.DISMANTLE)!!
+        val normalSalvage=ArsenalForge.quote(other,1L,ArsenalForgeAction.DISMANTLE)!!
+        assertEquals(normalSalvage.goldReward,salvage.goldReward)
+        assertEquals(normalSalvage.gemReward,salvage.gemReward)
+    }
 }

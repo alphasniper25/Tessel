@@ -32,6 +32,7 @@ import dev.david.tessel.core.content.DepotCurrency
 import dev.david.tessel.core.equipment.ArsenalItem
 import dev.david.tessel.core.equipment.ArsenalMarketOffer
 import dev.david.tessel.core.equipment.ArsenalRarity
+import dev.david.tessel.core.equipment.ArsenalVisuals
 import dev.david.tessel.ui.theme.Theme
 
 internal val arsenalDailyOdds = ArsenalRarity.entries.associateWith { it.dailyOdds }
@@ -167,5 +168,10 @@ internal fun ArsenalOdds(odds: Map<ArsenalRarity, Int>) {
                 }
             }
         }
+    }
+    val shiny=ArsenalRarity.entries.filter{(odds[it]?:0)>0 && ArsenalVisuals.shinyChance(it)>0}
+    if(shiny.isNotEmpty()){
+        val rates=shiny.joinToString(" · "){"${it.title} ${ArsenalVisuals.shinyChance(it)}%"}
+        FitText("Shiny chance within rarity · $rates",11f,c.ink2,Modifier.fillMaxWidth(),maxLines=2)
     }
 }
