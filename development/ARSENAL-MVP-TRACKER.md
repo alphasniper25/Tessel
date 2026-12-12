@@ -355,3 +355,15 @@ Build 99 APK Analyzer attributed 8,506,690 defined-code bytes to AndroidX (inclu
 - Among 30 candidate stage-49 store visits, Legendary or Mythic made up 66.7% of recorded owned nodes on average and 97.3% at the highest. Stage-49 mean DPS among arriving bots was 7,232 versus 2,182 for 25 baseline visits. These are surviving synthetic builds. The larger late power increase still needs human playtesting. Neither case ran out of all progression at stages 6 or 20.
 - The native matched reports, individual shop measurements and independent economic holdout are in `Builds/Validation/ProgressionCorrection`. The current public Experimental release is Build 106.
 - Final validation passed 858 Android tests (3 skipped), 42 Python tests and 84 native screenshot tests. The independent holdout covered 528 economy rehearsals. Regression XML and compact and wide previews use run ID `20261212-130935-4ce41cd6c23e454691038302890b8032`.
+
+
+## Experimental Build 107 circular tree release
+
+- Source `760eb6d3a09fabb3c57dac26a6daae97c48550e9` adds compact serpentine clusters and curved entrances to the existing circular tree. Equipment increases the angular space available to its lanes. Compact and wide native previews cover empty, mixed-rarity, balanced Mythic, and concentrated 13-slot Mythic gear. The concentrated Rammer fixture fits all 78 additional ranks.
+- The geometry tests cover every frame and check concentrated affinities across the projectile, drone, and melee families. Rerolls leave the layout fixed. The same transform governs rendering, pan, pinch zoom, and hit testing.
+- Gameplay, saves, telemetry, equipment, and multiplayer code carry forward at the existing checkpoints. The deterministic Balance Lab run matched the previous checkpoint byte-for-byte in both campaign and shop CSVs across 132 cases. Outcomes were 28 wins, 60 defeats, and 44 timeouts over 9,751,066 engine ticks.
+- 858 Android tests and 42 Python tests passed. Three optional Android audits were skipped. Release-run artifacts use ID `20261212-132914-d35c0fd4509f44f9878dbb7b15140fd9`.
+- [Build 106 rollback](https://github.com/alphasniper25/Tessel/releases/tag/tessel-test-rollback-106) preserves the prior APK and matching release assets.
+- All 86 native screenshot tests passed. The signed 9,826,427-byte APK upgraded a Galaxy A56 in place from 106, reached Home with its existing profile and equipped tank, and preserved the completed progression epoch.
+- [Experimental Build 107](https://github.com/alphasniper25/Tessel/releases/tag/tessel-test-experimental) uses the original package and pinned signing certificate. The staged GitHub download matched the local SHA-256 before switching the updater. The native updater then discovered 107 from 106 and downloaded the public APK with SHA-256 `d38f017b5049e487289ff201c6360e05c6c9e726bcff68457d965e544703dc30`.
+- Two-phone multiplayer and on-device telemetry export and performance remain unverified in this release.
