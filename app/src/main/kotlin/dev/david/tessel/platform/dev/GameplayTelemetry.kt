@@ -63,7 +63,7 @@ internal class GameplayTelemetry internal constructor(private val context: Conte
     }
 
     private data class Journal(val capture: Capture, val file: File, val stream: FileOutputStream, val buffer: BufferedWriter,
-        var lines: Int = 0, var bytes: Long = 0, var lastSync: Long = System.nanoTime())
+        var lines: Int = 0, var bytes: Long = 0, var syncedLines: Int = 0, var lastSync: Long = System.nanoTime())
 
     private sealed interface Command {
         val capture: Capture
@@ -161,7 +161,7 @@ internal class GameplayTelemetry internal constructor(private val context: Conte
                             }
                         } else {
                             append(it, item.type, item.stage, item.tick, item.data, item.atMs)
-                            if (System.nanoTime() - it.lastSync >= SYNC_NS) sync(it)
+                            if (item.type == "checkpoint" || System.nanoTime() - it.lastSync >= SYNC_NS) sync(it)
                         }
                     }
                     is Command.End -> if (open?.capture === item.capture) closeOpen(item.outcome, item.stage, item.tick)
@@ -182,7 +182,8 @@ internal class GameplayTelemetry internal constructor(private val context: Conte
 
     private fun periodicSync(journal: Journal) {
         if (open !== journal) return
-        runCatching { sync(journal) }.onFailure { view.update { it.copy(issue = true) } }
+        if (journal.syncedLines != journal.lines)
+            runCatching { sync(journal) }.onFailure { view.update { it.copy(issue = true) } }
         writer.schedule({ periodicSync(journal) }, 2, TimeUnit.SECONDS)
     }
 
@@ -196,6 +197,7 @@ internal class GameplayTelemetry internal constructor(private val context: Conte
     private fun sync(journal: Journal) {
         journal.buffer.flush()
         journal.stream.fd.sync()
+        journal.syncedLines = journal.lines
         journal.lastSync = System.nanoTime()
     }
 
@@ -247,7 +249,14 @@ internal class GameplayTelemetry internal constructor(private val context: Conte
                     val end = input.filePointer
                     input.seek(end - 1)
                     if (input.readByte().toInt() != '\n'.code) break
-                    last = runCatching { JSONObject(text) }.getOrNull() ?: break
+                    val parsed = runCatching { JSONObject(text) }.getOrNull() ?: break
+                    val expected = "${parsed.optString("run")}_${parsed.optString("segment")}.jsonl"
+                    if (expected != file.name || parsed.optInt("schema") != 1 ||
+                        parsed.optInt("seq") != (last?.optInt("seq") ?: 0) + 1 ||
+                        parsed.optInt("tick", -1) < (last?.optInt("tick") ?: 0) ||
+                        parsed.optInt("stage") < 1 || parsed.optString("event").isBlank() ||
+                        last?.optString("event") == "end") break
+                    last = parsed
                     good = end
                 }
                 if (good < size) input.setLength(good)
