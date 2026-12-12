@@ -164,7 +164,7 @@ abstract class MilestoneBClassScreens {
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w740dp-h320dp-land-night-240dpi")
-class ScreenshotsMilestoneBClassesCompact : MilestoneBClassScreens() {
+class ScreenshotsR4MilestoneBClassesCompact : MilestoneBClassScreens() {
     override val viewport = "compact"
 
     @Test fun everyRewardClassUsesTheEquippedHull() = verifyAllClassCandidates()
@@ -173,6 +173,6 @@ class ScreenshotsMilestoneBClassesCompact : MilestoneBClassScreens() {
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w1024dp-h473dp-land-night-240dpi")
-class ScreenshotsMilestoneBClassesWide : MilestoneBClassScreens() {
+class ScreenshotsR4MilestoneBClassesWide : MilestoneBClassScreens() {
     override val viewport = "wide"
 }

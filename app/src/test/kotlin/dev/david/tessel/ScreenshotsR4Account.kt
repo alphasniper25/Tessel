@@ -72,19 +72,19 @@ abstract class R4AccountScreenshotCases {
         ui.onNodeWithText("SELECT ENGINE").assertIsDisplayed()
         ui.onNodeWithTag("r4-draft-tank").assertIsDisplayed()
         ui.onNodeWithText("Tap to preview · Double tap to equip").assertIsDisplayed()
-        // Android dialogs have their own window. Robolectric's Compose capture can crop the
-        // activity underneath that window, so draw the real decor over the captured garage.
-        val picker = ui.runOnIdle {
-            val window = checkNotNull(ShadowDialog.getLatestDialog()?.window)
-            val decor = window.decorView
-            checkNotNull(garage.copy(Bitmap.Config.ARGB_8888, true)).apply {
-                val target = Canvas(this)
-                target.drawARGB((window.attributes.dimAmount * 255).toInt(), 0, 0, 0)
-                target.translate((width - decor.width) / 2f, (height - decor.height) / 2f)
-                decor.draw(target)
-            }
+        save("garage-picker", dialogBitmap(garage))
+    }
+
+    // Dialogs have separate Android windows. Draw the dialog decor over the native activity capture.
+    private fun dialogBitmap(background: Bitmap): Bitmap = ui.runOnIdle {
+        val window = checkNotNull(ShadowDialog.getLatestDialog()?.window)
+        val decor = window.decorView
+        checkNotNull(background.copy(Bitmap.Config.ARGB_8888, true)).apply {
+            val target = Canvas(this)
+            target.drawARGB((window.attributes.dimAmount * 255).toInt(), 0, 0, 0)
+            target.translate((width - decor.width) / 2f, (height - decor.height) / 2f)
+            decor.draw(target)
         }
-        save("garage-picker", picker)
     }
 
     @Test fun equipmentWorkshopShowsThreeColumnsAndEngineSubtypes() {
@@ -101,6 +101,13 @@ abstract class R4AccountScreenshotCases {
         ui.onNodeWithTag("r4-equipment-items").performScrollToKey("workshop-group-${ArsenalSlot.EXHAUST_EFFECT.id}")
         ui.onNodeWithTag("workshop-heading-EXHAUST_EFFECT").assertIsDisplayed()
         capture("workshop-exhaust")
+        ui.onNodeWithTag("workshop-type-ENGINE").performClick()
+        ui.onNodeWithTag("workshop-equipped").performClick().assertIsSelected()
+        val equipped = rootBitmap()
+        save("workshop-equipped", equipped)
+        ui.onNodeWithTag("forge-dismantle-unprotected").assertIsEnabled().performClick()
+        ui.onNodeWithTag("forge-confirm-bulk").assertIsDisplayed()
+        save("workshop-dismantle-review", dialogBitmap(equipped))
     }
 
     @Test fun shopShelves() {
