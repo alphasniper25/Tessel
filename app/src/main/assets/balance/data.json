@@ -1439,10 +1439,12 @@
       "maximumKnockback": 155.0,
       "knockbackLockoutTicks": 42,
       "collarInnerRadius": 21.0,
+      "floatingRamClearance": 19.0,
       "sawSpinUpTicks": 52,
       "sawStallTicks": 34,
       "sawStallMass": 2.4,
-      "sawStalledImpact": 0.22,
+      "sawSingleContactLoad": 1.65,
+      "sawStalledImpact": 0.33,
       "regeneration": {
         "baseRateMultiplier": 1.15,
         "rankRate": 0.075,
@@ -1451,13 +1453,13 @@
         "minimumIntervalTicks": 54
       },
       "frames": {
-        "RAMMER": {"reach":16.0,"headRadius":8.0,"contactTicks":36,"knockback":86.0,"impactScale":1.0,"rotationDegrees":92.0,"targets":2},
-        "SMASHER": {"reach":17.0,"headRadius":7.0,"contactTicks":34,"knockback":90.0,"impactScale":0.76,"rotationDegrees":104.0,"targets":3},
-        "FORTRESS": {"reach":14.0,"headRadius":8.0,"contactTicks":26,"knockback":38.0,"impactScale":0.59,"rotationDegrees":230.0,"targets":4},
-        "SPIKE": {"reach":17.0,"headRadius":8.0,"contactTicks":41,"knockback":116.0,"impactScale":0.73,"rotationDegrees":38.0,"targets":4},
-        "BLITZ": {"reach":15.0,"headRadius":6.5,"contactTicks":26,"knockback":72.0,"impactScale":0.68,"rotationDegrees":146.0,"targets":3},
-        "LANDMINE": {"reach":15.0,"headRadius":9.0,"contactTicks":54,"knockback":145.0,"impactScale":0.65,"rotationDegrees":28.0,"targets":4},
-        "GUARDIAN": {"reach":15.0,"headRadius":9.0,"contactTicks":46,"knockback":95.0,"impactScale":0.63,"rotationDegrees":44.0,"targets":4}
+        "RAMMER": {"reach":17.5,"headRadius":8.5,"contactTicks":35,"knockback":86.0,"impactScale":1.0,"rotationDegrees":92.0,"targets":4},
+        "SMASHER": {"reach":19.0,"headRadius":7.5,"contactTicks":32,"knockback":90.0,"impactScale":0.89,"rotationDegrees":104.0,"targets":5},
+        "FORTRESS": {"reach":15.0,"headRadius":8.0,"contactTicks":26,"knockback":38.0,"impactScale":0.82,"rotationDegrees":230.0,"targets":6},
+        "SPIKE": {"reach":18.0,"headRadius":8.0,"contactTicks":38,"knockback":116.0,"impactScale":0.86,"rotationDegrees":38.0,"targets":6},
+        "BLITZ": {"reach":16.5,"headRadius":7.0,"contactTicks":25,"knockback":72.0,"impactScale":0.85,"rotationDegrees":146.0,"targets":5},
+        "LANDMINE": {"reach":17.0,"headRadius":9.0,"contactTicks":50,"knockback":145.0,"impactScale":0.72,"rotationDegrees":28.0,"targets":6},
+        "GUARDIAN": {"reach":16.0,"headRadius":9.0,"contactTicks":42,"knockback":95.0,"impactScale":0.77,"rotationDegrees":44.0,"targets":6}
       }
     },
     "hull": {

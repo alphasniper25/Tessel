@@ -78,11 +78,11 @@ class RotatingRamTest {
         assertEquals(1,snapshot.droneCommand[1])
         assertEquals(turn,snapshot.aimX[1],.012f)
 
-        w.phase = Phase.SHOP
+        w.adopt(w.tick,w.stage,Phase.SHOP,w.stageTicks,w.playerCount,w.difficulty,-1,0f)
         repeat(4) { w.step(input) }
         assertEquals(turn,p.aimX[1],0f)
         assertFalse(w.commandDrones(1,0,TankEvolution.BLITZ.ordinal))
-        w.phase = Phase.FIGHT
+        w.nextStage()
         assertTrue(w.commandDrones(1,0,TankEvolution.BLITZ.ordinal))
         w.step(input)
         assertEquals(turn,p.aimX[1],0f)
@@ -100,17 +100,22 @@ class RotatingRamTest {
         p.hp[0] = 100
         p.maxHp[0] = 100
         p.shieldCooldown[0] = 180
-        val enemy = w.spawnEnemy(Bestiary.SLAB,p.x[0]-20f,p.y[0])
-        w.enemies.hp[enemy] = 10000f
-        w.enemies.maxHp[enemy] = 10000f
+        val enemies = intArrayOf(w.spawnEnemy(Bestiary.SLAB,p.x[0]-20f,p.y[0]),
+            w.spawnEnemy(Bestiary.SLAB,p.x[0]+20f,p.y[0]))
+        for (enemy in enemies) {
+            w.enemies.hp[enemy] = 10000f
+            w.enemies.maxHp[enemy] = 10000f
+        }
         repeat(GameBalance.Tanks.Ram.sawStallTicks + 4) {
-            w.enemies.x[enemy] = p.x[0]-20f
-            w.enemies.y[enemy] = p.y[0]
-            w.enemies.kx[enemy] = 0f
-            w.enemies.ky[enemy] = 0f
+            for ((index,enemy) in enemies.withIndex()) {
+                w.enemies.x[enemy] = p.x[0]+if(index==0)-20f else 20f
+                w.enemies.y[enemy] = p.y[0]
+                w.enemies.kx[enemy] = 0f
+                w.enemies.ky[enemy] = 0f
+            }
             w.step(input)
         }
-        assertTrue(p.sawSpeed[0] < .6f)
+        assertEquals(0f,p.sawSpeed[0],.001f)
         assertTrue(p.dealt[0] > 0f)
         assertTrue(p.taken[0] > 0)
         assertTrue(p.shieldCooldown[0] > 0)

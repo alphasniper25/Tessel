@@ -1775,22 +1775,23 @@ class World(seed: Long = 1L) {
             RamGeometry.hits(weapon,outer,size,ax,ay,beforeX,beforeY,def.radius)
         if (!hit || encounters.field.contact(pl.x[p],pl.y[p],e.x[j],e.y[j],0f)>=0) return 0f
         val hitAt = e.ramHitAt[p]
-        if (hitAt[j] > tick || pl.ramBudget[p] <= 0) return def.mass
+        val load = min(def.mass,B.Tanks.Ram.sawSingleContactLoad)
+        if (hitAt[j] > tick || pl.ramBudget[p] <= 0) return load
         hitAt[j] = tick + pl.ramContactTicks(p)
         val length = hypot(x,y).coerceAtLeast(.01f)
         val ux = x/length
         val uy = y/length
         val before = pl.dealt[p]
         damageEnemy(j,damage,ux,uy,p,applyKnockback=false)
-        if (pl.dealt[p] <= before) return def.mass
+        if (pl.dealt[p] <= before) return load
         pl.ramBudget[p]--
-        if (e.hp[j] <= 0f || def.boss || e.ramKnockbackAt[j] > tick) return def.mass
+        if (e.hp[j] <= 0f || def.boss || e.ramKnockbackAt[j] > tick) return load
         val remaining = (B.Tanks.Ram.maximumKnockback - hypot(e.kx[j],e.ky[j])).coerceAtLeast(0f)
         val impulse = min(kick/def.mass,remaining)
         e.kx[j] += ux*impulse
         e.ky[j] += uy*impulse
         e.ramKnockbackAt[j] = tick+B.Tanks.Ram.knockbackLockoutTicks
-        return def.mass
+        return load
     }
 
     private fun touchPlayers() {

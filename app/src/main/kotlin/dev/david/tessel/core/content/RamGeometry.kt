@@ -70,7 +70,7 @@ internal object RamGeometry {
 
     fun inner(weapon: RamWeapon): Float = if (weapon.centered) Ram.collarInnerRadius else 0f
 
-    private fun depth(outer: Float, head: Float): Float = minOf(head * 1.24f, outer - Ram.collarInnerRadius)
+    private fun depth(outer: Float, head: Float): Float = minOf(head * 1.55f, outer - Ram.floatingRamClearance)
 
     fun vertexX(weapon: RamWeapon, index: Int, outer: Float, head: Float): Float =
         if (weapon.centered) outlines[weapon.ordinal][index * 2] * outer

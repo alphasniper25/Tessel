@@ -1956,9 +1956,11 @@
             "maximumKnockback": {"type":"number","minimum":50,"maximum":240},
             "knockbackLockoutTicks": {"type":"integer","minimum":20,"maximum":120},
             "collarInnerRadius": {"type":"number","minimum":18,"maximum":24},
+            "floatingRamClearance": {"type":"number","minimum":18,"maximum":22},
             "sawSpinUpTicks": {"type":"integer","minimum":20,"maximum":180},
             "sawStallTicks": {"type":"integer","minimum":20,"maximum":120},
             "sawStallMass": {"type":"number","minimum":0.5,"maximum":8},
+            "sawSingleContactLoad": {"type":"number","minimum":0.5,"maximum":4},
             "sawStalledImpact": {"type":"number","minimum":0,"maximum":0.5},
             "regeneration": {
               "type": "object",
