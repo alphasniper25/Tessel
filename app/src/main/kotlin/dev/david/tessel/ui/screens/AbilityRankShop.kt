@@ -269,6 +269,8 @@ private fun UpgradeCanvas(
                     }
                 }
             }
+            val hr = max(11.dp.toPx(), 28f * scale)
+            val hubClearance = hr + 1.dp.toPx()
             val occupied = mutableListOf<androidx.compose.ui.geometry.Rect>()
             for (branch in map.branches) {
                 val at = pos(branch.labelX, branch.labelY)
@@ -277,24 +279,27 @@ private fun UpgradeCanvas(
                 paint.textSize = sz
                 val half = paint.measureText(title) * .5f + 3.dp.toPx()
                 val halfH = sz * .72f
+                val labelX = if (abs(at.y - hub.y) < hubClearance + halfH) {
+                    if (at.x >= hub.x) max(at.x, hub.x + hubClearance + half)
+                    else min(at.x, hub.x - hubClearance - half)
+                } else at.x
                 var y = at.y
-                var box = androidx.compose.ui.geometry.Rect(at.x - half, y - halfH, at.x + half, y + halfH)
+                var box = androidx.compose.ui.geometry.Rect(labelX - half, y - halfH, labelX + half, y + halfH)
                 val direction = if (at.y >= hub.y) 1f else -1f
                 repeat(6) {
                     if (occupied.any { it.overlaps(box) }) {
                         y += direction * (halfH * 2f + 2.dp.toPx())
-                        box = androidx.compose.ui.geometry.Rect(at.x - half, y - halfH, at.x + half, y + halfH)
+                        box = androidx.compose.ui.geometry.Rect(labelX - half, y - halfH, labelX + half, y + halfH)
                     }
                 }
                 if (occupied.any { it.overlaps(box) }) continue
                 occupied += box
                 paint.color = c.ground.toArgb()
                 paint.style = Paint.Style.STROKE; paint.strokeWidth = 2.8.dp.toPx()
-                drawContext.canvas.nativeCanvas.drawText(title, at.x, y + sz * .34f, paint)
+                drawContext.canvas.nativeCanvas.drawText(title, labelX, y + sz * .34f, paint)
                 paint.style = Paint.Style.FILL
-                text(title, Offset(at.x, y), sz, familyColor(branch.family, c.dark))
+                text(title, Offset(labelX, y), sz, familyColor(branch.family, c.dark))
             }
-            val hr = max(11.dp.toPx(), 28f * scale)
             drawCircle(c.ground, hr, hub)
             drawCircle(c.accent, hr, hub, style = Stroke(1.6.dp.toPx()))
             art.draw(drawContext.canvas.nativeCanvas, hub.x, hub.y, hr * .42f, .8f, -.6f, shop.character,
