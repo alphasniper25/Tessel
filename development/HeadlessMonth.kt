@@ -1,6 +1,8 @@
 package dev.david.tessel.core.sim
 
 import dev.david.tessel.core.content.*
+import dev.david.tessel.core.equipment.ArsenalLoadout
+import dev.david.tessel.core.equipment.ArsenalRunProgress
 import dev.david.tessel.core.stats.*
 import dev.david.tessel.core.rng.Rng
 import java.util.concurrent.Executors
@@ -12,7 +14,7 @@ import kotlin.math.*
  * Synthetic agents, not people. A month is 30 modeled days with one session/day by default.
  * Each focal profile preserves ledger totals, missions and class preference across days.
  * Team runs simulate a second seat locally, not NFC/Wi-Fi. */
-internal class Agent(val skill:Int, val style:Int, private val rng:Rng) {
+internal class Agent(val skill:Int, val style:Int, private val rng:Rng, private val currentRam: Boolean = false) {
     private var heading = rng.range(0f,6.28f)
     private var ax=1f; private var ay=0f; private var mx=0f; private var my=0f; private var fire=false
     private var wait=0
@@ -31,7 +33,16 @@ internal class Agent(val skill:Int, val style:Int, private val rng:Rng) {
                 val err=rng.range(-1f,1f)*when(skill){0->.30f;1->.10f;else->.035f}
                 ax=cos(atan2(dy,dx)+err);ay=sin(atan2(dy,dx)+err);fire=td<pl.range(p)*.96f && rng.nextFloat() > if(skill==0) .16f else .025f
                 if(frame.melee){
-                    if(pl.shieldCooldown[p]==0 || skill==0 && rng.nextFloat()<.40f){mx=ux;my=uy}else {mx=-ux*.85f;my=-uy*.85f}
+                    if (currentRam) {
+                        // Keep the head aimed while using hull health and reach to decide distance.
+                        fire = true
+                        val reach = Balance.PLAYER_RADIUS + pl.ramReach(p) + pl.ramRadius(p)
+                        when {
+                            d > reach * .8f -> { mx = ux; my = uy }
+                            skill > 0 && pl.hp[p] * 3 < pl.maxHp[p] -> { mx = -ux; my = -uy }
+                            else -> { mx = -uy * .28f; my = ux * .28f }
+                        }
+                    } else if(pl.shieldCooldown[p]==0 || skill==0 && rng.nextFloat()<.40f){mx=ux;my=uy}else {mx=-ux*.85f;my=-uy*.85f}
                 } else {
                     val preferred=when(style){0->190f;1->260f;2->340f;else->155f}
                     if(d<preferred){mx=-ux+uy*.35f;my=-uy-ux*.35f}else if(td>pl.range(p)*.8f){mx=dx/td;my=dy/td}else{mx=uy*.8f;my=-ux*.8f}
@@ -80,7 +91,7 @@ internal fun shop(w:World,p:Int,style:Int,skill:Int,rng:Rng,secret:Boolean):Int 
         val k=(0 until SHOP_SLOTS).filter{s.canBuy(w,p,it)}.maxByOrNull { slot ->
             val u=s.item(p,slot);val frame=pl.evolution[p]
             val weight=when(u){Upgrades.DAMAGE->9;Upgrades.FIRE_RATE->if(frame.melee)0 else 8;Upgrades.MAX_HEALTH->9;Upgrades.REGEN->10;Upgrades.PIERCE->7;Upgrades.SPEED->6;Upgrades.WEALTH->5;Upgrades.RAM_DAMAGE->if(frame.melee)10 else 1;Upgrades.SHIELD_RECHARGE->12;Upgrades.DRONE_POWER->10;else->3}
-            weight*s.levelsBought(w,p,slot).toDouble()/s.price(w,p,slot).coerceAtLeast(1)*(if(skill==0) rng.range(.6f,1.4f) else 1f)
+            weight*s.levelsBought(w,p,slot).coerceAtLeast(1).toDouble()/s.price(w,p,slot).coerceAtLeast(1)*(if(skill==0) rng.range(.6f,1.4f) else 1f)
         }
         if(k!=null){if(s.buy(w,p,k))bought++}
         else if(skill==2 && it==1 && s.canReroll(w,p) && pl.coins[p]>s.rerollPrice(w,p)*3)s.reroll(w,p)
@@ -94,7 +105,11 @@ private fun profile(id:Int,days:Int,out:File, maxSeconds:Int) {
         for(day in 1..days){
             val seed=(id+1L)*100003L+day*7919L;val rng=Rng(seed xor 0xCAFE);val w=World(seed);w.reset(team,seed,difficulty)
             for(p in 0 until team){w.players.chooseCharacter(p,if(p==0)cls else CharacterDef.entries[(id+day)%4],difficulty.bonusHp);w.players.missionMask[p]=if(p==0)UpgradeOffers.LEGACY_MASK else 0}
-            val bots=Array(team){p->Agent(skill,(style+p)%4,Rng(seed+p*19))};val input=Array(MAX_PLAYERS){PlayerInput()}
+            if (team == 1) {
+                w.enableExpandedSoloSkills()
+                w.players.applySoloArsenal(ArsenalLoadout.EMPTY, newRun = false, progress = ArsenalRunProgress.EMPTY)
+            } else w.enableCoopCampaignSkills()
+            val bots=Array(team){p->Agent(skill,(style+p)%4,Rng(seed+p*19), currentRam = true)};val input=Array(MAX_PLAYERS){PlayerInput()}
             var purchases=0;var firstCoins=-1;var firstBuy=-1;var peak=0;var steps=0;var tier1="None"
             while(!w.over && steps<maxSeconds*TICK_HZ){
                 if(w.phase==Phase.SHOP){if(w.stage==1)firstCoins=w.players.coins[0];for(p in 0 until team){val n=shop(w,p,(style+p)%4,skill,rng,id%5==0 && p==0);if(p==0){purchases+=n;if(w.stage==1)firstBuy=n}};if(w.stage==5)tier1=w.players.evolution[0].label;w.nextStage()}

@@ -2,6 +2,7 @@
 """Compile and run the production TESSEL core without Gradle tasks, Android or an APK."""
 
 import argparse
+from copy import copy
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 import csv
@@ -30,12 +31,15 @@ COUNTS = {
     "campaign": 16, "calibration": 528, "pickup": 2_000, "loot": 20_000, "forge": 24_000,
     "forge-combat": 1_188, "capacity-combat": 1_584, "role-ai": 1_584, "role-endurance": 48,
     "progression": 792, "ram-combat": 252, "ram-regeneration": 1008,
+    "progression-fast": 1000, "progression-validate": 132, "progression-regression": 132,
 }
 CHUNK = {"equipment": 10_000, "combat": 836, "boss": 40, "campaign": 4,
          "pickup": 500, "loot": 2_000, "calibration": 24, "forge": 2_000, "forge-combat": 24,
          "capacity-combat": 24, "role-ai": 24, "role-endurance": 6, "progression": 66, "ram-combat": 12,
-         "ram-regeneration": 21}
+         "ram-regeneration": 21, "progression-fast": 250, "progression-validate": 16,
+         "progression-regression": 33}
 CALIBRATION_TASKS = ("calibration", "forge-combat", "capacity-combat")
+R5_TASKS = ("progression-fast", "progression-validate", "progression-regression")
 
 
 def atomic_text(path, text):
@@ -210,6 +214,42 @@ internal fun readRoleMetrics(world: World) = List(9) { -1L }"""
             palette = source_root / PALETTE.relative_to(ROOT)
             generated = (core / "balance/GameBalance.kt").read_text(encoding="utf-8")
         lab = [ROOT / "development/RamRegenerationLab.kt", source_root / "development/HeadlessMonth.kt"]
+    if task in R5_TASKS:
+        main = "R5ProgressionLabKt"
+        lab = [ROOT / "development" / file for file in ("R5ProgressionLab.kt", "HeadlessMonth.kt")]
+        if reference:
+            source_root, _ = historical_core(out, reference)
+            core = source_root / CORE.relative_to(ROOT)
+            palette = source_root / PALETTE.relative_to(ROOT)
+            generated = (core / "balance/GameBalance.kt").read_text(encoding="utf-8")
+        shop = (core / "sim/Shop.kt").read_text(encoding="utf-8")
+        world = (core / "sim/World.kt").read_text(encoding="utf-8")
+        current_api = "fun isPromotion(" in shop and "fun structuralCapacity(" in shop and "fun futureProgression(" in shop
+        if current_api and "progressionPromotions" in world and "progressionAffinities" in world:
+            bindings = """internal fun configureR5(world: World, variant: String) {
+    world.progressionPromotions = variant in setOf("promotion", "combined")
+    world.progressionAffinities = variant in setOf("affinity", "combined")
+}
+internal fun r5Promotion(w: World, p: Int, slot: Int) = w.shop.isPromotion(p, slot)
+internal fun r5Capacity(w: World, p: Int, id: Int) = w.shop.structuralCapacity(w, p, id)
+internal fun r5Future(w: World, p: Int) = w.shop.futureProgression(w, p)
+internal fun r5Affinity(item: dev.david.tessel.core.equipment.ArsenalItem) = item.skillAffinity
+"""
+        else:
+            bindings = """internal fun configureR5(world: World, variant: String) {
+    require(variant == "baseline") { "This source has no production promotion and affinity API" }
+}
+internal fun r5Promotion(w: World, p: Int, slot: Int) = false
+internal fun r5Capacity(w: World, p: Int, id: Int) = w.shop.rankCapacity(w, p, id)
+internal fun r5Future(w: World, p: Int) = (0 until dev.david.tessel.core.content.Upgrades.count).any {
+    w.shop.offered(w, p, it) && r5Capacity(w, p, it) > w.players.levels[p][it]
+}
+internal fun r5Affinity(item: dev.david.tessel.core.equipment.ArsenalItem) = -1
+"""
+        binding_id = hashlib.sha256(bindings.encode()).hexdigest()[:12]
+        adapter = out / f"r5-adapter-{binding_id}.kt"
+        atomic_text(adapter, '@file:Suppress("UNUSED_PARAMETER")\npackage dev.david.tessel.core.sim\n' + bindings)
+        lab.append(adapter)
     sources = [p for p in sorted(core.rglob("*.kt")) if p.name != "GameBalance.kt"] + [palette] + lab
     digest = hashlib.sha256(generated.encode())
     for path in sources + [Path(__file__)]:
@@ -244,18 +284,24 @@ def rows(path):
 
 
 def make_shard(entry):
-    command, kind, mode, seed, start, end, folder = entry
+    command, kind, mode, seed, start, end, folder, extra, deadline = entry
     target = folder / f"{start:07d}-{end:07d}.csv"
     if target.exists() and sum(1 for _ in rows(target)) == end - start:
         return target, True
+    if deadline and time.monotonic() >= deadline:
+        return None
     # Each invocation uses a separate temporary file. Completed shards are immutable and can resume.
     with tempfile.NamedTemporaryFile(dir=folder, suffix=".partial", delete=False) as file:
         placeholder = Path(file.name)
     try:
         log = target.with_suffix(".log")
-        with log.open("w", encoding="utf-8") as error:
-            result = subprocess.run([*command, kind, mode, str(seed), str(start), str(end), str(placeholder)],
-                                    cwd=ROOT, stdout=error, stderr=subprocess.STDOUT, check=False)
+        try:
+            with log.open("w", encoding="utf-8") as error:
+                timeout = max(0.01, deadline - time.monotonic()) if deadline else None
+                result = subprocess.run([*command, kind, mode, str(seed), str(start), str(end), str(placeholder), *extra],
+                                        cwd=ROOT, stdout=error, stderr=subprocess.STDOUT, check=False, timeout=timeout)
+        except subprocess.TimeoutExpired:
+            return None
         if result.returncode or sum(1 for _ in rows(placeholder)) != end - start:
             raise RuntimeError(f"{kind} cases {start} through {end - 1} failed. See {log}")
         os.replace(placeholder, target)
@@ -276,7 +322,25 @@ def summary(kind, data):
         return {"mean": round(statistics.fmean(values), 4), "max": values[-1],
                 "p95": values[math.ceil(0.95 * len(values)) - 1]}
 
-    if kind == "progression":
+    if kind in R5_TASKS:
+        fields = ("ticks", "end_stage", "purchases", "promotions", "rerolls", "spent", "first_cap",
+                  "first_unaffordable", "longest_unaffordable", "abilities", "calibrated_shops")
+        result["outcomes"] = dict(Counter(row["outcome"] for row in data))
+        result["ticks"] = sum(int(row["ticks"]) for row in data)
+        groups = {}
+        for row in data:
+            key = ":".join(row[field] for field in ("target_frame", "difficulty", "gear"))
+            group = groups.setdefault(key, Counter())
+            group.update(runs=1, victories=row["outcome"] == "victory", defeats=row["outcome"] == "defeat",
+                         timeouts=row["outcome"] == "timeout", purchases=int(row["purchases"]),
+                         promotions=int(row["promotions"]), reached_20=int(row["end_stage"]) >= 20,
+                         cap_by_20=0 < int(row["first_cap"]) <= 20)
+        result["cohorts"] = groups
+        result["sample_fingerprint"] = hashlib.sha256(
+            "\n".join(f"{row['case']},{row['seed']}" for row in data).encode()).hexdigest()
+        result["failure_seeds"] = [int(row["seed"]) for row in data
+                                   if row["outcome"] == "defeat" or int(row["longest_unaffordable"]) >= 3][:30]
+    elif kind == "progression":
         fields = tuple(field for field in data[0] if field.rsplit("_", 1)[-1].isdigit())
     elif kind == "ram-regeneration":
         fields = ("starting_regen_hp_s", "mean_regen_hp_s", "regenerated_hp", "realized_injured_hp_s",
@@ -417,6 +481,36 @@ def summary(kind, data):
     return result
 
 
+R5_STAGES = ("stage", "frame", "owned", "capacity", "stage_ranks", "offers", "affordable", "promotion_offers",
+             "future", "purchases", "promotions", "rerolls", "free_upgrades", "income", "spent", "coins",
+             "dps", "dps_delta", "hp", "max_hp", "cumulative_hits", "boss_ticks")
+
+
+def r5_stage_report(output, data):
+    stage_aggregate = {}
+    heads = ("case", "seed", "difficulty", "gear", "policy")
+    with (output / "shops.partial").open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.writer(stream)
+        writer.writerow((*heads, *R5_STAGES))
+        with (output / "income-profile.partial").open("w", newline="", encoding="utf-8") as calibration:
+            income_writer = csv.writer(calibration)
+            income_writer.writerow(("difficulty", "stage", "income"))
+            for sample in data:
+                for visit in filter(None, sample["shops"].split("|")):
+                    row = dict(zip(R5_STAGES, visit.split(":"), strict=True))
+                    writer.writerow([*(sample[field] for field in heads), *row.values()])
+                    stage = int(row["stage"])
+                    if sample["outcome"] != "modeled":
+                        income_writer.writerow((sample["difficulty"], stage, row["income"]))
+                    stats = stage_aggregate.setdefault(stage, Counter())
+                    stats.update(visits=1, eligible=int(row["stage_ranks"]) > 0 or int(row["promotion_offers"]) > 0,
+                                 affordable=int(row["affordable"]) > 0, filled=int(row["offers"]) > 0,
+                                 cap=int(row["future"]) == 0, promotions=int(row["promotions"]))
+    os.replace(output / "shops.partial", output / "shops.csv")
+    os.replace(output / "income-profile.partial", output / "income-profile.csv")
+    return dict(sorted(stage_aggregate.items()))
+
+
 def simulate(options, config, generated):
     started = time.monotonic()
     fingerprint, command = artifact(options.out, generated, options.task, options.reference)
@@ -424,13 +518,19 @@ def simulate(options, config, generated):
     observed = subprocess.check_output([*command, "checksum", options.mode, "0", "0", "0"], text=True).strip()
     if not options.reference and observed != config_checksum(config):
         raise RuntimeError("The JVM balance checksum differs from the requested master's checksum.")
-    name = f"{options.mode}-{options.seed}-{fingerprint[:12]}-{options.task}"
+    r5 = options.task in R5_TASKS
+    mode = options.variant if r5 else options.mode
+    income = options.income_profile.resolve() if options.income_profile else None
+    tag = hashlib.sha256(income.read_bytes()).hexdigest()[:12] if income else "rehearsal"
+    extra = (options.cohort, str(options.seconds_per_run), str(income) if income else "") if r5 else ()
+    suffix = f"-{options.cohort}-{options.seconds_per_run}-{tag}" if r5 else ""
+    name = f"{mode}-{options.seed}-{fingerprint[:12]}-{options.task}{suffix}"
     output = options.out / name
     output.mkdir(parents=True, exist_ok=True)
     if options.task in ("full", "quick"):
         counts = {kind: count for kind, count in COUNTS.items()
                   if kind not in (*CALIBRATION_TASKS, "forge", "role-ai", "role-endurance", "progression", "ram-combat",
-                                 "ram-regeneration")} if options.task == "full" else {
+                                 "ram-regeneration", *R5_TASKS)} if options.task == "full" else {
             "equipment": 360, "combat": 132, "boss": 40, "campaign": 4, "pickup": 132, "loot": 80,
         }
     elif options.task == "economy":
@@ -438,15 +538,18 @@ def simulate(options, config, generated):
     else:
         counts = {options.task: options.samples or COUNTS[options.task]}
     results = {}
+    deadline = started + options.time_budget if options.time_budget else None
     with ThreadPoolExecutor(max_workers=options.workers) as workers:
         for kind, count in counts.items():
             phase = time.monotonic()
             shard_folder = output / "checkpoints" / kind
             shard_folder.mkdir(parents=True, exist_ok=True)
-            jobs = ((command, kind, options.mode, options.seed, start, min(start + CHUNK[kind], count), shard_folder)
+            jobs = ((command, kind, mode, options.seed, start, min(start + CHUNK[kind], count), shard_folder, extra, deadline)
                     for start in range(0, count, CHUNK[kind]))
-            shards = list(workers.map(make_shard, jobs))
+            shards = [item for item in workers.map(make_shard, jobs) if item is not None]
             samples = [row for shard, _ in shards for row in rows(shard)]
+            if not samples:
+                raise RuntimeError("The study budget expired before a complete shard. Increase --time-budget or resume.")
             report_csv = output / f"{kind}.csv"
             csv_temp = report_csv.with_suffix(".partial")
             with csv_temp.open("w", newline="", encoding="utf-8") as stream:
@@ -456,15 +559,30 @@ def simulate(options, config, generated):
             os.replace(csv_temp, report_csv)
             results[kind] = summary(kind, samples)
             results[kind].update(seconds=round(time.monotonic() - phase, 2),
-                                 cached_shards=sum(cached for _, cached in shards), shards=len(shards))
-            print(f"{kind}: {count:,} scenarios in {results[kind]['seconds']:.2f} s", flush=True)
+                                 cached_shards=sum(cached for _, cached in shards), shards=len(shards), scheduled=count)
+            if r5:
+                results[kind]["stages"] = r5_stage_report(output, samples)
+                performance = [match.groups() for shard, _ in shards
+                               if (match := re.search(r"R5_WORKER (\d+) (\d+)", shard.with_suffix(".log").read_text()))]
+                results[kind]["worker_cpu_seconds"] = round(sum(int(cpu) for cpu, _ in performance) / 1e9, 3)
+                results[kind]["max_worker_heap_pool_peak_bytes"] = max((int(heap) for _, heap in performance), default=0)
+                results[kind]["scenarios_per_second"] = (
+                    round(len(samples) / max(0.01, time.monotonic() - phase), 2)
+                    if not results[kind]["cached_shards"] else None)
+            print(f"{kind}: {len(samples):,}/{count:,} scenarios in {results[kind]['seconds']:.2f} s", flush=True)
     report = {"configuration": str(options.config) if not options.reference else options.reference, "config_checksum": observed, "source_fingerprint": fingerprint,
-              "mode": options.mode, "seed": options.seed, "workers": options.workers,
+              "mode": mode, "seed": options.seed, "workers": options.workers,
               "compile_or_cache_seconds": round(compile_seconds, 2), "results": results}
+    if r5:
+        report.update(cohort=options.cohort, seconds_per_run=options.seconds_per_run, income_profile=tag)
     if options.against:
         baseline = load(options.against)
         if baseline["seed"] != options.seed:
             raise ValueError("Comparative runs must use the same seed.")
+        if r5 and (any(baseline.get(field) != report[field] for field in ("cohort", "seconds_per_run", "income_profile"))
+                   or baseline["results"].get(options.task, {}).get("sample_fingerprint") !=
+                   results[options.task]["sample_fingerprint"]):
+            raise ValueError("R5 comparison requires identical case IDs, seeds, cohort, time cap and income profile.")
         report["comparison"] = {
             kind: {metric: round(value["mean"] - baseline["results"][kind]["metrics"][metric]["mean"], 4)
                    for metric, value in result["metrics"].items() if metric in baseline["results"][kind]["metrics"]}
@@ -473,7 +591,7 @@ def simulate(options, config, generated):
         }
     atomic_text(output / "report.json", json.dumps(report, indent=2) + "\n")
     notes = ["# TESSEL balance simulation", "",
-             f"Mode `{options.mode}`, seed `{options.seed}`, {options.workers} workers.",
+             f"Mode `{mode}`, seed `{options.seed}`, {options.workers} workers.",
              f"Balance checksum `{observed}`.",
              f"Native Kotlin preparation took {compile_seconds:.2f} seconds.", "",
              "| Suite | Samples | Wall seconds | Cached shards |",
@@ -484,7 +602,23 @@ def simulate(options, config, generated):
         notes += ["", "## Mean change versus the paired baseline", "", "| Suite | Metric | Delta |", "|---|---|---:|"]
         for kind, metrics in report["comparison"].items():
             notes.extend(f"| {kind} | {metric} | {value:+.4f} |" for metric, value in metrics.items())
-    if "forge" in results:
+    if r5:
+        result = results[options.task]
+        notes += ["", "## Campaign measurements", "",
+                  ", ".join(f"{key}: {value:,}" for key, value in result["outcomes"].items()),
+                  f"Engine ticks: {result['ticks']:,}.",
+                  f"Worker CPU: {result['worker_cpu_seconds']:.2f} seconds.",
+                  f"Largest worker's sum of JVM heap pool peaks: {result['max_worker_heap_pool_peak_bytes']:,} bytes.", "",
+                  "| Stage | Visits | Eligible action | Affordable offer | Filled shelves | Fully exhausted | Promotions bought |",
+                  "|---|---:|---:|---:|---:|---:|---:|"]
+        for stage, row in result["stages"].items():
+            if stage in (1, 6, 10, 20, 30, 40, 49, 50):
+                notes.append(f"| {stage} | {row['visits']:,} | {row['eligible']:,} | {row['affordable']:,} | "
+                             f"{row['filled']:,} | {row['cap']:,} | {row['promotions']:,} |")
+        notes += ["", "Each denominator counts visits reaching that shop. Rehearsal models run zero combat ticks.",
+                  "A victory or defeat is an ended engine campaign. A timeout only reached the case's tick budget.",
+                  "The per-case CSV has seeds and outcomes. Shops.csv contains progression and combat measures per visit."]
+    elif "forge" in results:
         notes += ["", "## Forge outcomes by rarity", "",
                   "| Rarity | Goal rate | Gold when met | Gems when met | Repairs | Maximum resale share |",
                   "|---|---:|---:|---:|---:|---:|"]
@@ -502,6 +636,48 @@ def simulate(options, config, generated):
               "The baseline mode limits equipment builds to the original six slots. This experiment measures game behavior on the JVM."]
     atomic_text(output / "report.md", "\n".join(notes) + "\n")
     print(output / "report.md")
+    return report
+
+
+def screen_progression(options, config, generated):
+    """Compare the verified production feature variants without touching master JSON."""
+    candidate = copy(options)
+    candidate.task = "progression-fast"
+    candidate.against = None
+    if candidate.time_budget:
+        candidate.time_budget /= 4
+    screen = {}
+    fingerprint = None
+    for candidate.variant in ("baseline", "promotion", "affinity", "combined"):
+        result = simulate(candidate, config, generated)["results"]["progression-fast"]
+        if fingerprint is not None and result["sample_fingerprint"] != fingerprint:
+            raise ValueError("The study budget produced different case coverage across variants. Resume with more time.")
+        fingerprint = result["sample_fingerprint"]
+        window = [row for stage, row in result["stages"].items() if 6 <= stage <= 40]
+        visits = sum(row["visits"] for row in window)
+        groups = result["cohorts"].values()
+        reached = sum(group["reached_20"] for group in groups)
+        capped = sum(group["cap_by_20"] for group in groups)
+        screen[candidate.variant] = {
+            "trajectories": result["samples"],
+            "shop_visits_6_to_40": visits,
+            "meaningful_visit_fraction": sum(row["eligible"] for row in window) / max(1, visits),
+            "affordable_visit_fraction": sum(row["affordable"] for row in window) / max(1, visits),
+            "not_capped_by_20_fraction": 1 - capped / max(1, reached),
+            "mean_promotions": result["metrics"]["promotions"]["mean"],
+        }
+    dimensions = ("meaningful_visit_fraction", "affordable_visit_fraction", "not_capped_by_20_fraction")
+    likely = [name for name, value in screen.items() if not any(
+        name != other and all(alternate[key] >= value[key] for key in dimensions) and
+        any(alternate[key] > value[key] for key in dimensions)
+        for other, alternate in screen.items()
+    )]
+    output = options.out / f"progression-screen-{options.seed}-{config_checksum(config)[:12]}"
+    output.mkdir(parents=True, exist_ok=True)
+    atomic_text(output / "report.json", json.dumps({
+        "seed": options.seed, "screen": screen, "pareto_variants": likely,
+    }, indent=2) + "\n")
+    print(output / "report.json")
 
 
 def optimize(options, config):
@@ -550,7 +726,7 @@ def optimize(options, config):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("task", choices=("quick", "full", "economy", "optimize", *COUNTS))
+    parser.add_argument("task", choices=("quick", "full", "economy", "optimize", "progression-optimize", *COUNTS))
     parser.add_argument("--config", type=Path, default=ASSET)
     parser.add_argument("--out", type=Path, default=ROOT.parent / "Builds/Balance")
     parser.add_argument("--mode", choices=("base", "garage"), default="garage")
@@ -559,10 +735,19 @@ def main():
     parser.add_argument("--seed", type=int, default=20261210)
     parser.add_argument("--samples", type=int)
     parser.add_argument("--workers", type=int, default=min(4, os.cpu_count() or 1))
+    parser.add_argument("--variant", choices=("baseline", "promotion", "affinity", "combined"), default="baseline")
+    parser.add_argument("--cohort", choices=("stratified", "empty", "team"), default="stratified")
+    parser.add_argument("--seconds-per-run", type=int, default=2100)
+    parser.add_argument("--time-budget", type=float)
+    parser.add_argument("--income-profile", type=Path)
     options = parser.parse_args()
     if not 1 <= options.workers <= 8 or options.samples is not None and options.samples < 1:
         parser.error("Use positive sample counts and 1–8 workers.")
-    if options.reference and options.task not in ("forge", *CALIBRATION_TASKS, "role-ai", "role-endurance", "progression",
+    if not 1 <= options.seconds_per_run <= 3600 or options.time_budget is not None and (
+        not math.isfinite(options.time_budget) or options.time_budget <= 0
+    ):
+        parser.error("Use 1–3600 game seconds per run and a positive study time budget.")
+    if options.reference and options.task not in ("forge", *CALIBRATION_TASKS, *R5_TASKS, "role-ai", "role-endurance", "progression",
                                                   "ram-combat", "ram-regeneration"):
         parser.error("--reference is only available for comparative benchmarks")
     options.out = options.out.resolve()
@@ -572,6 +757,8 @@ def main():
     generated = generate(config, load(SCHEMA))
     if options.task == "optimize":
         optimize(options, config)
+    elif options.task == "progression-optimize":
+        screen_progression(options, config, generated)
     else:
         simulate(options, config, generated)
 

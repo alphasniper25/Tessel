@@ -28,6 +28,23 @@ Baseline mode builds with the original six slots. Garage mode uses the shared na
 
 The optimizer screens changes to rarity weights using matched Monte Carlo rolls and holds Legendary and Mythic odds fixed. Candidate data under the output directory is temporary. Compare it in the JVM before promoting it. Each wave is a timed combat sample. Boss rehearsals use native pre-fight preparation with estimated skipped-stage earnings, and campaign pilots are synthetic. Survival at the time limit differs from completion. Device frame timing and player behavior require separate playtests.
 
+## R5 progression studies
+
+```powershell
+python -B tools/balance/simulate.py progression-regression --variant combined --seed 20261212
+python -B tools/balance/simulate.py progression-validate --variant baseline --seed 20261212 --samples 132
+python -B tools/balance/simulate.py progression-fast --variant combined --seed 20261212 --samples 1000 --income-profile <native-output>/income-profile.csv
+python -B tools/balance/simulate.py progression-optimize --seed 20261212 --samples 132
+```
+
+The fast run samples all class and difficulty pairs and uses the real production shop, including purchases, rerolls and promotions. It visits shops using the native boss rehearsal and runs zero combat ticks. Supply measured per-stage earnings from a native engine run to bootstrap shop budgets by difficulty and stage. Stages without income observations use the rehearsal estimate. Native full runs start in Basic, try to evolve toward the recorded target class and run actual combat from stage one. A target class differs from a reached class. `--cohort empty` combines zero gear and zero upgrade buying as a negative control. `--cohort team` uses two local engine seats in native runs. This measures neither relay nor Nearby.
+
+The default cohort stratifies reaction and spending policies, plus zero gear, all six body rarities and optimized Mythic gear. Current affinity builds search stable legal item identities for stacked Regeneration affinity. High-tier cases seed the existing production mastery profile. The trace reports actual technique activations. The pilots approximate player decisions, including independent ram aim and movement when the shield is depleted.
+
+`--variant baseline|promotion|affinity|combined` controls the production switches. Reuse the same seed and income profile for matched comparisons with `--against`. A historical `--reference 507d6f3` uses that commit's balance and production code with the current pilot. The optimizer returns non-dominated variants for offer availability, affordability and early cap rates. It neither tunes nor modifies the master JSON. Use a separate seed for a holdout and run screened finalists through `progression-validate`.
+
+The output includes per-case CSV, per-shop CSV, engine income samples, JSON and Markdown. Shop denominators are conditioned on reaching the shop. Engine outcomes separate victory, defeat and timeout. Rehearsal cases are labeled modeled. CLI seconds cap native simulation time. The study wall budget includes compiler preparation, and completed shards can resume. JVM heap pool peaks are a memory-pressure indicator and do not measure total process RSS. Multi-million-case runs need a measured time and storage budget. The focused regression also stages a representative Easy Rammer shop at stage six with 263 coins and an empty shelf. It verifies that the production rules still report useful future progression. Its state is synthetic.
+
 ## Synthetic beta harness
 
 Run with JDK 17+ and Kotlin CLI from the repository root. No Android APK is needed; production `World.step` runs at 60 ticks/second. No invincibility, developer stats, forced wins, or skipped stages in the campaign harness. The separate smoke test uses fixtures to exercise otherwise rare states.
