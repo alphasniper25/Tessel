@@ -1,6 +1,9 @@
 package dev.david.tessel.core.net
 
 import dev.david.tessel.core.content.Balance
+import dev.david.tessel.core.content.Bestiary
+import dev.david.tessel.core.content.RamGeometry
+import dev.david.tessel.core.content.TankEvolution
 import dev.david.tessel.core.content.Upgrades
 import dev.david.tessel.core.sim.Bot
 import dev.david.tessel.core.sim.Events
@@ -147,6 +150,44 @@ class CoopLoopTest {
         run(0.5f)
         assertEquals(client.view.players.x[CLIENT], world.players.x[CLIENT], 1f)
         assertTrue(world.players.x[CLIENT] > startX + Balance.PLAYER_SPEED * 0.8f)
+    }
+
+    @Test
+    fun localLoopbackDeliversRamModeAndOnlyTheHostAppliesWeaponDamage() {
+        val p = world.players
+        val frame = TankEvolution.SMASHER
+        world.spawning = false
+        p.evolution[CLIENT] = frame
+        p.shieldCooldown[CLIENT] = TICK_HZ * 10
+        run(.25f,hostDrivesBot=false)
+        assertEquals(frame,client.latest!!.evolution[CLIENT])
+        client.action(Wire.DRONE_COMMAND,(frame.ordinal shl 2) or 1)
+        run(.45f,hostDrivesBot=false)
+        assertEquals(1,p.ramCommand(CLIENT))
+        assertEquals(1,client.latest!!.droneCommand[CLIENT])
+        assertEquals(0,client.latest!!.droneCommand[HOST_PLAYER])
+        assertTrue(p.aimY[CLIENT] > .2f)
+        val radius = RamGeometry.outer(frame,p.ramRadius(CLIENT))
+        val index = world.spawnEnemy(Bestiary.SLAB,p.x[CLIENT]+radius*p.aimX[CLIENT],p.y[CLIENT]+radius*p.aimY[CLIENT])
+        world.enemies.hp[index] = 1000f
+        world.enemies.maxHp[index] = 1000f
+        run(.24f,hostDrivesBot=false)
+        assertTrue(p.dealt[CLIENT] > 0f)
+        assertEquals(0f,p.dealt[HOST_PLAYER],0f)
+        assertTrue(p.shieldCooldown[CLIENT] > 0)
+        assertEquals(0,world.bullets.count)
+        client.action(Wire.DRONE_COMMAND,TankEvolution.FORTRESS.ordinal shl 2)
+        run(.2f,hostDrivesBot=false)
+        assertEquals(1,p.ramCommand(CLIENT))
+        paused = true
+        val frozen = p.aimY[CLIENT]
+        run(.2f,hostDrivesBot=false)
+        assertEquals(frozen,p.aimY[CLIENT],0f)
+        paused = false
+        client.action(Wire.DRONE_COMMAND,frame.ordinal shl 2)
+        run(.4f,hostDrivesBot=false)
+        assertEquals(0,p.ramCommand(CLIENT))
+        assertEquals(0,client.latest!!.droneCommand[CLIENT])
     }
 
     @Test
