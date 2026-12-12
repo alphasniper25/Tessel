@@ -94,7 +94,11 @@ class LayeredProgressionTest{
         for(t in GeneralTrack.entries.take(GeneralProgress.LEGACY_TRACKS)){
             assertTrue(l.buyLayer(t));repeat(3){assertTrue(l.buyRepeat(t))}
         }
-        val old=l.write().let{it.copyOf(it.size-((Ledger.V6_TAIL+(Ledger.V7_EXTRA+dev.david.tessel.core.stats.CampaignBook.BYTES))-Ledger.V5_TAIL)).also{b->b[2]=5}}
+        val encoded = l.write()
+        assertEquals(13, encoded[2].toInt())
+        val v13Tail = Ledger.V6_TAIL + Ledger.V7_EXTRA + CampaignBook.BYTES +
+            CampaignBook.FRAMES + 32 + 33 + CampaignBook.FRAMES * 2
+        val old = encoded.copyOf(encoded.size - (v13Tail - Ledger.V5_TAIL)).also { it[2] = 5 }
         val restored=Ledger.read(old)!!
         assertEquals(l.gold,restored.gold);assertEquals(l.gems,restored.gems)
         assertEquals(l.expansions,restored.expansions)

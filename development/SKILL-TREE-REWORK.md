@@ -14,6 +14,8 @@ The checkpoint starts from the signed Build 104 source. Build 103 remains the pu
 - Class experience and permanent level bonuses continue on their original progression. Class ability entitlements now use a class achievement or a direct Gem purchase. Choice IDs, previously valid selections, and Prism's wide-beam effect carry through. [Ability roster](CLASS-ABILITY-ROSTER.md)
 - The seven existing melee classes keep their IDs and roles with native directional, triple-ram, saw, spiked, reinforced, and double-shell geometry. The defensive shield is independent. Rotation runs on simulation ticks. Contact slows the saw and the hit budget is independent of the number of visible teeth. [Simulation commands](SIMULATION_GUIDE.md)
 
+The paired melee run measured 252 fresh-world cases per build. All 56 Twin and Overseer controls matched. Late Hard survival averaged 100.1 seconds, compared with 113.7 in Build 104 and 39.7 before retuning the new weapons. Late Impossible survival was 11.1 seconds versus 11.0, with zero victories in both builds. Late Normal survival declined from 159.8 to 120.1 seconds. These fixtures measure a synthetic pilot. The per-role data are under `Builds/Balance/r4-ram-paired`. Current weapon modes survive stage changes. Reopening a saved checkpoint starts in Manual or Blade On.
+
 ## Progression calibration
 
 The fast model and native campaigns use the real production shop API. The fast model advances synthetic shop states with calibrated income. Its counts measure progression trajectories. Native engine runs and physical playtests are separate evidence.
