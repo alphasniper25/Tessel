@@ -126,38 +126,82 @@ class ArsenalForgeStoreTest {
         assertArrayEquals(historicalPayload, ArsenalForgeCodec.encode(converted))
     }
 
-    @Test fun breakingAndRepairTemporarilyExcludeTheBodyAndChildrenWithoutLosingAssignments() {
+    @Test fun destructiveRerollCommitsCostsAndPrunesEveryPresetWithoutDeletingOtherGear() {
         val worn = (0L..100).asSequence().map { body.copy(durability = 0, forgeRevision = it) }.first { candidate ->
-            ArsenalForge.commit(ArsenalForge.quote(inventory(candidate), candidate.id, ArsenalForgeAction.REROLL)!!)!!.broken
+            ArsenalForge.commit(ArsenalForge.quote(inventory(candidate), candidate.id, ArsenalForgeAction.REROLL)!!)!!.destroyed
         }
         val original = inventory(worn, vents, barrel)
-        val preset = original.presets.first().copy(slots = mapOf(body.slot to body.id, vents.slot to vents.id, barrel.slot to barrel.id))
-        val (wallet, store) = bind(original.copy(presets = listOf(preset) + original.presets.drop(1)), 200, 100)
+        val slots = mapOf(body.slot to body.id, vents.slot to vents.id, barrel.slot to barrel.id)
+        val equipped = original.copy(presets = original.presets.map { it.copy(slots = slots) }, favorites = setOf(body.id))
+        val (wallet, store) = bind(equipped, 200, 100)
         val running = store.state.value.snapshot()
         val risky = store.quote(body, ArsenalForgeAction.REROLL)
-        assertTrue(risky.breakChanceBp > 0)
-        val result = requireNotNull(store.forge(risky))
-        assertTrue(result.broken)
-        assertEquals(worn.modifiers, result.item!!.modifiers)
-        assertEquals(preset, store.state.value.presets.first())
-        assertEquals(listOf(barrel), store.state.value.snapshot().items)
-        assertEquals(worn, running.items.single { it.id == worn.id })
-        assertNotNull(store.quote(body, ArsenalForgeAction.REROLL).blocked)
-        assertFalse(store.equip(1, body.slot, body.id))
+        val obstruction = File(folder.root, "ledger.dat.new").apply { check(mkdir()) }
         assertNull(store.forge(risky))
+        assertEquals(200, wallet.state.value.gold)
+        assertEquals(worn, store.state.value.items[body.id])
+        assertTrue(obstruction.delete())
+        val outcome = requireNotNull(store.forge(risky))
+        assertTrue(outcome.destroyed)
+        assertNull(outcome.item)
+        assertEquals(worn, running.items.single { it.id == worn.id })
+        assertNull(store.forge(risky))
+        val restoredWallet = LedgerStore(walletFile)
+        val restored = ArsenalStore(sidecar, restoredWallet)
+        assertEquals(setOf(vents.id, barrel.id), restored.state.value.items.keys)
+        assertTrue(restored.state.value.favorites.isEmpty())
+        assertTrue(restored.state.value.presets.all { it.slots == mapOf(barrel.slot to barrel.id) })
+        assertNull(restored.forgeQuote(body.id, ArsenalForgeAction.REPAIR))
+        assertNull(restored.forgeQuote(body.id, ArsenalForgeAction.DISMANTLE))
+        assertEquals(200 - risky.gold, restoredWallet.state.value.gold)
+        assertEquals(100 - risky.gems, restoredWallet.state.value.gems)
+    }
 
-        val restored = ArsenalStore(sidecar, LedgerStore(walletFile))
-        assertEquals(preset, restored.state.value.presets.first())
-        assertEquals(listOf(barrel), restored.state.value.snapshot().items)
-        val repair = restored.quote(body, ArsenalForgeAction.REPAIR)
-        val repaired = requireNotNull(restored.forge(repair)?.item)
-        assertFalse(repaired.broken)
-        assertEquals(body.rarity.forgeDurability, repaired.durability)
-        assertEquals(worn.modifiers, repaired.modifiers)
-        assertEquals(worn.paletteId, repaired.paletteId)
-        assertEquals(preset, restored.state.value.presets.first())
-        assertEquals(setOf(body.id, vents.id, barrel.id), restored.state.value.snapshot().items.map { it.id }.toSet())
-        assertEquals(200 - risky.gold, wallet.state.value.gold)
+    @Test fun legacyBrokenGearMigratesOnceAsRepairableCrackedWithAssignments() {
+        val old = body.copy(durability = 0, broken = true, forgeRevision = 17)
+        val original = inventory(old, vents)
+        val slots = mapOf(body.slot to body.id, vents.slot to vents.id)
+        val equipped = original.copy(presets = original.presets.map { it.copy(slots = slots) })
+        val (_, store) = bind(equipped, 200, 100)
+        val repair = store.quote(body, ArsenalForgeAction.REPAIR)
+        assertEquals(old.copy(broken = false), repair.item)
+        assertNull(repair.blocked)
+        assertEquals(setOf(body.id, vents.id), store.state.value.snapshot().items.map { it.id }.toSet())
+        assertEquals(repair.item, LedgerStore(walletFile).state.value.arsenalInventory?.items?.get(body.id))
+        assertEquals(repair.item, ArsenalStore(sidecar, LedgerStore(walletFile)).quote(body, ArsenalForgeAction.REPAIR).item)
+    }
+
+    @Test fun bulkQuoteProtectsAllPresetsAndFavoritesAndCommitsOnlyOnceAfterDiskRecovery() {
+        val mythic = body.copy(id = 4)
+        val testGear = barrel.copy(id = 5, testOnly = true)
+        val original = inventory(body, vents, barrel, mythic, testGear)
+        val protected = original.copy(
+            favorites = setOf(vents.id),
+            presets = original.presets.map { it.copy(slots = mapOf(body.slot to body.id)) },
+        )
+        val (wallet, store) = bind(protected, 40, 4)
+        val quote = store.bulkDismantleQuote()
+        assertEquals(3, quote.count)
+        val rewards = listOf(barrel, mythic).map { store.quote(it, ArsenalForgeAction.DISMANTLE) }
+        assertEquals(rewards.sumOf { it.goldReward }, quote.gold)
+        assertEquals(rewards.sumOf { it.gemReward }, quote.gems)
+        assertTrue(quote.gems > 0)
+        assertTrue(store.equip(2, barrel.slot, barrel.id))
+        assertFalse(store.dismantleUnprotected(quote))
+        assertTrue(store.equip(2, barrel.slot, null))
+        val obstruction = File(folder.root, "ledger.dat.new").apply { check(mkdir()) }
+        assertFalse(store.dismantleUnprotected(quote))
+        assertEquals(40, wallet.state.value.gold)
+        assertEquals(5, store.state.value.items.size)
+        assertTrue(obstruction.delete())
+        assertTrue(store.dismantleUnprotected(quote))
+        assertFalse(store.dismantleUnprotected(quote))
+        val restoredWallet = LedgerStore(walletFile)
+        val restored = ArsenalStore(sidecar, restoredWallet)
+        assertEquals(setOf(body.id, vents.id), restored.state.value.items.keys)
+        assertEquals(0, restored.bulkDismantleQuote().count)
+        assertEquals(40 + quote.gold, restoredWallet.state.value.gold)
+        assertEquals(4 + quote.gems, restoredWallet.state.value.gems)
     }
 
     @Test fun favoriteAndAnyPresetPreventSalvageAndWalletIsCreditedOnce() {

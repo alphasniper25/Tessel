@@ -90,6 +90,33 @@ class R4AccountInteractionTest {
         ui.runOnIdle { assertEquals(true, returnedHome) }
     }
 
+    @Test fun equippedFilterIncludesInactivePresetAndBulkUsesEntireInventory() {
+        val fixture = R4AccountFixture(folder.root)
+        val inactive = fixture.items[6]
+        assertEquals(true, fixture.store.equip(2, inactive.slot, inactive.id))
+        val protected = fixture.store.state.value.presets.flatMap { it.slots.values }.toSet()
+        val quote = fixture.store.bulkDismantleQuote()
+        val funds = fixture.wallet.state.value.gold
+        ui.setContent {
+            val ledger by fixture.wallet.state.collectAsState()
+            TesselTheme { R4EquipmentScreen(fixture.store, ledger, TankEvolution.BASIC, {}) }
+        }
+        ui.onNodeWithTag("workshop-equipped").performClick().assertIsSelected()
+        ui.onNodeWithTag("r4-equipment-items").performScrollToKey(inactive.id)
+        ui.onNodeWithTag("r4-owned-${inactive.id}").assertExists()
+        val bulk = ui.onNodeWithTag("forge-dismantle-unprotected")
+        bulk.assertIsDisplayed().assertIsEnabled().performClick()
+        ui.onNodeWithText("${quote.count} items · ${quote.gold} Gold · ${quote.gems} Gems").assertExists()
+        ui.onNodeWithText("Cancel").performClick()
+        assertEquals(funds, fixture.wallet.state.value.gold)
+        bulk.performClick()
+        ui.onNodeWithTag("forge-confirm-bulk").performClick()
+        ui.waitUntil(5_000) { fixture.store.bulkDismantleQuote().count == 0 }
+        assertEquals(true, fixture.store.state.value.items.keys.containsAll(protected))
+        assertEquals(funds + quote.gold, fixture.wallet.state.value.gold)
+        bulk.assertIsNotEnabled()
+    }
+
     @Test fun forgeRetainsSelectionAndProtectsFavoritesAndAssignmentsFromDismantling() {
         val fixture = R4AccountFixture(folder.root)
         val protected = fixture.items[0].id

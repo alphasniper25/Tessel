@@ -162,6 +162,18 @@ data class ArsenalInventory internal constructor(
     private fun savedSlots(preset: ArsenalPreset): List<ArsenalSlot> =
         ArsenalSlot.available(preset[ArsenalSlot.BODY]?.let(items::get)?.rarity)
 
+    internal fun migrateBrokenGear(): ArsenalInventory = if (items.values.none(ArsenalItem::broken)) this
+    else copy(items = items.mapValues { (_, item) -> if (item.broken) item.copy(broken = false) else item })
+
+    internal fun removeItems(ids: Set<Long>): ArsenalInventory {
+        val remaining = items - ids
+        val next = copy(items = remaining, favorites = favorites - ids,
+            crateReceipt = crateReceipt?.takeIf { it.resolve(remaining) != null })
+        return next.copy(presets = presets.map { preset ->
+            next.usablePreset(preset.copy(slots = preset.slots.filterValues { it !in ids }))
+        })
+    }
+
     fun isProtected(itemId: Long): Boolean =
         itemId in favorites || presets.any { itemId in it.slots.values }
 

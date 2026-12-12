@@ -2,6 +2,7 @@ package dev.david.tessel.platform.store
 
 import android.os.SystemClock
 import dev.david.tessel.core.content.DepotCurrency
+import dev.david.tessel.core.equipment.ArsenalBulkDismantleQuote
 import dev.david.tessel.core.equipment.ArsenalFile
 import dev.david.tessel.core.equipment.ArsenalForge
 import dev.david.tessel.core.equipment.ArsenalForgeAction
@@ -60,13 +61,13 @@ class ArsenalStore private constructor(
     init {
         val existing = account?.state?.value?.arsenalInventory
         val legacy = existing ?: initial ?: load(requireNotNull(file))
-        val loaded = if (account == null || legacy == null) legacy else {
-            val prepared = ArsenalMarket.prepare(legacy, wallMillis(), elapsedMillis())
+        val loaded = if (account == null) legacy?.migrateBrokenGear() else if (legacy == null) null else {
+            val prepared = ArsenalMarket.prepare(legacy.migrateBrokenGear(), wallMillis(), elapsedMillis())
             when {
                 existing == null -> prepared.takeIf(account::adoptArsenal)?.let { account.state.value.arsenalInventory }
                 prepared == existing -> existing
                 account.replaceArsenal(existing, prepared, 0) -> prepared
-                else -> existing
+                else -> existing?.takeUnless { it.items.values.any(ArsenalItem::broken) }
             }
         }
         available = loaded != null
@@ -114,10 +115,20 @@ class ArsenalStore private constructor(
         if (confirmed != quote) return null
         val result = ArsenalForge.commit(confirmed) ?: return null
         val next = if (result.item != null) current.replacing(result.item)
-            else current.copy(items = current.items - quote.item.id)
+            else current.removeItems(setOf(quote.item.id))
         if (!persist(next, quote.gold, quote.gems, goldReward = quote.goldReward,
                 gemReward = quote.gemReward, requiresHome = true, testMutationId = result.item?.id)) return null
         return result.copy(item = inventory.value.items[quote.item.id])
+    }
+
+    fun bulkDismantleQuote(): ArsenalBulkDismantleQuote =
+        ArsenalForge.bulkDismantleQuote(inventory.value, account?.state?.value?.canEarnAccountRewards ?: true)
+
+    @Synchronized
+    fun dismantleUnprotected(quote: ArsenalBulkDismantleQuote): Boolean {
+        if (quote.count == 0 || quote != bulkDismantleQuote()) return false
+        val next = inventory.value.removeItems(quote.items.mapTo(mutableSetOf(), ArsenalItem::id))
+        return persist(next, goldReward = quote.gold, gemReward = quote.gems, requiresHome = true)
     }
 
     @Synchronized

@@ -56,7 +56,7 @@ internal fun ForgeControls(
         val issue = reroll?.let { forgeIssue(it, ledger) }
         val risk = reroll?.breakChanceBp ?: 0
         when {
-            risk > 0 -> FitText("${forgePercent(risk)} break risk", 12f, c.danger,
+            risk > 0 -> FitText("${forgePercent(risk)} permanent loss risk", 12f, c.danger,
                 Modifier.fillMaxWidth().testTag("forge-risk"), true)
             issue != null -> FitText(issue, 11f, if (item.broken) c.danger else c.ink2, Modifier.fillMaxWidth())
         }

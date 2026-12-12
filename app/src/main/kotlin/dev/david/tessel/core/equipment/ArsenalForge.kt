@@ -22,9 +22,18 @@ data class ArsenalForgeQuote internal constructor(
 data class ArsenalForgeResult internal constructor(
     val item: ArsenalItem?,
     val changedModifiers: Int = 0,
-    val broken: Boolean = false,
+    val destroyed: Boolean = false,
     val filledModifiers: Int = 0,
 )
+
+@ConsistentCopyVisibility
+data class ArsenalBulkDismantleQuote internal constructor(
+    internal val items: List<ArsenalItem>,
+    val gold: Int,
+    val gems: Int,
+) {
+    val count get() = items.size
+}
 
 internal object ArsenalForge {
     private const val FORGE_SEED = 0x54455353464F5247L
@@ -76,6 +85,17 @@ internal object ArsenalForge {
         }
     }
 
+    fun bulkDismantleQuote(inventory: ArsenalInventory, canEarn: Boolean): ArsenalBulkDismantleQuote {
+        val protected = inventory.favorites + inventory.presets.flatMap { it.slots.values }
+        val eligible = inventory.items.values.filter { item ->
+            item.id !in protected && (canEarn || item.testOnly)
+        }
+        val rewarded = eligible.filterNot(ArsenalItem::testOnly)
+        return ArsenalBulkDismantleQuote(eligible,
+            rewarded.sumOf { GameBalance.Arsenal.Forge[it.rarity.id].dismantleGold },
+            rewarded.sumOf { GameBalance.Arsenal.Forge[it.rarity.id].dismantleGems })
+    }
+
     fun setLocked(item: ArsenalItem, index: Int, locked: Boolean): ArsenalItem? {
         if (item.broken || item.forgeRevision == Long.MAX_VALUE) return null
         val modifier = item.modifiers.getOrNull(index) ?: return null
@@ -100,7 +120,7 @@ internal object ArsenalForge {
         return when (quote.action) {
             ArsenalForgeAction.REROLL -> {
                 if (quote.breakChanceBp > 0 && rng.int(1, 10000) <= quote.breakChanceBp) {
-                    ArsenalForgeResult(edited.copy(broken = true), broken = true)
+                    ArsenalForgeResult(null, destroyed = true)
                 } else {
                     val replacements = item.modifiers.map { modifier ->
                         if (!modifier.locked && rng.int(1, 10000) <= quote.replacementChanceBp) {

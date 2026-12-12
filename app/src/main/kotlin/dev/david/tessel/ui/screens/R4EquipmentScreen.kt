@@ -29,6 +29,7 @@ import dev.david.tessel.BuildConfig
 import dev.david.tessel.core.content.ArsenalUpgradeOpportunities
 import dev.david.tessel.core.content.DepotCurrency
 import dev.david.tessel.core.content.TankEvolution
+import dev.david.tessel.core.equipment.ArsenalBulkDismantleQuote
 import dev.david.tessel.core.equipment.ArsenalCondition
 import dev.david.tessel.core.equipment.ArsenalForgeAction
 import dev.david.tessel.core.equipment.ArsenalForgeQuote
@@ -54,7 +55,7 @@ private enum class WorkshopRarityOrder(val glyph: String, val state: String, val
     fun next(): WorkshopRarityOrder = entries[(ordinal + 1) % entries.size]
 }
 
-private data class GearTransition(val previous: ArsenalItem, val updated: ArsenalItem, val motion: ArsenalForgeMotion)
+private data class GearTransition(val previous: ArsenalItem, val updated: ArsenalItem?, val motion: ArsenalForgeMotion)
 
 @Composable
 internal fun R4EquipmentScreen(
@@ -66,6 +67,7 @@ internal fun R4EquipmentScreen(
     val grid = rememberLazyGridState()
     var selected by rememberSaveable { mutableLongStateOf(0L) }
     var favorites by rememberSaveable { mutableStateOf(false) }
+    var equipped by rememberSaveable { mutableStateOf(false) }
     var categoryId by rememberSaveable { mutableIntStateOf(-1) }
     var abilities by rememberSaveable { mutableStateOf(false) }
     var rarity by rememberSaveable { mutableStateOf(WorkshopRarityOrder.Off) }
@@ -74,19 +76,28 @@ internal fun R4EquipmentScreen(
     var details by rememberSaveable { mutableStateOf(false) }
     var testTools by rememberSaveable { mutableStateOf(false) }
     var dismantle by remember { mutableStateOf<ArsenalForgeQuote?>(null) }
+    var bulkReview by remember { mutableStateOf<ArsenalBulkDismantleQuote?>(null) }
     var pending by remember { mutableStateOf<ArsenalForgeQuote?>(null) }
     var transition by remember { mutableStateOf<GearTransition?>(null) }
     val lab = BuildConfig.DEBUG && developer
 
-    val listed = remember(inventory, favorites, category, abilities, rarity) {
+    val presetUses = remember(inventory.presets) {
+        buildMap<Long, Set<Int>> {
+            for ((index, preset) in inventory.presets.withIndex()) {
+                for (id in preset.slots.values) put(id, get(id).orEmpty() + index)
+            }
+        }
+    }
+    val bulkQuote = remember(inventory, ledger.canEarnAccountRewards) { store.bulkDismantleQuote() }
+    val listed = remember(inventory, favorites, equipped, category, abilities, rarity) {
         val matching = inventory.filtered(favoriteOnly = favorites).filter { gear ->
             (category == null || gear.slot.parentCategory == category) &&
-                (!abilities || gear.archetype.hasTraining)
+                (!abilities || gear.archetype.hasTraining) && (!equipped || gear.id in presetUses)
         }
         sortGear(matching, rarity.order, groupEffects = false, shuffleSeed = 0L)
     }
     val item = listed.firstOrNull { it.id == selected } ?: listed.firstOrNull()
-    val animation = transition?.takeIf { it.previous.id == item?.id }
+    val animation = transition
     val progress = remember(animation) { Animatable(if (animation == null) 1f else 0f) }
     val reveal by remember(progress) { derivedStateOf { progress.value >= .82f } }
     LaunchedEffect(animation) {
@@ -95,7 +106,7 @@ internal fun R4EquipmentScreen(
             transition = null
         }
     }
-    val artItem = animation?.updated ?: pending?.item ?: item
+    val artItem = animation?.let { it.updated ?: it.previous } ?: pending?.item ?: item
     val detailsItem = pending?.item ?: if (animation != null) {
         if (reveal) animation.updated else animation.previous
     } else item
@@ -116,15 +127,16 @@ internal fun R4EquipmentScreen(
             } else {
                 dismantle = null
                 val motion = when (quote.action) {
-                    ArsenalForgeAction.REROLL -> if (result.broken) ArsenalForgeMotion.BREAK else ArsenalForgeMotion.FORGE
+                    ArsenalForgeAction.REROLL -> if (result.destroyed) ArsenalForgeMotion.BREAK else ArsenalForgeMotion.FORGE
                     ArsenalForgeAction.REPAIR -> ArsenalForgeMotion.REPAIR
                     ArsenalForgeAction.DISMANTLE -> null
                 }
                 val updated = result.item
-                if (motion != null && updated != null) transition = GearTransition(quote.item, updated, motion)
+                if (motion != null) transition = GearTransition(quote.item, updated, motion)
+                if (updated == null && selected == quote.item.id) selected = 0L
                 txn.message = when (quote.action) {
                     ArsenalForgeAction.REROLL -> when {
-                        result.broken -> "Broken \u00b7 Repair required"
+                        result.destroyed -> "Equipment permanently destroyed."
                         result.changedModifiers == 0 -> "No modifiers changed."
                         result.changedModifiers == 1 -> "1 modifier changed."
                         else -> "${result.changedModifiers} modifiers changed."
@@ -142,7 +154,7 @@ internal fun R4EquipmentScreen(
             val compact = maxWidth < 760.dp
             Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 WorkshopInventory(
-                    listed, inventory, item?.id, category, favorites, abilities, rarity, busy, grid,
+                    listed, inventory, presetUses, item?.id, category, favorites, equipped, abilities, rarity, busy, grid,
                     Modifier.weight(if (compact) .42f else .43f).fillMaxHeight(),
                     chooseItem = { selected = it; txn.message = "" },
                     chooseCategory = {
@@ -150,6 +162,9 @@ internal fun R4EquipmentScreen(
                         grid.requestScrollToItem(0)
                     },
                     toggleFavorites = { favorites = !favorites; grid.requestScrollToItem(0) },
+                    toggleEquipped = { equipped = !equipped; grid.requestScrollToItem(0) },
+                    bulkEnabled = bulkQuote.count > 0,
+                    openBulk = { bulkReview = bulkQuote },
                     toggleAbilities = { abilities = !abilities; grid.requestScrollToItem(0) },
                     cycleRarity = { rarity = rarity.next(); grid.requestScrollToItem(0) },
                 )
@@ -193,10 +208,34 @@ internal fun R4EquipmentScreen(
         else forgeIssue(quote, ledger)
         ForgeDismantleReview(quote, issue, txn, close = { if (!busy) dismantle = null }) { execute(quote) }
     }
+    bulkReview?.let { review ->
+        val valid = review == bulkQuote && review.count > 0
+        R4Modal("Dismantle unprotected equipment", { if (!busy) bulkReview = null }) {
+            FitText("${review.count} items · ${review.gold} Gold · ${review.gems} Gems", 16f,
+                Theme.colors.ink, Modifier.fillMaxWidth(), true)
+            val warning = when {
+                !valid -> "Inventory changed. Close and review the new totals."
+                !ledger.canEarnAccountRewards -> "Only unprotected test gear is eligible while a test wallet is active."
+                else -> "Permanently dismantles all eligible equipment, including items hidden by filters."
+            }
+            FitText(warning, 12f, Theme.colors.ink2, Modifier.fillMaxWidth(), maxLines = 2)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                DepotAction("Cancel", { if (!busy) bulkReview = null }, Modifier.weight(1f).height(32.dp), enabled = !busy)
+                DepotAction("Confirm", {
+                    txn.run({ store.dismantleUnprotected(review) }) { saved ->
+                        bulkReview = null
+                        if (saved && selected !in store.state.value.items) selected = 0L
+                        txn.message = if (saved) "Dismantled ${review.count} items." else "Equipment changed or could not be saved."
+                    }
+                }, Modifier.weight(1f).height(32.dp).testTag("forge-confirm-bulk"), enabled = valid && !busy, primary = true)
+            }
+        }
+    }
     if (lab && testTools) ForgeTestTools(
         item, store, txn, close = { if (!busy) testTools = false },
         selected = {
             favorites = false
+            equipped = false
             abilities = false
             categoryId = -1
             rarity = WorkshopRarityOrder.Off
@@ -222,13 +261,13 @@ private fun EquipmentHeader(ledger: Ledger, busy: Boolean, back: () -> Unit, tes
 
 @Composable
 private fun WorkshopInventory(
-    listed: List<ArsenalItem>, inventory: ArsenalInventory, selected: Long?, category: ArsenalSlot?,
-    favorites: Boolean, abilities: Boolean, rarity: WorkshopRarityOrder, busy: Boolean, grid: LazyGridState,
+    listed: List<ArsenalItem>, inventory: ArsenalInventory, presetUses: Map<Long, Set<Int>>, selected: Long?, category: ArsenalSlot?,
+    favorites: Boolean, equipped: Boolean, abilities: Boolean, rarity: WorkshopRarityOrder, busy: Boolean, grid: LazyGridState,
     modifier: Modifier, chooseItem: (Long) -> Unit, chooseCategory: (ArsenalSlot) -> Unit,
-    toggleFavorites: () -> Unit, toggleAbilities: () -> Unit, cycleRarity: () -> Unit,
+    toggleFavorites: () -> Unit, toggleEquipped: () -> Unit, bulkEnabled: Boolean, openBulk: () -> Unit,
+    toggleAbilities: () -> Unit, cycleRarity: () -> Unit,
 ) {
     val c = Theme.colors
-    val assigned = remember(inventory.presets) { inventory.presets.flatMap { it.slots.values }.toSet() }
     val sections = remember(listed, category) {
         if (category == null) emptyMap() else listed.groupBy { it.slot }
     }
@@ -241,6 +280,10 @@ private fun WorkshopInventory(
                     contentDescription = "Favorites"
                     this.selected = favorites
                 }, active = favorites, enabled = !busy)
+            SmallButton("⛨", toggleEquipped, Modifier.width(32.dp).fillMaxHeight().testTag("workshop-equipped").semantics {
+                contentDescription = "Equipped in any preset"
+                this.selected = equipped
+            }, active = equipped, enabled = !busy)
             SmallButton(rarity.glyph, cycleRarity, Modifier.width(35.dp).fillMaxHeight().testTag("r4-equipment-rarity").semantics {
                 contentDescription = "Rarity sort"
                 stateDescription = rarity.state
@@ -263,16 +306,22 @@ private fun WorkshopInventory(
                 }
             }
         }
-        if (listed.isEmpty()) FitText(if (favorites) "No favorites match." else "No matching equipment.",
-            13f, c.ink2, Modifier.fillMaxWidth(), maxLines = 2)
+        if (listed.isEmpty()) Box(Modifier.weight(1f).fillMaxWidth()) {
+            FitText(if (equipped) "No equipped items match." else if (favorites) "No favorites match." else "No matching equipment.",
+                13f, c.ink2, Modifier.fillMaxWidth(), maxLines = 2)
+        }
         else BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val cell = ((maxHeight - 8.dp) / 3f).coerceIn(61.dp, 96.dp)
             val gearCard: @Composable (ArsenalItem) -> Unit = { shown ->
-                val status = when {
-                    shown.condition != ArsenalCondition.HEALTHY -> "${shown.condition.label} \u00b7 ${shown.rarity.title}"
-                    shown.id in assigned -> "Preset \u00b7 ${shown.rarity.title}"
-                    else -> shown.rarity.title
+                val uses = presetUses[shown.id].orEmpty()
+                val assignment = when {
+                    uses.size > 1 -> "${uses.size} presets"
+                    inventory.activePreset in uses -> "Active preset"
+                    uses.isNotEmpty() -> "Preset ${uses.first() + 1}"
+                    else -> null
                 }
+                val wear = shown.condition.label.takeIf { shown.condition != ArsenalCondition.HEALTHY }
+                val status = listOfNotNull(assignment, wear, shown.rarity.title).joinToString(" · ")
                 R4GearCard(shown, { chooseItem(shown.id) }, Modifier.fillMaxWidth().height(cell).testTag("r4-owned-${shown.id}"),
                     selected = selected == shown.id, favorite = shown.id in inventory.favorites, enabled = !busy, status = status,
                     iconSize = 29.dp)
@@ -291,6 +340,8 @@ private fun WorkshopInventory(
                 }
             }
         }
+        DepotAction("DISMANTLE UNPROTECTED", openBulk,
+            Modifier.fillMaxWidth().height(27.dp).testTag("forge-dismantle-unprotected"), enabled = bulkEnabled && !busy)
     }
 }
 
