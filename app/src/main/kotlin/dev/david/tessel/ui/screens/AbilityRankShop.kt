@@ -293,7 +293,7 @@ private fun UpgradeCanvas(
                 text(title, at, sz, familyColor(branch.family, c.dark))
             }
             drawCircle(c.ground, hr, hub)
-            drawCircle(c.accent, hr, hub, style = Stroke(1.6.dp.toPx()))
+            drawCircle(c.accent, hr, hub, style = Stroke(min(1.6.dp.toPx(), 5f * scale)))
             art.draw(drawContext.canvas.nativeCanvas, hub.x, hub.y, hr * .42f, .8f, -.6f, shop.character,
                 shop.look, c.ink.toArgb(), c.accentFacet.toArgb(), c.ground.toArgb(), evolution = shop.frame,
                 projectileRadius = data.metrics[TankMetric.SIZE.ordinal].takeIf { it.isFinite() }?.div(2f) ?:

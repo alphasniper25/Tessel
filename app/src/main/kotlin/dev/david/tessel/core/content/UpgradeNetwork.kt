@@ -52,7 +52,7 @@ class UpgradeNetwork(
         const val STEP = 50f
         const val EDGE_CLEARANCE = MAX_VISUAL_RADIUS
         const val LABEL_HALF_WIDTH = 104f
-        const val LABEL_HALF_HEIGHT = 20f
+        const val LABEL_HALF_HEIGHT = 17f
         private const val JUNCTION_RADIUS = 64f
         private const val FIRST_RADIUS = 149f
         private const val FAMILY_GAP = .115f
@@ -215,18 +215,20 @@ class UpgradeNetwork(
             return branches.map { branch ->
                 val angle = atan2(branch.y, branch.x)
                 fun clear(at: UpgradeMapPoint, halfWidth: Float) =
-                    distanceToLabel(at, halfWidth, 0f, 0f) >= 33f &&
+                    distanceToLabel(at, halfWidth, 0f, 0f) >= 32f &&
                         placed.none { abs(it.labelX - at.x) < it.labelHalfWidth + halfWidth + 4f &&
                             abs(it.labelY - at.y) < LABEL_HALF_HEIGHT * 2f + 4f } &&
                         nodes.none { distanceToLabel(at, halfWidth, it.x, it.y) < MAX_VISUAL_RADIUS + 2f }
                 val minimumWidth = 56f
                 var bestScore = Float.POSITIVE_INFINITY
                 var best: UpgradeBranch? = null
-                for (radius in 110..230 step 10) {
-                    for (offset in listOf(0f, .14f, -.14f, .28f, -.28f, .42f, -.42f, .58f, -.58f, .78f, -.78f)) {
+                for (radius in 78..242 step 6) {
+                    for (offset in listOf(0f, .12f, -.12f, .24f, -.24f, .36f, -.36f, .5f, -.5f,
+                        .64f, -.64f, .8f, -.8f, 1f, -1f, 1.14f, -1.14f)) {
                         val at = point(radius.toFloat(), angle + offset)
                         for (halfWidth in listOf(LABEL_HALF_WIDTH, 92f, 80f, 68f, minimumWidth)) {
-                            val score = radius + abs(offset) * 55f + (LABEL_HALF_WIDTH - halfWidth) * .75f
+                            val distance = max(100, radius) + max(0, 100 - radius) * .25f
+                            val score = distance + abs(offset) * 55f + (LABEL_HALF_WIDTH - halfWidth) * .75f
                             if (score < bestScore && clear(at, halfWidth)) {
                                 bestScore = score
                                 best = branch.copy(labelX = at.x, labelY = at.y, labelHalfWidth = halfWidth)

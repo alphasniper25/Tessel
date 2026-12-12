@@ -116,7 +116,8 @@ class UpgradeNetworkTest{
             for(b in map.branches){
                 assertTrue(b.lanes.isNotEmpty())
                 assertEquals(64f, hypot(b.x, b.y), .01f)
-                assertTrue(hypot(b.labelX, b.labelY) in 109f..255f)
+                assertTrue("${f.label} ${b.family} heading at ${hypot(b.labelX, b.labelY)}u",
+                    hypot(b.labelX, b.labelY) in 77f..155f)
                 assertTrue(b.lanes.all { lane ->
                     val entry = lane.entrance.single()
                     entry.b == lane.nodes.first().point && abs(cross(UpgradeMapPoint(0f, 0f), entry.a, entry.b)) < .01
@@ -133,6 +134,7 @@ class UpgradeNetworkTest{
                 val map = UpgradeNetwork.createWithAffinities(frame, enableUtility = true) { id ->
                     if (id == Upgrades.REGEN) extra else 0
                 }
+                assertTrue(frame.label, map.branches.all { hypot(it.labelX, it.labelY) in 77f..155f })
                 assertTrue(frame.label, map.familyDividers.isNotEmpty())
                 for (divider in map.familyDividers) {
                     assertEquals(0.0, cross(hub, divider.a, divider.b), .015)
