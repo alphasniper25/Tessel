@@ -33,11 +33,13 @@ class ArsenalRunScreensTest {
     @Test fun compactStageShopOpensTheTreeAndBuysARarityOfferWithLiveStats() {
         val world = World(seed = 7)
         val pilot = world.players
-        val barrel = ArsenalItem(1, ArsenalArchetype.RAIL_BARREL, ArsenalRarity.RARE, 6)
+        val upgrade = Upgrades.FIRE_RATE
+        val barrel = (1L..500).asSequence().map {
+            ArsenalItem(it, ArsenalArchetype.RAIL_BARREL, ArsenalRarity.RARE, 6)
+        }.first { it.skillAffinity == upgrade }
         pilot.applySoloArsenal(ArsenalLoadout(listOf(barrel)), newRun = true, progress = ArsenalRunProgress.EMPTY)
         world.devOpenShop()
         val shop = world.shop
-        val upgrade = Upgrades.FIRE_RATE
         pilot.coins[0] = 100_000
         shop.devStock(world, listOf(CardCode.pack(upgrade, CardRarity.EPIC)))
         val price = shop.price(world, 0, 0)
@@ -51,7 +53,8 @@ class ArsenalRunScreensTest {
             )
             return ShopView(world.stage, pilot.coins[0], pilot.hp[0], pilot.maxHp[0], offer,
                 0, 0, false, shop.rerollPrice(world, 0), shop.canReroll(world, 0),
-                ability = shop.abilityData(world, 0), arsenal = shop.arsenalRunSummary(world, 0))
+                ability = shop.abilityData(world, 0), arsenal = shop.arsenalRunSummary(world, 0),
+                classPreviewEquipment = pilot.arsenalLoadouts[0])
         }
         var state by mutableStateOf(view())
         ui.setContent { TesselTheme {
