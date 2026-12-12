@@ -622,6 +622,18 @@
       "soloOpeningRanksPercent": 55,
       "soloFinalRankStage": 46,
       "soloResistanceCapPercent": 45,
+      "economy": {
+        "utilityNodes": 2,
+        "utilityFirstStage": 2,
+        "utilityRankInterval": 8,
+        "luckPerNode": 2,
+        "freeRerollsPerNode": 1,
+        "freeRerollCap": 3,
+        "newRankGrowth": 0.006,
+        "newRankGrowthCap": 0.45,
+        "promotionBase": 0.46,
+        "promotionStep": 0.12
+      },
       "soloRepeatableStrength": {
         "common": 110,
         "uncommon": 135,
@@ -2637,7 +2649,7 @@
     "healBase": 8,
     "rarities": {
       "COMMON": {
-        "weight": 50,
+        "weight": 45,
         "levels": 1,
         "premium": 1.0,
         "strengthPercent": 100
@@ -2649,19 +2661,19 @@
         "strengthPercent": 120
       },
       "RARE": {
-        "weight": 15,
+        "weight": 17,
         "levels": 1,
         "premium": 1.1,
         "strengthPercent": 150
       },
       "EPIC": {
-        "weight": 7,
+        "weight": 8,
         "levels": 1,
         "premium": 1.15,
         "strengthPercent": 190
       },
       "LEGENDARY": {
-        "weight": 1,
+        "weight": 3,
         "levels": 1,
         "premium": 1.2,
         "strengthPercent": 250
@@ -3716,8 +3728,26 @@
           "dashWarningTicks": 20,
           "lateIntervalScale": 0.66,
           "lateCoordinationGain": 0.16
+        },
+        "CATACLYSM": {
+          "nearTicks": 8,
+          "farTicks": 19,
+          "movementLeadSeconds": 0.62,
+          "attackLeadSeconds": 0.65,
+          "aimErrorRadians": 0.050,
+          "coordination": 0.88,
+          "dodgeChance": 0.79,
+          "projectileSight": 226,
+          "projectileHorizon": 0.45,
+          "dodgeSteering": 0.94,
+          "spawnMix": 0.97,
+          "dashWarningTicks": 20,
+          "lateIntervalScale": 0.62,
+          "lateCoordinationGain": 0.12
         }
       },
+      "cataclysmEliteScale": 1.16,
+      "cataclysmHealScale": 0.86,
       "roster": {
         "DOT": {
           "role": "PURSUER"

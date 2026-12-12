@@ -35,7 +35,12 @@ class AbilityShopData(
     val liveExtras: TankLiveExtras? = null,
     val expandedSolo: Boolean = false,
     val contractsOffered: Boolean = false,
+    val ownedRarities: List<List<CardRarity>> = emptyList(),
+    val luckPoints: Int = 0,
+    val rarityWeights: List<Int> = emptyList(),
+    val eligibleOfferCount: Int = -1,
 ){
+    val utilityEnabled: Boolean get() = expandedSolo && opportunityGrades.getOrNull(Upgrades.RESERVE_HULL) == 6
     val revisedProgression: Boolean get() = expandedSolo && opportunityGrades.getOrNull(Upgrades.RESERVE_POWER) == 6
     val futureProgression: Boolean get() = revisedProgression && opportunityGrades.getOrNull(Upgrades.RESERVE_DRIVE) == 1
 
@@ -79,7 +84,7 @@ class AbilityShopData(
             return a
         }
         fun capture(w:World,seat:Int,scratch:PlayerState):AbilityShopData{
-            val pl=w.players;val f=pl.evolution[seat];val ranks=pl.levels[seat].copyOf()
+            val pl=w.players;val f=pl.evolution[seat];val ranks=IntArray(Upgrades.count) { w.shop.ownedRanks(w, seat, it) }
             val caps=IntArray(Upgrades.count){id->
                 if(!w.shop.offered(w,seat,id)||(!w.shop.available(w,seat,id)&&ranks[id]==0))-1
                 else ranks[id]+w.shop.remainingLevels(w,seat,id)
@@ -91,15 +96,15 @@ class AbilityShopData(
             scratch.startingSkillNodes[0]=pl.startingSkillNodes[seat];scratch.setSkills(0,pl.skillMask(seat));scratch.expansionProfiles[0]=pl.expansionProfiles[seat];scratch.surge[0]=0;scratch.sinceHit[0]=0;scratch.techniqueActive[0]=0
             // Show permanent run upgrades. Low-health, no-hit and active ability bonuses expire during play.
             scratch.perks[0]=scratch.perks[0] and (1 shl Perks.LAST_STAND).inv()
-            pl.rankPowerBonus[seat].copyInto(scratch.rankPowerBonus[0]);ranks.copyInto(scratch.levels[0]);scratch.cardQuality[0]=pl.cardQuality[seat]
+            pl.rankPowerBonus[seat].copyInto(scratch.rankPowerBonus[0]);pl.levels[seat].copyInto(scratch.levels[0]);scratch.cardQuality[0]=pl.cardQuality[seat]
             scratch.hp[0]=pl.hp[seat];scratch.maxHp[0]=pl.maxHp[seat]
             val metrics=values(scratch,0)
             val forecasts=Array(SHOP_SLOTS){slot->
                 val id=w.shop.item(seat,slot);val levels=w.shop.levelsBought(w,seat,slot)
                 pl.rankPowerBonus[seat].copyInto(scratch.rankPowerBonus[0]);scratch.cardQuality[0]=pl.cardQuality[seat]
-                ranks.copyInto(scratch.levels[0]);scratch.hp[0]=pl.hp[seat];scratch.maxHp[0]=pl.maxHp[seat]
+                pl.levels[seat].copyInto(scratch.levels[0]);scratch.hp[0]=pl.hp[seat];scratch.maxHp[0]=pl.maxHp[seat]
                 if (id >= 0 && !w.shop.maxed(w, seat, slot) && w.shop.offered(w, seat, id)) {
-                    w.shop.applyUpgrade(scratch, 0, id, levels, w.shop.rarity(seat, slot),
+                    if (!(w.shop.utilityEnabled(w) && Upgrades.isUtility(id))) w.shop.applyUpgrade(scratch, 0, id, levels, w.shop.rarity(seat, slot),
                         w.shop.promotionFrom(w, seat, slot), w.expandedSoloSkills)
                 }
                 values(scratch,0)
@@ -110,6 +115,7 @@ class AbilityShopData(
                 when (id) {
                     Upgrades.RESERVE_POWER -> if (w.progressionAffinities) 6 else 0
                     Upgrades.RESERVE_DRIVE -> if (w.shop.futureProgression(w, seat)) 1 else 0
+                    Upgrades.RESERVE_HULL -> if (w.shop.utilityEnabled(w)) 6 else 0
                     else -> w.shop.opportunityGrade(w, seat, id)
                 }
             } else if (pl.arsenalLoadouts[seat].items.isNotEmpty())
@@ -130,8 +136,11 @@ class AbilityShopData(
                 ability = ability?.name,
                 recoverySeconds = recovery,
             )
+            val luck = w.shop.luckPoints(w, seat)
             return AbilityShopData(ranks,caps,metrics,forecasts,grades,extras,w.expandedSoloSkills,
-                w.coopContractsAllowed && StageContract.offered(w.stage + 1))
+                w.coopContractsAllowed && StageContract.offered(w.stage + 1),
+                ownedRarities = List(Upgrades.count) { w.shop.ownedRarities(w, seat, it) }, luckPoints = luck,
+                rarityWeights = CardRarity.weights(luck), eligibleOfferCount = w.shop.eligibleOfferCount(w, seat))
         }
         fun read(buf:ByteBuffer):AbilityShopData{
             val expanded = buf.get(buf.position()).toInt() and 255 == EXPANDED_PACKET

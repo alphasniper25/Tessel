@@ -16,6 +16,7 @@ data class DevScenario(
     val everyShop:Boolean=false,
     val randomBossBuild:Boolean=false,
     val enemyTrial: EnemyTrial? = null,
+    val cataclysm: Boolean = false,
 )
 
 /** Rehearsal settings live only for a developer run. */

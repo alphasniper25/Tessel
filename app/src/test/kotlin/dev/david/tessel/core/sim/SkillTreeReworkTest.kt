@@ -29,6 +29,7 @@ class SkillTreeReworkTest {
     @Test fun stageSixTemporaryCapsDoNotMeanCompletionAndTravelThroughExistingPacket() {
         val w = shop(frame = TankEvolution.RAMMER)
         w.progressionPromotions = false
+        w.progressionUtilities = false
         for (id in 0 until Upgrades.count) {
             if (w.shop.offered(w, 0, id)) w.players.levels[0][id] =
                 Upgrades.soloRankLimit(w.shop.rankCapacity(w, 0, id), w.stage)

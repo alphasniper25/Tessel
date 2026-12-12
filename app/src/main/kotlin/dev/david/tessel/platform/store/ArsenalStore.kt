@@ -264,10 +264,24 @@ class ArsenalStore private constructor(
         val count = minOf(quantity, ArsenalInventory.MAX_ITEMS - current.items.size,
             (Long.MAX_VALUE - current.nextId).coerceAtMost(DEVELOPER_BATCH.toLong()).toInt())
         if (count < 1) return emptyList()
-        val items = List(count) { index ->
+        return generateDeveloperCrates(count, currency, category)
+    }
+
+    /** A custom request grants all rewards in one wallet commit, or leaves inventory unchanged. */
+    @Synchronized
+    internal fun openDeveloperCrates(quantity: Int, currency: DepotCurrency, category: ArsenalSlot?): List<ArsenalItem>? {
+        if (quantity !in 1..dev.david.tessel.core.balance.GameBalance.Arsenal.developerMaxQuantity ||
+            !inventory.value.canAddItems(quantity)) return null
+        return generateDeveloperCrates(quantity, currency, category)
+    }
+
+    private fun generateDeveloperCrates(quantity: Int, currency: DepotCurrency, category: ArsenalSlot?): List<ArsenalItem>? {
+        if (account == null || (category != null && category !in ArsenalSlot.base)) return null
+        val current = inventory.value
+        val items = List(quantity) { index ->
             ArsenalMarket.crateItem(current.nextId + index, currency, category).copy(testOnly = true)
         }
-        val next = current.copy(items = current.items + items.associateBy { it.id }, nextId = current.nextId + count)
+        val next = current.copy(items = current.items + items.associateBy { it.id }, nextId = current.nextId + quantity)
         if (!account.replaceArsenal(current, next, 0, developerCrateCurrency = currency)) return null
         inventory.value = requireNotNull(account.state.value.arsenalInventory)
         return items

@@ -172,6 +172,7 @@ class OfferStrengthTest {
             val upgrade = Upgrades.DAMAGE
             w.enableExpandedSoloSkills()
             w.progressionPromotions = false
+            w.progressionUtilities = false
             pilot.applySoloArsenal(loadout, newRun = false)
             for (id in 0 until Upgrades.count) pilot.levels[0][id] = shop.rankCapacity(w, 0, id)
             val capacity = pilot.levels[0][upgrade]

@@ -33,11 +33,15 @@ enum class CardRarity(val label: String, val weight: Int, val levels: Int, val p
     RARE("Rare", B.Shop.Rarities.RARE.weight, B.Shop.Rarities.RARE.levels, B.Shop.Rarities.RARE.premium, B.Shop.Rarities.RARE.strengthPercent), EPIC("Epic", B.Shop.Rarities.EPIC.weight, B.Shop.Rarities.EPIC.levels, B.Shop.Rarities.EPIC.premium, B.Shop.Rarities.EPIC.strengthPercent), LEGENDARY("Legendary", B.Shop.Rarities.LEGENDARY.weight, B.Shop.Rarities.LEGENDARY.levels, B.Shop.Rarities.LEGENDARY.premium, B.Shop.Rarities.LEGENDARY.strengthPercent);
     companion object {
         fun fromId(id: Int) = entries.getOrElse(id) { COMMON }
-        fun roll(rng: Rng, luck: Int = 0): CardRarity {
+        fun weightFor(tier: CardRarity, luck: Int): Int {
             val shift = luck.coerceIn(0, B.Shop.maxLuckShift)
+            return tier.weight + when (tier) { COMMON -> -2 * shift; EPIC, LEGENDARY -> shift; else -> 0 }
+        }
+        fun weights(luck: Int): List<Int> = entries.map { weightFor(it, luck) }
+        fun roll(rng: Rng, luck: Int = 0): CardRarity {
             var ticket = rng.int(1, 100)
             for (tier in entries) {
-                val weight = tier.weight + when (tier) { COMMON -> -2 * shift; EPIC, LEGENDARY -> shift; else -> 0 }
+                val weight = weightFor(tier, luck)
                 ticket -= weight
                 if (ticket <= 0) return tier
             }

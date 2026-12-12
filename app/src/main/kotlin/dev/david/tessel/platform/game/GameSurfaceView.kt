@@ -649,6 +649,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         applyDev()
         world.reset(players = 1, seed = SystemClock.elapsedRealtimeNanos(), difficulty = difficulty)
         world.enableExpandedSoloSkills()
+        if (cheat && scenario.cataclysm && difficulty == Difficulty.IMPOSSIBLE) world.enableCataclysmPrototype()
         val enemyTrial = scenario.enemyTrial.takeIf { withDev }
         world.enemyAiDiagnosticsEnabled = enemyTrial?.showDiagnostics == true
         enemyTrialFlow.value = enemyTrial != null
@@ -2012,9 +2013,9 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             if (u < 0) { offers += ShopOffer(slot, "Empty", "Refresh or continue", 0, 0, 0, true, false, empty = true); continue }
             offers += ShopOffer(
                 slot = slot,
-                name = Upgrades.cardName(u,pl.evolution[me]),
-                blurb = Upgrades.offerBlurb(u,s.levelsBought(world,me,slot),pl.evolution[me],s.rarity(me,slot),world.expandedSoloSkills),
-                level = pl.levels[me][u],
+                name = Upgrades.cardName(u,pl.evolution[me],s.utilityEnabled(world)),
+                blurb = if (s.utilityEnabled(world) && Upgrades.isUtility(u)) Upgrades.utilityBlurb(u) else Upgrades.offerBlurb(u,s.levelsBought(world,me,slot),pl.evolution[me],s.rarity(me,slot),world.expandedSoloSkills),
+                level = s.ownedRanks(world, me, u),
                 maxLevel = s.rankCapacity(world, me, u),
                 price = s.price(world, me, slot),
                 maxed = s.maxed(world, me, slot),
@@ -2022,6 +2023,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
                 rare = s.isRare(me, slot),
                 levels = s.levelsBought(world, me, slot),
                 promotionFrom = s.promotionFrom(world, me, slot),
+                targetRank = s.targetRank(world, me, slot),
                 rarity = s.rarity(me, slot),
                 locked = s.locked(me, slot),
                 upgradeId=u,
@@ -2126,9 +2128,9 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             if (u < 0) { offers += ShopOffer(slot, "Empty", "Refresh or continue", 0, 0, 0, true, false, empty = true); continue }
             offers += ShopOffer(
                 slot = slot,
-                name = Upgrades.cardName(u,s.evolution[me]),
-                blurb = Upgrades.offerBlurb(u,s.shopLevels[slot],s.evolution[me],s.shopRarity[slot],s.ability?.expandedSolo == true),
-                level = s.shopLevel[slot],
+                name = Upgrades.cardName(u,s.evolution[me],s.ability?.utilityEnabled == true),
+                blurb = if (s.ability?.utilityEnabled == true && Upgrades.isUtility(u)) Upgrades.utilityBlurb(u) else Upgrades.offerBlurb(u,s.shopLevels[slot],s.evolution[me],s.shopRarity[slot],s.ability?.expandedSolo == true),
+                level = s.ability?.ranks?.getOrNull(u) ?: s.shopLevel[slot],
                 maxLevel = ArsenalUpgradeOpportunities.capacity(
                     u, s.ability?.opportunityGrades?.getOrElse(u) { 0 } ?: 0, s.ability?.expandedSolo == true,
                 ),

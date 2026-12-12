@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
@@ -30,8 +31,9 @@ internal fun DeveloperBulkCrates(store: ArsenalStore) {
     var selectedSlot by remember { mutableIntStateOf(0) }
     var selectedGrade by remember { mutableIntStateOf(0) }
     var running by remember { mutableStateOf(false) }
-    var cancelRequested by remember { mutableStateOf(false) }
-    var summary by remember { mutableStateOf("") }
+    var summary by rememberSaveable { mutableStateOf("") }
+    val inventory by store.state.collectAsState()
+    val capacity = dev.david.tessel.core.equipment.ArsenalInventory.MAX_ITEMS - inventory.items.size
     val requested = quantity.toIntOrNull()?.takeIf { it in 1..max }
     Group("Bulk test crates") {
         Column(Modifier.fillMaxWidth().padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -53,50 +55,25 @@ internal fun DeveloperBulkCrates(store: ArsenalStore) {
                     val currency = DepotCurrency.entries[selectedGrade]
                     val category = slots[selectedSlot]
                     running = true
-                    cancelRequested = false
-                    summary = ""
+                    summary = "Opening $count test crates…"
                     scope.launch {
-                        var opened = 0
-                        var reason = ""
-                        val rarities = IntArray(ArsenalRarity.entries.size)
-                        val types = IntArray(ArsenalSlot.entries.size)
                         try {
-                            while (opened < count && !cancelRequested) {
-                                val batch = withContext(Dispatchers.IO) {
-                                    store.openDeveloperCrateBatch(minOf(count - opened, ArsenalStore.DEVELOPER_BATCH), currency, category)
-                                }
-                                if (batch == null) {
-                                    reason = "Requires an active developer playtest profile and a successful save"
-                                    break
-                                }
-                                if (batch.isEmpty()) {
-                                    reason = "Inventory at capacity"
-                                    break
-                                }
-                                for (item in batch) {
-                                    rarities[item.rarity.ordinal]++
-                                    types[item.slot.ordinal]++
-                                }
-                                opened += batch.size
-                                summary = "Opened $opened of $count"
+                            val items = withContext(Dispatchers.IO) { store.openDeveloperCrates(count, currency, category) }
+                            summary = if (items == null) "No crates granted. Check available capacity or try again."
+                            else {
+                                val grades = items.groupingBy { it.rarity }.eachCount()
+                                "Opened ${items.size} test crates\n" + ArsenalRarity.entries.mapNotNull { tier ->
+                                    grades[tier]?.let { "${tier.title} $it" }
+                                }.joinToString(" · ")
                             }
-                            if (cancelRequested && opened < count) reason = "Cancelled between batches"
-                            val grades = ArsenalRarity.entries.mapNotNull { tier ->
-                                rarities[tier.ordinal].takeIf { it > 0 }?.let { "${tier.name.lowercase()} $it" }
-                            }.joinToString(" · ")
-                            val equipment = ArsenalSlot.entries.mapNotNull { slot ->
-                                types[slot.ordinal].takeIf { it > 0 }?.let { "${slot.title} $it" }
-                            }.joinToString(" · ")
-                            summary = listOf("Opened $opened of $count", reason, grades, equipment)
-                                .filter(String::isNotBlank).joinToString("\n")
                         } finally {
                             running = false
                         }
                     }
-                }, Modifier.fillMaxWidth().height(40.dp), enabled = requested != null)
-            } else {
-                DepotAction("Stop after this batch", { cancelRequested = true },
-                    Modifier.fillMaxWidth().height(40.dp), enabled = !cancelRequested)
+                }, Modifier.fillMaxWidth().height(40.dp), enabled = requested?.let { it <= capacity } == true)
+                if (requested != null && requested > capacity) {
+                    FitText("Inventory has room for $capacity more items.", 13f, colors.ink2, Modifier.fillMaxWidth())
+                }
             }
             if (summary.isNotEmpty()) FitText(summary, 13f, colors.ink, Modifier.fillMaxWidth(), maxLines = 6)
         }

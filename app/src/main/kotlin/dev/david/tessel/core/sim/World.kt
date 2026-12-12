@@ -144,6 +144,16 @@ class World(seed: Long = 1L) {
     val devDamage = IntArray(Bestiary.size) { 1 }
 
     /** A boss kind that comes in every stage, or -1 for the usual order. */
+    var cataclysmPrototype = false
+        private set
+    internal val enemyRoleProfile get() = if (cataclysmPrototype) B.Enemies.RoleAi.Difficulties.CATACLYSM
+        else B.Enemies.RoleAi.Difficulties[difficulty.ordinal]
+
+    internal fun enableCataclysmPrototype() {
+        require(playerCount == 1 && difficulty == Difficulty.IMPOSSIBLE && !duel.on)
+        cataclysmPrototype = true
+    }
+
     var devBoss = -1
     var devAllBosses=false
 
@@ -310,6 +320,7 @@ class World(seed: Long = 1L) {
     private var standaloneSkillTree = false
     internal var progressionPromotions = true
     internal var progressionAffinities = true
+    internal var progressionUtilities = true
     internal val expandedSoloSkills: Boolean
         get() = !duel.on && !practice && (standaloneSkillTree || players.soloArsenalProgress != null)
 
@@ -419,6 +430,7 @@ class World(seed: Long = 1L) {
         playerCount = players.coerceIn(1, MAX_PLAYERS)
         this.players.reset(playerCount, difficulty.bonusHp)
         this.players.campaignDifficulty = difficulty
+        cataclysmPrototype = false
         roleAi.reset()
         stageEarned.fill(0); stageKills.fill(0); rawStagePickups.fill(0); shareTurn=0
         shop.reset()
@@ -851,7 +863,7 @@ class World(seed: Long = 1L) {
     var devElites = false
 
     internal fun tacticalElitesEnabled(): Boolean =
-        !duel.on && (players.calibratedArsenal(0) || playerCount == 1 && devElites)
+        !duel.on && (cataclysmPrototype || players.calibratedArsenal(0) || playerCount == 1 && devElites)
 
     /** Makes enemy [i] elite with some chance for this stage, or always with the developer option. */
     fun maybeElite(i: Int) {
@@ -860,8 +872,9 @@ class World(seed: Long = 1L) {
         val def = Bestiary.of(type)
         if (def.boss || def.from == 0 || def.cost < 1f) return
         val tactical = tacticalElitesEnabled()
-        val roleProfile = B.Enemies.RoleAi.Difficulties[difficulty.ordinal]
-        val frequency = if (tactical) .90f + .22f * roleProfile.coordination else 1f
+        val roleProfile = enemyRoleProfile
+        val frequency = (if (tactical) .90f + .22f * roleProfile.coordination else 1f) *
+            (if (cataclysmPrototype) B.Enemies.RoleAi.cataclysmEliteScale else 1f)
         if (!devElites && rng.nextFloat() >= Elite.chance(stage) * frequency) return
         val base = rng.int(1, Elite.COUNT - 1)
         val trait = if (tactical && rng.nextFloat() < roleProfile.coordination * .37f) {

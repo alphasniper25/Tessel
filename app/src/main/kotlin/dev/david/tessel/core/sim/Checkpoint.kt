@@ -66,6 +66,7 @@ class Checkpoint(
     val expansionProfiles=Array(MAX_PLAYERS){ExpansionProfile.EMPTY}
     val rankPowerBonus=Array(MAX_PLAYERS){IntArray(Upgrades.count)}
     val cardQuality=IntArray(MAX_PLAYERS)
+    internal var utilityShop = false
     internal val rankTiers = Array(MAX_PLAYERS) { ByteArray(Upgrades.count * dev.david.tessel.core.content.CardRarity.entries.size) }
     val runLayers = Array(MAX_PLAYERS) { dev.david.tessel.core.content.RunLayers.EMPTY }
     val techniqueCooldown=IntArray(MAX_PLAYERS)
@@ -108,9 +109,9 @@ class Checkpoint(
             require(players == 1 && !inShop && StageContract.offered(stage))
             byteArrayOf('T'.code.toByte(), 'D'.code.toByte(), 1, contract.id.toByte()) + raw
         }
-        if ((0 until players).none { seat -> rankTiers[seat].any { it != 0.toByte() } }) return payload
+        if (!utilityShop && (0 until players).none { seat -> rankTiers[seat].any { it != 0.toByte() } }) return payload
         return ByteBuffer.allocate(4 + players * rankTiers[0].size + payload.size).apply {
-            put(84).put(80).put(1).put(players.toByte())
+            put(84).put(80).put(if (utilityShop) 2 else 1).put(players.toByte())
             for (p in 0 until players) put(rankTiers[p])
             put(payload)
         }.array()
@@ -252,15 +253,18 @@ class Checkpoint(
                 val tiers = dev.david.tessel.core.content.CardRarity.entries.size
                 val stride = Upgrades.count * tiers
                 val end = 4 + count * stride
-                if (bytes[2].toInt() != 1 || count !in 1..MAX_PLAYERS || end + 3 > bytes.size ||
+                val version = bytes[2].toInt()
+                if (version !in 1..2 || count !in 1..MAX_PLAYERS || end + 3 > bytes.size ||
                     bytes[end].toInt() != 84 || bytes[end + 1].toInt().toChar() !in "ACDMR") return null
                 val cp = read(bytes.copyOfRange(end, bytes.size))?.takeIf { it.players == count && it.expandedSoloSkills }
                     ?: return null
+                cp.utilityShop = version == 2
                 for (p in 0 until count) {
                     bytes.copyInto(cp.rankTiers[p], 0, 4 + p * stride, 4 + (p + 1) * stride)
                     for (id in 0 until Upgrades.count) {
                         val ranks = (0 until tiers).map { cp.rankTiers[p][id * tiers + it].toInt() }
-                        if (ranks.any { it < 0 } || ranks.sum() > cp.levels[p][id]) return null
+                        val cap = if (cp.utilityShop && Upgrades.isUtility(id)) Upgrades.utilityCapacity(id) else cp.levels[p][id]
+                        if (ranks.any { it < 0 } || ranks.sum() > cap) return null
                     }
                 }
                 return cp

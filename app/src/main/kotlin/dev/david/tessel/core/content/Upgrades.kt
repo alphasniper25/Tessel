@@ -50,6 +50,9 @@ object Upgrades {
     const val RESERVE_POWER = 20
     const val RESERVE_HULL = 21
     const val RESERVE_DRIVE = 22
+    // Expanded shop overlays use retired wire lanes. Historic reserve stats keep their old IDs and values.
+    const val UPGRADE_LUCK = RESERVE_POWER
+    const val FREE_REROLL = RESERVE_DRIVE
     const val SCAVENGER=23
     const val PHASE_CAPACITOR=24
     const val GUARDIAN_KIT=25
@@ -126,13 +129,27 @@ object Upgrades {
     fun retainsPurchased(id: Int, frame: TankEvolution, expandedSolo: Boolean): Boolean =
         isReserve(id) || offered(id, frame, expandedSolo) || frame == TankEvolution.BASIC && (id == MULTISHOT || id == VELOCITY)
     /** Mixed hull upgrades stay useful to all frames, but retaliation is melee-only. */
-    fun family(id:Int,frame:TankEvolution)=when {
+    fun isUtility(id: Int) = id == UPGRADE_LUCK || id == FREE_REROLL
+    fun utilityCapacity(id: Int) = if (isUtility(id)) B.Arsenal.CombatTree.Economy.utilityNodes else 0
+    fun utilityStage(rank: Int): Int = with(B.Arsenal.CombatTree.Economy) {
+        utilityFirstStage + (rank.coerceAtLeast(1) - 1) * utilityRankInterval
+    }
+    fun utilityBlurb(id: Int): String = when (id) {
+        UPGRADE_LUCK -> "+${B.Arsenal.CombatTree.Economy.luckPerNode} percentage points each to Epic and Legendary roll odds."
+        FREE_REROLL -> "One more free offer refresh per stage, within the shared allowance cap."
+        else -> ""
+    }
+
+    fun family(id:Int,frame:TankEvolution,utility:Boolean=false)=when {
+        utility && isUtility(id) -> CardFamily.ECONOMY
         id==TITAN_PLATING&&!frame.melee -> CardFamily.HEALTH
         id==CALIBER&&frame.melee -> CardFamily.RAM
         else -> of(id).family
     }
     // The rank ID, price and ownership stay the same when the weapon changes.
-    fun cardName(id:Int,frame:TankEvolution):String=when{
+    fun cardName(id:Int,frame:TankEvolution,utility:Boolean=false):String=when{
+        utility && id == UPGRADE_LUCK -> "Upgrade Luck"
+        utility && id == FREE_REROLL -> "Free Reroll"
         frame.drones->when(id){
             DAMAGE->"Damage"; FIRE_RATE->"Reload"; RANGE->"Range"
             PIERCE->"Penetration";CALIBER->"Caliber"

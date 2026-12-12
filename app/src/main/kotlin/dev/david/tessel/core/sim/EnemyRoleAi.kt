@@ -61,7 +61,7 @@ internal data class EnemyAiMetrics(
  * planner local. Only observable displacements inform its movement estimates. */
 internal class EnemyRoleAi(private val w: World) {
     private val config get() = B.Enemies.RoleAi
-    private val profile get() = B.Enemies.RoleAi.Difficulties[w.difficulty.ordinal]
+    private val profile get() = w.enemyRoleProfile
     private val e get() = w.enemies
     private val pl get() = w.players
 

@@ -356,6 +356,21 @@
             "soloOpeningRanksPercent": {"type":"integer","minimum":25,"maximum":100},
             "soloFinalRankStage": {"type":"integer","minimum":20,"maximum":49},
             "soloResistanceCapPercent": {"type":"integer","minimum":1,"maximum":60},
+            "economy": {
+              "type": "object",
+              "properties": {
+                "utilityNodes": {"type":"integer","minimum":1,"maximum":3},
+                "utilityFirstStage": {"type":"integer","minimum":1,"maximum":10},
+                "utilityRankInterval": {"type":"integer","minimum":1,"maximum":18},
+                "luckPerNode": {"type":"integer","minimum":1,"maximum":3},
+                "freeRerollsPerNode": {"type":"integer","minimum":1,"maximum":2},
+                "freeRerollCap": {"type":"integer","minimum":1,"maximum":3},
+                "newRankGrowth": {"type":"number","minimum":0,"maximum":0.05},
+                "newRankGrowthCap": {"type":"number","minimum":0,"maximum":1},
+                "promotionBase": {"type":"number","minimum":0.2,"maximum":1},
+                "promotionStep": {"type":"number","minimum":0.03,"maximum":0.25}
+              }
+            },
             "soloRepeatableStrength": {
               "type": "object",
               "properties": {
@@ -5838,6 +5853,8 @@
                 "HEAVY_ASSAULT"
               ]
             },
+            "cataclysmEliteScale": {"type":"number","minimum":1,"maximum":1.35},
+            "cataclysmHealScale": {"type":"number","minimum":0.7,"maximum":1},
             "difficulties": {
               "type": "object",
               "properties": {
@@ -5852,7 +5869,8 @@
                 },
                 "IMPOSSIBLE": {
                   "$ref": "#/$defs/EnemyIntelligenceTuning"
-                }
+                },
+                "CATACLYSM": {"$ref": "#/$defs/EnemyIntelligenceTuning"}
               },
               "required": [
                 "EASY",

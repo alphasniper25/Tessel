@@ -229,7 +229,7 @@ class Shop {
         for(slot in 0 until SHOP_SLOTS){
             if(item(0,slot)>=0)continue
             val candidates=(0 until Upgrades.count).filter { id->
-                id !in used&&Upgrades.availableAt(id,w.stage)&&offered(w,0,id)&&
+                id !in used&&available(w,0,id)&&
                     remainingLevels(w,0,id)>0
             }
             if(candidates.isNotEmpty()){
@@ -293,7 +293,7 @@ class Shop {
     }
 
     private fun promotionTarget(w: World, p: Int, id: Int): CardRarity? {
-        if (!w.expandedSoloSkills || !w.progressionPromotions || !offered(w, p, id) || usedRanks(w, p, id) == 0) return null
+        if (!w.expandedSoloSkills || !w.progressionPromotions || utility(w, id) || !offered(w, p, id) || usedRanks(w, p, id) == 0) return null
         val old = tiers.dropLast(1).firstOrNull { rankTiers[p][tierIndex(id, it)] > 0 } ?: return null
         val target = tiers[old.ordinal + 1]
         val player = w.players
@@ -346,7 +346,38 @@ class Shop {
     internal fun opportunityGrade(w: World, p: Int, upgrade: Int): Int =
         ArsenalUpgradeOpportunities.grade(w.players.arsenalLoadouts[p], upgrade)
 
-    internal fun rankCapacity(w: World, p: Int, upgrade: Int): Int = if (w.expandedSoloSkills) {
+    fun utilityEnabled(w: World) = w.expandedSoloSkills && w.progressionUtilities
+
+    private fun utility(w: World, id: Int) = utilityEnabled(w) && Upgrades.isUtility(id)
+
+    fun ownedRanks(w: World, p: Int, id: Int): Int = if (utility(w, id))
+        rankTiers[p][tierIndex(id, CardRarity.COMMON)].toInt() else w.players.levels[p][id]
+
+    fun ownedRarities(w: World, p: Int, id: Int): List<CardRarity> {
+        if (!w.expandedSoloSkills || !offered(w, p, id)) return emptyList()
+        if (!utility(w, id)) usedRanks(w, p, id)
+        return tiers.flatMap { tier -> List(rankTiers[p][tierIndex(id, tier)].toInt()) { tier } }
+    }
+
+    fun targetRank(w: World, p: Int, slot: Int): Int {
+        val id = item(p, slot)
+        if (id < 0) return 0
+        val source = promotionFrom(w, p, slot) ?: return ownedRanks(w, p, id) + 1
+        return ownedRarities(w, p, id).count { it.ordinal <= source.ordinal }
+    }
+
+    fun luckPoints(w: World, p: Int): Int = (w.players.skill(p, SkillBonus.LUCK) +
+        w.players.arsenalPoints(p, ArsenalStat.UPGRADE_LUCK) +
+        if (utilityEnabled(w)) ownedRanks(w, p, Upgrades.UPGRADE_LUCK) * B.Arsenal.CombatTree.Economy.luckPerNode else 0)
+        .coerceIn(0, B.Shop.maxLuckShift)
+
+    fun eligibleOfferCount(w: World, p: Int): Int = (0 until Upgrades.count).count { id ->
+        available(w, p, id) && (remainingLevels(w, p, id) > 0 || promotionTarget(w, p, id) != null)
+    }
+
+    internal fun rankCapacity(w: World, p: Int, upgrade: Int): Int = if (utility(w, upgrade)) {
+        Upgrades.utilityCapacity(upgrade)
+    } else if (w.expandedSoloSkills) {
         val extra = if (w.progressionAffinities) ArsenalUpgradeOpportunities.extraRanks(
             w.players.arsenalLoadouts[p], w.players.evolution[p], upgrade) else 0
         maxOf(w.players.levels[p][upgrade], Upgrades.runCap(upgrade, true) + extra).coerceAtMost(127)
@@ -359,13 +390,17 @@ class Shop {
     }
 
     internal fun offered(w: World, p: Int, upgrade: Int): Boolean =
-        Upgrades.offered(upgrade, w.players.evolution[p], w.expandedSoloSkills)
+        utility(w, upgrade) || Upgrades.offered(upgrade, w.players.evolution[p], w.expandedSoloSkills)
 
     internal fun remainingLevels(w: World, p: Int, upgrade: Int): Int =
         usefulLevels(w, p, upgrade, legacyLock = false)
 
     private fun usefulLevels(w: World, p: Int, upgrade: Int, legacyLock: Boolean): Int {
         val capacity = rankCapacity(w, p, upgrade)
+        if (utility(w, upgrade)) {
+            val limit = if (legacyLock) capacity else (1..capacity).count { Upgrades.utilityStage(it) <= w.stage }
+            return (limit - ownedRanks(w, p, upgrade)).coerceAtLeast(0)
+        }
         val limit = if (w.expandedSoloSkills && !legacyLock) Upgrades.soloRankLimit(capacity, w.stage) else capacity
         return w.players.usefulCardLevels(p, upgrade, (limit - w.players.levels[p][upgrade]).coerceAtLeast(0),
             w.expandedSoloSkills)
@@ -381,7 +416,8 @@ class Shop {
                 Upgrades.offered(it,player.evolution[p]) && remainingLevels(w,p,it) > 0 }
     }
     internal fun available(w: World,p: Int,id: Int) = offered(w,p,id) &&
-        (Upgrades.availableAt(id,w.stage) || (Upgrades.isReserve(id) && reservesOpen(w,p)))
+        (if (utility(w, id)) w.stage >= Upgrades.utilityStage(1)
+        else Upgrades.availableAt(id,w.stage) || (Upgrades.isReserve(id) && reservesOpen(w,p)))
 
     fun levelsBought(w: World, p: Int, slot: Int): Int {
         val u = item(p, slot)
@@ -390,6 +426,7 @@ class Shop {
     }
 
     private fun offerTier(w:World,p:Int,id:Int,tier:CardRarity):CardRarity {
+        if (utility(w, id)) return CardRarity.COMMON
         val fitted=tier
         // Drone command range and replacement time have hard caps. At a cap, choose
         // the cheapest variant that produces the rolled offer's exact combat values.
@@ -424,8 +461,13 @@ class Shop {
         val u = item(p, slot)
         if (u < 0) return 0
         var total = if (maxed(w,p,slot)) 0.0
-            else Upgrades.price(u, w.players.levels[p][u], w.stage, w.difficulty).toDouble()
-        total *= rarity(p, slot).premium * UpgradeOffers.powerScale(u,rarity(p,slot))
+            else Upgrades.price(u, ownedRanks(w, p, u), w.stage, w.difficulty).toDouble()
+        val tier = rarity(p, slot)
+        total *= tier.premium * UpgradeOffers.powerScale(u, tier)
+        if (w.expandedSoloSkills) with(B.Arsenal.CombatTree.Economy) {
+            total *= if (isPromotion(p, slot)) promotionBase + (tier.ordinal - 1) * promotionStep
+                else 1 + (ownedRanks(w, p, u) * newRankGrowth).coerceAtMost(newRankGrowthCap)
+        }
         if (w.players.has(p, Perks.HAGGLER)) total *= B.Shop.hagglerMultiplier
         if(w.players.character[p] == dev.david.tessel.core.content.CharacterDef.BALANCED) total *= B.Shop.balancedMultiplier
         total *= 1.0 - w.players.skill(p,SkillBonus.CARD_DISCOUNT)*.01
@@ -460,12 +502,16 @@ class Shop {
         pl.upgradeSpent[p][u] = (pl.upgradeSpent[p][u].toLong()+paid).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
         val tier = rarity(p, slot)
         val from = promotionFrom(w, p, slot)
-        if (w.expandedSoloSkills) {
-            usedRanks(w, p, u)
-            if (from != null) rankTiers[p][tierIndex(u, from)]--
-            rankTiers[p][tierIndex(u, tier)]++
+        if (utility(w, u)) {
+            rankTiers[p][tierIndex(u, CardRarity.COMMON)]++
+        } else {
+            if (w.expandedSoloSkills) {
+                usedRanks(w, p, u)
+                if (from != null) rankTiers[p][tierIndex(u, from)]--
+                rankTiers[p][tierIndex(u, tier)]++
+            }
+            applyUpgrade(pl, p, u, n, tier, from, w.expandedSoloSkills)
         }
-        applyUpgrade(pl, p, u, n, tier, from, w.expandedSoloSkills)
         stock[p][slot] = -1
         locks[p][slot] = false
         quotes[p][slot] = 0
@@ -475,7 +521,8 @@ class Shop {
 
     fun healPrice(w: World,p:Int=0) = (Upgrades.healPrice(w.stage)*(1.0-B.Shop.PassivePrices.healDiscountPerRank*w.players.runLayers[p].sideRank(RunLayers.MEDICINE))*(1.0-w.players.skill(p,SkillBonus.HEAL_DISCOUNT)*.01)).roundToInt().coerceAtLeast(1)
 
-    fun healAmount(w: World, p: Int) = w.players.shopHeal(p)
+    fun healAmount(w: World, p: Int) = if (w.cataclysmPrototype)
+        (w.players.shopHeal(p) * B.Enemies.RoleAi.cataclysmHealScale).toInt().coerceAtLeast(1) else w.players.shopHeal(p)
 
     fun healsLeft(p: Int) = Upgrades.HEALS_PER_SHOP - heals[p]
 
@@ -491,7 +538,13 @@ class Shop {
         return true
     }
 
-    fun freeRefreshesLeft(w:World,p:Int)=(w.players.skill(p,SkillBonus.FREE_REFRESH)-freeUsed[p]).coerceAtLeast(0)
+    fun freeRefreshesLeft(w: World, p: Int): Int {
+        val legacy = w.players.skill(p, SkillBonus.FREE_REFRESH)
+        val budget = if (utilityEnabled(w)) with(B.Arsenal.CombatTree.Economy) {
+            (legacy + ownedRanks(w, p, Upgrades.FREE_REROLL) * freeRerollsPerNode).coerceAtMost(freeRerollCap)
+        } else legacy
+        return (budget - freeUsed[p]).coerceAtLeast(0)
+    }
     fun rerollPrice(w: World, p: Int): Int =
         if(freeRefreshesLeft(w,p)>0)0 else (Upgrades.rerollPrice(w.stage,rerolls[p])*(1.0-w.players.skill(p,SkillBonus.REROLL_DISCOUNT)*.01)*w.players.runLayers[p].discount(GeneralTrack.REFRESH)*
             (if(rerolls[p]==0 && w.players.has(p,Perks.SECOND_LOOK))B.Tanks.Perks.firstRerollPercent/100.0 else 1.0)*
@@ -513,6 +566,11 @@ class Shop {
     }
 
     internal fun keep(cp: Checkpoint) {
+        cp.utilityShop = cp.expandedSoloSkills && (0 until cp.players).any { seat ->
+            (0 until SHOP_SLOTS).any { Upgrades.isUtility(item(seat, it)) } ||
+                rankTiers[seat][tierIndex(Upgrades.UPGRADE_LUCK, CardRarity.COMMON)] > 0 ||
+                rankTiers[seat][tierIndex(Upgrades.FREE_REROLL, CardRarity.COMMON)] > 0
+        }
         for (p in 0 until cp.players) {
             stock[p].copyInto(cp.stock[p])
             if (cp.expandedSoloSkills) rankTiers[p].copyInto(cp.rankTiers[p])
@@ -547,7 +605,7 @@ class Shop {
             // Replace an unsold reserve offer in its own position. Other saved offers,
             // quotes, purchased slots and reroll counters stay as the player left them.
             if (w.expandedSoloSkills) for (slot in 0 until SHOP_SLOTS) {
-                if (!Upgrades.isReserve(item(p,slot))) continue
+                if (!Upgrades.isReserve(item(p,slot)) || cp.utilityShop && Upgrades.isUtility(item(p,slot))) continue
                 val candidates = (0 until Upgrades.count).filter { u -> available(w,p,u) &&
                     remainingLevels(w,p,u)>0 && (0 until SHOP_SLOTS).none { item(p,it)==u } }
                 stock[p][slot] = if (candidates.isEmpty()) -1 else drawOffer(w,p,candidates,gearGrades(w,p))
@@ -600,8 +658,7 @@ class Shop {
 
     private fun drawOffer(w: World, p: Int, available: List<Int>, gear: IntArray?): Int {
         val character = w.players.character[p]
-        val luck = w.players.skill(p, SkillBonus.LUCK) +
-            w.players.arsenalPoints(p, ArsenalStat.UPGRADE_LUCK)
+        val luck = luckPoints(w, p)
         var tier = CardRarity.roll(w.rng, luck)
         var pool = available.filter { UpgradeOffers.inDrawPool(it, tier) }
         // Only if every starter is capped/retained: still offer an eligible fixed-rarity upgrade.
@@ -610,7 +667,7 @@ class Shop {
             pool = available.filter { UpgradeOffers.inDrawPool(it, tier) }
         }
         // Roll family first: adding more cards to a family does not inflate its odds.
-        val families = CardFamily.entries.filter { family -> pool.any { Upgrades.family(it,w.players.evolution[p]) == family } }
+        val families = CardFamily.entries.filter { family -> pool.any { Upgrades.family(it,w.players.evolution[p],utilityEnabled(w)) == family } }
         fun weight(family: CardFamily): Int {
             val frame = w.players.evolution[p]
             val base = character.weight(family) * when {
@@ -619,13 +676,13 @@ class Shop {
                 else -> 1
             }
             if (gear == null) return base
-            val grade = pool.filter { Upgrades.family(it, frame) == family }.maxOf { gear[it] }
+            val grade = pool.filter { Upgrades.family(it, frame,utilityEnabled(w)) == family }.maxOf { gear[it] }
             return base * (10000 + ArsenalUpgradeOpportunities.familyWeightBoostBp(grade))
         }
         val weights = families.map(::weight)
         var ticket = w.rng.int(1, weights.sum())
         val family = families[weights.indexOfFirst { ticket -= it; ticket <= 0 }]
-        val candidates = pool.filter { Upgrades.family(it,w.players.evolution[p]) == family }
+        val candidates = pool.filter { Upgrades.family(it,w.players.evolution[p],utilityEnabled(w)) == family }
         val u = candidates[w.rng.int(0, candidates.lastIndex)]
         val quality=if(UpgradeOffers.hasQuality(u))CardRarity.roll(w.rng,luck) else tier
         val boost = w.players.runLayers[p].sideRank(RunLayers.RARITY) * B.Shop.PassivePrices.qualityBoostBpPerRank +

@@ -210,6 +210,9 @@ fun DevScreen(
                         PrimaryButton("Open Shop Preview",{onStartShop(difficulty,scenario())},Modifier.weight(1f))
                         SecondaryButton("Try a Run With These",{onStartRun(difficulty,scenario())},Modifier.weight(1f))
                     }
+                    DepotAction("Cataclysm prototype", {
+                        onStartRun(Difficulty.IMPOSSIBLE, scenario().copy(cataclysm = true))
+                    }, Modifier.fillMaxWidth().height(40.dp).testTag("cataclysm-prototype"))
                     Column(Modifier.testTag("boss-rehearsal")) {
                         BossPracticeControls(difficulty, { difficulty = it }, onStartRun, grid = arsenalLedger != null)
                     }

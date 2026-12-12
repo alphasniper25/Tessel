@@ -40,6 +40,7 @@ class ShopOffer(
     val empty: Boolean = false,
     val upgradeId:Int = -1,
     val promotionFrom: CardRarity? = null,
+    val targetRank: Int = 0,
 )
 
 /** One perk on offer after a boss. */

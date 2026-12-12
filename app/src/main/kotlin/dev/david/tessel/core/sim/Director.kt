@@ -62,7 +62,7 @@ class Director {
         if (w.isBossStage() && (w.stage != CoreRules.STAGE || w.core.hazards.hidden <= 0)) return
         val bossScale = if (w.stage == CoreRules.STAGE) CoreRules.REINFORCEMENT_SPAWNS else 1f
         budget += ratePerSecond(w.stage, w.stageProgress()) * w.difficulty.spawn * w.crowd() * bossScale * TICK_SECONDS
-        val spawnMix = if (w.practice || w.duel.on) 0f else B.Enemies.RoleAi.Difficulties[w.difficulty.ordinal].spawnMix
+        val spawnMix = if (w.practice || w.duel.on) 0f else w.enemyRoleProfile.spawnMix
         if (type < 0) choose(w.rng, w.stage, t, spawnMix)
         if (type < 0) return
         val cap = Balance.SOFT_CAP + Balance.SOFT_CAP_PER_PLAYER * (w.presentCount() - 1)

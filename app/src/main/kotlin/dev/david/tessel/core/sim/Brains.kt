@@ -293,7 +293,7 @@ internal class Brains(private val w: World, private val roleAi: EnemyRoleAi) {
                 enter(i, WINDUP)
             }
             WINDUP -> {
-                val windup = B.Enemies.RoleAi.Difficulties[w.difficulty.ordinal].dashWarningTicks
+                val windup = w.enemyRoleProfile.dashWarningTicks
                 e.cue[i] = e.modeTicks[i] / windup.toFloat()
                 if (e.modeTicks[i] >= windup) enter(i, CHARGE)
             }

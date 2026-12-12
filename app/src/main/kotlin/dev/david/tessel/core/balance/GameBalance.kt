@@ -2,7 +2,7 @@
 package dev.david.tessel.core.balance
 
 object GameBalance {
-    const val CHECKSUM = "d6202eeea0bf25fab8ca819ad317265262345dd0b640c7384cbdd9ca108f5047"
+    const val CHECKSUM = "9fca67ab81e0a8061c9e1f48be4ce4cf914b5f7dcd695e1e73c585b7b659a498"
     class ArsenalCrate(
         val singlePrice: Int,
         val bundlePrice: Int,
@@ -325,6 +325,18 @@ object GameBalance {
             const val soloOpeningRanksPercent: Int = 55
             const val soloFinalRankStage: Int = 46
             const val soloResistanceCapPercent: Int = 45
+            object Economy {
+                const val utilityNodes: Int = 2
+                const val utilityFirstStage: Int = 2
+                const val utilityRankInterval: Int = 8
+                const val luckPerNode: Int = 2
+                const val freeRerollsPerNode: Int = 1
+                const val freeRerollCap: Int = 3
+                const val newRankGrowth: Float = 0.006f
+                const val newRankGrowthCap: Float = 0.45f
+                const val promotionBase: Float = 0.46f
+                const val promotionStep: Float = 0.12f
+            }
             object SoloRepeatableStrength {
                 const val common: Int = 110
                 const val uncommon: Int = 135
@@ -1114,11 +1126,11 @@ object GameBalance {
         const val reserveGrowth: Double = 1.16
         const val healBase: Int = 8
         object Rarities {
-            val COMMON = RarityTuning(50, 1, 100, 1.0)
+            val COMMON = RarityTuning(45, 1, 100, 1.0)
             val UNCOMMON = RarityTuning(27, 1, 120, 1.03)
-            val RARE = RarityTuning(15, 1, 150, 1.1)
-            val EPIC = RarityTuning(7, 1, 190, 1.15)
-            val LEGENDARY = RarityTuning(1, 1, 250, 1.2)
+            val RARE = RarityTuning(17, 1, 150, 1.1)
+            val EPIC = RarityTuning(8, 1, 190, 1.15)
+            val LEGENDARY = RarityTuning(3, 1, 250, 1.2)
             private val rows = arrayOf(
                 COMMON, UNCOMMON, RARE, EPIC, LEGENDARY,
             )
@@ -1381,11 +1393,14 @@ object GameBalance {
                 )
                 operator fun get(id: Int) = rows[id]
             }
+            const val cataclysmEliteScale: Float = 1.16f
+            const val cataclysmHealScale: Float = 0.86f
             object Difficulties {
                 val EASY = EnemyIntelligenceTuning(26, 54, 0.06f, 0.04f, 0.13f, 0.04f, 0.0f, 0.0f, 0.1f, 0.0f, 0.0f, 42, 0.95f, 0.0f)
                 val NORMAL = EnemyIntelligenceTuning(19, 38, 0.2f, 0.19f, 0.1f, 0.22f, 0.19f, 125.0f, 0.23f, 0.62f, 0.15f, 36, 0.86f, 0.08f)
                 val HARD = EnemyIntelligenceTuning(13, 30, 0.36f, 0.38f, 0.075f, 0.46f, 0.42f, 165.0f, 0.32f, 0.78f, 0.45f, 28, 0.77f, 0.12f)
                 val IMPOSSIBLE = EnemyIntelligenceTuning(9, 22, 0.52f, 0.55f, 0.058f, 0.78f, 0.72f, 210.0f, 0.4f, 0.9f, 0.85f, 20, 0.66f, 0.16f)
+                val CATACLYSM = EnemyIntelligenceTuning(8, 19, 0.62f, 0.65f, 0.05f, 0.88f, 0.79f, 226.0f, 0.45f, 0.94f, 0.97f, 20, 0.62f, 0.12f)
                 private val rows = arrayOf(
                     EASY, NORMAL, HARD, IMPOSSIBLE,
                 )
