@@ -51,6 +51,7 @@ internal fun tankStatLabel(metric: TankMetric, frame: TankEvolution): String = w
     TankMetric.SPEED -> "Movement speed"
     TankMetric.WEALTH -> "Coin gain bonus"
     TankMetric.RELOAD -> "Reload time"
+    TankMetric.REGEN -> "HP regeneration"
     else -> metric.label
 }
 
@@ -62,6 +63,7 @@ internal fun formatTankMetric(metric: TankMetric, value: Float): String {
             "${String.format(Locale.US, "%.2f", value / WORLD_UNITS_PER_METER)} m"
         TankMetric.CRIT_POWER -> "${displayNumber(value * 100f)}%"
         TankMetric.RELOAD -> "${displayNumber(value, decimal = true)} s"
+        TankMetric.REGEN -> "${String.format(Locale.US, "%.2f", if (value > 0f) 1f / value else 0f)} HP/s"
         else -> when (metric.unit) {
             "u/s" -> "${displayNumber(value / WORLD_UNITS_PER_METER)} m/s"
             "u" -> "${displayNumber(value / WORLD_UNITS_PER_METER)} m"

@@ -45,6 +45,7 @@ class AbilityShopData(
             fun put(k:TankMetric,v:Float){a[k.ordinal]=v}
             put(TankMetric.HP,p.hp[seat].toFloat());put(TankMetric.MAX_HP,p.maxHp[seat].toFloat())
             put(TankMetric.DAMAGE,when{f.drones->p.droneImpact(seat);f.melee->p.ramDamage(seat);else->p.damage(seat)})
+            // The wire and forecasts store seconds per HP. The adaptive Stats screen displays HP/s.
             put(TankMetric.REGEN,p.regenIntervalTicks(seat)/TICK_HZ.toFloat())
             put(TankMetric.SPEED,p.moveSpeed(seat));put(TankMetric.WEALTH,p.wealth(seat)*100f)
             put(TankMetric.MAGNET,p.magnet(seat))

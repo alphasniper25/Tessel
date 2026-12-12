@@ -560,9 +560,8 @@ class World(seed: Long = 1L) {
                 players.poisonTicks[p]--
                 if(players.poisonTicks[p] % TICK_HZ == 0) poisonTick(p)
             }
-            val regen = players.regenIntervalTicks(p)
-            if(!duel.on&&!practice&&phase==Phase.FIGHT&&regen>0&&players.alive(p)&&players.hp[p]<players.maxHp[p]){
-                if(++players.regenProgress[p]>=regen){players.hp[p]++;players.regenProgress[p]=0}
+            if(!duel.on&&!practice&&phase==Phase.FIGHT&&players.alive(p)&&players.hp[p]<players.maxHp[p]){
+                if(++players.regenProgress[p]>=players.regenIntervalTicks(p)){players.hp[p]++;players.regenProgress[p]=0}
             }else if(!players.alive(p)||players.hp[p]>=players.maxHp[p])players.regenProgress[p]=0
         }
         bumpPlayers()

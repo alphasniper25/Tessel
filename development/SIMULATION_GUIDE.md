@@ -12,6 +12,8 @@ Use Python 3 and JDK 17+. The launcher reads the master balance JSON, checks it 
 | Forge specialist builds and actual card rarity | `python -B tools/balance/simulate.py forge-combat --seed 20261210` |
 | All six body capacities with ordinary and duplicate-specialized builds | `python -B tools/balance/simulate.py capacity-combat --seed 20261211` |
 | Matching Build 98 capacity baseline | `python -B tools/balance/simulate.py capacity-combat --reference aaafe2c --seed 20261211` |
+| Rammer recovery, nine equipment profiles and four campaign segments | `python -B tools/balance/simulate.py ram-regeneration --seed 20261212` |
+| Matching Build 102 recovery baseline | `python -B tools/balance/simulate.py ram-regeneration --reference e42b782 --seed 20261212` |
 | Every boss | `python -B tools/balance/simulate.py boss` |
 | Pickups, crates and fusion | `python -B tools/balance/simulate.py economy` |
 | Selective full campaigns | `python -B tools/balance/simulate.py campaign` |

@@ -62,8 +62,11 @@ class FrameCardBalanceTest {
         assertEquals(0,p.usefulCardLevels(0,Upgrades.RANGE,1))
         assertEquals(0,p.usefulCardLevels(0,Upgrades.FIRE_RATE,1))
         p.evolution[0]=TankEvolution.RAMMER
-        assertEquals(2,p.usefulCardLevels(0,Upgrades.REGEN,3))
+        assertEquals(3,p.usefulCardLevels(0,Upgrades.REGEN,3))
         p.levels[0][Upgrades.REGEN]=2
+        assertEquals(1,p.usefulCardLevels(0,Upgrades.REGEN,1))
+        p.levels[0][Upgrades.REGEN]=3
+        p.rankPowerBonus[0][Upgrades.REGEN]=300
         assertEquals(0,p.usefulCardLevels(0,Upgrades.REGEN,1))
     }
     @Test fun meleeShieldStillProtectsAtRestWithoutDealingImpact(){

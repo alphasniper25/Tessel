@@ -1438,6 +1438,13 @@
       "gearKnockbackShare": 0.5,
       "maximumKnockback": 155.0,
       "knockbackLockoutTicks": 42,
+      "regeneration": {
+        "baseRateMultiplier": 1.15,
+        "rankRate": 0.075,
+        "rankAcceleration": 0.03,
+        "gearBonusMultiplier": 2.4,
+        "minimumIntervalTicks": 45
+      },
       "frames": {
         "RAMMER": {"reach":16.0,"headRadius":9.0,"contactTicks":36,"knockback":86.0},
         "SMASHER": {"reach":19.0,"headRadius":9.0,"contactTicks":30,"knockback":100.0},

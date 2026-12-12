@@ -20,6 +20,8 @@ class TankLiveStatsTest {
         assertEquals("12% of hull", formatTankMetric(TankMetric.SIZE, .24f * Balance.PLAYER_RADIUS))
         assertEquals("175%", formatTankMetric(TankMetric.CRIT_POWER, 1.75f))
         assertEquals("0.04 s", formatTankMetric(TankMetric.RELOAD, .04f))
+        assertEquals("0.42 HP/s", formatTankMetric(TankMetric.REGEN, 2.4f))
+        assertEquals("HP regeneration", tankStatLabel(TankMetric.REGEN, TankEvolution.RAMMER))
         assertEquals("Ram damage", tankStatLabel(TankMetric.DAMAGE, TankEvolution.RAMMER))
         assertEquals("Drone impact damage", tankStatLabel(TankMetric.DAMAGE, TankEvolution.MOTHERSHIP))
     }

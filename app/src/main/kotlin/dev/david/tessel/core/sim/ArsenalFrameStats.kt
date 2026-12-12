@@ -75,7 +75,7 @@ data class ArsenalFrameStats(val primary:List<ArsenalStat>,val secondary:List<Ar
                 frame.melee->{
                     main+=ArsenalStat("Ram impact",f(p.ramDamage(0)))
                     main+=ArsenalStat("Shield recharge","${f(p.shieldTicks(0)/TICK_HZ.toFloat())} s")
-                    extra+=listOf(ArsenalStat("Regeneration","${p.regenSeconds(0)} s per HP"),
+                    extra+=listOf(ArsenalStat("HP regeneration","${f(p.regenPerSecond(0))} HP/s"),
                         ArsenalStat("Pulse reach","${f(p.pulseReach(0))} u"),
                         ArsenalStat("Ram reach","${f(p.ramReach(0))} u beyond hull"),
                         ArsenalStat("Ram head diameter","${f(2*p.ramRadius(0))} u"),

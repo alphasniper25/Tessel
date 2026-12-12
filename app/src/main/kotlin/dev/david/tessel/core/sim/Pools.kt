@@ -337,14 +337,30 @@ class PlayerState {
         val withEquipment = multiplier + arsenalBonus(p, ArsenalStat.CRIT_POWER) * .01f
         return if (calibratedArsenal(p)) 1f + (withEquipment - 1f) * B.Arsenal.Campaign.criticalBonus else withEquipment
     }
-    fun regenSeconds(p:Int)=regenAt(p,upgradeDelta(p,UpgradeStat.REGEN).toInt())
-    /** Actual interval, allowing a small permanent repair bonus even below a full second. */
-    fun regenIntervalTicks(p:Int)=(regenSeconds(p)*TICK_HZ/(expansionFactor(p,ExpansionEffect.REPAIR)*arsenalFactor(p,ArsenalStat.RECOVERY))).toInt().coerceAtLeast(if(evolution[p].melee)B.Tanks.Combat.meleeRegenFloor*TICK_HZ else B.Tanks.Combat.rangedRegenFloor*TICK_HZ)
-    private fun regenAt(p:Int,level:Int):Int {
-        val a=character[p].regenSeconds; val b=evolution[p].regenSeconds
-        val base=minOf(if(a==0)B.Tanks.Combat.defaultRegen else a,if(b==0)B.Tanks.Combat.defaultRegen else b)
-        
-        return (base-B.Tanks.Combat.regenStep*level).coerceAtLeast(if(evolution[p].melee)B.Tanks.Combat.meleeBaseRegenFloor else B.Tanks.Combat.rangedBaseRegenFloor)
+    fun regenIntervalTicks(p:Int):Int = regenIntervalTicks(p, upgradeDelta(p,UpgradeStat.REGEN))
+
+    fun regenPerSecond(p:Int):Float = TICK_HZ.toFloat() / regenIntervalTicks(p)
+
+    private fun baseRegenSeconds(p:Int):Int {
+        val characterSeconds=character[p].regenSeconds.takeIf{it>0} ?: B.Tanks.Combat.defaultRegen
+        val classSeconds=evolution[p].regenSeconds.takeIf{it>0} ?: B.Tanks.Combat.defaultRegen
+        return minOf(characterSeconds,classSeconds)
+    }
+
+    private fun rangedRegenSeconds(p:Int,rank:Int):Int =
+        (baseRegenSeconds(p)-B.Tanks.Combat.regenStep*rank).coerceAtLeast(B.Tanks.Combat.rangedBaseRegenFloor)
+
+    private fun regenIntervalTicks(p:Int,rankPower:Float):Int {
+        val training=expansionFactor(p,ExpansionEffect.REPAIR)
+        val gear=arsenalFactor(p,ArsenalStat.RECOVERY)
+        if(evolution[p].melee){
+            val tuning=B.Tanks.Ram.Regeneration
+            val rate=tuning.baseRateMultiplier/baseRegenSeconds(p)+rankPower*(tuning.rankRate+rankPower*tuning.rankAcceleration)
+            val gearedRate=rate*training*(1f+(gear-1f)*tuning.gearBonusMultiplier)
+            return (TICK_HZ/gearedRate).roundToInt().coerceAtLeast(tuning.minimumIntervalTicks)
+        }
+        val seconds=rangedRegenSeconds(p,rankPower.toInt())
+        return (seconds*TICK_HZ/(training*gear)).toInt().coerceAtLeast(B.Tanks.Combat.rangedRegenFloor*TICK_HZ)
     }
     fun shieldTicks(p:Int,extra:Float=0f) = if(!evolution[p].melee)0 else (evolution[p].shieldSeconds*TICK_HZ / ((1f+upgradeDelta(p,UpgradeStat.SHIELD_RECHARGE)+extra)*expansionFactor(p,ExpansionEffect.TEMPO)*arsenalFactor(p,ArsenalStat.SHIELD_RECHARGE))).toInt().coerceAtLeast(B.Tanks.Combat.minShieldTicks)
     fun ramMoving(p:Int)=ramMoveX[p]*ramMoveX[p]+ramMoveY[p]*ramMoveY[p]>.0001f
@@ -395,10 +411,14 @@ class PlayerState {
         }
         if(evolution[p].drones&&id==Upgrades.PIERCE)return minOf(requested,(5-droneTargets(p)).coerceAtLeast(0))
         if(id==Upgrades.REGEN){
-            val old=upgradeDelta(p,UpgradeStat.REGEN).toInt()
-            var useful=0
-            for(n in 1..requested)if(regenAt(p,old+n)!=regenAt(p,old+n-1))useful=n
-            return useful
+            val current=upgradeDelta(p,UpgradeStat.REGEN)
+            if(!evolution[p].melee) return (1..requested).lastOrNull{
+                rangedRegenSeconds(p,current.toInt()+it)<rangedRegenSeconds(p,current.toInt()+it-1)
+            } ?: 0
+            val step=Upgrades.amount(id,UpgradeStat.REGEN)
+            return (1..requested).lastOrNull{
+                regenIntervalTicks(p,current+step*it)<regenIntervalTicks(p,current+step*(it-1))
+            } ?: 0
         }
         if(!evolution[p].drones)return requested
         val fire=Upgrades.amount(id,UpgradeStat.FIRE_RATE);val range=Upgrades.amount(id,UpgradeStat.RANGE)

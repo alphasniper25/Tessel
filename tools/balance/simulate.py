@@ -29,11 +29,12 @@ COUNTS = {
     "equipment": 110_000, "combat": 10_032, "boss": 240,
     "campaign": 16, "calibration": 528, "pickup": 2_000, "loot": 20_000, "forge": 24_000,
     "forge-combat": 1_188, "capacity-combat": 1_584, "role-ai": 1_584, "role-endurance": 48,
-    "progression": 792, "ram-combat": 252,
+    "progression": 792, "ram-combat": 252, "ram-regeneration": 1008,
 }
 CHUNK = {"equipment": 10_000, "combat": 836, "boss": 40, "campaign": 4,
          "pickup": 500, "loot": 2_000, "calibration": 24, "forge": 2_000, "forge-combat": 24,
-         "capacity-combat": 24, "role-ai": 24, "role-endurance": 6, "progression": 66, "ram-combat": 12}
+         "capacity-combat": 24, "role-ai": 24, "role-endurance": 6, "progression": 66, "ram-combat": 12,
+         "ram-regeneration": 21}
 CALIBRATION_TASKS = ("calibration", "forge-combat", "capacity-combat")
 
 
@@ -200,6 +201,15 @@ internal fun readRoleMetrics(world: World) = List(9) { -1L }"""
         adapter = out / f"role-adapter-{adapter_digest}.kt"
         atomic_text(adapter, adapter_body)
         lab.append(adapter)
+    if task == "ram-regeneration":
+        main = "RamRegenerationLabKt"
+        source_root = ROOT
+        if reference:
+            source_root, _ = historical_core(out, reference)
+            core = source_root / CORE.relative_to(ROOT)
+            palette = source_root / PALETTE.relative_to(ROOT)
+            generated = (core / "balance/GameBalance.kt").read_text(encoding="utf-8")
+        lab = [ROOT / "development/RamRegenerationLab.kt", source_root / "development/HeadlessMonth.kt"]
     sources = [p for p in sorted(core.rglob("*.kt")) if p.name != "GameBalance.kt"] + [palette] + lab
     digest = hashlib.sha256(generated.encode())
     for path in sources + [Path(__file__)]:
@@ -259,7 +269,8 @@ def summary(kind, data):
 
     def numeric(field):
         values = sorted(float(row[field]) for row in data
-                        if kind not in (*CALIBRATION_TASKS, "role-ai", "role-endurance", "ram-combat") or float(row[field]) >= 0)
+                        if kind not in (*CALIBRATION_TASKS, "role-ai", "role-endurance", "ram-combat", "ram-regeneration")
+                        or float(row[field]) >= 0)
         if not values:
             return {"mean": 0.0, "max": 0.0, "p95": 0.0}
         return {"mean": round(statistics.fmean(values), 4), "max": values[-1],
@@ -267,6 +278,21 @@ def summary(kind, data):
 
     if kind == "progression":
         fields = tuple(field for field in data[0] if field.rsplit("_", 1)[-1].isdigit())
+    elif kind == "ram-regeneration":
+        fields = ("starting_regen_hp_s", "mean_regen_hp_s", "regenerated_hp", "realized_injured_hp_s",
+                  "incoming_hp", "ticks", "shield_downtime", "starting_ram_damage", "damage_dealt",
+                  "regen_ranks", "stage", "bosses", "boss_ticks")
+        groups = {}
+        for row in data:
+            key = ":".join(row[name] for name in ("segment", "difficulty", "loadout"))
+            groups.setdefault(key, []).append(row)
+        result["cohorts"] = {key: {
+            "cases": len(group),
+            "survival_seconds": round(statistics.fmean(int(row["ticks"]) / 60 for row in group), 2),
+            "regen_hp_per_second": round(statistics.fmean(float(row["mean_regen_hp_s"]) for row in group), 4),
+            "boss_clears": sum(int(row["boss_ticks"]) >= 0 for row in group),
+            "victories": sum(row["victory"] == "true" for row in group),
+        } for key, group in groups.items()}
     elif kind in ("role-ai", "role-endurance", "ram-combat"):
         def total(field, subset):
             return sum(max(0.0, float(row[field])) for row in subset)
@@ -403,7 +429,8 @@ def simulate(options, config, generated):
     output.mkdir(parents=True, exist_ok=True)
     if options.task in ("full", "quick"):
         counts = {kind: count for kind, count in COUNTS.items()
-                  if kind not in (*CALIBRATION_TASKS, "forge", "role-ai", "role-endurance", "progression", "ram-combat")} if options.task == "full" else {
+                  if kind not in (*CALIBRATION_TASKS, "forge", "role-ai", "role-endurance", "progression", "ram-combat",
+                                 "ram-regeneration")} if options.task == "full" else {
             "equipment": 360, "combat": 132, "boss": 40, "campaign": 4, "pickup": 132, "loot": 80,
         }
     elif options.task == "economy":
@@ -535,7 +562,8 @@ def main():
     options = parser.parse_args()
     if not 1 <= options.workers <= 8 or options.samples is not None and options.samples < 1:
         parser.error("Use positive sample counts and 1–8 workers.")
-    if options.reference and options.task not in ("forge", *CALIBRATION_TASKS, "role-ai", "role-endurance", "progression", "ram-combat"):
+    if options.reference and options.task not in ("forge", *CALIBRATION_TASKS, "role-ai", "role-endurance", "progression",
+                                                  "ram-combat", "ram-regeneration"):
         parser.error("--reference is only available for comparative benchmarks")
     options.out = options.out.resolve()
     options.config = options.config.resolve()

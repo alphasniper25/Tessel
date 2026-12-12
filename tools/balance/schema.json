@@ -1955,6 +1955,18 @@
             "gearKnockbackShare": {"type":"number","minimum":0,"maximum":1},
             "maximumKnockback": {"type":"number","minimum":50,"maximum":240},
             "knockbackLockoutTicks": {"type":"integer","minimum":20,"maximum":120},
+            "regeneration": {
+              "type": "object",
+              "properties": {
+                "baseRateMultiplier": {"type":"number","minimum":0.5,"maximum":2},
+                "rankRate": {"type":"number","minimum":0,"maximum":0.25},
+                "rankAcceleration": {"type":"number","minimum":0,"maximum":0.1},
+                "gearBonusMultiplier": {"type":"number","minimum":1,"maximum":5},
+                "minimumIntervalTicks": {"type":"integer","minimum":30,"maximum":120}
+              },
+              "required": ["baseRateMultiplier","rankRate","rankAcceleration","gearBonusMultiplier","minimumIntervalTicks"],
+              "additionalProperties": false
+            },
             "frames": {
               "type": "object",
               "properties": {
