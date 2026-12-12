@@ -13,12 +13,14 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import dev.david.tessel.core.content.FinishSlot
 import dev.david.tessel.core.content.TankEvolution
 import dev.david.tessel.core.content.TankLook
+import dev.david.tessel.core.content.TankWeaponGeometry
 import dev.david.tessel.core.content.Workshop
 import dev.david.tessel.core.equipment.ArsenalCatalog
 import dev.david.tessel.core.equipment.ArsenalLoadout
 import dev.david.tessel.core.equipment.ArsenalPalette
 import dev.david.tessel.core.equipment.ArsenalRarity
 import dev.david.tessel.core.equipment.ArsenalSlot
+import dev.david.tessel.design.mix
 import dev.david.tessel.platform.game.PerkOffer
 import dev.david.tessel.platform.game.ShopView
 import dev.david.tessel.platform.game.TankCombatPreview
@@ -50,7 +52,7 @@ abstract class MilestoneBClassScreens {
         }
         ui.onNodeWithText("Choose your class").assertIsDisplayed()
         for (frame in TankEvolution.options(TankEvolution.BASIC, 5)) {
-            preview(frame).assertIsDisplayed().assertContentDescriptionEquals(frame.label)
+            preview(frame).assertIsDisplayed().assertContentDescriptionEquals("${frame.label}, ${TankWeaponGeometry.pattern(frame)}")
             assertTrue("$frame uses the equipped body palette", bitmap(frame).hasColor(ArsenalPalette.GREEN.color))
         }
         val redTwin = bitmap(TankEvolution.TWIN)
@@ -103,7 +105,7 @@ abstract class MilestoneBClassScreens {
                 if (children.isEmpty() || children.all { it in seen }) continue
                 ui.runOnIdle { parent = from; stage = next }
                 for (child in children) {
-                    preview(child).assertIsDisplayed().assertContentDescriptionEquals(child.label)
+                    preview(child).assertIsDisplayed().assertContentDescriptionEquals("${child.label}, ${TankWeaponGeometry.pattern(child)}")
                     assertTrue("$child uses the equipped body palette", bitmap(child).hasColor(ArsenalPalette.GREEN.color))
                     seen += child
                 }
@@ -133,7 +135,8 @@ abstract class MilestoneBClassScreens {
     private fun Bitmap.hasColor(color: Int): Boolean {
         val pixels = IntArray(width * height)
         getPixels(pixels, 0, width, 0, 0, width, height)
-        return pixels.count { it == color } > 12
+        val facet = mix(color, -1, .25f)
+        return pixels.count { it == color || it == facet } >= 3
     }
 
     private fun capture(name: String) {

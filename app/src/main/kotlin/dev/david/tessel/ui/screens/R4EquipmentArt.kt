@@ -49,6 +49,7 @@ internal fun R4TankPreview(
     combatPreview: Boolean = false,
     thumbnail: Boolean = false,
     runFinishes: List<Int> = emptyList(),
+    accessibilityLabel: String = frame.label,
 ) {
     val art = remember { TankArt() }
     val effects = remember { ArsenalGearArt() }
@@ -93,7 +94,7 @@ internal fun R4TankPreview(
     val ground = palette.ground.toArgb()
     val body = if (palette.dark) mix(ink, ground, .16f) else ink
     val facet = if (palette.dark) ink else mix(ink, ground, .32f)
-    Canvas(modifier.clipToBounds().then(if (thumbnail) Modifier else Modifier.semantics { contentDescription = frame.label })) {
+    Canvas(modifier.clipToBounds().then(if (thumbnail) Modifier else Modifier.semantics { contentDescription = accessibilityLabel })) {
         val pose = bounds.fit(size.width, size.height)
         if (pose.radius > 0f) {
             val canvas = drawContext.canvas.nativeCanvas

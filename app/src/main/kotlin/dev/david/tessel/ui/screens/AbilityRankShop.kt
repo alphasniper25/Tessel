@@ -360,6 +360,7 @@ private fun RewardChoices(shop: ShopView, effectsQuality: EffectsQuality, onPerk
     BoxWithConstraints(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp)).background(c.surface).padding(8.dp)){
         val landscape=maxWidth>=maxHeight*1.4f
         val columns=if(landscape)choices.size.coerceAtLeast(1) else min(2,choices.size.coerceAtLeast(1))
+        val portraitWeight = if (maxHeight < 250.dp) .74f else .64f
         Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(6.dp)){
             FitText(if(choices.any{it.evolution!=null})"Choose your class" else "Choose your boss reward",18f,c.ink,Modifier.fillMaxWidth(),true)
             for(row in choices.chunked(columns))Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
@@ -367,12 +368,13 @@ private fun RewardChoices(shop: ShopView, effectsQuality: EffectsQuality, onPerk
                     FitText(offer.name,16f,c.ink,Modifier.fillMaxWidth(),true,maxLines=2)
                     if (offer.evolution != null) R4TankPreview(
                         offer.evolution, shop.classPreviewEquipment,
-                        Modifier.weight(.64f).fillMaxWidth().padding(vertical = 3.dp)
+                        Modifier.weight(portraitWeight).fillMaxWidth().padding(vertical = 3.dp)
                             .testTag("evolution-preview-${offer.evolution.ordinal}"),
                         shop.character, shop.look, effectsQuality = effectsQuality, combatPreview = true,
                         runFinishes = shop.classPreviewFinishes,
+                        accessibilityLabel = "${offer.evolution.label}, ${TankWeaponGeometry.pattern(offer.evolution)}",
                     )
-                    FitText(offer.blurb,13f,c.ink2,Modifier.weight(if(offer.evolution==null)1f else .36f).fillMaxWidth(),maxLines=5)
+                    FitText(offer.blurb,13f,c.ink2,Modifier.weight(if(offer.evolution==null)1f else 1f - portraitWeight).fillMaxWidth(),maxLines=5)
                     SmallButton(if(offer.evolution!=null)"Choose class" else "Take",{onPerk(offer.id)},Modifier.fillMaxWidth(),enabled=!shop.selfReady,active=true)
                 }
                 repeat(columns-row.size){Spacer(Modifier.weight(1f))}
