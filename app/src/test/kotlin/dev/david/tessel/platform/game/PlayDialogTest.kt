@@ -260,7 +260,6 @@ class PlayDialogTest {
         for(id in 0 until u.count)if(id !in u.RESERVE_POWER..u.RESERVE_DRIVE && u.offered(id,cp.evolution[0]))cp.levels[0][id]=u.runCap(id)
         saves.write(1,cp)
         compose.onNodeWithText("Play").performClick();compose.onNodeWithText("Continue").performClick();waitForMode(Mode.SHOP)
-        compose.onNodeWithText("Free · 1").assertIsDisplayed()
         compose.onNodeWithText("Reroll · FREE (1)").performClick()
         compose.waitUntil(5000){game.shop.value?.freeRefreshesLeft==0}
         assertEquals(808,game.shop.value!!.coins)
@@ -271,7 +270,7 @@ class PlayDialogTest {
     }
 
     @Test
-    fun savedRunUpgradeMapKeepsTheCameraAndBuysTheLockedOfferAfterAReroll(){
+    fun savedRunUpgradeMapKeepsTheCameraAndBuysAFreshOfferAfterAReroll(){
         val cp=Checkpoint(Difficulty.NORMAL,3,3*3900,1,true,0)
         cp.present[0]=true;cp.hp[0]=10;cp.maxHp[0]=10;cp.coins[0]=500
         saves.write(1,cp)
@@ -280,7 +279,6 @@ class PlayDialogTest {
         waitForMode(Mode.SHOP)
         compose.onNodeWithTag("upgrade-map").assertIsDisplayed()
         val shop=game.shop.value!!
-        val offer=shop.offers.first{!it.empty && !it.maxed}
         val scale = compose.onNodeWithTag("upgrade-map-scale")
         val originalZoom = scale.fetchSemanticsNode().config[SemanticsProperties.Text].single().text
         compose.onNodeWithTag("upgrade-map").performTouchInput {
@@ -289,17 +287,18 @@ class PlayDialogTest {
         }
         val zoomed = scale.fetchSemanticsNode().config[SemanticsProperties.Text].single().text
         check(zoomed != originalZoom)
-        compose.inspectUpgrade(shop.frame, offer.upgradeId)
-        compose.onNodeWithText("Lock").performClick()
-        compose.waitUntil(5000){game.shop.value!!.offers[offer.slot].locked}
+        compose.onNodeWithText("Lock").assertDoesNotExist()
+        compose.onNodeWithText("Unlock").assertDoesNotExist()
         compose.onNodeWithText("Reroll ·",substring=true).performClick()
         compose.waitUntil(5000){
             val current=game.shop.value!!
             current.coins<shop.coins || current.freeRefreshesLeft<shop.freeRefreshesLeft
         }
         val rolled=game.shop.value!!
-        assertEquals(offer.upgradeId,rolled.offers[offer.slot].upgradeId)
+        val offer=rolled.offers.first{!it.empty && !it.maxed && it.affordable}
+        assertFalse(offer.locked)
         val rank=rolled.ability!!.ranks[offer.upgradeId]
+        compose.onNodeWithTag("upgrade-offer-${offer.slot}").performClick()
         compose.onNodeWithText("Buy ${offer.price}").performClick()
         compose.waitUntil(5000){game.shop.value!!.ability!!.ranks[offer.upgradeId]>rank}
         assertEquals(rolled.coins-offer.price,game.shop.value!!.coins)

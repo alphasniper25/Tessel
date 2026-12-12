@@ -159,6 +159,53 @@ class UpgradeNetworkTest{
             }
         }
     }
+    @Test fun concentratedExtensionsBendWithoutMovingTheBaselineOrCrossingRanks() {
+        for (frame in listOf(TankEvolution.BASIC, TankEvolution.RAMMER, TankEvolution.MOTHERSHIP, TankEvolution.PRISM)) {
+            val base = UpgradeNetwork.createWithAffinities(frame, enableUtility = true) { 0 }
+            val expanded = UpgradeNetwork.createWithAffinities(frame, enableUtility = true) { id ->
+                when (id) {
+                    Upgrades.SPEED -> 47
+                    Upgrades.MAX_HEALTH -> 56
+                    Upgrades.DAMAGE -> 19
+                    else -> 0
+                }
+            }
+            assertEquals(base.width, base.height, 0f)
+            assertEquals(0f, base.centerX, 0f)
+            assertEquals(0f, base.centerY, 0f)
+            assertEquals(base.width, expanded.width, 0f)
+            assertEquals(expanded.extensionX, expanded.extensionY, 0f)
+            assertTrue(expanded.extensionX > 0f)
+            for (id in listOf(Upgrades.UPGRADE_LUCK, Upgrades.FREE_REROLL)) {
+                val utility = expanded.lanes.single { it.id == id }
+                assertEquals(Upgrades.utilityCapacity(id), utility.nodes.size)
+                assertEquals(CardFamily.ECONOMY, expanded.branches.single { utility in it.lanes }.family)
+            }
+            for (lane in base.lanes) {
+                val detailed = expanded.lanes.single { it.id == lane.id }
+                assertEquals(lane.nodes, detailed.nodes.take(lane.nodes.size))
+                if (detailed.nodes.size > lane.nodes.size + 10)
+                    assertTrue("${frame.label}, ${lane.id} uses curved extension links",
+                        detailed.rankPaths.drop(lane.nodes.size).any { it.size > 1 })
+            }
+            for ((i, edge) in expanded.edges.withIndex()) {
+                for (j in i + 1 until expanded.edges.size)
+                    assertFalse("${frame.label}: $edge crosses ${expanded.edges[j]}", intersects(edge, expanded.edges[j]))
+                for (node in expanded.nodes) {
+                    if (node.point == edge.a || node.point == edge.b) continue
+                    assertTrue("${frame.label}: $edge too close to $node", edge.distanceTo(node.point) >= UpgradeNetwork.EDGE_CLEARANCE - .02f)
+                }
+            }
+            val outer = expanded.nodes.maxBy { hypot(it.x, it.y) }
+            val fit = UpgradeMapCamera()
+            val moved = fit.centerOn(outer.x, outer.y, 470f, 230f, expanded)
+            val x = moved.sx(outer.x, 470f, 230f, expanded)
+            val y = moved.sy(outer.y, 470f, 230f, expanded)
+            assertEquals(outer, moved.hitNode(expanded, 470f, 230f, x, y, 0f))
+            assertTrue(x in 0f..470f && y in 0f..230f)
+        }
+    }
+
     @Test fun cameraFitAndHitMatchAfterResize(){
         val f=TankEvolution.BASIC
         val caps=IntArray(Upgrades.count){if(Upgrades.offered(it,f))Upgrades.runCap(it) else -1}

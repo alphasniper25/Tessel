@@ -43,7 +43,7 @@ import dev.david.tessel.core.content.*
 import dev.david.tessel.core.sim.*
 import dev.david.tessel.platform.game.ShopView
 import dev.david.tessel.platform.store.EffectsQuality
-import dev.david.tessel.platform.game.ShopOffer
+import dev.david.tessel.platform.game.ArsenalGearAppearance
 import dev.david.tessel.platform.game.TankArt
 import dev.david.tessel.ui.components.*
 import dev.david.tessel.ui.theme.*
@@ -128,6 +128,7 @@ private fun UpgradeCanvas(
     val data = shop.ability ?: return
     val palette = upgradeRarityPalette()
     val art = remember { TankArt() }
+    val gearAppearance = remember(shop.classPreviewEquipment) { ArsenalGearAppearance.of(shop.classPreviewEquipment) }
     val paint = remember { Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.DEFAULT_BOLD; textAlign = Paint.Align.CENTER } }
     val liveCam by rememberUpdatedState(camera)
     val liveMap by rememberUpdatedState(map)
@@ -299,7 +300,7 @@ private fun UpgradeCanvas(
             art.draw(drawContext.canvas.nativeCanvas, hub.x, hub.y, hr * .42f, .8f, -.6f, shop.character,
                 shop.look, c.ink.toArgb(), c.accentFacet.toArgb(), c.ground.toArgb(), evolution = shop.frame,
                 projectileRadius = data.metrics[TankMetric.SIZE.ordinal].takeIf { it.isFinite() }?.div(2f) ?:
-                    TankWeaponGeometry.baseRadius(shop.frame))
+                    TankWeaponGeometry.baseRadius(shop.frame), gear = gearAppearance)
         }
         val gearRanks = map.lanes.sumOf { (it.nodes.size - it.baselineCapacity).coerceAtLeast(0) }
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -325,7 +326,11 @@ private fun UpgradeInspector(
     val cap = lane.nodes.size
     val extra = (cap - lane.baselineCapacity).coerceAtLeast(0)
     val utility = data.utilityEnabled && Upgrades.isUtility(id)
-    val nextRankStage = if (data.expandedSolo && !utility) Upgrades.soloRankStage(owned + 1, cap) else 1
+    val nextRankStage = when {
+        utility -> Upgrades.utilityStage(shownRank)
+        data.expandedSolo -> Upgrades.soloRankStage(shownRank, cap)
+        else -> Upgrades.firstStage(id)
+    }
     val buyable = offer?.affordable == true && !shop.selfReady && shop.perkOffers.isEmpty()
     val palette = upgradeRarityPalette()
     val currentRarity = data.ownedRarities.getOrNull(id)?.getOrNull(shownRank - 1) ?: offer?.promotionFrom
@@ -344,7 +349,8 @@ private fun UpgradeInspector(
                 Column(Modifier.weight(1f)) {
                     FitText(Upgrades.cardName(id, shop.frame, utility = data.utilityEnabled), 18f, c.ink, Modifier.fillMaxWidth(), true)
                     val gear = if (shownRank > lane.baselineCapacity) " · Gear" else ""
-                    FitText("Node $shownRank of $cap$gear", 12f, c.ink2, Modifier.fillMaxWidth())
+                    val capacityGear = if (extra > 0) " (+$extra gear)" else ""
+                    FitText("Node $shownRank of $cap$capacityGear$gear", 12f, c.ink2, Modifier.fillMaxWidth())
                 }
                 SmallButton("×", onClose, Modifier.width(38.dp).testTag("close-upgrade-inspector")
                     .semantics { contentDescription = "Close upgrade details" })
@@ -362,9 +368,7 @@ private fun UpgradeInspector(
                     Modifier.fillMaxWidth().testTag("upgrade-offered-rarity"), true)
             }
             val description = when {
-                utility && offer != null -> offer.blurb
-                id == Upgrades.UPGRADE_LUCK && utility -> "Improves future offer and reroll rarity."
-                utility -> "Adds limited free offer refreshes."
+                utility -> Upgrades.utilityBlurb(id)
                 offer?.promotionFrom != null -> "Improves this rank without using another slot."
                 offer != null -> Upgrades.offerBlurb(id, offer.levels, shop.frame, offer.rarity, data.expandedSolo)
                 currentRarity != null && UpgradeOffers.hasQuality(id) ->
@@ -376,11 +380,15 @@ private fun UpgradeInspector(
                 FitText("Luck ${data.luckPoints}" + offerOdds(data.rarityWeights), 11f, c.ink2, Modifier.fillMaxWidth(), maxLines = 2)
             }
             if (offer != null) {
+                if (offer.promotionFrom == null && !utility && UpgradeOffers.hasQuality(id)) {
+                    val strength = Upgrades.offerStrengthPercent(id, offer.rarity, data.expandedSolo)
+                    FitText("${offer.rarity.label} · $strength% strength", 11f, tint, Modifier.fillMaxWidth())
+                }
                 val slotStatus = if (offer.promotionFrom != null && !utility) {
                     val previous = Upgrades.offerStrengthPercent(id, offer.promotionFrom, data.expandedSolo)
                     val next = Upgrades.offerStrengthPercent(id, offer.rarity, data.expandedSolo)
                     "$previous% → $next% strength · $owned / $cap owned"
-                } else "$owned → ${owned + offer.levels} / $cap owned"
+                } else "Rank $owned → ${owned + offer.levels} / $cap"
                 FitText(slotStatus, 12f, c.ink2, Modifier.fillMaxWidth())
                 BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                     if (changed.isNotEmpty()) {
