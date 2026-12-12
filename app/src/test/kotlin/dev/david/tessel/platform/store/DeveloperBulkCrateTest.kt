@@ -38,19 +38,28 @@ class DeveloperBulkCrateTest {
         val inventoryFile = File(folder.root, "playtest-arsenal.dat")
         val store = ArsenalStore(inventoryFile, ledger)
         for (total in listOf(10, 100, 1000)) {
-            var remaining = total
-            while (remaining > 0) {
-                val count = minOf(remaining, ArsenalStore.DEVELOPER_BATCH)
-                val batch = checkNotNull(store.openDeveloperCrateBatch(count, DepotCurrency.GOLD, null))
-                assertEquals(count, batch.size)
-                assertTrue(batch.all { it.testOnly })
-                remaining -= count
-            }
+            val items = checkNotNull(store.openDeveloperCrates(total, DepotCurrency.GOLD, null))
+            assertEquals(total, items.size)
+            assertTrue(items.all { it.testOnly })
         }
         assertEquals(1110, store.state.value.items.size)
         val reloaded = LedgerStore(file, isolatedPlaytest = true)
         assertEquals(0, reloaded.state.value.gold)
         assertEquals(0, reloaded.state.value.gems)
         assertEquals(store.state.value.items, ArsenalStore(inventoryFile, reloaded).state.value.items)
+    }
+
+    @Test fun failedCustomBatchDoesNotAdvanceInventoryAndCanBeRetried() {
+        val file = File(folder.root, "playtest-ledger.dat")
+        val ledger = LedgerStore(file, isolatedPlaytest = true).apply { developerUnlocked = true }
+        val store = ArsenalStore(File(folder.root, "playtest-arsenal.dat"), ledger)
+        val before = store.state.value
+        val pendingFile = folder.newFolder("playtest-ledger.dat.new")
+        assertNull(store.openDeveloperCrates(137, DepotCurrency.GEMS, ArsenalSlot.BODY))
+        assertEquals(before, store.state.value)
+        assertTrue(pendingFile.delete())
+        val rewards = checkNotNull(store.openDeveloperCrates(137, DepotCurrency.GEMS, ArsenalSlot.BODY))
+        assertEquals((before.nextId until before.nextId + 137).toList(), rewards.map { it.id })
+        assertEquals(before.items.size + 137, store.state.value.items.size)
     }
 }
