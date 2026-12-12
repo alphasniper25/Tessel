@@ -6,6 +6,7 @@ import dev.david.tessel.core.content.CardRarity
 import dev.david.tessel.core.content.Difficulty
 import dev.david.tessel.core.content.Perks
 import dev.david.tessel.core.content.Upgrades
+import dev.david.tessel.core.dev.DevReward
 import dev.david.tessel.core.equipment.ArsenalArchetype
 import dev.david.tessel.core.equipment.ArsenalItem
 import dev.david.tessel.core.equipment.ArsenalLoadout
@@ -137,8 +138,9 @@ class SkillTreeEconomyTest {
         w.players.levels[0][id] = base
         w.players.rankPowerBonus[0][id] = Upgrades.rankPower(id, base, CardRarity.COMMON, true)
         w.offer(id)
-        resolveShopReward(w)
+        w.shop.devReward(w, DevReward.NONE)
         val quote = checkNotNull(w.shop.currentOffer(w, 0, 0))
+        assertEquals(id, quote.upgrade)
         assertEquals(base + 1, quote.rank)
         assertEquals(w.shop.outwardPrice(w, 0, id, quote.rank, CardRarity.COMMON), quote.price)
         val wallet = w.players.coins[0]
@@ -155,7 +157,7 @@ class SkillTreeEconomyTest {
 
         val save = checkNotNull(Checkpoint.read(w.capture().write()))
         w.restore(save, 77, allowArsenal = true) { true }
-        resolveShopReward(w)
+        w.shop.devReward(w, DevReward.NONE)
         assertEquals(far, inspect())
         w.players.coins[0] = far - 1
         assertFalse(w.shop.promote(w, 0, id, quote.rank, CardRarity.COMMON))
