@@ -182,7 +182,7 @@ class R4AccountInteractionTest {
         ui.onNodeWithTag("r4-crate-family-general").assertIsDisplayed()
         ui.onAllNodesWithText("Common–Mythic").onFirst().assertIsDisplayed()
         ui.onNodeWithTag("r4-crate-103").performClick()
-        ui.onNodeWithText("Drop odds").assertIsDisplayed()
+        ui.onNodeWithText("Drop odds · ✦ shiny chance within rarity").assertIsDisplayed()
         ui.onNodeWithText("55%").assertIsDisplayed()
         ui.onNodeWithText("Close").performClick()
         ui.onNodeWithText("Gold").performClick()
