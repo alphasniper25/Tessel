@@ -16,6 +16,8 @@
         <exclude domain="sharedpref" path="playtest-settings.xml" />
         <exclude domain="sharedpref" path="developer-profiles.xml" />
         <exclude domain="sharedpref" path="recent-crews.xml" />
+        <exclude domain="file" path="telemetry" />
+        <exclude domain="sharedpref" path="local-telemetry.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="file" path="ledger.dat" />
@@ -34,5 +36,7 @@
         <exclude domain="sharedpref" path="playtest-settings.xml" />
         <exclude domain="sharedpref" path="developer-profiles.xml" />
         <exclude domain="sharedpref" path="recent-crews.xml" />
+        <exclude domain="file" path="telemetry" />
+        <exclude domain="sharedpref" path="local-telemetry.xml" />
     </device-transfer>
 </data-extraction-rules>
