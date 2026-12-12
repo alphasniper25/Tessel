@@ -730,7 +730,7 @@ def optimize(options, config):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("task", choices=("quick", "full", "economy", "optimize", "progression-optimize", *COUNTS))
+    parser.add_argument("task", choices=("quick", "full", "economy", "optimize", "progression-optimize", "telemetry-import", *COUNTS))
     parser.add_argument("--config", type=Path, default=ASSET)
     parser.add_argument("--out", type=Path, default=ROOT.parent / "Builds/Balance")
     parser.add_argument("--mode", choices=("base", "garage"), default="garage")
@@ -744,7 +744,20 @@ def main():
     parser.add_argument("--seconds-per-run", type=int, default=2100)
     parser.add_argument("--time-budget", type=float)
     parser.add_argument("--income-profile", type=Path)
+    parser.add_argument("--telemetry", type=Path, action="append", default=[])
     options = parser.parse_args()
+    if options.task == "telemetry-import":
+        if not options.telemetry:
+            parser.error("Pass --telemetry once for each journal or exported ZIP.")
+        from import_telemetry import import_journals
+        try:
+            report = import_journals(options.telemetry, options.out)
+        except (ValueError, OSError, zipfile.BadZipFile) as error:
+            parser.error(str(error))
+        print(f"Imported {len(report['runs'])} run(s) and {report['calibration_rows']} income observations.")
+        return
+    if options.telemetry:
+        parser.error("--telemetry is available only for telemetry-import.")
     if not 1 <= options.workers <= 8 or options.samples is not None and options.samples < 1:
         parser.error("Use positive sample counts and 1–8 workers.")
     if not 1 <= options.seconds_per_run <= 3600 or options.time_budget is not None and (

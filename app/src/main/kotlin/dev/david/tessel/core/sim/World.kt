@@ -97,6 +97,9 @@ enum class Phase {
 
 class World(seed: Long = 1L) {
     val rng = Rng(seed)
+    internal var sessionSeed = seed
+        private set
+    internal var combatTelemetry: CombatTelemetry? = null
     private val critRng = Rng(seed xor 0x43524954L)
     val events = Events()
     val players = PlayerState()
@@ -411,6 +414,7 @@ class World(seed: Long = 1L) {
     }
 
     fun reset(players: Int = 1, seed: Long = rng.nextLong(), difficulty: Difficulty = this.difficulty) {
+        sessionSeed = seed
         standaloneSkillTree = false
         rng.seed(seed)
         critRng.seed(seed xor 0x43524954L)
@@ -499,9 +503,9 @@ class World(seed: Long = 1L) {
                 val boss=Bestiary.of(e.type[j]).boss
                 if(boss){
                     // Normal boss invulnerability and shield checks remain in damageEnemy.
-                    damageEnemy(j,hit,0f,0f,p)
+                    damageEnemy(j,hit,0f,0f,p,damageKind="ability")
                 }else{
-                    damageEnemy(j,hit,dx/len,dy/len,p)
+                    damageEnemy(j,hit,dx/len,dy/len,p,damageKind="ability")
                     e.kx[j]+=dx/len*def.pulsePush(rank)/Bestiary.of(e.type[j]).mass
                     e.ky[j]+=dy/len*def.pulsePush(rank)/Bestiary.of(e.type[j]).mass
                 }
@@ -582,7 +586,10 @@ class World(seed: Long = 1L) {
                 if(players.poisonTicks[p] % TICK_HZ == 0) poisonTick(p)
             }
             if(!duel.on&&!practice&&phase==Phase.FIGHT&&players.alive(p)&&players.hp[p]<players.maxHp[p]){
-                if(++players.regenProgress[p]>=players.regenIntervalTicks(p)){players.hp[p]++;players.regenProgress[p]=0}
+                if(++players.regenProgress[p]>=players.regenIntervalTicks(p)){
+                    players.hp[p]++;players.regenProgress[p]=0
+                    combatTelemetry?.record(CombatTelemetryEvent.REGENERATION, p, -1, 1f, false, "regeneration")
+                }
             }else if(!players.alive(p)||players.hp[p]>=players.maxHp[p])players.regenProgress[p]=0
         }
         bumpPlayers()
@@ -1544,7 +1551,7 @@ class World(seed: Long = 1L) {
     }
 
     internal fun damageEnemy(j: Int, damage: Float, ux: Float, uy: Float, owner: Int,
-                             projectile:Boolean=false,drone:Boolean=false,applyKnockback:Boolean=true) {
+                             projectile:Boolean=false,drone:Boolean=false,applyKnockback:Boolean=true, damageKind:String?=null) {
         val e = enemies
         val def = Bestiary.of(e.type[j])
         if(!canDamageEnemy(j)){
@@ -1566,7 +1573,12 @@ class World(seed: Long = 1L) {
         val dealt=if(def.boss) bossPhaseDamage(j,incoming) else incoming
         if(dealt<=0f)return
         // Overkill does not count: a huge shot into a nearly dead enemy dealt what it had left.
-        if (owner in 0 until playerCount) players.dealt[owner] += min(dealt, max(e.hp[j], 0f))
+        if (owner in 0 until playerCount) {
+            val credited = min(dealt, max(e.hp[j], 0f))
+            players.dealt[owner] += credited
+            combatTelemetry?.record(CombatTelemetryEvent.DAMAGE_OUT, owner, e.type[j], credited, crit > 1f,
+                damageKind ?: if (drone) "drone" else if (projectile) "projectile" else "contact")
+        }
         e.hp[j] -= dealt
         e.flash[j] = FLASH_TICKS
         // Heavy cannon shells do damage and pierce without shoving targets.
@@ -1810,8 +1822,12 @@ class World(seed: Long = 1L) {
         val ux = x/length
         val uy = y/length
         val before = pl.dealt[p]
-        damageEnemy(j,damage,ux,uy,p,applyKnockback=false)
+        val targetType = e.type[j]
+        val kind = if (weapon == RamWeapon.SAW) "saw" else "ram"
+        damageEnemy(j,damage,ux,uy,p,applyKnockback=false,damageKind=kind)
         if (pl.dealt[p] <= before) return load
+        combatTelemetry?.record(CombatTelemetryEvent.RAM_CONTACT, p, targetType, pl.dealt[p] - before,
+            weapon == RamWeapon.SAW, kind)
         pl.ramBudget[p]--
         if (e.hp[j] <= 0f || def.boss || e.ramKnockbackAt[j] > tick) return load
         val remaining = (B.Tanks.Ram.maximumKnockback - hypot(e.kx[j],e.ky[j])).coerceAtLeast(0f)
@@ -1917,6 +1933,7 @@ class World(seed: Long = 1L) {
                 StatusEffect.FREEZE -> pl.stun[p]=max(pl.stun[p], (TICK_HZ*B.Enemies.Status.freezeSeconds).toInt())
                 else -> Unit
             }
+            val before = pl.hp[p]
             if (pl.hp[p] - amount <= 0 && pl.has(p, Perks.SECOND_WIND) && !pl.windUsed[p]) {
                 // A hit that would down the player leaves them on one health, once a stage.
                 pl.hp[p] = 1
@@ -1924,6 +1941,8 @@ class World(seed: Long = 1L) {
             } else {
                 pl.hp[p] -= amount
             }
+            combatTelemetry?.record(CombatTelemetryEvent.DAMAGE_IN, p, cause,
+                (before - pl.hp[p].coerceAtLeast(0)).coerceAtLeast(0).toFloat(), protected, "enemy")
         }
         pl.taken[p]++
         pl.invuln[p]=INVULN_TICKS
@@ -1938,7 +1957,7 @@ class World(seed: Long = 1L) {
             val d2 = dx * dx + dy * dy
             if (d2 >= radius * radius || d2 < 0.0001f) continue
             val d = sqrt(d2)
-            if (pl.has(p, Perks.SHOCKWAVE) && e.hp[j] > 0f && (!pl.evolution[p].melee||pl.ramMoving(p))) damageEnemy(j, SHOCKWAVE_DAMAGE, dx / d, dy / d, p)
+            if (pl.has(p, Perks.SHOCKWAVE) && e.hp[j] > 0f && (!pl.evolution[p].melee||pl.ramMoving(p))) damageEnemy(j, SHOCKWAVE_DAMAGE, dx / d, dy / d, p, damageKind = "shockwave")
             val force = Balance.HIT_SHOVE * (1f - d / radius) / Bestiary.of(e.type[j]).mass
             e.kx[j] += dx / d * force
             e.ky[j] += dy / d * force

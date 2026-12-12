@@ -19,6 +19,15 @@ android {
         applicationId = "com.kreatonik.tessel"
         minSdk = 26
         targetSdk = 37
+        val revision = providers.gradleProperty("tesselSourceRevision").orNull ?: runCatching {
+            providers.exec {
+                workingDir(rootProject.rootDir)
+                commandLine("git", "rev-parse", "HEAD")
+                isIgnoreExitValue = true
+            }.standardOutput.asText.get().trim()
+        }.getOrNull()
+        val sourceRevision = revision?.takeIf { it.matches(Regex("[0-9a-f]{7,64}")) } ?: "unknown"
+        buildConfigField("String", "TESSEL_SOURCE_REVISION", "\"$sourceRevision\"")
         for ((key,field) in mapOf("tesselBillingOrigin" to "BILLING_ORIGIN","tesselAccountOrigin" to "ACCOUNT_ORIGIN","tesselGoogleAudience" to "GOOGLE_AUDIENCE","tesselArenaOrigin" to "ARENA_ORIGIN")) {
             val value=providers.gradleProperty(key).orNull.orEmpty()
             require(value.all { it.isLetterOrDigit() || it in ":/-._" })

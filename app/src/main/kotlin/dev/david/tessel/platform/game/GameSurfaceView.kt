@@ -118,6 +118,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     /** A game controller, if one is connected. MainActivity hands it the axis events. */
     val gamepad = Gamepad()
     private val world = World(seed = SystemClock.elapsedRealtimeNanos())
+    private val telemetry = CampaignTelemetry(context)
     private val viewport = Viewport()
     private val renderer = Renderer(density, paletteFor(resources.configuration)).apply {
         stickRadius = controller.stickRadius
@@ -497,6 +498,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     }
     private var lockedCombatStage=0
     private var localReceipt:dev.david.tessel.core.stats.StageReceipt?=null
+    private var pendingGuestTelemetry: CampaignMessage? = null
     private var lastGuestLog:EncounterReport?=null
     private fun beginTracked(id:UUID?=UUID.randomUUID(),restore:Boolean=false){
         resetDecision();attempt=0;lockedCombatStage=0;localReceipt=null;lastGuestLog=null;participation.reset();encounters.reset()
@@ -508,6 +510,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         if(sandboxBook!=null){
             campaignId=UUID.randomUUID().also{sandboxBook!!.begin(it)}
             eligibilityFlow.value="Unranked test run · no XP or rewards"
+            telemetry.begin(null, restore, playingAs, world, test = true)
             return
         }
         eligibilityFlow.value=if(excludedCampaign)"Unranked test run · no XP or rewards" else "Ranked campaign"
@@ -515,6 +518,9 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         campaignId=id?.takeIf{!excludedCampaign&&!cheating&&!devRun&&practice==null&&!world.duel.on&&
             (if(restore)ledger?.state?.value?.campaign?.open(it)==true else ledger?.beginCampaign(it)==true)}
         world.coopContractsAllowed = playingAs == Role.HOST && campaignId != null && !trainingFlow.value
+        if (!trainingFlow.value && practice == null && !world.duel.on)
+            telemetry.begin(id?.takeUnless { it == unrankedCheckpoint }, restore, playingAs, world,
+                test = excludedCampaign || cheating || devRun || autopilot != null || stress != null)
     }
     private fun announceCampaign(p:Int){
         val id=campaignId ?: if(excludedCampaign)unrankedCheckpoint else return
@@ -555,6 +561,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
                     val book=wallet?.campaign
                     if(!excludedCampaign&&msg.value==0&&book?.open(msg.id)!=true)ledger?.beginCampaign(msg.id)
                     campaignId=msg.id;attempt=0;guestAwaitTerminal=!trainingFlow.value
+                    pendingGuestTelemetry = msg.takeUnless { trainingFlow.value || !telemetry.enabled }
                 }
                 CampaignMessage.RECEIPT,CampaignMessage.SHORT_CLEAR,CampaignMessage.PARTIAL->if(msg.id==campaignId){
                     val receipt=msg.receipt()
@@ -999,8 +1006,16 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     fun buy(slot: Int) = onGameThread {
         if (zeroUpgradeTrial) return@onGameThread
         if (current != Mode.SHOP || (host?.ready ?: 0) and (1 shl HOST_PLAYER) != 0) return@onGameThread
-        if (playingAs == Role.CLIENT) { pendingShopSound(Sound.BUY);client?.action(Wire.BUY, slot) }
-        else if (world.shop.buy(world, HOST_PLAYER, slot)) { shopSound(Sound.BUY);publishShop(); keep() }
+        if (playingAs == Role.CLIENT) {
+            if (telemetry.recording) telemetry.guestIntent(client?.latest, "buy", mapOf("slot" to slot))
+            pendingShopSound(Sound.BUY);client?.action(Wire.BUY, slot)
+        } else {
+            val details = if (telemetry.recording && slot in 0 until SHOP_SLOTS) telemetry.card(world, slot) else null
+            if (world.shop.buy(world, HOST_PLAYER, slot)) {
+                if (details != null) telemetry.emit(world, "purchase", details + ("coins" to world.players.coins[0]))
+                shopSound(Sound.BUY);publishShop(); keep()
+            }
+        }
     }
 
     fun buySkill(id:Int) = onGameThread {
@@ -1011,7 +1026,10 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             if(id>=RunLayers.SIDE_ACTION)client?.action(Wire.BUY_RUN_TRACK+7+(id-RunLayers.SIDE_ACTION)%RunLayers.sideParents.size,(id-RunLayers.SIDE_ACTION)/RunLayers.sideParents.size)
             else if(id>=SkillGraph.COUNT)client?.action(Wire.BUY_RUN_TRACK+RunLayers.track(id).ordinal,RunLayers.expectedRank(id))
             else client?.action(Wire.BUY_SKILL,id) }
-        else if(world.shop.buySkill(world,HOST_PLAYER,id)) { shopSound(Sound.SKILL);publishShop();keep() }
+        else if(world.shop.buySkill(world,HOST_PLAYER,id)) {
+            if (telemetry.recording) telemetry.emit(world, "skill_purchase", mapOf("upgrade" to id, "coins" to world.players.coins[0]))
+            shopSound(Sound.SKILL);publishShop();keep()
+        }
     }
 
     fun setCardLocked(slot: Int, locked: Boolean) = onGameThread {
@@ -1027,21 +1045,41 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         val offer=shopFlow.value?.perkOffers?.firstOrNull { it.id==reward } ?: return@onGameThread
         val sound=if(offer.evolution!=null)Sound.EVOLVE else Sound.SKILL
         if (playingAs == Role.CLIENT) { pendingShopSound(sound);client?.action(Wire.PERK, reward) }
-        else if (world.shop.pickReward(world, HOST_PLAYER, reward)) { shopSound(sound);publishShop(); keep() }
+        else if (world.shop.pickReward(world, HOST_PLAYER, reward)) {
+            if (telemetry.recording) telemetry.emit(world, "reward_selected", mapOf("reward" to reward, "frame" to world.players.evolution[0].name))
+            shopSound(sound);publishShop(); keep()
+        }
     }
 
     fun heal() = onGameThread {
         if (zeroUpgradeTrial) return@onGameThread
         if (current != Mode.SHOP || (host?.ready ?: 0) and (1 shl HOST_PLAYER) != 0) return@onGameThread
         if (playingAs == Role.CLIENT) { pendingShopSound(Sound.HEAL);client?.action(Wire.HEAL) }
-        else if (world.shop.heal(world, HOST_PLAYER)) { shopSound(Sound.HEAL);publishShop(); keep() }
+        else {
+            val oldHp = world.players.hp[0]
+            val oldCoins = world.players.coins[0]
+            if (world.shop.heal(world, HOST_PLAYER)) {
+                if (telemetry.recording) telemetry.emit(world, "heal", mapOf(
+                    "amount" to world.players.hp[0] - oldHp, "cost" to oldCoins - world.players.coins[0],
+                ))
+                shopSound(Sound.HEAL);publishShop(); keep()
+            }
+        }
     }
 
     fun reroll() = onGameThread {
         if (zeroUpgradeTrial) return@onGameThread
         if (current != Mode.SHOP || (host?.ready ?: 0) and (1 shl HOST_PLAYER) != 0) return@onGameThread
-        if (playingAs == Role.CLIENT) { pendingShopSound(Sound.REROLL);client?.action(Wire.REROLL) }
-        else if (world.shop.reroll(world, HOST_PLAYER)) { shopSound(Sound.REROLL);publishShop(); keep() }
+        if (playingAs == Role.CLIENT) {
+            telemetry.guestIntent(client?.latest, "reroll")
+            pendingShopSound(Sound.REROLL);client?.action(Wire.REROLL)
+        } else {
+            val coins = world.players.coins[0]
+            if (world.shop.reroll(world, HOST_PLAYER)) {
+                if (telemetry.recording) telemetry.emit(world, "reroll", mapOf("cost" to coins - world.players.coins[0]))
+                shopSound(Sound.REROLL);publishShop(); keep()
+            }
+        }
     }
 
     /** Alone this starts the next stage; in co-op it marks this player ready. */
@@ -1213,6 +1251,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
         running = false
+        onGameThread { telemetry.finish("exit") }
         thread.quitSafely()
     }
 
@@ -1297,6 +1336,15 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
                 campaignClient?.send(Wire.action(Wire.JOIN_CAMPAIGN),false)
                 campaignClient?.send(Wire.action(Wire.SHARE_ENCOUNTERS),false)
             }
+            val snapshot = c.latest
+            if (snapshot != null) {
+                pendingGuestTelemetry?.let { msg ->
+                    pendingGuestTelemetry = null
+                    if (!snapshot.duel) telemetry.beginGuest(msg.id.takeUnless { it == unrankedCheckpoint },
+                        msg.value == 1, snapshot, me, c.view, excludedCampaign)
+                }
+                if (telemetry.recording) telemetry.guest(snapshot, me, inputs[0])
+            }
             followHost(c)
             if (current == Mode.PLAYING) {
                 pendingNanos += usable
@@ -1327,7 +1375,12 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
                 while (pendingNanos >= STEP_NANOS) {
                     if (h != null) for (p in 1 until world.playerCount) inputs[p].copyFrom(h.remoteInput(p, nowNanos))
                     if(campaignId!=null)participation.step(world,inputs,manualActivity,unreachable)
-                    world.step(inputs)
+                    if (telemetry.recording) {
+                        val before = System.nanoTime()
+                        world.step(inputs)
+                        telemetry.step(world, inputs[0], System.nanoTime() - before,
+                            excludedCampaign || devRun || cheating || autopilot != null || stress != null)
+                    } else world.step(inputs)
                     practice?.update(world, inputs[0])
                     pendingNanos -= STEP_NANOS
                 }
@@ -1353,6 +1406,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
                 }
                 h.collect(world.events)
             }
+            telemetry.events(world)
             react(world.events, now)
             if(current==Mode.PLAYING && practice==null){
                 if(world.phase==Phase.OVER)handleTerminal()
@@ -1446,10 +1500,13 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             Role.HOST -> {
                 val cp = trackedCheckpoint()
                 checkpoint = cp
-                onCheckpoint?.invoke(cp)
+                if (onCheckpoint?.invoke(cp) == true) telemetry.emit(world, "checkpoint")
             }
             // Alone the run keeps itself in its slot, so it outlives the app being closed.
-            Role.SOLO -> if (soloSlot > 0) saves?.write(soloSlot, trackedCheckpoint())
+            Role.SOLO -> if (soloSlot > 0) saves?.let {
+                it.write(soloSlot, trackedCheckpoint())
+                telemetry.emit(world, "checkpoint_queued")
+            }
             Role.CLIENT -> Unit
         }
     }
@@ -1457,6 +1514,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     /** Solo: stops here and goes home; the run waits in its slot at the shop it last passed. */
     private fun saveSolo() {
         if (world.phase == Phase.SHOP) keep()
+        telemetry.finish("save_exit")
         soloSlot = -1
         shards.clear()
         shopFlow.value = null
@@ -1550,6 +1608,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         keep()
         val cp = checkpoint ?: trackedCheckpoint()
         if(onCheckpoint?.invoke(cp)==false){return}
+        telemetry.finish("save_exit")
         onSaved?.invoke(cp)
         dropCoop()
         shards.clear()
@@ -1974,6 +2033,8 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     }
 
     private fun dropCoop() {
+        pendingGuestTelemetry = null
+        telemetry.finish("exit")
         if(excludedCampaign||sandboxBook!=null||campaignId?.let{ledger?.state?.value?.campaign?.unranked(it)}==true)tally.clear()
         localReceipt=null;lastGuestLog=null;hostSendsEncounters=false;encounters.reset();sandboxBook=null;combatSeats=0;excludedCampaign=false;campaignId=null;campaignClient=null;capableSeats=0;participation.reset();resetDecision()
         // Clear sandbox/practice discoveries before resetting the isolation flags.
@@ -2009,6 +2070,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
 
     private fun publishShop() {
         if (!world.duel.on && !cheating && practice == null) includeLocalGates()
+        telemetry.shop(world)
         val s = world.shop
         if (zeroUpgradeTrial && world.phase == Phase.SHOP) s.devReward(world, DevReward.NONE)
         val pl = world.players
@@ -2113,6 +2175,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         }
         for (k in 0 until TankEvolution.REWARD_SLOTS) key = key * 31 + s.perkOffer[k]
         if (key == clientShopKey && shopFlow.value != null) return
+        telemetry.guestShop(s, me)
         clientShopKey = key
         if(practice==null&&!cheating&&!s.duel){tally.discoverFinalBasic(s.evolution[me],s.stage);tally.discover(s.evolution[me],s.ability?.ranks,s.perks[me]);flushLog()}
         val prior=shopFlow.value
@@ -2190,6 +2253,10 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     }
 
     private fun enter(mode: Mode) {
+        if (mode == Mode.OVER && mode != current) {
+            val won = if (playingAs == Role.CLIENT) client?.latest?.victory == true else world.victory
+            telemetry.finish(if (won) "victory" else "death")
+        }
         if (mode == Mode.PAUSED) statsFlow.value = summarize()
         // Anything but playing is a safe moment to put what was met and beaten on record.
         if (mode != Mode.PLAYING) flushLog()

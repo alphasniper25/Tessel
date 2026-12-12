@@ -521,6 +521,7 @@ fun DevScreen(
                         ActionLine("Check for Updates", "Check the selected GitHub release channel.") { onCheckUpdates() }
                         Divider()
                     }
+                    TelemetryControls()
                     ActionLine("Export Log", "Writes a text file and opens the share sheet.") {
                         exported = exportLog(context, settings, version)
                     }
