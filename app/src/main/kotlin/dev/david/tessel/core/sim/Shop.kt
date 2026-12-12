@@ -1,5 +1,6 @@
 package dev.david.tessel.core.sim
 
+import dev.david.tessel.core.balance.GameBalance.Arsenal.CombatTree.Economy.OutwardPricing
 import dev.david.tessel.core.balance.GameBalance as B
 import dev.david.tessel.core.equipment.ArsenalStat
 
@@ -346,20 +347,21 @@ class Shop {
         } }
     }
 
-    fun promotionPrice(w: World, p: Int, id: Int, from: CardRarity): Int? {
-        if (!directPromotions(w) || !w.progressionPromotions || p != 0 ||
-            id !in 0 until Upgrades.count || utility(w, id) || !offered(w, p, id) ||
-            from.ordinal >= CardRarity.LEGENDARY.ordinal || usedRanks(w, p, id) == 0 ||
-            rankTiers[p][tierIndex(id, from)] <= 0) return null
-        val target = tiers[from.ordinal + 1]
-        return discountedPrice(w, p, id, target, promotion = true)
+    private fun directPromotionLane(w: World, p: Int, id: Int): Boolean =
+        directPromotions(w) && w.progressionPromotions && p == 0 &&
+            id in 0 until Upgrades.count && !utility(w, id) && offered(w, p, id)
+
+    fun promotionPrice(w: World, p: Int, id: Int, rank: Int, from: CardRarity): Int? {
+        if (!directPromotionLane(w, p, id) || from >= CardRarity.LEGENDARY ||
+            rank <= 0 || ownedRarities(w, p, id).getOrNull(rank - 1) != from) return null
+        return outwardPrice(w, p, id, rank, tiers[from.ordinal + 1], promotion = true)
     }
 
     fun promote(w: World, p: Int, id: Int, rank: Int, from: CardRarity): Boolean {
         if (w.phase != Phase.SHOP || p != 0 || perkPending(p)) return false
-        val paid = promotionPrice(w, p, id, from) ?: return false
+        val paid = promotionPrice(w, p, id, rank, from) ?: return false
+        if (w.players.coins[p] < paid) return false
         val ranks = ownedRarities(w, p, id)
-        if (ranks.getOrNull(rank - 1) != from || w.players.coins[p] < paid) return false
         val target = tiers[from.ordinal + 1]
         spend(w.players, p, id, paid)
         rankTiers[p][tierIndex(id, from)]--
@@ -443,7 +445,7 @@ class Shop {
 
     fun futureProgression(w: World, p: Int): Boolean = (0 until Upgrades.count).any { id ->
         offered(w, p, id) && (usefulLevels(w, p, id, legacyLock = true) > 0 || promotionTarget(w, p, id) != null ||
-            directPromotions(w) && ownedRarities(w, p, id).any { promotionPrice(w, p, id, it) != null })
+            directPromotionLane(w, p, id) && ownedRarities(w, p, id).any { it < CardRarity.LEGENDARY })
     }
 
     internal fun offered(w: World, p: Int, upgrade: Int): Boolean =
@@ -519,22 +521,56 @@ class Shop {
         val u = item(p, slot)
         if (u < 0) return 0
         if (maxed(w, p, slot)) return 1
-        return discountedPrice(w, p, u, rarity(p, slot), isPromotion(p, slot))
+        val tier = rarity(p, slot)
+        return if (directPromotions(w)) outwardPrice(w, p, u, ownedRanks(w, p, u) + 1, tier)
+        else legacyPrice(w, p, u, tier, isPromotion(p, slot))
     }
 
-    private fun discountedPrice(w: World, p: Int, u: Int, tier: CardRarity, promotion: Boolean): Int {
-        val owned = ownedRanks(w, p, u)
-        var total = Upgrades.price(u, owned, w.stage, w.difficulty).toDouble()
-        total *= tier.premium * UpgradeOffers.powerScale(u, tier)
+    internal fun outwardPrice(w: World, p: Int, id: Int, rank: Int, tier: CardRarity, promotion: Boolean = false): Int {
+        require(rank in 1..127)
+        val depth = rank - 1
+        val price = with(OutwardPricing) {
+            val curveDepth = (rank - curvatureAfterRank).coerceAtLeast(0)
+            val outward = 1 + depth * linearGrowth + curveDepth * curveDepth * curvature
+            val rarity = if (promotion) with(OutwardPricing.PromotionFactors) {
+                when (tier) {
+                    CardRarity.UNCOMMON -> toUncommon
+                    CardRarity.RARE -> toRare
+                    CardRarity.EPIC -> toEpic
+                    CardRarity.LEGENDARY -> toLegendary
+                    else -> error("Invalid direct promotion target $tier")
+                }
+            } else with(OutwardPricing.PurchaseFactors) {
+                when (tier) {
+                    CardRarity.COMMON -> common
+                    CardRarity.UNCOMMON -> uncommon
+                    CardRarity.RARE -> rare
+                    CardRarity.EPIC -> epic
+                    CardRarity.LEGENDARY -> legendary
+                    CardRarity.MYTHIC -> mythic
+                }
+            }
+            Upgrades.price(id, 0, w.stage, w.difficulty) * outward * rarity * UpgradeOffers.powerScale(id, tier)
+        }
+        // Keep strictly increasing quotes even when discounts put adjacent prices in the same integer coin.
+        val rarityStep = tier.ordinal - if (promotion) 1 else 0
+        return (applyDiscounts(w, p, price).roundToInt().coerceAtLeast(1).toLong() + depth + rarityStep)
+            .coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+    }
+
+    private fun legacyPrice(w: World, p: Int, id: Int, tier: CardRarity, promotion: Boolean): Int {
+        val owned = ownedRanks(w, p, id)
+        var total = Upgrades.price(id, owned, w.stage, w.difficulty).toDouble()
+        total *= tier.premium * UpgradeOffers.powerScale(id, tier)
         if (w.expandedSoloSkills) with(B.Arsenal.CombatTree.Economy) {
             total *= if (promotion) promotionBase + (tier.ordinal - 1) * promotionStep
-                else if (directPromotions(w)) 1 + (owned * openRankGrowth).coerceAtMost(openRankGrowthCap)
                 else 1 + (owned * newRankGrowth).coerceAtMost(newRankGrowthCap)
-            if (promotion && directPromotions(w)) {
-                val early = (1.0 - (w.stage - 1).toDouble() / promotionRampStages).coerceIn(0.0, 1.0)
-                total *= 1 + early * (promotionEarlyMultiplier - 1)
-            }
         }
+        return applyDiscounts(w, p, total).roundToInt().coerceAtLeast(1)
+    }
+
+    private fun applyDiscounts(w: World, p: Int, price: Double): Double {
+        var total = price
         if (w.players.has(p, Perks.HAGGLER)) total *= B.Shop.hagglerMultiplier
         if(w.players.character[p] == dev.david.tessel.core.content.CharacterDef.BALANCED) total *= B.Shop.balancedMultiplier
         total *= 1.0 - w.players.skill(p,SkillBonus.CARD_DISCOUNT)*.01
@@ -542,7 +578,7 @@ class Shop {
         if (w.players.calibratedArsenal(p)) total *= B.Arsenal.Campaign.cardPrice
         if (w.players.impossibleArsenal(p)) total *= B.Arsenal.ImpossibleCampaign.cardPrice
         total *= 1.0 - w.players.arsenalBonus(p, ArsenalStat.SHOP_DISCOUNT) * .01
-        return total.roundToInt().coerceAtLeast(1)
+        return total
     }
 
     fun price(w: World, p: Int, slot: Int): Int =

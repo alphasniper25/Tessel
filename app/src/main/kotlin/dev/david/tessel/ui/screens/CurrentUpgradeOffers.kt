@@ -76,7 +76,7 @@ internal fun CurrentUpgradeOffers(shop: ShopView, onInspect: (Int, Int) -> Unit,
                 if (complete) c.accent else c.ink2, Modifier.fillMaxWidth().testTag("upgrade-offer-status"), true)
             val note = when {
                 complete -> "All ranks and rarity promotions are complete."
-                data.promotionPrices.any { it.isNotEmpty() } -> "Select an owned node to upgrade its rarity."
+                data.promotionPrices.any { lane -> lane.any { it != null } } -> "Select an owned node to upgrade its rarity."
                 data.eligibleOfferCount == 0 && !data.directPromotions -> "More ranks can become eligible at a later stage."
                 shop.canReroll -> "Reroll to see new offers."
                 else -> "Check available upgrades at the next shop."

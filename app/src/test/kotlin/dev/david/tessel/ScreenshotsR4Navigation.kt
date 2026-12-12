@@ -90,11 +90,12 @@ class ScreenshotsR4Navigation {
         val store = ArsenalStore(inventoryFile, account)
         ui.setContent { TesselTheme {
             DevScreen(Settings(devUnlocked=true), "test", false, {}, {}, {}, { _, _ -> },
-                { _, _ -> }, { _, _, _ -> }, {}, {}, onBack = {},
-                developerCrateStore = store)
+                { _, _ -> }, { _, _, _ -> }, {}, {}, onBack = {}, backLabel = "Profile",
+                arsenalLedger = account.state.value, onMaxTanks = { 1 }, developerCrateStore = store)
         } }
         ui.onNodeWithTag("dev-crates-open-10").assertDoesNotExist()
         ui.onNodeWithText("Account").performClick()
+        ui.onNodeWithTag("dev-crates-open-custom").performScrollTo()
         ui.onNodeWithText("Infinite Gold").assertIsDisplayed()
         ui.onNodeWithText("Infinite Gems").assertIsDisplayed()
         ui.onNodeWithTag("dev-crates-open-10").assertIsDisplayed()

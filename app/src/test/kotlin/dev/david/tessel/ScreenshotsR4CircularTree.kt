@@ -215,7 +215,7 @@ abstract class CircularTreeScreens {
             ownedRarities = owned, luckPoints = 0, rarityWeights = CardRarity.weights(0, mythic = direct), eligibleOfferCount = eligibleOverride ?: cards.size,
             directPromotions = direct,
             promotionPrices = if (direct) List(Upgrades.count) { id ->
-                if (id == Upgrades.DAMAGE) mapOf(CardRarity.RARE to 40, CardRarity.EPIC to 80) else emptyMap()
+                if (id == Upgrades.DAMAGE) listOf(null, if (promoted) 80 else 40, null) else emptyList()
             } else emptyList())
         return ShopView(18, 110, 12, 14, cards, 2, 0, false, 12, cards.isNotEmpty() || (eligibleOverride ?: 0) > 0,
             freeRefreshesLeft = free, frame = frame, ability = data, classPreviewEquipment = equipment)

@@ -39,7 +39,7 @@ class AbilityShopData(
     val luckPoints: Int = 0,
     val rarityWeights: List<Int> = emptyList(),
     val eligibleOfferCount: Int = -1,
-    val promotionPrices: List<Map<CardRarity, Int>> = emptyList(),
+    val promotionPrices: List<List<Int?>> = emptyList(),
     val directPromotions: Boolean = false,
 ){
     val utilityEnabled: Boolean get() = expandedSolo && opportunityGrades.getOrNull(Upgrades.RESERVE_HULL) == 6
@@ -139,15 +139,14 @@ class AbilityShopData(
                 recoverySeconds = recovery,
             )
             val luck = w.shop.luckPoints(w, seat)
+            val ownedRarities = List(Upgrades.count) { w.shop.ownedRarities(w, seat, it) }
             return AbilityShopData(ranks,caps,metrics,forecasts,grades,extras,w.expandedSoloSkills,
                 w.coopContractsAllowed && StageContract.offered(w.stage + 1),
-                ownedRarities = List(Upgrades.count) { w.shop.ownedRarities(w, seat, it) }, luckPoints = luck,
+                ownedRarities = ownedRarities, luckPoints = luck,
                 rarityWeights = CardRarity.weights(luck, mythic = w.shop.directPromotions(w)),
                 eligibleOfferCount = w.shop.eligibleOfferCount(w, seat),
-                promotionPrices = if (w.shop.directPromotions(w)) List(Upgrades.count) { id ->
-                    w.shop.ownedRarities(w, seat, id).distinct().mapNotNull { tier ->
-                        w.shop.promotionPrice(w, seat, id, tier)?.let { tier to it }
-                    }.toMap()
+                promotionPrices = if (w.shop.directPromotions(w)) ownedRarities.mapIndexed { id, owned ->
+                    owned.mapIndexed { i, tier -> w.shop.promotionPrice(w, seat, id, i + 1, tier) }
                 } else emptyList(),
                 directPromotions = w.shop.directPromotions(w))
         }

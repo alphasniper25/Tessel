@@ -138,6 +138,16 @@ def check_relationships(data, schema):
     strength = [solo_strength[grade] for grade in ("common", "uncommon", "rare", "epic", "legendary", "mythic")]
     require(strength == sorted(set(strength)), "arsenal.combatTree.soloRepeatableStrength",
             "rank strength must increase with rarity")
+    outward = data["arsenal"]["combatTree"]["economy"]["outwardPricing"]
+    outward_path = "arsenal.combatTree.economy.outwardPricing"
+    require(outward["linearGrowth"] > 0, outward_path, "rank price must increase from the first node")
+    factor_orders = {
+        "purchaseFactors": ("common", "uncommon", "rare", "epic", "legendary", "mythic"),
+        "promotionFactors": ("toUncommon", "toRare", "toEpic", "toLegendary"),
+    }
+    for key, order in factor_orders.items():
+        factors = [outward[key][grade] for grade in order]
+        require(factors == sorted(set(factors)), f"{outward_path}.{key}", "price factors must increase with rarity")
     for kind, crate in data["arsenal"]["crates"].items():
         path = f"arsenal.crates.{kind}"
         grades = ("common", "uncommon", "rare", "epic", "legendary", "mythic")

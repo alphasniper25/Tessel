@@ -124,11 +124,13 @@ private class ShopTelemetry {
         val offers = (0 until SHOP_SLOTS).count { shop.item(0, it) >= 0 }
         val affordable = (0 until SHOP_SLOTS).count { shop.canBuy(world, 0, it) }
         val current = (0 until Upgrades.count).filter { shop.offered(world, 0, it) }
-        val owned = current.sumOf { player.levels[0][it] }
+        val owned = current.sumOf { r5Owned(world, it) }
         val capacity = current.sumOf { r5Capacity(world, 0, it) }
         val ready = current.filter { shop.available(world, 0, it) }.sumOf { shop.remainingLevels(world, 0, it) }
         val promotionOffers = (0 until SHOP_SLOTS).count { r5Promotion(world, 0, it) } +
-            current.sumOf { id -> r5Ranks(world, id).count { r5Quote(world, id, it) != null } }
+            current.sumOf { id -> r5Ranks(world, id).withIndex().count { (i, tier) ->
+                r5Quote(world, id, i + 1, tier) != null
+            } }
         val future = r5Future(world, 0)
         check(future || ready == 0 && promotionOffers == 0) { "A reachable upgrade was reported complete at stage ${world.stage}" }
         if (firstCapped == 0 && !future) firstCapped = world.stage
@@ -194,10 +196,10 @@ private class ShopTelemetry {
         }
         for (attempt in 0 until promotionBudget) {
             val quote = current.asSequence().flatMap { id ->
-                val ranks = r5Ranks(world, id)
-                ranks.distinct().asSequence().mapNotNull { tier ->
-                    val cost = r5Quote(world, id, tier) ?: return@mapNotNull null
-                    DirectQuote(id, ranks.indexOf(tier) + 1, tier, cost)
+                // Earlier ranks of the same rarity cost less for the same stat gain.
+                r5Ranks(world, id).withIndex().distinctBy { it.value }.asSequence().mapNotNull { (i, tier) ->
+                    val cost = r5Quote(world, id, i + 1, tier) ?: return@mapNotNull null
+                    DirectQuote(id, i + 1, tier, cost)
                 }
             }.filter { it.price <= player.coins[0] }.maxByOrNull {
                 val next = CardRarity.entries[it.from.ordinal + 1]

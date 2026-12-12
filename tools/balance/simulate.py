@@ -248,18 +248,21 @@ internal fun r5Future(w: World, p: Int) = (0 until dev.david.tessel.core.content
 }
 internal fun r5Affinity(item: dev.david.tessel.core.equipment.ArsenalItem) = -1
 """
+        owned_value = "w.shop.ownedRanks(w, 0, id)" if "fun ownedRanks(" in shop else "w.players.levels[0][id]"
+        bindings += f"\ninternal fun r5Owned(w: World, id: Int) = {owned_value}\n"
         if "fun promotionPrice(" in shop:
-            bindings += """
+            rank_parameter = "rank, " if re.search(r"fun promotionPrice\([^)]*rank: Int", shop) else ""
+            bindings += f"""
 internal fun r5Ranks(w: World, id: Int) = w.shop.ownedRarities(w, 0, id)
-internal fun r5Quote(w: World, id: Int, from: dev.david.tessel.core.content.CardRarity) =
-    w.shop.promotionPrice(w, 0, id, from)
+internal fun r5Quote(w: World, id: Int, rank: Int, from: dev.david.tessel.core.content.CardRarity) =
+    w.shop.promotionPrice(w, 0, id, {rank_parameter}from)
 internal fun r5Promote(w: World, id: Int, rank: Int, from: dev.david.tessel.core.content.CardRarity) =
     w.shop.promote(w, 0, id, rank, from)
 """
         else:
             bindings += """
 internal fun r5Ranks(w: World, id: Int): List<dev.david.tessel.core.content.CardRarity> = emptyList()
-internal fun r5Quote(w: World, id: Int, from: dev.david.tessel.core.content.CardRarity): Int? = null
+internal fun r5Quote(w: World, id: Int, rank: Int, from: dev.david.tessel.core.content.CardRarity): Int? = null
 internal fun r5Promote(w: World, id: Int, rank: Int, from: dev.david.tessel.core.content.CardRarity) = false
 """
         binding_id = hashlib.sha256(bindings.encode()).hexdigest()[:12]
@@ -631,7 +634,7 @@ def simulate(options, config, generated):
                   "| Stage | Visits | Eligible action | Affordable offer | Filled shelves | Fully exhausted | Promotions bought |",
                   "|---|---:|---:|---:|---:|---:|---:|"]
         for stage, row in result["stages"].items():
-            if stage in (1, 6, 10, 20, 30, 40, 49, 50):
+            if stage in (1, 6, 10, 14, 20, 25, 30, 40, 49, 50):
                 notes.append(f"| {stage} | {row['visits']:,} | {row['eligible']:,} | {row['affordable']:,} | "
                              f"{row['filled']:,} | {row['cap']:,} | {row['promotions']:,} |")
         notes += ["", "Each denominator counts visits reaching that shop. Rehearsal models run zero combat ticks.",

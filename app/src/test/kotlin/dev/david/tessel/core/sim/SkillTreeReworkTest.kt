@@ -72,7 +72,7 @@ class SkillTreeReworkTest {
         val stock = (0 until SHOP_SLOTS).map { w.shop.raw(0, it) }
         val before = w.players.coins[0]
         val speed = w.players.moveSpeed(0)
-        val cost = checkNotNull(w.shop.promotionPrice(w, 0, id, CardRarity.COMMON))
+        val cost = checkNotNull(w.shop.promotionPrice(w, 0, id, 1, CardRarity.COMMON))
         assertTrue(w.shop.promote(w, 0, id, 1, CardRarity.COMMON))
         assertFalse(w.shop.promote(w, 0, id, 1, CardRarity.COMMON))
         assertEquals(stock, (0 until SHOP_SLOTS).map { w.shop.raw(0, it) })

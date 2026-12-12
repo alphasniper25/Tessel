@@ -1029,7 +1029,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
 
     fun promoteRank(id: Int, rank: Int, from: CardRarity) = onGameThread {
         if (zeroUpgradeTrial || current != Mode.SHOP || playingAs != Role.SOLO) return@onGameThread
-        val cost = if (telemetry.recording) world.shop.promotionPrice(world, HOST_PLAYER, id, from) else null
+        val cost = if (telemetry.recording) world.shop.promotionPrice(world, HOST_PLAYER, id, rank, from) else null
         if (!world.shop.promote(world, HOST_PLAYER, id, rank, from)) return@onGameThread
         if (cost != null) telemetry.emit(world, "purchase", mapOf(
             "upgrade" to id, "rank" to rank, "promotion" to true, "promotion_from" to from.name, "price" to cost,

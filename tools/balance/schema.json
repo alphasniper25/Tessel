@@ -380,12 +380,36 @@
                 "freeRerollCap": {"type":"integer","minimum":1,"maximum":3},
                 "newRankGrowth": {"type":"number","minimum":0,"maximum":0.05},
                 "newRankGrowthCap": {"type":"number","minimum":0,"maximum":1},
-                "openRankGrowth": {"type":"number","minimum":0,"maximum":0.08},
-                "openRankGrowthCap": {"type":"number","minimum":0,"maximum":2},
                 "promotionBase": {"type":"number","minimum":0.2,"maximum":1},
                 "promotionStep": {"type":"number","minimum":0.03,"maximum":0.25},
-                "promotionEarlyMultiplier": {"type":"number","minimum":1,"maximum":5},
-                "promotionRampStages": {"type":"integer","minimum":1,"maximum":49}
+                "outwardPricing": {
+                  "type": "object",
+                  "properties": {
+                    "linearGrowth": {"type":"number","minimum":0.0,"maximum":1,"x-kotlin":"Double"},
+                    "curvature": {"type":"number","minimum":0.0,"maximum":0.4,"x-kotlin":"Double"},
+                    "curvatureAfterRank": {"type":"integer","minimum":1,"maximum":12},
+                    "purchaseFactors": {
+                      "type": "object",
+                      "properties": {
+                        "common": {"type":"number","minimum":0.5,"maximum":2,"x-kotlin":"Double"},
+                        "uncommon": {"type":"number","minimum":0.5,"maximum":2.5,"x-kotlin":"Double"},
+                        "rare": {"type":"number","minimum":0.5,"maximum":3,"x-kotlin":"Double"},
+                        "epic": {"type":"number","minimum":0.5,"maximum":3.5,"x-kotlin":"Double"},
+                        "legendary": {"type":"number","minimum":0.5,"maximum":4,"x-kotlin":"Double"},
+                        "mythic": {"type":"number","minimum":0.5,"maximum":5,"x-kotlin":"Double"}
+                      }
+                    },
+                    "promotionFactors": {
+                      "type": "object",
+                      "properties": {
+                        "toUncommon": {"type":"number","minimum":0.25,"maximum":2,"x-kotlin":"Double"},
+                        "toRare": {"type":"number","minimum":0.25,"maximum":2.5,"x-kotlin":"Double"},
+                        "toEpic": {"type":"number","minimum":0.25,"maximum":3,"x-kotlin":"Double"},
+                        "toLegendary": {"type":"number","minimum":0.25,"maximum":4,"x-kotlin":"Double"}
+                      }
+                    }
+                  }
+                }
               }
             },
             "soloRepeatableStrength": {

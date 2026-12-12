@@ -329,7 +329,7 @@ private fun UpgradeInspector(
     val buyable = offer?.affordable == true && !shop.selfReady && shop.perkOffers.isEmpty()
     val palette = upgradeRarityPalette()
     val currentRarity = data.ownedRarities.getOrNull(id)?.getOrNull(shownRank - 1) ?: offer?.promotionFrom
-    val promotionPrice = currentRarity?.let { data.promotionPrices.getOrNull(id)?.get(it) }
+    val promotionPrice = data.promotionPrices.getOrNull(id)?.getOrNull(shownRank - 1)
     val tint = offer?.let { palette[it.rarity.ordinal] } ?: c.ink2
     val changed = if (offer != null) data.forecasts.getOrNull(offer.slot)?.let { after ->
         TankMetric.entries.filter { metric ->

@@ -2,7 +2,7 @@
 package dev.david.tessel.core.balance
 
 object GameBalance {
-    const val CHECKSUM = "5dcdea1c38e78db4b2ab2d3ca41c0670d3ba2846d9cc2548ff5e216e6b829177"
+    const val CHECKSUM = "a37ac7eebbc2b4bbc5b609f37198e445b754020efccacba28b2c26b49429f6bc"
     class ArsenalCrate(
         val singlePrice: Int,
         val bundlePrice: Int,
@@ -342,12 +342,27 @@ object GameBalance {
                 const val freeRerollCap: Int = 3
                 const val newRankGrowth: Float = 0.006f
                 const val newRankGrowthCap: Float = 0.45f
-                const val openRankGrowth: Float = 0.028f
-                const val openRankGrowthCap: Float = 0.9f
                 const val promotionBase: Float = 0.46f
                 const val promotionStep: Float = 0.12f
-                const val promotionEarlyMultiplier: Float = 2.2f
-                const val promotionRampStages: Int = 24
+                object OutwardPricing {
+                    const val linearGrowth: Double = 0.26
+                    const val curvature: Double = 0.06
+                    const val curvatureAfterRank: Int = 3
+                    object PurchaseFactors {
+                        const val common: Double = 1.0
+                        const val uncommon: Double = 1.08
+                        const val rare: Double = 1.17
+                        const val epic: Double = 1.28
+                        const val legendary: Double = 1.42
+                        const val mythic: Double = 1.6
+                    }
+                    object PromotionFactors {
+                        const val toUncommon: Double = 0.9
+                        const val toRare: Double = 1.12
+                        const val toEpic: Double = 1.38
+                        const val toLegendary: Double = 1.65
+                    }
+                }
             }
             object SoloRepeatableStrength {
                 const val common: Int = 110

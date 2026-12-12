@@ -639,12 +639,27 @@
         "freeRerollCap": 3,
         "newRankGrowth": 0.006,
         "newRankGrowthCap": 0.45,
-        "openRankGrowth": 0.028,
-        "openRankGrowthCap": 0.9,
         "promotionBase": 0.46,
         "promotionStep": 0.12,
-        "promotionEarlyMultiplier": 2.2,
-        "promotionRampStages": 24
+        "outwardPricing": {
+          "linearGrowth": 0.26,
+          "curvature": 0.06,
+          "curvatureAfterRank": 3,
+          "purchaseFactors": {
+            "common": 1.0,
+            "uncommon": 1.08,
+            "rare": 1.17,
+            "epic": 1.28,
+            "legendary": 1.42,
+            "mythic": 1.6
+          },
+          "promotionFactors": {
+            "toUncommon": 0.9,
+            "toRare": 1.12,
+            "toEpic": 1.38,
+            "toLegendary": 1.65
+          }
+        }
       },
       "soloRepeatableStrength": {
         "common": 110,

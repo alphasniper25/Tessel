@@ -1,10 +1,18 @@
 package dev.david.tessel.core.sim
 
+import dev.david.tessel.core.balance.GameBalance as B
 import dev.david.tessel.core.content.CardCode
 import dev.david.tessel.core.content.CardRarity
 import dev.david.tessel.core.content.Difficulty
+import dev.david.tessel.core.content.Perks
 import dev.david.tessel.core.content.Upgrades
+import dev.david.tessel.core.equipment.ArsenalArchetype
+import dev.david.tessel.core.equipment.ArsenalItem
+import dev.david.tessel.core.equipment.ArsenalLoadout
+import dev.david.tessel.core.equipment.ArsenalRarity
+import dev.david.tessel.core.equipment.ArsenalRunProgress
 import dev.david.tessel.core.rng.Rng
+import kotlin.math.roundToInt
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -76,15 +84,112 @@ class SkillTreeEconomyTest {
         assertTrue(w.shop.price(w, 0, 0) > first)
         var previous = 0
         for (from in CardRarity.entries.take(CardRarity.LEGENDARY.ordinal)) {
-            val price = checkNotNull(w.shop.promotionPrice(w, 0, id, from))
+            val price = checkNotNull(w.shop.promotionPrice(w, 0, id, 1, from))
             assertTrue(price > previous)
             previous = price
             assertTrue(w.shop.promote(w, 0, id, 1, from))
             assertEquals(1, w.shop.ownedRanks(w, 0, id))
             assertEquals(listOf(CardRarity.entries[from.ordinal + 1]), w.shop.ownedRarities(w, 0, id))
         }
-        assertNull(w.shop.promotionPrice(w, 0, id, CardRarity.LEGENDARY))
+        assertNull(w.shop.promotionPrice(w, 0, id, 1, CardRarity.LEGENDARY))
         assertFalse(w.shop.promote(w, 0, id, 1, CardRarity.LEGENDARY))
+    }
+
+    @Test fun outwardPricingMatrixIncreasesAcrossEveryLaneRankAndRarity() {
+        val promotionTargets = CardRarity.entries.subList(1, CardRarity.LEGENDARY.ordinal + 1)
+        for (difficulty in Difficulty.entries) for (stage in listOf(1, 25, 50)) {
+            val w = shop(stage, difficulty)
+            w.players.perks[0] = 1 shl Perks.HAGGLER
+            for (id in 0 until Upgrades.count) {
+                val purchases = IntArray(CardRarity.entries.size)
+                val promotions = IntArray(promotionTargets.size)
+                for (rank in 1..127) {
+                    var previousRarity = 0
+                    for (tier in CardRarity.entries) {
+                        val price = w.shop.outwardPrice(w, 0, id, rank, tier)
+                        assertTrue("purchase $id/$rank/$tier at $stage on $difficulty",
+                            price > previousRarity && price > purchases[tier.ordinal])
+                        purchases[tier.ordinal] = price
+                        previousRarity = price
+                    }
+                    previousRarity = 0
+                    for ((step, tier) in promotionTargets.withIndex()) {
+                        val price = w.shop.outwardPrice(w, 0, id, rank, tier, promotion = true)
+                        assertTrue("promotion $id/$rank/$tier at $stage on $difficulty",
+                            price > previousRarity && price > promotions[step])
+                        promotions[step] = price
+                        previousRarity = price
+                    }
+                }
+            }
+        }
+    }
+
+    @Test fun affinityRankPurchaseAndPromotionUseTheSamePersistentNodeQuotes() {
+        val w = shop(25, Difficulty.HARD)
+        val id = Upgrades.SPEED
+        val base = Upgrades.runCap(id, true)
+        val gear = (1L..500).asSequence().map {
+            ArsenalItem(it, ArsenalArchetype.RAIL_BARREL, ArsenalRarity.LEGENDARY, ArsenalRarity.LEGENDARY.rollRange.first)
+        }.first { it.skillAffinity == id }
+        w.players.applySoloArsenal(ArsenalLoadout(listOf(gear)), newRun = false, progress = ArsenalRunProgress.EMPTY)
+        assertTrue(w.shop.structuralCapacity(w, 0, id) > base)
+        w.players.levels[0][id] = base
+        w.players.rankPowerBonus[0][id] = Upgrades.rankPower(id, base, CardRarity.COMMON, true)
+        w.offer(id)
+        resolveShopReward(w)
+        val quote = checkNotNull(w.shop.currentOffer(w, 0, 0))
+        assertEquals(base + 1, quote.rank)
+        assertEquals(w.shop.outwardPrice(w, 0, id, quote.rank, CardRarity.COMMON), quote.price)
+        val wallet = w.players.coins[0]
+        assertTrue(w.shop.buyCurrent(w, 0, quote))
+        assertEquals(wallet - quote.price, w.players.coins[0])
+
+        val near = checkNotNull(w.shop.promotionPrice(w, 0, id, 1, CardRarity.COMMON))
+        val far = checkNotNull(w.shop.promotionPrice(w, 0, id, quote.rank, CardRarity.COMMON))
+        assertTrue(far > near)
+        fun inspect() = w.shop.abilityData(w, 0).promotionPrices[id][quote.rank - 1]
+        assertEquals(far, inspect())
+        assertTrue(w.shop.reroll(w, 0))
+        assertEquals(far, inspect())
+
+        val save = checkNotNull(Checkpoint.read(w.capture().write()))
+        w.restore(save, 77, allowArsenal = true) { true }
+        resolveShopReward(w)
+        assertEquals(far, inspect())
+        w.players.coins[0] = far - 1
+        assertFalse(w.shop.promote(w, 0, id, quote.rank, CardRarity.COMMON))
+        assertEquals(far - 1, w.players.coins[0])
+        w.players.coins[0] = far
+        assertTrue(w.shop.promote(w, 0, id, quote.rank, CardRarity.COMMON))
+        assertEquals(0, w.players.coins[0])
+        assertEquals(CardRarity.COMMON, w.shop.ownedRarities(w, 0, id).first())
+        assertEquals(CardRarity.UNCOMMON, w.shop.ownedRarities(w, 0, id)[quote.rank - 1])
+    }
+
+    @Test fun coopRetainsItsLegacyRankPriceAndNoDirectPromotionQuote() {
+        val w = World(71).apply {
+            reset(2, 71, Difficulty.HARD)
+            enableCoopCampaignSkills()
+            adopt(40, 25, Phase.SHOP, 0, 2, Difficulty.HARD, -1, 0f)
+        }
+        val id = Upgrades.SPEED
+        val owned = 4
+        val checkpoint = w.capture()
+        for (seat in 0..1) {
+            w.players.levels[seat][id] = owned
+            checkpoint.stockSaved[seat] = true
+            checkpoint.stock[seat][0] = CardCode.pack(id, CardRarity.COMMON)
+        }
+        w.shop.bringBack(w, checkpoint)
+        var legacy = Upgrades.price(id, owned, w.stage, w.difficulty).toDouble()
+        legacy *= 1 + owned * B.Arsenal.CombatTree.Economy.newRankGrowth
+        legacy *= B.Shop.balancedMultiplier
+        legacy *= B.Arsenal.Campaign.cardPrice
+        for (seat in 0..1) {
+            assertEquals(legacy.roundToInt(), w.shop.price(w, seat, 0))
+            assertNull(w.shop.promotionPrice(w, seat, id, 1, CardRarity.COMMON))
+        }
     }
 
     @Test fun rerollsOnlyOfferNewNodesAndMythicRoundTrips() {
@@ -115,7 +220,7 @@ class SkillTreeEconomyTest {
         restored.restore(checkNotNull(Checkpoint.read(saved)), 85, allowArsenal = true) { true }
         assertTrue(CardRarity.MYTHIC in restored.shop.ownedRarities(restored, 0, mythicId))
         assertEquals(w.players.rankPowerBonus[0][mythicId], restored.players.rankPowerBonus[0][mythicId])
-        assertNull(restored.shop.promotionPrice(restored, 0, mythicId, CardRarity.MYTHIC))
+        assertNull(restored.shop.promotionPrice(restored, 0, mythicId, 1, CardRarity.MYTHIC))
     }
 
     @Test fun promotionKeepsTheExactNodePositionAfterSaveAndResume() {
@@ -161,7 +266,7 @@ class SkillTreeEconomyTest {
         resolveShopReward(w)
         assertFalse(w.shop.canReroll(w, 0))
         assertTrue(w.shop.futureProgression(w, 0))
-        val price = checkNotNull(w.shop.promotionPrice(w, 0, Upgrades.SPEED, CardRarity.COMMON))
+        val price = checkNotNull(w.shop.promotionPrice(w, 0, Upgrades.SPEED, 1, CardRarity.COMMON))
         w.players.coins[0] = price - 1
         assertFalse(w.shop.promote(w, 0, Upgrades.SPEED, 1, CardRarity.COMMON))
         w.players.coins[0] = price

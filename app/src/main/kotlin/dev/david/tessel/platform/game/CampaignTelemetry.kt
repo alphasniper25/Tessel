@@ -231,7 +231,7 @@ internal class CampaignTelemetry(context: Context) {
         val eligible = s.eligibleOfferCount(world, 0)
         val promotionQuotes = if (s.directPromotions(world)) ranks.flatMap { row ->
             val id = row.first()
-            s.ownedRarities(world, 0, id).mapNotNull { s.promotionPrice(world, 0, id, it) }
+            s.ownedRarities(world, 0, id).mapIndexedNotNull { i, tier -> s.promotionPrice(world, 0, id, i + 1, tier) }
         } else emptyList()
         val reason = when {
             s.perkPending(0) -> "reward_pending"
