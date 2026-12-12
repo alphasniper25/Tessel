@@ -231,6 +231,7 @@ internal fun readRoleMetrics(world: World) = List(9) { -1L }"""
     world.progressionAffinities = variant in setOf("affinity", "combined")
 }
 internal fun r5Promotion(w: World, p: Int, slot: Int) = w.shop.isPromotion(p, slot)
+internal fun r5PromotionFrom(w: World, p: Int, slot: Int) = w.shop.promotionFrom(w, p, slot)
 internal fun r5Capacity(w: World, p: Int, id: Int) = w.shop.structuralCapacity(w, p, id)
 internal fun r5Future(w: World, p: Int) = w.shop.futureProgression(w, p)
 internal fun r5Affinity(item: dev.david.tessel.core.equipment.ArsenalItem) = item.skillAffinity
@@ -240,6 +241,7 @@ internal fun r5Affinity(item: dev.david.tessel.core.equipment.ArsenalItem) = ite
     require(variant == "baseline") { "This source has no production promotion and affinity API" }
 }
 internal fun r5Promotion(w: World, p: Int, slot: Int) = false
+internal fun r5PromotionFrom(w: World, p: Int, slot: Int): dev.david.tessel.core.content.CardRarity? = null
 internal fun r5Capacity(w: World, p: Int, id: Int) = w.shop.rankCapacity(w, p, id)
 internal fun r5Future(w: World, p: Int) = (0 until dev.david.tessel.core.content.Upgrades.count).any {
     w.shop.offered(w, p, it) && r5Capacity(w, p, it) > w.players.levels[p][it]
@@ -324,7 +326,8 @@ def summary(kind, data):
 
     if kind in R5_TASKS:
         fields = ("ticks", "end_stage", "purchases", "promotions", "rerolls", "spent", "first_cap",
-                  "first_unaffordable", "longest_unaffordable", "abilities", "calibrated_shops")
+                  "first_unaffordable", "longest_unaffordable", "abilities", "calibrated_shops",
+                  "promotion_spent", "rank_spent", "reroll_spent")
         result["outcomes"] = dict(Counter(row["outcome"] for row in data))
         result["ticks"] = sum(int(row["ticks"]) for row in data)
         groups = {}
@@ -483,7 +486,8 @@ def summary(kind, data):
 
 R5_STAGES = ("stage", "frame", "owned", "capacity", "stage_ranks", "offers", "affordable", "promotion_offers",
              "future", "purchases", "promotions", "rerolls", "free_upgrades", "income", "spent", "coins",
-             "dps", "dps_delta", "hp", "max_hp", "cumulative_hits", "boss_ticks")
+             "dps", "dps_delta", "hp", "max_hp", "cumulative_hits", "boss_ticks",
+             "promotion_spent", "rank_spent", "reroll_spent")
 
 
 def r5_stage_report(output, data):

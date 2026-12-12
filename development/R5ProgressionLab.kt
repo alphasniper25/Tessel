@@ -103,6 +103,9 @@ private class ShopTelemetry {
     var promotions = 0
     var rerolls = 0
     var spent = 0
+    var promotionSpent = 0
+    var rankSpent = 0
+    var rerollSpent = 0
     var firstCapped = 0
     var firstNoOffers = 0
     var longestNoOffers = 0
@@ -136,6 +139,9 @@ private class ShopTelemetry {
         var promoted = 0
         var refreshes = 0
         var free = 0
+        var stagePromotionSpent = 0
+        var stageRankSpent = 0
+        var stageRerollSpent = 0
         val budget = if (case.policy == Policy.BEGINNER) 2 else 7
         if (case.policy != Policy.ZERO) for (choice in 0 until budget) {
             val candidates = (0 until SHOP_SLOTS).filter { s ->
@@ -144,9 +150,12 @@ private class ShopTelemetry {
             val slot = if (case.policy == Policy.RANDOM && candidates.isNotEmpty()) candidates[rng.int(0, candidates.lastIndex)]
                 else candidates.maxByOrNull {
                     val id = shop.item(0, it)
-                    val strength = shop.rarity(0, it).strengthPercent
-                    weight(id, frame, case.policy) * strength * max(1, shop.levelsBought(world, 0, it)).toDouble() /
-                        shop.price(world, 0, it).coerceAtLeast(1)
+                    val target = Upgrades.offerStrengthPercent(id, shop.rarity(0, it), world.expandedSoloSkills)
+                    val from = r5PromotionFrom(world, 0, it)
+                    val effect = if (from != null)
+                        target - Upgrades.offerStrengthPercent(id, from, world.expandedSoloSkills)
+                    else target * shop.levelsBought(world, 0, it)
+                    weight(id, frame, case.policy) * effect.coerceAtLeast(0).toDouble() / shop.price(world, 0, it).coerceAtLeast(1)
                 }
             if (slot != null) {
                 val promotion = r5Promotion(world, 0, slot)
@@ -155,11 +164,20 @@ private class ShopTelemetry {
                 check(shop.buy(world, 0, slot))
                 check(player.coins[0] >= 0)
                 if (price == 0) free++
-                if (promotion) { promoted++; promotionRarities[grade]++ }
-                else { actions++; rarities[grade]++ }
+                if (promotion) {
+                    promoted++
+                    promotionRarities[grade]++
+                    stagePromotionSpent += price
+                } else {
+                    actions++
+                    rarities[grade]++
+                    stageRankSpent += price
+                }
             } else if (refreshes < 2 && case.policy != Policy.BEGINNER && shop.canReroll(world, 0) &&
                 player.coins[0] >= shop.rerollPrice(world, 0) * 2L) {
+                val before = player.coins[0]
                 if (!shop.reroll(world, 0)) break
+                stageRerollSpent += before - player.coins[0]
                 refreshes++
             } else break
         }
@@ -168,12 +186,16 @@ private class ShopTelemetry {
         promotions += promoted
         rerolls += refreshes
         spent += shopSpend
+        promotionSpent += stagePromotionSpent
+        rankSpent += stageRankSpent
+        rerollSpent += stageRerollSpent
+        if (firstCapped == 0 && !r5Future(world, 0)) firstCapped = world.stage
         val income = player.earned[0] - precedingIncome
         precedingIncome = player.earned[0]
         stages += listOf(world.stage, frame.name, owned, capacity, ready, offers, affordable, promotionOffers,
             if (future) 1 else 0, actions, promoted, refreshes, free, income, shopSpend, player.coins[0],
             player.damagePerSecond(0), player.damagePerSecond(0) - preDamage, player.hp[0], player.maxHp[0],
-            player.taken[0], bossTicks).joinToString(":")
+            player.taken[0], bossTicks, stagePromotionSpent, stageRankSpent, stageRerollSpent).joinToString(":")
     }
 }
 
@@ -248,6 +270,7 @@ private class ProgressionPilot(seed: Long, private val variant: String,
             gearNames[c.gear], gear, c.policy.name.lowercase(), variant, outcome, ticks, world.stage,
             receipts.purchases, receipts.promotions, receipts.rerolls, receipts.spent, receipts.firstCapped,
             receipts.firstNoOffers, receipts.longestNoOffers, abilities, calibratedShops,
+            receipts.promotionSpent, receipts.rankSpent, receipts.rerollSpent,
             receipts.rarities.joinToString(":"), receipts.promotionRarities.joinToString(":"), receipts.stages.joinToString("|"))
     }
 }
@@ -303,6 +326,7 @@ fun main(args: Array<String>) {
     File(args[5]).bufferedWriter().use { writer ->
         writer.appendLine("case,seed,target_frame,final_frame,difficulty,gear,items,policy,variant,outcome,ticks,end_stage," +
             "purchases,promotions,rerolls,spent,first_cap,first_unaffordable,longest_unaffordable,abilities,calibrated_shops," +
+            "promotion_spent,rank_spent,reroll_spent," +
             "purchase_rarities,promotion_rarities,shops")
         for (index in args[3].toInt() until total) {
             writer.appendLine(pilot.run(index, scenario(seed, index, cohort), fast, team = cohort == "team").joinToString(","))

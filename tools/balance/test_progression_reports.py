@@ -15,6 +15,7 @@ class ProgressionReportTest(unittest.TestCase):
             "end_stage": "6", "purchases": "0", "promotions": "0", "rerolls": "1",
             "spent": "0", "first_cap": "0", "first_unaffordable": "6",
             "longest_unaffordable": "1", "abilities": "0", "calibrated_shops": "0",
+            "promotion_spent": "0", "rank_spent": "0", "reroll_spent": "0",
             "shops": shop,
         }
 
