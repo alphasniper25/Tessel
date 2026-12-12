@@ -1,6 +1,7 @@
 # Current checkpoint
 
 - Branch `feature/arsenal-mvp`. [Experimental Build 103 startup hotfix](https://github.com/alphasniper25/Tessel/releases/tag/tessel-test-experimental) is active from `e868659`. The signed update launched in place over Build 102 on the affected Android 16 phone. [Build 100 rollback](https://github.com/alphasniper25/Tessel/releases/tag/tessel-prebeta-build100-rollback) is archived.
+- [Build 104 gameplay candidate](development/ARSENAL-MVP-TRACKER.md#rammer-regeneration-and-workshop-candidate-104) is validated and locally signed. Publication awaits owner approval.
 - [Pre-beta release evidence](development/PRE-BETA-VERIFICATION.md) covers the consent-gated local reset and Wire 40 fixtures. Physical two-phone co-op still needs verification.
 - [Build 101 local candidate](development/ARSENAL-MVP-TRACKER.md#arena-staging-and-one-slot-progression) is signed from source `a211434`. It includes one-slot campaign ranks, paced solo progression, solo boss HP and the gated Hermes Arena client. Live staging and publication await approval.
 - The [R2 checkpoint](development/ARSENAL-MVP-TRACKER.md#r2-update) restores native Stats, expands crates and the solo tree, and adds optional solo contracts and tactical elites. Rankings and rewards await validated backend support.
