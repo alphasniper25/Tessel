@@ -22,6 +22,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -47,9 +49,6 @@ import dev.david.tessel.ui.components.*
 import dev.david.tessel.ui.theme.*
 import kotlin.math.*
 
-private fun rarityColor(r:CardRarity,dark:Boolean)=Color(
-    if(dark)listOf(0xFF75D8C8,0xFF76CF8A,0xFF8EB5FF,0xFFCBA1FA,0xFFF2C14E)[r.ordinal]
-    else listOf(0xFF087E70,0xFF24764A,0xFF3B5EB2,0xFF764AA2,0xFF93630B)[r.ordinal])
 private fun familyColor(f:CardFamily,dark:Boolean)=Color(
     if(dark)listOf(0xFFFFAA79,0xFFF19B9B,0xFFC7A6F3,0xFF88C8FF,0xFFEAC46C)[f.ordinal]
     else listOf(0xFFAE541D,0xFFAE4B58,0xFF7750A5,0xFF2868A4,0xFF93630B)[f.ordinal])
@@ -96,17 +95,20 @@ class UpgradeMapSession{
     var frame by mutableIntStateOf(-1);private set
     var camera by mutableStateOf(UpgradeMapCamera())
     var selected by mutableIntStateOf(-1)
-    fun useFrame(f:TankEvolution){if(frame!=f.ordinal){frame=f.ordinal;camera=UpgradeMapCamera();selected=-1}}
-    fun clear(){frame=-1;camera=UpgradeMapCamera();selected=-1}
+    var selectedRank by mutableIntStateOf(0)
+        private set
+    fun inspect(id: Int, rank: Int = 0) { selected = id; selectedRank = rank }
+    fun useFrame(f:TankEvolution){if(frame!=f.ordinal){frame=f.ordinal;camera=UpgradeMapCamera();inspect(-1)}}
+    fun clear(){frame=-1;camera=UpgradeMapCamera();inspect(-1)}
     companion object{
         val StateSaver=listSaver<UpgradeMapSession,Number>(
-            save={listOf(it.frame,it.camera.zoom,it.camera.x,it.camera.y,it.selected)},
+            save={listOf(it.frame,it.camera.zoom,it.camera.x,it.camera.y,it.selected,it.selectedRank)},
             restore={v->UpgradeMapSession().apply{
                 when(v.size){
-                    5->{
+                    5,6->{
                         frame=v[0].toInt()
                         camera=UpgradeMapCamera(v[1].toFloat(),v[2].toFloat(),v[3].toFloat())
-                        selected=v[4].toInt()
+                        inspect(v[4].toInt(), v.getOrNull(5)?.toInt() ?: 0)
                     }
                     // Builds 59–60 saved a frame, a family and the selected upgrade.
                     3->{frame=v[0].toInt();selected=v[2].toInt()}
@@ -118,15 +120,20 @@ class UpgradeMapSession{
 fun rememberUpgradeMapSession()=rememberSaveable(saver=UpgradeMapSession.StateSaver){UpgradeMapSession()}
 
 @Composable
-private fun UpgradeCanvas(shop:ShopView,map:UpgradeNetwork,camera:UpgradeMapCamera,selected:Int,onCamera:(UpgradeMapCamera)->Unit,onInspect:(Int)->Unit,modifier:Modifier=Modifier){
-    val c=Theme.colors;val data=shop.ability?:return
-    val art=remember{TankArt()}
-    val paint=remember{Paint(Paint.ANTI_ALIAS_FLAG).apply{typeface=Typeface.DEFAULT_BOLD;textAlign=Paint.Align.CENTER}}
+private fun UpgradeCanvas(
+    shop: ShopView, map: UpgradeNetwork, camera: UpgradeMapCamera, selected: Int, selectedRank: Int,
+    onCamera: (UpgradeMapCamera) -> Unit, onInspect: (Int, Int) -> Unit, modifier: Modifier = Modifier,
+) {
+    val c = Theme.colors
+    val data = shop.ability ?: return
+    val palette = upgradeRarityPalette()
+    val art = remember { TankArt() }
+    val paint = remember { Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.DEFAULT_BOLD; textAlign = Paint.Align.CENTER } }
     val liveCam by rememberUpdatedState(camera)
     val liveMap by rememberUpdatedState(map)
     val liveInspect by rememberUpdatedState(onInspect)
     val moveCamera by rememberUpdatedState(onCamera)
-    var viewport by remember{mutableStateOf(IntSize.Zero)}
+    var viewport by remember { mutableStateOf(IntSize.Zero) }
     fun zoomFromCenter(factor: Float): Boolean {
         val w = viewport.width.toFloat()
         val h = viewport.height.toFloat()
@@ -134,232 +141,316 @@ private fun UpgradeCanvas(shop:ShopView,map:UpgradeNetwork,camera:UpgradeMapCame
         moveCamera(liveCam.gesture(w, h, liveMap, w / 2f, h / 2f, 0f, 0f, factor))
         return true
     }
-    val offers=shop.offers.filter{!it.empty&&!it.maxed}.associateBy{it.upgradeId}
-    val pulse=remember{Animatable(0f)}
-    var previous by remember(shop.frame){mutableStateOf(data.ranks.copyOf())}
-    var acquired by remember(shop.frame){mutableStateOf(emptySet<Pair<Int,Int>>())}
-    LaunchedEffect(data.ranks.toList()){
-        acquired=buildSet{for(id in data.ranks.indices)for(rank in (previous[id]+1)..data.ranks[id])add(id to rank)}
-        previous=data.ranks.copyOf()
-        if(acquired.isNotEmpty()){pulse.snapTo(1f);pulse.animateTo(0f,tween(650))}
-    }
-    Column(modifier){
-        Row(Modifier.fillMaxWidth().padding(4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)){
-            FitText("${(camera.zoom*100).roundToInt()}% · ${shop.frame.label}",12f,c.ink2,
-                Modifier.weight(1f).testTag("upgrade-map-scale").semantics(mergeDescendants=true){})
-            if (shop.freeRefreshesLeft > 0) {
-                FitText("Free · ${shop.freeRefreshesLeft}",12f,c.accent,Modifier.width(70.dp))
+    val offers = remember(shop.offers) { currentUpgradeOffers(shop) }
+    val byLane = remember(offers) { offers.groupBy { it.upgradeId } }
+    val pulse = remember { Animatable(0f) }
+    val rarityHistory = data.ownedRarities
+    var previous by remember(shop.frame) { mutableStateOf(data.ranks.copyOf()) }
+    var previousRarity by remember(shop.frame) { mutableStateOf(rarityHistory) }
+    var acquired by remember(shop.frame) { mutableStateOf(emptySet<Pair<Int, Int>>()) }
+    LaunchedEffect(data.ranks.toList(), rarityHistory) {
+        acquired = buildSet {
+            for (id in data.ranks.indices) {
+                for (rank in (previous[id] + 1)..data.ranks[id]) add(id to rank)
+                for ((i, rarity) in rarityHistory.getOrNull(id).orEmpty().withIndex()) {
+                    if (rarity.ordinal > (previousRarity.getOrNull(id)?.getOrNull(i)?.ordinal ?: rarity.ordinal)) add(id to i + 1)
+                }
             }
-            val availability = "${offers.values.count { it.affordable }} Affordable · ${offers.size}/$SHOP_SLOTS"
-            FitText(availability,12f,c.accent,Modifier.width(146.dp))
         }
-        Box(Modifier.weight(1f).fillMaxWidth()){
-        Canvas(Modifier.fillMaxSize().clipToBounds().onSizeChanged{next->
-            if(viewport!=next&&next.width>0&&next.height>0)moveCamera(liveCam.bounded(next.width.toFloat(),next.height.toFloat(),liveMap))
-            viewport=next
+        previous = data.ranks.copyOf()
+        previousRarity = rarityHistory
+        if (acquired.isNotEmpty()) { pulse.snapTo(1f); pulse.animateTo(0f, tween(650)) }
+    }
+    Column(modifier) {
+        Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            FitText("${(camera.zoom * 100).roundToInt()}% · ${shop.frame.label}", 12f, c.ink2,
+                Modifier.weight(1f).testTag("upgrade-map-scale").semantics(mergeDescendants = true) {})
+            val availability = "${offers.count { it.affordable }} Affordable · ${offers.size}/$SHOP_SLOTS"
+            FitText(availability, 12f, c.accent, Modifier.widthIn(max = 146.dp))
+        }
+        Canvas(Modifier.weight(1f).fillMaxWidth().clipToBounds().onSizeChanged { next ->
+            if (viewport != next && next.width > 0 && next.height > 0)
+                moveCamera(liveCam.resized(viewport.width.toFloat(), viewport.height.toFloat(),
+                    next.width.toFloat(), next.height.toFloat(), liveMap).bounded(next.width.toFloat(), next.height.toFloat(), liveMap))
+            viewport = next
         }.testTag("upgrade-map")
-            .semantics{contentDescription="Upgrade map for ${shop.frame.label}. ${map.nodes.size} ranks. Drag and pinch to zoom."
-                customActions=listOf(
+            .semantics {
+                contentDescription = "Upgrade map for ${shop.frame.label}. ${map.nodes.size} ranks. Drag and pinch to zoom."
+                customActions = listOf(
                     CustomAccessibilityAction("Zoom in") { zoomFromCenter(1.33f) },
                     CustomAccessibilityAction("Zoom out") { zoomFromCenter(.75f) },
-                    CustomAccessibilityAction("Reset map view"){moveCamera(UpgradeMapCamera());true},
-                ) +
-                    map.lanes.map{lane->CustomAccessibilityAction("Inspect "+Upgrades.cardName(lane.id,shop.frame)){liveInspect(lane.id);true}}}
-            .pointerInput(Unit){detectTransformGestures{centroid,pan,z,_->moveCamera(liveCam.gesture(size.width.toFloat(),size.height.toFloat(),liveMap,centroid.x,centroid.y,pan.x,pan.y,z))}}
-            .pointerInput(Unit){detectTapGestures{at->liveInspect(liveCam.hit(liveMap,size.width.toFloat(),size.height.toFloat(),at.x,at.y,10.dp.toPx())?:-1)}}){
-            val w=size.width;val h=size.height;val scale=camera.scale(w,h,map)
-            fun pos(x:Float,y:Float)=Offset(camera.sx(x,w,h,map),camera.sy(y,w,h,map))
-            fun text(v:String,at:Offset,sz:Float,tint:Color){
-                paint.color=tint.toArgb();paint.textSize=sz;drawContext.canvas.nativeCanvas.drawText(v,at.x,at.y+sz*.34f,paint)
-            }
-            val r=UpgradeNetwork.NODE_RADIUS*scale
-            val hub=pos(0f,0f)
-            // Render the exact tested geometry. Shared family arcs are drawn
-            // once; separate radial lane entrances never cut across rank chains.
-            fun edge(e:UpgradeMapEdge,tint:Color,width:Float)=
-                drawLine(tint,pos(e.a.x,e.a.y),pos(e.b.x,e.b.y),width)
-            for(b in map.branches){
-                val tint=familyColor(b.family,c.dark)
-                val joint=pos(b.x,b.y)
-                for(segment in b.trunk)edge(segment,tint.copy(alpha=.70f),1.5.dp.toPx())
-                drawCircle(tint,3.8f*scale,joint)
-                for(lane in b.lanes){
-                    val id=lane.id;val owned=data.ranks[id];val cap=data.caps[id];val offer=offers[id]
-                    val ready=offer?.affordable==true&&!shop.selfReady&&shop.perkOffers.isEmpty()
-                    val offeredTint=offer?.let{rarityColor(it.rarity,c.dark)}?:tint
-                    val active=owned>0||offer!=null||id==selected
-                    edge(lane.entrance,(if(offer!=null)offeredTint else tint).copy(alpha=if(active).80f else .30f),if(active)1.5.dp.toPx() else .8.dp.toPx())
-                    for((index,segment) in lane.rankEdges.withIndex()){
-                        val z=lane.nodes[index+1]
-                        val rankActive=z.rank<=owned || (offer!=null&&z.rank in (owned+1)..(owned+offer.levels))
-                        edge(segment,(if(z.rank>owned&&rankActive)offeredTint else tint).copy(alpha=if(rankActive).85f else .34f),if(rankActive)1.6.dp.toPx() else .8.dp.toPx())
-                    }
-                    for(n in lane.nodes){
-                        val at=pos(n.x,n.y)
-                        val own=n.rank<=owned
-                        val offered = offer != null && if (offer.promotionFrom != null) n.rank == owned
-                            else n.rank > owned && n.rank <= owned + offer.levels
-                        val col=if(offered)offeredTint else tint
-                        if(offered&&ready){drawCircle(col.copy(alpha=.13f),r*1.48f,at);drawCircle(col.copy(alpha=.24f),r*1.22f,at)}
-                        drawCircle(if(own)tint.copy(alpha=.88f) else if(offered)col.copy(alpha=if(ready).28f else .10f) else c.ground,r,at)
-                        drawCircle(col.copy(alpha=when{own||offered&&ready->1f;offered->.75f;n.rank>cap->.26f;else->.58f}),r,at,style=Stroke(if(id==selected||offered)1.6.dp.toPx() else .8.dp.toPx()))
-                        if(r>=2.6.dp.toPx())upgradeGlyph(id,at,r*.62f,if(own)c.ground else col.copy(alpha=if(offered).98f else if(cap<0||n.rank>cap).35f else .84f))
-                        if(own&&(id to n.rank) in acquired&&pulse.value>0f)drawCircle(tint.copy(alpha=pulse.value*.75f),r*(1.15f+(1f-pulse.value)*.85f),at,style=Stroke(2.dp.toPx()))
-                        if(n.rank>Upgrades.runCap(id))drawCircle(c.accentFacet,.9.dp.toPx(),at+Offset(r*.75f,-r*.75f))
-                        if(offered&&offer?.locked==true)drawCircle(c.coin,max(1.5.dp.toPx(),r*.19f),at+Offset(r*.75f,-r*.75f))
+                    CustomAccessibilityAction("Reset map view") { moveCamera(UpgradeMapCamera()); true },
+                ) + map.lanes.map { lane ->
+                    CustomAccessibilityAction("Inspect " + Upgrades.cardName(lane.id, shop.frame, utility = data.utilityEnabled)) {
+                        liveInspect(lane.id, 0); true
                     }
                 }
             }
-            // Keep the five category labels legible without boxing the map.
-            // Resolve close labels in screen coordinates; their branch nodes
-            // and camera hit-test positions remain untouched.
-            val occupied=mutableListOf<androidx.compose.ui.geometry.Rect>()
-            for(b in map.branches){
-                val base=pos(b.labelX,b.labelY)
-                val title=category(b.family,shop.frame).uppercase()
-                val sz=max(8.dp.toPx(),12f*scale)
-                paint.textSize=sz
-                val half=paint.measureText(title)*.5f+3.dp.toPx()
-                val halfH=sz*.72f
-                val x=base.x
-                val direction=if(base.y>=hub.y)1f else -1f
-                var y=base.y
-                var box=androidx.compose.ui.geometry.Rect(x-half,y-halfH,x+half,y+halfH)
-                repeat(6){
-                    if(occupied.any{it.overlaps(box)}){
-                        y+=direction*(halfH*2f+2.dp.toPx())
-                        box=androidx.compose.ui.geometry.Rect(x-half,y-halfH,x+half,y+halfH)
+            .pointerInput(Unit) {
+                detectTransformGestures { centroid, pan, z, _ ->
+                    moveCamera(liveCam.gesture(size.width.toFloat(), size.height.toFloat(), liveMap,
+                        centroid.x, centroid.y, pan.x, pan.y, z))
+                }
+            }
+            .pointerInput(Unit) {
+                detectTapGestures { at ->
+                    val node = liveCam.hitNode(liveMap, size.width.toFloat(), size.height.toFloat(), at.x, at.y, 10.dp.toPx())
+                    liveInspect(node?.id ?: -1, node?.rank ?: 0)
+                }
+            }) {
+            val w = size.width
+            val h = size.height
+            val scale = camera.scale(w, h, map)
+            fun pos(x: Float, y: Float) = Offset(camera.sx(x, w, h, map), camera.sy(y, w, h, map))
+            fun text(v: String, at: Offset, sz: Float, tint: Color) {
+                paint.color = tint.toArgb(); paint.textSize = sz
+                drawContext.canvas.nativeCanvas.drawText(v, at.x, at.y + sz * .34f, paint)
+            }
+            val r = UpgradeNetwork.NODE_RADIUS * scale
+            val hub = pos(0f, 0f)
+            val dash = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 2.dp.toPx()))
+            fun link(parts: List<UpgradeMapEdge>, tint: Color, width: Float, dashed: Boolean = false) {
+                val first = parts.first().a
+                val point = pos(first.x, first.y)
+                val path = Path().apply { moveTo(point.x, point.y) }
+                for (part in parts) {
+                    val to = pos(part.b.x, part.b.y)
+                    path.lineTo(to.x, to.y)
+                }
+                drawPath(path, tint, style = Stroke(width, pathEffect = if (dashed) dash else null))
+            }
+            for (branch in map.branches) {
+                val tint = familyColor(branch.family, c.dark)
+                val joint = pos(branch.x, branch.y)
+                link(listOf(branch.trunk.first()), tint.copy(alpha = .64f), 1.15.dp.toPx())
+                if (branch.trunk.size > 1) link(branch.trunk.drop(1), tint.copy(alpha = .74f), 1.35.dp.toPx())
+                drawCircle(tint, 3.8f * scale, joint)
+                for (lane in branch.lanes) {
+                    val id = lane.id
+                    val owned = data.ranks[id]
+                    val live = byLane[id].orEmpty()
+                    fun matching(rank: Int) = live.firstOrNull { it.matchesUpgradeRank(rank, owned) }
+                    val active = owned > 0 || live.isNotEmpty() || id == selected
+                    link(listOf(lane.entrance), tint.copy(alpha = if (active) .75f else .38f), 1.dp.toPx())
+                    for ((index, path) in lane.rankPaths.withIndex()) {
+                        val rank = lane.nodes[index + 1].rank
+                        val activeEdge = rank <= owned || matching(rank) != null
+                        val extension = rank > lane.baselineCapacity
+                        link(path, tint.copy(alpha = if (activeEdge || extension) .78f else .39f),
+                            (if (activeEdge || extension) 1.2.dp else .85.dp).toPx(), extension)
+                    }
+                    for (n in lane.nodes) {
+                        val at = pos(n.x, n.y)
+                        val own = n.rank <= owned
+                        val offer = matching(n.rank)
+                        val ready = offer?.affordable == true && !shop.selfReady && shop.perkOffers.isEmpty()
+                        val currentTint = palette.forRank(data, id, n.rank, c.ink2)
+                        val offeredTint = offer?.let { palette[it.rarity.ordinal] }
+                        drawCircle(if (own) currentTint else c.ground, r, at)
+                        drawCircle(if (own) currentTint else c.ink2.copy(alpha = .46f), r, at, style = Stroke(.8.dp.toPx()))
+                        if (n.rank > lane.baselineCapacity && offeredTint == null)
+                            drawCircle(tint.copy(alpha = .72f), r * 1.21f, at, style = Stroke(.8.dp.toPx(), pathEffect = dash))
+                        if (offeredTint != null) {
+                            if (ready) drawCircle(offeredTint.copy(alpha = .17f), r * 1.47f, at)
+                            drawCircle(offeredTint.copy(alpha = if (ready) 1f else .67f), r * 1.16f, at,
+                                style = Stroke((if (ready) 1.8.dp else 1.15.dp).toPx(),
+                                    pathEffect = if (own || !ready) dash else null))
+                        }
+                        val focusRank = if (selectedRank > 0) selectedRank else (live.firstOrNull()?.upgradeRank(owned) ?: owned.coerceAtLeast(1))
+                        if (id == selected && n.rank == focusRank)
+                            drawCircle(c.ink, r * 1.47f, at, style = Stroke(1.05.dp.toPx()))
+                        if (r >= 2.6.dp.toPx()) upgradeGlyph(id, at, r * .61f,
+                            if (own) c.ground else offeredTint ?: tint.copy(alpha = .72f), utility = data.utilityEnabled)
+                        if (own && (id to n.rank) in acquired && pulse.value > 0f)
+                            drawCircle(currentTint.copy(alpha = pulse.value * .75f), r * (1.15f + (1f - pulse.value) * .85f),
+                                at, style = Stroke(2.dp.toPx()))
                     }
                 }
-                if(occupied.any{it.overlaps(box)})continue
-                occupied+=box
-                paint.color=c.surface.toArgb()
-                paint.style=Paint.Style.STROKE;paint.strokeWidth=2.8.dp.toPx()
-                drawContext.canvas.nativeCanvas.drawText(title,x,y+sz*.34f,paint)
-                paint.style=Paint.Style.FILL
-                text(title,Offset(x,y),sz,familyColor(b.family,c.dark))
             }
-            val hr=max(11.dp.toPx(),28f*scale)
-            drawCircle(c.ground,hr,hub);drawCircle(c.accent,hr,hub,style=Stroke(1.6.dp.toPx()))
-            art.draw(drawContext.canvas.nativeCanvas,hub.x,hub.y,hr*.42f,.8f,-.6f,shop.character,shop.look,c.ink.toArgb(),c.accentFacet.toArgb(),c.ground.toArgb(),evolution=shop.frame,projectileRadius=data.metrics[TankMetric.SIZE.ordinal].takeIf{it.isFinite()}?.div(2f)?:TankWeaponGeometry.baseRadius(shop.frame))
+            val occupied = mutableListOf<androidx.compose.ui.geometry.Rect>()
+            for (branch in map.branches) {
+                val at = pos(branch.labelX, branch.labelY)
+                val title = category(branch.family, shop.frame).uppercase()
+                val sz = max(8.dp.toPx(), 12f * scale)
+                paint.textSize = sz
+                val half = paint.measureText(title) * .5f + 3.dp.toPx()
+                val halfH = sz * .72f
+                var y = at.y
+                var box = androidx.compose.ui.geometry.Rect(at.x - half, y - halfH, at.x + half, y + halfH)
+                val direction = if (at.y >= hub.y) 1f else -1f
+                repeat(6) {
+                    if (occupied.any { it.overlaps(box) }) {
+                        y += direction * (halfH * 2f + 2.dp.toPx())
+                        box = androidx.compose.ui.geometry.Rect(at.x - half, y - halfH, at.x + half, y + halfH)
+                    }
+                }
+                if (occupied.any { it.overlaps(box) }) continue
+                occupied += box
+                paint.color = c.ground.toArgb()
+                paint.style = Paint.Style.STROKE; paint.strokeWidth = 2.8.dp.toPx()
+                drawContext.canvas.nativeCanvas.drawText(title, at.x, y + sz * .34f, paint)
+                paint.style = Paint.Style.FILL
+                text(title, Offset(at.x, y), sz, familyColor(branch.family, c.dark))
+            }
+            val hr = max(11.dp.toPx(), 28f * scale)
+            drawCircle(c.ground, hr, hub)
+            drawCircle(c.accent, hr, hub, style = Stroke(1.6.dp.toPx()))
+            art.draw(drawContext.canvas.nativeCanvas, hub.x, hub.y, hr * .42f, .8f, -.6f, shop.character,
+                shop.look, c.ink.toArgb(), c.accentFacet.toArgb(), c.ground.toArgb(), evolution = shop.frame,
+                projectileRadius = data.metrics[TankMetric.SIZE.ordinal].takeIf { it.isFinite() }?.div(2f) ?:
+                    TankWeaponGeometry.baseRadius(shop.frame))
         }
-        Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal=7.dp,vertical=3.dp),horizontalArrangement=Arrangement.SpaceBetween){
-            FitText("${map.ids.sumOf{data.ranks[it]}} owned · ${map.nodes.size} ranks",11f,c.ink2)
-            FitText("Drag · Pinch · Filled: owned · Glow: offer",11f,c.ink3)
-        }
+        val gearRanks = map.lanes.sumOf { (it.nodes.size - it.baselineCapacity).coerceAtLeast(0) }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val gear = if (gearRanks > 0) " (+$gearRanks gear)" else ""
+            FitText("${map.ids.sumOf { data.ranks[it] }} owned · ${map.nodes.size} ranks$gear", 11f, c.ink2, Modifier.weight(1f))
+            FitText("Filled: owned · Ring: offer", 11f, c.ink2)
         }
     }
 }
 
 @Composable
-private fun UpgradeInspector(shop:ShopView,id:Int,onClose:()->Unit,onBuy:(Int)->Unit,onLock:(Int,Boolean)->Unit,modifier:Modifier=Modifier){
-    val c=Theme.colors;val data=shop.ability?:return
-    if(id !in 0 until Upgrades.count)return
-    val offer=shop.offers.firstOrNull{!it.empty&&it.upgradeId==id}
-    val strength = offer?.let { Upgrades.offerStrengthPercent(id,it.rarity,data.expandedSolo) }
+private fun UpgradeInspector(
+    shop: ShopView, lane: UpgradeLane, rank: Int, onClose: () -> Unit, onBuy: (Int) -> Unit, modifier: Modifier = Modifier,
+) {
+    val c = Theme.colors
+    val data = shop.ability ?: return
+    val id = lane.id
     val owned = data.ranks[id]
-    val gearGrade = data.opportunityGrades.getOrElse(id) { 0 }
-    val cap = if (data.revisedProgression) maxOf(owned, Upgrades.runCap(id, true) +
-        ArsenalUpgradeOpportunities.extraRanks(shop.classPreviewEquipment, shop.frame, id))
-        else ArsenalUpgradeOpportunities.capacity(id, gearGrade, data.expandedSolo)
-    val extra = cap - Upgrades.runCap(id, data.expandedSolo)
-    val capacityLabel = if (extra > 0) "$cap (+$extra gear)" else cap.toString()
-    val nextRankStage = if (data.expandedSolo) Upgrades.soloRankStage(owned + 1, cap) else 1
-    val tint=offer?.let{rarityColor(it.rarity,c.dark)}?:familyColor(Upgrades.family(id,shop.frame),c.dark)
-    val canBuy=offer!=null&&offer.affordable&&!offer.maxed&&!shop.selfReady&&shop.perkOffers.isEmpty()
-    val changed=if(offer!=null)data.forecasts[offer.slot].let{after->TankMetric.entries.filter{
-        val a=data.metrics[it.ordinal];val b=after[it.ordinal];b.isFinite()&&(!a.isFinite()||abs(a-b)>.0001f)
-    }}else emptyList()
-    BoxWithConstraints(modifier.clip(RoundedCornerShape(10.dp)).background(c.surface).border(1.dp,c.line,RoundedCornerShape(10.dp)).padding(8.dp).testTag("upgrade-inspector")){
-        val compact=maxHeight<220.dp
-        Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(if(compact)3.dp else 5.dp)){
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                Column(Modifier.weight(1f)){
-                    FitText(Upgrades.cardName(id,shop.frame),18f,c.ink,Modifier.fillMaxWidth(),true)
-                    FitText(if (offer?.promotionFrom != null) "${offer.promotionFrom.label} → ${offer.rarity.label} promotion"
-                        else if(offer!=null)"${offer.rarity.label} · $strength% strength"
-                        else if(nextRankStage>shop.stage) "Next rank at stage $nextRankStage" else "Not offered",
-                        13f,tint,Modifier.fillMaxWidth())
+    val offers = currentUpgradeOffers(shop).filter { it.upgradeId == id }
+    val shownRank = if (rank > 0) rank.coerceIn(1, lane.nodes.size) else
+        (offers.firstOrNull()?.upgradeRank(owned) ?: owned.coerceAtLeast(1)).coerceAtMost(lane.nodes.size)
+    val offer = offers.firstOrNull { it.matchesUpgradeRank(shownRank, owned) }
+    val cap = lane.nodes.size
+    val extra = (cap - lane.baselineCapacity).coerceAtLeast(0)
+    val utility = data.utilityEnabled && Upgrades.isUtility(id)
+    val nextRankStage = if (data.expandedSolo && !utility) Upgrades.soloRankStage(owned + 1, cap) else 1
+    val buyable = offer?.affordable == true && !shop.selfReady && shop.perkOffers.isEmpty()
+    val palette = upgradeRarityPalette()
+    val currentRarity = data.ownedRarities.getOrNull(id)?.getOrNull(shownRank - 1) ?: offer?.promotionFrom
+    val tint = offer?.let { palette[it.rarity.ordinal] } ?: c.ink2
+    val changed = if (offer != null) data.forecasts.getOrNull(offer.slot)?.let { after ->
+        TankMetric.entries.filter { metric ->
+            val a = data.metrics.getOrElse(metric.ordinal) { Float.NaN }
+            val b = after.getOrElse(metric.ordinal) { Float.NaN }
+            b.isFinite() && (!a.isFinite() || abs(a - b) > .0001f)
+        }
+    }.orEmpty() else emptyList()
+    BoxWithConstraints(modifier.r4Panel().padding(7.dp).testTag("upgrade-inspector")) {
+        val compact = maxHeight < 220.dp
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 5.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    FitText(Upgrades.cardName(id, shop.frame, utility = data.utilityEnabled), 18f, c.ink, Modifier.fillMaxWidth(), true)
+                    val gear = if (shownRank > lane.baselineCapacity) " · Gear" else ""
+                    FitText("Node $shownRank of $cap$gear", 12f, c.ink2, Modifier.fillMaxWidth())
                 }
-                SmallButton("×",onClose,Modifier.width(40.dp))
+                SmallButton("×", onClose, Modifier.width(38.dp).testTag("close-upgrade-inspector")
+                    .semantics { contentDescription = "Close upgrade details" })
             }
-            FitText("Rank $owned → ${owned+(offer?.levels?:0)} / $capacityLabel",15f,c.ink,Modifier.fillMaxWidth(),true)
-            Canvas(Modifier.fillMaxWidth().height(12.dp)){
-                val n=cap.coerceAtLeast(1);val gap=2.dp.toPx();val step=min((size.width-gap)/n,13.dp.toPx())
-                val rr=min(step*.35f,size.height*.37f)
-                for(i in 0 until n){val at=Offset(step*(i+.5f),center.y);val own=i<owned;val active=i in owned until owned+(offer?.levels?:0)
-                    drawCircle(if(own)tint else if(active)tint.copy(alpha=.22f) else c.track,rr,at)
-                    drawCircle(if(active)tint else c.ink3.copy(alpha=.50f),rr,at,style=Stroke(.8.dp.toPx()))
-                }
+            val status = when {
+                shownRank <= owned && currentRarity != null -> "${currentRarity.label} · owned"
+                shownRank <= owned -> "Owned · rarity unavailable"
+                else -> "Unowned"
             }
-            val description=if (offer?.promotionFrom != null) "Promotes one owned rank without using another slot."
-                else if(offer!=null)Upgrades.offerBlurb(id,offer.levels,shop.frame,offer.rarity,data.expandedSolo)
-                else if(UpgradeOffers.hasQuality(id))"One rank · effect depends on rarity"
-                else Upgrades.cardBlurb(id,1,shop.frame)
-            FitText(description,12f,c.ink2,Modifier.fillMaxWidth().height(if(compact)29.dp else 38.dp),maxLines=3)
-            if(offer!=null){
-                FitText(if(canBuy)"Ready to buy · ${offer.price} coins" else if(offer.maxed)"Rank capped" else if(shop.selfReady)"Waiting for team" else "Requires ${offer.price} coins",12f,if(canBuy)c.accent else c.ink2,Modifier.fillMaxWidth())
-                // Forecast grid scales with the available area; action row is always visible.
-                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()){
-                    val cols=if(changed.size>2)2 else 1
-                    val rows=changed.chunked(cols)
-                    Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(3.dp)){
-                        if(rows.isEmpty())FitText("No additional stat changes",12f,c.ink2)
-                        for(row in rows)Row(Modifier.weight(1f).fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
-                            for(k in row){
-                                val a=data.metrics[k.ordinal];val b=data.forecasts[offer.slot][k.ordinal]
-                                StatCell(tankStatLabel(k,shop.frame),"${formatTankMetric(k,a)} → ${formatTankMetric(k,b)}",Modifier.weight(1f).fillMaxHeight(),if(!a.isFinite()||better(k,a,b))c.accent else c.ink)
+            FitText(status, 13f, currentRarity?.let { palette[it.ordinal] } ?: c.ink2,
+                Modifier.fillMaxWidth().testTag("upgrade-owned-rarity"), true)
+            if (offer != null) {
+                val action = if (offer.promotionFrom != null) "Promote to" else "Purchase"
+                FitText("$action ${offer.rarity.label} · ${offer.price} coins", 13f, tint,
+                    Modifier.fillMaxWidth().testTag("upgrade-offered-rarity"), true)
+            }
+            val description = when {
+                utility && offer != null -> offer.blurb
+                id == Upgrades.UPGRADE_LUCK && utility -> "Improves future offer and reroll rarity."
+                utility -> "Adds limited free offer refreshes."
+                offer?.promotionFrom != null -> "Improves this rank without using another slot."
+                offer != null -> Upgrades.offerBlurb(id, offer.levels, shop.frame, offer.rarity, data.expandedSolo)
+                currentRarity != null && UpgradeOffers.hasQuality(id) ->
+                    "Current strength · ${Upgrades.offerStrengthPercent(id, currentRarity, data.expandedSolo)}%"
+                else -> Upgrades.cardBlurb(id, 1, shop.frame)
+            }
+            FitText(description, 12f, c.ink2, Modifier.fillMaxWidth(), maxLines = 2)
+            if (utility && id == Upgrades.UPGRADE_LUCK) {
+                FitText("Luck ${data.luckPoints}" + offerOdds(data.rarityWeights), 11f, c.ink2, Modifier.fillMaxWidth(), maxLines = 2)
+            }
+            if (offer != null) {
+                val slotStatus = if (offer.promotionFrom != null && !utility) {
+                    val previous = Upgrades.offerStrengthPercent(id, offer.promotionFrom, data.expandedSolo)
+                    val next = Upgrades.offerStrengthPercent(id, offer.rarity, data.expandedSolo)
+                    "$previous% → $next% strength · $owned / $cap owned"
+                } else "$owned → ${owned + offer.levels} / $cap owned"
+                FitText(slotStatus, 12f, c.ink2, Modifier.fillMaxWidth())
+                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                    if (changed.isNotEmpty()) {
+                        val cols = if (changed.size > 2 || maxHeight < 66.dp) 2 else 1
+                        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            for (row in changed.chunked(cols)) Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                for (metric in row) {
+                                    val before = data.metrics[metric.ordinal]
+                                    val after = data.forecasts[offer.slot][metric.ordinal]
+                                    StatCell(tankStatLabel(metric, shop.frame),
+                                        "${formatTankMetric(metric, before)} → ${formatTankMetric(metric, after)}",
+                                        Modifier.weight(1f).fillMaxHeight(), if (!before.isFinite() || better(metric, before, after)) c.accent else c.ink)
+                                }
+                                repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
                             }
-                            repeat(cols-row.size){Spacer(Modifier.weight(1f))}
                         }
                     }
                 }
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
-                    SmallButton(if(offer.locked)"Unlock" else "Lock",{onLock(offer.slot,!offer.locked)},Modifier.weight(.40f),enabled=!shop.selfReady&&!offer.maxed,active=offer.locked)
-                    SmallButton("${if (offer.promotionFrom != null) "Promote" else "Buy"} ${offer.price}",{onBuy(offer.slot)},Modifier.weight(.60f),enabled=canBuy,active=canBuy)
+                if (!buyable) FitText(if (shop.selfReady) "Waiting for team" else "Requires ${offer.price} coins",
+                    12f, c.ink2, Modifier.fillMaxWidth())
+                SmallButton("${if (offer.promotionFrom != null) "Promote" else "Buy"} ${offer.price}", { onBuy(offer.slot) },
+                    Modifier.fillMaxWidth().testTag("upgrade-buy-${offer.slot}"), enabled = buyable, active = buyable)
+            } else {
+                val note = when {
+                    shownRank > owned && nextRankStage > shop.stage -> "Next rank at stage $nextRankStage"
+                    offers.isNotEmpty() -> "There is an offer for another node in this branch."
+                    else -> "No current offer for this node."
                 }
-            }else{
-                FitText(when{
-                    data.caps[id]<0 && shop.stage<Upgrades.firstStage(id)->"Unlocks at stage ${Upgrades.firstStage(id)}"
-                    data.caps[id]<0->"Unavailable for this tank"
-                    owned < cap && nextRankStage > shop.stage -> "Next rank at stage $nextRankStage"
-                    owned >= cap -> "All slots owned"
-                    owned >= data.caps[id] -> "Current stat cap reached"
-                    gearGrade > 0 -> "Matching equipment improves its rarity potential. Reroll for a chance."
-                    else->"Reroll for a chance to find this upgrade."
-                },13f,c.ink2,Modifier.weight(1f).fillMaxWidth(),maxLines=2)
-                FitText("Only the three current offers can be purchased.",11f,c.ink3,Modifier.fillMaxWidth(),maxLines=2)
+                FitText(note, 13f, c.ink2, Modifier.weight(1f).fillMaxWidth(), maxLines = 2)
+                if (extra > 0) FitText("$extra equipment ranks", 11f, c.ink2, Modifier.fillMaxWidth())
             }
         }
     }
 }
 
+@Suppress("UNUSED_PARAMETER")
 @Composable
-fun AbilityRankShop(shop:ShopView,onBuy:(Int)->Unit,onLock:(Int,Boolean)->Unit,session:UpgradeMapSession=rememberUpgradeMapSession()){
+fun AbilityRankShop(shop: ShopView, onBuy: (Int) -> Unit, onLock: (Int, Boolean) -> Unit, session: UpgradeMapSession = rememberUpgradeMapSession()) {
     val data = shop.ability ?: return
-    val map = remember(shop.frame, data.opportunityGrades, data.expandedSolo, shop.classPreviewEquipment,
-        data.ranks.contentHashCode()) {
-        if (data.revisedProgression) UpgradeNetwork.createWithAffinities(shop.frame) { id ->
+    val map = remember(shop.frame, data.opportunityGrades, data.expandedSolo, data.revisedProgression, data.utilityEnabled,
+        shop.classPreviewEquipment, data.ranks.contentHashCode()) {
+        if (data.revisedProgression) UpgradeNetwork.createWithAffinities(shop.frame, data.utilityEnabled) { id ->
             maxOf(ArsenalUpgradeOpportunities.extraRanks(shop.classPreviewEquipment, shop.frame, id),
                 data.ranks[id] - Upgrades.runCap(id, true))
-        } else UpgradeNetwork.createWithEquipment(shop.frame, data.opportunityGrades, data.expandedSolo)
+        } else UpgradeNetwork.createWithEquipment(shop.frame, data.opportunityGrades, data.expandedSolo, data.utilityEnabled)
     }
-    LaunchedEffect(shop.frame){session.useFrame(shop.frame)}
-    val camera=if(session.frame==shop.frame.ordinal)session.camera else UpgradeMapCamera()
-    val selected=if(session.frame==shop.frame.ordinal)session.selected else -1
-    fun choose(id:Int){session.useFrame(shop.frame);session.selected=id}
-    fun move(cam:UpgradeMapCamera){session.useFrame(shop.frame);session.camera=cam}
-    BackHandler(enabled=selected>=0){session.selected=-1}
-    BoxWithConstraints(Modifier.fillMaxSize().testTag("upgrade-network")){
-        val inspect=selected in map.ids
-        if(maxWidth>=maxHeight*1.35f){
-            Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                UpgradeCanvas(shop,map,camera,selected,{move(it)},{choose(it)},Modifier.weight(if(inspect).63f else 1f).fillMaxHeight())
-                if(inspect)UpgradeInspector(shop,selected,{session.selected=-1},onBuy,onLock,Modifier.weight(.37f).fillMaxHeight())
+    LaunchedEffect(shop.frame) { session.useFrame(shop.frame) }
+    val camera = if (session.frame == shop.frame.ordinal) session.camera else UpgradeMapCamera()
+    val selected = if (session.frame == shop.frame.ordinal) session.selected else -1
+    val lane = map.lanes.firstOrNull { it.id == selected }
+    fun choose(id: Int, rank: Int) { session.useFrame(shop.frame); session.inspect(id, rank) }
+    fun move(cam: UpgradeMapCamera) { session.useFrame(shop.frame); session.camera = cam }
+    BackHandler(enabled = lane != null) { session.inspect(-1) }
+    BoxWithConstraints(Modifier.fillMaxSize().testTag("upgrade-network")) {
+        val canvas: @Composable (Modifier) -> Unit = {
+            UpgradeCanvas(shop, map, camera, selected, session.selectedRank, ::move, ::choose, it)
+        }
+        val panel: @Composable (Modifier) -> Unit = { modifier ->
+            if (lane != null) UpgradeInspector(shop, lane, session.selectedRank, { session.inspect(-1) }, onBuy, modifier)
+            else CurrentUpgradeOffers(shop, ::choose, modifier)
+        }
+        if (maxWidth >= maxHeight * 1.35f) {
+            Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                val details = if (lane != null) .37f else .28f
+                canvas(Modifier.weight(1f - details).fillMaxHeight())
+                panel(Modifier.weight(details).fillMaxHeight())
             }
-        }else Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(6.dp)){
-            UpgradeCanvas(shop,map,camera,selected,{move(it)},{choose(it)},Modifier.weight(if(inspect).54f else 1f).fillMaxWidth())
-            if(inspect)UpgradeInspector(shop,selected,{session.selected=-1},onBuy,onLock,Modifier.weight(.46f).fillMaxWidth())
+        } else Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            canvas(Modifier.weight(.53f).fillMaxWidth())
+            panel(Modifier.weight(.47f).fillMaxWidth())
         }
     }
 }
@@ -409,7 +500,7 @@ fun UpgradeWorkspace(shop:ShopView,vibrate:Boolean,onBuy:(Int)->Unit,onHeal:()->
     val pending=shop.perkOffers.isNotEmpty()
     val arsenal=shop.arsenal!=null
     val tabs = listOf(if (pending) "Boss reward" else "Upgrade Tree", "Stats")
-    BackHandler{if(contractOpen)contractOpen=false else if(exit)exit=false else if(tab!=0)tab=0 else if(session.selected>=0)session.selected=-1 else exit=true}
+    BackHandler{if(contractOpen)contractOpen=false else if(exit)exit=false else if(tab!=0)tab=0 else if(session.selected>=0)session.inspect(-1) else exit=true}
     Column(Modifier.fillMaxSize().background(c.ground).windowInsetsPadding(WindowInsets.displayCutout).padding(horizontal=8.dp,vertical=5.dp).testTag("upgrade-workspace"),verticalArrangement=Arrangement.spacedBy(5.dp)){
         BoxWithConstraints(Modifier.fillMaxWidth()){
             val wide=maxWidth>=610.dp
@@ -454,12 +545,15 @@ fun UpgradeWorkspace(shop:ShopView,vibrate:Boolean,onBuy:(Int)->Unit,onHeal:()->
                 else FitText("Choose one reward",15f,c.perk,Modifier.weight(1f))
             }else{
                 SmallButton("Heal +${shop.healAmount} · ${shop.healPrice} · ${shop.healsLeft} left",{feedback();onHeal()},Modifier.weight(1.25f),shop.canHeal&&!shop.selfReady&&!exit)
-                val allLocked=shop.offers.size==SHOP_SLOTS && shop.offers.all{it.locked && !it.maxed}
-                val finished = shop.ability?.let { data ->
-                    data.revisedProgression && !data.futureProgression && shop.offers.all { it.empty || it.maxed }
-                } == true
-                val unavailable = shop.offers.all { it.empty || it.maxed } && !shop.canReroll
-                SmallButton(if(allLocked)"Unlock an offer" else if(finished)"All ranks complete" else if(unavailable && shop.coins < shop.rerollPrice)"Reroll needs ${shop.rerollPrice} coins" else if(unavailable)"No upgrades this stage" else if(shop.rerollPrice==0)"Reroll · FREE (${shop.freeRefreshesLeft})" else "Reroll · ${shop.rerollPrice}",{feedback();onReroll()},Modifier.weight(1f),shop.canReroll&&!shop.selfReady&&!exit)
+                val noStock = currentUpgradeOffers(shop).isEmpty()
+                val rerollText = when {
+                    noStock && upgradeProgressionComplete(shop) -> "All ranks complete"
+                    noStock && shop.ability?.eligibleOfferCount == 0 -> "No offers this stage"
+                    !shop.canReroll && shop.coins < shop.rerollPrice -> "Reroll needs ${shop.rerollPrice} coins"
+                    shop.freeRefreshesLeft > 0 -> "Reroll · FREE (${shop.freeRefreshesLeft})"
+                    else -> "Reroll · ${shop.rerollPrice}"
+                }
+                SmallButton(rerollText,{feedback();onReroll()},Modifier.weight(1f),shop.canReroll&&!shop.selfReady&&!exit)
             }
             if (!pending && shop.contractDifficulty != null && onContract != null)
                 SmallButton("Contracts", { contractOpen = true }, Modifier.weight(.72f), enabled = !exit)

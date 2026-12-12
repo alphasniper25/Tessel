@@ -10,7 +10,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import dev.david.tessel.core.content.*
 
 /** Vector-only upgrade symbols; no platform-dependent unicode glyphs. */
-internal fun DrawScope.upgradeGlyph(id:Int,at:Offset,r:Float,color:Color){
+internal fun DrawScope.upgradeGlyph(id:Int,at:Offset,r:Float,color:Color,utility:Boolean=false){
     val width=(r*.17f).coerceAtLeast(.75f)
     fun p(x:Float,y:Float)=at+Offset(x*r,y*r)
     fun l(x:Float,y:Float,a:Float,b:Float)=drawLine(color,p(x,y),p(a,b),width,StrokeCap.Round)
@@ -18,6 +18,15 @@ internal fun DrawScope.upgradeGlyph(id:Int,at:Offset,r:Float,color:Color){
         val q=Path();val first=p(coords[0],coords[1]);q.moveTo(first.x,first.y)
         var i=2;while(i<coords.size){val n=p(coords[i],coords[i+1]);q.lineTo(n.x,n.y);i+=2}
         if(close)q.close();drawPath(q,color,style=Stroke(width,cap=StrokeCap.Round))
+    }
+    if (utility && id == Upgrades.UPGRADE_LUCK) {
+        skillGlyph(SkillBonus.LUCK, at, r, color)
+        return
+    }
+    if (utility && id == Upgrades.FREE_REROLL) {
+        drawArc(color, 15f, 275f, false, p(-.84f, -.84f), Size(1.68f * r, 1.68f * r), style = Stroke(width))
+        path(.14f,-.89f,.83f,-.5f,.13f,-.28f)
+        return
     }
     when(Upgrades.of(id).stat){
         UpgradeStat.DAMAGE,UpgradeStat.DAMAGE_BONUS->skillGlyph(SkillBonus.DAMAGE,at,r,color)
