@@ -255,18 +255,6 @@ class ArsenalStore private constructor(
             reward = true, requiresHome = true)
     }
 
-    @Synchronized
-    internal fun openDeveloperCrateBatch(
-        quantity: Int, currency: DepotCurrency, category: ArsenalSlot?,
-    ): List<ArsenalItem>? {
-        if (account == null || quantity !in 1..DEVELOPER_BATCH || (category != null && category !in ArsenalSlot.base)) return null
-        val current = inventory.value
-        val count = minOf(quantity, ArsenalInventory.MAX_ITEMS - current.items.size,
-            (Long.MAX_VALUE - current.nextId).coerceAtMost(DEVELOPER_BATCH.toLong()).toInt())
-        if (count < 1) return emptyList()
-        return generateDeveloperCrates(count, currency, category)
-    }
-
     /** A custom request grants all rewards in one wallet commit, or leaves inventory unchanged. */
     @Synchronized
     internal fun openDeveloperCrates(quantity: Int, currency: DepotCurrency, category: ArsenalSlot?): List<ArsenalItem>? {
@@ -282,7 +270,7 @@ class ArsenalStore private constructor(
             ArsenalMarket.crateItem(current.nextId + index, currency, category).copy(testOnly = true)
         }
         val next = current.copy(items = current.items + items.associateBy { it.id }, nextId = current.nextId + quantity)
-        if (!account.replaceArsenal(current, next, 0, developerCrateCurrency = currency)) return null
+        if (!account.replaceArsenal(current, next, 0, developerCrateGrant = true)) return null
         inventory.value = requireNotNull(account.state.value.arsenalInventory)
         return items
     }
@@ -386,7 +374,6 @@ class ArsenalStore private constructor(
     }
 
     companion object {
-        internal const val DEVELOPER_BATCH = 32
         private const val FORGE_TEST_SEED = 0x54455353464F524CL
         private const val DAILY_SEED = 0x54455353454C3244L
         private const val CHALLENGE_SEED = 0x54455353454C3243L

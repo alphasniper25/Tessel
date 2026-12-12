@@ -22,7 +22,7 @@ import java.util.concurrent.Executors
  * of their own, written beside the old file first so a phone that dies
  * mid-write keeps what it had.
  */
-class LedgerStore(private val file: File, private val isolatedPlaytest: Boolean = false) {
+class LedgerStore(private val file: File) {
     private val disk = Executors.newSingleThreadExecutor { r -> Thread(r, "ledger").apply { isDaemon = true } }
     private val lock = Any()
     private var preserveOriginal = false
@@ -119,16 +119,10 @@ class LedgerStore(private val file: File, private val isolatedPlaytest: Boolean 
         gemReward: Int = 0,
         requiresHome: Boolean = false,
         testMutationId: Long? = null,
-        developerCrateCurrency: dev.david.tessel.core.content.DepotCurrency? = null,
+        developerCrateGrant: Boolean = false,
     ) = confirmed { candidate ->
-        if (developerCrateCurrency != null) {
-            val infinite = when (developerCrateCurrency) {
-                dev.david.tessel.core.content.DepotCurrency.GOLD -> candidate.infiniteGold
-                dev.david.tessel.core.content.DepotCurrency.GEMS -> candidate.infiniteGems
-            }
-            if (!dev.david.tessel.BuildConfig.DEBUG || !developerUnlocked || !accountAtHome || (!isolatedPlaytest && !infinite)) {
-                return@confirmed false
-            }
+        if (developerCrateGrant && (!dev.david.tessel.BuildConfig.DEBUG || !developerUnlocked || !accountAtHome)) {
+            return@confirmed false
         }
         val paid = gold != 0 || gems != 0
         val earns = goldReward != 0 || gemReward != 0

@@ -126,7 +126,6 @@ fun DevScreen(
     aiReadout: String? = null,
     onSpawnTrialEnemy: ((Int) -> Unit)? = null,
     developerCrateStore: dev.david.tessel.platform.store.ArsenalStore? = null,
-    initialAccount: Boolean = false,
 ) {
     if (!BuildConfig.DEBUG) return
     val c = Theme.colors
@@ -140,8 +139,7 @@ fun DevScreen(
     var skillMask by remember { mutableStateOf(0L) }
     var health by remember { mutableStateOf("") }
     var stock by remember { mutableStateOf(listOf(-1,-1,-1)) }
-    var section by rememberSaveable { mutableStateOf(if (initialAccount) 1 else 0) }
-    androidx.compose.runtime.LaunchedEffect(initialAccount) { if (initialAccount) section = 1 }
+    var section by rememberSaveable { mutableStateOf(0) }
     var confirmSettingsReset by rememberSaveable { mutableStateOf(false) }
     var aiEnemy by rememberSaveable { mutableIntStateOf(0) }
     var aiOverlay by rememberSaveable { mutableStateOf(true) }
@@ -198,21 +196,6 @@ fun DevScreen(
                 Modifier.widthIn(max = 800.dp).fillMaxWidth().padding(top = Space.x2),
                 verticalArrangement = Arrangement.spacedBy(Space.x3),
             ) {
-                if (section == 1 && !inRun) {
-                    if (developerCrateStore != null) DeveloperBulkCrates(developerCrateStore)
-                    if (onSwitchProfile != null) {
-                        if (playtestProfile) DepotAction("Return to main profile", onSwitchProfile,
-                            Modifier.fillMaxWidth().height(40.dp), primary = true)
-                        else Group("Equipment Crates") {
-                            Column(Modifier.fillMaxWidth().padding(Space.x3), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text("Open test crates in the playtest profile. Its equipment, wallets and saves are separate.",
-                                    Type.footnote, c.ink2)
-                                DepotAction("Open playtest profile", onSwitchProfile, Modifier.fillMaxWidth().height(40.dp)
-                                    .testTag("dev-crates-open-playtest"))
-                            }
-                        }
-                    }
-                }
                 if (section == 1 && onMaxTanks != null && !inRun) {
                     DeveloperTankUnlock(onMaxTanks, if (playtestProfile) "playtest profile" else "main profile",
                         Modifier.fillMaxWidth().height(40.dp))
@@ -287,6 +270,7 @@ fun DevScreen(
                         }
                         ToggleRow("Infinite Gold",dev.infiniteGold,{v->change{it.copy(infiniteGold=v)}})
                         ToggleRow("Infinite Gems",dev.infiniteGems,{v->change{it.copy(infiniteGems=v)}})
+                        if (developerCrateStore != null) DeveloperBulkCrates(developerCrateStore)
                         if (onResetProgress != null) {
                             if (!confirming) {
                                 ActionLine("Reset progression","Restart player XP, tank research and the passive skill tree.",!busy) {
@@ -319,6 +303,11 @@ fun DevScreen(
                         if(status.startsWith("Progress reset") && (dev.infiniteGold || dev.infiniteGems))
                             Text("Turn off both infinite wallet switches to earn XP in a new run.",Type.footnote,c.ink2)
                     }
+                }
+                if (section == 1 && !inRun && onSwitchProfile != null) {
+                    DepotAction(if (playtestProfile) "Return to main profile" else "Progression bypass · Open playtest",
+                        onSwitchProfile, Modifier.fillMaxWidth().height(40.dp), primary = playtestProfile)
+                    Text("The playtest profile has separate equipment, balances, progression and saves.", Type.footnote, c.ink2)
                 }
                 if (section == 0) {
                 if(liveShop?.devPreview==true){

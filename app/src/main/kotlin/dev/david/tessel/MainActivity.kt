@@ -40,7 +40,6 @@ class MainActivity : ComponentActivity() {
     private lateinit var lobby: CoopLobby
     private var payShop:dev.david.tessel.platform.billing.PlayShop?=null
     private lateinit var updater: Updater
-    private var openPlaytestAccountOnRecreate = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -52,7 +51,7 @@ class MainActivity : ComponentActivity() {
         val profile=dev.david.tessel.platform.store.LocalProfile(this,playtest)
         val profileDir=profile.directory
         val store=profile.settings
-        val ledger = LedgerStore(java.io.File(profileDir, "ledger.dat"), isolatedPlaytest = playtest)
+        val ledger = LedgerStore(java.io.File(profileDir, "ledger.dat"))
         val arsenal = dev.david.tessel.platform.store.ArsenalStore(java.io.File(profileDir, "arsenal.dat"), ledger)
         if (!arsenal.available) android.widget.Toast.makeText(this,
             "Arsenal migration could not finish. Previous progression is still available.", android.widget.Toast.LENGTH_LONG).show()
@@ -97,13 +96,11 @@ class MainActivity : ComponentActivity() {
                                     current.copy(devUnlocked = true, dev = current.dev.copy(infiniteGold = true, infiniteGems = true))
                                 }
                             }
-                            openPlaytestAccountOnRecreate = !playtest
                             profiles.edit().putBoolean("playtest", !playtest).apply()
                             lobby.leave()
                             recreate()
                         }
-                    }, arsenal = arsenal, initialDeveloperAccount = playtest &&
-                        savedInstanceState?.getBoolean("openPlaytestAccount") == true)
+                    }, arsenal = arsenal)
                 }
             }
         }
@@ -124,11 +121,6 @@ class MainActivity : ComponentActivity() {
             }
         }
         hideSystemBars()
-    }
-
-    override fun onSaveInstanceState(outState: Bundle) {
-        super.onSaveInstanceState(outState)
-        outState.putBoolean("openPlaytestAccount", openPlaytestAccountOnRecreate)
     }
 
     private fun openCurrentEpoch(): Boolean {

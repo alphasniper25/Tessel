@@ -81,27 +81,30 @@ class ScreenshotsR4Navigation {
     fun compactCampaign() = campaign("compact")
 
     @Test
-    @Config(qualifiers="w740dp-h320dp-land-night-240dpi")
+    @Config(qualifiers="w840dp-h450dp-land-night-240dpi")
     fun developerAccountOpensRealCratesWithOneTap() {
         val folder = java.nio.file.Files.createTempDirectory("dev-crates-preview").toFile()
         val accountFile = File(folder, "ledger.dat")
         val inventoryFile = File(folder, "arsenal.dat")
-        val account = LedgerStore(accountFile, isolatedPlaytest = true).apply { developerUnlocked = true }
+        val account = LedgerStore(accountFile).apply { developerUnlocked = true }
         val store = ArsenalStore(inventoryFile, account)
-        var playtest by mutableStateOf(false)
         ui.setContent { TesselTheme {
             DevScreen(Settings(devUnlocked=true), "test", false, {}, {}, {}, { _, _ -> },
                 { _, _ -> }, { _, _, _ -> }, {}, {}, onBack = {},
-                playtestProfile = playtest, onSwitchProfile = { playtest = true },
-                developerCrateStore = store.takeIf { playtest }, initialAccount = true)
+                developerCrateStore = store)
         } }
         ui.onNodeWithTag("dev-crates-open-10").assertDoesNotExist()
-        ui.onNodeWithTag("dev-crates-open-playtest").assertIsDisplayed().performClick()
+        ui.onNodeWithText("Account").performClick()
+        ui.onNodeWithText("Infinite Gold").assertIsDisplayed()
+        ui.onNodeWithText("Infinite Gems").assertIsDisplayed()
         ui.onNodeWithTag("dev-crates-open-10").assertIsDisplayed()
         ui.onNodeWithTag("dev-crates-open-100").assertIsDisplayed()
         ui.onNodeWithTag("dev-crates-open-1000").assertIsDisplayed()
         ui.onNodeWithTag("dev-crates-open-custom").assertIsDisplayed()
-        capture("compact-developer-equipment-crates")
+        val togglesEnd = ui.onNodeWithText("Infinite Gems").getUnclippedBoundsInRoot().bottom
+        val crateHeading = ui.onNodeWithText("Equipment Crates").getUnclippedBoundsInRoot().top
+        assertTrue(crateHeading >= togglesEnd)
+        capture("active-profile-developer-equipment-crates")
         var expected = 0
         for (quantity in listOf(10, 100, 1000)) {
             ui.onNodeWithTag("dev-crates-open-$quantity").performClick()
@@ -117,7 +120,7 @@ class ScreenshotsR4Navigation {
         ui.onNodeWithTag("dev-crates-quantity").performTextReplacement("23")
         ui.onNodeWithTag("dev-crates-open-custom").performClick()
         ui.waitUntil(15_000) { store.state.value.items.size == 1133 }
-        val persisted = ArsenalStore(inventoryFile, LedgerStore(accountFile, isolatedPlaytest = true))
+        val persisted = ArsenalStore(inventoryFile, LedgerStore(accountFile))
         assertEquals(1133, persisted.state.value.items.size)
         assertTrue(persisted.state.value.items.values.all { it.testOnly && it.rarity >= ArsenalRarity.RARE })
         assertEquals(0, account.state.value.gold)
