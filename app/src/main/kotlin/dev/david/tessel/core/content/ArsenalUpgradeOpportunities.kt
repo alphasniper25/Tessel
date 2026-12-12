@@ -44,11 +44,14 @@ internal object ArsenalUpgradeOpportunities {
     private val sharedAffinities = intArrayOf(Upgrades.SPEED, Upgrades.REGEN, Upgrades.WEALTH,
         Upgrades.MAGNET, Upgrades.MAX_HEALTH, Upgrades.HEAL_POWER)
 
-    /** The seed uses immutable item identity, so old saves, Forge rolls and peer loadouts resolve identically. */
+    /** Generated visual rolls are immutable and already present in both market previews and purchased gear.
+     * Legacy items without a visual roll use their durable inventory ID. Keep this pool and seed stable.
+     */
     fun affinity(item: ArsenalItem): Int {
         val themed = bySlot[item.slot.parentCategory].orEmpty().filterNot(UpgradeOffers::hasQuality)
         val pool = sharedAffinities.asList() + themed.flatMap { listOf(it, it) }
-        val random = Rng(0x534B494C4C414646L xor item.id xor (item.archetype.id.toLong() shl 40))
+        val identity = item.visualId?.let { (it.toLong() shl 16) xor (item.paletteId ?: 0).toLong() } ?: item.id
+        val random = Rng(0x534B494C4C414646L xor identity xor (item.archetype.id.toLong() shl 40))
         return pool[random.int(0, pool.lastIndex)]
     }
 

@@ -85,6 +85,7 @@ class ArsenalMarketTest {
         val offer = view.offers.first()
         val item = store.checkoutGear(offer, clock.wall)!!
         assertEquals(offer.preview!!.copy(id = item.id), item)
+        assertEquals(offer.preview.skillAffinity, item.skillAffinity)
         assertNull(store.checkoutGear(offer, clock.wall))
         assertEquals(1000 - offer.gold, ledger.state.value.gold)
         assertEquals(10, ledger.state.value.gems)
