@@ -43,11 +43,12 @@ class ArsenalRunScreensTest {
         pilot.coins[0] = 100_000
         shop.devStock(world, listOf(CardCode.pack(upgrade, CardRarity.EPIC)))
         val price = shop.price(world, 0, 0)
-        val extra = shop.rankCapacity(world, 0, upgrade) - Upgrades.runCap(upgrade, world.expandedSoloSkills)
+        val capacity = shop.rankCapacity(world, 0, upgrade)
+        val extra = capacity - Upgrades.runCap(upgrade, world.expandedSoloSkills)
 
         fun view(): ShopView {
             val offer = if (shop.item(0, 0) != upgrade) emptyList() else listOf(
-                ShopOffer(0, Upgrades.of(upgrade).name, "", 0, shop.rankCapacity(world, 0, upgrade),
+                ShopOffer(0, Upgrades.of(upgrade).name, "", 0, capacity,
                     price, false, true, levels = shop.levelsBought(world, 0, 0),
                     rarity = shop.rarity(0, 0), upgradeId = upgrade),
             )
@@ -78,7 +79,7 @@ class ArsenalRunScreensTest {
         ui.onNodeWithText("1 Affordable · 1/3").assertIsDisplayed()
         ui.onNodeWithText("Shots per second").assertDoesNotExist()
         ui.inspectUpgrade(state.frame, upgrade)
-        ui.onNodeWithText("(+$extra gear)", substring = true).assertIsDisplayed()
+        ui.onNodeWithText("Node 1 of $capacity (+$extra gear)").assertIsDisplayed()
         ui.onNodeWithText("Epic · ${SoloRepeatableStrength.epic}% strength").assertIsDisplayed()
         ui.onNodeWithText("Rank 0 → 1", substring = true).assertIsDisplayed()
         ui.onNodeWithText("Buy $price").assertIsEnabled().performClick()
