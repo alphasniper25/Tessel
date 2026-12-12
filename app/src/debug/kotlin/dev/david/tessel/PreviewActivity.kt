@@ -208,7 +208,7 @@ private fun PreviewGame(
             val frame by game.battleFrame.collectAsState()
             val technique by game.technique.collectAsState()
             BackHandler(onBack = game::pause)
-            BattleControls(settings.battleLayout, frame, technique, true, game::pause, game::activateTechnique, game::commandDrones)
+            BattleControls(settings.battleLayout, frame, technique, true, game::pause, game::activateTechnique, game::commandWeapon)
         }
         Mode.PAUSED -> {
             BackHandler(onBack = game::resume)
