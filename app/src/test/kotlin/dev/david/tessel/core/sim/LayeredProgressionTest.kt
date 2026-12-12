@@ -88,6 +88,8 @@ class LayeredProgressionTest{
         val l=rich()
         val f=TankEvolution.BASIC
         l.prepareAncestors(f);assertTrue(l.unlockTank(f))
+        // Version 5 granted the default ability automatically to an owned class.
+        l.campaign.unlockAbility(f, 0)
         val root=TankSpecializationMap.rootId(f)
         assertTrue(l.buyTankResearch(f,PassiveExpansion.children(root).first().id))
         for(sector in SkillSector.entries)for(i in listOf(0,1,3,6,8))assertTrue(l.buyResearch(sector.ordinal*9+i))
