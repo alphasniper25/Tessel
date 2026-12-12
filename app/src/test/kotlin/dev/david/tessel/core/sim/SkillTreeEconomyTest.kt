@@ -155,6 +155,31 @@ class SkillTreeEconomyTest {
         assertEquals(0, w.players.coins[0])
     }
 
+    @Test fun quickPurchaseUsesTheExactQuoteAndCannotChargeTwice() {
+        val w = shop(21)
+        val id = Upgrades.SPEED
+        w.offer(id, CardRarity.RARE)
+        val quote = checkNotNull(w.shop.currentOffer(w, 0, 0))
+        assertEquals(CardRarity.RARE, quote.rarity)
+        val otherOffers = (1 until SHOP_SLOTS).map { w.shop.raw(0, it) }
+        w.players.coins[0] = quote.price - 1
+        assertFalse(w.shop.buyCurrent(w, 0, quote))
+        assertEquals(quote.price - 1, w.players.coins[0])
+        assertEquals(0, w.shop.ownedRanks(w, 0, id))
+        w.players.coins[0] = 100_000
+        w.offer(id, CardRarity.RARE)
+        val next = checkNotNull(w.shop.currentOffer(w, 0, 0))
+        assertNotEquals(quote.generation, next.generation)
+        assertFalse(w.shop.buyCurrent(w, 0, quote))
+        assertEquals(100_000, w.players.coins[0])
+        assertTrue(w.shop.buyCurrent(w, 0, next))
+        assertFalse(w.shop.buyCurrent(w, 0, next))
+        assertNull(w.shop.currentOffer(w, 0, 0))
+        assertEquals(100_000 - next.price, w.players.coins[0])
+        assertEquals(listOf(CardRarity.RARE), w.shop.ownedRarities(w, 0, id))
+        assertEquals(otherOffers, (1 until SHOP_SLOTS).map { w.shop.raw(0, it) })
+    }
+
     @Test fun cataclysmUsesSeparateTacticsAndDoesNotPersistAsPublicDifficulty() {
         val w = World(109).apply { reset(1, 109, Difficulty.IMPOSSIBLE) }
         val ordinary = w.enemyRoleProfile

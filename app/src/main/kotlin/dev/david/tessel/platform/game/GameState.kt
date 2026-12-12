@@ -41,6 +41,7 @@ class ShopOffer(
     val upgradeId:Int = -1,
     val promotionFrom: CardRarity? = null,
     val targetRank: Int = 0,
+    val quickQuote: dev.david.tessel.core.sim.CurrentOfferQuote? = null,
 )
 
 /** One perk on offer after a boss. */

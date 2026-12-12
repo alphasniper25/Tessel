@@ -450,6 +450,7 @@ private fun UpgradeInspector(
 @Composable
 fun AbilityRankShop(shop: ShopView, onBuy: (Int) -> Unit, onLock: (Int, Boolean) -> Unit, session: UpgradeMapSession = rememberUpgradeMapSession(),
     onPromote: (Int, Int, CardRarity) -> Unit = { _, _, _ -> },
+    onQuickBuy: (CurrentOfferQuote) -> Unit = {},
 ) {
     val data = shop.ability ?: return
     val map = remember(shop.frame, data.opportunityGrades, data.expandedSolo, data.revisedProgression, data.utilityEnabled,
@@ -472,7 +473,7 @@ fun AbilityRankShop(shop: ShopView, onBuy: (Int) -> Unit, onLock: (Int, Boolean)
         }
         val panel: @Composable (Modifier) -> Unit = { modifier ->
             if (lane != null) UpgradeInspector(shop, lane, session.selectedRank, { session.inspect(-1) }, onBuy, modifier, onPromote) { choose(lane.id, it) }
-            else CurrentUpgradeOffers(shop, ::choose, modifier)
+            else CurrentUpgradeOffers(shop, ::choose, modifier, onQuickBuy)
         }
         if (maxWidth >= maxHeight * 1.35f) {
             Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -524,6 +525,7 @@ fun UpgradeWorkspace(shop:ShopView,vibrate:Boolean,onBuy:(Int)->Unit,onHeal:()->
     onContract: ((dev.david.tessel.core.sim.StageContract) -> Unit)? = null,
     effectsQuality: EffectsQuality = EffectsQuality.MEDIUM,
     onPromote: (Int, Int, CardRarity) -> Unit = { _, _, _ -> },
+    onQuickBuy: (CurrentOfferQuote) -> Unit = {},
 ) {
     val c=Theme.colors;val view=LocalView.current
     fun feedback(){if(vibrate)view.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)}
@@ -568,10 +570,9 @@ fun UpgradeWorkspace(shop:ShopView,vibrate:Boolean,onBuy:(Int)->Unit,onHeal:()->
                 }
                 pending && tab==0->RewardChoices(shop,effectsQuality){feedback();onPerk(it)}
                 tab==1->TankShopStats(shop)
-                else->AbilityRankShop(shop,{feedback();onBuy(it)},{slot,v->feedback();onLock(slot,v)},session) { id, rank, from ->
-                    feedback()
-                    onPromote(id, rank, from)
-                }
+                else->AbilityRankShop(shop,{feedback();onBuy(it)},{slot,v->feedback();onLock(slot,v)},session,
+                    onPromote = { id, rank, from -> feedback(); onPromote(id, rank, from) },
+                    onQuickBuy = { quote -> feedback(); onQuickBuy(quote) })
             }
         }
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp),verticalAlignment=Alignment.CenterVertically){

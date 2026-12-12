@@ -68,6 +68,7 @@ import dev.david.tessel.core.sim.PlayerInput
 import dev.david.tessel.core.sim.SHOP_SLOTS
 import dev.david.tessel.core.sim.StageContract
 import dev.david.tessel.core.sim.TICK_HZ
+import dev.david.tessel.core.sim.CurrentOfferQuote
 import dev.david.tessel.core.sim.World
 import dev.david.tessel.core.stats.RunEntry
 import dev.david.tessel.core.stats.Tally
@@ -1003,15 +1004,23 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         enter(Mode.HOME)
     }
 
-    fun buy(slot: Int) = onGameThread {
-        if (zeroUpgradeTrial) return@onGameThread
-        if (current != Mode.SHOP || (host?.ready ?: 0) and (1 shl HOST_PLAYER) != 0) return@onGameThread
+    fun buy(slot: Int) = onGameThread { buyOffer(slot) }
+
+    fun buyCurrentOffer(quote: CurrentOfferQuote) = onGameThread { buyOffer(quote.slot, quote) }
+
+    private fun buyOffer(slot: Int, quote: CurrentOfferQuote? = null) {
+        if (zeroUpgradeTrial || current != Mode.SHOP || (host?.ready ?: 0) and (1 shl HOST_PLAYER) != 0) return
         if (playingAs == Role.CLIENT) {
+            // The existing guest protocol carries a slot only. The host cannot
+            // validate a guest's displayed quote without a wire revision.
+            if (quote != null) return
             if (telemetry.recording) telemetry.guestIntent(client?.latest, "buy", mapOf("slot" to slot))
             pendingShopSound(Sound.BUY);client?.action(Wire.BUY, slot)
         } else {
             val details = if (telemetry.recording && slot in 0 until SHOP_SLOTS) telemetry.card(world, slot) else null
-            if (world.shop.buy(world, HOST_PLAYER, slot)) {
+            val bought = if (quote == null) world.shop.buy(world, HOST_PLAYER, slot)
+                else world.shop.buyCurrent(world, HOST_PLAYER, quote)
+            if (bought) {
                 if (details != null) telemetry.emit(world, "purchase", details + ("coins" to world.players.coins[0]))
                 shopSound(Sound.BUY);publishShop(); keep()
             }
@@ -2106,6 +2115,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
                 levels = s.levelsBought(world, me, slot),
                 promotionFrom = s.promotionFrom(world, me, slot),
                 targetRank = s.targetRank(world, me, slot),
+                quickQuote = s.currentOffer(world, me, slot),
                 rarity = s.rarity(me, slot),
                 locked = s.locked(me, slot),
                 upgradeId=u,

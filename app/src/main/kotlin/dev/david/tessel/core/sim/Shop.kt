@@ -25,8 +25,18 @@ import kotlin.math.roundToInt
 const val SHOP_SLOTS = 3
 
 /** Three single-use offers per player; locks carry across stages, including their price. */
+data class CurrentOfferQuote internal constructor(
+    val slot: Int,
+    val upgrade: Int,
+    val rarity: CardRarity,
+    val rank: Int,
+    val price: Int,
+    val generation: Long,
+)
+
 class Shop {
     private val previewPlayer=PlayerState()
+    private val offerGeneration = LongArray(MAX_PLAYERS)
     private val promotionPreview = PlayerState()
     private val tiers = CardRarity.entries
     private val soloRankOrder = arrayOfNulls<List<CardRarity>>(Upgrades.count)
@@ -44,6 +54,7 @@ class Shop {
 
     fun reset() {
         for (p in 0 until MAX_PLAYERS) {
+            offerGeneration[p]++
             stock[p].fill(-1); locks[p].fill(false); quotes[p].fill(0); rankTiers[p].fill(0)
             if (p == 0) soloRankOrder.fill(null)
             offers[p].fill(-1); evolutions[p].fill(-1); rerolls[p] = 0; freeUsed[p] = 0; heals[p] = 0
@@ -224,6 +235,7 @@ class Shop {
     /** Only called by the isolated developer scenario runner. Real purchases still use canBuy(). */
     fun devStock(w:World,requested:List<Int>){
         require(w.playerCount==1&&w.phase==Phase.SHOP)
+        offerGeneration[0]++
         val original=stock[0].copyOf()
         stock[0].fill(-1);locks[0].fill(false);quotes[0].fill(0)
         val used=mutableSetOf<Int>()
@@ -547,6 +559,16 @@ class Shop {
     fun canBuy(w: World, p: Int, slot: Int) = p in 0 until w.playerCount && slot in 0 until SHOP_SLOTS &&
         !perkPending(p) && available(w,p,item(p,slot)) && !maxed(w, p, slot) && w.players.coins[p] >= price(w, p, slot)
 
+    fun currentOffer(w: World, p: Int, slot: Int): CurrentOfferQuote? {
+        if (p !in 0 until w.playerCount || slot !in 0 until SHOP_SLOTS) return null
+        val id = item(p, slot)
+        if (id < 0 || isPromotion(p, slot) || levelsBought(w, p, slot) != 1) return null
+        return CurrentOfferQuote(slot, id, rarity(p, slot), targetRank(w, p, slot), price(w, p, slot), offerGeneration[p])
+    }
+
+    fun buyCurrent(w: World, p: Int, quote: CurrentOfferQuote): Boolean =
+        w.phase == Phase.SHOP && currentOffer(w, p, quote.slot) == quote && buy(w, p, quote.slot)
+
     fun buy(w: World, p: Int, slot: Int): Boolean {
         if (!canBuy(w, p, slot)) return false
         val u = item(p, slot)
@@ -647,6 +669,7 @@ class Shop {
             freeUsed[p] = cp.freeRerollsUsed[p]
             heals[p] = cp.heals[p]
             cp.stock[p].copyInto(stock[p])
+            offerGeneration[p]++
             cp.rankTiers[p].copyInto(rankTiers[p])
             if (p == 0) cp.rankOrder.copyInto(soloRankOrder)
             cp.locked[p].copyInto(locks[p])
@@ -691,6 +714,7 @@ class Shop {
     }
 
     private fun restock(w: World, p: Int) {
+        offerGeneration[p]++
         val used = BooleanArray(Upgrades.count)
         // Reserve every retained offer before drawing anything, even a lock in the last slot.
         for (slot in 0 until SHOP_SLOTS) {

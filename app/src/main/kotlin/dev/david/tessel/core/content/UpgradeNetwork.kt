@@ -49,8 +49,8 @@ class UpgradeNetwork(
         const val MAX_VISUAL_RADIUS = NODE_RADIUS * 2f
         const val STEP = 52f
         const val EDGE_CLEARANCE = MAX_VISUAL_RADIUS
-        const val LABEL_HALF_WIDTH = 91f
-        const val LABEL_HALF_HEIGHT = 18f
+        const val LABEL_HALF_WIDTH = 82f
+        const val LABEL_HALF_HEIGHT = 14f
         private val labels = mapOf(
             CardFamily.GUN to UpgradeMapPoint(169f, -21f),
             CardFamily.RAM to UpgradeMapPoint(99f, 115f),
@@ -124,7 +124,7 @@ class UpgradeNetwork(
             }
             val labelCenters = growth.map { labels.getValue(it.family) }
             val occupied = mutableSetOf(hub)
-            fun clear(cell: Cell): Boolean = cell !in occupied && labelCenters.none { label ->
+            fun clearsLabels(cell: Cell): Boolean = labelCenters.none { label ->
                 val dx = (abs(cell.x - label.x) - LABEL_HALF_WIDTH).coerceAtLeast(0f)
                 val dy = (abs(cell.y - label.y) - LABEL_HALF_HEIGHT).coerceAtLeast(0f)
                 dx * dx + dy * dy < (MAX_VISUAL_RADIUS + 3f) * (MAX_VISUAL_RADIUS + 3f)
@@ -134,6 +134,27 @@ class UpgradeNetwork(
                 cluster.placed += Placed(rank, cluster.seed, hub)
                 occupied += cluster.seed
             }
+
+            // Reserve a connected, hub-centered disk independently of category
+            // demand. Large affinities fill the same envelope as smaller lanes.
+            val packing = occupied.toMutableSet()
+            val frontier = java.util.PriorityQueue(compareBy<Cell> { it.radius +
+                ((it.q * 19 + it.r * 11) and 15) * .32f }
+                .thenBy { it.q }.thenBy { it.r })
+            val discovered = packing.toMutableSet()
+            fun queueAround(cell: Cell) {
+                for (offset in directions) {
+                    val candidate = cell.next(offset)
+                    if (discovered.add(candidate) && clearsLabels(candidate)) frontier += candidate
+                }
+            }
+            packing.forEach(::queueAround)
+            repeat(growth.sumOf { it.pending.size }) {
+                val cell = frontier.remove()
+                packing += cell
+                queueAround(cell)
+            }
+            fun clear(cell: Cell) = cell in packing && cell !in occupied
 
             // A shared hex lattice makes separation and planarity structural. Each
             // node enters through a free neighbor of the existing tree.
@@ -185,16 +206,9 @@ class UpgradeNetwork(
                 val center = root.cell.point
                 UpgradeBranch(cluster.family, center.x, center.y, label.x, label.y, lanes, listOf(edge(root)))
             }
-            val pad = MAX_VISUAL_RADIUS + 8f
-            val left = minOf(occupied.minOf { it.point.x } - pad,
-                labelCenters.minOfOrNull { it.x - LABEL_HALF_WIDTH } ?: 0f)
-            val right = maxOf(occupied.maxOf { it.point.x } + pad,
-                labelCenters.maxOfOrNull { it.x + LABEL_HALF_WIDTH } ?: 0f)
-            val top = minOf(occupied.minOf { it.point.y } - pad,
-                labelCenters.minOfOrNull { it.y - LABEL_HALF_HEIGHT } ?: 0f)
-            val bottom = maxOf(occupied.maxOf { it.point.y } + pad,
-                labelCenters.maxOfOrNull { it.y + LABEL_HALF_HEIGHT } ?: 0f)
-            return UpgradeNetwork(branches, right - left, bottom - top, (left + right) * .5f, (top + bottom) * .5f)
+            val radius = maxOf(occupied.maxOf { hypot(it.point.x, it.point.y) } + MAX_VISUAL_RADIUS + 8f,
+                labelCenters.maxOfOrNull { hypot(abs(it.x) + LABEL_HALF_WIDTH, abs(it.y) + LABEL_HALF_HEIGHT) } ?: 0f)
+            return UpgradeNetwork(branches, radius * 2f, radius * 2f)
         }
 
     }

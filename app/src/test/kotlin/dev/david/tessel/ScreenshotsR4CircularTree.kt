@@ -16,6 +16,7 @@ import dev.david.tessel.core.equipment.ArsenalLoadout
 import dev.david.tessel.core.equipment.ArsenalRarity
 import dev.david.tessel.core.equipment.ArsenalSlot
 import dev.david.tessel.core.sim.AbilityShopData
+import dev.david.tessel.core.sim.CurrentOfferQuote
 import dev.david.tessel.core.sim.SHOP_SLOTS
 import dev.david.tessel.core.sim.TankMetric
 import dev.david.tessel.platform.game.ShopOffer
@@ -118,6 +119,28 @@ abstract class CircularTreeScreens {
         ui.runOnIdle { assertTrue(purchased); assertEquals(3, shop.ability!!.ranks[Upgrades.DAMAGE]) }
     }
 
+    @Test fun quickPurchaseDoesNotReplaceSingleTapInspection() {
+        var shop by mutableStateOf(sample(quick = true))
+        val purchases = mutableListOf<CurrentOfferQuote>()
+        ui.setContent { TesselTheme {
+            UpgradeWorkspace(shop, false, {}, {}, {}, {}, {}, { _, _ -> }, {},
+                onQuickBuy = { quote -> purchases += quote; shop = sample(stock = 1, quick = true) })
+        } }
+        ui.onNodeWithTag("upgrade-offer-1").performTouchInput { click() }
+        ui.mainClock.advanceTimeBy(400)
+        ui.onNodeWithTag("upgrade-inspector").assertIsDisplayed()
+        ui.runOnIdle { assertTrue(purchases.isEmpty()) }
+        ui.onNodeWithTag("close-upgrade-inspector").performClick()
+        ui.onNodeWithTag("upgrade-offer-1").performTouchInput { doubleClick() }
+        ui.runOnIdle {
+            assertEquals(1, purchases.size)
+            assertEquals(Upgrades.UPGRADE_LUCK, purchases.single().upgrade)
+            assertEquals(60, purchases.single().price)
+        }
+        ui.onNodeWithTag("upgrade-offer-1").assertDoesNotExist()
+        ui.onNodeWithTag("upgrade-inspector").assertDoesNotExist()
+    }
+
     @Test fun circularFitWithEmptyMixedAndThirteenSlotLoadouts() {
         val mixed = ArsenalLoadout(ArsenalSlot.available(ArsenalRarity.EPIC).mapIndexed { i, slot ->
             val tier = if (slot == ArsenalSlot.BODY) ArsenalRarity.EPIC else ArsenalRarity.entries[i % 4]
@@ -164,13 +187,14 @@ abstract class CircularTreeScreens {
     }.first { it.skillAffinity == Upgrades.SPEED }))
 
     private fun sample(stock: Int = 3, promoted: Boolean = false, free: Int = 1, flexible: Boolean = true, direct: Boolean = false,
-        frame: TankEvolution = TankEvolution.BASIC, equipment: ArsenalLoadout = kit, eligibleOverride: Int? = null): ShopView {
+        frame: TankEvolution = TankEvolution.BASIC, equipment: ArsenalLoadout = kit, eligibleOverride: Int? = null, quick: Boolean = false): ShopView {
         val cards = listOf(
             ShopOffer(0, "Damage", "", 3, 8, 40, false, true,
                 levels = 0, rarity = CardRarity.EPIC, upgradeId = Upgrades.DAMAGE,
                 promotionFrom = CardRarity.RARE, targetRank = 2),
             ShopOffer(1, "Upgrade Luck", Upgrades.utilityBlurb(Upgrades.UPGRADE_LUCK), 0, 2, 60,
-                false, true, rarity = CardRarity.UNCOMMON, upgradeId = Upgrades.UPGRADE_LUCK, targetRank = 1),
+                false, true, rarity = CardRarity.UNCOMMON, upgradeId = Upgrades.UPGRADE_LUCK, targetRank = 1,
+                quickQuote = if (quick) CurrentOfferQuote(1, Upgrades.UPGRADE_LUCK, CardRarity.UNCOMMON, 1, 60, 1) else null),
             ShopOffer(2, "Hull", "", 0, 8, 160, false, false,
                 rarity = CardRarity.LEGENDARY, upgradeId = Upgrades.MAX_HEALTH, targetRank = 1),
         ).take(stock).filterNot { promoted && it.slot == 0 }
