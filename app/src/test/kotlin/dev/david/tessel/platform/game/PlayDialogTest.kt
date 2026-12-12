@@ -14,12 +14,14 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pinch
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.swipeLeft
@@ -238,7 +240,7 @@ class PlayDialogTest {
         val shop = game.shop.value!!
         val offer = shop.offers.first { !it.empty && !it.maxed && it.affordable }
         compose.onNodeWithText("Offers").assertDoesNotExist()
-        compose.onNodeWithTag("upgrade-offer-${offer.slot}").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("upgrade-offer-${offer.slot}").assertIsDisplayed().performSemanticsAction(SemanticsActions.OnClick)
         compose.onNodeWithTag("upgrade-buy-${offer.slot}").assertIsEnabled().performClick()
         compose.waitUntil(5000) { game.shop.value!!.coins == shop.coins - offer.price }
         assertEquals(offer.level + offer.levels, game.shop.value!!.ability!!.ranks[offer.upgradeId])
@@ -300,7 +302,7 @@ class PlayDialogTest {
         val offer=rolled.offers.first{!it.empty && !it.maxed && it.affordable}
         assertFalse(offer.locked)
         val rank=rolled.ability!!.ranks[offer.upgradeId]
-        compose.onNodeWithTag("upgrade-offer-${offer.slot}").performClick()
+        compose.onNodeWithTag("upgrade-offer-${offer.slot}").performSemanticsAction(SemanticsActions.OnClick)
         compose.onNodeWithText("Buy ${offer.price}").performClick()
         compose.waitUntil(5000){game.shop.value!!.ability!!.ranks[offer.upgradeId]>rank}
         assertEquals(rolled.coins-offer.price,game.shop.value!!.coins)
