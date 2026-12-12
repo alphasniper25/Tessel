@@ -49,7 +49,7 @@ class SkillTreeEconomyTest {
     }
 
     @Test fun luckIsCompactAndOddsRemainNormalizedAndNonGuaranteed() {
-        val w = shop(20)
+        val w = shop(21)
         val id = Upgrades.UPGRADE_LUCK
         repeat(2) { w.offer(id); assertTrue(w.shop.buy(w, 0, 0)) }
         assertEquals(2, w.shop.ownedRanks(w, 0, id))
@@ -67,7 +67,7 @@ class SkillTreeEconomyTest {
     }
 
     @Test fun ordinaryRanksAndSuccessivePromotionsRiseInPrice() {
-        val w = shop(20)
+        val w = shop(21)
         val id = Upgrades.SPEED
         w.offer(id)
         val first = w.shop.price(w, 0, 0)

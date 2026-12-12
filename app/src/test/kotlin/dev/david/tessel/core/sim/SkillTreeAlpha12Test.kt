@@ -173,7 +173,8 @@ class SkillTreeAlpha12Test {
         repeat(20000){base[CardRarity.roll(normal).ordinal]++;improved[CardRarity.roll(lucky,6).ordinal]++}
         val epic=CardRarity.EPIC.ordinal;val legendary=CardRarity.LEGENDARY.ordinal
         assertTrue(improved[epic]>base[epic]);assertTrue(improved[legendary]>base[legendary])
-        assertTrue(improved[legendary] in 1200..1600);assertEquals(base.sum(),improved.sum())
+        assertEquals(9,CardRarity.weights(6)[legendary]);assertTrue(improved[legendary] in 1650..1950)
+        assertEquals(base.sum(),improved.sum())
     }
     @Test fun allBonusesAreBoundedAndNoSkillCarryoverToNewRun(){
         val total=SkillGraph.totals(SkillGraph.MASK)
