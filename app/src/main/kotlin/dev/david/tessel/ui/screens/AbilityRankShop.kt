@@ -360,11 +360,18 @@ private fun UpgradeInspector(
                 shownRank <= owned -> "Owned · rarity unavailable"
                 else -> "Unowned"
             }
-            FitText(status, 13f, currentRarity?.let { palette[it.ordinal] } ?: c.ink2,
-                Modifier.fillMaxWidth().testTag("upgrade-owned-rarity"), true)
+            if (offer == null || shownRank <= owned) {
+                FitText(status, 13f, currentRarity?.let { palette[it.ordinal] } ?: c.ink2,
+                    Modifier.fillMaxWidth().testTag("upgrade-owned-rarity"), true)
+            }
             if (offer != null) {
-                val action = if (offer.promotionFrom != null) "Promote to" else "Purchase"
-                FitText("$action ${offer.rarity.label} · ${offer.price} coins", 13f, tint,
+                val label = when {
+                    offer.promotionFrom != null -> "Promote to ${offer.rarity.label}"
+                    !utility && UpgradeOffers.hasQuality(id) ->
+                        "${offer.rarity.label} · ${Upgrades.offerStrengthPercent(id, offer.rarity, data.expandedSolo)}% strength"
+                    else -> "Purchase ${offer.rarity.label}"
+                }
+                FitText("$label · ${offer.price} coins", 13f, tint,
                     Modifier.fillMaxWidth().testTag("upgrade-offered-rarity"), true)
             }
             val description = when {
@@ -380,10 +387,6 @@ private fun UpgradeInspector(
                 FitText("Luck ${data.luckPoints}" + offerOdds(data.rarityWeights), 11f, c.ink2, Modifier.fillMaxWidth(), maxLines = 2)
             }
             if (offer != null) {
-                if (offer.promotionFrom == null && !utility && UpgradeOffers.hasQuality(id)) {
-                    val strength = Upgrades.offerStrengthPercent(id, offer.rarity, data.expandedSolo)
-                    FitText("${offer.rarity.label} · $strength% strength", 11f, tint, Modifier.fillMaxWidth())
-                }
                 val slotStatus = if (offer.promotionFrom != null && !utility) {
                     val previous = Upgrades.offerStrengthPercent(id, offer.promotionFrom, data.expandedSolo)
                     val next = Upgrades.offerStrengthPercent(id, offer.rarity, data.expandedSolo)

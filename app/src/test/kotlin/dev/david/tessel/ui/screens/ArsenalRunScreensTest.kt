@@ -80,7 +80,7 @@ class ArsenalRunScreensTest {
         ui.onNodeWithText("Shots per second").assertDoesNotExist()
         ui.inspectUpgrade(state.frame, upgrade)
         ui.onNodeWithText("Node 1 of $capacity (+$extra gear)").assertIsDisplayed()
-        ui.onNodeWithText("Epic · ${SoloRepeatableStrength.epic}% strength").assertIsDisplayed()
+        ui.onNodeWithText("Epic · ${SoloRepeatableStrength.epic}% strength", substring = true).assertIsDisplayed()
         ui.onNodeWithText("Rank 0 → 1", substring = true).assertIsDisplayed()
         ui.onNodeWithText("Buy $price").assertIsEnabled().performClick()
         assertEquals(100_000 - price, pilot.coins[0])
