@@ -10,6 +10,7 @@ import dev.david.tessel.core.content.EvolutionPreviewGeometry
 import dev.david.tessel.core.content.HullVisual
 import dev.david.tessel.core.content.RamGeometry
 import dev.david.tessel.core.content.TankEvolution
+import dev.david.tessel.core.content.WeaponEffects
 import dev.david.tessel.core.content.TankWeaponGeometry
 import dev.david.tessel.core.equipment.ArsenalCondition
 import dev.david.tessel.core.equipment.ArsenalItem
@@ -51,25 +52,26 @@ class ArsenalGearAppearance private constructor(private val slots: Array<Arsenal
     internal fun ramRadius(frame: TankEvolution): Float = ramRadii[frame.ordinal]
 
     internal fun hasPreviewMotion(frame: TankEvolution): Boolean =
-        track >= 0 || exhaust != null || impact >= 0 ||
-            ArsenalGearMounts.hasProjectileMounts(frame) && (muzzle >= 0 || ammo != null)
+        track >= 0 || exhaust != null || WeaponEffects.of(frame).let { weapon ->
+            weapon.bulletMotifs && (impact >= 0 || muzzle >= 0) || weapon.mountedBarrel && ammo != null
+        }
 
     internal fun previewBounds(
         frame: TankEvolution, hasCharm: Boolean = false,
         projectileRadius: Float = if (frame.melee) ramRadius(frame) else TankWeaponGeometry.baseRadius(frame),
         combatOrbit: Float = 0f, showWeapon: Boolean = false, lunge: Boolean = false,
     ): EvolutionPreviewBounds {
-        val hasWeapons = ArsenalGearMounts.hasProjectileMounts(frame)
+        val weapon = WeaponEffects.of(frame)
+        val hasImpact = weapon.bulletMotifs && impact >= 0
         val reach = when {
-            impact >= 0 || showWeapon -> ArsenalPreviewCycle.IMPACT_REACH
-            ammo != null -> ArsenalPreviewCycle.PROJECTILE_REACH
-            muzzle >= 0 -> .75f
+            hasImpact || showWeapon -> ArsenalPreviewCycle.IMPACT_REACH
+            weapon.mountedBarrel && ammo != null -> ArsenalPreviewCycle.PROJECTILE_REACH
+            weapon.bulletMotifs && muzzle >= 0 -> .75f
             else -> 0f
         }
         val hullExtent = when {
             combatOrbit > 0f -> combatOrbit + .6f
             lunge -> 2.45f
-            !hasWeapons && impact >= 0 -> 2.75f
             track >= 0 || exhaust != null -> 2.21f
             hasCharm -> 1.72f
             else -> ArsenalGearMounts.MAX_HULL_EXTENT
@@ -78,7 +80,7 @@ class ArsenalGearAppearance private constructor(private val slots: Array<Arsenal
         return EvolutionPreviewGeometry.bounds(frame,
             projectileRadius = projectileRadius,
             aimX = aim, aimY = -aim, minimumHullExtent = hullExtent,
-            weaponEffectReach = reach, weaponEffectMargin = if (impact >= 0 || showWeapon) .96f else .26f,
+            weaponEffectReach = reach, weaponEffectMargin = if (hasImpact || showWeapon) .96f else .26f,
             ramPreviewPadding = if (lunge) .9f else 0f)
     }
 
@@ -655,10 +657,11 @@ internal class ArsenalGearArt {
         canvas: Canvas, gear: ArsenalGearAppearance, frame: TankEvolution,
         x: Float, y: Float, radius: Float, aimX: Float, aimY: Float, phase: Float? = null,
     ) {
-        if (gear.muzzle < 0 && gear.impact < 0 && gear.ammo == null) return
+        val weapon = WeaponEffects.of(frame)
+        if (!weapon.mountedBarrel || gear.ammo == null && (!weapon.bulletMotifs || gear.muzzle < 0 && gear.impact < 0)) return
         val mounts = TankWeaponGeometry.projectileMounts(frame)
         val flash = if (phase == null) .2f else ArsenalPreviewCycle.progress(phase, 0f, ArsenalPreviewCycle.MUZZLE_END)
-        if (gear.muzzle >= 0 && flash != null) {
+        if (weapon.bulletMotifs && gear.muzzle >= 0 && flash != null) {
             for (mount in mounts) {
                 val mx = x + radius * mount.muzzleX(aimX, aimY)
                 val my = y + radius * mount.muzzleY(aimX, aimY)
@@ -674,14 +677,14 @@ internal class ArsenalGearArt {
             }
         }
         // A single representative trajectory prevents multi-barrel samples from concealing the tank.
-        val mount = mounts.maxByOrNull { it.tipX - .45f * abs(it.tipY) }
-        val dx = mount?.directionX(aimX, aimY) ?: aimX
-        val dy = mount?.directionY(aimX, aimY) ?: aimY
-        val mx = x + (mount?.muzzleX(aimX, aimY) ?: (1.22f * dx)) * radius
-        val my = y + (mount?.muzzleY(aimX, aimY) ?: (1.22f * dy)) * radius
+        val mount = mounts.maxByOrNull { it.tipX - .45f * abs(it.tipY) } ?: return
+        val dx = mount.directionX(aimX, aimY)
+        val dy = mount.directionY(aimX, aimY)
+        val mx = x + mount.muzzleX(aimX, aimY) * radius
+        val my = y + mount.muzzleY(aimX, aimY) * radius
         val flight = if (phase == null) .50f else ArsenalPreviewCycle.progress(
             phase, ArsenalPreviewCycle.SHOT_START, ArsenalPreviewCycle.IMPACT_START)
-        if (mount != null && flight != null) {
+        if (flight != null) {
             gear.ammo?.let { ammo ->
                 val native = TankWeaponGeometry.baseRadius(frame)
                 val r = TankWeaponGeometry.shotArtRadius(frame, native) * radius / Balance.PLAYER_RADIUS
@@ -704,7 +707,7 @@ internal class ArsenalGearArt {
         }
         val hit = if (phase == null) .36f else ArsenalPreviewCycle.progress(
             phase, ArsenalPreviewCycle.IMPACT_START, ArsenalPreviewCycle.IMPACT_END)
-        if (gear.impact >= 0 && hit != null) {
+        if (weapon.bulletMotifs && gear.impact >= 0 && hit != null) {
             val impactScale = FinishArt.impactRadius(hit) * .68f * radius / Balance.PLAYER_RADIUS
             val distance = radius * ArsenalPreviewCycle.IMPACT_REACH
             finishes.impact(canvas, gear.impact, mx + dx * distance, my + dy * distance,

@@ -269,15 +269,14 @@ class HostSession(private val world: World, private val send: (player: Int, byte
             if(kind==Events.ENEMY_HIT){
                 val owner=events.ref[i]-1
                 if(owner !in 0 until world.playerCount || impactCount>=3)continue
-                if (world.players.finishes[owner][5] < 0 && world.players.arsenalLoadouts[owner].items.none {
-                        it.slot == dev.david.tessel.core.equipment.ArsenalSlot.IMPACT_EFFECT
-                    }) continue
                 impactCount++
             }
             for (p in 1 until world.playerCount) {
                 if (linked and (1 shl p) == 0) continue
                 // A phone flies its own shots already.
-                if (kind == Events.SHOT && events.who[i] == p || kind==Events.ENEMY_HIT && events.ref[i]==p+1) continue
+                if (kind == Events.SHOT && events.who[i] == p ||
+                    kind == Events.ENEMY_HIT && events.ref[i] == p+1 &&
+                    events.angle[i] < Events.CONTACT_HIT_CUE) continue
                 if(kind==Events.DRONE_LAUNCH || kind==Events.DRONE_STRIKE || kind==Events.DRONE_BLOCK){
                     val owner=events.who[i]
                     if(owner in 0 until MAX_PLAYERS){

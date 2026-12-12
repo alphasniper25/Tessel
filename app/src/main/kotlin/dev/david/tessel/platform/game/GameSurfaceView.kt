@@ -1669,6 +1669,9 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         val shown = if (playingAs == Role.CLIENT) client?.view ?: world else world
         renderer.bindArsenal(shown)
         for (i in 0 until ev.count) {
+            if (ev.kind[i]==Events.PLAYER_HIT && ev.ref[i]==1 && ev.who[i] in 0 until shown.playerCount &&
+                dev.david.tessel.core.content.RamGeometry.catchesIncoming(shown.players.evolution[ev.who[i]]))
+                renderer.incomingContact(ev.who[i],ev.x[i],ev.y[i],shown.tick)
             val visual=when(ev.kind[i]){
                 Events.SHOT->FinishSlot.MUZZLE
                 Events.ENEMY_HIT->FinishSlot.HIT
@@ -1693,14 +1696,16 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
                     for(k in mounts.indices){
                         if (ev.ref[i] != 0 && ev.ref[i] != k + 1) continue
                         val m = mounts[k]
-                        renderer.muzzle(m,shown.tick,owner,id)
+                        renderer.muzzle(m,shown.tick,owner,id,frame)
                     }
-                }else if(visual==FinishSlot.DRONE && id>=0){
+                }else if(visual==FinishSlot.DRONE){
                     val dx=ev.x[i]-shown.players.x[owner]
                     val dy=ev.y[i]-shown.players.y[owner]
                     val direction=Math.toDegrees(kotlin.math.atan2(dy,dx).toDouble()).toFloat()
-                    renderer.cosmeticEvent(visual,ev.x[i],ev.y[i],shown.tick,owner,id,direction)
-                }else renderer.cosmeticEvent(visual,ev.x[i],ev.y[i],shown.tick,owner,id)
+                    renderer.cosmeticEvent(visual,ev.x[i],ev.y[i],shown.tick,owner,id,direction,
+                        frame=shown.players.evolution[owner])
+                }else renderer.cosmeticEvent(visual,ev.x[i],ev.y[i],shown.tick,owner,id,
+                    frame=shown.players.evolution[owner],projectile=ev.angle[i]<1.5f)
                 }
             }
             when (ev.kind[i]) {
@@ -1709,7 +1714,8 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
                     val frame=if(playingAs==Role.CLIENT) client?.latest?.evolution?.get(me) ?: TankEvolution.BASIC else world.players.evolution[me]
                     sfx.play(Synth.weapon(frame), now, 65L, .72f)
                 }
-                Events.ENEMY_HIT -> if (playingAs == Role.SOLO && ev.angle[i] == 1f && ev.ref[i] == me + 1) {
+                Events.ENEMY_HIT -> if (playingAs == Role.SOLO &&
+                    (ev.angle[i] == 1f || ev.angle[i] == Events.CONTACT_HIT_CUE + 1f) && ev.ref[i] == me + 1) {
                     sfx.play(Sound.CRITICAL, now, 95L, .75f)
                     if (motionFeedback) impactUntil = maxOf(impactUntil, now + 65)
                 } else sfx.play(Sound.HIT, now, 60L, .50f)

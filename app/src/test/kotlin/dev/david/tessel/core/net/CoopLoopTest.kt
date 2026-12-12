@@ -209,6 +209,31 @@ class CoopLoopTest {
         assertEquals(pl.maxHp[0],pl.hp[0])
     }
 
+    @Test fun collarDamageIsHostAuthoritativeAndReplicatesOnlyOnce() {
+        val p=world.players
+        world.spawning=false
+        p.evolution[CLIENT]=TankEvolution.FORTRESS
+        run(.3f,hostDrivesBot=false)
+        val hp=p.hp[CLIENT]
+        assertTrue(hp>1)
+        val x=p.x[CLIENT]
+        val y=p.y[CLIENT]
+        world.spawnHostile(x+65f,y,Math.PI.toFloat(),260f,Bestiary.PIP)
+        var cues=0
+        repeat(40){
+            client.view.events.clear()
+            tick(hostDrivesBot=false)
+            cues+=(0 until client.view.events.count).count { i ->
+                client.view.events.kind[i]==Events.PLAYER_HIT && client.view.events.who[i]==CLIENT &&
+                    client.view.events.ref[i]==1
+            }
+        }
+        assertEquals(1,p.taken[CLIENT])
+        assertTrue(p.hp[CLIENT]<hp)
+        assertEquals(p.hp[CLIENT],client.latest!!.hp[CLIENT])
+        assertEquals(1,cues)
+    }
+
     @Test
     fun guestCanDrawBothEndsOfLocalAndRemoteShots() {
         world.spawning = false

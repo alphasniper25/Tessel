@@ -1576,8 +1576,11 @@ class World(seed: Long = 1L) {
             e.ky[j] += uy * Balance.KNOCKBACK / def.mass
         }
         val localCritical = crit > 1f && playerCount == 1
-        if(e.hp[j]>0f || localCritical || owner in 0 until playerCount && players.finishes[owner][5]>=0)
-            events.add(Events.ENEMY_HIT, e.type[j], e.x[j], e.y[j], ux, uy, angle = if(localCritical) 1f else 0f, ref=owner+1)
+        if(e.hp[j]>0f || localCritical || owner in 0 until playerCount &&
+            (players.finishes[owner][5]>=0 || players.evolution[owner].melee)) {
+            val cue = (if(localCritical)1f else 0f) + (if(projectile)0f else Events.CONTACT_HIT_CUE)
+            events.add(Events.ENEMY_HIT,e.type[j],e.x[j],e.y[j],ux,uy,angle=cue,ref=owner+1)
+        }
         if (e.hp[j] > 0f) {
             return
         }
@@ -1679,12 +1682,22 @@ class World(seed: Long = 1L) {
             // Compare first contacts so a drone behind a tank cannot block a shot that
             // already hit that tank. Ordinary remote pilots keep their existing local hit reports.
             var player=-1;var first=Float.POSITIVE_INFINITY
+            var collarHit = false
             val ax=h.prevX[i];val ay=h.prevY[i];val bx=h.x[i];val by=h.y[i]
             for(p in 0 until playerCount){
-                if(!pl.alive(p)||pl.invuln[p]>0||!duel.on && pl.evolution[p].melee||(remote[p]&&!pl.evolution[p].drones&&!hostDecidesHits))continue
+                val frame = pl.evolution[p]
+                val catches = !duel.on && RamGeometry.catchesIncoming(frame)
+                if(!pl.alive(p)||pl.invuln[p]>0||!duel.on && frame.melee && !catches ||
+                    remote[p] && !frame.drones && !catches && !hostDecidesHits)continue
                 val reach=h.radius[i]+Balance.PLAYER_RADIUS*GRAZE
-                val t=contactTime(ax,ay,bx,by,pl.prevX[p],pl.prevY[p],pl.x[p],pl.y[p],reach)
-                if(t<first){first=t;player=p}
+                val hull=contactTime(ax,ay,bx,by,pl.prevX[p],pl.prevY[p],pl.x[p],pl.y[p],reach)
+                val collar=if(catches){
+                    val size=pl.ramRadius(p)
+                    RamGeometry.incoming(RamGeometry.weapon(frame)!!,RamGeometry.outer(frame,size),size,pl.aimX[p],pl.aimY[p],
+                        ax-pl.prevX[p],ay-pl.prevY[p],bx-pl.x[p],by-pl.y[p],h.radius[i])
+                }else Float.POSITIVE_INFINITY
+                val t=min(hull,collar)
+                if(t<first){first=t;player=p;collarHit=collar<hull}
             }
             // The strongest eligible friendly shot can destroy one hostile
             // projectile, without consuming its normal enemy-hit damage.
@@ -1723,13 +1736,15 @@ class World(seed: Long = 1L) {
             if(player>=0){
                 h.life[i]=0
                 events.add(Events.HOSTILE_GONE,h.id[i])
-                if(!duel.on && pl.counterShots(player) && (pl.evolution[player].melee || pl.evolution[player].drones) && pl.defenseCooldown[player]==0){
+                if(!duel.on && pl.counterShots(player) && pl.evolution[player].drones && pl.defenseCooldown[player]==0){
                     pl.defenseCooldown[player]=B.Tanks.Perks.pointDefenseSeconds*TICK_HZ
                     droneWing.markIntercepted(h.id[i],tick)
                     events.add(Events.DRONE_BLOCK,player,h.x[i],h.y[i])
                 } else {
                     val before = pl.taken[player]
-                    hurtPlayer(player, Cause.shot(h.source[i]), allowRam = false)
+                    if (collarHit) hurtPlayer(player,Cause.shot(h.source[i]),allowRam=false,
+                        hitX=ax+(bx-ax)*first,hitY=ay+(by-ay)*first)
+                    else hurtPlayer(player,Cause.shot(h.source[i]),allowRam=false)
                     if (pl.taken[player] > before) roleAi.onShotHit()
                 }
             }
@@ -1867,7 +1882,8 @@ class World(seed: Long = 1L) {
         return true
     }
 
-    internal fun hurtPlayer(p: Int, cause: Int, loss: Int = -1, allowRam: Boolean = !Cause.isShot(cause), fixedDamage:Boolean=false) {
+    internal fun hurtPlayer(p: Int, cause: Int, loss: Int = -1, allowRam: Boolean = !Cause.isShot(cause),
+        fixedDamage:Boolean=false, hitX:Float=players.x[p], hitY:Float=players.y[p]) {
         val e = enemies
         val pl = players
         val px = pl.x[p]
@@ -1912,7 +1928,7 @@ class World(seed: Long = 1L) {
         pl.taken[p]++
         pl.invuln[p]=INVULN_TICKS
         pl.hurt[p]=HURT_TICKS
-        events.add(Events.PLAYER_HIT,p,px,py,ref=if(!allowRam)1 else 0)
+        events.add(Events.PLAYER_HIT,p,hitX,hitY,ref=if(!allowRam)1 else 0)
 
         val radius = if(protected) Balance.PLAYER_RADIUS*2f else Balance.HIT_SHOVE_RADIUS
         for (j in 0 until e.count) {

@@ -12,6 +12,7 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import dev.david.tessel.core.content.TankEvolution
 import dev.david.tessel.core.content.TankWeaponGeometry
+import dev.david.tessel.core.content.WeaponEffects
 import dev.david.tessel.core.content.TechniqueKind
 import dev.david.tessel.core.content.Balance
 import dev.david.tessel.core.content.droneSpec
@@ -58,22 +59,41 @@ class Renderer(private val density: Float, palette: Palette) {
 
     internal fun motionFor(seat: Int): TankMotion = seatMotion[seat]
 
-    fun muzzle(m:dev.david.tessel.core.content.BarrelMount,tick:Int,owner:Int,equipped:Int){
+    fun muzzle(m:dev.david.tessel.core.content.BarrelMount,tick:Int,owner:Int,equipped:Int, frame:TankEvolution=TankEvolution.BASIC){
+        if (!WeaponEffects.of(frame).mountedBarrel) return
+        val bullet = WeaponEffects.of(frame).bulletMotifs
         val gear = renderedGear[owner].muzzle
         val selected = when {
-            reducedFinishes -> FinishArt.STANDARD_FLASH
+            reducedFinishes || !bullet -> FinishArt.STANDARD_FLASH
             gear >= 0 -> gear
             equipped >= 0 -> equipped
             else -> FinishArt.STANDARD_FLASH
         }
-        val tint = if (!reducedFinishes && gear >= 0) renderedGear[owner].swatch(ArsenalSlot.MUZZLE_EFFECT)?.color ?: 0 else 0
+        val tint = if (bullet && !reducedFinishes && gear >= 0) renderedGear[owner].swatch(ArsenalSlot.MUZZLE_EFFECT)?.color ?: 0 else 0
         finishBursts[owner].barrel(selected, m, tick, tint)
     }
-    fun cosmeticEvent(slot:dev.david.tessel.core.content.FinishSlot,x:Float,y:Float,tick:Int,owner:Int,equipped:Int,heading:Float=0f){
-        if(reducedFinishes)return
+    fun cosmeticEvent(slot:dev.david.tessel.core.content.FinishSlot,x:Float,y:Float,tick:Int,owner:Int,equipped:Int,
+        heading:Float=0f, frame:TankEvolution=TankEvolution.BASIC, projectile:Boolean=true){
+        val weapon = WeaponEffects.of(frame)
+        if (slot == FinishSlot.HIT && (!projectile || !weapon.bulletMotifs)) {
+            val contact=when {
+                weapon == WeaponEffects.BEAM && projectile -> FinishArt.BEAM_CONTACT
+                weapon == WeaponEffects.DRONE -> FinishArt.DRONE_PULSE
+                else -> FinishArt.MELEE_CONTACT
+            }
+            finishBursts[owner].add(contact,x,y,tick,heading,palette.ink)
+            return
+        }
+        if (slot == FinishSlot.DRONE && weapon == WeaponEffects.DRONE) {
+            finishBursts[owner].add(FinishArt.DRONE_PULSE,x,y,tick,heading,finishArt.trailColor(equipped,palette.ink))
+            return
+        }
+        if (slot == FinishSlot.MUZZLE && !weapon.mountedBarrel) return
+        if(reducedFinishes && slot!=FinishSlot.HIT)return
         val gear = renderedGear[owner]
-        val useGear = slot == FinishSlot.HIT && gear.impact >= 0
+        val useGear = !reducedFinishes && slot == FinishSlot.HIT && gear.impact >= 0
         val index = when {
+            reducedFinishes -> FinishArt.STANDARD_HIT
             useGear -> gear.impact
             equipped >= 0 -> equipped
             slot == FinishSlot.HIT -> FinishArt.STANDARD_HIT
@@ -82,6 +102,9 @@ class Renderer(private val density: Float, palette: Palette) {
         }
         val tint = if (useGear) gear.swatch(ArsenalSlot.IMPACT_EFFECT)?.color ?: 0 else 0
         finishBursts[owner].add(index,x,y,tick,heading,tint)
+    }
+    internal fun incomingContact(owner:Int,x:Float,y:Float,tick:Int) {
+        finishBursts[owner].add(FinishArt.INCOMING_CONTACT,x,y,tick,tint=palette.danger)
     }
     var showStats = false
     var gridStep=72f
@@ -659,7 +682,8 @@ class Renderer(private val density: Float, palette: Palette) {
             val frame = if (validOwner) w.players.evolution[owner] else TankEvolution.BASIC
             val ammo = if (owner in renderedGear.indices && ArsenalGearMounts.hasProjectileMounts(frame)) renderedGear[owner].ammo else null
             val r = TankWeaponGeometry.shotArtRadius(frame,b.radius[i]) * view.scale
-            val trail = if (validOwner && !reducedFinishes) w.players.finishes[owner][FinishSlot.DRONE.ordinal] else -1
+            val trail = if (validOwner && !reducedFinishes && WeaponEffects.of(frame).bulletMotifs)
+                w.players.finishes[owner][FinishSlot.DRONE.ordinal] else -1
             if (frame.laser) {
                 val sx=view.screenX(b.prevX[i]);val sy=view.screenY(b.prevY[i])
                 val ex=view.screenX(b.x[i]);val ey=view.screenY(b.y[i])

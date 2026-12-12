@@ -84,7 +84,8 @@ data class ArsenalFrameStats(val primary:List<ArsenalStat>,val secondary:List<Ar
                             "${f(2f*(if(shell) RamGeometry.outer(frame,p.ramRadius(0)) else p.ramRadius(0)))} u"),
                         ArsenalStat("Ram knockback","${f(p.ramKnockback(0))} u/s"),
                         ArsenalStat("Ram contact interval","${f(p.ramContactTicks(0)/TICK_HZ.toFloat())} s"),
-                        ArsenalStat("Defense","Enemy bullets pass through. A charged shield halves contact damage."))
+                        ArsenalStat("Defense",if(shell)"Bullets can damage the collar. A charged shield halves body-contact damage."
+                            else "Enemy bullets pass through. A charged shield halves contact damage."))
                     when (ram) {
                         RamWeapon.SAW -> "The blade slows under contact load. Disable blade motion with the Saw blade control."
                         RamWeapon.WEDGE, RamWeapon.TRIPLE -> "Hold attack to strike in Manual, or toggle Auto Rotate."

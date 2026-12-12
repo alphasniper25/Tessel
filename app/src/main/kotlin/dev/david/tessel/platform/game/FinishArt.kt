@@ -15,6 +15,12 @@ class FinishArt{
         const val STANDARD_FLASH = -2
         const val STANDARD_TREAD = -3
         const val STANDARD_HIT = -4
+        const val MELEE_CONTACT = -5
+        const val BEAM_CONTACT = -6
+        const val INCOMING_CONTACT = -7
+        const val DRONE_PULSE = -8
+
+        fun functionalContact(index: Int): Boolean = index in DRONE_PULSE..MELEE_CONTACT
         const val FLASH_SCALE = .70f
         fun muzzleScale(tipWidth:Float) = (.28f + tipWidth*.65f).coerceIn(.35f,.92f)
         fun impactRadius(phase: Float) = 13f + 10f * phase
@@ -48,6 +54,30 @@ class FinishArt{
         pen.strokeCap = Paint.Cap.ROUND
         pen.strokeWidth = radius * .62f
         c.drawLine(x - ux * length, y - uy * length, x, y, pen)
+    }
+
+    fun contact(c: Canvas, index: Int, x: Float, y: Float, size: Float, phase: Float, tint: Int) {
+        pen.style = Paint.Style.STROKE
+        pen.color = tint
+        pen.alpha = (232f * (1f - phase)).toInt().coerceIn(0,255)
+        pen.strokeWidth = (size * .14f).coerceAtLeast(.65f)
+        val span = size * (.6f + .38f * phase)
+        when (index) {
+            MELEE_CONTACT -> {
+                c.drawLine(x - span * .9f,y + span * .48f,x + span * .2f,y - span * .55f,pen)
+                c.drawLine(x - span * .2f,y + span * .63f,x + span * .88f,y - span * .4f,pen)
+            }
+            BEAM_CONTACT -> c.drawLine(x - span * .3f,y + span,x + span * .3f,y - span,pen)
+            INCOMING_CONTACT -> {
+                c.drawLine(x - span,y,x + span,y,pen)
+                c.drawLine(x,y - span,x,y + span,pen)
+            }
+            DRONE_PULSE -> {
+                c.drawArc(x-span,y-span,x+span,y+span,-75f,120f,false,pen)
+                c.drawArc(x-span,y-span,x+span,y+span,105f,120f,false,pen)
+            }
+        }
+        pen.style = Paint.Style.FILL
     }
 
     fun impact(c: Canvas, index: Int, x: Float, y: Float, r: Float, phase: Float, alpha: Int, tint: Int = 0) {
@@ -272,7 +302,8 @@ class CosmeticBursts{
         active = 0
     }
     fun add(index: Int, x: Float, y: Float, tick: Int, heading: Float = 0f, tint: Int = 0) {
-        if (index < 0 && index != FinishArt.STANDARD_FLASH && index != FinishArt.STANDARD_HIT) return
+        if (index < 0 && index != FinishArt.STANDARD_FLASH && index != FinishArt.STANDARD_HIT &&
+            !FinishArt.functionalContact(index)) return
         val i = next
         next = (i + 1) % n
         if (kinds[i] == -1) active++
@@ -302,7 +333,10 @@ class CosmeticBursts{
             val heading=if(barrel)Math.toDegrees(atan2(aimY,aimX).toDouble()).toFloat() else 0f
             canvas.save();canvas.rotate(heading+angles[i],x,y)
             val muzzle=kinds[i]==FinishArt.STANDARD_FLASH || Workshop.items.getOrNull(kinds[i])?.slot==FinishSlot.MUZZLE
-            if(muzzle){
+            if (FinishArt.functionalContact(kinds[i])) {
+                if (age < 11) art.contact(canvas,kinds[i],x,y,7.5f*view.scale,age/11f,tints[i])
+                else { kinds[i] = -1; active-- }
+            } else if(muzzle){
                 if(age<5){
                     val r=(12f-age*1.3f)*view.scale*widths[i]*FinishArt.FLASH_SCALE
                     if(kinds[i]==FinishArt.STANDARD_FLASH)art.flash(canvas,x,y,r,240-age*27)

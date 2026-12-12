@@ -1,6 +1,7 @@
 package dev.david.tessel.core.equipment
 
 import dev.david.tessel.core.content.TankEvolution
+import dev.david.tessel.core.content.WeaponEffects
 
 enum class ArsenalShape {
     ENGINE, HULL, BARREL, TRACKS, AMMO, MODULE, VENTS, IMPACT, MUZZLE, WAKE, EXHAUST, PAIRED_MODULE, RING_MODULE
@@ -10,7 +11,7 @@ enum class ArsenalMount {
     HULL, REAR, SIDES, CENTER, REAR_PAIR, MODULE_PAIR, MUZZLE, SHOT, CONTACT, WAKE;
 
     fun supports(frame: TankEvolution): Boolean =
-        if (this == MUZZLE || this == SHOT) !frame.melee && !frame.drones else true
+        if (this == MUZZLE || this == SHOT) WeaponEffects.of(frame).mountedBarrel else true
 }
 
 enum class ArsenalShapeVariant { STANDARD, SURGE, RAIL, BRACED, FLEET }

@@ -48,6 +48,8 @@ class Events(private val capacity: Int = 512) {
     companion object {
         const val SHOT = 1
         const val ENEMY_HIT = 2
+        // ENEMY_HIT angle carries a visual-only classifier in the existing event payload.
+        const val CONTACT_HIT_CUE = 2f
         const val ENEMY_KILLED = 3
         const val PLAYER_HIT = 4
         const val PLAYER_DOWN = 5
