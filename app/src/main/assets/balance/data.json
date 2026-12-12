@@ -1438,6 +1438,11 @@
       "gearKnockbackShare": 0.5,
       "maximumKnockback": 155.0,
       "knockbackLockoutTicks": 42,
+      "collarInnerRadius": 21.0,
+      "sawSpinUpTicks": 52,
+      "sawStallTicks": 34,
+      "sawStallMass": 2.4,
+      "sawStalledImpact": 0.22,
       "regeneration": {
         "baseRateMultiplier": 1.15,
         "rankRate": 0.075,
@@ -1446,13 +1451,13 @@
         "minimumIntervalTicks": 54
       },
       "frames": {
-        "RAMMER": {"reach":16.0,"headRadius":9.0,"contactTicks":36,"knockback":86.0},
-        "SMASHER": {"reach":19.0,"headRadius":9.0,"contactTicks":30,"knockback":100.0},
-        "FORTRESS": {"reach":12.0,"headRadius":12.0,"contactTicks":42,"knockback":114.0},
-        "SPIKE": {"reach":23.0,"headRadius":7.5,"contactTicks":35,"knockback":126.0},
-        "BLITZ": {"reach":15.0,"headRadius":8.0,"contactTicks":25,"knockback":76.0},
-        "LANDMINE": {"reach":16.0,"headRadius":15.0,"contactTicks":44,"knockback":145.0},
-        "GUARDIAN": {"reach":18.0,"headRadius":12.0,"contactTicks":38,"knockback":112.0}
+        "RAMMER": {"reach":16.0,"headRadius":8.0,"contactTicks":36,"knockback":86.0,"impactScale":1.0,"rotationDegrees":92.0,"targets":2},
+        "SMASHER": {"reach":17.0,"headRadius":7.0,"contactTicks":34,"knockback":90.0,"impactScale":0.76,"rotationDegrees":104.0,"targets":3},
+        "FORTRESS": {"reach":14.0,"headRadius":8.0,"contactTicks":26,"knockback":38.0,"impactScale":0.59,"rotationDegrees":230.0,"targets":4},
+        "SPIKE": {"reach":17.0,"headRadius":8.0,"contactTicks":41,"knockback":116.0,"impactScale":0.73,"rotationDegrees":38.0,"targets":4},
+        "BLITZ": {"reach":15.0,"headRadius":6.5,"contactTicks":26,"knockback":72.0,"impactScale":0.68,"rotationDegrees":146.0,"targets":3},
+        "LANDMINE": {"reach":15.0,"headRadius":9.0,"contactTicks":54,"knockback":145.0,"impactScale":0.65,"rotationDegrees":28.0,"targets":4},
+        "GUARDIAN": {"reach":15.0,"headRadius":9.0,"contactTicks":46,"knockback":95.0,"impactScale":0.63,"rotationDegrees":44.0,"targets":4}
       }
     },
     "hull": {

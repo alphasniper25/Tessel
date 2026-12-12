@@ -35,6 +35,8 @@ import dev.david.tessel.platform.game.TankCombatPreview
 import dev.david.tessel.platform.store.EffectsQuality
 import dev.david.tessel.ui.theme.Theme
 import kotlinx.coroutines.delay
+import kotlin.math.cos
+import kotlin.math.sin
 
 @Composable
 internal fun R4TankPreview(
@@ -103,15 +105,18 @@ internal fun R4TankPreview(
             val offset = (combat?.hullOffset(elapsed) ?: 0f) * pose.radius * aim
             val x = pose.x + offset
             val y = pose.y - offset
+            val turn = combat?.weaponTurn(elapsed) ?: 0f
+            val aimX = aim * (cos(turn) + sin(turn))
+            val aimY = aim * (sin(turn) - cos(turn))
             if (!thumbnail) effects.previewWake(canvas, gear, x, y, pose.radius, -45f, mounts, phase)
-            art.draw(canvas, x, y, pose.radius, aim, -aim,
+            art.draw(canvas, x, y, pose.radius, aimX, aimY,
                 character, look, body, facet, ground, evolution = frame, hullHeading = -45f, gear = gear,
                 projectileRadius = combat?.projectileRadius ?: TankWeaponGeometry.baseRadius(frame),
                 paintOverride=finishes?.let { Workshop.paint(it[FinishSlot.PAINT.ordinal]) },
                 overlaySkin=(finishes?.get(FinishSlot.SKIN.ordinal) ?: -1)>=0,
                 ramHeadRadius = if (frame.melee) combat?.projectileRadius ?: gear.ramRadius(frame) else 0f)
             if (finishes != null) finishArt.body(canvas, finishes, x, y, pose.radius, -45f)
-            if (combat != null) combat.draw(canvas, gear, x, y, pose.radius, aim, -aim, body, facet, elapsed)
+            if (combat != null) combat.draw(canvas, gear, x, y, pose.radius, aimX, aimY, body, facet, elapsed)
             else if (!thumbnail) effects.previewShot(canvas, gear, frame, x, y, pose.radius, aim, -aim, phase)
         }
     }

@@ -251,7 +251,7 @@ internal fun TesselApp(
         if (mode == Mode.PLAYING) {
             dev.david.tessel.ui.screens.BattleControls(
                 settings.battleLayout,battleFrame,technique,tutorialNow==null && !held && !duel,
-                game::pause,game::activateTechnique,game::commandDrones
+                game::pause,game::activateTechnique,game::commandWeapon
             )
         }
         val waitingOnSomeone = lobbyState is LobbyState.Reconnecting || held

@@ -16,6 +16,8 @@ import dev.david.tessel.core.content.TechniqueKind
 import dev.david.tessel.core.content.Balance
 import dev.david.tessel.core.content.droneSpec
 import dev.david.tessel.core.content.CoreRules
+import dev.david.tessel.core.content.RamGeometry
+import dev.david.tessel.core.content.RamWeapon
 import dev.david.tessel.core.sim.EncounterDirector as Tell
 import dev.david.tessel.core.balance.GameBalance.Enemies.Encounters as Rules
 import dev.david.tessel.core.sim.CoreFight
@@ -27,6 +29,7 @@ import dev.david.tessel.core.content.Move
 import dev.david.tessel.core.content.Shape
 import dev.david.tessel.core.equipment.ArsenalLoadout
 import dev.david.tessel.core.equipment.ArsenalSlot
+import dev.david.tessel.core.net.Snapshot
 import dev.david.tessel.core.sim.World
 import dev.david.tessel.design.Palette
 import dev.david.tessel.design.WHITE
@@ -163,6 +166,7 @@ class Renderer(private val density: Float, palette: Palette) {
         canvas: Canvas, w: World, blend: Float, view: Viewport, shards: Shards, move: StickView,
         aim: StickView, me: Int, preview: Boolean = false,
         frameTimeNanos: Long = TankMotion.timeAtTick(w.tick, blend), localAiming: Boolean = aim.held,
+        weaponSnapshot: Snapshot? = null,
     ) {
         bindArsenal(w)
         // Only shows on screens that are not 20:9; marks where the arena stops.
@@ -174,9 +178,14 @@ class Renderer(private val density: Float, palette: Palette) {
         for(seat in 0 until w.playerCount){
             val motion = seatMotion[seat]
             if (players.present[seat] && players.alive(seat)) {
+                val ram = RamGeometry.weapon(players.evolution[seat])
+                val command = weaponSnapshot?.droneCommand?.get(seat) ?: players.ramCommand(seat)
+                val independentRotor = ram != null && (ram.centered || command == 1)
                 motion.update(frameTimeNanos, w.tick, lerp(players.prevX[seat], players.x[seat], blend),
-                    lerp(players.prevY[seat], players.y[seat], blend), players.aimX[seat], players.aimY[seat],
-                    aiming = seat == me && localAiming)
+                    lerp(players.prevY[seat], players.y[seat], blend),
+                    if (independentRotor) 0f else players.aimX[seat],
+                    if (independentRotor) 0f else players.aimY[seat],
+                    aiming = seat == me && localAiming && !independentRotor)
             } else {
                 motion.clear()
             }
@@ -219,8 +228,7 @@ class Renderer(private val density: Float, palette: Palette) {
             if (!w.players.present[p]) continue
             when {
                 !w.players.alive(p) -> drawDowned(canvas, w, p, blend, view)
-                p == me -> drawPlayer(canvas, w, p, blend, view)
-                else -> drawPartner(canvas, w, p, blend, view)
+                else -> drawPlayer(canvas, w, p, blend, view, local = p == me, weaponSnapshot = weaponSnapshot)
             }
         }
         if(!preview)for(seat in 0 until w.playerCount){
@@ -722,7 +730,8 @@ class Renderer(private val density: Float, palette: Palette) {
             val margin=30f*density;val x=sx.coerceIn(margin,max(margin,canvas.width-margin));val y=sy.coerceIn(55f*density,max(55f*density,canvas.height-margin));fill.color=teamColors[p%teamColors.size];canvas.drawCircle(x,y,5f*density,fill);hpText.color=fill.color;canvas.drawText(names.getOrNull(p)?:"P${p+1}",x,y-8f*density,hpText)
         }
     }
-    private fun drawPlayer(canvas: Canvas, w: World, p: Int, blend: Float, view: Viewport, local:Boolean=true) {
+    private fun drawPlayer(canvas: Canvas, w: World, p: Int, blend: Float, view: Viewport,
+        local:Boolean, weaponSnapshot: Snapshot?) {
         val pl = w.players
         val motion = seatMotion[p]
         val x = view.screenX(lerp(pl.prevX[p], pl.x[p], blend))
@@ -785,11 +794,17 @@ class Renderer(private val density: Float, palette: Palette) {
         }
         val hullHeading = motion.hullHeading
         val opacity = if(active>0 && kind==TechniqueKind.STEALTH)75 else if (pl.invuln[p] > 0 && !hurt) GRACE_ALPHA else 255
-        tankArt.draw(canvas, x, y, Balance.PLAYER_RADIUS * view.scale, motion.weaponX, motion.weaponY, pl.character[p], pl.appearance[p],
+        val ram = RamGeometry.weapon(pl.evolution[p])
+        val command = weaponSnapshot?.droneCommand?.get(p) ?: pl.ramCommand(p)
+        val ramAimX = weaponSnapshot?.aimX?.get(p) ?: pl.aimX[p]
+        val ramAimY = weaponSnapshot?.aimY?.get(p) ?: pl.aimY[p]
+        tankArt.draw(canvas, x, y, Balance.PLAYER_RADIUS * view.scale,
+            if (ram != null) ramAimX else motion.weaponX, if (ram != null) ramAimY else motion.weaponY, pl.character[p], pl.appearance[p],
             if (hurt) palette.danger else playerBody, if (hurt) palette.danger else playerFacet, palette.ground, hurt,
             opacity, pl.evolution[p], pl.shieldCooldown[p],barrelCount=pl.volley(p),projectileRadius=pl.visualBulletRadius(p),hullHeading=hullHeading,paintOverride=dev.david.tessel.core.content.Workshop.paint(pl.finishes[p][8]),overlaySkin=pl.finishes[p][1]>=0 && !reducedFinishes,
             gear = renderedGear[p],
-            ramHeadRadius = if (pl.evolution[p].melee) pl.visualBulletRadius(p) else 0f)
+            ramHeadRadius = if (ram != null) pl.visualBulletRadius(p) else 0f,
+            ramRunning = ram != RamWeapon.SAW || command == 0)
         if (!reducedFinishes) finishArt.body(canvas,pl.finishes[p],x,y,Balance.PLAYER_RADIUS*view.scale,hullHeading,opacity)
     }
 
@@ -829,14 +844,6 @@ class Renderer(private val density: Float, palette: Palette) {
                 .put(w.droneWing.count(p)).put("/").put(pl.droneCapacity(p))
             label(y+h+11*density)
         }
-    }
-
-    /**
-     * Another player: a hexagon in the same tones, so on each phone you are
-     * always the round one and never confused with a teammate.
-     */
-    private fun drawPartner(canvas: Canvas, w: World, p: Int, blend: Float, view: Viewport) {
-        drawPlayer(canvas,w,p,blend,view,local=false)
     }
 
     /** A player at zero health: an empty outline, filling up as the partner revives them. */

@@ -24,10 +24,12 @@ class ArsenalFrameStatsTest {
                 assertTrue("Bullet damage" !in main && "Barrels" !in detail)
                 assertEquals(p.droneReplacementTicks(0)/TICK_HZ.toFloat(),main.getValue("Replacement").substringBefore(" ").toFloat(),.011f)
             }else if(frame.melee){
-                assertEquals(p.ramDamage(0),main.getValue("Ram impact").toFloat(),.011f)
+                assertEquals(p.ramStrikeDamage(0),main.getValue("Ram impact").toFloat(),.011f)
                 assertEquals(p.shieldTicks(0)/TICK_HZ.toFloat(),main.getValue("Shield recharge").substringBefore(" ").toFloat(),.011f)
                 assertEquals(p.ramReach(0),detail.getValue("Ram reach").substringBefore(" ").toFloat(),.011f)
-                assertEquals(p.ramRadius(0)*2f,detail.getValue("Ram head diameter").substringBefore(" ").toFloat(),.011f)
+                val shell = RamGeometry.weapon(frame)?.centered == true
+                assertEquals(2f*(if(shell) RamGeometry.outer(frame,p.ramRadius(0)) else p.ramRadius(0)),
+                    detail.getValue(if(shell)"Ram shell diameter" else "Ram head diameter").substringBefore(" ").toFloat(),.011f)
                 assertTrue("Bullet damage" !in main && "Barrels" !in detail)
                 assertTrue("Drone capacity" !in detail)
             }else{

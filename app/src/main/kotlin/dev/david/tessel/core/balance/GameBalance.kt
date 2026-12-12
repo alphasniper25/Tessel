@@ -2,7 +2,7 @@
 package dev.david.tessel.core.balance
 
 object GameBalance {
-    const val CHECKSUM = "2286df6fab5fa374129777adac7f5a2a4c0c51601c89029dd4965350297731f9"
+    const val CHECKSUM = "8c990e502c5eb5a243a1af6c3b8b384a43dbb6f03b260e0d02f7d688dbc64a0a"
     class ArsenalCrate(
         val singlePrice: Int,
         val bundlePrice: Int,
@@ -133,6 +133,9 @@ object GameBalance {
     class RamFrameTuning(
         val reach: Float,
         val headRadius: Float,
+        val impactScale: Float,
+        val rotationDegrees: Float,
+        val targets: Int,
         val contactTicks: Int,
         val knockback: Float,
     )
@@ -630,6 +633,11 @@ object GameBalance {
             const val gearKnockbackShare: Float = 0.5f
             const val maximumKnockback: Float = 155.0f
             const val knockbackLockoutTicks: Int = 42
+            const val collarInnerRadius: Float = 21.0f
+            const val sawSpinUpTicks: Int = 52
+            const val sawStallTicks: Int = 34
+            const val sawStallMass: Float = 2.4f
+            const val sawStalledImpact: Float = 0.22f
             object Regeneration {
                 const val baseRateMultiplier: Float = 1.15f
                 const val rankRate: Float = 0.075f
@@ -638,13 +646,13 @@ object GameBalance {
                 const val minimumIntervalTicks: Int = 54
             }
             object Frames {
-                val RAMMER = RamFrameTuning(16.0f, 9.0f, 36, 86.0f)
-                val SMASHER = RamFrameTuning(19.0f, 9.0f, 30, 100.0f)
-                val FORTRESS = RamFrameTuning(12.0f, 12.0f, 42, 114.0f)
-                val SPIKE = RamFrameTuning(23.0f, 7.5f, 35, 126.0f)
-                val BLITZ = RamFrameTuning(15.0f, 8.0f, 25, 76.0f)
-                val LANDMINE = RamFrameTuning(16.0f, 15.0f, 44, 145.0f)
-                val GUARDIAN = RamFrameTuning(18.0f, 12.0f, 38, 112.0f)
+                val RAMMER = RamFrameTuning(16.0f, 8.0f, 1.0f, 92.0f, 2, 36, 86.0f)
+                val SMASHER = RamFrameTuning(17.0f, 7.0f, 0.76f, 104.0f, 3, 34, 90.0f)
+                val FORTRESS = RamFrameTuning(14.0f, 8.0f, 0.59f, 230.0f, 4, 26, 38.0f)
+                val SPIKE = RamFrameTuning(17.0f, 8.0f, 0.73f, 38.0f, 4, 41, 116.0f)
+                val BLITZ = RamFrameTuning(15.0f, 6.5f, 0.68f, 146.0f, 3, 26, 72.0f)
+                val LANDMINE = RamFrameTuning(15.0f, 9.0f, 0.65f, 28.0f, 4, 54, 145.0f)
+                val GUARDIAN = RamFrameTuning(15.0f, 9.0f, 0.63f, 44.0f, 4, 46, 95.0f)
             }
         }
         object Hull {

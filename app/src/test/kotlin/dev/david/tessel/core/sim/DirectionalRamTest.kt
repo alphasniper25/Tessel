@@ -28,8 +28,8 @@ import kotlin.math.hypot
 class DirectionalRamTest {
     private val melee = TankEvolution.entries.filter { it.melee }
 
-    @Test fun allMeleeFramesAimIndependentlyOfMovementAndShield() {
-        for (frame in melee) for (difficulty in Difficulty.entries) {
+    @Test fun directionalFramesAimIndependentlyOfMovementAndShield() {
+        for (frame in melee.filter { RamGeometry.weapon(it)?.centered == false }) for (difficulty in Difficulty.entries) {
             val world = World(71L).apply {
                 reset(seed = 71L, difficulty = difficulty)
                 devSetFrame(frame)
@@ -47,7 +47,7 @@ class DirectionalRamTest {
             inputs[0].fire = true
             inputs[0].moveX = -.25f
             world.step(inputs)
-            assertEquals(frame.label, p.ramDamage(0), HP - world.enemies.hp[front], .002f)
+            assertEquals(frame.label, p.ramStrikeDamage(0), HP - world.enemies.hp[front], .002f)
             assertEquals(frame.label, HP, world.enemies.hp[rear], 0f)
             assertEquals(frame.label, 0, world.bullets.count)
             assertEquals(frame.label, 0, p.taken[0])

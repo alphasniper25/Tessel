@@ -131,6 +131,9 @@ class PlayerState {
     val ramMoveX=FloatArray(MAX_PLAYERS)
     val ramMoveY=FloatArray(MAX_PLAYERS)
     internal val ramEngaged=BooleanArray(MAX_PLAYERS)
+    internal val sawSpeed=FloatArray(MAX_PLAYERS)
+    internal val ramBudget=IntArray(MAX_PLAYERS)
+    internal val ramBudgetUntil=IntArray(MAX_PLAYERS)
     val lastEvolutionStage = IntArray(MAX_PLAYERS)
     val upgradeSpent = Array(MAX_PLAYERS) { IntArray(Upgrades.count) }
     val character = Array(MAX_PLAYERS) { CharacterDef.BALANCED }
@@ -325,6 +328,11 @@ class PlayerState {
     }
 
     internal fun ramContactTicks(p: Int): Int = RamGeometry.profile(evolution[p])?.contactTicks ?: 0
+
+    internal fun ramStrikeDamage(p: Int): Float =
+        ramDamage(p) * (RamGeometry.profile(evolution[p])?.impactScale ?: 0f)
+
+    internal fun ramCommand(p: Int): Int = expansionProfiles[p].droneCommand(evolution[p])
     val regenProgress=IntArray(MAX_PLAYERS)
     fun damagePerSecond(p:Int) = damage(p) * volley(p) * fireRate(p) * (1f + criticalChance(p) * (criticalMultiplier(p)-1f))
     fun criticalChance(p:Int)=if(evolution[p].melee)0f else ((if(evolution[p].precisionCrit)B.Tanks.Combat.precisionCritChance else B.Tanks.Combat.critChance)+expansionProfiles[p].critTraining / 100f+upgradeDelta(p,UpgradeStat.CRIT_CHANCE)+ArsenalRank.CRIT.amount*arsenalRank(p,ArsenalRank.CRIT)*.0001f+arsenalBonus(p,ArsenalStat.CRIT_CHANCE)*.01f).coerceAtMost(B.Tanks.Combat.maxCritChance)
@@ -482,6 +490,7 @@ class PlayerState {
             defenseCooldown[i]=0
             shieldCooldown[i] = 0
             ramMoveX[i]=0f;ramMoveY[i]=0f;ramEngaged[i]=false;regenProgress[i]=0;remoteVisualRadius[i]=0f
+            sawSpeed[i]=0f;ramBudget[i]=0;ramBudgetUntil[i]=0
             lastEvolutionStage[i] = 0
             upgradeSpent[i].fill(0)
             finishes[i].fill(-1)

@@ -73,16 +73,23 @@ data class ArsenalFrameStats(val primary:List<ArsenalStat>,val secondary:List<Ar
                     if(frame==TankEvolution.MOTHERSHIP)"Launches and replaces up to four drones together" else "Replaces lost drones one at a time"
                 }
                 frame.melee->{
-                    main+=ArsenalStat("Ram impact",f(p.ramDamage(0)))
+                    val ram = RamGeometry.weapon(frame)!!
+                    val shell = ram.centered
+                    main+=ArsenalStat("Ram impact",f(p.ramStrikeDamage(0)))
                     main+=ArsenalStat("Shield recharge","${f(p.shieldTicks(0)/TICK_HZ.toFloat())} s")
                     extra+=listOf(ArsenalStat("HP regeneration","${f(p.regenPerSecond(0))} HP/s"),
                         ArsenalStat("Pulse reach","${f(p.pulseReach(0))} u"),
                         ArsenalStat("Ram reach","${f(p.ramReach(0))} u beyond hull"),
-                        ArsenalStat("Ram head diameter","${f(2*p.ramRadius(0))} u"),
+                        ArsenalStat(if(shell)"Ram shell diameter" else "Ram head diameter",
+                            "${f(2f*(if(shell) RamGeometry.outer(frame,p.ramRadius(0)) else p.ramRadius(0)))} u"),
                         ArsenalStat("Ram knockback","${f(p.ramKnockback(0))} u/s"),
                         ArsenalStat("Ram contact interval","${f(p.ramContactTicks(0)/TICK_HZ.toFloat())} s"),
                         ArsenalStat("Defense","Enemy bullets pass through. A charged shield halves contact damage."))
-                    "Aim and hold attack to engage the ram"
+                    when (ram) {
+                        RamWeapon.SAW -> "The blade slows under contact load. Disable blade motion with the Saw blade control."
+                        RamWeapon.WEDGE, RamWeapon.TRIPLE -> "Hold attack to strike in Manual, or toggle Auto Rotate."
+                        else -> "This ram strikes around the hull while the tank can move."
+                    }
                 }
                 else->{
                     main+=ArsenalStat("Bullet damage",f(p.damage(0)))

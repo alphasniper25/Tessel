@@ -46,8 +46,10 @@ internal object EvolutionPreviewGeometry{
         }
         if (frame.melee) {
             val face = max(projectileRadius, RamGeometry.baseRadius(frame))
-            val offset = RamGeometry.offset(frame, face) / Balance.PLAYER_RADIUS
-            include(offset + ramPreviewPadding, 0f, face / Balance.PLAYER_RADIUS + .04f)
+            val outer = RamGeometry.outer(frame,face) / Balance.PLAYER_RADIUS
+            if (RamGeometry.weapon(frame) == RamWeapon.WEDGE)
+                include(outer-face/Balance.PLAYER_RADIUS+ramPreviewPadding,0f,face/Balance.PLAYER_RADIUS+.04f)
+            else include(0f,0f,outer+.24f)
         }
         val mounts=TankWeaponGeometry.mounts(frame,projectileRadius=projectileRadius)
         if(TankWeaponGeometry.usesYoke(frame)&&mounts.size>1){

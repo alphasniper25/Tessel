@@ -14,6 +14,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import dev.david.tessel.core.content.Balance
+import dev.david.tessel.core.content.RamGeometry
 import dev.david.tessel.core.content.TankEvolution
 import dev.david.tessel.core.sim.TankMetric
 import dev.david.tessel.platform.game.ShopView
@@ -41,6 +42,7 @@ private fun displayNumber(value: Float, decimal: Boolean = false): String {
 
 internal fun tankStatLabel(metric: TankMetric, frame: TankEvolution): String = when (metric) {
     TankMetric.DAMAGE -> when {
+        frame == TankEvolution.FORTRESS -> "Full-speed blade damage"
         frame.melee -> "Ram damage"
         frame.drones -> "Drone impact damage"
         else -> "Damage per bullet"
@@ -52,6 +54,7 @@ internal fun tankStatLabel(metric: TankMetric, frame: TankEvolution): String = w
     TankMetric.WEALTH -> "Coin gain bonus"
     TankMetric.RELOAD -> "Reload time"
     TankMetric.REGEN -> "HP regeneration"
+    TankMetric.RAM_SIZE -> if (RamGeometry.weapon(frame)?.centered == true) "Ram shell diameter" else metric.label
     else -> metric.label
 }
 

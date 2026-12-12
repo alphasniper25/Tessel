@@ -4,8 +4,6 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
-import dev.david.tessel.core.content.Balance
-import dev.david.tessel.core.content.RamGeometry
 import dev.david.tessel.core.content.TankEvolution
 import dev.david.tessel.core.content.TankWeaponGeometry
 import dev.david.tessel.core.content.CharacterDef
@@ -13,6 +11,7 @@ import dev.david.tessel.core.content.GarageCatalog
 import dev.david.tessel.core.content.TankLook
 import dev.david.tessel.core.content.HullVisual
 import dev.david.tessel.core.content.SkinVisual
+import dev.david.tessel.core.equipment.ArsenalSlot
 import kotlin.math.*
 
 /** Shared, allocation-free geometry for the garage preview and game. Radius is visual only. */
@@ -25,6 +24,7 @@ class TankArt {
     private val facetPath = Path()
     private val barrelPath = Path()
     private val gearArt = ArsenalGearArt()
+    private val ramArt = RamArt()
     private val cosmeticFacets = IntArray(GarageCatalog.items.size) { i -> dev.david.tessel.design.mix(GarageCatalog.items[i].color, 0xFFFFFFFF.toInt(), .25f) }
     private val roundX = floatArrayOf(1f, -.5f, -.5f)
     private val roundY = floatArrayOf(0f, .8660254f, -.8660254f)
@@ -33,7 +33,7 @@ class TankArt {
         val start = if (shape == HullVisual.SQUARE) PI/4 else -PI/2
         FloatArray(n*2) { i -> val a=start+(i/2)*2*PI/n; if(i%2==0) cos(a).toFloat() else sin(a).toFloat() }
     }
-    fun draw(c: Canvas, x: Float, y: Float, r: Float, ax: Float, ay: Float, character: CharacterDef, look: TankLook, defaultBody: Int, defaultFacet: Int, ground: Int, hurt: Boolean = false, alpha: Int = 255, evolution: TankEvolution = TankEvolution.BASIC, shieldCooldown: Int = 0, barrelCount:Int=evolution.barrels,projectileRadius:Float=TankWeaponGeometry.baseRadius(evolution),hullHeading:Float?=null,paintOverride:Int?=null,overlaySkin:Boolean=false, gear: ArsenalGearAppearance = ArsenalGearAppearance.EMPTY, ramHeadRadius: Float = gear.ramRadius(evolution)) {
+    fun draw(c: Canvas, x: Float, y: Float, r: Float, ax: Float, ay: Float, character: CharacterDef, look: TankLook, defaultBody: Int, defaultFacet: Int, ground: Int, hurt: Boolean = false, alpha: Int = 255, evolution: TankEvolution = TankEvolution.BASIC, shieldCooldown: Int = 0, barrelCount:Int=evolution.barrels,projectileRadius:Float=TankWeaponGeometry.baseRadius(evolution),hullHeading:Float?=null,paintOverride:Int?=null,overlaySkin:Boolean=false, gear: ArsenalGearAppearance = ArsenalGearAppearance.EMPTY, ramHeadRadius: Float = gear.ramRadius(evolution), ramRunning: Boolean = true) {
         val savedPaint = GarageCatalog.items.getOrNull(look.paint)?.color ?: 0
         val equipmentBody = gear.body
         // An equipped Body supplies its palette in previews and combat. Older paint
@@ -107,25 +107,9 @@ class TankArt {
             if (weaponGear) gearArt.drawMuzzle(c, tx, ty, dx, dy, r, m, gear, alpha)
         }
         if (evolution.melee) {
-            val worldToPx = r / Balance.PLAYER_RADIUS
-            val face = ramHeadRadius * worldToPx
-            val offset = RamGeometry.offset(evolution, ramHeadRadius) * worldToPx
-            val headX = x + ux * offset
-            val headY = y + uy * offset
-            line.strokeCap = Paint.Cap.ROUND
-            line.strokeWidth = face * 1.12f
-            line.color = ground; line.alpha = alpha
-            c.drawLine(x, y, headX, headY, line)
-            line.strokeWidth = face * .78f
-            line.color = weaponBody; line.alpha = alpha
-            c.drawLine(x, y, headX, headY, line)
-            fill.color = ground; fill.alpha = alpha
-            c.drawCircle(headX, headY, face, fill)
-            fill.color = weaponBody; fill.alpha = alpha
-            c.drawCircle(headX, headY, face * .84f, fill)
-            oval.set(headX - face * .82f, headY - face * .82f, headX + face * .82f, headY + face * .82f)
-            fill.color = weaponFacet; fill.alpha = alpha
-            c.drawArc(oval, Math.toDegrees(atan2(uy, ux).toDouble()).toFloat() - 64f, 128f, false, fill)
+            val fitted = gear.swatch(ArsenalSlot.BARREL)?.takeUnless { hurt }
+            ramArt.draw(c,x,y,r,ux,uy,evolution,ramHeadRadius,
+                fitted?.color ?: weaponBody,fitted?.facet ?: weaponFacet,ground,alpha,ramRunning)
         }
         c.save()
         c.rotate(heading, x, y)

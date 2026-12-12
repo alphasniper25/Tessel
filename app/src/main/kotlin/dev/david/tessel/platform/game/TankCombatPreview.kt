@@ -4,6 +4,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import dev.david.tessel.core.content.Balance
 import dev.david.tessel.core.content.RamGeometry
+import dev.david.tessel.core.content.RamWeapon
 import dev.david.tessel.core.content.TankEvolution
 import dev.david.tessel.core.content.TankWeaponGeometry
 import dev.david.tessel.core.content.droneSpec
@@ -37,14 +38,20 @@ internal class TankCombatPreview(
 
     fun bounds(gear: ArsenalGearAppearance, hasCharm: Boolean) = gear.previewBounds(
         frame, hasCharm, projectileRadius, combatOrbit = orbit,
-        showWeapon = projectileMounts.isNotEmpty(), lunge = frame.melee,
+        showWeapon = projectileMounts.isNotEmpty(), lunge = RamGeometry.weapon(frame) == RamWeapon.WEDGE,
     )
 
     fun hullOffset(elapsed: Long?): Float {
-        if (!frame.melee || elapsed == null) return 0f
+        if (RamGeometry.weapon(frame) != RamWeapon.WEDGE || elapsed == null) return 0f
         val phase = ArsenalPreviewCycle.phase(elapsed)
         val progress = ArsenalPreviewCycle.progress(phase, 0f, .83f) ?: return 0f
         return sin(progress * PI).toFloat() * .54f
+    }
+
+    fun weaponTurn(elapsed: Long?): Float {
+        if (!frame.melee || RamGeometry.weapon(frame) == RamWeapon.WEDGE || elapsed == null) return 0f
+        val degrees=(elapsed*.001*RamGeometry.profile(frame)!!.rotationDegrees)%360
+        return (PI*degrees/180).toFloat()
     }
 
     fun draw(

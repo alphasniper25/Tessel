@@ -7,6 +7,7 @@ import dev.david.tessel.core.net.CampaignMessage
 import dev.david.tessel.core.sim.CampaignProgress
 import dev.david.tessel.core.content.Balance
 import dev.david.tessel.core.content.CardRarity
+import dev.david.tessel.core.content.RamGeometry
 import dev.david.tessel.core.content.TankWeaponGeometry
 import dev.david.tessel.core.balance.GameBalance.Playtest.Continues
 import dev.david.tessel.core.content.FinishSlot
@@ -174,9 +175,11 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     data class TechniqueView(val rank:Int=0,val active:Int=0,val cooldown:Int=0,val choice:Int=0,val blocked:String?=null,val droneCommand:Int=0)
     private val techniqueFlow=MutableStateFlow(TechniqueView())
     val technique:StateFlow<TechniqueView> = techniqueFlow
-    fun commandDrones(command:Int)=onGameThread{
+    fun commandWeapon(command:Int)=onGameThread{
         val frame=battleFrameFlow.value
-        if(current!=Mode.PLAYING || heldFlow.value || duelFlow.value || !frame.drones || command !in 0..2)return@onGameThread
+        val valid = if (frame.drones) command in 0..2 else
+            RamGeometry.weapon(frame)?.hasControl == true && command in 0..1
+        if(current!=Mode.PLAYING || heldFlow.value || duelFlow.value || !valid)return@onGameThread
         if(playingAs==Role.CLIENT)client?.action(Wire.DRONE_COMMAND,(frame.ordinal shl 2) or command)
         else world.commandDrones(HOST_PLAYER,command,frame.ordinal)
     }
@@ -1399,7 +1402,8 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
                         canvas.translate(if (remainingImpact / 18 % 2 == 0L) shift else -shift, shift * .45f)
                     }
                     renderer.draw(canvas, shown, blend, viewport, shards, moveView, aimView, me,
-                        frameTimeNanos = frameTimeNanos, localAiming = aiming)
+                        frameTimeNanos = frameTimeNanos, localAiming = aiming,
+                        weaponSnapshot = if (playingAs == Role.CLIENT) c?.latest else null)
                     canvas.restore()
                     if (inEnemyTrial && shown.enemyAiDiagnosticsEnabled) enemyAiOverlay.draw(canvas, shown, viewport)
                     val inset = cutout

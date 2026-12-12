@@ -171,6 +171,21 @@ internal fun BattleControls(layout:Map<BattleButton,ButtonPlacement>,frame:TankE
             PlacedButton(button,layout){shape->RoundAction(label,{command(index)},tech.droneCommand==index || manual,shape,
                 hint=if(manual)"Aim to steer. Tap to guard." else if(index==2)"Tap again to steer drones." else null)}
         }
+        val ram = RamGeometry.weapon(frame)
+        if (showActions && ram?.hasControl == true) {
+            val saw = ram == RamWeapon.SAW
+            val alternate = tech.droneCommand == 1
+            val label = when {
+                saw && alternate -> "Blade Off"
+                saw -> "Blade On"
+                alternate -> "Auto Rotate"
+                else -> "Manual"
+            }
+            PlacedButton(BattleButton.ATTACK,layout){shape->
+                RoundAction(label,{command(if (alternate) 0 else 1)},alternate,shape,
+                    description=if (saw) "Saw blade" else "Ram rotation",hint=label)
+            }
+        }
         if(showActions && tech.rank>0)PlacedButton(BattleButton.ABILITY,layout){shape->
             TechniqueControl(frame,tech.active,tech.cooldown,tech.choice,Modifier.fillMaxSize(),shape,tech.blocked,ability)
         }

@@ -5,6 +5,7 @@ import dev.david.tessel.core.equipment.ArsenalStat
 import dev.david.tessel.core.equipment.ArsenalLoadout
 import dev.david.tessel.core.equipment.ArsenalRunProgress
 import dev.david.tessel.core.content.RamGeometry
+import dev.david.tessel.core.content.RamWeapon
 
 import dev.david.tessel.core.content.TankEvolution
 import dev.david.tessel.core.content.SkillGraph
@@ -443,8 +444,14 @@ class World(seed: Long = 1L) {
     fun commandDrones(p:Int,command:Int,expectedFrame:Int):Boolean {
         if(p !in 0 until playerCount || command !in 0..2 || duel.on || !players.alive(p) || phase !in listOf(Phase.FIGHT,Phase.CLEAR))return false
         val frame=players.evolution[p]
-        if(!frame.drones || frame.ordinal!=expectedFrame)return false
+        if(frame.ordinal!=expectedFrame)return false
         val profile = players.expansionProfiles[p]
+        if (!frame.drones) {
+            if (command !in 0..1 || RamGeometry.weapon(frame)?.hasControl != true) return false
+            players.expansionProfiles[p] = profile.withRamCommand(frame, command)
+            if (frame == TankEvolution.FORTRESS && command == 1) players.sawSpeed[p] = 0f
+            return true
+        }
         val next = if (command == 2 && profile.droneCommand(frame) == 2)
             dev.david.tessel.core.content.Techniques.MANUAL_COMMAND else command
         players.expansionProfiles[p] = profile.withDroneCommand(frame, next)
@@ -655,7 +662,7 @@ class World(seed: Long = 1L) {
                 players.killedBy[p] = Cause.NONE
             }
         }
-        for (p in 0 until playerCount) { players.windUsed[p] = false; players.shieldCooldown[p] = 0; players.ramMoveX[p]=0f;players.ramMoveY[p]=0f;players.ramEngaged[p]=false; players.poisonTicks[p] = 0; players.poisonSource[p]=-1; players.stun[p]=0 }
+        for (p in 0 until playerCount) { players.windUsed[p] = false; players.shieldCooldown[p] = 0; players.ramMoveX[p]=0f;players.ramMoveY[p]=0f;players.ramEngaged[p]=false; players.poisonTicks[p] = 0; players.poisonSource[p]=-1; players.stun[p]=0;players.ramBudgetUntil[p]=0 }
         players.remember()
         nextBarrel.fill(0)
         director.startStage()
@@ -1208,8 +1215,24 @@ class World(seed: Long = 1L) {
         val ax=shotInput.aimX; val ay=shotInput.aimY; val firing=shotInput.fire
         val aimLen = sqrt(ax*ax+ay*ay)
         val aiming = aimLen > 0.0001f
-        if (aiming) { pl.aimX[p] = ax / aimLen; pl.aimY[p] = ay / aimLen }
-        pl.ramEngaged[p] = standing && !stunned && pl.evolution[p].melee && firing && aiming
+        val ram = RamGeometry.weapon(pl.evolution[p])
+        val command = if (ram != null) pl.ramCommand(p) else 0
+        val rotates = ram != null && if (ram == RamWeapon.SAW) command == 0 else ram.centered || command == 1
+        if (rotates && standing && !stunned && !duel.on && !practice) {
+            val rotation = RamGeometry.profile(pl.evolution[p])!!.rotationDegrees
+            val speed = if (ram == RamWeapon.SAW) pl.sawSpeed[p] else 1f
+            val step = (PI.toFloat() / 180f) * rotation * speed * TICK_SECONDS
+            val oldX = pl.aimX[p]
+            val oldY = pl.aimY[p]
+            val cosStep = cos(step)
+            val sinStep = sin(step)
+            pl.aimX[p] = oldX*cosStep - oldY*sinStep
+            pl.aimY[p] = oldY*cosStep + oldX*sinStep
+        } else if (aiming && (ram == null || !ram.centered && command == 0)) {
+            pl.aimX[p] = ax / aimLen
+            pl.aimY[p] = ay / aimLen
+        }
+        pl.ramEngaged[p] = standing && !stunned && ram != null && (rotates || !ram.centered && firing && aiming)
 
         if (!standing) {
             pl.reload[p] = 0f
@@ -1705,46 +1728,69 @@ class World(seed: Long = 1L) {
         val pl = players
         for (p in 0 until playerCount) {
             if (!pl.alive(p) || !pl.ramEngaged[p]) continue
-            val radius = pl.ramRadius(p)
-            val offset = RamGeometry.offset(pl.evolution[p],radius)
-            val dx = pl.aimX[p] * offset
-            val dy = pl.aimY[p] * offset
-            val ax = pl.prevX[p] + dx
-            val ay = pl.prevY[p] + dy
-            val bx = pl.x[p] + dx
-            val by = pl.y[p] + dy
-            if (encounters.field.contact(pl.x[p],pl.y[p],bx,by,radius)>=0) continue
-            val reach = hypot(bx-ax,by-ay) + radius + Bestiary.maxRegularRadius + GRID_CELL
-            val damage = pl.ramDamage(p)
-            val kick = pl.ramKnockback(p)
-            forEnemiesNear(bx,by,reach) { target ->
-                ramContact(p,target,ax,ay,bx,by,radius,damage,kick)
+            val frame = pl.evolution[p]
+            val weapon = RamGeometry.weapon(frame) ?: continue
+            val profile = RamGeometry.profile(frame)!!
+            val size = pl.ramRadius(p)
+            val outer = RamGeometry.outer(frame,size)
+            val x = pl.x[p]
+            val y = pl.y[p]
+            val reach = hypot(x-pl.prevX[p],y-pl.prevY[p]) + outer + Bestiary.maxRegularRadius + GRID_CELL
+            if (tick >= pl.ramBudgetUntil[p]) {
+                pl.ramBudgetUntil[p] = tick + profile.contactTicks
+                pl.ramBudget[p] = profile.targets
             }
-            for (k in 0 until bigCount) ramContact(p,bigs[k],ax,ay,bx,by,radius,damage,kick)
+            val spinning = weapon == RamWeapon.SAW
+            val stalled = B.Tanks.Ram.sawStalledImpact
+            val damage = pl.ramStrikeDamage(p) * (if (spinning) stalled+(1f-stalled)*pl.sawSpeed[p] else 1f)
+            val kick = pl.ramKnockback(p)
+            var load = 0f
+            forEnemiesNear(x,y,reach) { target ->
+                load += ramContact(p,target,weapon,outer,size,damage,kick)
+            }
+            for (k in 0 until bigCount) load += ramContact(p,bigs[k],weapon,outer,size,damage,kick)
+            if (spinning) {
+                val goal = (1f-load/B.Tanks.Ram.sawStallMass).coerceIn(0f,1f)
+                val speed = pl.sawSpeed[p]
+                pl.sawSpeed[p] = if (goal < speed) max(goal, speed - 1f/B.Tanks.Ram.sawStallTicks)
+                    else min(goal, speed + 1f/B.Tanks.Ram.sawSpinUpTicks)
+            }
         }
     }
 
-    private fun ramContact(p:Int,j:Int,ax:Float,ay:Float,bx:Float,by:Float,radius:Float,damage:Float,kick:Float) {
+    private fun ramContact(p:Int,j:Int,weapon:RamWeapon,outer:Float,size:Float,damage:Float,kick:Float):Float {
         val e = enemies
         val pl = players
-        val hitAt = e.ramHitAt[p]
-        if (e.hp[j] <= 0f || hitAt[j] > tick || !canDamageEnemy(j)) return
-        if (e.type[j] == Bestiary.CORE && core.hazards.hidden > 0) return
+        if (e.hp[j] <= 0f || !canDamageEnemy(j)) return 0f
+        if (e.type[j] == Bestiary.CORE && core.hazards.hidden > 0) return 0f
         val def = Bestiary.of(e.type[j])
-        val contact = contactTime(ax,ay,bx,by,e.prevX[j],e.prevY[j],e.x[j],e.y[j],radius+def.radius)
-        if (!contact.isFinite() || encounters.field.contact(pl.x[p],pl.y[p],e.x[j],e.y[j],0f)>=0) return
-        // A wide face can overlap an enemy behind the hull at very close range.
-        // Only the forward face of the weapon engages.
-        if ((e.x[j]-pl.x[p])*pl.aimX[p] + (e.y[j]-pl.y[p])*pl.aimY[p] <= 0f) return
+        val x = e.x[j]-pl.x[p]
+        val y = e.y[j]-pl.y[p]
+        val beforeX = e.prevX[j]-pl.prevX[p]
+        val beforeY = e.prevY[j]-pl.prevY[p]
+        val ax = pl.aimX[p]
+        val ay = pl.aimY[p]
+        val hit = RamGeometry.hits(weapon,outer,size,ax,ay,x,y,def.radius) ||
+            RamGeometry.hits(weapon,outer,size,ax,ay,(x+beforeX)*.5f,(y+beforeY)*.5f,def.radius) ||
+            RamGeometry.hits(weapon,outer,size,ax,ay,beforeX,beforeY,def.radius)
+        if (!hit || encounters.field.contact(pl.x[p],pl.y[p],e.x[j],e.y[j],0f)>=0) return 0f
+        val hitAt = e.ramHitAt[p]
+        if (hitAt[j] > tick || pl.ramBudget[p] <= 0) return def.mass
         hitAt[j] = tick + pl.ramContactTicks(p)
+        val length = hypot(x,y).coerceAtLeast(.01f)
+        val ux = x/length
+        val uy = y/length
         val before = pl.dealt[p]
-        damageEnemy(j,damage,pl.aimX[p],pl.aimY[p],p,applyKnockback=false)
-        if (pl.dealt[p] <= before || e.hp[j] <= 0f || def.boss || e.ramKnockbackAt[j] > tick) return
+        damageEnemy(j,damage,ux,uy,p,applyKnockback=false)
+        if (pl.dealt[p] <= before) return def.mass
+        pl.ramBudget[p]--
+        if (e.hp[j] <= 0f || def.boss || e.ramKnockbackAt[j] > tick) return def.mass
         val remaining = (B.Tanks.Ram.maximumKnockback - hypot(e.kx[j],e.ky[j])).coerceAtLeast(0f)
         val impulse = min(kick/def.mass,remaining)
-        e.kx[j] += pl.aimX[p]*impulse
-        e.ky[j] += pl.aimY[p]*impulse
+        e.kx[j] += ux*impulse
+        e.ky[j] += uy*impulse
         e.ramKnockbackAt[j] = tick+B.Tanks.Ram.knockbackLockoutTicks
+        return def.mass
     }
 
     private fun touchPlayers() {

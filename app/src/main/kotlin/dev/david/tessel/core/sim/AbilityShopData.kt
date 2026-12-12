@@ -47,7 +47,7 @@ class AbilityShopData(
             val a=FloatArray(TankMetric.entries.size){Float.NaN}
             fun put(k:TankMetric,v:Float){a[k.ordinal]=v}
             put(TankMetric.HP,p.hp[seat].toFloat());put(TankMetric.MAX_HP,p.maxHp[seat].toFloat())
-            put(TankMetric.DAMAGE,when{f.drones->p.droneImpact(seat);f.melee->p.ramDamage(seat);else->p.damage(seat)})
+            put(TankMetric.DAMAGE,when{f.drones->p.droneImpact(seat);f.melee->p.ramStrikeDamage(seat);else->p.damage(seat)})
             // The wire and forecasts store seconds per HP. The adaptive Stats screen displays HP/s.
             put(TankMetric.REGEN,p.regenIntervalTicks(seat)/TICK_HZ.toFloat())
             put(TankMetric.SPEED,p.moveSpeed(seat));put(TankMetric.WEALTH,p.wealth(seat)*100f)
@@ -58,7 +58,8 @@ class AbilityShopData(
             if(f.melee){
                 put(TankMetric.SHIELD,p.shieldTicks(seat)/TICK_HZ.toFloat())
                 put(TankMetric.RAM_REACH,p.ramReach(seat))
-                put(TankMetric.RAM_SIZE,p.ramRadius(seat)*2f)
+                val shell = RamGeometry.weapon(f)?.centered == true
+                put(TankMetric.RAM_SIZE,2f*(if (shell) RamGeometry.outer(f,p.ramRadius(seat)) else p.ramRadius(seat)))
                 put(TankMetric.RAM_KNOCKBACK,p.ramKnockback(seat))
                 put(TankMetric.RAM_CONTACT,p.ramContactTicks(seat)/TICK_HZ.toFloat())
             }

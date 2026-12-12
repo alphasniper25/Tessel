@@ -77,9 +77,9 @@ class ScreenshotsR4BodyGeometry {
     }
 
     @Test fun everyBodyRendersWithEveryTankAndNativeWeaponMount() {
-        val selected = listOf(TankEvolution.BASIC, TankEvolution.TWIN, TankEvolution.RAMMER,
-            TankEvolution.PRISM, TankEvolution.MOTHERSHIP, TankEvolution.TEMPEST)
-        val sheet = Bitmap.createBitmap(912, 2244, Bitmap.Config.ARGB_8888)
+        val selected = listOf(TankEvolution.BASIC, TankEvolution.TWIN, TankEvolution.PRISM,
+            TankEvolution.MOTHERSHIP, TankEvolution.TEMPEST) + TankEvolution.entries.filter { it.melee }
+        val sheet = Bitmap.createBitmap(160 + selected.size * 122, 2244, Bitmap.Config.ARGB_8888)
         val gallery = Canvas(sheet).apply { drawColor(ground) }
         val part = Bitmap.createBitmap(122, 102, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(part)
