@@ -207,6 +207,8 @@ class TechniqueTest{
         assertEquals(1+Techniques.of(f,1).heal(pl.maxHp[0],1),pl.hp[0])
         assertFalse(w.activateTechnique(0))
         repeat(3){assertTrue(l.buyTankLevel(l.tankLevelQuote(f)!!))}
+        assertFalse(l.abilityUnlocked(f,2))
+        assertTrue(l.buyAbility(f,2))
         val surge=kit.mapValues{it.value.copy(ability=2)}
         assertEquals(surge,TankLoadout.decode(TankLoadout.encode(surge)))
         val drive=l.equippedProfile(surge)
@@ -226,11 +228,13 @@ class TechniqueTest{
         val account = Ledger().apply { grantTestCurrency(0, 10000) }
         assertTrue(account.checkoutTank(frame))
         repeat(3) { assertTrue(account.buyTankLevel(account.tankLevelQuote(frame)!!)) }
+        assertTrue(account.buyAbility(frame, 0))
         val starting = World(211)
         starting.players.expansionProfiles[0] = account.equippedProfile(emptyMap())
         val old = checkNotNull(Checkpoint.read(starting.capture().write()))
         assertEquals(0, old.expansionProfiles[0].choice(frame))
 
+        assertTrue(account.buyAbility(frame, 1))
         val profile = mapOf(frame to TankLoadout.DEFAULT.equipAbility(1))
         val selected = account.equippedProfile(TankLoadout.decode(TankLoadout.encode(profile)))
         val resumed = World(211)

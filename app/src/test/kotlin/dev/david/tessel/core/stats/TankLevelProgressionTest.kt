@@ -131,7 +131,11 @@ class TankLevelProgressionTest {
         val rank=TankFitting.id(frame,1)
         assertTrue(played.trainTankRank(frame,rank))
         assertTrue(paid.trainTankRank(frame,rank))
-        assertEquals(played.expansionProfile,paid.expansionProfile)
+        val noAbility = mapOf(frame to dev.david.tessel.core.content.TankLoadout.DEFAULT
+            .toggle(dev.david.tessel.core.content.TankLoadout.ABILITY))
+        assertEquals(played.equippedProfile(noAbility),paid.equippedProfile(noAbility))
+        assertTrue(played.abilityUnlocked(frame,0))
+        assertFalse(paid.abilityUnlocked(frame,0))
         val paidRank=TankFitting.id(frame,2)
         assertTrue(played.buyTankResearch(frame,paidRank))
         assertEquals(0,played.freeTankUpgrades(frame))
