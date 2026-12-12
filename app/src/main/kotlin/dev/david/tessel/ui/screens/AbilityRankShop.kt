@@ -367,7 +367,7 @@ private fun UpgradeInspector(
             if (offer != null) {
                 val label = when {
                     offer.promotionFrom != null -> "Promote to ${offer.rarity.label}"
-                    !utility && UpgradeOffers.hasQuality(id) ->
+                    !utility && (data.expandedSolo || UpgradeOffers.hasQuality(id)) ->
                         "${offer.rarity.label} · ${Upgrades.offerStrengthPercent(id, offer.rarity, data.expandedSolo)}% strength"
                     else -> "Purchase ${offer.rarity.label}"
                 }
