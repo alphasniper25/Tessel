@@ -111,12 +111,21 @@ internal data class TankAbilityMission(val kind: TankAbilityMissionKind, val tar
         TankAbilityMissionKind.CLEAR_BOSS -> bosses > 0 && stage >= target
     }
 
-    fun requirement(frame: TankEvolution, clears: Int): String = when (kind) {
-        TankAbilityMissionKind.NONE -> "Included with this tank."
-        TankAbilityMissionKind.CLEAR_STAGES -> "Clear $target stages as ${frame.label} (${clears.coerceAtMost(target)}/$target)."
+    fun achieved(progress: ClassAbilityProgress): Int = when (kind) {
+        TankAbilityMissionKind.NONE -> 0
+        TankAbilityMissionKind.CLEAR_STAGES -> progress.clears
+        TankAbilityMissionKind.STAGE_KILLS -> progress.bestKills
+        TankAbilityMissionKind.CLEAR_BOSS -> progress.deepestBoss
+    }.coerceAtMost(target)
+
+    fun requirement(frame: TankEvolution): String = when (kind) {
+        TankAbilityMissionKind.NONE -> "Included with this class."
+        TankAbilityMissionKind.CLEAR_STAGES -> "Clear $target stages as ${frame.label}."
         TankAbilityMissionKind.STAGE_KILLS -> "Clear a stage as ${frame.label} after defeating $target enemies in it."
         TankAbilityMissionKind.CLEAR_BOSS -> "Clear a boss stage from stage $target onward as ${frame.label}."
     }
+
+
 }
 
 data class TechniquePurchase(val id:String,val sector:Int,val title:String,val price:Int,val parent:String)

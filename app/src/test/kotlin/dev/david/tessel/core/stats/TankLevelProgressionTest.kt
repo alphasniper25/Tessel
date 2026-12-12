@@ -107,9 +107,10 @@ class TankLevelProgressionTest {
         assertEquals(0,oldAccount.freeTankUpgrades(frame))
         assertFalse(oldAccount.trainTankRank(frame,TankFitting.id(frame,2)))
         val saved=oldAccount.write()
-        assertEquals(10,saved[2].toInt())
+        assertEquals(13,saved[2].toInt())
         assertNull(Ledger.read(saved.copyOf(saved.size-1)))
-        assertNull(Ledger.read(saved.clone().also{it[it.size-64]=4}))
+        val trainingStart = saved.size - CampaignBook.FRAMES * 2 - 33 - 32 - 64
+        assertNull(Ledger.read(saved.clone().also{it[trainingStart]=4}))
         val loaded=Ledger.read(saved)!!
         assertEquals(0,loaded.freeTankUpgrades(frame))
         assertEquals(oldAccount.expansionProfile,loaded.expansionProfile)

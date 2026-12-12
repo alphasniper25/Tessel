@@ -6,6 +6,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.ui.window.Dialog
 import androidx.compose.foundation.progressSemantics
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
@@ -151,7 +153,9 @@ internal fun TankSpecializationScreen(
                         Modifier.weight(.74f).fillMaxHeight(), loadout)
                     R4TankInspector(f, ledger, tankClass, tankLook, loadout, { training = true },
                         { focus = TankEvolution.BASIC.ordinal }, Modifier.weight(.26f).fillMaxHeight(),
-                        ability = (loadouts[f]?.ability ?: 0).takeIf { ledger.abilityUnlocked(f, it) } ?: 0)
+                        ability = (loadouts[f] ?: TankLoadout.DEFAULT).let { kit ->
+                            kit.ability.takeIf { kit.equipped(TankLoadout.ABILITY) && ledger.abilityUnlocked(f, it) }
+                        })
                 } else key(f) {
                     val sheet = remember(f, ledger, context) { context.stats(f, ledger) }
                     TankTrainingStats(
@@ -319,18 +323,23 @@ private fun TankAbilities(
 ) {
     val c = Theme.colors
     val kit = context.loadouts[frame] ?: TankLoadout.DEFAULT
-    val selected = kit.ability.takeIf { ledger.abilityUnlocked(frame, it) } ?: 0
-    var inspected by rememberSaveable { mutableIntStateOf(selected) }
+    val roster = TankAbilityRoster.forClass(frame)
+    val selected = kit.ability.takeIf { ledger.abilityUnlocked(frame, it) }
+    var inspected by rememberSaveable(frame) { mutableIntStateOf(selected ?: 0) }
     val rank = Techniques.rank(frame, ledger.expansions)
     val unlocked = ledger.abilityUnlocked(frame, inspected)
     val equipped = unlocked && selected == inspected && kit.equipped(TankLoadout.ABILITY)
-    val option = Techniques.of(frame, inspected)
+    val ability = roster[inspected]
+    val option = ability.technique
     val reach = option.pulseReach(rank) * remember(ledger, context) { context.profile(ledger).fittingFactor(frame) }
-    val mission = Techniques.abilityMissions[inspected]
+    val mission = ability.achievement
+    val progress = mission.achieved(ledger.campaign.abilityProgress(frame))
+    val detailScroll = key(inspected) { rememberScrollState() }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         FitText("Active ability · Rank $rank", 17f, c.accent, Modifier.fillMaxWidth(), true)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            for (choice in Techniques.abilityMissions.indices) {
+            for (entry in roster) {
+                val choice = entry.choice
                 val owned = ledger.abilityUnlocked(frame, choice)
                 val active = owned && selected == choice && kit.equipped(TankLoadout.ABILITY)
                 Column(
@@ -339,7 +348,7 @@ private fun TankAbilities(
                         .clickable(role = Role.Button) { inspected = choice }
                         .semantics { this.selected = inspected == choice }.padding(5.dp),
                 ) {
-                    val technique = Techniques.of(frame, choice)
+                    val technique = entry.technique
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                         AbilityIcon(technique, if (owned) c.accent else c.ink2, Modifier.size(20.dp))
                         FitText(technique.name, 12f, c.ink, Modifier.weight(1f), true, maxLines = 2)
@@ -349,12 +358,18 @@ private fun TankAbilities(
                 }
             }
         }
-        Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(detailScroll),
+            verticalArrangement = Arrangement.spacedBy(4.dp)) {
             FitText(option.description(rank, reach), 13f, c.ink, Modifier.fillMaxWidth(), maxLines = 4)
-            if (!unlocked) {
-                FitText(mission.requirement(frame, ledger.campaign.stagesWith(frame)), 12f, c.accent,
-                    Modifier.fillMaxWidth().testTag("tank-ability-mission"), maxLines = 2)
-            } else {
+            FitText(mission.requirement(frame), 12f, c.ink2,
+                Modifier.fillMaxWidth().testTag("tank-ability-mission"), maxLines = 2)
+            val status = when {
+                progress >= mission.target -> "Achievement complete · Unlocked"
+                unlocked -> "$progress / ${mission.target} · Unlocked"
+                else -> "$progress / ${mission.target} · ${ability.gems} Gems to unlock early"
+            }
+            FitText(status, 12f, c.accent, Modifier.fillMaxWidth().testTag("tank-ability-progress"), maxLines = 2)
+            if (unlocked) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     AbilityIcon(null, c.ink2, Modifier.size(16.dp))
                     FitText("Point Defense intercepts bullets passively.", 12f, c.ink2, Modifier.weight(1f))
@@ -363,7 +378,7 @@ private fun TankAbilities(
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             if (!unlocked && onBuyAbility != null) {
-                val cost = Techniques.unlockGems[inspected]
+                val cost = ability.gems
                 DepotAction("Unlock · $cost Gems", {
                     if (onBuyAbility(frame, inspected)) onLoadout?.invoke(frame, kit.equipAbility(inspected))
                 }, Modifier.weight(1f).height(38.dp).testTag("unlock-tank-ability"),
@@ -476,6 +491,7 @@ private fun TankLevelHeader(frame:TankEvolution,ledger:Ledger,opened:Int,bulk:((
     val prestige=ledger.level(frame)
     val quote=ledger.tankLevelQuote(frame)
     val free=ledger.freeTankUpgrades(frame)
+    val movement = remember(ledger, frame) { ledger.classLevelMovementBonus(frame) }
     Column(Modifier.fillMaxWidth().testTag("tank-level-header"),verticalArrangement=Arrangement.spacedBy(3.dp)){
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
             Column(Modifier.weight(1f)){
@@ -505,6 +521,8 @@ private fun TankLevelHeader(frame:TankEvolution,ledger:Ledger,opened:Int,bulk:((
             }else if(onPrestige!=null && ledger.prestigeEligible(frame))
                 SmallButton(if(opened<TankMastery.RINGS)"Prestige · opens tier ${opened+1}" else "Prestige",onPrestige,Modifier.width(116.dp))
         }
+        FitText(classMovementBonusLabel(movement), 12f, c.ink2,
+            Modifier.fillMaxWidth().testTag("class-level-movement"))
         Spacer(Modifier.fillMaxWidth().height(1.dp).background(c.line))
     }
 }

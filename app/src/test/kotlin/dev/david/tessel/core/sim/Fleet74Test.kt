@@ -122,8 +122,8 @@ class Fleet74Test {
             check(checkoutTank(other))
         }
         val wallet = ledger.gems
-        val stageKillTarget = Techniques.abilityMissions[2].target
-        val bossStage = Techniques.abilityMissions[3].target
+        val stageKillTarget = TankAbilityRoster.get(frame, 2)!!.achievement.target
+        val bossStage = TankAbilityRoster.get(frame, 3)!!.achievement.target
         val run = UUID(74, 1)
         assertTrue(ledger.campaign.begin(run))
         fun award(stage: Int, tank: TankEvolution = frame, kills: Int = 0, bosses: Int = 0) =
@@ -132,7 +132,7 @@ class Fleet74Test {
         assertTrue(award(1, kills = stageKillTarget - 1))
         assertFalse(ledger.abilityUnlocked(frame, 1))
         assertFalse(ledger.abilityUnlocked(frame, 2))
-        assertTrue(award(2, other, kills = stageKillTarget))
+        assertTrue(award(2, other, kills = TankAbilityRoster.get(other, 2)!!.achievement.target))
         assertTrue(ledger.abilityUnlocked(other, 2))
         assertFalse(ledger.abilityUnlocked(frame, 2))
         assertTrue(award(3))

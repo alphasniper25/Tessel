@@ -16,6 +16,7 @@ import dev.david.tessel.core.content.PassiveExpansion
 import dev.david.tessel.core.content.ExpansionProfile
 import dev.david.tessel.core.content.TankFitting
 import dev.david.tessel.core.content.Techniques
+import dev.david.tessel.core.content.TankAbilityRoster
 import dev.david.tessel.core.content.TankMastery
 import dev.david.tessel.core.content.TankEvolution
 import dev.david.tessel.core.content.Upgrades
@@ -379,7 +380,8 @@ class Ledger {
             changed+=prestigeLimit(frame)-level(frame)
             framePrestige[frame.ordinal]=prestigeLimit(frame)
             changed+=completeTankLevels(frame)
-            for (choice in 1 until Techniques.unlockLevels.size) {
+            for (ability in TankAbilityRoster.forClass(frame)) {
+                val choice = ability.choice
                 if (!abilityUnlocked(frame,choice)) {
                     campaign.unlockAbility(frame,choice)
                     changed++
@@ -561,7 +563,7 @@ class Ledger {
     fun rank(track:GeneralTrack)=repeatRanks[track.ordinal]
     fun gates(track:GeneralTrack)=repeatGates[track.ordinal]
     private fun abilityLevel(f:TankEvolution)=if(level(f)>0)10 else CampaignBook.level(campaign.experience(f))
-    fun abilityUnlocked(f: TankEvolution, choice: Int): Boolean {
+    private fun legacyAbilityUnlocked(f: TankEvolution, choice: Int): Boolean {
         val mission = Techniques.abilityMissions.getOrNull(choice) ?: return false
         if (!ownsTank(f)) return false
         if (choice == 0 || campaign.ownsAbility(f, choice)) return true
@@ -574,22 +576,49 @@ class Ledger {
         return if (choice == 3) freeLevel && flightGoal
             else freeLevel || tankLevel >= Techniques.earlyLevels[choice] && flightGoal
     }
-    fun canBuyAbility(f: TankEvolution, choice: Int): Boolean =
-        choice in 1 until Techniques.unlockGems.size && ownsTank(f) && !abilityUnlocked(f, choice) &&
-            canSpendAccount(DepotCurrency.GEMS, Techniques.unlockGems[choice])
-    fun buyAbility(f:TankEvolution,choice:Int):Boolean {
-        if(!canBuyAbility(f,choice) || !spendAccount(gems = Techniques.unlockGems[choice]))return false
-        campaign.unlockAbility(f,choice)
+    private fun migrateAbilityUnlocks() {
+        for (frame in TankEvolution.entries) for (ability in TankAbilityRoster.forClass(frame)) {
+            if (legacyAbilityUnlocked(frame, ability.choice)) campaign.unlockAbility(frame, ability.choice)
+        }
+    }
+
+    fun abilityUnlocked(f: TankEvolution, choice: Int): Boolean =
+        TankAbilityRoster.get(f, choice) != null && ownsTank(f) && campaign.ownsAbility(f, choice)
+
+    fun canBuyAbility(f: TankEvolution, choice: Int): Boolean {
+        val ability = TankAbilityRoster.get(f, choice) ?: return false
+        return ownsTank(f) && !campaign.ownsAbility(f, choice) && !infiniteGems &&
+            canSpendAccount(DepotCurrency.GEMS, ability.gems)
+    }
+
+    fun buyAbility(f: TankEvolution, choice: Int): Boolean {
+        val ability = TankAbilityRoster.get(f, choice) ?: return false
+        if (!canBuyAbility(f, choice) || !spendAccount(gems = ability.gems)) return false
+        campaign.unlockAbility(f, choice)
         return true
     }
+
+    /** Difference after applying the same scoped cap and diminishing returns as combat. */
+    fun classLevelMovementBonus(f: TankEvolution): Float {
+        if (mobilityFromPlay(f) == 0 || !ownsTank(f)) return 0f
+        val effect = ExpansionEffect.MOBILITY
+        return equippedProfile(emptyMap(), includeGeneralResearch = false).factor(f, effect) -
+            equippedProfile(emptyMap(), includeGeneralResearch = false, includeClassExperience = false).factor(f, effect)
+    }
     val expansionProfile get() = equippedProfile(emptyMap())
-    fun equippedProfile(loadouts: Map<TankEvolution,TankLoadout>, includeGeneralResearch: Boolean = true):ExpansionProfile {
+    fun equippedProfile(
+        loadouts: Map<TankEvolution, TankLoadout>, includeGeneralResearch: Boolean = true,
+        includeClassExperience: Boolean = true,
+    ): ExpansionProfile {
         val owned = if (includeGeneralResearch) expansions else expansions.filterNotTo(mutableSetOf()) {
             PassiveExpansion.node(it)?.sector == PassiveExpansion.UNIVERSAL
         }
         return ExpansionProfile.fromOwned(owned,GeneralTrack.entries.map {
         if (includeGeneralResearch) effectiveRank(it) + OrganicResearch.prestigeCounts(generalPrestige) else 0
-    },critTraining=if (!includeGeneralResearch) 0 else (generalPrestige*B.Organic.critPointsPerPrestige + GeneralTrack.entries.sumOf { if(it.effect==null) 0 else effectiveRank(it).coerceAtMost(cycleRanks) } * B.Organic.critPointsPerCycle / (cycleRanks*GeneralProgress.LEGACY_TRACKS)).coerceAtMost(95),abilityEnabled={f->loadouts[f]?.equipped(TankLoadout.ABILITY)!=false},
+    },critTraining=if (!includeGeneralResearch) 0 else (generalPrestige*B.Organic.critPointsPerPrestige + GeneralTrack.entries.sumOf { if(it.effect==null) 0 else effectiveRank(it).coerceAtMost(cycleRanks) } * B.Organic.critPointsPerCycle / (cycleRanks*GeneralProgress.LEGACY_TRACKS)).coerceAtMost(95),abilityEnabled={ f ->
+            val kit = loadouts[f] ?: TankLoadout.DEFAULT
+            kit.equipped(TankLoadout.ABILITY) && abilityUnlocked(f, kit.ability)
+        },
         prestigePower={f->OrganicResearch.prestigeCounts(level(f))}, alternate={f->loadouts[f]?.modeIndex(f)==1},
         loadFlags={f->
             val kit=loadouts[f] ?: TankLoadout.DEFAULT
@@ -600,7 +629,7 @@ class Ledger {
         val bridge = OrganicResearch.bridges.sumOf { if (it.effect == effect && it.applies(frame) && ownsBridge(it)) it.counts else 0 }
         val old = if (effect in TankMastery.effects) (veteranRank(frame,effect) - masteryRank(frame,effect)).coerceAtLeast(0) else 0
         old + bridge.coerceAtMost(B.Organic.bridgeStackCap) + when(effect){
-            ExpansionEffect.MOBILITY -> mobilityFromPlay(frame)
+            ExpansionEffect.MOBILITY -> if (includeClassExperience) mobilityFromPlay(frame) else 0
             else -> 0
         }
     }
@@ -956,7 +985,7 @@ class Ledger {
 
     private fun writeLegacy(): ByteArray {
         val hasBaseline = accountXpAtReset != 0L || campaign.hasEditions
-        val hasAbility=hasBaseline || campaign.hasAbilityProgress
+        val hasAbility=hasBaseline || campaign.hasAbilityProgress || TankEvolution.entries.any(::ownsTank)
         val hasCollection=campaign.hasCollection || hasAbility
         val hasTraining=hasCollection || purchaseWallet!=null || usedTankUpgrades.any{it>0}
         val buf = ByteBuffer.allocate(8 + CampaignBook.EDITION_BYTES + CampaignBook.FRAMES*2 + 65 + STORED_FRAMES + CampaignBook.BYTES + V7_EXTRA + 352 + (GeneralTrack.entries.size-GeneralProgress.LEGACY_TRACKS)*8 + Bestiary.size * 16 + runs.size * RUN_BYTES + expansions.sumOf{1+it.length}).order(ByteOrder.LITTLE_ENDIAN)
@@ -1158,6 +1187,7 @@ class Ledger {
                     l.cosmeticOwned=mask;l.garageMigrated=flag==1;l.lastDailyDay=buf.long;l.dailyIndex=buf.int
                     require(l.lastDailyDay>=-1L&&l.dailyIndex in DepotCatalog.daily.indices&&buf.remaining()==tail(format))
                 }
+                var legacyAbilityBook = true
                 if(format>=5){
                     val tanks=(1L shl TankEvolution.entries.size)-1
                     val cards=(1L shl Upgrades.count)-1
@@ -1201,12 +1231,13 @@ class Ledger {
                         l.creditedGems=buf.long.also{require(it>=0)}
                     }
                     if(format>=12)l.campaign.readCollection(buf)
-                    if(format>=13)l.campaign.readAbilityProgress(buf)
+                    if(format>=13)legacyAbilityBook=l.campaign.readAbilityProgress(buf)
                     if(format>=14)l.accountXpAtReset=buf.long.also{require(it in (if(format >= 15) -1_000_000_000_000L else 0L)..1_000_000_000_000L)}
                     if(format>=16)l.campaign.readEditions(buf)
                     require(buf.remaining()==0)
                 }
                 if (format < 7) l.importVeteran()
+                if (legacyAbilityBook) l.migrateAbilityUnlocks()
                 l
             } catch (_: BufferUnderflowException) {
                 null

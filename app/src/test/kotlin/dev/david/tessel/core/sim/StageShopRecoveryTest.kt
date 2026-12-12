@@ -134,6 +134,7 @@ class StageShopRecoveryTest {
     @Test fun gemBundleAndLoadoutRetainOwnershipAndEnforcePrerequisites(){
         val l=Ledger().apply{grantTestCurrency(0,1000);check(buyTankCore());check(unlockTank(TankEvolution.BASIC))}
         val f=TankEvolution.BASIC;val effect=ExpansionEffect.POWER
+        assertTrue(l.buyAbility(f,0))
         val id=TankMastery.id(f,effect,1);val price=l.masteryPrice(f,id)!!
         val old=l.gems;assertTrue(l.buyMasteryWithGate(f,id));assertEquals(old-price,l.gems)
         assertFalse(l.buyMasteryWithGate(f,id));assertFalse(l.buyMasteryWithGate(f,TankMastery.id(f,effect,9)))

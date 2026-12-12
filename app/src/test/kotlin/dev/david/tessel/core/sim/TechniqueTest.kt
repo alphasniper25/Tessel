@@ -43,6 +43,7 @@ class TechniqueTest{
         assertTrue(l.buyExpansion(PassiveExpansion.root(0)))
         assertTrue(l.buyExpansion(PassiveExpansion.root(PassiveExpansion.familyId(f))))
         assertTrue(l.buyTankCore());assertTrue(l.unlockTank(f))
+        assertTrue(l.buyAbility(f,0))
         assertEquals(1,l.expansionProfile.techniqueRank(f))
         assertFalse(l.buyTankResearch(f,Techniques.rankId(f,3)))
         for(rank in 2..3){
@@ -194,7 +195,7 @@ class TechniqueTest{
         assertTrue(l.checkoutTank(f))
         val kit=mapOf(f to TankLoadout(ability=1))
         assertEquals(0,l.equippedProfile(kit).choice(f))
-        repeat(3){assertTrue(l.buyTankLevel(l.tankLevelQuote(f)!!))}
+        assertTrue(l.buyAbility(f,1))
         assertTrue(l.abilityUnlocked(f,1));assertFalse(l.abilityUnlocked(f,2))
         val w=World(seed=70)
         w.spawning=false
@@ -307,6 +308,9 @@ class TechniqueTest{
         val l=Ledger();l.setTestWallet(true,true)
         val f=TankEvolution.BASIC
         l.prepareAncestors(f);assertTrue(l.unlockTank(f))
+        val run = java.util.UUID(453, 45)
+        assertTrue(l.campaign.begin(run))
+        assertTrue(l.campaign.award(dev.david.tessel.core.stats.StageReceipt(run,1,f,1,0,0),0))
         assertEquals(1,l.expansionProfile.techniqueRank(f))
         assertFalse(l.buyTankResearch(f,Techniques.rankId(f,3)))
         for(rank in 2..Techniques.MAX_RANK)assertTrue(l.buyTankResearch(f,Techniques.rankId(f,rank)))

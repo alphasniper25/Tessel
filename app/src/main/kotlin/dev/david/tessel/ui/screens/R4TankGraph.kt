@@ -10,6 +10,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -29,6 +30,10 @@ import dev.david.tessel.core.equipment.ArsenalLoadout
 import dev.david.tessel.core.stats.CampaignBook
 import dev.david.tessel.core.stats.Ledger
 import dev.david.tessel.ui.theme.Theme
+import java.util.Locale
+
+internal fun classMovementBonusLabel(bonus: Float) =
+    String.format(Locale.ROOT, "Class levels · +%.2f%% movement", (bonus * 100f).coerceAtLeast(0f))
 
 // Coordinates from the approved schematic. The enum owns every connection and progression rule.
 private fun position(frame: TankEvolution): Offset = when (frame) {
@@ -146,7 +151,7 @@ internal fun R4TankInspector(
     onTraining: () -> Unit,
     onBasic: () -> Unit,
     modifier: Modifier = Modifier,
-    ability: Int = 0,
+    ability: Int? = null,
 ) {
     val colors=Theme.colors
     val xp=ledger.campaign.experience(frame)
@@ -166,11 +171,15 @@ internal fun R4TankInspector(
             Box(Modifier.fillMaxWidth().height(5.dp).background(colors.track,CircleShape).progressSemantics(fraction)) {
                 Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(colors.accent,CircleShape))
             }
-            val technique = Techniques.of(frame, ability)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                AbilityIcon(technique, colors.accent, Modifier.size(19.dp))
-                FitText(technique.name, 12f, colors.ink, Modifier.weight(1f))
-            }
+            FitText(classMovementBonusLabel(remember(ledger, frame) { ledger.classLevelMovementBonus(frame) }),
+                12f, colors.ink2, Modifier.fillMaxWidth())
+            if (ability != null) {
+                val technique = Techniques.of(frame, ability)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    AbilityIcon(technique, colors.accent, Modifier.size(19.dp))
+                    FitText(technique.name, 12f, colors.ink, Modifier.weight(1f))
+                }
+            } else FitText("No ability equipped", 12f, colors.ink2, Modifier.fillMaxWidth())
             if(stage!=null) {
                 val classes = TankEvolution.options(frame,stage).size
                 FitText("Stage $stage · $classes classes",12f,colors.ink2,Modifier.fillMaxWidth())

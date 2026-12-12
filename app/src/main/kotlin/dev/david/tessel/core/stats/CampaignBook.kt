@@ -2,7 +2,8 @@ package dev.david.tessel.core.stats
 
 import dev.david.tessel.core.balance.GameBalance.Playtest as Rules
 import dev.david.tessel.core.content.TankEvolution
-import dev.david.tessel.core.content.Techniques
+import dev.david.tessel.core.content.ClassAbilityProgress
+import dev.david.tessel.core.content.TankAbilityRoster
 import java.nio.ByteBuffer
 import java.util.UUID
 
@@ -29,6 +30,9 @@ class CampaignBook {
         const val LOG_TYPES=64
         const val BYTES = V8_BYTES + SLOTS * (12+4+LOG_TYPES*2) + 16 + 8 + 3 * 8 + 3 * 8
         private const val LIMIT = 1_000_000_000_000L
+        private const val ABILITY_BYTES = FRAMES * 2
+        private const val ABILITY_BOOK_V2 = 0xa2
+        private const val BOSS_INTERVAL = 5
         val levels = with(Rules.Xp){intArrayOf(level1,level2,level3,level4,level5,level6,level7,level8,level9,level10)}
         fun level(xp:Int) = levels.count { it<=xp }.coerceAtLeast(1)
         fun levelProgress(xp:Int):TankLevelProgress {
@@ -56,18 +60,52 @@ class CampaignBook {
     private val xp=IntArray(FRAMES)
     private val flightStages=IntArray(FRAMES)
     private val abilityEntitlements=IntArray(FRAMES)
+    private val bestAbilityKills=IntArray(FRAMES)
+    private val deepestAbilityBoss=IntArray(FRAMES)
     fun stagesWith(f:TankEvolution)=flightStages[f.ordinal]
+    internal fun abilityProgress(f: TankEvolution) = ClassAbilityProgress(
+        stagesWith(f), bestAbilityKills[f.ordinal], deepestAbilityBoss[f.ordinal] * BOSS_INTERVAL,
+    )
     fun ownsAbility(f:TankEvolution,choice:Int)=abilityEntitlements[f.ordinal] and (1 shl choice)!=0
     internal fun unlockAbility(f:TankEvolution,choice:Int){abilityEntitlements[f.ordinal]=abilityEntitlements[f.ordinal] or (1 shl choice)}
     val hasAbilityProgress get()=flightStages.any{it>0} || abilityEntitlements.any{it!=0}
-    fun writeAbilityProgress(b:ByteBuffer){
-        for(i in flightStages.indices)b.put(flightStages[i].toByte()).put(abilityEntitlements[i].toByte())
-    }
-    fun readAbilityProgress(b:ByteBuffer){
-        for(i in flightStages.indices){
-            flightStages[i]=(b.get().toInt() and 255).also{require(it<=8)}
-            abilityEntitlements[i]=(b.get().toInt() and 255).also{require(it and 14==it)}
+
+    // The existing 128-byte extension has room for 33 three-byte class records.
+    // Prior builds only used the first 33 of 64 reserved slots. Keep all later offsets stable.
+    fun writeAbilityProgress(b: ByteBuffer) {
+        check(TankEvolution.entries.size * 3 < ABILITY_BYTES)
+        val start = b.position()
+        for (frame in TankEvolution.entries) {
+            val i = frame.ordinal
+            b.put(flightStages[i].toByte()).put(bestAbilityKills[i].toByte())
+                .put((abilityEntitlements[i] or (deepestAbilityBoss[i] shl 4)).toByte())
         }
+        while (b.position() < start + ABILITY_BYTES - 1) b.put(0)
+        b.put(ABILITY_BOOK_V2.toByte())
+    }
+
+    /** True for the original flight-stage/entitlement records, which need legacy unlock migration. */
+    fun readAbilityProgress(b: ByteBuffer): Boolean {
+        val end = b.position() + ABILITY_BYTES
+        require(end <= b.limit())
+        if ((b.get(end - 1).toInt() and 255) == ABILITY_BOOK_V2) {
+            for (frame in TankEvolution.entries) {
+                val i = frame.ordinal
+                flightStages[i] = (b.get().toInt() and 255).also { require(it <= 8) }
+                bestAbilityKills[i] = (b.get().toInt() and 255).also { require(it <= 127) }
+                val packed = b.get().toInt() and 255
+                abilityEntitlements[i] = packed and 15
+                deepestAbilityBoss[i] = (packed ushr 4).also { require(it <= 50 / BOSS_INTERVAL) }
+            }
+            while (b.position() < end - 1) require(b.get().toInt() == 0)
+            b.get()
+            return false
+        }
+        for (i in flightStages.indices) {
+            flightStages[i] = (b.get().toInt() and 255).also { require(it <= 8) }
+            abilityEntitlements[i] = (b.get().toInt() and 255).also { require(it and 14 == it) }
+        }
+        return true
     }
     private val total=LongArray(3)
     private val daily=LongArray(3)
@@ -93,6 +131,8 @@ class CampaignBook {
         xp.fill(0)
         flightStages.fill(0)
         abilityEntitlements.fill(0)
+        bestAbilityKills.fill(0)
+        deepestAbilityBoss.fill(0)
     }
     fun resetXp(f:TankEvolution){xp[f.ordinal]=0}
     var featuredOwned=0L; private set
@@ -221,10 +261,14 @@ class CampaignBook {
             e.stage=receipt.stage
             val i=receipt.frame.ordinal
             if (receipt.xp > 0) {
-                val clears = (flightStages[i] + 1).coerceAtMost(8)
-                flightStages[i] = clears
-                for ((choice, mission) in Techniques.abilityMissions.withIndex()) {
-                    if (mission.completed(clears, receipt.stage, e.kills, e.bosses)) unlockAbility(receipt.frame, choice)
+                flightStages[i] = (flightStages[i] + 1).coerceAtMost(8)
+                bestAbilityKills[i] = maxOf(bestAbilityKills[i], e.kills.coerceAtMost(127))
+                if (e.bosses > 0) deepestAbilityBoss[i] = maxOf(deepestAbilityBoss[i], receipt.stage / BOSS_INTERVAL)
+                val progress = abilityProgress(receipt.frame)
+                for (ability in TankAbilityRoster.forClass(receipt.frame)) {
+                    if (ability.achievement.achieved(progress) >= ability.achievement.target) {
+                        unlockAbility(receipt.frame, ability.choice)
+                    }
                 }
             }
         }
@@ -326,5 +370,5 @@ class CampaignBook {
             equipped[slot]=index
         }
     }
-    fun copy()=CampaignBook().also{val b=ByteBuffer.allocate(BYTES+33+EDITION_BYTES);write(b);writeCollection(b);writeEditions(b);b.flip();it.read(b,12);it.readCollection(b);it.readEditions(b);flightStages.copyInto(it.flightStages);abilityEntitlements.copyInto(it.abilityEntitlements)}
+    fun copy()=CampaignBook().also{val b=ByteBuffer.allocate(BYTES+33+EDITION_BYTES);write(b);writeCollection(b);writeEditions(b);b.flip();it.read(b,12);it.readCollection(b);it.readEditions(b);flightStages.copyInto(it.flightStages);abilityEntitlements.copyInto(it.abilityEntitlements);bestAbilityKills.copyInto(it.bestAbilityKills);deepestAbilityBoss.copyInto(it.deepestAbilityBoss)}
 }

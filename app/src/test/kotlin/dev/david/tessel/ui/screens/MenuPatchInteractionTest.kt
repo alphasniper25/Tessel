@@ -274,7 +274,11 @@ class MenuPatchInteractionTest{
     @Config(qualifiers="w740dp-h320dp-land-night-240dpi")
     fun tankTrainingShowsMissionCostsAndEquipsOwnedAbilitiesOnTheCompactScreen() {
         val frame = TankEvolution.BASIC
-        val ledger = Ledger().apply { grantTestCurrency(0, 1000); check(checkoutTank(frame)) }
+        val ledger = Ledger().apply {
+            grantTestCurrency(0, 1000)
+            check(checkoutTank(frame))
+            check(buyAbility(frame, 0))
+        }
         var state by mutableStateOf(ledger.copy())
         var kits by mutableStateOf(mapOf(frame to TankLoadout(alternate = true)))
         ui.setContent { TesselTheme {
@@ -291,7 +295,11 @@ class MenuPatchInteractionTest{
         ui.onNodeWithTag("selected-tank-preview").assertIsDisplayed()
         ui.onNodeWithTag("tank-next-stats").assertIsDisplayed().performClick()
         ui.onNodeWithTag("tank-ability-2").assertIsDisplayed().performClick()
-        ui.onNodeWithText(Techniques.abilityMissions[2].requirement(frame, 0)).assertIsDisplayed()
+        val ability = TankAbilityRoster.get(frame, 2)!!
+        ui.onNodeWithText(ability.achievement.requirement(frame)).performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("0 / ${ability.achievement.target} · ${ability.gems} Gems to unlock early")
+            .performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("Class levels · +0.00% movement").assertExists()
         ui.onNodeWithTag("unlock-tank-ability").assertIsDisplayed().assertIsEnabled().performClick()
         ui.runOnIdle {
             assertEquals(2, ledger.equippedProfile(kits).choice(frame))

@@ -189,6 +189,7 @@ class ScreenshotsProgression{
         val tally=dev.david.tessel.core.stats.Tally()
         tally.discover(TankEvolution.OVERSEER);l.merge(tally)
         l.prepareAncestors(TankEvolution.OVERSEER);check(l.ownsTank(TankEvolution.OVERSEER))
+        check(l.buyAbility(TankEvolution.OVERSEER,0))
         check(l.expansionProfile.techniqueRank(TankEvolution.OVERSEER)==1)
         var state by mutableStateOf(l.copy())
         compose.setContent{TesselTheme{

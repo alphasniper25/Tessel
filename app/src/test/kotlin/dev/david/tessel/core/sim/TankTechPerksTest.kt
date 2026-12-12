@@ -13,7 +13,7 @@ class TankTechPerksTest {
     private val basic=TankEvolution.BASIC
     private val input=Array(MAX_PLAYERS){PlayerInput()}
 
-    @Test fun oneUnlockChargesOnceAndIncludesTheAbilityOnExistingAccounts(){
+    @Test fun classUnlockAndActiveAbilityChargeSeparately(){
         val l=Ledger()
         val price=l.tankCheckoutPrice(basic)
         l.grantTestCurrency(0,price-1)
@@ -25,11 +25,12 @@ class TankTechPerksTest {
         assertEquals(0,l.gems)
         assertFalse(l.checkoutTank(basic))
         assertFalse(Techniques.rankId(basic,1) in l.expansions)
-        assertEquals(1,Ledger.read(l.write())!!.expansionProfile.techniqueRank(basic))
+        assertEquals(0,Ledger.read(l.write())!!.expansionProfile.techniqueRank(basic))
         assertEquals(0,l.expansionProfile.techniqueRank(TankEvolution.TWIN))
         val disabled=mapOf(basic to TankLoadout.DEFAULT.toggle(TankLoadout.ABILITY))
         assertEquals(0,l.equippedProfile(disabled).techniqueRank(basic))
         l.grantTestCurrency(0,500)
+        assertTrue(l.buyAbility(basic,0))
         val rank2=Techniques.rankId(basic,2)
         assertFalse(l.buyTankResearch(basic,Techniques.rankId(basic,1)))
         assertTrue(l.buyTankResearch(basic,rank2))

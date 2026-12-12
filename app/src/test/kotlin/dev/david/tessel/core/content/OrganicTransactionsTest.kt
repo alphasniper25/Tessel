@@ -91,7 +91,8 @@ class OrganicTransactionsTest {
         // A legal Build 55 account could unlock a regular type directly.
         val data=l.expansions.filterNot{it==OrganicResearch.root(TankEvolution.OVERSEER)||it==OrganicResearch.root(TankEvolution.SNIPER)}.toSet()
         Ledger::class.java.getDeclaredField("expansions").apply{isAccessible=true}.set(l,data)
-        val bytes=l.write().let{it.copyOf(it.size-(Ledger.V7_EXTRA+dev.david.tessel.core.stats.CampaignBook.BYTES))};bytes[2]=6
+        val added = dev.david.tessel.core.stats.CampaignBook.FRAMES * 2 + 33 + 32 + 64
+        val bytes=l.write().let{it.copyOf(it.size-(Ledger.V7_EXTRA+dev.david.tessel.core.stats.CampaignBook.BYTES+added))};bytes[2]=6
         val old=Ledger.read(bytes)!!;assertTrue(old.ownsTank(f));assertFalse(old.ownsTank(TankEvolution.OVERSEER))
         val map=TankSpecializationMap.network(old);val orphan=TankSpecializationMap.root(f)
         assertTrue(map.overviewEdges.any{it.b==orphan.key})
