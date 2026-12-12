@@ -98,6 +98,7 @@ internal fun TesselApp(
     onStart: (() -> Unit)?,
     playtestProfile:Boolean=false,switchProfile:(()->Unit)?=null,
     arsenal: ArsenalStore? = null,
+    initialDeveloperAccount: Boolean = false,
 ) {
     val c = Theme.colors
     val settings by store.settings.collectAsState()
@@ -154,7 +155,8 @@ internal fun TesselApp(
     }
     var treeOpen by rememberSaveable { mutableStateOf(false) }
     var playOpen by remember { mutableStateOf(false) }
-    var devOpen by rememberSaveable { mutableStateOf(false) }
+    var devOpen by rememberSaveable { mutableStateOf(initialDeveloperAccount) }
+    LaunchedEffect(initialDeveloperAccount) { if (initialDeveloperAccount) devOpen = true }
     var minutesOpen by remember { mutableStateOf(false) }
     val training by game.training.collectAsState()
     var trainingMenu by rememberSaveable { mutableStateOf(false) }
@@ -558,6 +560,7 @@ internal fun TesselApp(
                 equipmentLab = mode==Mode.HOME,
                 developerCrateStore = arsenal.takeIf { settings.devUnlocked && playtestProfile &&
                     mode == Mode.HOME && lobbyState == LobbyState.Idle && !lobbyOpen },
+                initialAccount = initialDeveloperAccount,
                 inRun = mode != Mode.HOME,
                 onChange = store::update,
                 onBreakNow = {

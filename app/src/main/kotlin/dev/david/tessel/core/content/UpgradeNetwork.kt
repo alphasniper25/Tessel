@@ -49,38 +49,17 @@ class UpgradeNetwork(
         const val MAX_VISUAL_RADIUS = NODE_RADIUS * 2f
         const val STEP = 52f
         const val EDGE_CLEARANCE = MAX_VISUAL_RADIUS
-        const val LABEL_HALF_WIDTH = 82f
-        const val LABEL_HALF_HEIGHT = 14f
-        private val labels = mapOf(
-            CardFamily.GUN to UpgradeMapPoint(169f, -21f),
-            CardFamily.RAM to UpgradeMapPoint(99f, 115f),
-            CardFamily.ECONOMY to UpgradeMapPoint(-99f, 132f),
-            CardFamily.MOBILITY to UpgradeMapPoint(-166f, 38f),
-            CardFamily.HEALTH to UpgradeMapPoint(-139f, -92f),
-        )
-        private val directions = listOf(Cell(1, 0), Cell(0, 1), Cell(-1, 1), Cell(-1, 0), Cell(0, -1), Cell(1, -1))
+        const val LABEL_HALF_WIDTH = 67f
+        const val LABEL_HALF_HEIGHT = 17f
+        private const val JUNCTION_RADIUS = 64f
+        private const val FIRST_RADIUS = 185f
+        private const val FAMILY_GAP = .115f
         private val order = listOf(CardFamily.GUN, CardFamily.RAM, CardFamily.ECONOMY, CardFamily.MOBILITY, CardFamily.HEALTH)
 
-        private data class Cell(val q: Int, val r: Int) {
-            val x: Float get() = STEP * (q + r * .5f)
-            val y: Float get() = STEP * (r * .8660254f)
-            val point: UpgradeMapPoint get() {
-                if (q == 0 && r == 0) return UpgradeMapPoint(0f, 0f)
-                val jitterX = ((q * 37 + r * 17) and 7) / 3.5f - 1f
-                val jitterY = ((q * 13 + r * 29) and 7) / 3.5f - 1f
-                return UpgradeMapPoint(x + jitterX, y + jitterY)
-            }
-            val radius: Float get() = hypot(x, y)
-            fun next(offset: Cell) = Cell(q + offset.q, r + offset.r)
-        }
+        private fun point(radius: Float, angle: Float) =
+            UpgradeMapPoint(radius * cos(angle), radius * sin(angle))
 
-        private data class Rank(val id: Int, val index: Int)
-        private data class Placed(val rank: Rank, val cell: Cell, val parent: Cell)
-        private data class Growth(
-            val family: CardFamily, val seed: Cell, val pending: ArrayDeque<Rank>,
-            val placed: MutableList<Placed> = mutableListOf(),
-        )
-        private data class Placement(val growth: Growth, val cell: Cell, val parent: Cell, val score: Float)
+        private fun weight(capacity: Int) = capacity.toFloat().pow(.72f) + 1.4f
 
         // Offers never determine which lanes or nodes exist.
         @Suppress("UNUSED_PARAMETER")
@@ -112,103 +91,102 @@ class UpgradeNetwork(
                 }
                 if (ids.isEmpty()) null else family to ids
             }
-            val hub = Cell(0, 0)
-            val growth = groups.map { (family, ids) ->
-                val seed = directions[order.indexOf(family)]
-                val pending = ArrayDeque(buildList {
-                    for (rank in 1..ids.maxOf(::capacity)) {
-                        for (id in ids) if (capacity(id) >= rank) add(Rank(id, rank))
+            // The classic layout (80d0a95) gives every stat its own angular
+            // lane, with radial entrances off a shared polygonal family trunk.
+            fun baseline(id: Int) = if (utility(id)) capacity(id) else Upgrades.runCap(id, expandedSolo)
+            fun laneWeight(id: Int) = weight(baseline(id)) + 1.7f * sqrt((capacity(id) - baseline(id)).coerceAtLeast(0).toFloat())
+            val totalWeight = groups.sumOf { (_, ids) -> ids.sumOf { laneWeight(it).toDouble() } }.toFloat()
+            val usableAngle = 2f * PI.toFloat() - FAMILY_GAP * groups.size
+            var cursor = -PI.toFloat() * .43f
+            val hub = UpgradeMapPoint(0f, 0f)
+            val unlabelled = groups.map { (family, ids) ->
+                val span = usableAngle * ids.sumOf { laneWeight(it).toDouble() }.toFloat() / totalWeight
+                val start = cursor + FAMILY_GAP * .5f
+                val middle = start + span * .5f
+                val joint = point(JUNCTION_RADIUS, middle)
+                val taps = mutableMapOf(middle to joint)
+                var angle = start
+                val lanes = ids.map { id ->
+                    val width = usableAngle * laneWeight(id) / totalWeight
+                    val mid = angle + width * .5f
+                    val tap = taps.getOrPut(mid) { point(JUNCTION_RADIUS, mid) }
+                    val ranks = capacity(id)
+                    val clearance = MAX_VISUAL_RADIUS + 3f
+                    var radius = max(FIRST_RADIUS, clearance / sin(width * .5f) + 1f)
+                    var tail = mid
+                    val nodes = ArrayList<UpgradeRankNode>(ranks)
+                    var direction = 1f
+                    // Radial row transitions and straight chords keep each
+                    // stat connected as its equipment ranks extend outward.
+                    while (nodes.size < ranks) {
+                        val boundary = if (direction > 0) angle + width else angle
+                        val margin = asin(clearance / radius)
+                        val stride = 2f * asin(STEP / (2f * radius))
+                        val reach = abs(boundary - tail) - margin
+                        val count = minOf(ranks - nodes.size, 7, 1 + floor((reach / stride).coerceAtLeast(0f)).toInt())
+                        repeat(count) { index ->
+                            val p = point(radius, tail + direction * stride * index)
+                            nodes += UpgradeRankNode(id, nodes.size + 1, p.x, p.y)
+                        }
+                        tail += direction * stride * (count - 1)
+                        if (count > 1 || direction < 0f) direction = -direction
+                        radius += STEP
                     }
-                })
-                Growth(family, seed, pending)
-            }
-            val labelCenters = growth.map { labels.getValue(it.family) }
-            val occupied = mutableSetOf(hub)
-            fun clearsLabels(cell: Cell): Boolean = labelCenters.none { label ->
-                val dx = (abs(cell.x - label.x) - LABEL_HALF_WIDTH).coerceAtLeast(0f)
-                val dy = (abs(cell.y - label.y) - LABEL_HALF_HEIGHT).coerceAtLeast(0f)
-                dx * dx + dy * dy < (MAX_VISUAL_RADIUS + 3f) * (MAX_VISUAL_RADIUS + 3f)
-            }
-            for (cluster in growth) {
-                val rank = cluster.pending.removeFirst()
-                cluster.placed += Placed(rank, cluster.seed, hub)
-                occupied += cluster.seed
-            }
-
-            // Reserve a connected, hub-centered disk independently of category
-            // demand. Large affinities fill the same envelope as smaller lanes.
-            val packing = occupied.toMutableSet()
-            val frontier = java.util.PriorityQueue(compareBy<Cell> { it.radius +
-                ((it.q * 19 + it.r * 11) and 15) * .32f }
-                .thenBy { it.q }.thenBy { it.r })
-            val discovered = packing.toMutableSet()
-            fun queueAround(cell: Cell) {
-                for (offset in directions) {
-                    val candidate = cell.next(offset)
-                    if (discovered.add(candidate) && clearsLabels(candidate)) frontier += candidate
+                    angle += width
+                    UpgradeLane(id, nodes, listOf(UpgradeMapEdge(tap, nodes.first().point)), baseline(id),
+                        nodes.zipWithNext { a, b -> listOf(UpgradeMapEdge(a.point, b.point)) })
                 }
+                val rail = taps.toSortedMap().values.zipWithNext { a, b -> UpgradeMapEdge(a, b) }
+                cursor += span + FAMILY_GAP
+                UpgradeBranch(family, joint.x, joint.y, joint.x, joint.y, lanes, listOf(UpgradeMapEdge(hub, joint)) + rail)
             }
-            packing.forEach(::queueAround)
-            repeat(growth.sumOf { it.pending.size }) {
-                val cell = frontier.remove()
-                packing += cell
-                queueAround(cell)
-            }
-            fun clear(cell: Cell) = cell in packing && cell !in occupied
+            val nodes = unlabelled.flatMap { it.lanes }.flatMap { it.nodes }
+            val branches = placeLabels(unlabelled, nodes)
+            val pad = MAX_VISUAL_RADIUS + 10f
+            val left = minOf(nodes.minOfOrNull { it.x }?.minus(pad) ?: -pad,
+                branches.minOfOrNull { it.labelX - LABEL_HALF_WIDTH } ?: 0f)
+            val right = maxOf(nodes.maxOfOrNull { it.x }?.plus(pad) ?: pad,
+                branches.maxOfOrNull { it.labelX + LABEL_HALF_WIDTH } ?: 0f)
+            val top = minOf(nodes.minOfOrNull { it.y }?.minus(pad) ?: -pad,
+                branches.minOfOrNull { it.labelY - LABEL_HALF_HEIGHT } ?: 0f)
+            val bottom = maxOf(nodes.maxOfOrNull { it.y }?.plus(pad) ?: pad,
+                branches.maxOfOrNull { it.labelY + LABEL_HALF_HEIGHT } ?: 0f)
+            return UpgradeNetwork(branches, right - left, bottom - top, (left + right) * .5f, (top + bottom) * .5f)
+        }
 
-            // A shared hex lattice makes separation and planarity structural. Each
-            // node enters through a free neighbor of the existing tree.
-            while (growth.any { it.pending.isNotEmpty() }) {
-                var best: Placement? = null
-                for (cluster in growth) {
-                    val rank = cluster.pending.firstOrNull() ?: continue
-                    fun consider(parents: List<Placed>) {
-                        for (parent in parents) for (direction in directions) {
-                            val cell = parent.cell.next(direction)
-                            if (!clear(cell)) continue
-                            val r = cell.radius
-                            val forward = (cell.x * cluster.seed.x + cell.y * cluster.seed.y) / STEP
-                            val turn = (r - forward) * .54f
-                            val groupBreak = if (parent.rank.id == rank.id) 0f else STEP * .19f
-                            val stagger = ((cell.q * 19 + cell.r * 11 + rank.id * 3) and 15) * 1.15f
-                            val score = r + turn + groupBreak + stagger
-                            if (score < (best?.score ?: Float.POSITIVE_INFINITY))
-                                best = Placement(cluster, cell, parent.cell, score)
+        private fun placeLabels(
+            branches: List<UpgradeBranch>, nodes: List<UpgradeRankNode>,
+        ): List<UpgradeBranch> {
+            val placed = mutableListOf<UpgradeMapPoint>()
+            fun distanceToLabel(at: UpgradeMapPoint, x: Float, y: Float) = hypot(
+                (abs(at.x - x) - LABEL_HALF_WIDTH).coerceAtLeast(0f),
+                (abs(at.y - y) - LABEL_HALF_HEIGHT).coerceAtLeast(0f),
+            )
+            return branches.map { branch ->
+                val angle = atan2(branch.y, branch.x)
+                fun clear(at: UpgradeMapPoint) =
+                    distanceToLabel(at, 0f, 0f) >= 26f &&
+                        placed.none { abs(it.x - at.x) < LABEL_HALF_WIDTH * 2f + 4f &&
+                            abs(it.y - at.y) < LABEL_HALF_HEIGHT * 2f + 4f } &&
+                        nodes.none { distanceToLabel(at, it.x, it.y) < MAX_VISUAL_RADIUS + 2f }
+                val label = sequence {
+                    for (radius in 110..230 step 12) {
+                        for (offset in listOf(0f, .14f, -.14f, .28f, -.28f, .42f, -.42f, .56f, -.56f, .70f, -.70f)) {
+                            yield(point(radius.toFloat(), angle + offset))
                         }
                     }
-                    val previous = best
-                    consider(cluster.placed)
-                    // A dense neighboring cluster can enclose a small family.
-                    // Continue from the exposed rim via a grouping link.
-                    if (best === previous && cluster.placed.none { node ->
-                            directions.any { clear(node.cell.next(it)) }
-                        }) consider(growth.flatMap { it.placed })
-                }
-                val next = checkNotNull(best)
-                next.growth.placed += Placed(next.growth.pending.removeFirst(), next.cell, next.parent)
-                occupied += next.cell
-            }
-            val ranksByCell = growth.flatMap { it.placed }.associate { it.cell to it.rank.id }
-            val branches = growth.map { cluster ->
-                val root = cluster.placed.first()
-                fun edge(node: Placed) = UpgradeMapEdge(node.parent.point, node.cell.point,
-                    grouping = ranksByCell[node.parent] != node.rank.id)
-                val lanes = cluster.placed.groupBy { it.rank.id }.map { (id, placed) ->
-                    val nodes = placed.map {
-                        val point = it.cell.point
-                        UpgradeRankNode(id, it.rank.index, point.x, point.y)
+                    for (radius in 98..182 step 12) {
+                        for (offset in listOf(.84f, -.84f, .98f, -.98f, 1.12f, -1.12f)) {
+                            yield(point(radius.toFloat(), angle + offset))
+                        }
                     }
-                    val entrance = placed.first().takeUnless { it === root }?.let { listOf(edge(it)) }.orEmpty()
-                    val baseline = if (utility(id)) capacity(id) else Upgrades.runCap(id, expandedSolo)
-                    UpgradeLane(id, nodes, entrance, baseline, placed.drop(1).map { listOf(edge(it)) })
-                }
-                val label = labels.getValue(cluster.family)
-                val center = root.cell.point
-                UpgradeBranch(cluster.family, center.x, center.y, label.x, label.y, lanes, listOf(edge(root)))
+                    // Rare asymmetric loadouts can occupy every inner pocket.
+                    // Keep the label on its own radial heading if it needs room outside.
+                    for (radius in generateSequence(242f) { it + 12f }) yield(point(radius, angle))
+                }.first(::clear)
+                placed += label
+                branch.copy(labelX = label.x, labelY = label.y)
             }
-            val radius = maxOf(occupied.maxOf { hypot(it.point.x, it.point.y) } + MAX_VISUAL_RADIUS + 8f,
-                labelCenters.maxOfOrNull { hypot(abs(it.x) + LABEL_HALF_WIDTH, abs(it.y) + LABEL_HALF_HEIGHT) } ?: 0f)
-            return UpgradeNetwork(branches, radius * 2f, radius * 2f)
         }
 
     }

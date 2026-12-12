@@ -9,10 +9,10 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SkillTreeEconomyTest {
-    private fun shop(stage: Int = 6): World = World(71).apply {
-        reset(1, 71, Difficulty.NORMAL)
+    private fun shop(stage: Int = 6, difficulty: Difficulty = Difficulty.NORMAL): World = World(71).apply {
+        reset(1, 71, difficulty)
         enableExpandedSoloSkills()
-        adopt(40, stage, Phase.SHOP, 0, 1, Difficulty.NORMAL, -1, 0f)
+        adopt(40, stage, Phase.SHOP, 0, 1, difficulty, -1, 0f)
         players.coins[0] = 100_000
         shop.open(this)
     }
@@ -136,8 +136,21 @@ class SkillTreeEconomyTest {
         assertEquals(listOf(CardRarity.UNCOMMON, CardRarity.UNCOMMON), w.shop.ownedRarities(w, 0, id))
     }
 
-    @Test fun soldOutNewRanksStillAllowDirectPromotions() {
-        val w = shop(49)
+    @Test fun soldOutNewRanksStillAllowDirectPromotions() = checkSoldOutPromotions(shop(49))
+
+    @Test fun hardStage25DistinguishesSoldOutRanksFromExhaustedProgression() {
+        val w = shop(25, Difficulty.HARD)
+        resolveShopReward(w)
+        assertTrue(w.shop.eligibleOfferCount(w, 0) >= SHOP_SLOTS)
+        repeat(SHOP_SLOTS) { assertTrue(w.shop.canBuy(w, 0, it)) }
+        checkSoldOutPromotions(w)
+    }
+
+    private fun resolveShopReward(w: World) {
+        while (w.shop.perkPending(0)) assertTrue(w.shop.pickPerk(w, 0, 0))
+    }
+
+    private fun checkSoldOutPromotions(w: World) {
         w.progressionUtilities = false
         for (id in 0 until Upgrades.count) if (w.shop.offered(w, 0, id)) {
             val count = w.shop.rankCapacity(w, 0, id)
@@ -145,6 +158,7 @@ class SkillTreeEconomyTest {
             w.players.rankPowerBonus[0][id] = Upgrades.rankPower(id, count, CardRarity.COMMON, true)
         }
         w.shop.open(w)
+        resolveShopReward(w)
         assertFalse(w.shop.canReroll(w, 0))
         assertTrue(w.shop.futureProgression(w, 0))
         val price = checkNotNull(w.shop.promotionPrice(w, 0, Upgrades.SPEED, CardRarity.COMMON))

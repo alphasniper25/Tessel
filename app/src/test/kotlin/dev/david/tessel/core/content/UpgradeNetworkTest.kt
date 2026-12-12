@@ -115,8 +115,12 @@ class UpgradeNetworkTest{
             val map=UpgradeNetwork.create(f,caps)
             for(b in map.branches){
                 assertTrue(b.lanes.isNotEmpty())
-                assertTrue(hypot(b.x,b.y) <= UpgradeNetwork.STEP + 2f)
-                assertTrue(b.lanes.any { lane -> lane.nodes.any { hypot(it.x,it.y) <= UpgradeNetwork.STEP + 2f } })
+                assertEquals(64f, hypot(b.x, b.y), .01f)
+                assertTrue(hypot(b.labelX, b.labelY) in 109f..255f)
+                assertTrue(b.lanes.all { lane ->
+                    val entry = lane.entrance.single()
+                    entry.b == lane.nodes.first().point && abs(cross(UpgradeMapPoint(0f, 0f), entry.a, entry.b)) < .01
+                })
             }
             assertEquals(map.branches.size,map.branches.map{it.family}.toSet().size)
         }
@@ -162,8 +166,8 @@ class UpgradeNetworkTest{
             }
         }
     }
-    @Test fun concentratedExtensionsPreserveEveryRankAndKeepTheCircularFit() {
-        for (frame in TankEvolution.entries.filter { it.melee || it.drones || it == TankEvolution.BASIC || it == TankEvolution.PRISM }) {
+    @Test fun concentratedExtensionsPreserveEveryRankAndFitTheClassicBranches() {
+        for (frame in TankEvolution.entries) {
             val base = UpgradeNetwork.createWithAffinities(frame, enableUtility = true) { 0 }
             val expanded = UpgradeNetwork.createWithAffinities(frame, enableUtility = true) { id ->
                 when (id) {
@@ -171,7 +175,6 @@ class UpgradeNetworkTest{
                     else -> 0
                 }
             }
-            assertTrue(expanded.width / expanded.height in .70f..1.60f)
             for (node in expanded.nodes) for (other in expanded.nodes) {
                 if (node == other) continue
                 assertTrue(hypot(node.x - other.x, node.y - other.y) >= 2 * UpgradeNetwork.MAX_VISUAL_RADIUS + 1f)

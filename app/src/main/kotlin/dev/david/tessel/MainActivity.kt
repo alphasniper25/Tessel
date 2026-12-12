@@ -40,6 +40,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var lobby: CoopLobby
     private var payShop:dev.david.tessel.platform.billing.PlayShop?=null
     private lateinit var updater: Updater
+    private var openPlaytestAccountOnRecreate = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -96,11 +97,13 @@ class MainActivity : ComponentActivity() {
                                     current.copy(devUnlocked = true, dev = current.dev.copy(infiniteGold = true, infiniteGems = true))
                                 }
                             }
+                            openPlaytestAccountOnRecreate = !playtest
                             profiles.edit().putBoolean("playtest", !playtest).apply()
                             lobby.leave()
                             recreate()
                         }
-                    }, arsenal = arsenal)
+                    }, arsenal = arsenal, initialDeveloperAccount = playtest &&
+                        savedInstanceState?.getBoolean("openPlaytestAccount") == true)
                 }
             }
         }
@@ -121,6 +124,11 @@ class MainActivity : ComponentActivity() {
             }
         }
         hideSystemBars()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean("openPlaytestAccount", openPlaytestAccountOnRecreate)
     }
 
     private fun openCurrentEpoch(): Boolean {

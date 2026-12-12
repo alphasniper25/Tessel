@@ -27,6 +27,8 @@ import dev.david.tessel.core.sim.SHOP_SLOTS
 import dev.david.tessel.core.stats.Ledger
 import dev.david.tessel.platform.game.ShopView
 import dev.david.tessel.platform.game.ShopOffer
+import dev.david.tessel.platform.store.ArsenalStore
+import dev.david.tessel.platform.store.LedgerStore
 import dev.david.tessel.platform.store.Settings
 import dev.david.tessel.ui.screens.HomeScreen
 import dev.david.tessel.ui.screens.PlayPanel
@@ -77,6 +79,50 @@ class ScreenshotsR4Navigation {
     @Test
     @Config(qualifiers="w640dp-h360dp-land-night-240dpi")
     fun compactCampaign() = campaign("compact")
+
+    @Test
+    @Config(qualifiers="w740dp-h320dp-land-night-240dpi")
+    fun developerAccountOpensRealCratesWithOneTap() {
+        val folder = java.nio.file.Files.createTempDirectory("dev-crates-preview").toFile()
+        val accountFile = File(folder, "ledger.dat")
+        val inventoryFile = File(folder, "arsenal.dat")
+        val account = LedgerStore(accountFile, isolatedPlaytest = true).apply { developerUnlocked = true }
+        val store = ArsenalStore(inventoryFile, account)
+        var playtest by mutableStateOf(false)
+        ui.setContent { TesselTheme {
+            DevScreen(Settings(devUnlocked=true), "test", false, {}, {}, {}, { _, _ -> },
+                { _, _ -> }, { _, _, _ -> }, {}, {}, onBack = {},
+                playtestProfile = playtest, onSwitchProfile = { playtest = true },
+                developerCrateStore = store.takeIf { playtest }, initialAccount = true)
+        } }
+        ui.onNodeWithTag("dev-crates-open-10").assertDoesNotExist()
+        ui.onNodeWithTag("dev-crates-open-playtest").assertIsDisplayed().performClick()
+        ui.onNodeWithTag("dev-crates-open-10").assertIsDisplayed()
+        ui.onNodeWithTag("dev-crates-open-100").assertIsDisplayed()
+        ui.onNodeWithTag("dev-crates-open-1000").assertIsDisplayed()
+        ui.onNodeWithTag("dev-crates-open-custom").assertIsDisplayed()
+        capture("compact-developer-equipment-crates")
+        var expected = 0
+        for (quantity in listOf(10, 100, 1000)) {
+            ui.onNodeWithTag("dev-crates-open-$quantity").performClick()
+            expected += quantity
+            ui.waitUntil(15_000) {
+                store.state.value.items.size == expected &&
+                    ui.onAllNodesWithText("Opened $quantity of $quantity test crates", substring = true)
+                        .fetchSemanticsNodes().isNotEmpty()
+            }
+        }
+        ui.onNodeWithTag("dev-crates-quantity").performTextReplacement("0")
+        ui.onNodeWithTag("dev-crates-open-custom").assertIsNotEnabled()
+        ui.onNodeWithTag("dev-crates-quantity").performTextReplacement("23")
+        ui.onNodeWithTag("dev-crates-open-custom").performClick()
+        ui.waitUntil(15_000) { store.state.value.items.size == 1133 }
+        val persisted = ArsenalStore(inventoryFile, LedgerStore(accountFile, isolatedPlaytest = true))
+        assertEquals(1133, persisted.state.value.items.size)
+        assertTrue(persisted.state.value.items.values.all { it.testOnly && it.rarity >= ArsenalRarity.RARE })
+        assertEquals(0, account.state.value.gold)
+        assertEquals(0, account.state.value.gems)
+    }
 
     @Test fun migratedPaintSurvivesButOnlyShowsWithoutEquipmentBody() {
         val paint=Workshop.items.first { it.slot==FinishSlot.PAINT }.id-Workshop.FIRST
