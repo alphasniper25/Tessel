@@ -79,6 +79,42 @@ class CoopCampaignRulesTest {
         assertTrue(snapshot.ability?.expandedSolo == true)
     }
 
+    @Test fun hostValidatesAndAppliesPromotionOnlyToTheBuyingSeat() {
+        val id = Upgrades.SPEED
+        val w = World(203).apply {
+            reset(2, 203, Difficulty.NORMAL)
+            adopt(40, 6, Phase.SHOP, 0, 2, difficulty, -1, 0f)
+            enableCoopCampaignSkills()
+            shop.open(this)
+        }
+        val save = w.capture().apply {
+            levels[1][id] = 1
+            rankPowerBonus[1][id] = Upgrades.rankPower(id, 1, CardRarity.COMMON, true)
+            coins[1] = 500
+            stockSaved[1] = true
+            stock[1][0] = CardCode.promotion(id, CardRarity.UNCOMMON)
+        }
+        w.restore(checkNotNull(Checkpoint.read(save.write())), 203) { true }
+        val client = ClientSession(1, 2) { _, _ -> true }
+        val host = HostSession(w) { _, bytes, _ -> client.receive(bytes, 10_000_000L); true }
+        host.connect(1)
+        host.announceStart()
+        host.pump(10_000_000L, false, false)
+        val offer = checkNotNull(client.latest)
+        assertEquals(id, offer.shopItem[0])
+        assertEquals(CardRarity.UNCOMMON, offer.shopRarity[0])
+        assertEquals(0, offer.shopLevels[0])
+        assertFalse(offer.shopMaxed[0])
+        assertTrue(offer.ability?.revisedProgression == true)
+        val cost = offer.shopPrice[0]
+        host.receive(1, Wire.action(Wire.BUY, 0), 11_000_000L)
+        host.receive(1, Wire.action(Wire.BUY, 0), 12_000_000L)
+        assertEquals(1, w.players.levels[1][id])
+        assertEquals(0, w.players.levels[0][id])
+        assertEquals(500 - cost, w.players.coins[1])
+        assertEquals(Upgrades.rankPower(id, 1, CardRarity.UNCOMMON, true), w.players.rankPowerBonus[1][id])
+    }
+
     @Test fun legacyHostedCheckpointIsRecognizedAsLegacy() {
         val old = Checkpoint(Difficulty.NORMAL, 1, 0, 2, true, 0)
         val restored = checkNotNull(Checkpoint.read(old.write()))

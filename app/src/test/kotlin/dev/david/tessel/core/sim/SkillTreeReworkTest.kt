@@ -11,6 +11,7 @@ import dev.david.tessel.core.equipment.ArsenalArchetype
 import dev.david.tessel.core.equipment.ArsenalItem
 import dev.david.tessel.core.equipment.ArsenalLoadout
 import dev.david.tessel.core.equipment.ArsenalRarity
+import dev.david.tessel.core.equipment.ArsenalRunProgress
 import java.nio.ByteBuffer
 import org.junit.Assert.*
 import org.junit.Test
@@ -89,7 +90,7 @@ class SkillTreeReworkTest {
         assertEquals(base.width, expanded.width)
         assertEquals(base.height, expanded.height)
         assertEquals(Upgrades.runCap(Upgrades.SPEED, true), w.shop.rankCapacity(w, 0, Upgrades.SPEED))
-        w.players.applyArsenal(0, equipped, newRun = false)
+        w.players.applyArsenal(0, equipped, newRun = false, progress = ArsenalRunProgress.EMPTY)
         assertEquals(Upgrades.runCap(Upgrades.SPEED, true) + 5, w.shop.rankCapacity(w, 0, Upgrades.SPEED))
         assertEquals(barrel.skillAffinity, barrel.copy(forgeRevision = 19).skillAffinity)
     }

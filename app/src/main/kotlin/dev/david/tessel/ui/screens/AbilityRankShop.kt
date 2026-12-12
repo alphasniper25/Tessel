@@ -459,7 +459,7 @@ fun UpgradeWorkspace(shop:ShopView,vibrate:Boolean,onBuy:(Int)->Unit,onHeal:()->
                     data.revisedProgression && !data.futureProgression && shop.offers.all { it.empty || it.maxed }
                 } == true
                 val unavailable = shop.offers.all { it.empty || it.maxed } && !shop.canReroll
-                SmallButton(if(allLocked)"Unlock an offer" else if(finished)"All ranks complete" else if(unavailable)"No upgrades this stage" else if(shop.rerollPrice==0)"Reroll · FREE (${shop.freeRefreshesLeft})" else "Reroll · ${shop.rerollPrice}",{feedback();onReroll()},Modifier.weight(1f),shop.canReroll&&!shop.selfReady&&!exit)
+                SmallButton(if(allLocked)"Unlock an offer" else if(finished)"All ranks complete" else if(unavailable && shop.coins < shop.rerollPrice)"Reroll needs ${shop.rerollPrice} coins" else if(unavailable)"No upgrades this stage" else if(shop.rerollPrice==0)"Reroll · FREE (${shop.freeRefreshesLeft})" else "Reroll · ${shop.rerollPrice}",{feedback();onReroll()},Modifier.weight(1f),shop.canReroll&&!shop.selfReady&&!exit)
             }
             if (!pending && shop.contractDifficulty != null && onContract != null)
                 SmallButton("Contracts", { contractOpen = true }, Modifier.weight(.72f), enabled = !exit)
