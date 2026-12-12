@@ -82,7 +82,7 @@ class UpgradeNetworkTest{
             assertEquals(graph.nodes.size,graph.ids.sumOf{Upgrades.runCap(it)})
             for(lane in graph.lanes){
                 assertEquals((1..Upgrades.runCap(lane.id)).toList(),lane.nodes.map{it.rank})
-                for((a,b) in lane.nodes.zipWithNext())assertTrue(hypot(a.x-b.x,a.y-b.y)>=UpgradeNetwork.STEP-.001f)
+                for (edge in lane.rankEdges) assertEquals(UpgradeNetwork.STEP, hypot(edge.a.x-edge.b.x, edge.a.y-edge.b.y), 3f)
             }
             for(i in graph.nodes.indices){
                 val a=graph.nodes[i]
@@ -90,7 +90,7 @@ class UpgradeNetworkTest{
                 assertTrue(abs(a.y-graph.centerY)+UpgradeNetwork.NODE_RADIUS<=graph.height/2f)
                 for(j in i+1 until graph.nodes.size){
                     val b=graph.nodes[j]
-                    assertTrue("${f.label}: $a overlaps $b",hypot(a.x-b.x,a.y-b.y)>=2*UpgradeNetwork.NODE_RADIUS+8f-.01f)
+                    assertTrue("${f.label}: $a overlaps $b",hypot(a.x-b.x,a.y-b.y)>=2*UpgradeNetwork.MAX_VISUAL_RADIUS+1f)
                 }
             }
         }
@@ -115,8 +115,8 @@ class UpgradeNetworkTest{
             val map=UpgradeNetwork.create(f,caps)
             for(b in map.branches){
                 assertTrue(b.lanes.isNotEmpty())
-                assertTrue(hypot(b.x,b.y)>=63f)
-                for(lane in b.lanes)assertTrue(lane.nodes.all{hypot(it.x,it.y)>=129f})
+                assertTrue(hypot(b.x,b.y) <= UpgradeNetwork.STEP + 2f)
+                assertTrue(b.lanes.any { lane -> lane.nodes.any { hypot(it.x,it.y) <= UpgradeNetwork.STEP + 2f } })
             }
             assertEquals(map.branches.size,map.branches.map{it.family}.toSet().size)
         }
@@ -171,10 +171,11 @@ class UpgradeNetworkTest{
                     else -> 0
                 }
             }
-            assertEquals(base.width, base.height, 0f)
-            assertEquals(0f, base.centerX, 0f)
-            assertEquals(0f, base.centerY, 0f)
-            assertEquals(expanded.width, expanded.height, 0f)
+            assertTrue(expanded.width / expanded.height in .70f..1.60f)
+            for (node in expanded.nodes) for (other in expanded.nodes) {
+                if (node == other) continue
+                assertTrue(hypot(node.x - other.x, node.y - other.y) >= 2 * UpgradeNetwork.MAX_VISUAL_RADIUS + 1f)
+            }
             for (id in listOf(Upgrades.UPGRADE_LUCK, Upgrades.FREE_REROLL)) {
                 val utility = expanded.lanes.single { it.id == id }
                 assertEquals(Upgrades.utilityCapacity(id), utility.nodes.size)
@@ -184,11 +185,7 @@ class UpgradeNetworkTest{
                 val detailed = expanded.lanes.single { it.id == lane.id }
                 assertEquals(lane.nodes.map { it.rank }, detailed.nodes.take(lane.nodes.size).map { it.rank })
                 assertEquals(lane.baselineCapacity, detailed.baselineCapacity)
-                val radii = detailed.nodes.map { hypot(it.x, it.y) }
-                assertTrue(radii.max() - radii.min() <= 4 * UpgradeNetwork.STEP + .01f)
-                if (detailed.nodes.size > lane.nodes.size + 10)
-                    assertTrue("${frame.label}, ${lane.id} uses curved extension links",
-                        detailed.rankPaths.drop(lane.nodes.size).any { it.size > 1 })
+                assertTrue(detailed.rankPaths.all { it.size == 1 })
             }
             for ((i, edge) in expanded.edges.withIndex()) {
                 for (j in i + 1 until expanded.edges.size)

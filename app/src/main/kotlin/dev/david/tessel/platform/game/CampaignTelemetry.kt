@@ -224,15 +224,22 @@ internal class CampaignTelemetry(context: Context) {
         val pl = world.players
         val s = world.shop
         val ranks = (0 until Upgrades.count).filter { s.offered(world, 0, it) }.map {
-            listOf(it, pl.levels[0][it], s.structuralCapacity(world, 0, it), s.remainingLevels(world, 0, it))
+            listOf(it, s.ownedRanks(world, 0, it), s.structuralCapacity(world, 0, it), s.remainingLevels(world, 0, it))
         }
         val offers = (0 until SHOP_SLOTS).map { slot -> card(world, slot) }
         val future = s.futureProgression(world, 0)
+        val eligible = s.eligibleOfferCount(world, 0)
+        val promotionQuotes = if (s.directPromotions(world)) ranks.flatMap { row ->
+            val id = row.first()
+            s.ownedRarities(world, 0, id).mapNotNull { s.promotionPrice(world, 0, id, it) }
+        } else emptyList()
         val reason = when {
             s.perkPending(0) -> "reward_pending"
             !future -> "effective_cap"
+            s.directPromotions(world) && eligible == 0 -> "no_eligible_new_nodes"
             (0 until SHOP_SLOTS).any { s.canBuy(world, 0, it) } -> "affordable"
             offers.any { (it["upgrade"] as Int) >= 0 } -> "offers_unavailable_or_unaffordable"
+            s.directPromotions(world) && !s.canReroll(world, 0) -> "cannot_afford_reroll"
             ranks.any { it[3] > 0 } -> "empty_shelf"
             else -> "stage_or_promotion_gate"
         }
@@ -240,6 +247,9 @@ internal class CampaignTelemetry(context: Context) {
             "frame" to pl.evolution[0].name, "coins" to pl.coins[0], "earned" to pl.earned[0],
             "ranks" to ranks, "offers" to offers, "future" to future, "availability" to reason,
             "reroll_price" to s.rerollPrice(world, 0), "free_rerolls" to s.freeRefreshesLeft(world, 0),
+            "can_reroll" to s.canReroll(world, 0), "eligible_new_lanes" to eligible,
+            "promotable_ranks" to promotionQuotes.size,
+            "affordable_promotions" to promotionQuotes.count { it <= pl.coins[0] },
         ))
     }
 

@@ -2,7 +2,7 @@
 package dev.david.tessel.core.balance
 
 object GameBalance {
-    const val CHECKSUM = "16fa6cead9d96f82be6471225ef0c19a34b560e78f9b171c737db6cb4f34603f"
+    const val CHECKSUM = "5dcdea1c38e78db4b2ab2d3ca41c0670d3ba2846d9cc2548ff5e216e6b829177"
     class ArsenalCrate(
         val singlePrice: Int,
         val bundlePrice: Int,
@@ -342,6 +342,8 @@ object GameBalance {
                 const val freeRerollCap: Int = 3
                 const val newRankGrowth: Float = 0.006f
                 const val newRankGrowthCap: Float = 0.45f
+                const val openRankGrowth: Float = 0.028f
+                const val openRankGrowthCap: Float = 0.9f
                 const val promotionBase: Float = 0.46f
                 const val promotionStep: Float = 0.12f
                 const val promotionEarlyMultiplier: Float = 2.2f

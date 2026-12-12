@@ -639,6 +639,8 @@
         "freeRerollCap": 3,
         "newRankGrowth": 0.006,
         "newRankGrowthCap": 0.45,
+        "openRankGrowth": 0.028,
+        "openRankGrowthCap": 0.9,
         "promotionBase": 0.46,
         "promotionStep": 0.12,
         "promotionEarlyMultiplier": 2.2,

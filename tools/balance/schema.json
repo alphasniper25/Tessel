@@ -380,6 +380,8 @@
                 "freeRerollCap": {"type":"integer","minimum":1,"maximum":3},
                 "newRankGrowth": {"type":"number","minimum":0,"maximum":0.05},
                 "newRankGrowthCap": {"type":"number","minimum":0,"maximum":1},
+                "openRankGrowth": {"type":"number","minimum":0,"maximum":0.08},
+                "openRankGrowthCap": {"type":"number","minimum":0,"maximum":2},
                 "promotionBase": {"type":"number","minimum":0.2,"maximum":1},
                 "promotionStep": {"type":"number","minimum":0.03,"maximum":0.25},
                 "promotionEarlyMultiplier": {"type":"number","minimum":1,"maximum":5},

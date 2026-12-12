@@ -26,18 +26,27 @@ class SkillTreeReworkTest {
         shop.open(this)
     }
 
-    @Test fun stageSixTemporaryCapsDoNotMeanCompletionAndTravelThroughExistingPacket() {
-        val w = shop(frame = TankEvolution.RAMMER)
+    @Test fun stageFourteenSavedEmptyShelfCanRerollAndBuyMoreThanThreeRanks() {
+        val w = shop(stage = 14, frame = TankEvolution.RAMMER)
+        w.players.coins[0] = 4_387
         w.progressionPromotions = false
         w.progressionUtilities = false
         for (id in 0 until Upgrades.count) {
             if (w.shop.offered(w, 0, id)) w.players.levels[0][id] =
                 Upgrades.soloRankLimit(w.shop.rankCapacity(w, 0, id), w.stage)
         }
-        w.shop.open(w)
+        val saved = w.capture().apply {
+            stockSaved[0] = true
+            stock[0].fill(-1)
+        }
+        w.restore(checkNotNull(Checkpoint.read(saved.write())), 42, allowArsenal = true) { true }
         assertTrue((0 until SHOP_SLOTS).all { w.shop.item(0, it) < 0 })
         assertTrue(w.shop.futureProgression(w, 0))
-        assertFalse(w.shop.canReroll(w, 0))
+        repeat(2) {
+            assertTrue(w.shop.canReroll(w, 0))
+            assertTrue(w.shop.reroll(w, 0))
+            for (slot in 0 until SHOP_SLOTS) assertTrue(w.shop.buy(w, 0, slot))
+        }
         val data = w.shop.abilityData(w, 0)
         val packet = ByteBuffer.allocate(4096)
         data.write(packet)
@@ -90,7 +99,7 @@ class SkillTreeReworkTest {
         assertEquals(base.nodes.size + 5, expanded.nodes.size)
         val ranks = expanded.nodes.map { it.id to it.rank }.toSet()
         assertTrue(base.nodes.all { (it.id to it.rank) in ranks })
-        assertEquals(expanded.width, expanded.height)
+        assertTrue(expanded.width / expanded.height in .70f..1.60f)
         assertEquals(Upgrades.runCap(Upgrades.SPEED, true), w.shop.rankCapacity(w, 0, Upgrades.SPEED))
         w.players.applyArsenal(0, equipped, newRun = false, progress = ArsenalRunProgress.EMPTY)
         assertEquals(Upgrades.runCap(Upgrades.SPEED, true) + 5, w.shop.rankCapacity(w, 0, Upgrades.SPEED))

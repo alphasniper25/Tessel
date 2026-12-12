@@ -443,10 +443,10 @@ class Shop {
     private fun usefulLevels(w: World, p: Int, upgrade: Int, legacyLock: Boolean): Int {
         val capacity = rankCapacity(w, p, upgrade)
         if (utility(w, upgrade)) {
-            val limit = if (legacyLock) capacity else (1..capacity).count { Upgrades.utilityStage(it) <= w.stage }
+            val limit = if (legacyLock || directPromotions(w)) capacity else (1..capacity).count { Upgrades.utilityStage(it) <= w.stage }
             return (limit - ownedRanks(w, p, upgrade)).coerceAtLeast(0)
         }
-        val limit = if (w.expandedSoloSkills && !legacyLock) Upgrades.soloRankLimit(capacity, w.stage) else capacity
+        val limit = if (w.expandedSoloSkills && !legacyLock && !directPromotions(w)) Upgrades.soloRankLimit(capacity, w.stage) else capacity
         return w.players.usefulCardLevels(p, upgrade, (limit - w.players.levels[p][upgrade]).coerceAtLeast(0),
             w.expandedSoloSkills)
     }
@@ -461,7 +461,8 @@ class Shop {
                 Upgrades.offered(it,player.evolution[p]) && remainingLevels(w,p,it) > 0 }
     }
     internal fun available(w: World,p: Int,id: Int) = offered(w,p,id) &&
-        (if (utility(w, id)) w.stage >= Upgrades.utilityStage(1)
+        (if (directPromotions(w)) true
+        else if (utility(w, id)) w.stage >= Upgrades.utilityStage(1)
         else Upgrades.availableAt(id,w.stage) || (Upgrades.isReserve(id) && reservesOpen(w,p)))
 
     fun levelsBought(w: World, p: Int, slot: Int): Int {
@@ -515,6 +516,7 @@ class Shop {
         total *= tier.premium * UpgradeOffers.powerScale(u, tier)
         if (w.expandedSoloSkills) with(B.Arsenal.CombatTree.Economy) {
             total *= if (promotion) promotionBase + (tier.ordinal - 1) * promotionStep
+                else if (directPromotions(w)) 1 + (owned * openRankGrowth).coerceAtMost(openRankGrowthCap)
                 else 1 + (owned * newRankGrowth).coerceAtMost(newRankGrowthCap)
             if (promotion && directPromotions(w)) {
                 val early = (1.0 - (w.stage - 1).toDouble() / promotionRampStages).coerceIn(0.0, 1.0)
@@ -605,9 +607,9 @@ class Shop {
             (1.0 - w.players.arsenalBonus(p, ArsenalStat.REROLL_DISCOUNT) * .01)).roundToInt().coerceAtLeast(1)
 
     fun canReroll(w: World, p: Int) = p in 0 until w.playerCount &&
-        !perkPending(p) && (0 until SHOP_SLOTS).any { !locked(p,it) || maxed(w,p,it) } && w.players.coins[p] >= rerollPrice(w, p) &&
+        !perkPending(p) && (directPromotions(w) || (0 until SHOP_SLOTS).any { !locked(p,it) || maxed(w,p,it) }) && w.players.coins[p] >= rerollPrice(w, p) &&
         (0 until Upgrades.count).any { u -> available(w,p,u) && (remainingLevels(w,p,u)>0 || promotionTarget(w,p,u)!=null) &&
-            (0 until SHOP_SLOTS).none { slot -> locked(p, slot) && !maxed(w,p,slot) && item(p, slot) == u } }
+            (directPromotions(w) || (0 until SHOP_SLOTS).none { slot -> locked(p, slot) && !maxed(w,p,slot) && item(p, slot) == u }) }
 
     fun reroll(w: World, p: Int): Boolean {
         if (!canReroll(w, p)) return false
@@ -694,7 +696,7 @@ class Shop {
         for (slot in 0 until SHOP_SLOTS) {
             val u = item(p, slot)
             fitSlot(w,p,slot)
-            if (locked(p, slot) && u >= 0 && available(w,p,u) && !maxed(w, p, slot)) used[u] = true
+            if (!directPromotions(w) && locked(p, slot) && u >= 0 && available(w,p,u) && !maxed(w, p, slot)) used[u] = true
             else { locks[p][slot] = false; stock[p][slot] = -1; quotes[p][slot] = 0 }
         }
         val gear = gearGrades(w,p)

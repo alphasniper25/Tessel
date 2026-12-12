@@ -209,6 +209,7 @@ private fun UpgradeCanvas(
                 drawContext.canvas.nativeCanvas.drawText(v, at.x, at.y + sz * .34f, paint)
             }
             val r = UpgradeNetwork.NODE_RADIUS * scale
+            val hr = 22f * scale
             val hub = pos(0f, 0f)
             val dash = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 2.dp.toPx()))
             fun link(parts: List<UpgradeMapEdge>, tint: Color, width: Float, dashed: Boolean = false) {
@@ -232,19 +233,27 @@ private fun UpgradeCanvas(
                     val owned = data.ranks[id]
                     val live = byLane[id].orEmpty()
                     fun matching(rank: Int) = live.firstOrNull { it.matchesUpgradeRank(rank, owned) }
-                    val active = owned > 0 || live.isNotEmpty() || id == selected
-                    link(lane.entrance, tint.copy(alpha = if (active) .75f else .38f), 1.dp.toPx())
+                    if (lane.entrance.isNotEmpty()) link(lane.entrance, tint.copy(alpha = .31f), .7.dp.toPx())
                     for ((index, path) in lane.rankPaths.withIndex()) {
                         val rank = lane.nodes[index + 1].rank
                         val activeEdge = rank <= owned || matching(rank) != null
                         val extension = rank > lane.baselineCapacity
-                        link(path, tint.copy(alpha = if (activeEdge || extension) .78f else .39f),
-                            (if (activeEdge || extension) 1.2.dp else .85.dp).toPx(), extension)
+                        val grouping = path.first().grouping
+                        link(path, tint.copy(alpha = if (grouping) .30f else if (activeEdge || extension) .65f else .37f),
+                            (if (grouping) .66.dp else if (activeEdge || extension) .95.dp else .75.dp).toPx(), extension)
                     }
+                }
+            }
+            for (branch in map.branches) {
+                val tint = familyColor(branch.family, c.dark)
+                for (lane in branch.lanes) {
+                    val id = lane.id
+                    val owned = data.ranks[id]
+                    val live = byLane[id].orEmpty()
                     for (n in lane.nodes) {
                         val at = pos(n.x, n.y)
                         val own = n.rank <= owned
-                        val offer = matching(n.rank)
+                        val offer = live.firstOrNull { it.matchesUpgradeRank(n.rank, owned) }
                         val ready = offer?.affordable == true && !shop.selfReady && shop.perkOffers.isEmpty()
                         val currentTint = palette.forRank(data, id, n.rank, c.ink2)
                         val offeredTint = offer?.let { palette[it.rarity.ordinal] }
@@ -269,36 +278,15 @@ private fun UpgradeCanvas(
                     }
                 }
             }
-            val hr = max(11.dp.toPx(), 28f * scale)
-            val hubClearance = hr + 1.dp.toPx()
-            val occupied = mutableListOf<androidx.compose.ui.geometry.Rect>()
             for (branch in map.branches) {
                 val at = pos(branch.labelX, branch.labelY)
                 val title = category(branch.family, shop.frame).uppercase()
-                val sz = max(8.dp.toPx(), 12f * scale)
-                paint.textSize = sz
-                val half = paint.measureText(title) * .5f + 3.dp.toPx()
-                val halfH = sz * .72f
-                val labelX = if (abs(at.y - hub.y) < hubClearance + halfH) {
-                    if (at.x >= hub.x) max(at.x, hub.x + hubClearance + half)
-                    else min(at.x, hub.x - hubClearance - half)
-                } else at.x
-                var y = at.y
-                var box = androidx.compose.ui.geometry.Rect(labelX - half, y - halfH, labelX + half, y + halfH)
-                val direction = if (at.y >= hub.y) 1f else -1f
-                repeat(6) {
-                    if (occupied.any { it.overlaps(box) }) {
-                        y += direction * (halfH * 2f + 2.dp.toPx())
-                        box = androidx.compose.ui.geometry.Rect(labelX - half, y - halfH, labelX + half, y + halfH)
-                    }
-                }
-                if (occupied.any { it.overlaps(box) }) continue
-                occupied += box
-                paint.color = c.ground.toArgb()
-                paint.style = Paint.Style.STROKE; paint.strokeWidth = 2.8.dp.toPx()
-                drawContext.canvas.nativeCanvas.drawText(title, labelX, y + sz * .34f, paint)
-                paint.style = Paint.Style.FILL
-                text(title, Offset(labelX, y), sz, familyColor(branch.family, c.dark))
+                val target = max(8.dp.toPx(), 13f * scale)
+                paint.textSize = target
+                val width = 2f * UpgradeNetwork.LABEL_HALF_WIDTH * scale
+                val height = 2f * UpgradeNetwork.LABEL_HALF_HEIGHT * scale
+                val sz = minOf(target, target * width / paint.measureText(title).coerceAtLeast(1f), height * .8f)
+                text(title, at, sz, familyColor(branch.family, c.dark))
             }
             drawCircle(c.ground, hr, hub)
             drawCircle(c.accent, hr, hub, style = Stroke(1.6.dp.toPx()))
@@ -447,7 +435,7 @@ private fun UpgradeInspector(
                     Modifier.fillMaxWidth().testTag("upgrade-buy-${offer.slot}"), enabled = buyable, active = buyable)
             } else {
                 val note = when {
-                    shownRank > owned && nextRankStage > shop.stage -> "Next rank at stage $nextRankStage"
+                    !data.directPromotions && shownRank > owned && nextRankStage > shop.stage -> "Next rank at stage $nextRankStage"
                     offers.isNotEmpty() -> "There is an offer for another node in this branch."
                     else -> "No current offer for this node."
                 }
@@ -596,7 +584,8 @@ fun UpgradeWorkspace(shop:ShopView,vibrate:Boolean,onBuy:(Int)->Unit,onHeal:()->
                 val noStock = currentUpgradeOffers(shop).isEmpty()
                 val rerollText = when {
                     noStock && upgradeProgressionComplete(shop) -> "All ranks complete"
-                    noStock && shop.ability?.eligibleOfferCount == 0 -> "No offers this stage"
+                    noStock && shop.ability?.eligibleOfferCount == 0 ->
+                        if (shop.ability.directPromotions) "No eligible new nodes" else "No offers this stage"
                     !shop.canReroll && shop.coins < shop.rerollPrice -> "Reroll needs ${shop.rerollPrice} coins"
                     shop.freeRefreshesLeft > 0 -> "Reroll · FREE (${shop.freeRefreshesLeft})"
                     else -> "Reroll · ${shop.rerollPrice}"

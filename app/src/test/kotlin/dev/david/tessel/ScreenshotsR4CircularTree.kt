@@ -101,9 +101,9 @@ abstract class CircularTreeScreens {
                     shop = sample(stock = 0, direct = true, promoted = true)
                 })
         } }
-        ui.onNodeWithText("No eligible new nodes").assertIsDisplayed()
+        ui.onAllNodesWithText("No eligible new nodes").onFirst().assertIsDisplayed()
         ui.onNodeWithText("Select an owned node to upgrade its rarity.").assertIsDisplayed()
-        ui.onNodeWithText("No offers this stage").assertIsNotEnabled()
+        ui.onAllNodesWithText("No eligible new nodes").assertCountEquals(2)
         ui.inspectUpgrade(shop.frame, Upgrades.DAMAGE)
         ui.onNodeWithText("Maximum rarity reached").assertIsDisplayed()
         val inspector = ui.onNodeWithTag("upgrade-inspector")
@@ -134,17 +134,20 @@ abstract class CircularTreeScreens {
             }.first { it.skillAffinity == Upgrades.REGEN }
         })
         assertEquals(13, concentrated.items.size)
-        var shop by mutableStateOf(sample(stock = 0, equipment = ArsenalLoadout.EMPTY))
+        var shop by mutableStateOf(sample(stock = 0, direct = true, eligibleOverride = 12, equipment = ArsenalLoadout.EMPTY))
         ui.setContent { TesselTheme {
             UpgradeWorkspace(shop, false, {}, {}, {}, {}, {}, { _, _ -> }, {})
         } }
         for ((name, frame, loadout) in listOf(
             Triple("empty-projectile", TankEvolution.BASIC, ArsenalLoadout.EMPTY),
             Triple("mixed-drone", TankEvolution.MOTHERSHIP, mixed),
+            Triple("plus48-projectile", TankEvolution.BASIC, ArsenalLoadout(
+                balanced.items.sortedBy { if (it.slot == ArsenalSlot.BODY) -1 else it.slot.id }.take(8)
+            )),
             Triple("balanced-mythic", TankEvolution.PRISM, balanced),
             Triple("concentrated-mythic-ram", TankEvolution.RAMMER, concentrated),
         )) {
-            ui.runOnIdle { shop = sample(stock = 0, frame = frame, equipment = loadout) }
+            ui.runOnIdle { shop = sample(stock = 0, direct = true, eligibleOverride = 12, frame = frame, equipment = loadout) }
             ui.onNodeWithTag("upgrade-map").assertIsDisplayed()
             capture(name)
         }
@@ -161,7 +164,7 @@ abstract class CircularTreeScreens {
     }.first { it.skillAffinity == Upgrades.SPEED }))
 
     private fun sample(stock: Int = 3, promoted: Boolean = false, free: Int = 1, flexible: Boolean = true, direct: Boolean = false,
-        frame: TankEvolution = TankEvolution.BASIC, equipment: ArsenalLoadout = kit): ShopView {
+        frame: TankEvolution = TankEvolution.BASIC, equipment: ArsenalLoadout = kit, eligibleOverride: Int? = null): ShopView {
         val cards = listOf(
             ShopOffer(0, "Damage", "", 3, 8, 40, false, true,
                 levels = 0, rarity = CardRarity.EPIC, upgradeId = Upgrades.DAMAGE,
@@ -185,12 +188,12 @@ abstract class CircularTreeScreens {
                 if (promoted) CardRarity.EPIC else CardRarity.RARE, CardRarity.LEGENDARY) else emptyList()
         }
         val data = AbilityShopData(ranks, caps, metrics, forecasts, grades, expandedSolo = true,
-            ownedRarities = owned, luckPoints = 0, rarityWeights = CardRarity.weights(0, mythic = direct), eligibleOfferCount = cards.size,
+            ownedRarities = owned, luckPoints = 0, rarityWeights = CardRarity.weights(0, mythic = direct), eligibleOfferCount = eligibleOverride ?: cards.size,
             directPromotions = direct,
             promotionPrices = if (direct) List(Upgrades.count) { id ->
                 if (id == Upgrades.DAMAGE) mapOf(CardRarity.RARE to 40, CardRarity.EPIC to 80) else emptyMap()
             } else emptyList())
-        return ShopView(18, 110, 12, 14, cards, 2, 0, false, 12, cards.isNotEmpty(),
+        return ShopView(18, 110, 12, 14, cards, 2, 0, false, 12, cards.isNotEmpty() || (eligibleOverride ?: 0) > 0,
             freeRefreshesLeft = free, frame = frame, ability = data, classPreviewEquipment = equipment)
     }
 }
