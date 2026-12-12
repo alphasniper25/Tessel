@@ -501,7 +501,8 @@ def summary(kind, data):
 R5_STAGES = ("stage", "frame", "owned", "capacity", "stage_ranks", "offers", "affordable", "promotion_offers",
              "future", "purchases", "promotions", "rerolls", "free_upgrades", "income", "spent", "coins",
              "dps", "dps_delta", "hp", "max_hp", "cumulative_hits", "boss_ticks",
-             "promotion_spent", "rank_spent", "reroll_spent", "legendary_owned", "mythic_owned", "rarity_tracked")
+             "promotion_spent", "rank_spent", "reroll_spent", "legendary_owned", "mythic_owned", "rarity_tracked",
+             "free_rerolls", "paid_rerolls")
 
 
 def r5_stage_report(output, data):

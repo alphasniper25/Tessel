@@ -145,6 +145,7 @@ private class ShopTelemetry {
         var stagePromotionSpent = 0
         var stageRankSpent = 0
         var stageRerollSpent = 0
+        var stageFreeRerolls = 0
         val budget = if (case.policy == Policy.BEGINNER) 2 else 7
         if (case.policy != Policy.ZERO) for (choice in 0 until budget) {
             val candidates = (0 until SHOP_SLOTS).filter { s ->
@@ -180,7 +181,9 @@ private class ShopTelemetry {
                 player.coins[0] >= shop.rerollPrice(world, 0) * 2L) {
                 val before = player.coins[0]
                 if (!shop.reroll(world, 0)) break
-                stageRerollSpent += before - player.coins[0]
+                val charge = before - player.coins[0]
+                stageRerollSpent += charge
+                if (charge == 0) stageFreeRerolls++
                 refreshes++
             } else break
         }
@@ -224,7 +227,7 @@ private class ShopTelemetry {
             player.damagePerSecond(0), player.damagePerSecond(0) - preDamage, player.hp[0], player.maxHp[0],
             player.taken[0], bossTicks, stagePromotionSpent, stageRankSpent, stageRerollSpent,
             recordedRanks.count { it.name == "LEGENDARY" }, recordedRanks.count { it.name == "MYTHIC" },
-            recordedRanks.size).joinToString(":")
+            recordedRanks.size, stageFreeRerolls, refreshes - stageFreeRerolls).joinToString(":")
     }
 }
 
