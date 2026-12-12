@@ -18,11 +18,11 @@ TREES = {"server": "35a52c62c5f0e286441f59f40205856e9185f7b2",
 MANIFEST = ROOT / "development" / "build90-protected.json"
 MANIFEST_SHA = "749546abde32400d57b35efa59b5ce5043cf7bee8f1b008b52550122ff5f23bb"
 
-# Owner-approved Android Wire 40 pins for Build 102. All other paths use the frozen manifest.
+# Owner-approved Wire 40 pins from Build 102, with the two Android session fixes reviewed for Build 106.
 ANDROID_WIRE_40 = {
     KT + "core/net/CampaignMessages.kt": "62a4d6126d8bbb448714b67e857884651ba067388dbfe8c4d657381399aed370",
-    KT + "core/net/ClientSession.kt": "b407b9241755f95605bf317cd98279da702cc4599a02f02abeb44dca92f52e82",
-    KT + "core/net/HostSession.kt": "6b839c8329fcdc9cbd604cb9e8a48ba1566a8d09e376010df574f54dedce2af5",
+    KT + "core/net/ClientSession.kt": "2a413def2e2658447b7aef92f80d37228b5e23e075191e7ace4278a6ed7dbd76",
+    KT + "core/net/HostSession.kt": "8756063b3843a818d828a1be2ba927be293eb0a623bf128dae8586ee16f3504d",
     KT + "core/net/LobbyReady.kt": "7bc53ac65bf79f83f954479ac20e68980a41a74483fc75e7a522a09ae3b715c1",
     KT + "core/net/Protocol.kt": "d25ed74dac0c4ec941c60b1cc5801d5adc3434fab5b65f80a0666e7633d8f6a9",
     KT + "core/net/Wire.kt": "1448ee68190bbf16f2872d202bf774bce03b35d0a162adc38c62b82267484872",
