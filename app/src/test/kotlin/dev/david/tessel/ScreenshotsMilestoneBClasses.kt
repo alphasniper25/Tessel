@@ -2,6 +2,7 @@ package dev.david.tessel
 
 import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -45,16 +46,7 @@ abstract class MilestoneBClassScreens {
         val oldPaint = Workshop.items.first { it.slot == FinishSlot.PAINT }.id - Workshop.FIRST
         val finishes = List(FinishSlot.entries.size) { if (it == FinishSlot.PAINT.ordinal) oldPaint else -1 }
         ui.setContent {
-            TesselTheme {
-                val offers = TankEvolution.options(TankEvolution.BASIC, stage).mapIndexed { i, frame ->
-                    PerkOffer(i, frame.label, frame.detail, frame, id = TankEvolution.REWARD_BASE + frame.ordinal)
-                }
-                val shop = ShopView(stage, 97, 14, 15, emptyList(), 8, 2, false, 12, true,
-                    coop = true, selfReady = ready, teamSize = 2, perkOffers = offers,
-                    look = TankLook(paint = 10), classPreviewEquipment = loadout, classPreviewFinishes = finishes)
-                UpgradeWorkspace(shop, false, {}, {}, {}, {}, { selected.add(it) }, { _, _ -> }, {},
-                    effectsQuality = EffectsQuality.LOW)
-            }
+            TesselTheme { ClassChoices(TankEvolution.BASIC, stage, loadout, finishes, ready) { selected += it } }
         }
         ui.onNodeWithText("Choose your class").assertIsDisplayed()
         for (frame in TankEvolution.options(TankEvolution.BASIC, 5)) {
@@ -98,6 +90,42 @@ abstract class MilestoneBClassScreens {
         capture("secret-classes-current-gear")
     }
 
+    protected fun verifyAllClassCandidates() {
+        val loadout = kit(ArsenalPalette.RED)
+        var parent by mutableStateOf(TankEvolution.BASIC)
+        var stage by mutableIntStateOf(5)
+        ui.setContent { TesselTheme { ClassChoices(parent, stage, loadout, emptyList(), false) {} } }
+        val seen = mutableSetOf<TankEvolution>()
+        for (next in listOf(5, 15, 25, TankEvolution.SECRET_STAGE)) {
+            for (from in TankEvolution.entries) {
+                val children = TankEvolution.options(from, next)
+                    .filter { it.tier == TankEvolution.targetTier(next) }
+                if (children.isEmpty() || children.all { it in seen }) continue
+                ui.runOnIdle { parent = from; stage = next }
+                for (child in children) {
+                    preview(child).assertIsDisplayed().assertContentDescriptionEquals(child.label)
+                    assertTrue("$child uses the equipped body palette", bitmap(child).hasColor(ArsenalPalette.GREEN.color))
+                    seen += child
+                }
+            }
+        }
+        assertEquals(TankEvolution.entries.toSet() - TankEvolution.BASIC, seen)
+    }
+
+    @Composable
+    private fun ClassChoices(
+        current: TankEvolution, stage: Int, loadout: ArsenalLoadout, finishes: List<Int>, ready: Boolean,
+        select: (Int) -> Unit,
+    ) {
+        val offers = TankEvolution.options(current, stage).mapIndexed { i, frame ->
+            PerkOffer(i, frame.label, frame.detail, frame, id = TankEvolution.REWARD_BASE + frame.ordinal)
+        }
+        val shop = ShopView(stage, 97, 14, 15, emptyList(), 8, 2, false, 12, true,
+            coop = true, selfReady = ready, teamSize = 2, perkOffers = offers, frame = current,
+            look = TankLook(paint = 10), classPreviewEquipment = loadout, classPreviewFinishes = finishes)
+        UpgradeWorkspace(shop, false, {}, {}, {}, {}, select, { _, _ -> }, {}, effectsQuality = EffectsQuality.LOW)
+    }
+
     private fun preview(frame: TankEvolution) = ui.onNodeWithTag("evolution-preview-${frame.ordinal}")
 
     private fun bitmap(frame: TankEvolution) = preview(frame).captureToImage().asAndroidBitmap()
@@ -135,6 +163,8 @@ abstract class MilestoneBClassScreens {
 @Config(sdk = [35], qualifiers = "w740dp-h320dp-land-night-240dpi")
 class ScreenshotsMilestoneBClassesCompact : MilestoneBClassScreens() {
     override val viewport = "compact"
+
+    @Test fun everyRewardClassUsesTheEquippedHull() = verifyAllClassCandidates()
 }
 
 @RunWith(RobolectricTestRunner::class)
