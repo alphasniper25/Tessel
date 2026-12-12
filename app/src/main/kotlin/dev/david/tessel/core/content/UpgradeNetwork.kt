@@ -3,7 +3,12 @@ package dev.david.tessel.core.content
 import kotlin.math.*
 
 data class UpgradeMapPoint(val x: Float, val y: Float)
-data class UpgradeMapEdge(val a: UpgradeMapPoint, val b: UpgradeMapPoint) {
+data class UpgradeMapEdge(
+    val a: UpgradeMapPoint, val b: UpgradeMapPoint,
+    private val linkStart: UpgradeMapPoint = a, private val linkEnd: UpgradeMapPoint = b,
+) {
+    fun connects(point: UpgradeMapPoint): Boolean = point == linkStart || point == linkEnd
+
     fun distanceTo(p: UpgradeMapPoint): Float {
         val dx = b.x - a.x
         val dy = b.y - a.y
@@ -50,7 +55,7 @@ private fun circlePath(a: UpgradeMapPoint, b: UpgradeMapPoint): List<UpgradeMapE
             else -> polar(ring, start + sweep * index / slices)
         }
     }
-    return points.zipWithNext(::UpgradeMapEdge)
+    return points.zipWithNext { from, to -> UpgradeMapEdge(from, to, a, b) }
 }
 
 class UpgradeNetwork(

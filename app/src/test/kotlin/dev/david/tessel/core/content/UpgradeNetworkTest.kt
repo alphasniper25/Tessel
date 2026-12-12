@@ -20,7 +20,8 @@ class UpgradeNetworkTest{
         }
         val s1=cross(a.a,a.b,b.a);val s2=cross(a.a,a.b,b.b)
         val t1=cross(b.a,b.b,a.a);val t2=cross(b.a,b.b,a.b)
-        if(s1*s2<0.0&&t1*t2<0.0)return true
+        fun opposite(p: Double, q: Double) = p > .001 && q < -.001 || p < -.001 && q > .001
+        if (opposite(s1, s2) && opposite(t1, t2)) return true
         return a.distanceTo(b.a)<.001f||a.distanceTo(b.b)<.001f||
             b.distanceTo(a.a)<.001f||b.distanceTo(a.b)<.001f
     }
@@ -39,7 +40,7 @@ class UpgradeNetworkTest{
                     assertFalse("${frame.label}: crossing/overlapping edges $edge and ${edges[j]}",intersects(edge,edges[j]))
                 }
                 for(node in graph.nodes){
-                    if(node.point==edge.a||node.point==edge.b)continue
+                    if(edge.connects(node.point))continue
                     assertTrue("${frame.label}: edge $edge touches unrelated rank $node",edge.distanceTo(node.point)>=UpgradeNetwork.EDGE_CLEARANCE-.02f)
                 }
             }
@@ -192,7 +193,7 @@ class UpgradeNetworkTest{
                 for (j in i + 1 until expanded.edges.size)
                     assertFalse("${frame.label}: $edge crosses ${expanded.edges[j]}", intersects(edge, expanded.edges[j]))
                 for (node in expanded.nodes) {
-                    if (node.point == edge.a || node.point == edge.b) continue
+                    if (edge.connects(node.point)) continue
                     assertTrue("${frame.label}: $edge too close to $node", edge.distanceTo(node.point) >= UpgradeNetwork.EDGE_CLEARANCE - .02f)
                 }
             }
