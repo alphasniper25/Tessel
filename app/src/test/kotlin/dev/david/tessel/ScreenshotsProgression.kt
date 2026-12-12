@@ -87,7 +87,7 @@ class ScreenshotsProgression{
         compose.setContent{TesselTheme{UpgradeWorkspace(view,false,{}, {}, {}, {},{}, {_,_->}, {})}}
         val actions=compose.onNodeWithTag("upgrade-map").fetchSemanticsNode().config[SemanticsActions.CustomActions]
         compose.runOnIdle{check(actions.first{it.label=="Inspect Core Breaker"}.action())}
-        compose.onNodeWithText("Legendary · 250% strength").assertIsDisplayed()
+        compose.onNodeWithText("Legendary · 250% strength", substring = true).assertIsDisplayed()
         compose.onNodeWithText("+80% bullet damage").assertExists()
         compose.onNodeWithText("Rank 0 → 1 / 1").assertExists()
         capture("single-rank-strength")

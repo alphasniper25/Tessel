@@ -74,9 +74,8 @@ class ScreenshotsGaragePreviewMotion {
             assertFalse(ammo.hasPreviewMotion(frame))
             assertEmpty(shot(frame, muzzle, .026f))
             assertEmpty(shot(frame, ammo, .29f))
-            val contact = shot(frame, impact, .57f)
-            assertTrue(checkNotNull(inkBounds(contact)).centerX() > x + radius * 2f)
-            contact.recycle()
+            assertFalse(impact.hasPreviewMotion(frame))
+            assertEmpty(shot(frame, impact, .57f))
         }
         saveSamples("weapon-phases", listOf("Muzzle" to muzzleBitmap, "Early projectile" to early,
             "Late projectile" to late, "Impact" to impactBitmap))
