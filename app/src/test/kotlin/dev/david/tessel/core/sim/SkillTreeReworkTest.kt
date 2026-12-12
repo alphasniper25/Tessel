@@ -1,0 +1,96 @@
+package dev.david.tessel.core.sim
+
+import dev.david.tessel.core.content.ArsenalUpgradeOpportunities
+import dev.david.tessel.core.content.CardCode
+import dev.david.tessel.core.content.CardRarity
+import dev.david.tessel.core.content.Difficulty
+import dev.david.tessel.core.content.TankEvolution
+import dev.david.tessel.core.content.UpgradeNetwork
+import dev.david.tessel.core.content.Upgrades
+import dev.david.tessel.core.equipment.ArsenalArchetype
+import dev.david.tessel.core.equipment.ArsenalItem
+import dev.david.tessel.core.equipment.ArsenalLoadout
+import dev.david.tessel.core.equipment.ArsenalRarity
+import java.nio.ByteBuffer
+import org.junit.Assert.*
+import org.junit.Test
+
+class SkillTreeReworkTest {
+    private fun shop(stage: Int = 6, frame: TankEvolution = TankEvolution.BASIC): World = World(71).apply {
+        reset(1, 71, Difficulty.EASY)
+        enableExpandedSoloSkills()
+        adopt(40, stage, Phase.SHOP, 0, 1, Difficulty.EASY, -1, 0f)
+        players.evolution[0] = frame
+        players.coins[0] = 263
+        shop.open(this)
+    }
+
+    @Test fun stageSixTemporaryCapsDoNotMeanCompletionAndTravelThroughExistingPacket() {
+        val w = shop(frame = TankEvolution.RAMMER)
+        w.progressionPromotions = false
+        for (id in 0 until Upgrades.count) {
+            if (w.shop.offered(w, 0, id)) w.players.levels[0][id] =
+                Upgrades.soloRankLimit(w.shop.rankCapacity(w, 0, id), w.stage)
+        }
+        w.shop.open(w)
+        assertTrue((0 until SHOP_SLOTS).all { w.shop.item(0, it) < 0 })
+        assertTrue(w.shop.futureProgression(w, 0))
+        assertFalse(w.shop.canReroll(w, 0))
+        val data = w.shop.abilityData(w, 0)
+        val packet = ByteBuffer.allocate(4096)
+        data.write(packet)
+        packet.flip()
+        val guest = AbilityShopData.read(packet)
+        assertTrue(guest.revisedProgression)
+        assertTrue(guest.futureProgression)
+        assertFalse(packet.hasRemaining())
+    }
+
+    @Test fun promotionChargesOnceKeepsNodeCountAndForecastsOnlyNewStrength() {
+        val id = Upgrades.SPEED
+        val w = shop()
+        val save = w.capture().apply {
+            levels[0][id] = 1
+            rankPowerBonus[0][id] = Upgrades.rankPower(id, 1, CardRarity.COMMON, true)
+            stock[0][0] = CardCode.promotion(id, CardRarity.UNCOMMON)
+            stockSaved[0] = true
+        }
+        w.restore(checkNotNull(Checkpoint.read(save.write())), 72, allowArsenal = true) { true }
+        assertEquals(CardRarity.COMMON, w.shop.promotionFrom(w, 0, 0))
+        assertEquals(0, w.shop.levelsBought(w, 0, 0))
+        assertTrue(w.shop.canBuy(w, 0, 0))
+        val forecast = w.shop.abilityData(w, 0).forecasts[0][TankMetric.SPEED.ordinal]
+        val before = w.players.coins[0]
+        val cost = w.shop.price(w, 0, 0)
+        assertTrue(w.shop.buy(w, 0, 0))
+        assertFalse(w.shop.buy(w, 0, 0))
+        assertEquals(before - cost, w.players.coins[0])
+        assertEquals(1, w.players.levels[0][id])
+        assertEquals(Upgrades.rankPower(id, 1, CardRarity.UNCOMMON, true), w.players.rankPowerBonus[0][id])
+        assertEquals(forecast, w.players.moveSpeed(0), .0001f)
+        val loaded = checkNotNull(Checkpoint.read(w.capture().write()))
+        assertEquals(1, loaded.rankTiers[0][id * CardRarity.entries.size + CardRarity.UNCOMMON.ordinal].toInt())
+        assertEquals(1, loaded.levels[0][id])
+    }
+
+    @Test fun legendaryMovementBarrelAddsFiveWithoutMovingBaselineNodes() {
+        val w = shop()
+        val barrel = (1L..500).asSequence().map {
+            ArsenalItem(it, ArsenalArchetype.RAIL_BARREL, ArsenalRarity.LEGENDARY,
+                ArsenalRarity.LEGENDARY.rollRange.first)
+        }.first { it.skillAffinity == Upgrades.SPEED }
+        val base = UpgradeNetwork.createWithAffinities(TankEvolution.BASIC) { 0 }
+        val equipped = ArsenalLoadout(listOf(barrel))
+        val expanded = UpgradeNetwork.createWithAffinities(TankEvolution.BASIC) { id ->
+            ArsenalUpgradeOpportunities.extraRanks(equipped, TankEvolution.BASIC, id)
+        }
+        assertEquals(base.nodes.size + 5, expanded.nodes.size)
+        assertEquals(base.nodes.toSet(), expanded.nodes.filter { it in base.nodes }.toSet())
+        assertEquals(base.width, expanded.width)
+        assertEquals(base.height, expanded.height)
+        assertEquals(Upgrades.runCap(Upgrades.SPEED, true), w.shop.rankCapacity(w, 0, Upgrades.SPEED))
+        w.players.applyArsenal(0, equipped, newRun = false)
+        assertEquals(Upgrades.runCap(Upgrades.SPEED, true) + 5, w.shop.rankCapacity(w, 0, Upgrades.SPEED))
+        assertEquals(barrel.skillAffinity, barrel.copy(forgeRevision = 19).skillAffinity)
+    }
+}

@@ -52,9 +52,14 @@ object CardCode {
         require(id in 0 until Upgrades.count && id < 256)
         return id or (rarity.ordinal shl 8)
     }
-    fun valid(raw: Int) = raw in 0..32767 && (raw and 255) < Upgrades.count && (raw shr 8) < CardRarity.entries.size
+    private const val PROMOTION = 1 shl 11
+    fun promotion(id: Int, rarity: CardRarity) = pack(id, rarity) or PROMOTION
+    fun isPromotion(raw: Int) = valid(raw) && raw and PROMOTION != 0
+    fun ordinary(raw: Int) = if (raw < 0) raw else raw and PROMOTION.inv()
+    fun valid(raw: Int) = raw in 0..4095 && (raw and 255) < Upgrades.count &&
+        ((raw shr 8) and 7) < CardRarity.entries.size
     fun item(raw: Int) = if (valid(raw)) raw and 255 else -1
-    fun tier(raw: Int) = if (valid(raw)) CardRarity.fromId(raw shr 8) else CardRarity.COMMON
+    fun tier(raw: Int) = if (valid(raw)) CardRarity.fromId((raw shr 8) and 7) else CardRarity.COMMON
     fun migrateLegacy(raw: Int): Int {
         if (raw < 0 || (raw and 0x40.inv()) !in 0..10) return -1
         return pack(raw and 0x40.inv(), if (raw and 0x40 != 0) CardRarity.RARE else CardRarity.COMMON)

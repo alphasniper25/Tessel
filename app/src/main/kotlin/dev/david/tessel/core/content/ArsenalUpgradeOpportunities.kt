@@ -1,7 +1,9 @@
 package dev.david.tessel.core.content
 
 import dev.david.tessel.core.balance.GameBalance.Arsenal.CombatTree
+import dev.david.tessel.core.equipment.ArsenalItem
 import dev.david.tessel.core.equipment.ArsenalLoadout
+import dev.david.tessel.core.rng.Rng
 import dev.david.tessel.core.equipment.ArsenalRarity
 import dev.david.tessel.core.equipment.ArsenalSlot
 
@@ -37,6 +39,32 @@ internal object ArsenalUpgradeOpportunities {
         }
         val bounded = if (upgrade in damageLanes) minOf(bonus, CombatTree.directDamageExtraSlots) else bonus
         return (base + bounded).coerceAtMost(Upgrades.of(upgrade).maxLevel)
+    }
+
+    private val sharedAffinities = intArrayOf(Upgrades.SPEED, Upgrades.REGEN, Upgrades.WEALTH,
+        Upgrades.MAGNET, Upgrades.MAX_HEALTH, Upgrades.HEAL_POWER)
+
+    /** The seed uses immutable item identity, so old saves, Forge rolls and peer loadouts resolve identically. */
+    fun affinity(item: ArsenalItem): Int {
+        val themed = bySlot[item.slot.parentCategory].orEmpty().filterNot(UpgradeOffers::hasQuality)
+        val pool = sharedAffinities.asList() + themed.flatMap { listOf(it, it) }
+        val random = Rng(0x534B494C4C414646L xor item.id xor (item.archetype.id.toLong() shl 40))
+        return pool[random.int(0, pool.lastIndex)]
+    }
+
+    fun affinityFor(item: ArsenalItem, frame: TankEvolution): Int = affinity(item).let { id ->
+        if (Upgrades.offered(id, frame, expandedSolo = true)) id else Upgrades.SPEED
+    }
+
+    fun extraRanks(loadout: ArsenalLoadout, frame: TankEvolution, upgrade: Int): Int =
+        loadout.items.sumOf { item ->
+            if (!item.broken && affinityFor(item, frame) == upgrade) rarityGrade(item.rarity) else 0
+        }
+
+    fun label(item: ArsenalItem, frame: TankEvolution? = null): String {
+        val id = if (frame == null) affinity(item) else affinityFor(item, frame)
+        val family = Upgrades.family(id, frame ?: TankEvolution.BASIC).name.lowercase().replaceFirstChar(Char::uppercaseChar)
+        return "Skill Affinity · $family / ${Upgrades.cardName(id, frame ?: TankEvolution.BASIC)} +${rarityGrade(item.rarity)}"
     }
 
     fun rarityBoostBp(grade: Int) = grade * CombatTree.rarityChanceBpPerGrade

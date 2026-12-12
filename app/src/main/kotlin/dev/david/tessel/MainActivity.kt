@@ -51,7 +51,7 @@ class MainActivity : ComponentActivity() {
         val profile=dev.david.tessel.platform.store.LocalProfile(this,playtest)
         val profileDir=profile.directory
         val store=profile.settings
-        val ledger = LedgerStore(java.io.File(profileDir, "ledger.dat"))
+        val ledger = LedgerStore(java.io.File(profileDir, "ledger.dat"), isolatedPlaytest = playtest)
         val arsenal = dev.david.tessel.platform.store.ArsenalStore(java.io.File(profileDir, "arsenal.dat"), ledger)
         if (!arsenal.available) android.widget.Toast.makeText(this,
             "Arsenal migration could not finish. Previous progression is still available.", android.widget.Toast.LENGTH_LONG).show()

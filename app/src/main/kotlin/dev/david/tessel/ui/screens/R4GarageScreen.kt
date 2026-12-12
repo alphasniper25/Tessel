@@ -306,6 +306,8 @@ private fun GearPicker(
                         Modifier.fillMaxWidth(), true, maxLines = 2)
                     R4TankPreview(frame, tank, Modifier.weight(1f).fillMaxWidth().testTag("r4-draft-tank"),
                         settings.tankClass, settings.tankLook, ledger, effectsQuality = settings.effectsQuality)
+                    item?.let { FitText(dev.david.tessel.core.content.ArsenalUpgradeOpportunities.label(it, frame),
+                        11f, c.ink2, Modifier.fillMaxWidth(), maxLines = 2) }
                     FitText(if (item?.broken == true) "Repair in the Forge to equip" else "Tap to preview · Double tap to equip",
                         12f, if (item?.broken == true) c.danger else c.accent, Modifier.fillMaxWidth(), maxLines = 2)
                     Column(

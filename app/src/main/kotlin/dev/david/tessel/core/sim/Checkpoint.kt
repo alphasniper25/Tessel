@@ -66,6 +66,7 @@ class Checkpoint(
     val expansionProfiles=Array(MAX_PLAYERS){ExpansionProfile.EMPTY}
     val rankPowerBonus=Array(MAX_PLAYERS){IntArray(Upgrades.count)}
     val cardQuality=IntArray(MAX_PLAYERS)
+    internal val rankTiers = Array(MAX_PLAYERS) { ByteArray(Upgrades.count * dev.david.tessel.core.content.CardRarity.entries.size) }
     val runLayers = Array(MAX_PLAYERS) { dev.david.tessel.core.content.RunLayers.EMPTY }
     val techniqueCooldown=IntArray(MAX_PLAYERS)
     val heals = IntArray(MAX_PLAYERS)
@@ -102,9 +103,17 @@ class Checkpoint(
 
     fun write(): ByteArray {
         val raw = writeWithLoadout()
-        val contract = soloContract ?: return raw
-        require(players == 1 && !inShop && StageContract.offered(stage))
-        return byteArrayOf('T'.code.toByte(), 'D'.code.toByte(), 1, contract.id.toByte()) + raw
+        val contract = soloContract
+        val payload = if (contract == null) raw else {
+            require(players == 1 && !inShop && StageContract.offered(stage))
+            byteArrayOf('T'.code.toByte(), 'D'.code.toByte(), 1, contract.id.toByte()) + raw
+        }
+        if ((0 until players).none { seat -> rankTiers[seat].any { it != 0.toByte() } }) return payload
+        return ByteBuffer.allocate(4 + players * rankTiers[0].size + payload.size).apply {
+            put(84).put(80).put(1).put(players.toByte())
+            for (p in 0 until players) put(rankTiers[p])
+            put(payload)
+        }.array()
     }
 
     private fun writeWithLoadout(): ByteArray {
@@ -238,6 +247,24 @@ class Checkpoint(
         /** Null when [bytes] are not a save this version can read. */
         fun read(bytes: ByteArray): Checkpoint? {
             if(bytes.size>32768)return null
+            if (bytes.size >= 7 && bytes[0].toInt() == 84 && bytes[1].toInt() == 80) {
+                val count = bytes[3].toInt()
+                val tiers = dev.david.tessel.core.content.CardRarity.entries.size
+                val stride = Upgrades.count * tiers
+                val end = 4 + count * stride
+                if (bytes[2].toInt() != 1 || count !in 1..MAX_PLAYERS || end + 3 > bytes.size ||
+                    bytes[end].toInt() != 84 || bytes[end + 1].toInt().toChar() !in "ACDMR") return null
+                val cp = read(bytes.copyOfRange(end, bytes.size))?.takeIf { it.players == count && it.expandedSoloSkills }
+                    ?: return null
+                for (p in 0 until count) {
+                    bytes.copyInto(cp.rankTiers[p], 0, 4 + p * stride, 4 + (p + 1) * stride)
+                    for (id in 0 until Upgrades.count) {
+                        val ranks = (0 until tiers).map { cp.rankTiers[p][id * tiers + it].toInt() }
+                        if (ranks.any { it < 0 } || ranks.sum() > cp.levels[p][id]) return null
+                    }
+                }
+                return cp
+            }
             if (bytes.size >= 4 && bytes[0].toInt() == 84 && bytes[1].toInt() == 77) {
                 return runCatching {
                     val buffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
@@ -342,7 +369,7 @@ class Checkpoint(
                     // A save from a version with more or fewer kinds of upgrade keeps the ones both know.
                     for (u in 0 until upgrades) {
                         val level = buf.get().toInt()
-                        if (u < Upgrades.count) cp.levels[p][u] = level.coerceIn(0, Upgrades.of(u).maxLevel)
+                        if (u < Upgrades.count) cp.levels[p][u] = level.coerceIn(0, if (cp.expandedSoloSkills) 127 else Upgrades.of(u).maxLevel)
                     }
                     for (slot in 0 until slots) {
                         val item = if (format >= 4) buf.short.toInt() else buf.get().toInt()

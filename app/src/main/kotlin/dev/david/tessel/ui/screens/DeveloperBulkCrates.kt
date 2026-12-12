@@ -37,7 +37,7 @@ internal fun DeveloperBulkCrates(store: ArsenalStore) {
         Column(Modifier.fillMaxWidth().padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (!running) {
                 Segmented(slots.map { it?.title ?: "General" }, selectedSlot, { selectedSlot = it })
-                Segmented(listOf("Gold", "Gems"), selectedGrade, { selectedGrade = it })
+                Segmented(listOf("Standard", "Legendary"), selectedGrade, { selectedGrade = it })
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     FitText("Quantity 1–$max", 14f, colors.ink, Modifier.weight(1f))
                     BasicTextField(quantity, { quantity = it.filter(Char::isDigit).take(4) },
@@ -66,7 +66,7 @@ internal fun DeveloperBulkCrates(store: ArsenalStore) {
                                     store.openDeveloperCrateBatch(minOf(count - opened, ArsenalStore.DEVELOPER_BATCH), currency, category)
                                 }
                                 if (batch == null) {
-                                    reason = "Requires the matching infinite test wallet and a successful save"
+                                    reason = "Requires an active developer playtest profile and a successful save"
                                     break
                                 }
                                 if (batch.isEmpty()) {

@@ -36,6 +36,9 @@ class AbilityShopData(
     val expandedSolo: Boolean = false,
     val contractsOffered: Boolean = false,
 ){
+    val revisedProgression: Boolean get() = expandedSolo && opportunityGrades.getOrNull(Upgrades.RESERVE_POWER) == 6
+    val futureProgression: Boolean get() = revisedProgression && opportunityGrades.getOrNull(Upgrades.RESERVE_DRIVE) == 1
+
     companion object{
         private const val LEGACY_METRIC_COUNT = 24
         private const val EXPANDED_PACKET = 255
@@ -94,19 +97,21 @@ class AbilityShopData(
                 val id=w.shop.item(seat,slot);val levels=w.shop.levelsBought(w,seat,slot)
                 pl.rankPowerBonus[seat].copyInto(scratch.rankPowerBonus[0]);scratch.cardQuality[0]=pl.cardQuality[seat]
                 ranks.copyInto(scratch.levels[0]);scratch.hp[0]=pl.hp[seat];scratch.maxHp[0]=pl.maxHp[seat]
-                if(id>=0&&levels>0&&w.shop.offered(w,seat,id)){
-                    scratch.levels[0][id]+=levels
-                    val tier=w.shop.rarity(seat,slot)
-                    scratch.cardQuality[0]=UpgradeOffers.withQuality(scratch.cardQuality[0],id,tier)
-                    val previous = scratch.rankPowerBonus[0][id]
-                    scratch.rankPowerBonus[0][id] += Upgrades.rankPower(id,levels,tier,w.expandedSoloSkills)
-                    val hp=Upgrades.purchaseHp(id,levels,tier) + Upgrades.bonusHp(id,scratch.rankPowerBonus[0][id]) - Upgrades.bonusHp(id,previous)
-                    scratch.maxHp[0]+=hp
-                    scratch.hp[0]=(scratch.hp[0]+hp).coerceAtMost(scratch.maxHp[0])
+                if (id >= 0 && !w.shop.maxed(w, seat, slot) && w.shop.offered(w, seat, id)) {
+                    w.shop.applyUpgrade(scratch, 0, id, levels, w.shop.rarity(seat, slot),
+                        w.shop.promotionFrom(w, seat, slot), w.expandedSoloSkills)
                 }
                 values(scratch,0)
             }
-            val grades = if (pl.arsenalLoadouts[seat].items.isNotEmpty())
+            // The retired reserve lanes are absent in expanded campaigns. Their existing grade bytes
+            // carry feature detection without changing snapshot length or the older decoder.
+            val grades = if (w.expandedSoloSkills) List(Upgrades.count) { id ->
+                when (id) {
+                    Upgrades.RESERVE_POWER -> if (w.progressionAffinities) 6 else 0
+                    Upgrades.RESERVE_DRIVE -> if (w.shop.futureProgression(w, seat)) 1 else 0
+                    else -> w.shop.opportunityGrade(w, seat, id)
+                }
+            } else if (pl.arsenalLoadouts[seat].items.isNotEmpty())
                 List(Upgrades.count) { w.shop.opportunityGrade(w, seat, it) } else emptyList()
             val rank = pl.techniqueRank(seat)
             val ability = pl.technique(seat).takeIf { rank > 0 }

@@ -401,8 +401,8 @@ private fun EquipmentShowcase(
             Column(Modifier.fillMaxWidth().forgeReveal(animation, progress, reveal)) {
                 EquipmentBonuses(info, compact = true)
             }
-            if (info.archetype.affectsUpgradeTree) {
-                FitText(ArsenalUpgradeOpportunities.laneLabel(info.slot).replaceFirstChar(Char::uppercaseChar),
+            run {
+                FitText(ArsenalUpgradeOpportunities.label(info),
                     11f, c.ink2, Modifier.fillMaxWidth())
             }
             SmallButton("Details", inspect, Modifier.fillMaxWidth().height(25.dp).testTag("equipment-bonuses-details"),
@@ -432,8 +432,8 @@ private fun EquipmentBonuses(item: ArsenalItem, compact: Boolean = false) {
             repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
         }
     }
-    if (!compact && item.archetype.affectsUpgradeTree) {
-        FitText("Campaign skill tree \u00b7 ${ArsenalUpgradeOpportunities.laneLabel(item.slot)}", 14f, c.ink2,
+    if (!compact) {
+        FitText(ArsenalUpgradeOpportunities.label(item), 14f, c.ink2,
             Modifier.fillMaxWidth(), maxLines = 2)
     }
 }

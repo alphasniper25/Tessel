@@ -25,7 +25,8 @@ data class UpgradeBranch(val family:CardFamily,val x:Float,val y:Float,
     val labelX:Float,val labelY:Float,val lanes:List<UpgradeLane>,
     val trunk:List<UpgradeMapEdge>)
 class UpgradeNetwork(val branches:List<UpgradeBranch>,val width:Float,val height:Float,
-    val centerX:Float=0f,val centerY:Float=0f){
+    val centerX:Float=0f,val centerY:Float=0f,
+    val extensionX:Float=0f,val extensionY:Float=0f){
     val lanes=branches.flatMap{it.lanes}
     val nodes=lanes.flatMap{it.nodes}
     val ids=lanes.map{it.id}
@@ -53,6 +54,27 @@ class UpgradeNetwork(val branches:List<UpgradeBranch>,val width:Float,val height
             frame: TankEvolution, opportunityGrades: List<Int>, expandedSolo: Boolean = false,
         ): UpgradeNetwork =
             build(frame, expandedSolo) { ArsenalUpgradeOpportunities.capacity(it, opportunityGrades.getOrElse(it) { 0 }, expandedSolo) }
+
+        internal fun createWithAffinities(frame: TankEvolution, extraRanks: (Int) -> Int): UpgradeNetwork {
+            val baseline = build(frame, true) { Upgrades.runCap(it, true) }
+            val branches = baseline.branches.map { branch ->
+                branch.copy(lanes = branch.lanes.map { lane ->
+                    val extra = extraRanks(lane.id).coerceIn(0, 127 - lane.nodes.size)
+                    val last = lane.nodes.last()
+                    val angle = atan2(last.y, last.x / STRETCH)
+                    val radius = hypot(last.x / STRETCH, last.y)
+                    lane.copy(nodes = lane.nodes + List(extra) { i ->
+                        val next = radius + STEP * (i + 1)
+                        UpgradeRankNode(lane.id, last.rank + i + 1, px(next, angle), py(next, angle))
+                    })
+                })
+            }
+            val extended = branches.flatMap { it.lanes }.flatMap { it.nodes }
+            val dx = (extended.maxOfOrNull { abs(it.x - baseline.centerX) } ?: 0f) - baseline.width / 2f
+            val dy = (extended.maxOfOrNull { abs(it.y - baseline.centerY) } ?: 0f) - baseline.height / 2f
+            return UpgradeNetwork(branches, baseline.width, baseline.height, baseline.centerX, baseline.centerY,
+                (dx + NODE_RADIUS + 20f).coerceAtLeast(0f), (dy + NODE_RADIUS + 22f).coerceAtLeast(0f))
+        }
 
         private fun build(frame: TankEvolution, expandedSolo: Boolean, capacity: (Int) -> Int): UpgradeNetwork {
             val groups=order.mapNotNull{f->
@@ -148,10 +170,10 @@ data class UpgradeMapCamera(val zoom:Float=1f,val x:Float=0f,val y:Float=0f){
     fun bounded(w:Float,h:Float,map:UpgradeNetwork):UpgradeMapCamera{
         if(w<=0f||h<=0f)return this
         val z=zoom.coerceIn(.40f,9f)
-        if(z<=1f)return UpgradeMapCamera(z)
+        if(z<=1f && map.extensionX==0f && map.extensionY==0f)return UpgradeMapCamera(z)
         val sc=copy(zoom=z).scale(w,h,map)
-        val bx=max(0f,map.width/2f-w/(2f*sc))+map.width*.06f
-        val by=max(0f,map.height/2f-h/(2f*sc))+map.height*.06f
+        val bx=max(0f,map.width/2f+map.extensionX-w/(2f*sc))+map.width*.06f
+        val by=max(0f,map.height/2f+map.extensionY-h/(2f*sc))+map.height*.06f
         return UpgradeMapCamera(z,x.coerceIn(-bx,bx),y.coerceIn(-by,by))
     }
     fun resized(oldW:Float,oldH:Float,newW:Float,newH:Float,map:UpgradeNetwork):UpgradeMapCamera{

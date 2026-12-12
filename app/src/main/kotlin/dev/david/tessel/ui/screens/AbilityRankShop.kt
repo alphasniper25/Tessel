@@ -197,7 +197,8 @@ private fun UpgradeCanvas(shop:ShopView,map:UpgradeNetwork,camera:UpgradeMapCame
                     for(n in lane.nodes){
                         val at=pos(n.x,n.y)
                         val own=n.rank<=owned
-                        val offered=offer!=null&&n.rank>owned&&n.rank<=owned+offer.levels
+                        val offered = offer != null && if (offer.promotionFrom != null) n.rank == owned
+                            else n.rank > owned && n.rank <= owned + offer.levels
                         val col=if(offered)offeredTint else tint
                         if(offered&&ready){drawCircle(col.copy(alpha=.13f),r*1.48f,at);drawCircle(col.copy(alpha=.24f),r*1.22f,at)}
                         drawCircle(if(own)tint.copy(alpha=.88f) else if(offered)col.copy(alpha=if(ready).28f else .10f) else c.ground,r,at)
@@ -258,7 +259,9 @@ private fun UpgradeInspector(shop:ShopView,id:Int,onClose:()->Unit,onBuy:(Int)->
     val strength = offer?.let { Upgrades.offerStrengthPercent(id,it.rarity,data.expandedSolo) }
     val owned = data.ranks[id]
     val gearGrade = data.opportunityGrades.getOrElse(id) { 0 }
-    val cap = ArsenalUpgradeOpportunities.capacity(id, gearGrade, data.expandedSolo)
+    val cap = if (data.revisedProgression) maxOf(owned, Upgrades.runCap(id, true) +
+        ArsenalUpgradeOpportunities.extraRanks(shop.classPreviewEquipment, shop.frame, id))
+        else ArsenalUpgradeOpportunities.capacity(id, gearGrade, data.expandedSolo)
     val extra = cap - Upgrades.runCap(id, data.expandedSolo)
     val capacityLabel = if (extra > 0) "$cap (+$extra gear)" else cap.toString()
     val nextRankStage = if (data.expandedSolo) Upgrades.soloRankStage(owned + 1, cap) else 1
@@ -273,7 +276,8 @@ private fun UpgradeInspector(shop:ShopView,id:Int,onClose:()->Unit,onBuy:(Int)->
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
                 Column(Modifier.weight(1f)){
                     FitText(Upgrades.cardName(id,shop.frame),18f,c.ink,Modifier.fillMaxWidth(),true)
-                    FitText(if(offer!=null)"${offer.rarity.label} · $strength% strength"
+                    FitText(if (offer?.promotionFrom != null) "${offer.promotionFrom.label} → ${offer.rarity.label} promotion"
+                        else if(offer!=null)"${offer.rarity.label} · $strength% strength"
                         else if(nextRankStage>shop.stage) "Next rank at stage $nextRankStage" else "Not offered",
                         13f,tint,Modifier.fillMaxWidth())
                 }
@@ -288,7 +292,8 @@ private fun UpgradeInspector(shop:ShopView,id:Int,onClose:()->Unit,onBuy:(Int)->
                     drawCircle(if(active)tint else c.ink3.copy(alpha=.50f),rr,at,style=Stroke(.8.dp.toPx()))
                 }
             }
-            val description=if(offer!=null)Upgrades.offerBlurb(id,offer.levels,shop.frame,offer.rarity,data.expandedSolo)
+            val description=if (offer?.promotionFrom != null) "Promotes one owned rank without using another slot."
+                else if(offer!=null)Upgrades.offerBlurb(id,offer.levels,shop.frame,offer.rarity,data.expandedSolo)
                 else if(UpgradeOffers.hasQuality(id))"One rank · effect depends on rarity"
                 else Upgrades.cardBlurb(id,1,shop.frame)
             FitText(description,12f,c.ink2,Modifier.fillMaxWidth().height(if(compact)29.dp else 38.dp),maxLines=3)
@@ -311,13 +316,15 @@ private fun UpgradeInspector(shop:ShopView,id:Int,onClose:()->Unit,onBuy:(Int)->
                 }
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)){
                     SmallButton(if(offer.locked)"Unlock" else "Lock",{onLock(offer.slot,!offer.locked)},Modifier.weight(.40f),enabled=!shop.selfReady&&!offer.maxed,active=offer.locked)
-                    SmallButton("Buy ${offer.price}",{onBuy(offer.slot)},Modifier.weight(.60f),enabled=canBuy,active=canBuy)
+                    SmallButton("${if (offer.promotionFrom != null) "Promote" else "Buy"} ${offer.price}",{onBuy(offer.slot)},Modifier.weight(.60f),enabled=canBuy,active=canBuy)
                 }
             }else{
                 FitText(when{
                     data.caps[id]<0 && shop.stage<Upgrades.firstStage(id)->"Unlocks at stage ${Upgrades.firstStage(id)}"
                     data.caps[id]<0->"Unavailable for this tank"
-                    owned>=data.caps[id]->"Maximum effective rank"
+                    owned < cap && nextRankStage > shop.stage -> "Next rank at stage $nextRankStage"
+                    owned >= cap -> "All slots owned"
+                    owned >= data.caps[id] -> "Current stat cap reached"
                     gearGrade > 0 -> "Matching equipment improves its rarity potential. Reroll for a chance."
                     else->"Reroll for a chance to find this upgrade."
                 },13f,c.ink2,Modifier.weight(1f).fillMaxWidth(),maxLines=2)
@@ -330,8 +337,12 @@ private fun UpgradeInspector(shop:ShopView,id:Int,onClose:()->Unit,onBuy:(Int)->
 @Composable
 fun AbilityRankShop(shop:ShopView,onBuy:(Int)->Unit,onLock:(Int,Boolean)->Unit,session:UpgradeMapSession=rememberUpgradeMapSession()){
     val data = shop.ability ?: return
-    val map = remember(shop.frame, data.opportunityGrades, data.expandedSolo) {
-        UpgradeNetwork.createWithEquipment(shop.frame, data.opportunityGrades, data.expandedSolo)
+    val map = remember(shop.frame, data.opportunityGrades, data.expandedSolo, shop.classPreviewEquipment,
+        data.ranks.contentHashCode()) {
+        if (data.revisedProgression) UpgradeNetwork.createWithAffinities(shop.frame) { id ->
+            maxOf(ArsenalUpgradeOpportunities.extraRanks(shop.classPreviewEquipment, shop.frame, id),
+                data.ranks[id] - Upgrades.runCap(id, true))
+        } else UpgradeNetwork.createWithEquipment(shop.frame, data.opportunityGrades, data.expandedSolo)
     }
     LaunchedEffect(shop.frame){session.useFrame(shop.frame)}
     val camera=if(session.frame==shop.frame.ordinal)session.camera else UpgradeMapCamera()
@@ -444,8 +455,11 @@ fun UpgradeWorkspace(shop:ShopView,vibrate:Boolean,onBuy:(Int)->Unit,onHeal:()->
             }else{
                 SmallButton("Heal +${shop.healAmount} · ${shop.healPrice} · ${shop.healsLeft} left",{feedback();onHeal()},Modifier.weight(1.25f),shop.canHeal&&!shop.selfReady&&!exit)
                 val allLocked=shop.offers.size==SHOP_SLOTS && shop.offers.all{it.locked && !it.maxed}
-                val finished=shop.ability?.let{data->data.ranks.indices.none{data.caps[it]>data.ranks[it]}}==true
-                SmallButton(if(allLocked)"Unlock an offer" else if(finished)"All ranks complete" else if(shop.rerollPrice==0)"Reroll · FREE (${shop.freeRefreshesLeft})" else "Reroll · ${shop.rerollPrice}",{feedback();onReroll()},Modifier.weight(1f),shop.canReroll&&!shop.selfReady&&!exit)
+                val finished = shop.ability?.let { data ->
+                    data.revisedProgression && !data.futureProgression && shop.offers.all { it.empty || it.maxed }
+                } == true
+                val unavailable = shop.offers.all { it.empty || it.maxed } && !shop.canReroll
+                SmallButton(if(allLocked)"Unlock an offer" else if(finished)"All ranks complete" else if(unavailable)"No upgrades this stage" else if(shop.rerollPrice==0)"Reroll · FREE (${shop.freeRefreshesLeft})" else "Reroll · ${shop.rerollPrice}",{feedback();onReroll()},Modifier.weight(1f),shop.canReroll&&!shop.selfReady&&!exit)
             }
             if (!pending && shop.contractDifficulty != null && onContract != null)
                 SmallButton("Contracts", { contractOpen = true }, Modifier.weight(.72f), enabled = !exit)

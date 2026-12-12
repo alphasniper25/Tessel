@@ -19,7 +19,6 @@ import dev.david.tessel.core.equipment.ArsenalItem
 import dev.david.tessel.core.equipment.ArsenalMarketOffer
 import dev.david.tessel.core.equipment.ArsenalRefreshQuote
 import dev.david.tessel.core.equipment.ArsenalSlot
-import dev.david.tessel.core.content.ArsenalUpgradeOpportunities
 import dev.david.tessel.core.stats.Ledger
 import dev.david.tessel.platform.store.ArsenalStore
 import dev.david.tessel.ui.components.Segmented
@@ -290,12 +289,8 @@ private fun PurchaseGearInspector(
     ) {
         FitText(heading, 12f, c.ink2, Modifier.fillMaxWidth(), bold = true, maxLines = 2)
         R4ItemDetails(item, iconSize = 52.dp, showPassiveHeading = true)
-        if (item.archetype.affectsUpgradeTree) {
-            FitText("Upgrade tree · ${ArsenalUpgradeOpportunities.laneLabel(item.slot)}", 13f, c.ink,
-                Modifier.fillMaxWidth(), bold = true, maxLines = 2)
-            FitText("Improves rarity potential in matching lanes. Rare equipment can open more ranks.",
-                13f, c.ink2, Modifier.fillMaxWidth(), maxLines = 3)
-        }
+        FitText("Adds ranks to this branch while equipped at campaign start.", 13f, c.ink2,
+            Modifier.fillMaxWidth(), maxLines = 2)
         if (gold != null) R4Price(gold, DepotCurrency.GOLD)
     }
 }

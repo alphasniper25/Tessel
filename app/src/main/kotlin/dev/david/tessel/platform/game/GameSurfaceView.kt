@@ -6,6 +6,7 @@ import dev.david.tessel.core.stats.freeUpgradeText
 import dev.david.tessel.core.net.CampaignMessage
 import dev.david.tessel.core.sim.CampaignProgress
 import dev.david.tessel.core.content.Balance
+import dev.david.tessel.core.content.CardRarity
 import dev.david.tessel.core.content.TankWeaponGeometry
 import dev.david.tessel.core.balance.GameBalance.Playtest.Continues
 import dev.david.tessel.core.content.FinishSlot
@@ -2016,6 +2017,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
                 affordable = !zeroUpgradeTrial && s.canBuy(world, me, slot),
                 rare = s.isRare(me, slot),
                 levels = s.levelsBought(world, me, slot),
+                promotionFrom = s.promotionFrom(world, me, slot),
                 rarity = s.rarity(me, slot),
                 locked = s.locked(me, slot),
                 upgradeId=u,
@@ -2133,6 +2135,8 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
                 locked = s.shopLocked[slot],
                 upgradeId=u,
                 levels = s.shopLevels[slot],
+                promotionFrom = if (s.ability?.revisedProgression == true && s.shopLevels[slot] == 0 && !s.shopMaxed[slot])
+                    CardRarity.entries.getOrNull(s.shopRarity[slot].ordinal - 1) else null,
             )
         }
         val perkOffers = (0 until TankEvolution.REWARD_SLOTS).mapNotNull { k ->

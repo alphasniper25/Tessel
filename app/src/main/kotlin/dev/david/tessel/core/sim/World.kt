@@ -307,6 +307,8 @@ class World(seed: Long = 1L) {
     var playerCount = 1
         private set
     private var standaloneSkillTree = false
+    internal var progressionPromotions = true
+    internal var progressionAffinities = true
     internal val expandedSoloSkills: Boolean
         get() = !duel.on && !practice && (standaloneSkillTree || players.soloArsenalProgress != null)
 

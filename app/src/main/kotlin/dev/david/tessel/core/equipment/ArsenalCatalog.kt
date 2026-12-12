@@ -216,6 +216,7 @@ data class ArsenalItem(
     val testOnly: Boolean = false,
     val visualId: Int? = null,
 ) {
+    val skillAffinity: Int get() = dev.david.tessel.core.content.ArsenalUpgradeOpportunities.affinity(this)
     val slot: ArsenalSlot get() = archetype.slot
     val title: String get() = archetype.title
     val condition: ArsenalCondition
