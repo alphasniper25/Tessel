@@ -33,7 +33,7 @@ import dev.david.tessel.ui.theme.Theme
 @Composable
 internal fun ForgeControls(
     item: ArsenalItem?, quotes: Map<ArsenalForgeAction, ArsenalForgeQuote>, ledger: Ledger, busy: Boolean,
-    modifier: Modifier, reveal: Modifier, onAction: (ArsenalForgeQuote) -> Unit,
+    modifier: Modifier, reveal: Modifier, sandbox: Boolean, onAction: (ArsenalForgeQuote) -> Unit,
     lock: (Int, Boolean) -> Unit, unlockAll: () -> Unit, management: @Composable () -> Unit,
 ) {
     val c = Theme.colors
@@ -53,7 +53,7 @@ internal fun ForgeControls(
             }
         }
         val reroll = quotes[ArsenalForgeAction.REROLL]
-        val issue = reroll?.let { forgeIssue(it, ledger) }
+        val issue = reroll?.let { forgeIssue(it, ledger, sandbox) }
         val risk = reroll?.breakChanceBp ?: 0
         when {
             risk > 0 -> FitText("${forgePercent(risk)} permanent loss risk", 12f, c.danger,
@@ -61,13 +61,13 @@ internal fun ForgeControls(
             issue != null -> FitText(issue, 11f, if (item.broken) c.danger else c.ink2, Modifier.fillMaxWidth())
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            ForgeActionButton(reroll, ArsenalForgeAction.REROLL, ledger, busy, Modifier.weight(1f), onAction)
+            ForgeActionButton(reroll, ArsenalForgeAction.REROLL, ledger, busy, Modifier.weight(1f), sandbox, onAction)
             ForgeActionButton(quotes[ArsenalForgeAction.REPAIR], ArsenalForgeAction.REPAIR, ledger, busy,
-                Modifier.weight(1f), onAction)
+                Modifier.weight(1f), sandbox, onAction)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             ForgeActionButton(quotes[ArsenalForgeAction.DISMANTLE], ArsenalForgeAction.DISMANTLE, ledger, busy,
-                Modifier.weight(1f), onAction)
+                Modifier.weight(1f), sandbox, onAction)
             DepotAction("Unlock all", unlockAll, Modifier.weight(1f).height(30.dp).testTag("forge-unlock-all"),
                 enabled = !busy && !item.broken && item.modifiers.any { it.locked })
         }
@@ -145,9 +145,9 @@ internal fun ForgeDurability(item: ArsenalItem) {
 @Composable
 private fun ForgeActionButton(
     quote: ArsenalForgeQuote?, action: ArsenalForgeAction, ledger: Ledger, busy: Boolean,
-    modifier: Modifier, perform: (ArsenalForgeQuote) -> Unit,
+    modifier: Modifier, sandbox: Boolean, perform: (ArsenalForgeQuote) -> Unit,
 ) {
-    val issue = quote?.let { forgeIssue(it, ledger) }
+    val issue = quote?.let { forgeIssue(it, ledger, sandbox) }
     val label = when (action) {
         ArsenalForgeAction.REROLL -> "REROLL"
         ArsenalForgeAction.REPAIR -> "Repair"
@@ -227,9 +227,9 @@ internal fun ForgeTestTools(
     }
 }
 
-internal fun forgeIssue(quote: ArsenalForgeQuote, ledger: Ledger): String? =
+internal fun forgeIssue(quote: ArsenalForgeQuote, ledger: Ledger, sandbox: Boolean = false): String? =
     quote.blocked ?: when {
-        (quote.gold > 0 && ledger.infiniteGold) || (quote.gems > 0 && ledger.infiniteGems) ->
+        !sandbox && ((quote.gold > 0 && ledger.infiniteGold) || (quote.gems > 0 && ledger.infiniteGems)) ->
             "Turn off the test wallet to pay for Forge changes."
         !ledger.canSpendAccount(DepotCurrency.GOLD, quote.gold) -> "Need ${quote.gold - ledger.gold} more Gold."
         !ledger.canSpendAccount(DepotCurrency.GEMS, quote.gems) -> "Need ${quote.gems - ledger.gems} more Gems."

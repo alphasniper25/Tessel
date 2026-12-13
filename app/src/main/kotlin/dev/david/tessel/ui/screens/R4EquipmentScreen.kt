@@ -118,7 +118,7 @@ internal fun R4EquipmentScreen(
     }
 
     fun execute(quote: ArsenalForgeQuote) {
-        if (busy || pending != null || transition != null || forgeIssue(quote, ledger) != null) return
+        if (busy || pending != null || transition != null || forgeIssue(quote, ledger, store.sandbox) != null) return
         pending = quote
         txn.run({ store.forge(quote) }) { result ->
             pending = null
@@ -175,6 +175,7 @@ internal fun R4EquipmentScreen(
                 ForgeControls(
                     detailsItem, quotes, ledger, busy, Modifier.weight(.35f).fillMaxHeight(),
                     reveal = Modifier.forgeReveal(animation, { progress.value }, reveal),
+                    sandbox = store.sandbox,
                     onAction = { if (it.action == ArsenalForgeAction.DISMANTLE) dismantle = it else execute(it) },
                     lock = { index, locked -> item?.let { txn.save({ store.setModifierLocked(it.id, index, locked) }) } },
                     unlockAll = { item?.let { txn.save({ store.unlockAllModifiers(it.id) }) } },
@@ -205,7 +206,7 @@ internal fun R4EquipmentScreen(
     }
     dismantle?.let { quote ->
         val issue = if (quotes[ArsenalForgeAction.DISMANTLE] != quote) "Equipment changed. Review the current quote."
-        else forgeIssue(quote, ledger)
+        else forgeIssue(quote, ledger, store.sandbox)
         ForgeDismantleReview(quote, issue, txn, close = { if (!busy) dismantle = null }) { execute(quote) }
     }
     bulkReview?.let { review ->

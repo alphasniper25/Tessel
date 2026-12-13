@@ -56,7 +56,7 @@ class ArsenalStore private constructor(
     val available: Boolean
     private val inventory: MutableStateFlow<ArsenalInventory>
     val state: StateFlow<ArsenalInventory>
-    private val sandbox get() = account == null && file == null
+    internal val sandbox get() = account == null && file == null
 
     init {
         val existing = account?.state?.value?.arsenalInventory
