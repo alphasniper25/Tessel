@@ -36,6 +36,7 @@ class Hud(private val density: Float, fontScale: Float) {
         textSize = 13f * sp
         textAlign = Paint.Align.CENTER
     }
+    private val xpLabel = Paint(note).apply { textAlign = Paint.Align.LEFT }
     private val title = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         typeface = semibold()
         textSize = 28f * sp
@@ -210,8 +211,8 @@ class Hud(private val density: Float, fontScale: Float) {
         val gap = 6f * density
         val numberWidth = linkText.measureText(buf.chars, 0, buf.length)
         val labelWidth = linkText.measureText(label)
-        // Clear of the pause button: its 48 dp target plus the 10 dp margin it sits in.
-        val right = canvas.width - insetRight - 68f * density
+        // Reserve room for the default pause control and the landscape cutout padding.
+        val right = canvas.width - insetRight - 84f * density
         // One line under the clock and score.
         val baseline = insetTop + 50f * density
         linkText.color = tint
@@ -297,8 +298,8 @@ class Hud(private val density: Float, fontScale: Float) {
 
     /** How long the run has lasted and the score, in one line beside the pause button, to its left. */
     private fun drawClock(canvas: Canvas, w: World, palette: Palette, insetTop: Int, insetRight: Int) {
-        // Clear of the pause button: its 48 dp target plus the 10 dp margin it sits in.
-        val right = canvas.width - insetRight - 68f * density
+        // Reserve room for the default pause control and the landscape cutout padding.
+        val right = canvas.width - insetRight - 84f * density
         val baseline = insetTop + 31f * density
         scoreText.color = palette.ink2
         buf.clear().putGrouped(score)
