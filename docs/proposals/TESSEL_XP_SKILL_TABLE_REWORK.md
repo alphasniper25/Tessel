@@ -1,7 +1,7 @@
 # TESSEL — XP & Skill Table Rework
 
 **Status:** Living design / research specification. NOT implemented in an APK. **User notes may follow; do not close or release without explicit approval.**  
-**Working name:** XP / Skill Table R3 (economy audit + XP simulation; updated 2026-12-13)  
+**Working name:** XP / Skill Table R4 (visual polish + player feedback; updated 2026-12-13)  
 **Source baseline:** `alphasniper25/Tessel`, branch `feature/arsenal-mvp`, Build 111 (`2efc5882e8d6f657bd23f79178d4dbc01d64411d`). Co-op hotfix Build 112 is a separate change.  
 **Companion interactive prototype:** `TESSEL_Skill_Table_Prototype.html`. **Simulation:** `XP_EVIDENCE_REPORT.md`, `xp_projection.py`, and `XP_Evidence/*.csv`.
 
@@ -48,13 +48,13 @@ Bottom layout: slim progress track spanning center; XP label, numerical level an
 | Character run level | XP to next (approx.) | Total skill points earned | Notes |
 | --- | ---: | ---: | --- |
 | 1 → 2 | 65 | 1 after advancement | First level should feel almost immediate. |
-| 5 → 6 | 169 | 5 | Several early choices in first stages. |
-| 10 → 11 | 320 | 10 | Emerging archetype. |
-| 20 → 21 | 695 | 20 | Meaningful specialization. |
-| 35 → 36 | 1,392 | 35 | Late build with unfinished tiles. |
-| 50 → 51 | 2,245 | 50 | Only possible if XP accrual supports it. |
+| 5 → 6 | 156 | 5 | Several early choices in first stages. |
+| 10 → 11 | 293 | 10 | Emerging archetype. |
+| 20 → 21 | 618 | 20 | Meaningful specialization. |
+| 35 → 36 | 1,197 | 35 | Late build with unfinished tiles. |
+| 50 → 51 | 1,864 | 50 | Only possible if XP accrual supports it. |
 
-**These values require simulation against real enemy XP production**; do not treat them as balanced. The old `WEALTH` modifier (`+coin value`) must be redesigned as `XP Yield` and capped/budgeted to avoid the obvious snowball where early XP investments yield runaway future levels. Consider +4% base combat XP per SP, max 5 ranks, and apply diminishing returns to bonus XP. XP Yield should be good but should not always be the dominant first purchase.
+**SUPERSEDED R2 TUNING IDEA:** These were exploratory thresholds, not a balance decision. The old `WEALTH` modifier is **+15% coin value per rank**, not +4% XP; preserving its numerical effect when converting to XP is now required in §17. The old lower-magnitude XP-yield suggestion is rejected as inconsistent with the mechanic-preservation requirement. The counterfactual tests in §18 use the real +15% per rank as their working assumption. XP Yield should be exciting but not a universally dominant first purchase once survival is actually simulated.
 
 **Alternative with no farming advantage:** XP awarded based on enemy threat/boss progress with a stage-specific XP budget and anti-farm normalization (but still let excellent players level slightly faster). A player should never become level 90 from lingering in an easy room.
 
@@ -275,13 +275,13 @@ The `B_early_reward` curve with boss XP produced the following *median* projecte
 
 ## 20. Codex implementation preparation — not authorization to release
 
-Use `CODEX_XP_REWORK_PREP.md` in the package. Codex should first write an exact **34-to-12 tile mapping** and build a mechanical dependency graph (coin fields, account XP, stage shops, heel/heal, rerolls, permanent perks, boss payouts, equipment XP, saves, wire). Then build a **standalone native Kotlin XP replay adapter** consuming the existing deterministic `World` reward stream rather than inventing enemy numbers. The game behavior is *frozen* until the user signs off. Attach human device screenshots and proposed SP cost table for effects too powerful for 1 SP. Regression tests must include all 33 frames, 4 difficulties, 50 stages and mixed-quality/fully Mythic equipment.
+Use `CODEX_XP_REWORK_PREP.md` in the package. Codex should first write an exact **34-to-12 tile mapping** and build a mechanical dependency graph (coin fields, account XP, stage shops, healing, rerolls, permanent perks, boss payouts, equipment XP, saves, wire). Then build a **standalone native Kotlin XP replay adapter** consuming the existing deterministic `World` reward stream rather than inventing enemy numbers. The game behavior is *frozen* until the user signs off. Attach human device screenshots and proposed SP cost table for effects too powerful for 1 SP. Regression tests must include all 33 frames, 4 difficulties, 50 stages and mixed-quality/fully Mythic equipment.
 
 When later authorized, implement behind a feature flag and protect non-reworked users from corrupting existing save games. Run the existing full background lab plus XP-specific experiments including a 1,000-bot 60-day synthetic population as a *follow-up*; previous 1,000-player beta data were for the coin economy, not this new XP system.
 
 ## 21. Pending user feedback / notes queue
 
-**OPEN — User will supply additional disliked behaviors and requested changes.** Append each note verbatim where practical, record acceptance criteria, check impacted current code and update all affected prototypes/simulations before any release decision. Never infer that silence means approval.
+**OPEN — Further user notes expected.** The 2026-12-13 player profile / HUD / camera / arena / premium visual feedback has been integrated in §23–§27. Append subsequent notes verbatim where practical, record acceptance criteria, check impacted current code, and update the proposal before any release decision. Never infer that silence means approval.
 
 ## 22. Change log and decision ledger
 
@@ -293,4 +293,100 @@ When later authorized, implement behind a feature flag and protect non-reworked 
 | 2026-12-13 | DECIDED | XP-focused builds and strong late Mythic synergy must be possible. | Balance by survival tradeoff, not arbitrary prohibitions. |
 | 2026-12-13 | PROPOSED | Fast first level curve `35+32n+4.7n^1.55` and boss XP `100+18s+2.8s^1.4`. | Overlay simulations only; test with native Kotlin and real devices. |
 | 2026-12-13 | OPEN | 34 backend upgrade IDs → 12 visual slots; exceptional rank SP costs; shop heal replacement; legacy save conversion. | Require design/QA gate. |
-| 2026-12-13 | OPEN | Additional user notes. | Append before implementation or release. |
+| 2026-12-13 | REVISED | Replaced obsolete +4% XP Yield idea with native +15%/rank; corrected old illustrative thresholds. | §17 and new evidence supersede R2 speculative values. |
+| 2026-12-13 | DECIDED | Player-name input visible with keyboard, no scrolling on profile including developer options, safe HUD placement, subtle top XP indicator, slightly closer POV, visible arena edge, and premium background/UI polish. | Detailed acceptance criteria in §23–§27; device screenshots before implementation. |
+| 2026-12-13 | OPEN | Further user notes. | Append to this same living MD; do not release without explicit approval. |
+
+
+---
+
+## 23. Additional user feedback — player profile, HUD, camera, environment, visual polish (2026-12-13)
+
+**Status: DECIDED design direction / OPEN implementation details. This is additive to every previous section. No code change or release approved.** The user plans to keep testing Build 112 and may send more notes; append them here before release planning. **Campaign length stays at 50 stages.** Keep combat XP→run levels→skill points, skill tables, real equipment-driven caps, and Mythic/XP specialist builds intact.
+
+### 23.1 Player name entry should remain above the Android keyboard
+
+**User observation:** In Player → Account → player-name editing, the keyboard covers the field. The user wants the **active text field directly above the visible keyboard** while typing and to read the entered name continuously; no page-scrolling workaround.
+
+**Source inspection:** `ui/screens/PlayerProfileScreen.kt` currently uses a `BasicTextField` (around lines 84–86) in a vertically scrollable left column, while the parent consumes full-screen landscape height. The profile uses two columns of `verticalScroll`.
+
+**Required behavior:** On IME open, make the editable name row a pinned/focused keyboard-accessible strip located just above the IME; move/reflow or temporarily compact secondary profile elements so no critical input is obscured. Prefer Compose `imePadding` / `WindowInsets.ime`, focus/bring-into-view, and a keyboard-aware layout, not arbitrary screen offsets. Show entered characters, cursor, save action, and a clear confirmation state; Enter/Done and Back should not discard the typed name. Name length and normalization rules from current code must remain. Closing IME restores regular profile layout with no position jump. Test Samsung/Gboard landscape, large font, different gesture/navigation-bar configurations, rotation and split/physical keyboard cases. Never require manually swiping the profile just to see the text field.
+
+### 23.2 No scroll needed on normal Player Profile, including Developer Options
+
+**User observation:** Enabling Developer Options should not force scrolling to bottom of Player Profile; user explicitly prefers smaller buttons and compact rows over a long vertical page.
+
+**Source inspection:** `PlayerProfileScreen.kt` uses two `.verticalScroll(rememberScrollState())` columns and a full set of account, friends, settings, developer and statistics controls. The `SettingsScreen.kt` also has a Developer Mode toggle and entry point: both routes must be reviewed.
+
+**Required behavior:** The principal player/profile/account controls and the Developer Options entry point are all visible simultaneously on the supported landscape viewport under normal font settings, with no vertical or horizontal scrolling. Compress paddings, icon size, row height and whitespace responsively; use a constrained grid/two-column composition or grouped compact actions, not unreadably tiny text. Maintain minimum accessible tap targets, contrast and focus navigation. If larger accessibility text makes an all-visible layout impossible, provide a deliberate alternative (e.g. a compact focused page/modal) rather than clipped buttons. Developer Mode ON/OFF must not shift important controls out of view. If the **Developer Options screen itself** is long, group tools into non-scrolling compact categories or tabs; investigate actual controls before promising every tool can fit on one phone screen.
+
+### 23.3 Game HUD: subtle top XP meter, eliminate Pause/readout collision
+
+**User observation:** Pause appears to overlap numbers near the upper-right; the in-game screen feels poorly scaled. The new XP system should reduce visual clutter. The user prefers a **subtle level/XP bar at the TOP** (supersedes earlier undecided top-vs-bottom preference), not a large persistent panel. Coins are removed **only for in-run combat progression**, not account Gold/Gems.
+
+**Source inspection:** `platform/game/Hud.kt` presently draws a coin counter near the upper left (`coinRow`), stage bar/clock, and a connection readout near top right (`drawLink()` around lines 170–206). Its code comments explicitly place a Wi-Fi/Bluetooth RTT numeric readout beside Pause. `GameSurfaceView.kt` draws the renderer and HUD together. **The reported numbers are likely network RTT, but confirm with screenshots/device capture; do not assert this as proven without seeing the screen.**
+
+**Required behavior:** Replace the combat coin HUD area with `LV <n>` and a slim, low-contrast but legible XP progress track, e.g. `LV 14 ▰▰▰▱ 230/300`, with a compact unspent-SP badge; do not cover gameplay. Place Pause in its own protected rectangular hitbox. Stage, timers, boss bar, ping/link label and optional performance indicators must respect inset/cutout/safe rectangles and never collide with Pause or the new XP bar—even on a narrower 16:9 phone, large text, co-op player count changes, active boss HP and status overlays. Prefer a single HUD layout calculation shared by visual draw calls and touch targets. Connection information can collapse to icon+RTT or move to settings under space pressure; never hide a real connection warning. Keep HP and essential combat alerts readable. Avoid a giant yellow XP bar or confetti constantly covering targets; small pulse only at level-up.
+
+### 23.4 Camera: slightly zoomed-in default without losing battlefield readability
+
+**User observation:** Tank seems too small because POV shows too much arena; wants a **moderately closer camera**, not a dramatic crop, to see tank details.
+
+**Source inspection:** `SettingsScreen.kt` already offers **Full arena = 1.0**, **Closer = 1.60**, **Close = 1.85**; `GameSurfaceView.kt` passes `settings.cameraZoom` to the renderer and viewport (`renderer.zoom`, `viewport.followLocal`). Do NOT stack an extra multiplier on these values invisibly. Use the existing camera/setting pipeline and evaluate camera following, co-op split positions, aiming anticipation, boss projectile warning range, enemies spawning just beyond the screen, performance and touch targets.
+
+**Candidate default to TEST, not approve blindly:** `Closer = 1.60` or an interpolated ~1.35–1.5 if source allows a new preset. Preserve the player's saved zoom preference; new default only for profiles without a saved preference. In fights, give the player sufficient forward visibility and telegraphing; use modest dynamic zoom-out for giant bosses if playtesting shows unfair offscreen hits. Record screenshots/video at 1.0/1.35/1.5/1.6/1.85 and evaluate tank visibility vs threat awareness before selection.
+
+### 23.5 Arena edges must be unmistakable without a minimap
+
+**User observation:** Cannot easily tell where the map ends; wants boundary visuals, not a minimap.
+
+**Required behavior:** Build an explicit perimeter treatment **at the actual collision/world bounds**, not at the current camera viewport edges. Candidate: crisp low-profile illuminated barrier segments, beveled floor trim, restrained boundary markers and a faint outer falloff beyond the arena. The user should never mistake a wall for a movement obstacle that isn't there; synchronize visual location with the exact real collision coordinates and co-op shared arena. Test with camera zoom, pause, weapon glow, low/high effects settings, all backgrounds and a player moving into each corner. No minimap, no obscuring neon frame drawn over enemies. Provide an early edge-awareness cue where the camera crop would otherwise hide the perimeter.
+
+### 23.6 More stylish floor/background and premium, game-like UI
+
+**User observation:** The current gameplay background and UI feel too much like standard buttons. Wants something visually pleasing and more premium, as a substantial visual-polish pass bundled with the future rework.
+
+**Visual proposal (not fixed artwork yet):** Distinctive TESSEL arena language: restrained radial/hex/technical floor pattern, subtle center-to-edge contrast, ambient depth lighting and parallax-like shader detail where affordable; arena perimeter visually integrated. Maintain strong contrast with enemy bullets, loot/XP orbs, tank chassis silhouettes, telegraph warnings and color-blind considerations. Dark tactical/sci-fi direction with high-fidelity but lightweight particles; avoid noisy floor textures or a glaring grid. Use native vector/shader/asset resources and a fallback graphics quality preset. Non-game menus should use consistent type hierarchy, concise labels, tactile affordance, considered transitions, clear selection states, accessible actions and coordinated visual language. Avoid unnecessary animations slowing purchases or gameplay. Request 2–3 visual concepts in an **offline/HTML/mock preview** and choose one after screenshot review.
+
+**Performance/accessibility:** Run on lower-end Android devices as well as premium phones, 60fps target where supported; record GPU/frame time, particle count, overdraw and memory before/after. Respect reduced motion, contrast/text scale and all current effect-quality settings. Screen-safe layouts for both controller sticks and Android navigation/cutout insets.
+
+## 24. Acceptance tests and Codex instructions for added changes
+
+| Test | Pass criteria |
+| --- | --- |
+| Profile keyboard | Name field, cursor and save/Done action clearly above the on-screen IME; no swipe required; value persisted. |
+| Profile Developer Mode | Main account/profile buttons including Developer Options visible in supported landscape screen without scroll/clipping at standard font scale, ON and OFF. |
+| Compact accessibility | Text legible and taps safe; font scaling triggers a sensible alternative instead of overlapping/clipping. |
+| HUD collision | Pause target never overlaps XP, stage, clock, RTT, boss HP, status, score or performance readouts at representative screen resolutions and safe insets. |
+| XP top bar | Slim progress and LV/SP easy to read, not attention-dominating; correct numerical values under level-up bursts and co-op. |
+| Zoom | Tank noticeably larger than baseline while off-screen threat hit/death rate does not become unfair; saved user preference honored. |
+| Arena bounds | Border geometry aligns with actual world limits at every zoom and graphics quality. No minimap. |
+| Visual quality | Gameplay clarity, bullets/XP visibility and framerate not materially worsened; quality fallbacks work. |
+| 50 stages | No change to total stage count or existing boss cadence without separate explicit approval. |
+| Progression integrity | XP curve, gear Mythic bonuses, XP economy builds, save/reconnect, 34 underlying stats remain intact from §1–§22. |
+
+**Coding boundaries:** Since these are design requests and user will add more feedback, Codex should **audit, prototype and prepare tests first**, not merge into the live branch or publish another APK. Source files to inspect first: `PlayerProfileScreen.kt`, `SettingsScreen.kt`, `Hud.kt`, `GameSurfaceView.kt`, viewport/renderer and arena bounds/world collision definitions; plus `CoopLobby.kt` only for regression compatibility. Build screenshot/device QA matrix for profile, IME, HUD and camera, and propose the exact visual assets and their performance budgets. If previous XP prototype still shows a bottom preference, mark **top subtle bar as new selected direction** and update it in the next prototype pass. Maintain an editable single master MD and change ledger.
+
+## 25. Visual work plan, staged for later approval
+
+- **UX audit and static concepts:** capture existing 16:9 and tall landscape layouts, identify safe areas, prototype compact Player Profile with keyboard open, slim top XP meter, Pause placement, three arena floor/border styles, and moderate camera zoom examples.
+- **Mechanical / balance preservation:** leave XP projection and native combat studies intact; revisit only if a new visual feature changes combat visibility, XP pickup collection, player controls or win-rate distributions. A camera change can affect human survival but does not by itself change game-state combat stats in the deterministic simulator.
+- **Device regression:** test two actual phones in co-op with different fonts/notches, Android IME, network RTT, DEV enabled, boss and level-up HUD overlap, low graphics quality and rotated/keyboard-interrupted flows.
+- **Implementation and release gating:** prepare behind a separate design branch; wait for additional notes and the user's explicit implementation/release instruction. Do not silently include this proposal in Build 112.
+
+## 26. Status of user notes and unresolved decisions
+
+**DECIDED:** Full 50 stages; slim **top** XP bar; no in-run coin counter; name field above keyboard; profile fits without scroll when Developer Mode enabled under supported normal landscape sizes; Pause/readout non-overlap; moderately closer camera; clear actual arena perimeter without a minimap; more polished environment and controls; XP/skill/table/equipment constraints unchanged.
+
+**OPEN:** Exact camera zoom default after on-device proof; choice of floor/border art; behavior for extremely large accessibility fonts; detailed compact layout of every Developer Options tool; whether boss +XP curve is sufficient once native XP drop tests run; safe legacy migration details and UX mapping of 34 upgrade definitions into visible table cards.
+
+## 27. Addendum change log
+
+| Date | State | New requirement | Next action |
+| --- | --- | --- | --- |
+| 2026-12-13 | DECIDED | Player name editor must rise above/with keyboard; no scroll workaround. | Android Compose IME design and device QA. |
+| 2026-12-13 | DECIDED | Profile main actions visible without scroll even when Developer Mode enabled. | Compact responsive two-column or grid mock. |
+| 2026-12-13 | DECIDED | Slim top XP meter, safe Pause area, connection/readout collision fix. | Unified HUD hitbox/layout audit and screenshots. |
+| 2026-12-13 | DECIDED | Slight zoom-in using current settings system; respect existing user choice. | Compare presets with measured battlefield visibility. |
+| 2026-12-13 | DECIDED | Visible map bounds, no minimap, upgraded floor and premium menus. | 2–3 concepts with combat readability/performance test. |
+| 2026-12-13 | OPEN | Exact designs and additional player notes before release. | Append to canonical MD, keep game unchanged. |
