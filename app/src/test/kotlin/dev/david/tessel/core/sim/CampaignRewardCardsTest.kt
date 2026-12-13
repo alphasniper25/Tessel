@@ -98,6 +98,54 @@ class CampaignRewardCardsTest {
         }
     }
 
+    @Test fun guestEvolutionKeepsCompatibleRanksAndRefundsOnlyIncompatibleInvestmentOnce() {
+        val w = campaign(2)
+        val wallet = checkNotNull(w.xpFor(1))
+        wallet.award(250_000)
+        shop(w, 1)
+        assertTrue(w.shop.buyXpRank(w, Upgrades.DAMAGE, 1))
+        assertTrue(w.shop.buyXpRank(w, Upgrades.FIRE_RATE, 1))
+        val before = wallet.snapshot()
+        val damagePower = w.players.rankPowerBonus[1][Upgrades.DAMAGE]
+
+        shop(w, 5)
+        val host = HostSession(w) { _, _, _ -> true }
+        host.connect(1)
+        val choice = TankEvolution.REWARD_BASE + TankEvolution.RAMMER.ordinal
+        assertTrue(choice in snapshot(w).perkOffer)
+        val action = Wire.action(Wire.PERK, choice)
+        host.receive(1, action, 1)
+        host.disconnect(1)
+        host.connect(1)
+        host.receive(1, action, 2)
+
+        val guest = snapshot(w)
+        assertEquals(TankEvolution.RAMMER, guest.evolution[1])
+        assertEquals(TankEvolution.BASIC, guest.evolution[0])
+        assertEquals(1, guest.ability?.ranks?.get(Upgrades.DAMAGE))
+        assertEquals(0, w.players.levels[1][Upgrades.FIRE_RATE])
+        assertEquals(damagePower, w.players.rankPowerBonus[1][Upgrades.DAMAGE])
+        assertEquals(before.copy(unspent = before.unspent + 1, spent = before.spent - 1), wallet.snapshot())
+        assertEquals(wallet.unspent, guest.xpPoints[1])
+        host.close()
+    }
+
+    @Test fun soloHealUsesNeitherCoinsNorSkillPointsAndResetsAtTheNextStage() {
+        val w = campaign()
+        shop(w, 1)
+        val wallet = checkNotNull(w.soloXp).snapshot()
+        w.players.hp[0] = 1
+        assertEquals(1, w.shop.healsLeft(w, 0))
+        assertTrue(w.shop.heal(w, 0))
+        w.players.hp[0] = 1
+        assertFalse(w.shop.heal(w, 0))
+        assertEquals(0, w.shop.healsLeft(w, 0))
+        shop(w, 2)
+        assertTrue(w.shop.heal(w, 0))
+        assertEquals(wallet, w.soloXp?.snapshot())
+        assertEquals(0, w.players.coins[0])
+    }
+
     @Test fun guestRewardAndFreeHealAreAuthoritativeSeatLocalAndOnceOnlyAfterResume() {
         val w = campaign(2)
         shop(w, 10)
