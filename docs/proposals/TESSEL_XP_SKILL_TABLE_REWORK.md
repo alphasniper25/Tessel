@@ -476,3 +476,17 @@ Research files on the PC include `R5-CROSS-REFERENCE.md`, `UPGRADE-TILE-MAP.csv`
 | PRESERVED | R1–R5 and the agreed visual decisions stand. The original study, playable branch, server, saves, account currencies and published APKs were untouched. |
 
 See the R6 decision report, interactive dashboard, stage CSV and trace-grounded feedback in the local R6 research package. The R6 results support further calibration, with no release decision.
+
+## 32. R7 progression-power parity research (2026-12-13)
+
+| Status | Evidence and decision |
+| --- | --- |
+| VERIFIED | The bundled and local R6 archives match SHA-256 and all entry digests. Source lineage is Build 111 at `2efc588`, R5 research at `3a9bda7`, R6 research at `214f2a2`, R7 simulator at `97fb41f` with gear and replay fixtures at `094ccbb`, and the local R6 design at `72c5926`. The original 80,163 Lab 2 results and 12 completion manifests were independently rechecked. |
+| EXECUTED | R7 ran 1,204 native research fights on 208 unique case profiles, including a 16-case repeat panel for threshold and price sensitivities. The 132-case career panel covered 33 target frames and four difficulties from stage 1, rotating seven legal gear profiles and pilot policies. The 12-case gear panel measured legal 13-slot Rare- and Legendary-mixed profiles with a Mythic Body, and the optimized Mythic EXP profile. A two-seed deterministic smoke and four-case pilot passed before the queue. |
+| CAREER | Coins won 62/132. The native shop funded with the higher XP exchange won 54/132. The direct-SP milestone and hybrid candidates won 17/132 and 20/132. Native shop credits remain a diagnostic and carry no approval for visible combat currency or rarity. |
+| IMPOSSIBLE | All 48 coin controls matched their original combat and equipment fields exactly at 18/48 wins (the source bracket remains 105/264). Native budget won 4/48, milestone 0/48, and hybrid 0/48. Keep measuring skilled Mythic wins and the power gap before deciding parity. |
+| PRESERVE | Keep combat XP → run level → SP, the separate Gold/Gems/missions/crates/Forge economy, the 50 stages and all existing visual decisions. The crosswalk retains all 34 backend IDs and documents the trial two-SP milestones. Native rank caps and gear extensions remain authoritative. |
+| VERIFIED IN FIXTURE | Delayed boss settlement, duplicate clear/boss suppression, and restoration of pending or settled wallet snapshots passed across all ten stages. A saved fixture resumed and settled once in a fresh JVM. All 41 existing co-op and save regression tests passed. Real XP saves, reconnects and per-seat co-op payout are open. Direct boss SP is an experimental comparator. |
+| OPEN | Resolve shop utility effects, actual promotion equivalence, exact evolution refund policy and buyer priorities. Gear and skill were rotated, so per-combination win rates remain uncertain. The separate legacy audit finds no permanent XP/currency changes; first Rare and Legendary acquisition dates are unobserved. |
+
+See the R7 interactive dashboard, stage and input data, decision report, player feedback, upgrade crosswalk, and economy audit in the checksummed R7 research package. No playable integration or release was made.
