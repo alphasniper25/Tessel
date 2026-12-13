@@ -360,7 +360,7 @@ class RemindersAndDevTest {
         settle(1000)
         compose.onNodeWithContentDescription("Player profile").performClick()
         settle()
-        compose.onNodeWithText("Developer Options").performScrollTo().assertIsDisplayed().performClick()
+        compose.onNodeWithText("Developer Options").assertIsDisplayed().performClick()
         settle()
         compose.onNodeWithText("Try a Run With These").assertExists()
     }
