@@ -413,7 +413,16 @@ class World(seed: Long = 1L) {
         reset(seed = seed)
     }
 
+    internal var soloXp: RunXpProgress? = null
+        private set
+
+    internal fun enableSoloXp() {
+        check(playerCount == 1 && stage == 1)
+        soloXp = RunXpProgress()
+    }
+
     fun reset(players: Int = 1, seed: Long = rng.nextLong(), difficulty: Difficulty = this.difficulty) {
+        soloXp = null
         sessionSeed = seed
         standaloneSkillTree = false
         rng.seed(seed)
@@ -695,6 +704,7 @@ class World(seed: Long = 1L) {
      */
     fun capture(): Checkpoint {
         val cp = Checkpoint(difficulty, stage, tick, playerCount, phase == Phase.SHOP, bossesDown)
+        cp.soloXp = soloXp?.let { RunXpProgress.restore(it.snapshot()) }
         cp.expandedSoloSkills = expandedSoloSkills
         val pl = players
         if (playerCount == 1) {
@@ -744,6 +754,7 @@ class World(seed: Long = 1L) {
      */
     fun restore(cp: Checkpoint, seed: Long, allowArsenal: Boolean = false, seated: (Int) -> Boolean) {
         reset(players = cp.players, seed = seed, difficulty = cp.difficulty)
+        if (cp.players == 1) soloXp = cp.soloXp?.let { RunXpProgress.restore(it.snapshot()) }
         if (allowArsenal && cp.players == 1) enableExpandedSoloSkills()
         if (cp.players > 1 && cp.expandedSoloSkills) enableCoopCampaignSkills()
         val pl = players
@@ -1175,6 +1186,7 @@ class World(seed: Long = 1L) {
     /** The run is won. */
     internal fun win() {
         if (phase == Phase.OVER) return
+        settleSoloBossXp()
         victory = true
         phase = Phase.OVER
         events.add(Events.RUN_OVER, 1)
@@ -2082,7 +2094,13 @@ class World(seed: Long = 1L) {
                 ((current % 100) * efficiency / 100 - (previous % 100) * efficiency / 100)
             (current - previous + bonus).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
         }
-        players.coins[p] = CampaignEconomy.addCoins(players.coins[p], paid)
+        val wallet = soloXp
+        if (wallet == null) players.coins[p] = CampaignEconomy.addCoins(players.coins[p], paid)
+        else {
+            val wealth = players.upgradeDelta(p, dev.david.tessel.core.content.UpgradeStat.WEALTH)
+            val experience = players.equipmentExperience(p).coerceAtLeast(0)
+            wallet.award(((8_000L + 80L * experience) * (1.0 + wealth.coerceAtLeast(0f))).toLong())
+        }
         players.earned[p] = CampaignEconomy.addCoins(players.earned[p], paid)
     }
     private fun credit(p: Int, value: Int) {
@@ -2125,6 +2143,10 @@ class World(seed: Long = 1L) {
         return best
     }
 
+    private fun settleSoloBossXp() {
+        if (isBossStage()) soloXp?.settleBoss(stage, 1000L * (100 + 18 * stage))
+    }
+
     /** Opens the shop only after the arena is empty and the quiet delay has elapsed. */
     private fun openShop() {
         val e = enemies
@@ -2142,12 +2164,15 @@ class World(seed: Long = 1L) {
             val bonus = CampaignEconomy.clearReward(stage, players.earned[p] - stageEarned[p],
                 players.kills[p] - stageKills[p], difficulty, arsenal = players.calibratedArsenal(p),
                 boss = isBossStage())
-            players.coins[p] = CampaignEconomy.addCoins(players.coins[p], bonus)
+            val wallet = soloXp
+            if (wallet == null) players.coins[p] = CampaignEconomy.addCoins(players.coins[p], bonus)
+            else if (stage > 1) wallet.award(1000L * (60 + 24 * stage))
             players.earned[p] = CampaignEconomy.addCoins(players.earned[p], bonus)
             val growth=CampaignScaling.hullGrowth(stage)
             players.maxHp[p]+=growth
             if(players.hp[p]>0)players.hp[p]=min(players.maxHp[p],players.hp[p]+growth+CampaignScaling.repair(stage,difficulty))
         }
+        settleSoloBossXp()
         shop.open(this)
         events.add(Events.SHOP_OPEN, stage)
     }

@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -14,6 +16,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
@@ -62,9 +65,16 @@ internal fun PlayerProfileScreen(
     var username by rememberSaveable(initialName){mutableStateOf(initialName)}
     var saved by rememberSaveable{mutableStateOf(false)}
     var sessionRevision by remember { mutableIntStateOf(0) }
+    val nameAnchor = remember { BringIntoViewRequester() }
+    var nameFocused by remember { mutableStateOf(false) }
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val keyboardHeight = WindowInsets.ime.getBottom(density)
+    LaunchedEffect(nameFocused, keyboardHeight) {
+        if (nameFocused) nameAnchor.bringIntoView()
+    }
     val xp=ledger.accountXp
     val level=AccountProgress.level(xp)
-    Column(Modifier.fillMaxSize().background(c.ground).windowInsetsPadding(WindowInsets.displayCutout).padding(horizontal=Space.x4)){
+    Column(Modifier.fillMaxSize().background(c.ground).windowInsetsPadding(WindowInsets.displayCutout).imePadding().padding(horizontal=Space.x4)){
         Row(Modifier.fillMaxWidth().height(52.dp),verticalAlignment=Alignment.CenterVertically){
             BackButton("Home",onBack)
             Spacer(Modifier.weight(1f))
@@ -83,7 +93,9 @@ internal fun PlayerProfileScreen(
                 Text("Player name",Type.footnote,c.ink2)
                 BasicTextField(username,{username=it.replace('|',' ').filterNot{ch->ch.isISOControl()}.take(18);saved=false},singleLine=true,
                     textStyle=Type.body.copy(color=c.ink),cursorBrush=SolidColor(c.accent),
-                    modifier=Modifier.fillMaxWidth().background(c.surface,RoundedCornerShape(8.dp)).border(1.dp,c.line,RoundedCornerShape(8.dp)).padding(12.dp))
+                    modifier=Modifier.fillMaxWidth().bringIntoViewRequester(nameAnchor)
+                        .onFocusChanged { nameFocused = it.isFocused }
+                        .background(c.surface,RoundedCornerShape(8.dp)).border(1.dp,c.line,RoundedCornerShape(8.dp)).padding(12.dp))
                 PrimaryButton(if(saved)"Saved" else "Save name",{onName(username.trim());saved=true},Modifier.fillMaxWidth(),enabled=username.isNotBlank())
                 Text("Used for local multiplayer. Your progress is saved on this device.",Type.footnote,c.ink2)
             }

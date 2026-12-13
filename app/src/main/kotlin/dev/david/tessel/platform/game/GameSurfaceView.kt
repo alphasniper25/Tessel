@@ -656,6 +656,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         applyDev()
         world.reset(players = 1, seed = SystemClock.elapsedRealtimeNanos(), difficulty = difficulty)
         world.enableExpandedSoloSkills()
+        if (!withDev) world.enableSoloXp()
         if (cheat && scenario.cataclysm && difficulty == Difficulty.IMPOSSIBLE) world.enableCataclysmPrototype()
         val enemyTrial = scenario.enemyTrial.takeIf { withDev }
         world.enemyAiDiagnosticsEnabled = enemyTrial?.showDiagnostics == true
@@ -1058,6 +1059,15 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         if (current != Mode.SHOP || (host?.ready ?: 0) and (1 shl HOST_PLAYER) != 0) return@onGameThread
         if (playingAs == Role.CLIENT) { pendingShopSound(if(locked)Sound.LOCK else Sound.UNLOCK);client?.action(if (locked) Wire.LOCK_CARD else Wire.UNLOCK_CARD, slot) }
         else if (world.shop.setLocked(world, HOST_PLAYER, slot, locked)) { shopSound(if(locked)Sound.LOCK else Sound.UNLOCK);publishShop(); keep() }
+    }
+
+    fun spendRunSkill(id: Int, promote: Boolean) = onGameThread {
+        if (current != Mode.SHOP || playingAs != Role.SOLO) return@onGameThread
+        val changed = if (promote) world.shop.promoteXpRank(world, id) else world.shop.buyXpRank(world, id)
+        if (changed) {
+            keep()
+            publishShop()
+        }
     }
 
     fun pickPerk(reward: Int) = onGameThread {
@@ -2151,6 +2161,18 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             arsenal = s.arsenalRunSummary(world, me),
             classPreviewEquipment = pl.arsenalLoadouts[me],
             classPreviewFinishes = pl.finishes[me].toList(),
+            runLevel = world.soloXp?.level,
+            skillPoints = world.soloXp?.unspent ?: 0,
+            skillRanks = if (world.soloXp == null) emptyList() else (0 until Upgrades.count).filter {
+                s.offered(world, me, it)
+            }.map { id ->
+                val frame = pl.evolution[me]
+                SkillRankView(id, Upgrades.cardName(id, frame, Upgrades.isUtility(id)),
+                    Upgrades.offerBlurb(id, 1, frame, s.xpRankGrade(world), true),
+                    s.ownedRanks(world, me, id), s.structuralCapacity(world, me, id),
+                    s.remainingLevels(world, me, id), s.xpRankCost(id), s.canBuyXpRank(world, id),
+                    s.xpPromotion(world, id) != null && !s.perkPending(me) && (world.soloXp?.unspent ?: 0) > 0)
+            },
             contractDifficulty = world.difficulty.takeIf {
                 (playingAs == Role.SOLO || world.coopContractsAllowed) && contractAvailable()
             },

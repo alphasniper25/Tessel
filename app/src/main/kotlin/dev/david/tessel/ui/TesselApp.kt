@@ -284,7 +284,10 @@ internal fun TesselApp(
         // The upgrade network owns all temporary purchases.
         if(mode==Mode.SHOP&&!treeOpen&&!devOpen){
             (shop?:lastShop)?.let{
-                dev.david.tessel.ui.screens.UpgradeWorkspace(it,settings.vibration,game::buy,game::heal,game::reroll,game::nextStage,
+                if (it.runLevel != null) dev.david.tessel.ui.screens.RunSkillTable(
+                    it, game::spendRunSkill, game::heal, game::pickPerk, game::nextStage, game::saveForLater
+                )
+                else dev.david.tessel.ui.screens.UpgradeWorkspace(it,settings.vibration,game::buy,game::heal,game::reroll,game::nextStage,
                     game::pickPerk,game::setCardLocked,if(sandbox)game::leaveRun else game::saveForLater,
                     onDev=if(it.devPreview&&settings.devUnlocked)({devOpen=true;game.menuSound()})else null,session=upgradeSession,xpNotice=when{
                         enemyAiTrial -> "AI trial · upgrades disabled"

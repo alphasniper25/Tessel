@@ -47,6 +47,11 @@ class ShopOffer(
 /** One perk on offer after a boss. */
 class PerkOffer(val slot: Int, val name: String, val blurb: String, val evolution: dev.david.tessel.core.content.TankEvolution? = null, val skill: Boolean = false, val id: Int = -1)
 
+data class SkillRankView(
+    val id: Int, val name: String, val effect: String, val owned: Int, val capacity: Int,
+    val useful: Int, val cost: Int, val canBuy: Boolean, val canPromote: Boolean,
+)
+
 class ShopView(
     val stage: Int,
     val coins: Int,
@@ -82,6 +87,9 @@ class ShopView(
     /** The same equipped items and finishes that the current player uses in this run. */
     val classPreviewEquipment: ArsenalLoadout = ArsenalLoadout.EMPTY,
     val classPreviewFinishes: List<Int> = emptyList(),
+    val runLevel: Int? = null,
+    val skillPoints: Int = 0,
+    val skillRanks: List<SkillRankView> = emptyList(),
 )
 
 /** One player's column in the run's statistics. */

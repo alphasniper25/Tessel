@@ -59,6 +59,8 @@ internal class RunXpProgress private constructor(
         return true
     }
 
+    fun progress(): Float = xp.toFloat() / threshold(level)
+
     fun snapshot() = Snapshot(VERSION, xp, level, unspent, spent, settledBosses)
 
     /** Separate payload. A legacy checkpoint reader must never interpret this as a coin wallet. */

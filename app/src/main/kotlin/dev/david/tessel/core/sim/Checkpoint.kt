@@ -103,7 +103,16 @@ class Checkpoint(
     internal val coopLoadouts = Array(MAX_PLAYERS) { ArsenalLoadout.EMPTY }
     internal val coopContracts = arrayOfNulls<StageContract>(MAX_PLAYERS)
 
+    internal var soloXp: RunXpProgress? = null
+
     fun write(): ByteArray {
+        val wallet = soloXp ?: return writeBody()
+        require(players == 1)
+        val data = wallet.encode()
+        return byteArrayOf(88, 80, 1, data.size.toByte()) + data + writeBody()
+    }
+
+    private fun writeBody(): ByteArray {
         val raw = writeWithLoadout()
         val contract = soloContract
         val payload = if (contract == null) raw else {
@@ -262,6 +271,16 @@ class Checkpoint(
         /** Null when [bytes] are not a save this version can read. */
         fun read(bytes: ByteArray): Checkpoint? {
             if(bytes.size>32768)return null
+            if (bytes.size >= 4 && bytes[0] == 88.toByte() && bytes[1] == 80.toByte()) {
+                val end = 4 + (bytes[3].toInt() and 255)
+                if (bytes[2] != 1.toByte() || end + 2 > bytes.size) return null
+                if (bytes[end] == 88.toByte() && bytes[end + 1] == 80.toByte()) return null
+                val wallet = RunXpProgress.decode(bytes.copyOfRange(4, end)) ?: return null
+                val checkpoint = read(bytes.copyOfRange(end, bytes.size)) ?: return null
+                if (checkpoint.players != 1 || checkpoint.soloXp != null) return null
+                checkpoint.soloXp = wallet
+                return checkpoint
+            }
             if (bytes.size >= 7 && bytes[0].toInt() == 84 && bytes[1].toInt() == 80) {
                 val count = bytes[3].toInt()
                 val tiers = dev.david.tessel.core.content.CardRarity.entries.size

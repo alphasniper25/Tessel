@@ -133,7 +133,12 @@ class Shop {
             // Refund legacy multishot; pre-evolution gun cards have a use in melee except these incompatible effects.
             for(u in 0 until Upgrades.count) if(!Upgrades.retainsPurchased(u,next,w.expandedSoloSkills) && pl.levels[p][u]>0){
                 // Refund actual spend; legacy saves estimate from uninflated base prices.
-                pl.coins[p] = dev.david.tessel.core.content.CampaignEconomy.addCoins(pl.coins[p], (pl.upgradeSpent[p][u]*(if (w.expandedSoloSkills) 1.0 else B.Shop.refundShare)).toInt())
+                val xp = w.soloXp
+                val paid = pl.upgradeSpent[p][u]
+                if (xp != null) {
+                    if (paid > 0) xp.refund(paid)
+                } else pl.coins[p] = dev.david.tessel.core.content.CampaignEconomy.addCoins(pl.coins[p],
+                    (paid * (if (w.expandedSoloSkills) 1.0 else B.Shop.refundShare)).toInt())
                 pl.upgradeSpent[p][u]=0
                 pl.levels[p][u]=0;pl.rankPowerBonus[p][u]=0
                 rankTiers[p].fill(0, tierIndex(u, CardRarity.COMMON), tierIndex(u, CardRarity.MYTHIC) + 1)
@@ -592,7 +597,7 @@ class Shop {
         return true
     }
 
-    fun canBuy(w: World, p: Int, slot: Int) = p in 0 until w.playerCount && slot in 0 until SHOP_SLOTS &&
+    fun canBuy(w: World, p: Int, slot: Int) = w.soloXp == null && p in 0 until w.playerCount && slot in 0 until SHOP_SLOTS &&
         !perkPending(p) && available(w,p,item(p,slot)) && !maxed(w, p, slot) && w.players.coins[p] >= price(w, p, slot)
 
     fun currentOffer(w: World, p: Int, slot: Int): CurrentOfferQuote? {
@@ -632,6 +637,53 @@ class Shop {
         return true
     }
 
+    internal fun xpRankCost(id: Int) = when (id) {
+        Upgrades.CORE_BREAKER, Upgrades.TITAN_PLATING, Upgrades.DRONE_RELAY -> 2
+        else -> 1
+    }
+
+    internal fun xpRankGrade(w: World) = if (w.stage >= 15) CardRarity.LEGENDARY else CardRarity.EPIC
+
+    internal fun canBuyXpRank(w: World, id: Int): Boolean {
+        val wallet = w.soloXp ?: return false
+        return id in 0 until Upgrades.count && w.phase == Phase.SHOP && !perkPending(0) &&
+            !utility(w, id) && available(w, 0, id) && remainingLevels(w, 0, id) > 0 && wallet.unspent >= xpRankCost(id)
+    }
+
+    internal fun buyXpRank(w: World, id: Int): Boolean {
+        if (!canBuyXpRank(w, id)) return false
+        val wallet = w.soloXp ?: return false
+        val cost = xpRankCost(id)
+        if (!wallet.spend(cost)) return false
+        val tier = if (utility(w, id)) CardRarity.COMMON else xpRankGrade(w)
+        if (!utility(w, id)) soloRankOrder[id] = ownedRarities(w, 0, id) + tier
+        rankTiers[0][tierIndex(id, tier)]++
+        if (!utility(w, id)) applyUpgrade(w.players, 0, id, 1, tier, null, expanded = true)
+        w.players.upgradeSpent[0][id] += cost
+        return true
+    }
+
+    internal fun xpPromotion(w: World, id: Int): Int? {
+        if (w.soloXp == null || !directPromotionLane(w, 0, id)) return null
+        return ownedRarities(w, 0, id).indexOfFirst { it < CardRarity.LEGENDARY }.takeIf { it >= 0 }
+    }
+
+    internal fun promoteXpRank(w: World, id: Int): Boolean {
+        val wallet = w.soloXp ?: return false
+        if (w.phase != Phase.SHOP || perkPending(0)) return false
+        val rank = xpPromotion(w, id) ?: return false
+        val ranks = ownedRarities(w, 0, id)
+        val from = ranks[rank]
+        if (!wallet.spend(1)) return false
+        val target = tiers[from.ordinal + 1]
+        rankTiers[0][tierIndex(id, from)]--
+        rankTiers[0][tierIndex(id, target)]++
+        soloRankOrder[id] = ranks.toMutableList().apply { set(rank, target) }
+        applyUpgrade(w.players, 0, id, 0, target, from, expanded = true)
+        w.players.upgradeSpent[0][id]++
+        return true
+    }
+
     fun healPrice(w: World,p:Int=0) = (Upgrades.healPrice(w.stage)*(1.0-B.Shop.PassivePrices.healDiscountPerRank*w.players.runLayers[p].sideRank(RunLayers.MEDICINE))*(1.0-w.players.skill(p,SkillBonus.HEAL_DISCOUNT)*.01)).roundToInt().coerceAtLeast(1)
 
     fun healAmount(w: World, p: Int) = if (w.cataclysmPrototype)
@@ -640,12 +692,12 @@ class Shop {
     fun healsLeft(p: Int) = Upgrades.HEALS_PER_SHOP - heals[p]
 
     fun canHeal(w: World, p: Int) =
-        p in 0 until w.playerCount && healsLeft(p) > 0 && w.players.hp[p] < w.players.maxHp[p] && w.players.coins[p] >= healPrice(w,p)
+        p in 0 until w.playerCount && healsLeft(p) > 0 && w.players.hp[p] < w.players.maxHp[p] && (w.soloXp?.let { heals[p] == 0 } ?: (w.players.coins[p] >= healPrice(w,p)))
 
     fun heal(w: World, p: Int): Boolean {
         if (!canHeal(w, p)) return false
         val pl = w.players
-        pl.coins[p] -= healPrice(w,p)
+        if (w.soloXp == null) pl.coins[p] -= healPrice(w,p)
         pl.hp[p] = min(pl.hp[p] + healAmount(w, p), pl.maxHp[p])
         heals[p]++
         return true

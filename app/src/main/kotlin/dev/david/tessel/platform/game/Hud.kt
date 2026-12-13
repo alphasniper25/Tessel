@@ -149,11 +149,25 @@ class Hud(private val density: Float, fontScale: Float) {
         val top = insetTop + 18f * density
 
         val coinRow = top + 6f * density
-        fill.color = palette.coin
-        canvas.drawCircle(left + 6f * density, coinRow, 6f * density, fill)
+        val runXp = w.soloXp
         number.color = palette.ink
-        buf.clear().putGrouped(pl.coins[me])
-        fittedBuffer(canvas,left+18f*density,coinRow+number.textSize*.35f,number,safe.width*.25f)
+        if (runXp == null) {
+            fill.color = palette.coin
+            canvas.drawCircle(left + 6f * density, coinRow, 6f * density, fill)
+            buf.clear().putGrouped(pl.coins[me])
+            fittedBuffer(canvas,left+18f*density,coinRow+number.textSize*.35f,number,safe.width*.25f)
+        } else {
+            val width = minOf(106f * density, safe.width * .20f)
+            note.color = palette.ink
+            canvas.drawText("LV ${runXp.level} · ${runXp.unspent} SP", left, coinRow, note)
+            val barTop = coinRow + 4f * density
+            fill.color = palette.ink
+            fill.alpha = 50
+            canvas.drawRect(left, barTop, left + width, barTop + 3f * density, fill)
+            fill.color = palette.coin
+            fill.alpha = 255
+            canvas.drawRect(left, barTop, left + width * runXp.progress(), barTop + 3f * density, fill)
+        }
 
         if (practice) return
         if (surgeSeconds > 0 && !w.duel.on) {
