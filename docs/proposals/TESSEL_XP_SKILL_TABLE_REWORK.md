@@ -523,3 +523,13 @@ The uploaded R6 reproducibility notes warn that the proxy shop uses an arbitrary
 **Critical balance gate:** R7 direct-SP milestone/hybrid arms won 17/132 and 20/132 full careers vs 62/132 coins; these configurations cannot be shipped unchanged. Preserve effective strength from old rank grade, promotions, special purchases, healing, evolution refunds, and equipment-affinity caps. Validate full native career survival and Android behavior before publishing; never conceal missing combat power by merely increasing XP rewards. Include exact legacy save/co-op migration, once-only boss XP awards, two-phone sync and correct signing/updater manifest. Backup current release and allow a safe recovery path without clearing player data. If blockers remain, do not claim the update is published.
 
 **Canonical Codex handoff:** `TESSEL_XP_FULL_UPDATE_CODEX_HANDOFF.md` (the owner-approved full-update variant) alongside this proposal. Reconcile this GitHub design branch with the local R6/R7 appendix; append future notes rather than overwriting them.
+
+## 35. Full-update integration checkpoint and equipment clarification (2026-12-13)
+
+| Status | Evidence and decision |
+| --- | --- |
+| RECONCILED | The local R5–R7 appendices and the remote full-release authorization were joined in `9fa1148`. Preserve the 50 stages, separate long-term economy, visual decisions and in-place Experimental update scope. |
+| DECIDED | Developer crate commands are shortcuts to the normal crate generator. Gear is source-neutral in solo, co-op and Forge, with the same rarity, bonuses, handling and eligibility. Historical item flags retain their serialized value for compatibility only. Wallet integrity, item ID uniqueness, atomic writes and protected-preset checks remain required. |
+| IMPLEMENTED ON FEATURE | `b89c89c` removes source-only gear restrictions and labels. It restores the two co-op admission behaviors observed in the installed Build 112 binary. Persistent gear and Forge transactions reject virtual test-currency substitution. Existing item IDs, modifier payloads, forge state and loadout codecs are preserved. |
+| FOUNDATION | The same feature checkpoint adds run-local fixed-point XP, SP, duplicate boss-credit prevention and a validated standalone versioned payload. The payload does not replace the live Checkpoint or co-op wire format yet. |
+| RELEASE HELD | The full match integration, premium UI, integrated power parity, real save migration and two-phone mixed-equipment verification remain open. No signed XP update was published. Archived public Build 111 and installed Build 112 share the original signing certificate. |
