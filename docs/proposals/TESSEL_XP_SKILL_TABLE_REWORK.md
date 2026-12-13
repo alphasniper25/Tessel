@@ -585,3 +585,13 @@ Android regression recorded 876 passes and four existing skips. A physical updat
 The public APK and original signer were verified. SHA-256 `b326c3334e1b31da966d74f61fdc90b775753d844b5533a9c3822af0e7cc55e4`. Build 115 was archived before replacing the Experimental asset.
 
 [Experimental APK](https://github.com/alphasniper25/Tessel/releases/download/tessel-test-experimental/TESSEL-test-experimental-116.apk)
+
+## 41. Build 116 skill correction and Build 117 validation (2026-12-13)
+
+The Build 116 source was recovered from the local feature checkpoint `044f03b519c941d5ed091527dc3eb3b14c6b7df0`. The QA appendices from the newer local proposal were retained. No older GitHub branch was applied over this source.
+
+The four original archives matched their manifest SHA-256. They contained 6,044 Impossible client events, 6 Easy solo-resume events, 2,365 Impossible client events, and 25,995 Impossible host events. All are assisted captures. Their relationships are unknown, and none contains XP/SP purchase or award events. The host logged 5,272 outgoing damage events and three boss defeats. Its four-element rank tuple contains skill ID, invested rank, structural capacity and currently useful ranks. The clients used three-element tuples with the legacy display caps. The Stage 16 decimal damage field is a combat value. The original reports and saves remain private.
+
+Build 116's XP co-op path called the legacy rank stage ceiling. A regression expected 19 useful Damage ranks but reproduced 10, and the same-stage purchase beyond rank 10 failed despite funds. Build 117 corrects the native rule, leaves effective stat ceilings and the original coin rules in place, and routes the existing Wire 42 projection through the corrected rank model. A separate reserve-catalog regression keeps all three retired IDs out of XP. The 34-ID crosswalk documents preserved effects and applies only display grouping to retained IDs.
+
+The Build 117 table distinguishes invested ranks, structural cap, remaining ranks, SP cost and a real stat ceiling. Related independent ranks share 8 to 11 visible categories across the 33 frames, without scroll. The XP event schema adds award, level, point and transaction events. Host diagnostic outcomes and client snapshot receipts use the existing connection rather than altering the packet layout.
