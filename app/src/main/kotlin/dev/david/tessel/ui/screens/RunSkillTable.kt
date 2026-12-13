@@ -1,6 +1,7 @@
 package dev.david.tessel.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -32,10 +33,10 @@ internal fun RunSkillTable(
     val c = Theme.colors
     val focused = groups.getOrNull(selected)
     val ranks = shop.skillRanks.associateBy { it.id }
-    Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(Modifier.fillMaxSize().background(c.ground).padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Stage ${shop.stage} Ã‚Â· ${shop.frame.label}", Type.headline, c.ink, Modifier.weight(1f))
-            Text("LV ${shop.runLevel} Ã‚Â· ${shop.skillPoints} SP", Type.headline, c.accent)
+            Text("Stage ${shop.stage} · ${shop.frame.label}", Type.headline, c.ink, Modifier.weight(1f))
+            Text("LV ${shop.runLevel} · ${shop.skillPoints} SP", Type.headline, c.accent)
         }
         if (shop.perkOffers.isNotEmpty()) {
             Text("Choose your stage reward", Type.subhead, c.ink)
@@ -50,7 +51,7 @@ internal fun RunSkillTable(
                         val actions = group.second.mapNotNull(ranks::get)
                         val owned = actions.sumOf { it.owned }
                         val cap = actions.sumOf { it.capacity }
-                        val label = "${group.first} Ã‚Â· $owned/$cap Ã‚Â· ${actions.sumOf { it.useful }} LEFT"
+                        val label = "${group.first}\n$owned/$cap · ${actions.sumOf { it.useful }} left"
                         DepotAction(label, { selected = row * 4 + column },
                             Modifier.weight(1f).fillMaxHeight(), enabled = actions.isNotEmpty())
                     }
@@ -64,13 +65,13 @@ internal fun RunSkillTable(
             for (action in focused.second.mapNotNull(ranks::get)) {
                 Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Column(Modifier.weight(1f)) {
-                        Text("${action.name} Ã‚Â· ${action.owned}/${action.capacity} Ã‚Â· ${action.useful} LEFT",
+                        Text("${action.name} · ${action.owned}/${action.capacity} · ${action.useful} LEFT",
                             Type.subhead, c.ink, maxLines = 1)
                         Text(action.effect, Type.footnote, c.ink2, maxLines = 2)
                     }
-                    SecondaryButton("Rank Ã‚Â· ${action.cost} SP", { spend(action.id, false) }, enabled = action.canBuy && !shop.selfReady)
+                    SecondaryButton("Rank · ${action.cost} SP", { spend(action.id, false) }, enabled = action.canBuy && !shop.selfReady)
                     if (action.canPromote && !shop.selfReady) {
-                        SecondaryButton("Improve Ã‚Â· 1 SP", { spend(action.id, true) })
+                        SecondaryButton("Improve · 1 SP", { spend(action.id, true) })
                     }
                 }
             }
