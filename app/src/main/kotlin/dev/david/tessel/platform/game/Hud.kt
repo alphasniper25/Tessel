@@ -162,8 +162,8 @@ class Hud(private val density: Float, fontScale: Float) {
             fittedBuffer(canvas,left+18f*density,coinRow+number.textSize*.35f,number,safe.width*.25f)
         } else {
             val width = minOf(106f * density, safe.width * .20f)
-            note.color = palette.ink
-            canvas.drawText("LV $level · $points SP", left, coinRow, note)
+            xpLabel.color = palette.ink
+            fitted(canvas, "LV $level · $points SP", left, coinRow, xpLabel, width)
             val barTop = coinRow + 4f * density
             fill.color = palette.ink
             fill.alpha = 50
