@@ -490,3 +490,36 @@ See the R6 decision report, interactive dashboard, stage CSV and trace-grounded 
 | OPEN | Resolve shop utility effects, actual promotion equivalence, exact evolution refund policy and buyer priorities. Gear and skill were rotated, so per-combination win rates remain uncertain. The separate legacy audit finds no permanent XP/currency changes; first Rare and Legendary acquisition dates are unobserved. |
 
 See the R7 interactive dashboard, stage and input data, decision report, player feedback, upgrade crosswalk, and economy audit in the checksummed R7 research package. No playable integration or release was made.
+
+
+---
+
+## 33. R6 verified evidence received — R7 research authorization (2026-12-13)
+
+**Status: RESEARCH IN PROGRESS; no XP release approval.** The owner has explicitly reaffirmed that the XP system stays. The between-run economy must continue to reward repeated play: permanent Gold/Gems, missions, crates, Forge and equipment progression remain separate from in-run XP. Endgame Mythic and specialized XP-yield items must be useful, but a full 50-stage in-run build should not immediately max every eligible stat.
+
+The owner uploaded the actual `R6-RESULTS-PACKAGE.zip` and asked Codex/PC to proceed with R7. The source `R6-DECISION-REPORT.md` records **2,327 experimental fights** on **529 unique matched cases**, 28 new full-career seeds, and an isolated 48-case Impossible Path subset. Its full-career coin control won **20/28**, XP proxy shop won **11/28**, and XP yield+gear won **11/28**. Impossible Path subset: **18/48 coin** victories, **0/48 XP**. R5 held a −2.42-stage deficit; the fixed-Legendary quality diagnostic recovered +0.67 stages; XP-to-shop-credit proxy recovered +1.67 stages in short 600-second tests. These are separate comparisons, **not additive** and not proof of a final XP economy. Median first level on sampled Normal cases: 26.63 seconds. Coin shop, rank quality, promotions, healing/refunds and selection policy remain the major causal disentanglement tasks.
+
+The uploaded R6 reproducibility notes warn that the proxy shop uses an arbitrary 100 coins per redeemed SP; deep fixed-frame windows start without earlier purchases; a boss fixture validates isolated duplicate awards but **not** production co-op or save semantics; and the 34-to-12 mapping remains proposed, not fully effect-validated. The screenshot and summaries of previous 80,163 Lab 2 trials do not replace these caveats.
+
+### R7 priorities — owner approved research only
+
+1. Restore **mechanical power parity**, not simply larger XP payouts: every underlying upgrade ID, rarity-strength effect, promotion, healing, reroll, discounts and evolution refunds must have an explicit SP-based counterpart or a flagged design decision.
+2. Test stage-1–50 native full careers in paired seeded difficulty/frame/gear/skill cohorts. Validate class-specific damage, effective HP, useful remaining capacities, early level timing, boss rewards and XP-specialist survival risk, including real 13-slot equipment.
+3. Guard against permanent-currency leakage: in-run XP must not accelerate Gold, Gems, missions or crates without an explicit separately approved economy change. Keep between-run earning deliberately longer-term.
+4. Generate trace-grounded simulated feedback, local dashboard, per-stage CSVs, independent reproducibility/hashes and a full results ZIP. Prior 80,163-run outputs must remain read-only.
+5. Continue **the same living master document**; do not revert the owner's additional R4 UX notes or overwrite the locally newer R6 appendix. The user's local `design/xp-skill-table` commit `72c5926` reportedly contains R6; the GitHub version at this writing did not include that appendix. Codex must carefully reconcile branches without force pushing or dropping R6 content.
+6. **No APK, public build, server write or playable branch merge** until the owner explicitly requests a release. Keep 50 stages and the approved idle-game style skill table with visible rank counters.
+
+**Full technical task:** `MASTER_CODEX_R7.md` in the TESSEL R7 handoff package; use the actual provided R6 input ZIP, not reconstructed numbers.
+
+
+## 34. Release decision: FULL XP UPDATE, not optional preview (2026-12-13)
+
+**APPROVED SCOPE:** The owner explicitly requests replacing the entire existing Experimental game implementation with the XP/Level/SP/Skill Table rework, not distributing a separate optional preview. This instruction supersedes earlier preview-only release suggestions. Codex is authorized to implement, verify, sign, and publish the replacement onto the existing `tessel-test-experimental` GitHub release channel **once critical quality gates pass**. Preserve independent Stable/production builds; the automatic updater on existing Experimental installs should detect the newer properly signed APK and request Android installation confirmation.
+
+**Nonnegotiable gameplay design:** 50 stages; all 33 tank frames and relevant original stat effects; new XP/level/SP flow replaces in-run coin purchases and rarity-based skill tree; compact no-scroll stat table with numeric rank/cap/remaining; premium HUD, IME-visible player-name entry, compact dev profile, clear arena borders, modest camera zoom and polished graphics. Keep long-term Gold/Gems/missions/crates/Forge/equipment economy intact and meaningful; fully Mythic gear and strong XP-specialist builds must remain possible.
+
+**Critical balance gate:** R7 direct-SP milestone/hybrid arms won 17/132 and 20/132 full careers vs 62/132 coins; these configurations cannot be shipped unchanged. Preserve effective strength from old rank grade, promotions, special purchases, healing, evolution refunds, and equipment-affinity caps. Validate full native career survival and Android behavior before publishing; never conceal missing combat power by merely increasing XP rewards. Include exact legacy save/co-op migration, once-only boss XP awards, two-phone sync and correct signing/updater manifest. Backup current release and allow a safe recovery path without clearing player data. If blockers remain, do not claim the update is published.
+
+**Canonical Codex handoff:** `TESSEL_XP_FULL_UPDATE_CODEX_HANDOFF.md` (the owner-approved full-update variant) alongside this proposal. Reconcile this GitHub design branch with the local R6/R7 appendix; append future notes rather than overwriting them.
