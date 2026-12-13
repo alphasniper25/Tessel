@@ -43,6 +43,7 @@ abstract class RunRewardsScreens {
         ui.onNodeWithText("Choose your class").assertIsDisplayed()
         ui.onNodeWithText("Base frame stats").assertIsDisplayed()
         for (frame in frames) ui.onNodeWithTag("evolution-preview-${frame.ordinal}").assertIsDisplayed()
+        ui.onNodeWithText("Multibarrel · Parallel").assertIsDisplayed()
         ui.onNodeWithText("Long-range piercing shots; slow reload").assertIsDisplayed()
         ui.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).assertCountEquals(0)
         ui.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange)).assertCountEquals(0)

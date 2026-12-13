@@ -109,7 +109,8 @@ private fun RunRewardCard(
         .padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         FitText(offer.name, 16f, c.ink, Modifier.fillMaxWidth(), bold = true, maxLines = 2)
         if (tank != null) {
-            FitText(PassiveExpansion.family(tank).title, 11f, tint, Modifier.fillMaxWidth(), bold = true)
+            FitText("${PassiveExpansion.family(tank).title} · ${TankWeaponGeometry.pattern(tank)}",
+                11f, tint, Modifier.fillMaxWidth(), bold = true, maxLines = 2)
             R4TankPreview(tank, shop.classPreviewEquipment,
                 Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(5.dp)).background(c.ground)
                     .testTag("evolution-preview-${tank.ordinal}"),
@@ -185,7 +186,7 @@ private fun perkDetails(offer: PerkOffer, shop: ShopView): RewardPerk = with(Gam
         Perks.MAGNET_CORE -> RewardPerk(SkillBonus.PICKUP, "Pickups", "×${magnetFactor.toInt()} pickup reach for ${if (xp) "XP orbs" else "coins"}.")
         Perks.LAST_STAND -> RewardPerk(SkillBonus.DAMAGE, "Weapon power", "+${bonus(lastStandDamage)}% damage.", "Active at 2 HP or less.")
         Perks.SHOCKWAVE -> RewardPerk(SkillBonus.DAMAGE, "Counterattack",
-            "${GameBalance.Global.Combat.shockwaveDamage.toInt()} damage to nearby enemies after taking a hit.",
+            "${GameBalance.Global.Combat.shockwaveDamage.toInt()} base damage to nearby enemies after taking a hit.",
             if (melee) "Requires movement. Bosses are excluded." else "Bosses are excluded.")
         Perks.HAGGLER -> legacy(offer.blurb, SkillBonus.CARD_DISCOUNT)
         in Perks.REFRESH_I..Perks.REFRESH_III -> legacy(offer.blurb, SkillBonus.FREE_REFRESH)
