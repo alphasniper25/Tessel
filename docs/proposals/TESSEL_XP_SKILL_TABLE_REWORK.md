@@ -390,3 +390,60 @@ When later authorized, implement behind a feature flag and protect non-reworked 
 | 2026-12-13 | DECIDED | Slight zoom-in using current settings system; respect existing user choice. | Compare presets with measured battlefield visibility. |
 | 2026-12-13 | DECIDED | Visible map bounds, no minimap, upgraded floor and premium menus. | 2–3 concepts with combat readability/performance test. |
 | 2026-12-13 | OPEN | Exact designs and additional player notes before release. | Append to canonical MD, keep game unchanged. |
+
+---
+
+## 28. R5 — Completed PC Balance Lab 2: evidence intake, cross-reference, and next XP test (2026-12-13)
+
+**Status: COMPLETE RUN REPORTED / RAW RESULTS NOT YET INGESTED / XP NATIVE TEST PENDING.** User supplied a screenshot of the PC status page at `file:///C:/Users/grega/AppData/Local/TesselLab2/study-161cae4ad136/STATUS.html`. It explicitly shows **80,163 / 80,163 native runs**, **120 / 120 scenario days for 1,000 simulated players** (two 60-day price scenarios), and **12 / 12 scheduled studies complete**, with state **Complete**. These numbers establish queue completion only. The screenshot does **not** show victory rates, XP, medians, economy distributions, errors, checksums, or conclusions. Do not invent those results or label the 120 scenario days as 120 calendar days of real beta users.
+
+**Canonical PC evidence:** `%LOCALAPPDATA%\TesselLab2\current.json` references the study directory. Expected screenshot path: `%LOCALAPPDATA%\TesselLab2\study-161cae4ad136\STATUS.html`. Codex must locate the actual current run, verify the `12/12` completed job manifests and checksums, review `STATUS.html`, feedback, the paired baseline/stretch economy comparisons, all CSV and machine-readable native records, and reconcile with the original 80,163 trial plan. **Preserve all of it read-only**; do not rerun or overwrite the 80,163 completed baselines.
+
+### 28.1 Mandatory cross-reference matrix
+
+| Study / data source | Exact questions to answer | Potential action after evidence review |
+| --- | --- | --- |
+| `profiles` (mixed pilots, all gear) | Survival by stage/difficulty, kills/min, actual XP opportunity per stage, player skill interactions | Set stage XP budgets and honest early-level timing, including defeat runs. |
+| `wallet` / skill economy | When ranks, useful options and promotions exhaust; money carried over and stage timing; role/equipment caps | Compare XP-granted SP against *available* valuable ranks, not merely total points. |
+| `beta` vs `beta_stretch` / `comparison` | 1,000 synthetic profiles, 60-day retention/spending assumptions, slots 6→13, Mythic rates, matched payers | Separate the permanent account economy from in-run XP; audit progression and acquisition of XP-positive gear. |
+| `challenge` (Impossible gear) | Win/loss by empty, Legendary, Mythic and optimized Mythic; pilot-specific end stage | Preserve skill/gear rewards without guaranteed victories. |
+| `edge`, `hunter`, `adapt` | Counterplay, AI intelligence and failure modes at higher difficulties | Do not confuse an AI buff with XP tuning. |
+| `crates` and gear studies | XP/Experience item rolls, affinities, attainable 13 slots, Mythic value | Keep rarity meaningful and quantify chance to build a truly strong XP loadout. |
+| `calendar` / daily crate | Day-seed effects, stage of first Mythic | Avoid single calendar-day distortion in a synthetic cohort. |
+| `replay` / first-minute | Time to first encounter, kill and pickup, downtime | XP UI should reward first fights quickly, not immediately on an idle stage timer. |
+| actual 50-stage shop/boss records | Boss clear timing, stage-5/10/.../50 payouts, stage clear rewards | Compare boss XP grants vs +2 direct SP; enforce once-only credit. |
+
+**Do not change price curves in the shipped game** based on these old-money studies: XP replaces the run-shop coin purchase decision, so price-curve results are *mechanistic evidence for saturation*, not transferable XP-balance proof. Cross-reference item acquisition from 60-day beta separately. Preserve permanent Gold/Gems/Forge/crates.
+
+### 28.2 Next native XP test: engineering requirement
+
+Extend **the existing local PC lab** with a separate, opt-in XP/SP adapter using the true Kotlin `World`, PlayerState and shop/reward event logic, instead of treating the old-money wallet as an XP-ready combat engine. The earlier **46,080 Python projections** are useful initial candidate screens only; they freeze battle outcomes and must not be presented as native XP gameplay results. The **80,163 completed** batch also used pre-XP combat mechanics. Newly simulated XP investments must change *real enemy kills, boss timeouts, HP, stage, survival and win rates* in the engine.
+
+**Candidate configurable equations (not final):**
+
+- `xpToNext(L) = round(35 + 32*(L - 1) + 4.7*(L - 1)^1.55)`; run starts `LV=1 / XP=0 / SP=0`; grant **one SP per gained level**.
+- `bossXp(stage) = round(100 + 18*stage + 2.8*stage^1.4)` only when a genuine boss is defeated. Compare with no bonus, a smaller/larger XP scalar, and the proposed `+2 SP` boss alternative. Ten scheduled bosses remain at stages 5, 10, …, 50.
+- Preserve source `WEALTH` +15% per effective run rank as XP yield in the initial mapping, source `SCAVENGER` +10% yield and pickup bonus, and inspect `EXPERIENCE`, `PICKUP_EFFICIENCY`, `COIN_INCOME` gear paths **before** combining; do not double-count native wallet rewards.
+- **XP-specialist builds must remain possible**, even extremely powerful high-end ones. Test `combat_first`, `xp_first`, `xp_balanced`, `xp_late`, `regen_rammer`, `drone_xp` and deliberately optimized 13-slot Mythic-XP loadouts. Compare paired runs, both when a build survives to 50 and when it dies before the XP investment pays off.
+- Keep evolving from Basic, gear slot unlocks and equipment stat-cap increases. Include empty, Common, Rare, Epic, Legendary, naturally rolled Mythic, and optimized Mythic gear, all 33 frames, 4 difficulties, 50 stages and mixed skill profiles.
+
+**Phase gating:** Phase 0 snapshot and verify PC run; Phase 1 offline, static source/rank/gear dependency audit and 80k-record reward reconstruction; Phase 2 experimental native adapter with deterministic smoke pairs; Phase 3 targeted multi-seed XP tuning plus holdout seeds; Phase 4 1,000 synthetic-player 60-day XP scenarios using only newly generated *native XP* careers. Never overwrite the earlier beta; keep baseline/stretches and XP arms identified independently. When samples are too small or survival conditioning is severe, report uncertainty instead of a promised win rate.
+
+### 28.3 Required generated feedback
+
+For each candidate, auto-generate `XP-DECISION-REPORT.md`, `XP-BALANCE.csv`, `XP-ISSUES.csv`, `XP-PLAYERS.csv`, `XP-VALIDATION.md` and an offline `XP-Results.html`. Every issue row must include **priority, exact symptom, affected cohort, observed statistic/sample size, evidence file/seed, proposed fix with bounded parameter interval, predicted side effect, and repeat test needed**. Separate `OBSERVED`, `INFERRED`, `PROPOSED` and `UNTESTED`. Include specific feedback for first level timing, upgrade click cadence, skipped/overflow XP, rank exhaustion, Mythic XP power, boss rewards, co-op equitable XP and endgame game-feel. Use statistical confidence intervals and paired-seed comparisons where sensible. A feedback generator is heuristic; it is **not 1,000 real human reviews**.
+
+### 28.4 Safety and release gate
+
+**No user approval to publish this XP rework yet.** Codex may prepare tests, an isolated simulation worktree and experimental native simulator code, but must not modify the live game, release artifacts, server, signing key, paid account systems or canonical saves. Owner will continue supplying notes. Always append user notes and evidence to this same `docs/proposals/TESSEL_XP_SKILL_TABLE_REWORK.md` before proposing an implementation release. R5 is a research/design handoff, NOT a Build 113 APK.
+
+## 29. R5 decision / evidence ledger
+
+| Date | State | Detail |
+| --- | --- | --- |
+| 2026-12-13 | OBSERVED (screenshot) | PC status reports 80,163 native simulations complete, 120/120 synthetic scenario-days and 12/12 studies. |
+| 2026-12-13 | NOT YET VERIFIED | Completed PC raw data, all 12 job hashes, economic findings, battle reports and 1,000 profile findings have not been uploaded in this chat. |
+| 2026-12-13 | DECIDED | Cross-reference entire PC lab before deciding XP tuning or changing production balance. |
+| 2026-12-13 | DECIDED | Next experiment uses native combat with in-run XP/SP applied, paired seeds and gear-aware economies. |
+| 2026-12-13 | OPEN | XP coefficients, boss XP or direct SP, elite gear XP stacking, slot progression and 34-to-12 mapping pending evidence. |
+| 2026-12-13 | DECIDED | Preserve 50 stages and all prior R4 usability / premium visual polish notes; no release authorization. |
