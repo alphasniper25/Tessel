@@ -133,7 +133,7 @@ class ScreenshotsR4RunRewardsCompact : RunRewardsScreens() {
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "w780dp-h360dp-land-night-240dpi")
+@Config(sdk = [35], qualifiers = "w740dp-h320dp-land-night-240dpi")
 class ScreenshotsR4RunRewardsWide : RunRewardsScreens() {
     override val viewport = "wide"
 }

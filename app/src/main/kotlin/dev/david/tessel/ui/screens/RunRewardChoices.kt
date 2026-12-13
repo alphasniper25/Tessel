@@ -16,11 +16,11 @@ import dev.david.tessel.core.content.*
 import dev.david.tessel.core.sim.OVERCLOCK_TICKS
 import dev.david.tessel.core.sim.PlayerState
 import dev.david.tessel.core.sim.TICK_HZ
-import dev.david.tessel.core.sim.TankMetric
 import dev.david.tessel.platform.game.PerkOffer
 import dev.david.tessel.platform.game.ShopView
 import dev.david.tessel.ui.theme.Theme
 import kotlinx.coroutines.delay
+import java.util.Locale
 import kotlin.math.roundToInt
 
 private const val REWARD_RETRY_MS = 1800L
@@ -51,7 +51,8 @@ internal fun RunRewardChoices(shop: ShopView, onReward: (Int) -> Unit, modifier:
     BoxWithConstraints(modifier.testTag("run-reward-choices")) {
         val columns = minOf(cards.size.coerceAtLeast(1), if (maxWidth < 510.dp) 2 else 4)
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Row(Modifier.fillMaxWidth().height(23.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().height(if (stay == null) 23.dp else 34.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 val heading = when {
                     cards.any { it.evolution != null } -> "Choose your class"
                     cards.singleOrNull()?.id == Perks.FINAL_FORM -> "Final form"
@@ -65,6 +66,17 @@ internal fun RunRewardChoices(shop: ShopView, onReward: (Int) -> Unit, modifier:
                     else -> "Choose one"
                 }
                 FitText(status, 11f, c.ink2)
+                if (stay != null) {
+                    val label = when {
+                        pending != stay.id -> "Stay Basic"
+                        canRetry -> "Retry Stay Basic"
+                        else -> "Stay Basic · Pending"
+                    }
+                    FitText(if (maxWidth >= 660.dp) stay.blurb else "Keep your current frame.",
+                        10f, c.ink2, Modifier.weight(.9f), maxLines = 2)
+                    DepotAction(label, { choose(stay.id) }, Modifier.width(125.dp).fillMaxHeight().testTag("stay-basic"),
+                        enabled = enabled(stay.id))
+                }
             }
             if (cards.isEmpty()) Spacer(Modifier.weight(1f))
             for (row in cards.chunked(columns)) {
@@ -74,19 +86,6 @@ internal fun RunRewardChoices(shop: ShopView, onReward: (Int) -> Unit, modifier:
                             Modifier.weight(1f).fillMaxHeight())
                     }
                     repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
-                }
-            }
-            if (stay != null) {
-                Row(Modifier.fillMaxWidth().height(34.dp), horizontalArrangement = Arrangement.spacedBy(7.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    val label = when {
-                        pending != stay.id -> "Stay Basic"
-                        canRetry -> "Retry Stay Basic"
-                        else -> "Stay Basic · Pending"
-                    }
-                    DepotAction(label, { choose(stay.id) }, Modifier.width(150.dp).fillMaxHeight().testTag("stay-basic"),
-                        enabled = enabled(stay.id))
-                    FitText(stay.blurb, 11f, c.ink2, Modifier.weight(1f), maxLines = 2)
                 }
             }
         }
@@ -107,10 +106,10 @@ private fun RunRewardCard(
     Column(modifier.clip(shape).background(if (selected) c.track else c.surface)
         .border(1.dp, tint.copy(alpha = if (selected) 1f else .62f), shape)
         .padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        FitText(offer.name, 16f, c.ink, Modifier.fillMaxWidth(), bold = true, maxLines = 2)
+        FitText(offer.name, 16f, c.ink, Modifier.fillMaxWidth().height(21.dp), bold = true)
         if (tank != null) {
             FitText("${PassiveExpansion.family(tank).title} · ${TankWeaponGeometry.pattern(tank)}",
-                11f, tint, Modifier.fillMaxWidth(), bold = true, maxLines = 2)
+                11f, tint, Modifier.fillMaxWidth().height(15.dp), bold = true)
             R4TankPreview(tank, shop.classPreviewEquipment,
                 Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(5.dp)).background(c.ground)
                     .testTag("evolution-preview-${tank.ordinal}"),
@@ -118,9 +117,12 @@ private fun RunRewardCard(
                 accessibilityLabel = "${tank.label}, ${TankWeaponGeometry.pattern(tank)}")
             if (frame != null) {
                 val values = remember(frame) { frameValues(frame) }
-                for (line in values) FitText(line, 11f, c.ink, Modifier.fillMaxWidth(), bold = true)
+                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    for (line in values) FitText(line, 11f, c.ink, Modifier.fillMaxWidth(), bold = true)
+                }
             }
-            FitText(if (finalForm) finalFormEffect(tank) else offer.blurb, 11f, c.ink2, Modifier.fillMaxWidth(), maxLines = 3)
+            FitText(if (finalForm) finalFormEffect(tank) else offer.blurb, 11f, c.ink2,
+                Modifier.fillMaxWidth().height(if (finalForm) 23.dp else 29.dp), maxLines = 3)
         } else {
             val details = perkDetails(offer, shop)
             Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(5.dp)).background(c.ground),
@@ -129,10 +131,12 @@ private fun RunRewardCard(
                     skillGlyph(details.icon, center, size.minDimension * .38f, tint)
                 }
             }
-            FitText(details.category, 11f, tint, Modifier.fillMaxWidth(), bold = true)
-            FitText(details.effect, 13f, c.ink, Modifier.fillMaxWidth(), bold = true, maxLines = 3)
-            if (details.condition.isNotEmpty())
-                FitText(details.condition, 11f, c.ink2, Modifier.fillMaxWidth(), maxLines = 2)
+            Column(Modifier.fillMaxWidth().height(78.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                FitText(details.category, 11f, tint, Modifier.fillMaxWidth(), bold = true)
+                FitText(details.effect, 13f, c.ink, Modifier.fillMaxWidth().heightIn(max = 38.dp), bold = true, maxLines = 3)
+                if (details.condition.isNotEmpty())
+                    FitText(details.condition, 11f, c.ink2, Modifier.fillMaxWidth().heightIn(max = 24.dp), maxLines = 2)
+            }
         }
         val action = when {
             selected && canRetry -> "Retry choice"
@@ -149,17 +153,18 @@ private fun RunRewardCard(
 private fun frameValues(frame: TankEvolution): List<String> {
     // Unmodified chassis baseline. Equipment and the current run's ranks are separate.
     val pilot = PlayerState().apply { reset(1); evolution[0] = frame }
+    fun stat(value: Float) = String.format(Locale.US, "%.2f", value).trimEnd('0').trimEnd('.')
     val hit = when {
-        frame.melee -> "Ram ${formatTankMetric(TankMetric.DAMAGE, pilot.ramStrikeDamage(0))}"
-        frame.drones -> "Drone hit ${formatTankMetric(TankMetric.DAMAGE, pilot.droneImpact(0))}"
-        else -> "Projectile ${formatTankMetric(TankMetric.DAMAGE, pilot.damage(0))}"
+        frame.melee -> "Ram ${stat(pilot.ramStrikeDamage(0))}"
+        frame.drones -> "Drone hit ${stat(pilot.droneImpact(0))}"
+        else -> "Projectile ${stat(pilot.damage(0))}"
     }
     val pace = when {
-        frame.melee -> "Shield ${formatTankMetric(TankMetric.SHIELD, pilot.shieldTicks(0).toFloat() / TICK_HZ)}"
-        frame.drones -> "${pilot.droneCapacity(0)} drones · ${formatTankMetric(TankMetric.DRONE_REPLACE, pilot.droneReplacementTicks(0).toFloat() / TICK_HZ)} refill"
-        else -> "${formatTankMetric(TankMetric.RELOAD, 1f / pilot.fireRate(0))} reload · ${formatTankMetric(TankMetric.RANGE, pilot.range(0))} range"
+        frame.melee -> "Shield ${stat(pilot.shieldTicks(0).toFloat() / TICK_HZ)} s"
+        frame.drones -> "${pilot.droneCapacity(0)} drones · ${stat(pilot.droneReplacementTicks(0).toFloat() / TICK_HZ)} s refill"
+        else -> "${stat(1f / pilot.fireRate(0))} s reload · ${stat(pilot.range(0) / WORLD_UNITS_PER_METER)} m"
     }
-    return listOf(hit, pace, "${pilot.maxHp[0] + frame.hullBonus} HP · ${formatTankMetric(TankMetric.SPEED, pilot.moveSpeed(0))}")
+    return listOf(hit, pace, "${pilot.maxHp[0] + frame.hullBonus} HP · ${stat(pilot.moveSpeed(0) / WORLD_UNITS_PER_METER)} m/s")
 }
 
 private data class RewardPerk(val icon: SkillBonus, val category: String, val effect: String, val condition: String = "")
