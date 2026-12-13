@@ -182,7 +182,7 @@ data class ArsenalInventory internal constructor(
         itemId in favorites || presets.any { itemId in it.slots.values }
 
     internal fun canAddItems(amount: Int): Boolean =
-        amount > 0 && amount <= MAX_ITEMS - items.size && nextId <= Long.MAX_VALUE - amount
+        amount > 0 && amount <= Int.MAX_VALUE - items.size && nextId <= Long.MAX_VALUE - amount
 
     internal val canAddItem get() = canAddItems(1)
 
@@ -193,7 +193,7 @@ data class ArsenalInventory internal constructor(
 
     companion object {
         const val PRESET_COUNT = 3
-        internal const val MAX_ITEMS = 4096
+        internal const val MAX_ITEMS = Int.MAX_VALUE
     }
 }
 

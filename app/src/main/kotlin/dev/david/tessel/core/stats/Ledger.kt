@@ -980,6 +980,7 @@ class Ledger {
 
     fun write(): ByteArray {
         val legacy = writeLegacy()
+        if (legacy.size > MAX_LEGACY_BYTES) throw java.io.IOException("Account data exceeds $MAX_LEGACY_BYTES bytes")
         val inventory = arsenalInventory ?: return legacy
         val equipment = dev.david.tessel.core.equipment.ArsenalFile.encode(inventory)
         return ByteBuffer.allocate(8+legacy.size+equipment.size)
@@ -1072,8 +1073,9 @@ class Ledger {
         val V6_TAIL get()=20+GeneralTrack.entries.size*8
         private fun tail(format:Int)=when{format>=10->V6_TAIL+V7_EXTRA+CampaignBook.BYTES+STORED_FRAMES+(if(format>=11)32 else 0)+(if(format>=12)33 else 0)+(if(format>=13)CampaignBook.FRAMES*2 else 0)+(if(format>=14)8 else 0)+(if(format>=16)CampaignBook.EDITION_BYTES else 0);format==9->V6_TAIL+V7_EXTRA+CampaignBook.BYTES;format==8->V6_TAIL+V7_EXTRA+CampaignBook.V8_BYTES;format>=7->V6_TAIL+V7_EXTRA;format>=6->V6_TAIL;format>=5->V5_TAIL;else->0}
         const val MAX_RUNS = 200
-        // Room for MAX_OWNED deep research IDs plus the bounded run history.
-        const val MAX_FILE_BYTES = 4 * 1024 * 1024
+        // Room for MAX_OWNED deep research IDs, bounded run history and the Arsenal envelope.
+        private const val MAX_LEGACY_BYTES = 4 * 1024 * 1024
+        const val MAX_FILE_BYTES = 8 + MAX_LEGACY_BYTES + dev.david.tessel.core.equipment.ArsenalFile.MAX_FILE_BYTES
 
         /** Room for one entry in [write]. */
         private const val RUN_BYTES = 56
@@ -1084,13 +1086,14 @@ class Ledger {
             val envelope = ByteBuffer.wrap(bytes)
             if (bytes.size >= 11 && envelope.int == ARSENAL_ENVELOPE) {
                 val legacySize = envelope.int
-                if (legacySize !in 3 until envelope.remaining() || bytes[10].toInt() !in 1..FORMAT) return null
+                if (legacySize > MAX_LEGACY_BYTES || legacySize !in 3 until envelope.remaining() || bytes[10].toInt() !in 1..FORMAT) return null
                 val legacy = ByteArray(legacySize).also { envelope.get(it) }
                 if (envelope.remaining() > dev.david.tessel.core.equipment.ArsenalFile.MAX_FILE_BYTES) return null
                 val equipment = ByteArray(envelope.remaining()).also { envelope.get(it) }
                 val inventory = dev.david.tessel.core.equipment.ArsenalFile.decode(equipment) ?: return null
                 return read(legacy)?.also { it.arsenalInventory = inventory }
             }
+            if (bytes.size > MAX_LEGACY_BYTES) return null
             val buf = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
             return try {
                 if (buf.get() != 'T'.code.toByte() || buf.get() != 'L'.code.toByte()) return null

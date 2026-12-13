@@ -145,7 +145,10 @@ class LedgerStore(private val file: File) {
     private fun confirmed(onDiskFailure:(()->Unit)?=null,change:(Ledger)->Boolean):Boolean=synchronized(lock){
         val candidate=ledger.copy()
         if(!change(candidate))return@synchronized false
-        val bytes=candidate.write()
+        val bytes=try { candidate.write() } catch (_: IOException) {
+            onDiskFailure?.invoke()
+            return@synchronized false
+        }
         // Queue behind every older snapshot. Commit the rename before acknowledging a reset.
         val saved=disk.submit<Boolean>{try{writeAtomic(bytes);true}catch(_:IOException){false}}.get()
         if(saved){ledger=candidate;flow.value=candidate.copy()} else onDiskFailure?.invoke()
