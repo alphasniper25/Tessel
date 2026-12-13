@@ -417,6 +417,7 @@ class World(seed: Long = 1L) {
 
     internal val soloXp get() = runXp[0].takeIf { playerCount == 1 }
     internal fun xpFor(seat: Int) = runXp.getOrNull(seat)
+    internal val xpActionEpoch get() = sessionSeed xor 0x58505350L
 
     internal fun enableCampaignXp() {
         check(stage == 1)

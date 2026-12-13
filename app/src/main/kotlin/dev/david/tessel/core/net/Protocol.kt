@@ -230,6 +230,7 @@ object Protocol {
         buf.put((if (inShop) 1 else 0).toByte())
         if (inShop) {
             val s = w.shop
+            if (w.xpFor(forPlayer) != null) buf.putLong(w.xpActionEpoch)
             if (w.xpFor(forPlayer) != null) for (id in 0 until Upgrades.count) {
                 val offered = s.offered(w, forPlayer, id)
                 buf.put((if (offered) s.structuralCapacity(w, forPlayer, id) else 0).toByte())
@@ -536,7 +537,9 @@ object Protocol {
         s.xpCapacity.fill(0)
         s.xpUseful.fill(0)
         s.xpFlags.fill(0)
+        s.xpActionEpoch = 0L
         if (s.hasShop) {
+            if ((0 until s.playerCount).any { s.xpLevel[it] > 0 }) s.xpActionEpoch = buf.long
             if ((0 until s.playerCount).any { s.xpLevel[it] > 0 }) for (id in 0 until Upgrades.count) {
                 s.xpCapacity[id] = buf.get().toInt().also { require(it in 0..127) }
                 s.xpUseful[id] = buf.get().toInt().also { require(it in 0..s.xpCapacity[id]) }

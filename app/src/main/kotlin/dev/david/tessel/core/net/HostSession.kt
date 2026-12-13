@@ -169,8 +169,9 @@ class HostSession(private val world: World, private val send: (player: Int, byte
                     Wire.ACTIVATE_TECHNIQUE -> {if(linked and (1 shl player)!=0&&allowTechnique()&&arg==world.players.evolution[player].ordinal && world.activateTechnique(player))nextSendNanos[player]=0L;false}
                     Wire.BUY_XP_RANK, Wire.PROMOTE_XP_RANK -> {
                         val wallet = world.xpFor(player)
-                        if (buf.remaining() != 3 || wallet == null) false
-                        else if (buf.get().toInt() != world.stage || buf.short.toInt() != wallet.unspent) false
+                        if (buf.remaining() != 11 || wallet == null) false
+                        else if (buf.get().toInt() != world.stage || buf.short.toInt() != wallet.unspent ||
+                            buf.long != world.xpActionEpoch) false
                         else if (kind == Wire.BUY_XP_RANK) world.shop.buyXpRank(world, arg, player)
                         else world.shop.promoteXpRank(world, arg, player)
                     }

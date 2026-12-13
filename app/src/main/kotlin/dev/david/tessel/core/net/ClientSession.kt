@@ -315,7 +315,9 @@ class ClientSession(val me: Int, private var players: Int, private val send: (By
     }
 
     fun spendXp(id: Int, promote: Boolean, stage: Int, unspent: Int) {
-        send(Wire.xpAction(if (promote) Wire.PROMOTE_XP_RANK else Wire.BUY_XP_RANK, id, stage, unspent), false)
+        val frame = latest ?: return
+        if (!frame.hasShop || frame.stage != stage || frame.xpPoints[me] != unspent) return
+        send(Wire.xpAction(if (promote) Wire.PROMOTE_XP_RANK else Wire.BUY_XP_RANK, id, stage, unspent, frame.xpActionEpoch), false)
     }
 
     /** Fills [view] for drawing at [nowNanos]. */

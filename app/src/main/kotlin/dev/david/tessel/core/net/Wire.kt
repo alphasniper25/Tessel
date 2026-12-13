@@ -285,12 +285,12 @@ object Wire {
         return finish(buf)
     }
 
-    fun xpAction(kind: Int, id: Int, stage: Int, unspent: Int): ByteArray {
+    fun xpAction(kind: Int, id: Int, stage: Int, unspent: Int, epoch: Long): ByteArray {
         require(kind == BUY_XP_RANK || kind == PROMOTE_XP_RANK)
         require(id in 0 until dev.david.tessel.core.content.Upgrades.count && stage in 1..50 && unspent in 1..511)
-        val buf = buffer(9)
+        val buf = buffer(17)
         begin(buf, ACTION)
-        buf.put(kind.toByte()).put(id.toByte()).put(stage.toByte()).putShort(unspent.toShort())
+        buf.put(kind.toByte()).put(id.toByte()).put(stage.toByte()).putShort(unspent.toShort()).putLong(epoch)
         return finish(buf)
     }
 

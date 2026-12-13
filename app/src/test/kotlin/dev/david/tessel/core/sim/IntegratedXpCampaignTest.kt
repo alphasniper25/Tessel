@@ -48,9 +48,10 @@ class IntegratedXpCampaignTest {
         val host = dev.david.tessel.core.net.HostSession(w) { _, _, _ -> true }
         val wire = dev.david.tessel.core.net.Wire
         host.connect(1)
-        host.receive(1, wire.xpAction(wire.BUY_XP_RANK, id, w.stage + 1, current), 1)
+        host.receive(1, wire.xpAction(wire.BUY_XP_RANK, id, w.stage + 1, current, w.xpActionEpoch), 1)
+        host.receive(1, wire.xpAction(wire.BUY_XP_RANK, id, w.stage, current, w.xpActionEpoch xor 1L), 1)
         assertEquals(current, guest.unspent)
-        val packet = wire.xpAction(wire.BUY_XP_RANK, id, w.stage, current)
+        val packet = wire.xpAction(wire.BUY_XP_RANK, id, w.stage, current, w.xpActionEpoch)
         host.receive(1, packet, 2)
         host.receive(1, packet, 3)
         assertEquals(current - 1, guest.unspent)
@@ -67,6 +68,7 @@ class IntegratedXpCampaignTest {
         protocol.readSnapshot(wire.open(wire.finish(buffer)), decoded)
         assertEquals(guest.unspent, decoded.xpPoints[1])
         assertEquals(guest.level, decoded.xpLevel[1])
+        assertEquals(w.xpActionEpoch, decoded.xpActionEpoch)
         assertEquals(w.shop.structuralCapacity(w, 1, id), decoded.xpCapacity[id])
 
         assertTrue(guest.settleBoss(5, 50_000))
