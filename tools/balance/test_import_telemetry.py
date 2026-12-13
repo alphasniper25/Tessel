@@ -41,6 +41,36 @@ class ImportTelemetryTest(unittest.TestCase):
             self.assertEqual(report["income"][0]["median"], 42)
             self.assertIn("NORMAL,1,42", (out / "income-profile.csv").read_text())
 
+    def test_build_117_xp_events_are_imported_without_coin_calibration(self):
+        with tempfile.TemporaryDirectory() as folder:
+            out = Path(folder)
+            name, rows = self.records(role="host")
+            rows[0]["data"].update(build=117, ruleset="campaign-42")
+            additions = [
+                ("xp_awarded", {"source": "enemy", "xp_milli": 12500}),
+                ("level_up", {"before": 1, "after": 2}),
+                ("sp_awarded", {"amount": 1}),
+                ("xp_snapshot_received", {"sp_after": 1}),
+                ("skill_attempt", {"source": "host_receive", "sp_before": 1}),
+                ("skill_applied", {"source": "host_receive", "sp_before": 1, "sp_after": 0}),
+                ("skill_rejected", {"source": "host_receive", "reason": "duplicate"}),
+            ]
+            rows = [rows[0], *(dict(rows[0], event=event, data=data) for event, data in additions), *rows[1:]]
+            for sequence, row in enumerate(rows, 1):
+                row.update(seq=sequence, tick=sequence, at_ms=sequence)
+            file = out / name
+            file.write_bytes(self.encoded(rows))
+            report = import_journals([file, file], out)
+            self.assertEqual(len(rows), report["duplicate_records"])
+            self.assertEqual(0, report["calibration_rows"])
+            for event, _ in additions:
+                self.assertEqual(1, report["runs"][0]["events"][event])
+            metrics = report["stages"][0]["metrics"]
+            self.assertEqual(12500, metrics["xp_milli_awarded"])
+            self.assertEqual(1, metrics["sp_awarded"])
+            self.assertEqual(1, metrics["sp_spent"])
+            self.assertEqual(1, metrics["skill_rejected_count"])
+
     def test_rejects_bad_schema_and_identity(self):
         name, rows = self.records()
         with self.assertRaisesRegex(ValueError, "identity"):

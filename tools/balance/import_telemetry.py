@@ -5,7 +5,7 @@ import math
 import re
 import zipfile
 from collections import Counter, defaultdict
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from pathlib import Path
 from statistics import median
 from uuid import UUID
@@ -17,6 +17,7 @@ EVENTS = set("""
 start resume end assisted stage input damage_out damage_in ram_contact regeneration combat_delta
 income enemy_hit enemy_killed player_hit player_down ability revived boss_in boss_down stage_clear
 shop shop_intent purchase skill_purchase reward_selected heal reroll checkpoint checkpoint_queued summary
+xp_awarded level_up sp_awarded xp_snapshot_received skill_attempt skill_applied skill_rejected
 """.split())
 TERMINAL = {"victory", "death", "save_exit", "exit"}
 
@@ -45,14 +46,16 @@ def streams(path):
                 for entry in entries:
                     with archive.open(entry) as stream:
                         yield entry.filename, stream
-            yield members()
+            with closing(members()) as opened:
+                yield opened
     else:
         def member():
             if path.suffix.lower() != ".jsonl" or path.stat().st_size > MAX_SEGMENT:
                 raise ValueError(f"{path.name}: expected a bounded .jsonl journal")
             with path.open("rb") as stream:
                 yield None, stream
-        yield member()
+        with closing(member()) as opened:
+            yield opened
 
 
 def reject_constant(value):
@@ -147,6 +150,7 @@ def import_journals(paths, output: Path):
         outcomes = []
         assisted = False
         authoritative = True
+        xp_campaign = False
         dropped = 0
         cohort = set()
         for rows in segments:
@@ -160,6 +164,9 @@ def import_journals(paths, output: Path):
             for row in rows:
                 event, stage, data = row["event"], row["stage"], row["data"]
                 events[event] += 1
+                xp_campaign |= event in {"xp_awarded", "xp_snapshot_received", "sp_awarded", "level_up", "skill_applied"} or (
+                    event == "shop" and bool(data.get("xp_ranks"))
+                )
                 if event == "stage" and isinstance(data.get("frame"), str):
                     frame = data["frame"]
                 group = (start["difficulty"], frame, loadout, stage, start["role"])
@@ -175,6 +182,15 @@ def import_journals(paths, output: Path):
                     metrics[event] += data["amount"]
                 if event in {"purchase", "skill_purchase", "reroll", "heal", "ram_contact"}:
                     metrics[event + "_count"] += 1
+                if event in {"level_up", "xp_snapshot_received", "skill_attempt", "skill_applied", "skill_rejected"}:
+                    metrics[event + "_count"] += 1
+                if event == "xp_awarded" and integer(data.get("xp_milli"), 1):
+                    metrics["xp_milli_awarded"] += data["xp_milli"]
+                if event == "sp_awarded" and integer(data.get("amount"), 1):
+                    metrics["sp_awarded"] += data["amount"]
+                if (event == "skill_applied" and integer(data.get("sp_before")) and integer(data.get("sp_after"))
+                        and data["sp_before"] > data["sp_after"]):
+                    metrics["sp_spent"] += data["sp_before"] - data["sp_after"]
                 if event == "shop" and data.get("availability") == "effective_cap":
                     metrics["exhausted_shop_snapshots"] += 1
                 if event == "input" and number(data.get("vx")) and number(data.get("vy")):
@@ -200,7 +216,7 @@ def import_journals(paths, output: Path):
         continuous = segments[0][0]["event"] == "start" and segments[0][0]["stage"] == 1 and not any(
             later[0]["tick"] < earlier[-1]["tick"] for earlier, later in zip(segments, segments[1:])
         )
-        eligible = authoritative and not assisted and not dropped and continuous and len(cohort) == 1 and all(
+        eligible = authoritative and not assisted and not dropped and not xp_campaign and continuous and len(cohort) == 1 and all(
             outcome in TERMINAL for outcome in outcomes
         )
         if eligible and closed:
@@ -208,7 +224,7 @@ def import_journals(paths, output: Path):
                 (metadata["difficulty"], stage, income[stage]) for stage in sorted(closed)
             )
         runs.append(dict(run=run, segments=len(segments), outcome=outcomes[-1], events=dict(events),
-                         eligible=eligible, assisted=assisted, authoritative=authoritative,
+                         eligible=eligible, assisted=assisted, authoritative=authoritative, xp_campaign=xp_campaign,
                          dropped_events=dropped, difficulty=metadata["difficulty"], frame=metadata["frame"],
                          gear=metadata["gear"], cohort=sorted(cohort)))
     calibration = profiles[next(iter(profiles))] if len(profiles) == 1 else []
