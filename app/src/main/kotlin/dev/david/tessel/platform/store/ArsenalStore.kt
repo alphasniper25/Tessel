@@ -117,7 +117,7 @@ class ArsenalStore private constructor(
         val next = if (result.item != null) current.replacing(result.item)
             else current.removeItems(setOf(quote.item.id))
         if (!persist(next, quote.gold, quote.gems, goldReward = quote.goldReward,
-                gemReward = quote.gemReward, requiresHome = true, testMutationId = result.item?.id)) return null
+                gemReward = quote.gemReward, requiresHome = true)) return null
         return result.copy(item = inventory.value.items[quote.item.id])
     }
 
@@ -155,7 +155,7 @@ class ArsenalStore private constructor(
         if (durability !in 0..item.rarity.forgeDurability ||
             item.forgeRevision == Long.MAX_VALUE) return false
         return persist(current.replacing(item.copy(durability = if (broken) 0 else durability,
-            broken = broken, forgeRevision = item.forgeRevision + 1, testOnly = true)))
+            broken = broken, forgeRevision = item.forgeRevision + 1)))
     }
 
     @Synchronized
@@ -168,7 +168,7 @@ class ArsenalStore private constructor(
         val current = inventory.value
         if (!sandbox || !current.canAddItem) return null
         val item = ArsenalCatalog.generate(current.nextId, current.nextId xor FORGE_TEST_SEED, slot, rarity,
-            modifierCount, maxValues).copy(testOnly = true)
+            modifierCount, maxValues)
         return item.takeIf { persist(current.replacing(item).copy(nextId = current.nextId + 1)) }
     }
 
@@ -267,7 +267,7 @@ class ArsenalStore private constructor(
         if (account == null || (category != null && category !in ArsenalSlot.base)) return null
         val current = inventory.value
         val items = List(quantity) { index ->
-            ArsenalMarket.crateItem(current.nextId + index, currency, category).copy(testOnly = true)
+            ArsenalMarket.crateItem(current.nextId + index, currency, category)
         }
         val next = current.copy(items = current.items + items.associateBy { it.id }, nextId = current.nextId + quantity)
         if (!account.replaceArsenal(current, next, 0, developerCrateGrant = true)) return null
@@ -336,13 +336,12 @@ class ArsenalStore private constructor(
     private fun persist(
         next: ArsenalInventory, gold: Int = 0, gems: Int = 0, reward: Boolean = false,
         goldReward: Int = 0, gemReward: Int = 0, requiresHome: Boolean = false,
-        testMutationId: Long? = null,
     ): Boolean {
         if (!available) return false
         if (next == inventory.value) return true
         if (account != null) {
             if (!account.replaceArsenal(inventory.value, next, gold, gems, reward,
-                    goldReward, gemReward, requiresHome, testMutationId)) return false
+                    goldReward, gemReward, requiresHome)) return false
             inventory.value = requireNotNull(account.state.value.arsenalInventory)
             return true
         }

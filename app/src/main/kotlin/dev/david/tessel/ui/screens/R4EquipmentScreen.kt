@@ -215,7 +215,7 @@ internal fun R4EquipmentScreen(
                 Theme.colors.ink, Modifier.fillMaxWidth(), true)
             val warning = when {
                 !valid -> "Inventory changed. Close and review the new totals."
-                !ledger.canEarnAccountRewards -> "Only unprotected test gear is eligible while a test wallet is active."
+                !ledger.canEarnAccountRewards -> "Turn off the test wallet to collect dismantling rewards."
                 else -> "Permanently dismantles all eligible equipment, including items hidden by filters."
             }
             FitText(warning, 12f, Theme.colors.ink2, Modifier.fillMaxWidth(), maxLines = 2)

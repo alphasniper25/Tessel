@@ -213,6 +213,7 @@ data class ArsenalItem(
     val durability: Int = rarity.forgeDurability,
     val broken: Boolean = false,
     val forgeRevision: Long = 0,
+    // Historical codec bit. Acquisition metadata does not change item behavior.
     val testOnly: Boolean = false,
     val visualId: Int? = null,
     val shiny: ArsenalShiny? = null,

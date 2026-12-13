@@ -11,7 +11,7 @@ import java.io.File
 class DeveloperBulkCrateTest {
     @get:Rule val folder = TemporaryFolder()
 
-    @Test fun productionOddsAndPoolWithTestFlagAndNoDebit() {
+    @Test fun productionItemsAndNormalSalvageWithoutDebit() {
         val ledger = LedgerStore(File(folder.root, "ledger.dat"))
         val store = ArsenalStore(File(folder.root, "arsenal.dat"), ledger)
         assertNull(store.openDeveloperCrates(1, DepotCurrency.GEMS, ArsenalSlot.BODY))
@@ -24,13 +24,13 @@ class DeveloperBulkCrateTest {
         assertEquals(32, items.size)
         assertEquals(32, items.map { it.id }.toSet().size)
         for ((i, item) in items.withIndex()) {
-            assertEquals(ArsenalMarket.crateItem(before + i, DepotCurrency.GEMS, ArsenalSlot.BODY).copy(testOnly = true), item)
+            assertEquals(ArsenalMarket.crateItem(before + i, DepotCurrency.GEMS, ArsenalSlot.BODY), item)
             assertTrue(item.rarity.ordinal >= ArsenalRarity.RARE.ordinal)
         }
         val item = items.first()
         val dismantle = checkNotNull(store.forgeQuote(item.id, ArsenalForgeAction.DISMANTLE))
-        assertEquals(0, dismantle.goldReward)
-        assertEquals(0, dismantle.gemReward)
+        assertTrue(dismantle.goldReward > 0)
+        assertEquals(dev.david.tessel.core.balance.GameBalance.Arsenal.Forge[item.rarity.id].dismantleGems, dismantle.gemReward)
         assertTrue(store.equip(0, ArsenalSlot.BODY, item.id))
         assertEquals(item, store.state.value.snapshot().items.single())
 
@@ -47,13 +47,42 @@ class DeveloperBulkCrateTest {
         for (total in listOf(10, 100, 1000)) {
             val items = checkNotNull(store.openDeveloperCrates(total, DepotCurrency.GOLD, null))
             assertEquals(total, items.size)
-            assertTrue(items.all { it.testOnly })
+            assertTrue(items.none { it.testOnly })
         }
         assertEquals(1110, store.state.value.items.size)
         val reloaded = LedgerStore(file)
         assertEquals(0, reloaded.state.value.gold)
         assertEquals(0, reloaded.state.value.gems)
         assertEquals(store.state.value.items, ArsenalStore(inventoryFile, reloaded).state.value.items)
+    }
+
+    @Test fun normalAndShortcutEquipmentSurviveTheSameTwoSeatStartAndCheckpoint() {
+        val ledger = LedgerStore(File(folder.root, "ledger.dat")).apply {
+            developerUnlocked = true
+            assertTrue(applyPurchaseTotals(checkNotNull(purchaseWallet()), 1_000, 0))
+        }
+        val store = ArsenalStore(File(folder.root, "arsenal.dat"), ledger)
+        val offer = store.marketView(1000).crates.first { it.currency == DepotCurrency.GOLD && it.quantity == 1 }
+        val normal = checkNotNull(store.buyCrates(offer)).single()
+        val shortcut = checkNotNull(store.openDeveloperCrates(1, DepotCurrency.GEMS, ArsenalSlot.BODY)).single()
+        assertNotEquals(normal.id, shortcut.id)
+        assertFalse(normal.testOnly)
+        assertFalse(shortcut.testOnly)
+        val expected = listOf(ArsenalLoadout(listOf(normal)), ArsenalLoadout(listOf(shortcut)))
+        val wire = dev.david.tessel.core.net.Wire
+        val difficulty = dev.david.tessel.core.content.Difficulty.NORMAL
+        val started = wire.readStart(wire.start(difficulty.ordinal, 1, 2, expected))
+        assertEquals(expected, started.equipment)
+        val world = dev.david.tessel.core.sim.World(19).apply {
+            reset(2, 19, difficulty)
+            enableCoopCampaignSkills()
+            for ((seat, kit) in started.equipment.withIndex()) {
+                players.applyArsenal(seat, kit, newRun = true, progress = ArsenalRunProgress.EMPTY)
+            }
+        }
+        val saved = checkNotNull(dev.david.tessel.core.sim.Checkpoint.read(world.capture().write()))
+        world.restore(saved, 20) { true }
+        assertEquals(expected, world.players.arsenalLoadouts.take(2))
     }
 
     @Test fun failedCustomBatchDoesNotAdvanceInventoryAndCanBeRetried() {

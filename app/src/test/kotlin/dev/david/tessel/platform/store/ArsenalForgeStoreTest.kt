@@ -182,7 +182,7 @@ class ArsenalForgeStoreTest {
         val (wallet, store) = bind(protected, 40, 4)
         val quote = store.bulkDismantleQuote()
         assertEquals(3, quote.count)
-        val rewards = listOf(barrel, mythic).map { store.quote(it, ArsenalForgeAction.DISMANTLE) }
+        val rewards = listOf(barrel, mythic, testGear).map { store.quote(it, ArsenalForgeAction.DISMANTLE) }
         assertEquals(rewards.sumOf { it.goldReward }, quote.gold)
         assertEquals(rewards.sumOf { it.gemReward }, quote.gems)
         assertTrue(quote.gems > 0)
@@ -225,40 +225,22 @@ class ArsenalForgeStoreTest {
         assertEquals(restored.gold, wallet.state.value.gold)
     }
 
-    @Test fun virtualWalletItemsKeepTheirProvenanceAfterRestartAndPayNothing() {
+    @Test fun virtualWalletCannotMintPersistentCrateEquipment() {
         val (wallet, store) = bind(inventory(vents), 0, 0)
         wallet.setTestWallet(gold = true, gems = false)
+        val before = store.state.value
         val crate = store.marketView(1000).crates.first { it.currency == DepotCurrency.GOLD && it.quantity == 1 }
-        val imported = requireNotNull(store.buyCrates(crate)).single()
-        assertTrue(imported.testOnly)
-        assertNotNull(store.quote(vents, ArsenalForgeAction.DISMANTLE).blocked)
-        val restoredWallet = LedgerStore(walletFile)
-        val restored = ArsenalStore(sidecar, restoredWallet)
-        val payout = restored.quote(imported, ArsenalForgeAction.DISMANTLE)
-        assertTrue(payout.item.testOnly)
-        assertEquals(0, payout.goldReward)
-        assertEquals(0, payout.gemReward)
-        assertNotNull(restored.forge(payout))
-        assertEquals(0, restoredWallet.state.value.gold)
-        assertEquals(0, restoredWallet.state.value.gems)
+        assertNull(store.buyCrates(crate))
+        assertEquals(before, store.state.value)
+        assertEquals(before, LedgerStore(walletFile).state.value.arsenalInventory)
     }
 
-    @Test fun forgingWithVirtualGoldKeepsExistingItemIdentityAndTestProvenance() {
+    @Test fun virtualWalletCannotPayForPersistentForgeChanges() {
         val (wallet, store) = bind(inventory(body), 0, 0)
         wallet.setTestWallet(gold = true, gems = false)
-        val rerolled = requireNotNull(store.forge(store.quote(body, ArsenalForgeAction.REROLL))?.item)
-        assertEquals(body.id, rerolled.id)
-        assertEquals(body.paletteId, rerolled.paletteId)
-        assertTrue(rerolled.testOnly)
-        wallet.setTestWallet(gold = false, gems = false)
-        assertEquals(0, wallet.state.value.gold)
-
-        val restoredWallet = LedgerStore(walletFile)
-        val restored = ArsenalStore(sidecar, restoredWallet)
-        val salvage = restored.quote(rerolled, ArsenalForgeAction.DISMANTLE)
-        assertEquals(rerolled, salvage.item)
-        assertEquals(0, salvage.goldReward)
-        assertEquals(0, salvage.gemReward)
+        assertNull(store.forge(store.quote(body, ArsenalForgeAction.REROLL)))
+        assertEquals(body, store.state.value.items[body.id])
+        assertEquals(body, LedgerStore(walletFile).state.value.arsenalInventory?.items?.get(body.id))
     }
 
     @Test fun sandboxCanGenerateEmptyAndMaxItemsButCannotAlterRealSave() {

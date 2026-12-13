@@ -109,7 +109,6 @@ internal fun R4ItemDetails(
         }
     }
     FitText(dev.david.tessel.core.content.ArsenalUpgradeOpportunities.label(item), 12f, c.ink2, Modifier.fillMaxWidth(), maxLines = 2)
-    if (item.testOnly) FitText("Test equipment", 12f, c.ink2, Modifier.fillMaxWidth())
     if (!showModifiers) return
     Spacer(Modifier.fillMaxWidth().height(1.dp).background(c.line))
     if (showPassiveHeading) FitText(if (item.archetype.hasPassive) "Innate passive bonuses" else "Stat bonuses",

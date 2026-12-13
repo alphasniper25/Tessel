@@ -505,8 +505,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         resetDecision();attempt=0;lockedCombatStage=0;localReceipt=null;lastGuestLog=null;participation.reset();encounters.reset()
         world.coopContractsAllowed = false
         excludedCampaign=ledger?.state?.value?.let{it.infiniteGold||it.infiniteGems}==true
-        excludedCampaign=excludedCampaign||devRun||id==unrankedCheckpoint||
-            world.players.arsenalLoadouts.any { kit -> kit.items.any { it.testOnly } }
+        excludedCampaign=excludedCampaign||devRun||id==unrankedCheckpoint
         sandboxBook=if(!trainingFlow.value && BuildConfig.DEBUG && excludedCampaign && playingAs!=Role.CLIENT && !world.duel.on)CampaignBook() else null
         if(sandboxBook!=null){
             campaignId=UUID.randomUUID().also{sandboxBook!!.begin(it)}

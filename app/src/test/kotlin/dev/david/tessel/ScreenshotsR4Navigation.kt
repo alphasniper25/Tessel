@@ -123,7 +123,7 @@ class ScreenshotsR4Navigation {
         ui.waitUntil(15_000) { store.state.value.items.size == 1133 }
         val persisted = ArsenalStore(inventoryFile, LedgerStore(accountFile))
         assertEquals(1133, persisted.state.value.items.size)
-        assertTrue(persisted.state.value.items.values.all { it.testOnly && it.rarity >= ArsenalRarity.RARE })
+        assertTrue(persisted.state.value.items.values.all { !it.testOnly && it.rarity >= ArsenalRarity.RARE })
         assertEquals(0, account.state.value.gold)
         assertEquals(0, account.state.value.gems)
     }

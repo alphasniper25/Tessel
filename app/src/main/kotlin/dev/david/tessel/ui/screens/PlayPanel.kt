@@ -124,7 +124,6 @@ internal fun PlayPanel(
                 Text(if(full)"All slots occupied" else "${difficulty.label} · ${preset.name}",Type.headline,c.ink,maxLines=1)
                 Text(when {
                     full -> "Delete a saved run to start another."
-                    loadout.items.any { it.testOnly } -> "Test equipment · no XP or account rewards"
                     else -> "First class choice after stage 5"
                 },Type.footnote,c.ink2)
             }

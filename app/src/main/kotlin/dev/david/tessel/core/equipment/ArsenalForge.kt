@@ -74,11 +74,11 @@ internal object ArsenalForge {
             )
             ArsenalForgeAction.DISMANTLE -> ArsenalForgeQuote(
                 item, action,
-                goldReward = if (item.testOnly) 0 else tuning.dismantleGold,
-                gemReward = if (item.testOnly) 0 else tuning.dismantleGems,
+                goldReward = tuning.dismantleGold,
+                gemReward = tuning.dismantleGems,
                 blocked = when {
                     inventory.isProtected(item.id) -> "Remove this item from favorites and every saved preset first."
-                    !item.testOnly && !canEarn -> "Turn off the test wallet to collect dismantling rewards."
+                    !canEarn -> "Turn off the test wallet to collect dismantling rewards."
                     else -> null
                 },
             )
@@ -87,13 +87,10 @@ internal object ArsenalForge {
 
     fun bulkDismantleQuote(inventory: ArsenalInventory, canEarn: Boolean): ArsenalBulkDismantleQuote {
         val protected = inventory.favorites + inventory.presets.flatMap { it.slots.values }
-        val eligible = inventory.items.values.filter { item ->
-            item.id !in protected && (canEarn || item.testOnly)
-        }
-        val rewarded = eligible.filterNot(ArsenalItem::testOnly)
+        val eligible = if (canEarn) inventory.items.values.filter { it.id !in protected } else emptyList()
         return ArsenalBulkDismantleQuote(eligible,
-            rewarded.sumOf { GameBalance.Arsenal.Forge[it.rarity.id].dismantleGold },
-            rewarded.sumOf { GameBalance.Arsenal.Forge[it.rarity.id].dismantleGems })
+            eligible.sumOf { GameBalance.Arsenal.Forge[it.rarity.id].dismantleGold },
+            eligible.sumOf { GameBalance.Arsenal.Forge[it.rarity.id].dismantleGems })
     }
 
     fun setLocked(item: ArsenalItem, index: Int, locked: Boolean): ArsenalItem? {

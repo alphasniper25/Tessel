@@ -510,10 +510,6 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
     fun setReady(value: Boolean) {
         val old = if (hosting) readyLobby.get(0) else guestStatus?.let { it.choices[it.self] } ?: return
         val equipment = game.coopEquipment()
-        if (value && !(if (hosting) readyLobby.training else guestStatus?.training == true) && equipment.items.any { it.testOnly }) {
-            end("Unequip developer equipment before joining a co-op campaign.", "Co-op equipment")
-            return
-        }
         updateChoice(old.copy(ready = value, missionMask = game.legacyOfferMask(), appearance = game.preferredLook,
             researchSkills=game.researchMask(),expansion=game.expansionProfile(),equipment=equipment))
     }
@@ -538,10 +534,6 @@ class CoopLobby(private val activity: ComponentActivity, private val game: GameS
     fun start() {
         if (!hosting || playing || !readyLobby.allReady(activeLobbySeats()) || arriving.isNotEmpty() || admissions.isNotEmpty()) return
         val choices = activeLobbySeats().map(readyLobby::get)
-        if (!readyLobby.training && choices.any { choice -> choice.equipment.items.any { it.testOnly } }) {
-            end("Every player needs a preset without developer equipment to start the campaign.", "Co-op equipment")
-            return
-        }
         if(isRelay&&!relayLocked){
             if(pendingStart==null){pendingStart={start()};if(relay?.lock()!=true){pendingStart=null;end("Unable to lock server room.")}}
             return

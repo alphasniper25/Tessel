@@ -118,7 +118,6 @@ class LedgerStore(private val file: File) {
         goldReward: Int = 0,
         gemReward: Int = 0,
         requiresHome: Boolean = false,
-        testMutationId: Long? = null,
         developerCrateGrant: Boolean = false,
     ) = confirmed { candidate ->
         if (developerCrateGrant && (!dev.david.tessel.BuildConfig.DEBUG || !developerUnlocked || !accountAtHome)) {
@@ -130,14 +129,10 @@ class LedgerStore(private val file: File) {
             ((paid || earns || requiresHome) && !accountAtHome) ||
             (reward && !candidate.canEarnAccountRewards)
         ) return@confirmed false
-        val testPurchase = (gold > 0 && candidate.infiniteGold) || (gems > 0 && candidate.infiniteGems)
+        if ((gold > 0 && candidate.infiniteGold) || (gems > 0 && candidate.infiniteGems)) return@confirmed false
         if (paid && !candidate.spendAccount(gold, gems)) return@confirmed false
         if (earns && !candidate.creditAccount(goldReward, gemReward)) return@confirmed false
-        candidate.arsenalInventory = if (testPurchase && (next.nextId != expected.nextId || testMutationId != null)) {
-            next.copy(items = next.items.mapValues { (id, item) ->
-                if (id >= expected.nextId || id == testMutationId) item.copy(testOnly = true) else item
-            })
-        } else next
+        candidate.arsenalInventory = next
         true
     }
 
