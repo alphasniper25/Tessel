@@ -14,9 +14,11 @@ import dev.david.tessel.core.equipment.ArsenalLoadout
 import dev.david.tessel.core.equipment.ArsenalRarity
 import dev.david.tessel.core.equipment.ArsenalRunProgress
 import dev.david.tessel.core.sim.World
+import dev.david.tessel.core.sim.XpRankPreview
 import dev.david.tessel.inspectUpgrade
 import dev.david.tessel.platform.game.ShopOffer
 import dev.david.tessel.platform.game.ShopView
+import dev.david.tessel.platform.game.SkillRankView
 import dev.david.tessel.ui.theme.TesselTheme
 import org.junit.Assert.*
 import org.junit.Rule
@@ -29,6 +31,27 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35], qualifiers = "w740dp-h320dp-land-night-240dpi")
 class ArsenalRunScreensTest {
     @get:Rule val ui = createAndroidComposeRule<ComponentActivity>()
+
+    @Test fun xpSkillButtonBuysImmediatelyAndShowsTheNewStat() {
+        var spent by mutableStateOf(false)
+        ui.setContent { TesselTheme {
+            val damage = SkillRankView(
+                Upgrades.DAMAGE, "Damage", "", if (spent) 1 else 0, 10, 9, 1, !spent, false,
+                if (spent) XpRankPreview(3f, 4f, Float.NaN) else XpRankPreview(2f, 3f, Float.NaN),
+            )
+            val shop = ShopView(1, 0, 10, 10, emptyList(), 0, 0, false, 0, false,
+                runLevel = 2, skillPoints = if (spent) 0 else 1, skillRanks = listOf(damage))
+            RunSkillTable(shop, spend = { id, promote ->
+                assertEquals(Upgrades.DAMAGE, id)
+                assertFalse(promote)
+                assertFalse(spent)
+                spent = true
+            }, heal = {}, reward = {}, advance = {}, save = {})
+        } }
+        ui.onNodeWithText("2 dmg → 3 dmg", substring = true).assertIsEnabled().performClick()
+        ui.onNodeWithText("3 dmg → 4 dmg", substring = true).assertIsNotEnabled()
+        ui.onNodeWithText("LV 2 · 0 SP").assertIsDisplayed()
+    }
 
     @Test fun compactStageShopOpensTheTreeAndBuysARarityOfferWithLiveStats() {
         val world = World(seed = 7)
