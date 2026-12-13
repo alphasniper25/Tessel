@@ -11,6 +11,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import dev.david.tessel.core.content.TankEvolution
 import dev.david.tessel.core.content.Upgrades
+import dev.david.tessel.core.sim.World
 import dev.david.tessel.core.sim.XpRankPreview
 import dev.david.tessel.platform.game.ShopView
 import dev.david.tessel.platform.game.SkillRankView
@@ -37,13 +38,14 @@ abstract class RunSkillTableScreens {
         var spent by mutableStateOf(0)
         var points by mutableStateOf(11)
         var stageLimited by mutableStateOf(false)
+        val classRanks = listOf(TankEvolution.BASIC, TankEvolution.RAMMER).associateWith(::nativeRanks)
         ui.setContent { TesselTheme {
-            val ranks = (0 until Upgrades.count).filter { Upgrades.offered(it, frame, expandedSolo = true) }.map {
-                if (it == Upgrades.DAMAGE) rank(it, frame, owned, capacity).copy(
+            val ranks = classRanks.getValue(frame).map {
+                if (it.id == Upgrades.DAMAGE) rank(it.id, frame, owned, capacity).copy(
                     canBuy = points > 0 && owned < capacity && !stageLimited,
                     useful = if (stageLimited) 0 else capacity - owned,
                     gearBonus = capacity - 12,
-                ) else rank(it, frame, cap = Upgrades.runCap(it, expandedSolo = true))
+                ) else it
             }
             RunSkillTable(shop(frame, coop, ranks, points), spend = { id, promote ->
                 assertEquals(Upgrades.DAMAGE, id)
@@ -80,8 +82,7 @@ abstract class RunSkillTableScreens {
 
     @Test fun categoryDetailsExposeIndependentLanesAndKeepObsoleteIdsHidden() {
         val frame = TankEvolution.PRISM
-        val ranks = (0 until Upgrades.count).filter { Upgrades.offered(it, frame, expandedSolo = true) }
-            .map { rank(it, frame) } + listOf(20, 21, 22).map { rank(it, frame) }
+        val ranks = nativeRanks(frame) + listOf(20, 21, 22).map { rank(it, frame) }
         var bought: Int? = null
         ui.setContent { TesselTheme {
             RunSkillTable(shop(frame, false, ranks, 14), spend = { id, _ -> bought = id },
@@ -106,10 +107,24 @@ abstract class RunSkillTableScreens {
     }
 
     private fun assertRank(counter: String, remaining: String, enabled: Boolean) {
-        ui.onNodeWithText(counter).assertIsDisplayed()
-        ui.onNodeWithText(remaining).assertIsDisplayed()
-        val action = ui.onNodeWithTag("run-skill-rank-0")
+        val action = ui.onNodeWithTag("run-skill-rank-0").assertIsDisplayed()
+            .assertTextContains(counter).assertTextContains(remaining)
         if (enabled) action.assertIsEnabled() else action.assertIsNotEnabled()
+    }
+
+    private fun nativeRanks(frame: TankEvolution): List<SkillRankView> {
+        val world = World(seed = 116).apply {
+            enableSoloXp()
+            players.evolution[0] = frame
+            devOpenShop()
+        }
+        val shop = world.shop
+        val previews = shop.abilityData(world, 0).xpPreviews
+        return (0 until Upgrades.count).filter { Upgrades.offeredForXp(it) && shop.offered(world, 0, it) }.map { id ->
+            val cap = shop.structuralCapacity(world, 0, id)
+            SkillRankView(id, Upgrades.xpName(id, frame), Upgrades.offerBlurb(id, 1, frame, shop.xpRankGrade(world), true),
+                0, cap, shop.remainingLevels(world, 0, id), shop.xpRankCost(id), cap > 0, false, previews.getOrNull(id))
+        }
     }
 
     private fun rank(id: Int, frame: TankEvolution, owned: Int = 0, cap: Int = 19) = SkillRankView(
