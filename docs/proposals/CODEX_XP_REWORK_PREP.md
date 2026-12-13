@@ -49,3 +49,15 @@ From the package root, run `python xp_projection.py`. Requires Python stdlib onl
 ## What to report after preparation
 
 Give the owner a concise preparation summary, any critical blockers, the mapping audit, and explicit evidence naming what was tested versus merely projected. Do not claim an XP APK exists or start the full overnight lab without authorization. Wait for more notes in the canonical MD.
+
+## R4 — additional UX and environment preparation (2026-12-13)
+
+The canonical MD now includes §23–§27 for keyboard-safe player-name editing, non-scrolling compact profile with dev options, Pause/RTT safe-area conflict, slim **top** XP display, modest existing zoom adjustment, real arena-boundary visualization, premium floor/background and game-like menus. Read and preserve those sections before proposing implementation. Continue to hold the XP gameplay overhaul and original 50 stages until the user explicitly authorizes a release.
+
+**Source audit starting points:**
+- `ui/screens/PlayerProfileScreen.kt` — two `verticalScroll` columns; `BasicTextField` for username at ~84; plan IME-pinned input and a scroll-free standard landscape profile, preserve all account functions.
+- `ui/screens/SettingsScreen.kt` — existing zoom choices 1.0 / 1.60 / 1.85 and Developer Mode controls. Do not silently override an existing saved camera preference.
+- `platform/game/Hud.kt` — coin counter, stage/clock, and top-right link RTT drawn just left of Pause; calculate safe areas and touch hitboxes jointly with the XP bar and current controls.
+- `platform/game/GameSurfaceView.kt` — passes `settings.cameraZoom` into renderer/viewport, draws HUD, and contains pause control. Inspect actual arena bounds and renderer floor before drawing border art.
+
+**Deliverables before coding a new release:** (1) exact source dependency/change list; (2) profile keyboard-open and dev-mode-on screenshots at 16:9 plus tall landscape; (3) safe HUD layout diagram; (4) three zoom screenshots with enemy telegraph safety comparison; (5) 2–3 environment/border visual concepts and perf fallback; (6) regressions for co-op, saved equipment and native XP/skill models; (7) append future user notes to same canonical master markdown, never overwrite or replace it.
