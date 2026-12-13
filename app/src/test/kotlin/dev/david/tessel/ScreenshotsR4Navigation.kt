@@ -106,13 +106,14 @@ class ScreenshotsR4Navigation {
         val crateHeading = ui.onNodeWithText("Equipment Crates").getUnclippedBoundsInRoot().top
         assertTrue(crateHeading >= togglesEnd)
         capture("active-profile-developer-equipment-crates")
+        ui.onNodeWithText("Legendary · Gems").performClick()
         var expected = 0
         for (quantity in listOf(10, 100, 1000)) {
             ui.onNodeWithTag("dev-crates-open-$quantity").performClick()
             expected += quantity
             ui.waitUntil(15_000) {
                 store.state.value.items.size == expected &&
-                    ui.onAllNodesWithText("Opened $quantity of $quantity test crates", substring = true)
+                    ui.onAllNodesWithText("Opened $quantity of $quantity crates", substring = true)
                         .fetchSemanticsNodes().isNotEmpty()
             }
         }
