@@ -468,8 +468,10 @@ class Shop {
         val limit = if (w.xpFor(p) == null && w.expandedSoloSkills && !legacyLock && !directPromotions(w)) {
             Upgrades.soloRankLimit(capacity, w.stage)
         } else capacity
+        val strength = if (w.xpFor(p) == null) 1f
+            else 1f + Upgrades.rankPower(upgrade, 1, xpRankGrade(w), expandedSolo = true) / 100f
         return w.players.usefulCardLevels(p, upgrade, (limit - w.players.levels[p][upgrade]).coerceAtLeast(0),
-            w.expandedSoloSkills)
+            w.expandedSoloSkills, strength)
     }
 
     fun reservesOpen(w: World, p: Int): Boolean {

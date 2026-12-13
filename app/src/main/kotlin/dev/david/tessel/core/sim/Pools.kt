@@ -393,43 +393,49 @@ class PlayerState {
         val floor=if(evolution[p]==TankEvolution.MOTHERSHIP)B.Tanks.Combat.mothershipRefillFloorTicks else B.Tanks.Combat.minRefillTicks
         return (spec.respawn*TICK_HZ/rate.coerceIn(B.Tanks.Combat.minDroneRate,B.Tanks.Combat.maxDroneRate)).toInt().coerceAtLeast(floor)
     }
-    fun usefulCardLevels(p:Int,id:Int,requested:Int,expandedSolo:Boolean=false):Int {
+    fun usefulCardLevels(p:Int,id:Int,requested:Int,expandedSolo:Boolean=false,rankStrength:Float=1f):Int {
         if(requested<=0||!Upgrades.offered(id,evolution[p],expandedSolo))return 0
         if(id==Upgrades.DAMAGE_RESISTANCE){
             val current=damageResistance(p)
             val limit=B.Arsenal.CombatTree.soloResistanceCapPercent*.01f
-            val step=Upgrades.amount(id,UpgradeStat.DAMAGE_RESISTANCE)
+            val step=Upgrades.amount(id,UpgradeStat.DAMAGE_RESISTANCE) * rankStrength
             return (1..requested).lastOrNull{(current+step*it).coerceAtMost(limit)>(current+step*(it-1)).coerceAtMost(limit)+.0001f}?:0
         }
         if(id==Upgrades.SHIELD_RECHARGE){
-            val delta=Upgrades.amount(id,UpgradeStat.SHIELD_RECHARGE)
+            val delta=Upgrades.amount(id,UpgradeStat.SHIELD_RECHARGE) * rankStrength
             return (1..requested).lastOrNull{shieldTicks(p,it*delta)<shieldTicks(p,(it-1)*delta)}?:0
         }
         if(evolution[p].melee && id==Upgrades.CALIBER){
             val current=upgradeDelta(p,UpgradeStat.CALIBER)
             val gear=arsenalBonus(p,ArsenalStat.CALIBER)
-            val step=Upgrades.amount(id,UpgradeStat.CALIBER)
+            val step=Upgrades.amount(id,UpgradeStat.CALIBER) * rankStrength
             return (1..requested).lastOrNull {
                 RamGeometry.sizeScale(current+step*it,gear)>RamGeometry.sizeScale(current+step*(it-1),gear)+.0001f
             } ?: 0
         }
         if(id==Upgrades.CRITICAL_CHANCE){
-            val step=Upgrades.amount(id,UpgradeStat.CRIT_CHANCE)
+            val step=Upgrades.amount(id,UpgradeStat.CRIT_CHANCE) * rankStrength
             return (1..requested).lastOrNull{(criticalChance(p)+step*it).coerceAtMost(B.Tanks.Combat.maxCritChance)>(criticalChance(p)+step*(it-1)).coerceAtMost(B.Tanks.Combat.maxCritChance)+.0001f}?:0
         }
-        if(evolution[p].drones&&id==Upgrades.PIERCE)return minOf(requested,(5-droneTargets(p)).coerceAtLeast(0))
+        if(evolution[p].drones&&id==Upgrades.PIERCE){
+            if (rankStrength == 1f) return minOf(requested,(5-droneTargets(p)).coerceAtLeast(0))
+            return (1..requested).lastOrNull {
+                droneTargets(p,it*rankStrength)>droneTargets(p,(it-1)*rankStrength)
+            } ?: 0
+        }
         if(id==Upgrades.REGEN){
             val current=upgradeDelta(p,UpgradeStat.REGEN)
-            if(!evolution[p].melee) return (1..requested).lastOrNull{
+            if(!evolution[p].melee && rankStrength == 1f) return (1..requested).lastOrNull{
                 rangedRegenSeconds(p,current.toInt()+it)<rangedRegenSeconds(p,current.toInt()+it-1)
             } ?: 0
-            val step=Upgrades.amount(id,UpgradeStat.REGEN)
+            val step=Upgrades.amount(id,UpgradeStat.REGEN) * rankStrength
             return (1..requested).lastOrNull{
                 regenIntervalTicks(p,current+step*it)<regenIntervalTicks(p,current+step*(it-1))
             } ?: 0
         }
         if(!evolution[p].drones)return requested
-        val fire=Upgrades.amount(id,UpgradeStat.FIRE_RATE);val range=Upgrades.amount(id,UpgradeStat.RANGE)
+        val fire=Upgrades.amount(id,UpgradeStat.FIRE_RATE) * rankStrength
+        val range=Upgrades.amount(id,UpgradeStat.RANGE) * rankStrength
         if(fire==0f&&range==0f)return requested
         var useful=0
         for(n in 1..requested){
@@ -456,7 +462,7 @@ class PlayerState {
         val base = evolution[p].droneSpec?.hp ?: return 0
         return kotlin.math.ceil(base * arsenalFactor(p, ArsenalStat.DRONE_HEALTH)).toInt()
     }
-    fun droneTargets(p:Int)=if(evolution[p].drones)(1+upgradeDelta(p,UpgradeStat.PIERCE).toInt()+arsenalPoints(p,ArsenalStat.PIERCE)+if(has(p,Perks.HEAVY_ROUNDS))1 else 0).coerceIn(1,5) else 0
+    fun droneTargets(p:Int, extra:Float=0f)=if(evolution[p].drones)(1+(upgradeDelta(p,UpgradeStat.PIERCE)+extra).toInt()+arsenalPoints(p,ArsenalStat.PIERCE)+if(has(p,Perks.HEAVY_ROUNDS))1 else 0).coerceIn(1,5) else 0
     // Snapshot radius is the current weapon's physical contact radius.
     fun bulletRadius(p: Int) = when {
         evolution[p].drones -> droneRadius(p)

@@ -47,6 +47,26 @@ class IntegratedXpCampaignTest {
         assertEquals(0, w.players.levels[0][id])
     }
 
+    @Test fun currentRankGradeReportsOnlyRegenerationRanksThatImproveTheInterval() {
+        val w = World(117)
+        w.reset(1, 117, Difficulty.NORMAL)
+        w.enableExpandedSoloSkills()
+        w.enableSoloXp()
+        w.adopt(1, 39, Phase.SHOP, 0, 1, w.difficulty, -1, 0f)
+        w.shop.open(w)
+        checkNotNull(w.soloXp).award(250_000)
+        val id = Upgrades.REGEN
+        assertEquals(4, w.shop.structuralCapacity(w, 0, id))
+        assertEquals(2, w.shop.remainingLevels(w, 0, id))
+        repeat(2) {
+            val before = w.players.regenIntervalTicks(0)
+            assertTrue(w.shop.buyXpRank(w, id))
+            assertTrue(w.players.regenIntervalTicks(0) < before)
+        }
+        assertEquals(0, w.shop.remainingLevels(w, 0, id))
+        assertFalse(w.shop.buyXpRank(w, id))
+    }
+
     @Test fun xpCatalogDoesNotExposeAnyLegacyReserveOrShopUtility() {
         for (id in listOf(Upgrades.RESERVE_POWER, Upgrades.RESERVE_HULL, Upgrades.RESERVE_DRIVE,
             Upgrades.UPGRADE_LUCK, Upgrades.FREE_REROLL)) {

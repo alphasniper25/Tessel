@@ -311,10 +311,11 @@ internal class CampaignTelemetry(context: Context) {
 
     fun guestSkillAttempt(snapshot: Snapshot?, seat: Int, id: Int, promote: Boolean) {
         if (!recording || snapshot == null || id !in 0 until Upgrades.count) return
+        val owned = snapshot.ability?.ranks?.getOrNull(id)
         journal.event("skill_attempt", snapshot.stage, snapshot.tick, mapOf(
             "seat" to seat, "source" to "client_send", "upgrade" to id, "promotion" to promote,
-            "rank_current" to snapshot.ability?.ranks?.getOrNull(id),
-            "true_cap" to snapshot.xpCapacity[id], "available_now" to snapshot.xpUseful[id],
+            "rank_current" to owned,
+            "true_cap" to owned?.plus(snapshot.xpUseful[id]), "structural_cap" to snapshot.xpCapacity[id], "available_now" to snapshot.xpUseful[id],
             "sp_before" to snapshot.xpPoints[seat]))
     }
 
@@ -355,8 +356,9 @@ internal class CampaignTelemetry(context: Context) {
         val valid = id in 0 until Upgrades.count && Upgrades.offeredForXp(id) && shop.offered(world, seat, id)
         val before = world.xpFor(seat)?.unspent
         val rank = if (valid) shop.ownedRanks(world, seat, id) else null
-        val cap = if (valid) shop.structuralCapacity(world, seat, id) else null
+        val structural = if (valid) shop.structuralCapacity(world, seat, id) else null
         val available = if (valid) shop.remainingLevels(world, seat, id) else 0
+        val cap = rank?.plus(available)
         val cost = if (promote) 1 else shop.xpRankCost(id)
         fun damage(): Float = with(world.players) {
             when {
@@ -367,7 +369,7 @@ internal class CampaignTelemetry(context: Context) {
         }
         val damageBefore = damage()
         val fields = mapOf("seat" to seat, "source" to source, "upgrade" to id, "promotion" to promote,
-            "rank_current" to rank, "true_cap" to cap, "available_now" to available,
+            "rank_current" to rank, "true_cap" to cap, "structural_cap" to structural, "available_now" to available,
             "sp_before" to before, "sp_cost" to cost, "effective_damage_before" to damageBefore)
         emit(world, "skill_attempt", fields)
         val reason = packetRejection ?: when {

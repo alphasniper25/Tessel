@@ -2188,10 +2188,12 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
                 Upgrades.offeredForXp(it) && s.offered(world, me, it)
             }.map { id ->
                 val frame = pl.evolution[me]
+                val owned = s.ownedRanks(world, me, id)
+                val remaining = s.remainingLevels(world, me, id)
                 SkillRankView(id, Upgrades.xpName(id, frame),
                     Upgrades.offerBlurb(id, 1, frame, s.xpRankGrade(world), true),
-                    s.ownedRanks(world, me, id), s.structuralCapacity(world, me, id),
-                    s.remainingLevels(world, me, id), s.xpRankCost(id), s.canBuyXpRank(world, id),
+                    owned, owned + remaining,
+                    remaining, s.xpRankCost(id), s.canBuyXpRank(world, id),
                     s.xpPromotion(world, id) != null && !s.perkPending(me) && (world.xpFor(me)?.unspent ?: 0) > 0,
                     ability.xpPreviews.getOrNull(id),
                     ArsenalUpgradeOpportunities.extraRanks(pl.arsenalLoadouts[me], frame, id))
@@ -2322,9 +2324,10 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             }.map { id ->
                 val frame = s.evolution[me]
                 val tier = if (s.stage >= 5) CardRarity.LEGENDARY else CardRarity.EPIC
+                val owned = s.ability?.ranks?.getOrNull(id)
                 SkillRankView(id, Upgrades.xpName(id, frame),
                     Upgrades.offerBlurb(id, 1, frame, tier, true),
-                    s.ability?.ranks?.getOrNull(id) ?: 0, s.xpCapacity[id], s.xpUseful[id],
+                    owned ?: 0, owned?.plus(s.xpUseful[id]) ?: s.xpCapacity[id], s.xpUseful[id],
                     world.shop.xpRankCost(id), s.xpFlags[id] and 1 != 0, s.xpFlags[id] and 2 != 0 && s.xpPoints[me] > 0,
                     s.xpPreviews.getOrNull(id),
                     client?.view?.players?.arsenalLoadouts?.get(me)?.let {
