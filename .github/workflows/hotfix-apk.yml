@@ -29,8 +29,8 @@ jobs:
           grep -Fxq 'Changed app/src/main/kotlin/dev/david/tessel/platform/net/CoopLobby.kt' protected-check.log
           test "$(grep -Ec '^(Added|Changed|Removed) ' protected-check.log)" -eq 2
           git diff 2efc5882e8d6f657bd23f79178d4dbc01d64411d -- app/src/main/kotlin/dev/david/tessel/platform/net/CoopLobby.kt > coop-hotfix.diff
-          test "$(grep -c '^-' coop-hotfix.diff)" -eq 8
-          test "$(grep -c '^+' coop-hotfix.diff)" -eq 0
+          test "$(grep -c '^-[^-]' coop-hotfix.diff)" -eq 8
+          test "$(grep -c '^+[^+]' coop-hotfix.diff)" -eq 0
       - name: Assemble unsigned-for-owner APK
         run: |
           chmod +x gradlew
