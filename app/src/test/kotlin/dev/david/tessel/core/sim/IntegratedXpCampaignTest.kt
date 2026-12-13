@@ -39,7 +39,8 @@ class IntegratedXpCampaignTest {
         w.reset(2, 100, Difficulty.NORMAL)
         w.enableCoopCampaignSkills()
         w.enableCampaignXp()
-        w.devOpenShop()
+        w.adopt(1, 1, Phase.SHOP, 0, 2, w.difficulty, -1, 0f)
+        w.shop.open(w)
         val guest = checkNotNull(w.xpFor(1))
         guest.award(250_000)
         val current = guest.unspent
