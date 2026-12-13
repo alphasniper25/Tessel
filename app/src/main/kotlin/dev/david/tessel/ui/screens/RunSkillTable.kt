@@ -59,7 +59,7 @@ internal fun RunSkillTable(
         (it.capacity > 0 || it.owned > 0) && Upgrades.offeredForXp(it.id) && !Upgrades.isReserve(it.id)
     }.associateBy { it.id }
     val categories = SkillGroup.entries.mapNotNull { group ->
-        group.ids.mapNotNull(ranksById::get).takeIf { it.isNotEmpty() }?.let { SkillCategory(group, it) }
+        group.ids.asIterable().mapNotNull(ranksById::get).takeIf { it.isNotEmpty() }?.let { SkillCategory(group, it) }
     }
     val selected = categories.firstOrNull { it.group.name == openGroup }.takeIf { shop.perkOffers.isEmpty() }
     BackHandler { if (selected == null) save() else openGroup = null }
