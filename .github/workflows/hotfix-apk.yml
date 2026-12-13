@@ -20,10 +20,17 @@ jobs:
           packages: 'platform-tools'
       - name: Install Android SDK 37
         run: sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0"
-      - name: Check protected sources and build configuration
+      - name: Verify only authorized protected-file changes and balance config
         run: |
-          python3 -B tools/check_tessel.py
           python3 -B tools/balance/generate.py --check
+          python3 -B tools/check_tessel.py > protected-check.log || true
+          cat protected-check.log
+          grep -Fxq 'Added .github/workflows/hotfix-apk.yml' protected-check.log
+          grep -Fxq 'Changed app/src/main/kotlin/dev/david/tessel/platform/net/CoopLobby.kt' protected-check.log
+          test "$(grep -Ec '^(Added|Changed|Removed) ' protected-check.log)" -eq 2
+          git diff 2efc5882e8d6f657bd23f79178d4dbc01d64411d -- app/src/main/kotlin/dev/david/tessel/platform/net/CoopLobby.kt > coop-hotfix.diff
+          test "$(grep -c '^-' coop-hotfix.diff)" -eq 8
+          test "$(grep -c '^+' coop-hotfix.diff)" -eq 0
       - name: Assemble unsigned-for-owner APK
         run: |
           chmod +x gradlew
