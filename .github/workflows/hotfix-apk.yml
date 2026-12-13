@@ -1,0 +1,39 @@
+name: TESSEL hotfix unsigned APK handoff
+on:
+  push:
+    branches:
+      - hotfix/allow-test-gear-coop
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
+      - name: Install Android SDK 37
+        run: sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0"
+      - name: Check protected sources and build configuration
+        run: |
+          python3 -B tools/check_tessel.py
+          python3 -B tools/balance/generate.py --check
+      - name: Assemble unsigned-for-owner APK
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon -PtesselTestVersionCode=112 -PtesselOptimizedTest=true assembleDebug
+          mkdir -p owner-handoff
+          cp app/build/outputs/apk/debug/*.apk owner-handoff/test-112-build-intermediate.apk
+          cp "$ANDROID_HOME/build-tools/37.0.0/lib/apksigner.jar" owner-handoff/apksigner.jar
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TESSEL-112-owner-local-signing
+          path: owner-handoff/
+          retention-days: 7
+          if-no-files-found: error
