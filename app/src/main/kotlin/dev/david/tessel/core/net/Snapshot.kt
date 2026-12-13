@@ -107,6 +107,7 @@ class Snapshot {
     val revive = FloatArray(MAX_PLAYERS)
     val coins = IntArray(MAX_PLAYERS)
     var xpActionEpoch = 0L
+    var xpPreviews = emptyList<dev.david.tessel.core.sim.XpRankPreview>()
     val xpLevel = IntArray(MAX_PLAYERS)
     val xpPoints = IntArray(MAX_PLAYERS)
     val xpProgress = IntArray(MAX_PLAYERS)

@@ -2105,9 +2105,7 @@ class World(seed: Long = 1L) {
         val wallet = xpFor(p)
         if (wallet == null) players.coins[p] = CampaignEconomy.addCoins(players.coins[p], paid)
         else {
-            val wealth = players.upgradeDelta(p, dev.david.tessel.core.content.UpgradeStat.WEALTH)
-            val experience = players.equipmentExperience(p).coerceAtLeast(0)
-            wallet.award(((8_000L + 80L * experience) * (1.0 + wealth.coerceAtLeast(0f))).toLong())
+            wallet.award(pickupXp(players, p))
         }
         players.earned[p] = CampaignEconomy.addCoins(players.earned[p], paid)
     }

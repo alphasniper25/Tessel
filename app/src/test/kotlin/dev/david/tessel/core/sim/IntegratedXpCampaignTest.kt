@@ -15,8 +15,19 @@ class IntegratedXpCampaignTest {
         wallet.award(250_000)
         w.devOpenShop()
         val id = Upgrades.DAMAGE
+        val damage = w.shop.abilityData(w, 0).xpPreviews[id]
+        assertTrue(damage.nextRank > damage.current)
         assertTrue(w.shop.buyXpRank(w, id))
+        val afterRank = w.shop.abilityData(w, 0).xpPreviews[id]
+        assertEquals(damage.nextRank, afterRank.current, 0.0001f)
+        assertTrue(afterRank.promotion > afterRank.current)
         assertTrue(w.shop.promoteXpRank(w, id))
+        assertEquals(afterRank.promotion, w.shop.abilityData(w, 0).xpPreviews[id].current, 0.0001f)
+        val rate = Upgrades.FIRE_RATE
+        val reload = w.shop.abilityData(w, 0).xpPreviews[rate]
+        assertTrue(reload.nextRank < reload.current)
+        assertTrue(w.shop.buyXpRank(w, rate))
+        assertEquals(reload.nextRank, w.shop.abilityData(w, 0).xpPreviews[rate].current, 0.0001f)
         assertEquals(1, w.players.levels[0][id])
         assertEquals(0, w.players.coins[0])
         val power = w.players.rankPowerBonus[0][id]
@@ -65,11 +76,17 @@ class IntegratedXpCampaignTest {
         val protocol = dev.david.tessel.core.net.Protocol
         protocol.writeSnapshot(buffer, w, false, false, 0, Events(), Events(), Events(), 1, dev.david.tessel.core.net.Echo())
         val decoded = dev.david.tessel.core.net.Snapshot()
-        protocol.readSnapshot(wire.open(wire.finish(buffer)), decoded)
+        val snapshot = wire.finish(buffer)
+        protocol.readSnapshot(wire.open(snapshot), decoded)
         assertEquals(guest.unspent, decoded.xpPoints[1])
         assertEquals(guest.level, decoded.xpLevel[1])
         assertEquals(w.xpActionEpoch, decoded.xpActionEpoch)
         assertEquals(w.shop.structuralCapacity(w, 1, id), decoded.xpCapacity[id])
+        assertEquals(w.shop.abilityData(w, 1).xpPreviews[id], decoded.xpPreviews[id])
+        val legacySize = snapshot.size - (Int.SIZE_BYTES + Upgrades.count * 3 * Float.SIZE_BYTES)
+        protocol.readSnapshot(wire.open(snapshot.copyOf(legacySize)), decoded)
+        assertTrue(decoded.xpPreviews.isEmpty())
+        assertEquals(guest.unspent, decoded.xpPoints[1])
 
         assertTrue(guest.settleBoss(5, 50_000))
         val checkpoint = checkNotNull(Checkpoint.read(w.capture().write()))

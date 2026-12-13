@@ -64,6 +64,8 @@ object Protocol {
         forPlayer: Int,
         echo: Echo,
         breaking: Boolean = false,
+        campaign: CampaignMessage? = null,
+        encounters: EncounterReport? = null,
     ) {
         Wire.begin(buf, Wire.SNAPSHOT)
         buf.putInt(echo.seq)
@@ -226,6 +228,7 @@ object Protocol {
             buf.putShort(outbox.ref[i].toShort())
         }
 
+        var xpPreviews = emptyList<dev.david.tessel.core.sim.XpRankPreview>()
         val inShop = w.phase == Phase.SHOP
         buf.put((if (inShop) 1 else 0).toByte())
         if (inShop) {
@@ -257,9 +260,11 @@ object Protocol {
             buf.put(s.freeRefreshesLeft(w,forPlayer).toByte())
             buf.put((if (s.canReroll(w, forPlayer)) 1 else 0).toByte())
             for (k in 0 until TankEvolution.REWARD_SLOTS) buf.put(s.rewardOffer(forPlayer, k).toByte())
-            s.abilityData(w,forPlayer).write(buf)
-            // Optional trailing seat data. Build 61 readers stop after the ability forecasts.
-            if (pl.runLayers[forPlayer].gates != 0) pl.runLayers[forPlayer].write(buf)
+            val ability = s.abilityData(w, forPlayer)
+            ability.write(buf)
+            xpPreviews = ability.xpPreviews
+            // Wire 41 readers expect run layers before any unrecognized trailing data.
+            if (pl.runLayers[forPlayer].gates != 0 || xpPreviews.isNotEmpty()) pl.runLayers[forPlayer].write(buf)
         }
         // The relay transports opaque snapshots. Append optional cosmetics and wide hull values
         // after the legacy payload so recorded frames and older campaign saves remain readable.
@@ -272,6 +277,11 @@ object Protocol {
                 Wire.putFinishes(buf,pl.finishes[p])
             }
             for(i in 0 until events)if(outbox.kind[i]==Events.ENEMY_KILLED)buf.put(outbox.owner[i].toByte())
+        }
+        if (campaign != null || encounters != null) appendCampaign(buf, campaign, encounters)
+        if (xpPreviews.isNotEmpty()) {
+            buf.putInt(XP_PREVIEWS)
+            for (preview in xpPreviews) buf.putFloat(preview.current).putFloat(preview.nextRank).putFloat(preview.promotion)
         }
     }
 
@@ -360,6 +370,7 @@ object Protocol {
     /** Reads a snapshot written by [writeSnapshot]; [buf] must sit just past the header. */
     private const val APPEARANCE_DATA = 0x4C4F4F4B
     private const val CAMPAIGN_DATA = 0x43414D50
+    private const val XP_PREVIEWS = 0x58505052
 
     fun appendCampaign(buf:ByteBuffer, campaign:CampaignMessage?, encounters:EncounterReport?) {
         require((campaign==null)!=(encounters==null))
@@ -580,12 +591,18 @@ object Protocol {
             }
             for(i in 0 until s.events.count)if(s.events.kind[i]==Events.ENEMY_KILLED)s.events.owner[i]=buf.get().toInt()
         }
-        if(buf.remaining()>=5 && buf.int==CAMPAIGN_DATA){
+        if(buf.remaining()>=5 && buf.getInt(buf.position())==CAMPAIGN_DATA){
+            buf.int
             when(buf.get().toInt()){
                 1 -> s.campaign=CampaignMessage.readFields(buf)
                 2 -> s.encounters=EncounterReport.readFields(buf)
             }
         }
+        s.xpPreviews = if (s.hasShop && buf.remaining() >= 4 + Upgrades.count * 12 &&
+            buf.getInt(buf.position()) == XP_PREVIEWS) {
+            buf.int
+            List(Upgrades.count) { dev.david.tessel.core.sim.XpRankPreview(buf.float, buf.float, buf.float) }
+        } else emptyList()
     }
 
     /**

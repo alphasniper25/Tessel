@@ -50,6 +50,7 @@ class PerkOffer(val slot: Int, val name: String, val blurb: String, val evolutio
 data class SkillRankView(
     val id: Int, val name: String, val effect: String, val owned: Int, val capacity: Int,
     val useful: Int, val cost: Int, val canBuy: Boolean, val canPromote: Boolean,
+    val preview: dev.david.tessel.core.sim.XpRankPreview? = null,
 )
 
 class ShopView(

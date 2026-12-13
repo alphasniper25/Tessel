@@ -41,6 +41,7 @@ class AbilityShopData(
     val eligibleOfferCount: Int = -1,
     val promotionPrices: List<List<Int?>> = emptyList(),
     val directPromotions: Boolean = false,
+    val xpPreviews: List<XpRankPreview> = emptyList(),
 ){
     val utilityEnabled: Boolean get() = expandedSolo && opportunityGrades.getOrNull(Upgrades.RESERVE_HULL) == 6
     val revisedProgression: Boolean get() = expandedSolo && opportunityGrades.getOrNull(Upgrades.RESERVE_POWER) == 6
@@ -101,15 +102,35 @@ class AbilityShopData(
             pl.rankPowerBonus[seat].copyInto(scratch.rankPowerBonus[0]);pl.levels[seat].copyInto(scratch.levels[0]);scratch.cardQuality[0]=pl.cardQuality[seat]
             scratch.hp[0]=pl.hp[seat];scratch.maxHp[0]=pl.maxHp[seat]
             val metrics=values(scratch,0)
-            val forecasts=Array(SHOP_SLOTS){slot->
-                val id=w.shop.item(seat,slot);val levels=w.shop.levelsBought(w,seat,slot)
+            fun resetPreview() {
                 pl.rankPowerBonus[seat].copyInto(scratch.rankPowerBonus[0]);scratch.cardQuality[0]=pl.cardQuality[seat]
                 pl.levels[seat].copyInto(scratch.levels[0]);scratch.hp[0]=pl.hp[seat];scratch.maxHp[0]=pl.maxHp[seat]
+            }
+            val forecasts=Array(SHOP_SLOTS){slot->
+                val id=w.shop.item(seat,slot);val levels=w.shop.levelsBought(w,seat,slot)
+                resetPreview()
                 if (id >= 0 && !w.shop.maxed(w, seat, slot) && w.shop.offered(w, seat, id)) {
                     if (!(w.shop.utilityEnabled(w) && Upgrades.isUtility(id))) w.shop.applyUpgrade(scratch, 0, id, levels, w.shop.rarity(seat, slot),
                         w.shop.promotionFrom(w, seat, slot), w.expandedSoloSkills)
                 }
                 values(scratch,0)
+            }
+            resetPreview()
+            val xpPreviews = if (w.xpFor(seat) == null) emptyList() else List(Upgrades.count) { id ->
+                val current = xpStatValue(scratch, id, metrics)
+                fun projected(levels: Int, tier: CardRarity, from: CardRarity? = null): Float {
+                    w.shop.applyUpgrade(scratch, 0, id, levels, tier, from, expanded = true)
+                    val value = xpStatValue(scratch, id, values(scratch, 0))
+                    resetPreview()
+                    return value
+                }
+                val next = if (current.isFinite() && w.shop.available(w, seat, id)
+                    && w.shop.remainingLevels(w, seat, id) > 0) projected(1, w.shop.xpRankGrade(w)) else Float.NaN
+                val from = w.shop.xpPromotion(w, id, seat)?.let { w.shop.ownedRarities(w, seat, id)[it] }
+                val promotion = if (from != null && current.isFinite()) {
+                    projected(0, CardRarity.entries[from.ordinal + 1], from)
+                } else Float.NaN
+                XpRankPreview(current, next, promotion)
             }
             // The retired reserve lanes are absent in expanded campaigns. Their existing grade bytes
             // carry feature detection without changing snapshot length or the older decoder.
@@ -148,7 +169,7 @@ class AbilityShopData(
                 promotionPrices = if (w.shop.directPromotions(w)) ownedRarities.mapIndexed { id, owned ->
                     owned.mapIndexed { i, tier -> w.shop.promotionPrice(w, seat, id, i + 1, tier) }
                 } else emptyList(),
-                directPromotions = w.shop.directPromotions(w))
+                directPromotions = w.shop.directPromotions(w), xpPreviews = xpPreviews)
         }
         fun read(buf:ByteBuffer):AbilityShopData{
             val expanded = buf.get(buf.position()).toInt() and 255 == EXPANDED_PACKET

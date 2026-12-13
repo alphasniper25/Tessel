@@ -2149,6 +2149,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         }
         val ready = host?.ready ?: 0
         publishedReady = ready
+        val ability = s.abilityData(world, me)
         shopFlow.value = ShopView(
             stage = world.stage,
             coins = pl.coins[me],
@@ -2171,7 +2172,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             runLayers = pl.runLayers[me],
             freeRefreshesLeft = s.freeRefreshesLeft(world,me),
             rehearsalBossStage=world.rehearsalBossStage,devPreview=canEditDev(),debugLevels=if(canEditDev())pl.levels[me].toList() else emptyList(),frame=pl.evolution[me],
-            ability=s.abilityData(world,me),character=pl.character[me],look=pl.appearance[me],
+            ability=ability,character=pl.character[me],look=pl.appearance[me],
             arsenal = s.arsenalRunSummary(world, me),
             classPreviewEquipment = pl.arsenalLoadouts[me],
             classPreviewFinishes = pl.finishes[me].toList(),
@@ -2185,7 +2186,8 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
                     Upgrades.offerBlurb(id, 1, frame, s.xpRankGrade(world), true),
                     s.ownedRanks(world, me, id), s.structuralCapacity(world, me, id),
                     s.remainingLevels(world, me, id), s.xpRankCost(id), s.canBuyXpRank(world, id),
-                    s.xpPromotion(world, id) != null && !s.perkPending(me) && (world.xpFor(me)?.unspent ?: 0) > 0)
+                    s.xpPromotion(world, id) != null && !s.perkPending(me) && (world.xpFor(me)?.unspent ?: 0) > 0,
+                    ability.xpPreviews.getOrNull(id))
             },
             contractDifficulty = world.difficulty.takeIf {
                 (playingAs == Role.SOLO || world.coopContractsAllowed) && contractAvailable()
@@ -2207,6 +2209,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         var key = s.coins[me] * 31 + s.hp[me]
         key = 31 * key + s.xpLevel[me]
         key = 31 * key + s.xpPoints[me]
+        key = 31 * key + s.xpPreviews.hashCode()
         for (i in s.xpCapacity.indices) {
             key = 31 * key + s.xpCapacity[i] * 17 + s.xpUseful[i] * 7 + s.xpFlags[i]
         }
@@ -2315,7 +2318,8 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
                 SkillRankView(id, Upgrades.cardName(id, frame, Upgrades.isUtility(id)),
                     Upgrades.offerBlurb(id, 1, frame, tier, true),
                     s.ability?.ranks?.getOrNull(id) ?: 0, s.xpCapacity[id], s.xpUseful[id],
-                    world.shop.xpRankCost(id), s.xpFlags[id] and 1 != 0, s.xpFlags[id] and 2 != 0 && s.xpPoints[me] > 0)
+                    world.shop.xpRankCost(id), s.xpFlags[id] and 1 != 0, s.xpFlags[id] and 2 != 0 && s.xpPoints[me] > 0,
+                    s.xpPreviews.getOrNull(id))
             },
             contractDifficulty = s.difficulty.takeIf {
                 s.ability?.contractsOffered == true && campaignId != null && !excludedCampaign && !trainingFlow.value

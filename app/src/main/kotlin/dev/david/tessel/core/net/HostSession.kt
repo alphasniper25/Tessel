@@ -347,8 +347,8 @@ class HostSession(private val world: World, private val send: (player: Int, byte
         echoOut.stamp=stamp
         echoOut.echo=lastStamp[player]
         echoOut.held=if(lastStamp[player]==0)0 else stamp-stampAt[player]
-        Protocol.writeSnapshot(buf,world,paused,waiting,ready,noEvents,noEvents,noEvents,player,echoOut)
-        Protocol.appendCampaign(buf,campaign,encounters)
+        Protocol.writeSnapshot(buf, world, paused, waiting, ready, noEvents, noEvents, noEvents, player, echoOut,
+            campaign = campaign, encounters = encounters)
         return send(player,packetEncoder.encode(buf),false)
     }
 
