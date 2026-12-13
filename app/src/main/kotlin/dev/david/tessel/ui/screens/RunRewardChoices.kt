@@ -50,6 +50,7 @@ internal fun RunRewardChoices(shop: ShopView, onReward: (Int) -> Unit, modifier:
 
     BoxWithConstraints(modifier.testTag("run-reward-choices")) {
         val columns = minOf(cards.size.coerceAtLeast(1), if (maxWidth < 510.dp) 2 else 4)
+        val wideHeading = maxWidth >= 660.dp
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Row(Modifier.fillMaxWidth().height(if (stay == null) 23.dp else 34.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -72,7 +73,7 @@ internal fun RunRewardChoices(shop: ShopView, onReward: (Int) -> Unit, modifier:
                         canRetry -> "Retry Stay Basic"
                         else -> "Stay Basic · Pending"
                     }
-                    FitText(if (maxWidth >= 660.dp) stay.blurb else "Keep your current frame.",
+                    FitText(if (wideHeading) stay.blurb else "Keep your current frame.",
                         10f, c.ink2, Modifier.weight(.9f), maxLines = 2)
                     DepotAction(label, { choose(stay.id) }, Modifier.width(125.dp).fillMaxHeight().testTag("stay-basic"),
                         enabled = enabled(stay.id))
