@@ -31,6 +31,7 @@ data class ArsenalBulkDismantleQuote internal constructor(
     internal val items: List<ArsenalItem>,
     val gold: Int,
     val gems: Int,
+    val rewardsLimited: Boolean,
 ) {
     val count get() = items.size
 }
@@ -85,12 +86,24 @@ internal object ArsenalForge {
         }
     }
 
-    fun bulkDismantleQuote(inventory: ArsenalInventory, canEarn: Boolean): ArsenalBulkDismantleQuote {
+    fun bulkDismantleQuote(
+        inventory: ArsenalInventory,
+        canEarn: Boolean,
+        goldRoom: Int = Int.MAX_VALUE,
+        gemRoom: Int = Int.MAX_VALUE,
+    ): ArsenalBulkDismantleQuote {
         val protected = inventory.favorites + inventory.presets.flatMap { it.slots.values }
-        val eligible = if (canEarn) inventory.items.values.filter { it.id !in protected } else emptyList()
-        return ArsenalBulkDismantleQuote(eligible,
-            eligible.sumOf { GameBalance.Arsenal.Forge[it.rarity.id].dismantleGold },
-            eligible.sumOf { GameBalance.Arsenal.Forge[it.rarity.id].dismantleGems })
+        val eligible = inventory.items.values.filter { it.id !in protected }
+        var gold = 0L
+        var gems = 0L
+        for (item in eligible) {
+            val tuning = GameBalance.Arsenal.Forge[item.rarity.id]
+            gold += tuning.dismantleGold
+            gems += tuning.dismantleGems
+        }
+        val paidGold = if (canEarn) minOf(gold, goldRoom.toLong()).toInt() else 0
+        val paidGems = if (canEarn) minOf(gems, gemRoom.toLong()).toInt() else 0
+        return ArsenalBulkDismantleQuote(eligible, paidGold, paidGems, gold > paidGold || gems > paidGems)
     }
 
     fun setLocked(item: ArsenalItem, index: Int, locked: Boolean): ArsenalItem? {

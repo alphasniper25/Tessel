@@ -33,7 +33,6 @@ internal fun DeveloperBulkCrates(store: ArsenalStore) {
     var running by remember { mutableStateOf(false) }
     var summary by rememberSaveable { mutableStateOf("") }
     val inventory by store.state.collectAsState()
-    val capacity = dev.david.tessel.core.equipment.ArsenalInventory.MAX_ITEMS - inventory.items.size
     val requested = quantity.toIntOrNull()?.takeIf { it in 1..max }
     fun open(count: Int) {
         if (running) return
@@ -44,7 +43,7 @@ internal fun DeveloperBulkCrates(store: ArsenalStore) {
         scope.launch {
             try {
                 val items = withContext(Dispatchers.IO) { store.openDeveloperCrates(count, currency, category) }
-                summary = if (items == null) "Opened 0 of $count. Check available capacity or try again."
+                summary = if (items == null) "Opened 0 of $count. The inventory could not accept this batch."
                 else {
                     val grades = items.groupingBy { it.rarity }.eachCount()
                     "Opened ${items.size} of $count crates\n" + ArsenalRarity.entries.mapNotNull { tier ->
@@ -82,7 +81,7 @@ internal fun DeveloperBulkCrates(store: ArsenalStore) {
                     enabled = !running && requested?.let(inventory::canAddItems) == true)
             }
             if (requested == null) FitText("Enter a quantity from 1 to $max.", 13f, colors.ink2)
-            FitText("Inventory space: $capacity", 13f, colors.ink2)
+            FitText("${inventory.items.size} items in inventory", 13f, colors.ink2)
             if (summary.isNotEmpty()) FitText(summary, 13f, colors.ink, Modifier.fillMaxWidth(), maxLines = 6)
         }
     }

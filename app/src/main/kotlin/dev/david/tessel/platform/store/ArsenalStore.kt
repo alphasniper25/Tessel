@@ -2,6 +2,7 @@ package dev.david.tessel.platform.store
 
 import android.os.SystemClock
 import dev.david.tessel.core.content.DepotCurrency
+import dev.david.tessel.core.content.PassiveExpansion
 import dev.david.tessel.core.equipment.ArsenalBulkDismantleQuote
 import dev.david.tessel.core.equipment.ArsenalFile
 import dev.david.tessel.core.equipment.ArsenalForge
@@ -121,8 +122,14 @@ class ArsenalStore private constructor(
         return result.copy(item = inventory.value.items[quote.item.id])
     }
 
-    fun bulkDismantleQuote(): ArsenalBulkDismantleQuote =
-        ArsenalForge.bulkDismantleQuote(inventory.value, account?.state?.value?.canEarnAccountRewards ?: true)
+    fun bulkDismantleQuote(): ArsenalBulkDismantleQuote {
+        val ledger = account?.state?.value
+        val canEarn = ledger?.canEarnAccountRewards ?: true
+        val goldRoom = if (canEarn && ledger != null) Int.MAX_VALUE - ledger.gold else Int.MAX_VALUE
+        val gemRoom = if (canEarn && ledger != null)
+            PassiveExpansion.MAX_GEMS - ledger.gems else Int.MAX_VALUE
+        return ArsenalForge.bulkDismantleQuote(inventory.value, canEarn, goldRoom, gemRoom)
+    }
 
     @Synchronized
     fun dismantleUnprotected(quote: ArsenalBulkDismantleQuote): Boolean {

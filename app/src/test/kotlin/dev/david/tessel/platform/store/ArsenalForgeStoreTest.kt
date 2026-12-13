@@ -2,6 +2,7 @@ package dev.david.tessel.platform.store
 
 import dev.david.tessel.core.content.DepotCurrency
 import dev.david.tessel.core.content.Difficulty
+import dev.david.tessel.core.content.PassiveExpansion
 import dev.david.tessel.core.content.TankEvolution
 import dev.david.tessel.core.equipment.*
 import dev.david.tessel.core.rng.Rng
@@ -169,6 +170,33 @@ class ArsenalForgeStoreTest {
         assertEquals(setOf(body.id, vents.id), store.state.value.snapshot().items.map { it.id }.toSet())
         assertEquals(repair.item, LedgerStore(walletFile).state.value.arsenalInventory?.items?.get(body.id))
         assertEquals(repair.item, ArsenalStore(sidecar, LedgerStore(walletFile)).quote(body, ArsenalForgeAction.REPAIR).item)
+    }
+
+    @Test fun bulkCleanupCanClearAnInfiniteWalletInventoryWithoutPayout() {
+        val (wallet, store) = bind(inventory(body, vents, barrel).copy(favorites = setOf(body.id)), 40, 4)
+        wallet.setTestWallet(gold = true, gems = false)
+        val quote = store.bulkDismantleQuote()
+        assertEquals(2, quote.count)
+        assertEquals(0, quote.gold)
+        assertEquals(0, quote.gems)
+        assertTrue(store.dismantleUnprotected(quote))
+        assertEquals(setOf(body.id), store.state.value.items.keys)
+        wallet.setTestWallet(gold = false, gems = false)
+        assertEquals(40, wallet.state.value.gold)
+        assertEquals(4, wallet.state.value.gems)
+    }
+
+    @Test fun bulkCleanupCanFillRemainingWalletSpaceAndClearTheInventory() {
+        val (wallet, store) = bind(inventory(body), Int.MAX_VALUE - 1, PassiveExpansion.MAX_GEMS)
+        val quote = store.bulkDismantleQuote()
+        assertEquals(1, quote.count)
+        assertEquals(1, quote.gold)
+        assertEquals(0, quote.gems)
+        assertTrue(quote.rewardsLimited)
+        assertTrue(store.dismantleUnprotected(quote))
+        assertTrue(store.state.value.items.isEmpty())
+        assertEquals(Int.MAX_VALUE, wallet.state.value.gold)
+        assertEquals(PassiveExpansion.MAX_GEMS, wallet.state.value.gems)
     }
 
     @Test fun bulkQuoteProtectsAllPresetsAndFavoritesAndCommitsOnlyOnceAfterDiskRecovery() {

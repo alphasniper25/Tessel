@@ -88,7 +88,7 @@ internal fun R4EquipmentScreen(
             }
         }
     }
-    val bulkQuote = remember(inventory, ledger.canEarnAccountRewards) { store.bulkDismantleQuote() }
+    val bulkQuote = remember(inventory, ledger.canEarnAccountRewards, ledger.gold, ledger.gems) { store.bulkDismantleQuote() }
     val listed = remember(inventory, favorites, equipped, category, abilities, rarity) {
         val matching = inventory.filtered(favoriteOnly = favorites).filter { gear ->
             (category == null || gear.slot.parentCategory == category) &&
@@ -216,8 +216,9 @@ internal fun R4EquipmentScreen(
                 Theme.colors.ink, Modifier.fillMaxWidth(), true)
             val warning = when {
                 !valid -> "Inventory changed. Close and review the new totals."
-                !ledger.canEarnAccountRewards -> "Turn off the test wallet to collect dismantling rewards."
-                else -> "Permanently dismantles all eligible equipment, including items hidden by filters."
+                !ledger.canEarnAccountRewards -> "Permanently dismantles unprotected gear without rewards while the test wallet is on."
+                review.rewardsLimited -> "Permanently dismantles unprotected gear. Rewards shown are limited by wallet space."
+                else -> "Permanently dismantles unprotected gear, including items hidden by filters."
             }
             FitText(warning, 12f, Theme.colors.ink2, Modifier.fillMaxWidth(), maxLines = 2)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
