@@ -469,3 +469,14 @@ The uploaded R6 reproducibility notes warn that the proxy shop uses an arbitrary
 6. **No APK, public build, server write or playable branch merge** until the owner explicitly requests a release. Keep 50 stages and the approved idle-game style skill table with visible rank counters.
 
 **Full technical task:** `MASTER_CODEX_R7.md` in the TESSEL R7 handoff package; use the actual provided R6 input ZIP, not reconstructed numbers.
+
+
+## 31. Release decision: FULL XP UPDATE, not optional preview (2026-12-13)
+
+**APPROVED SCOPE:** The owner explicitly requests replacing the entire existing Experimental game implementation with the XP/Level/SP/Skill Table rework, not distributing a separate optional preview. This instruction supersedes earlier preview-only release suggestions. Codex is authorized to implement, verify, sign, and publish the replacement onto the existing `tessel-test-experimental` GitHub release channel **once critical quality gates pass**. Preserve independent Stable/production builds; the automatic updater on existing Experimental installs should detect the newer properly signed APK and request Android installation confirmation.
+
+**Nonnegotiable gameplay design:** 50 stages; all 33 tank frames and relevant original stat effects; new XP/level/SP flow replaces in-run coin purchases and rarity-based skill tree; compact no-scroll stat table with numeric rank/cap/remaining; premium HUD, IME-visible player-name entry, compact dev profile, clear arena borders, modest camera zoom and polished graphics. Keep long-term Gold/Gems/missions/crates/Forge/equipment economy intact and meaningful; fully Mythic gear and strong XP-specialist builds must remain possible.
+
+**Critical balance gate:** R7 direct-SP milestone/hybrid arms won 17/132 and 20/132 full careers vs 62/132 coins; these configurations cannot be shipped unchanged. Preserve effective strength from old rank grade, promotions, special purchases, healing, evolution refunds, and equipment-affinity caps. Validate full native career survival and Android behavior before publishing; never conceal missing combat power by merely increasing XP rewards. Include exact legacy save/co-op migration, once-only boss XP awards, two-phone sync and correct signing/updater manifest. Backup current release and allow a safe recovery path without clearing player data. If blockers remain, do not claim the update is published.
+
+**Canonical Codex handoff:** `TESSEL_XP_FULL_UPDATE_CODEX_HANDOFF.md` (the owner-approved full-update variant) alongside this proposal. Reconcile this GitHub design branch with the local R6/R7 appendix; append future notes rather than overwriting them.
