@@ -10,6 +10,8 @@ import dev.david.tessel.platform.game.ShopView
 import dev.david.tessel.ui.components.*
 import dev.david.tessel.ui.theme.*
 
+private val skillTabs = listOf("Skills", "Stats")
+
 private val groups = listOf(
     "Damage" to listOf(0, 11, 19), "Rate" to listOf(1, 18, 29),
     "Reach" to listOf(3, 5, 26), "Power" to listOf(2, 4, 16, 30),
@@ -43,7 +45,7 @@ internal fun RunSkillTable(
     Column(Modifier.fillMaxSize().background(c.ground).windowInsetsPadding(WindowInsets.displayCutout).padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Stage ${shop.stage} · ${shop.frame.label}", Type.headline, c.ink, Modifier.weight(1f))
-            DepotAction(if (showStats) "Skills" else "Stats", { showStats = !showStats }, Modifier.width(72.dp).height(36.dp))
+            Segmented(skillTabs, if (showStats) 1 else 0, { showStats = it == 1 }, Modifier.weight(1f))
             Text("LV ${shop.runLevel} · ${shop.skillPoints} SP", Type.headline, c.accent)
         }
         if (showStats) {
