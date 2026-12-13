@@ -89,8 +89,8 @@ object Wire {
     }
     const val BUY_RUN_TRACK = 32 // one action per GeneralTrack, argument is the expected rank
     // Actions a client asks the host for.
-    const val BUY_XP_RANK = 28
-    const val PROMOTE_XP_RANK = 29
+    const val BUY_XP_RANK = 30
+    const val PROMOTE_XP_RANK = 31
     const val BUY = 1
     const val HEAL = 2
     const val REROLL = 3

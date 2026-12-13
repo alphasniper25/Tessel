@@ -192,7 +192,7 @@ class RemindersAndDevTest {
     @Test fun developerCanSelectTheFinalBossAndStartDirectlyWithARandomBuild() {
         launch(seen=true)
         openSettings()
-        compose.onNodeWithText("Developer Options").assertIsDisplayed().performClick()
+        compose.onNodeWithText("Developer Options").performScrollTo().assertIsDisplayed().performClick()
         settle()
         compose.onNodeWithText("Boss 1 · Hexarch · Stage 5").performScrollTo().performClick()
         compose.onNodeWithText("10 · Core · 50").performScrollTo().performClick()
@@ -225,7 +225,7 @@ class RemindersAndDevTest {
         compose.onNodeWithText("Developer mode").performScrollTo().performClick()
         settle()
         assertTrue(store.settings.value.devUnlocked)
-        compose.onNodeWithText("Developer Options").assertIsDisplayed().performClick()
+        compose.onNodeWithText("Developer Options").performScrollTo().assertIsDisplayed().performClick()
         settle()
         compose.onNodeWithText("Open Shop Preview").assertIsDisplayed()
     }
@@ -269,7 +269,7 @@ class RemindersAndDevTest {
         launch(seen = true)
         store.update { it.copy(devUnlocked = true, dev = Dev(off = setOf(0, 1), boss = 17, startStage = 12, invincible = true)) }
         openSettings()
-        compose.onNodeWithText("Developer Options").assertIsDisplayed().performClick()
+        compose.onNodeWithText("Developer Options").performScrollTo().assertIsDisplayed().performClick()
         settle()
         compose.onNodeWithText("Account").performClick()
         settle()
@@ -360,7 +360,7 @@ class RemindersAndDevTest {
         settle(1000)
         compose.onNodeWithContentDescription("Player profile").performClick()
         settle()
-        compose.onNodeWithText("Developer Options").assertIsDisplayed().performClick()
+        compose.onNodeWithText("Developer Options").performScrollTo().assertIsDisplayed().performClick()
         settle()
         compose.onNodeWithText("Try a Run With These").assertExists()
     }
