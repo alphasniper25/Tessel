@@ -447,3 +447,17 @@ For each candidate, auto-generate `XP-DECISION-REPORT.md`, `XP-BALANCE.csv`, `XP
 | 2026-12-13 | DECIDED | Next experiment uses native combat with in-run XP/SP applied, paired seeds and gear-aware economies. |
 | 2026-12-13 | OPEN | XP coefficients, boss XP or direct SP, elite gear XP stacking, slot progression and 34-to-12 mapping pending evidence. |
 | 2026-12-13 | DECIDED | Preserve 50 stages and all prior R4 usability / premium visual polish notes; no release authorization. |
+
+## 30. R5 native XP pilot and decision evidence (2026-12-13)
+
+| Status | Evidence and decision |
+| --- | --- |
+| VERIFIED | Lab 2 completed 80,163 native trials in ten native jobs plus two 60-day synthetic account scenarios. All 12 completion manifests and listed hashes passed. Standard and Stretch each drew 23,988 careers. Path Impossible specialist won 105 of 264. |
+| VERIFIED | Isolated native research branch `research/xp-r5-native` at `3a9bda7` used Build 111 source `2efc588`. Three coin controls matched the bundled original output field for field and nine smoke cases replayed byte-for-byte. The 822 experiment fights used 78 paired seeds. |
+| KEEP AS TARGET | Base XP first level was a median 26.63 s for eight Normal holdout cases. Keep collecting early failure and timing data. |
+| HOLD | In the 33-seed holdout, base XP reached 2.42 fewer stages than coins on average, with a 95% paired bootstrap interval from −3.18 to −1.64. In 12 deep pairs, base XP won zero and the coin control won four. Hold gameplay adoption while isolating Common-rank quality, shop repair and SP price effects. |
+| HOLD | No deep Impossible win appeared among six seeds per arm. The older specialist archetype has a verified winning bracket and needs a matched replay under XP. |
+| OPEN | Compare fractional XP accumulation, boss payout variants, exact 13-slot builds and real policy pairs. Verify repeat credits across saved stage and reconnect. Gate the revised account model on deeper, usable career evidence. |
+| PRESERVED | R1–R5, the table design, 34 effects and R4 visual notes remain the design baseline. The new tile map records historical native capacities and proposes placements. No migration or playable integration occurred. |
+
+Research files on the PC include `R5-CROSS-REFERENCE.md`, `UPGRADE-TILE-MAP.csv`, `XP-MODEL.md`, `XP-NATIVE-TESTS.md`, `XP-RESULTS.html`, `XP-BALANCE.csv`, `XP-ISSUES.csv`, `XP-PLAYERS.csv`, `XP-DECISION-REPORT.md` and `XP-VALIDATION.md` in the R5 research folder. The earlier 46,080 static projections preserve the original combat trajectories. The 822 native fights above measure live allocation effects.
