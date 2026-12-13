@@ -25,6 +25,10 @@ import kotlin.math.roundToInt
 
 const val SHOP_SLOTS = 3
 
+/** Wire 42 still carries the original shop counter, even in an XP campaign. */
+internal fun xpHealsLeft(originalHealsLeft: Int): Int =
+    if (originalHealsLeft == Upgrades.HEALS_PER_SHOP) 1 else 0
+
 /** Three single-use offers per player; locks carry across stages, including their price. */
 data class CurrentOfferQuote internal constructor(
     val slot: Int,
@@ -698,8 +702,11 @@ class Shop {
 
     fun healsLeft(p: Int) = Upgrades.HEALS_PER_SHOP - heals[p]
 
+    fun healsLeft(w: World, p: Int) = if (w.xpFor(p) != null) xpHealsLeft(healsLeft(p)) else healsLeft(p)
+
     fun canHeal(w: World, p: Int) =
-        p in 0 until w.playerCount && healsLeft(p) > 0 && w.players.hp[p] < w.players.maxHp[p] && (w.xpFor(p)?.let { heals[p] == 0 } ?: (w.players.coins[p] >= healPrice(w,p)))
+        p in 0 until w.playerCount && healsLeft(w, p) > 0 && w.players.hp[p] < w.players.maxHp[p] &&
+            (w.xpFor(p) != null || w.players.coins[p] >= healPrice(w, p))
 
     fun heal(w: World, p: Int): Boolean {
         if (!canHeal(w, p)) return false

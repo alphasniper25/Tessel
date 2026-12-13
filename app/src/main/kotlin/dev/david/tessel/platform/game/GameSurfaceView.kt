@@ -69,6 +69,7 @@ import dev.david.tessel.core.sim.SHOP_SLOTS
 import dev.david.tessel.core.sim.StageContract
 import dev.david.tessel.core.sim.TICK_HZ
 import dev.david.tessel.core.sim.CurrentOfferQuote
+import dev.david.tessel.core.sim.xpHealsLeft
 import dev.david.tessel.core.sim.World
 import dev.david.tessel.core.stats.RunEntry
 import dev.david.tessel.core.stats.Tally
@@ -2164,7 +2165,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             offers = offers,
             healPrice = s.healPrice(world,me),
             healAmount = s.healAmount(world, me),
-            healsLeft = s.healsLeft(me),
+            healsLeft = s.healsLeft(world, me),
             canHeal = !zeroUpgradeTrial && s.canHeal(world, me),
             rerollPrice = s.rerollPrice(world, me),
             canReroll = !zeroUpgradeTrial && s.canReroll(world, me),
@@ -2301,7 +2302,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             offers = offers,
             healPrice = s.healPrice,
             healAmount = s.healAmount,
-            healsLeft = s.healsLeft,
+            healsLeft = if (s.xpLevel[me] > 0) xpHealsLeft(s.healsLeft) else s.healsLeft,
             canHeal = s.canHeal,
             rerollPrice = s.rerollPrice,
             canReroll = s.canReroll,

@@ -70,11 +70,7 @@ internal fun RunSkillTable(
             Text("LV ${shop.runLevel} · ${shop.skillPoints} SP", Type.headline, c.accent)
         }
         if (shop.perkOffers.isNotEmpty()) {
-            Text("Choose your stage reward", Type.subhead, c.ink)
-            for (choice in shop.perkOffers) {
-                DepotAction(choice.name, { reward(choice.id) }, Modifier.fillMaxWidth().height(38.dp))
-            }
-            Spacer(Modifier.weight(1f))
+            RunRewardChoices(shop, reward, Modifier.weight(1f).fillMaxWidth())
         } else {
             val workspace = Modifier.weight(1f).fillMaxWidth()
             if (selected != null) {
@@ -112,7 +108,8 @@ internal fun RunSkillTable(
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             DepotAction("Save and leave", save, Modifier.weight(1f).height(42.dp))
-            DepotAction("Repair +${shop.healAmount}", heal, Modifier.weight(1f).height(42.dp), enabled = shop.canHeal && !shop.selfReady)
+            val healLabel = if (shop.healsLeft > 0) "Heal +${shop.healAmount} · Free" else "Heal used"
+            DepotAction(healLabel, heal, Modifier.weight(1f).height(42.dp), enabled = shop.canHeal && !shop.selfReady)
             DepotAction(if (!shop.coop) "Next stage" else if (shop.selfReady) "Cancel ready" else "Ready", advance, Modifier.weight(1f).height(42.dp), enabled = shop.perkOffers.isEmpty(), primary = true)
         }
     }
