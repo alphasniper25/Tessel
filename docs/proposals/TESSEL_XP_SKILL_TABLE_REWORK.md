@@ -461,3 +461,18 @@ For each candidate, auto-generate `XP-DECISION-REPORT.md`, `XP-BALANCE.csv`, `XP
 | PRESERVED | R1–R5, the table design, 34 effects and R4 visual notes remain the design baseline. The new tile map records historical native capacities and proposes placements. No migration or playable integration occurred. |
 
 Research files on the PC include `R5-CROSS-REFERENCE.md`, `UPGRADE-TILE-MAP.csv`, `XP-MODEL.md`, `XP-NATIVE-TESTS.md`, `XP-RESULTS.html`, `XP-BALANCE.csv`, `XP-ISSUES.csv`, `XP-PLAYERS.csv`, `XP-DECISION-REPORT.md` and `XP-VALIDATION.md` in the R5 research folder. The earlier 46,080 static projections preserve the original combat trajectories. The 822 native fights above measure live allocation effects.
+
+## 31. R6 native balance correction (2026-12-13)
+
+| Status | Evidence and decision |
+| --- | --- |
+| REPRODUCED | All 33 R5 holdout pairs matched their recorded native combat. R5 base XP was -2.42 stages (95% paired bootstrap -3.18 to -1.64) versus coins. |
+| DIAGNOSED | Fixed Legendary rank power recovered +0.67 stages (95% paired bootstrap +0.15 to +1.24) versus R5. The native shop funded by a diagnostic XP exchange recovered +1.67 stages (95% paired bootstrap +1.00 to +2.33). Healing and timing alone explained little of the short-panel deficit. Keep effective rank strength, healing, promotions, prices and policy separable. |
+| TESTED | R6 used 2,327 native fights and 529 unique matched cases. It covered all 33 actual frames and four difficulties in stage-1, stage-11 and stage-31 windows across seven rotating gear bands. The natural-progression full-career panel used 28 cases. Fixed-frame windows start without earlier purchases. |
+| RETAIN TARGET | The combined standard curve observed a median first level at 26.63 s in the Normal short panel. That remains an opening target. Keep the stronger early and slower late curves, stage-scaled boss XP and direct boss SP as experiments. The independent 24-case Wealth test toggled only gear EXPERIENCE. |
+| IMPOSSIBLE | Lab 2 Path specialist was 105/264. Exact replay of the preselected 48 coin controls yielded 18/48 wins. Combined XP yielded 0/48 and XP Yield with gear yielded 0/48. On 24 reused benchmark cases the native-shop XP proxy yielded 0/24 and generous ordinary XP yielded 0/24. Keep skilled Mythic success possible without a universal target. |
+| VALIDATED IN LAB | The JVM duplicate-boss guard passed in memory and through a fixture-restored wallet. All 41 existing legacy checkpoint/co-op tests passed. The research adapter has no production XP save, reconnect or co-op authority integration. Validate those and twin-boss completion before adoption. |
+| OPEN | A legal 13-slot XP profile and native gear-dependent capacity are measured. Maintain every current effect and all 34 ID mappings. Run separate effect checks for each class and resolve native purchase-quality, luck, reroll, paid healing, refunds and other coin-linked benefits before selecting a shipping model. |
+| PRESERVED | R1–R5 and the agreed visual decisions stand. The original study, playable branch, server, saves, account currencies and published APKs were untouched. |
+
+See the R6 decision report, interactive dashboard, stage CSV and trace-grounded feedback in the local R6 research package. The R6 results support further calibration, with no release decision.
