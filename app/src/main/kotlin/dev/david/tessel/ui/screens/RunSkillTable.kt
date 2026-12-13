@@ -29,16 +29,26 @@ internal fun RunSkillTable(
     save: () -> Unit,
 ) {
     var selected by remember(shop.stage) { mutableIntStateOf(-1) }
-    BackHandler { if (selected >= 0) selected = -1 else save() }
+    var showStats by remember(shop.stage) { mutableStateOf(false) }
+    BackHandler {
+        when {
+            showStats -> showStats = false
+            selected >= 0 -> selected = -1
+            else -> save()
+        }
+    }
     val c = Theme.colors
     val focused = groups.getOrNull(selected)
     val ranks = shop.skillRanks.associateBy { it.id }
-    Column(Modifier.fillMaxSize().background(c.ground).padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(Modifier.fillMaxSize().background(c.ground).windowInsetsPadding(WindowInsets.displayCutout).padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Stage ${shop.stage} · ${shop.frame.label}", Type.headline, c.ink, Modifier.weight(1f))
+            DepotAction(if (showStats) "Skills" else "Stats", { showStats = !showStats }, Modifier.width(72.dp).height(36.dp))
             Text("LV ${shop.runLevel} · ${shop.skillPoints} SP", Type.headline, c.accent)
         }
-        if (shop.perkOffers.isNotEmpty()) {
+        if (showStats) {
+            TankShopStats(shop, Modifier.weight(1f))
+        } else if (shop.perkOffers.isNotEmpty()) {
             Text("Choose your stage reward", Type.subhead, c.ink)
             for (choice in shop.perkOffers) {
                 DepotAction(choice.name, { reward(choice.id) }, Modifier.fillMaxWidth().height(38.dp))
