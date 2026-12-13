@@ -115,7 +115,7 @@ internal fun PlayerProfileScreen(
                 Text("${ledger.walletBalanceLabel(DepotCurrency.GOLD)} Gold · ${ledger.walletBalanceLabel(DepotCurrency.GEMS)} Gems",Type.footnote,c.ink2)
             }
         }
-        if (keyboardHeight == 0) Row(
+        if (!nameFocused || keyboardHeight == 0) Row(
             Modifier.fillMaxWidth().padding(bottom = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
