@@ -193,7 +193,6 @@ data class ArsenalInventory internal constructor(
 
     companion object {
         const val PRESET_COUNT = 3
-        internal const val MAX_ITEMS = Int.MAX_VALUE
     }
 }
 

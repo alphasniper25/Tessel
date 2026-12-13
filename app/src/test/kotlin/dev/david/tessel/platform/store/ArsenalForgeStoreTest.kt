@@ -37,7 +37,7 @@ class ArsenalForgeStoreTest {
 
     private fun bind(initial: ArsenalInventory, gold: Int, gems: Int): Pair<LedgerStore, ArsenalStore> {
         walletFile.writeBytes(Ledger().apply {
-            grantTestCurrency(gold, gems)
+            check(creditAccount(gold, gems))
             arsenalInventory = initial
         }.write())
         val account = LedgerStore(walletFile)
