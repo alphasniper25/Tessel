@@ -26,7 +26,9 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import dev.david.tessel.core.content.ArsenalUpgradeOpportunities
 import dev.david.tessel.core.content.TankEvolution
+import dev.david.tessel.core.content.Upgrades
 import dev.david.tessel.core.equipment.ArsenalCondition
 import dev.david.tessel.core.equipment.ArsenalInventory
 import dev.david.tessel.core.equipment.ArsenalItem
@@ -66,6 +68,7 @@ internal fun R4GarageScreen(
     var accessIndex by rememberSaveable { mutableIntStateOf(0) }
     var rename by rememberSaveable { mutableStateOf(false) }
     var name by rememberSaveable { mutableStateOf("") }
+    var panel by rememberSaveable { mutableIntStateOf(0) }
     R4Account("Tank Garage", ledger, onBack, "r4-garage", txn.busy) {
         Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             Column(
@@ -125,25 +128,35 @@ internal fun R4GarageScreen(
                 Modifier.weight(.26f).fillMaxHeight().r4Panel().padding(8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                FitText("TANK STATS", 16f, c.ink, Modifier.fillMaxWidth(), true)
-                FitText("Starting loadout", 12f, c.ink2, Modifier.fillMaxWidth())
-                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().testTag("r4-garage-stats")) {
-                    val split = maxHeight.value < stats.size * 34f
-                    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        for (row in stats.chunked(if (split) 2 else 1)) {
-                            Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                for (stat in row) {
-                                    val cell = Modifier.weight(1f).fillMaxHeight()
-                                    Column(if (split) cell.r4Panel().padding(horizontal = 4.dp) else cell,
-                                        verticalArrangement = Arrangement.Center) {
-                                        if (!split) Spacer(Modifier.fillMaxWidth().height(1.dp).background(c.line))
-                                        FitText(stat.label, 12f, c.ink2, Modifier.fillMaxWidth(), maxLines = 2)
-                                        FitText(stat.value, 17f, c.ink, Modifier.fillMaxWidth(), bold = true)
+                Row(Modifier.fillMaxWidth().height(36.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    DepotAction("Tank Stats", { panel = 0 },
+                        Modifier.weight(1f).fillMaxHeight().semantics { selected = panel == 0 }, primary = panel == 0)
+                    DepotAction("Tank Affinities", { panel = 1 },
+                        Modifier.weight(1f).fillMaxHeight().semantics { selected = panel == 1 }, primary = panel == 1)
+                }
+                if (panel == 0) {
+                    FitText("Starting loadout", 12f, c.ink2, Modifier.fillMaxWidth())
+                    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().testTag("r4-garage-stats")) {
+                        val split = maxHeight.value < stats.size * 34f
+                        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            for (row in stats.chunked(if (split) 2 else 1)) {
+                                Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    for (stat in row) {
+                                        val cell = Modifier.weight(1f).fillMaxHeight()
+                                        Column(if (split) cell.r4Panel().padding(horizontal = 4.dp) else cell,
+                                            verticalArrangement = Arrangement.Center) {
+                                            if (!split) Spacer(Modifier.fillMaxWidth().height(1.dp).background(c.line))
+                                            FitText(stat.label, 12f, c.ink2, Modifier.fillMaxWidth(), maxLines = 2)
+                                            FitText(stat.value, 17f, c.ink, Modifier.fillMaxWidth(), bold = true)
+                                        }
                                     }
                                 }
                             }
                         }
                     }
+                } else {
+                    FitText("Additional skill ranks", 12f, c.ink2, Modifier.fillMaxWidth())
+                    TankAffinityGrid(loadout, frame, Modifier.weight(1f).fillMaxWidth())
                 }
             }
         }
@@ -174,6 +187,44 @@ internal fun R4GarageScreen(
     picker?.takeIf { it in available }?.let { slot ->
         key(inventory.activePreset, slot) {
             GearPicker(slot, inventory, frame, ledger, settings, txn, store, tapClock, onClose = { picker = null })
+        }
+    }
+}
+
+@Composable
+private fun TankAffinityGrid(loadout: ArsenalLoadout, frame: TankEvolution, modifier: Modifier) {
+    val c = Theme.colors
+    val affinities = remember(loadout, frame) {
+        val totals = sortedMapOf<String, Int>()
+        for (id in 0 until Upgrades.count) {
+            val extra = ArsenalUpgradeOpportunities.extraRanks(loadout, frame, id)
+            if (extra > 0) {
+                val name = Upgrades.xpName(id, frame)
+                totals[name] = (totals[name] ?: 0) + extra
+            }
+        }
+        totals.entries.toList()
+    }
+    BoxWithConstraints(modifier.testTag("r4-garage-affinities")) {
+        if (affinities.isEmpty()) {
+            FitText("Equip gear to add skill ranks.", 13f, c.ink2, Modifier.fillMaxWidth(), maxLines = 3)
+        } else {
+            val rows = affinities.chunked(2)
+            val gap = 3.dp
+            val height = ((maxHeight - gap * (rows.size - 1)) / rows.size).coerceIn(0.dp, 44.dp)
+            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(gap)) {
+                for (row in rows) {
+                    Row(Modifier.fillMaxWidth().height(height), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        for ((name, ranks) in row) {
+                            Box(Modifier.weight(1f).fillMaxHeight().r4Panel().padding(horizontal = 4.dp, vertical = 2.dp),
+                                contentAlignment = Alignment.CenterStart) {
+                                FitText("$name +$ranks", 12f, c.ink, Modifier.fillMaxWidth(), bold = true, maxLines = 2)
+                            }
+                        }
+                        repeat(2 - row.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+            }
         }
     }
 }
@@ -228,8 +279,8 @@ private fun GearPicker(
     val sort = rememberGearSort(slot)
     val listState = rememberLazyListState()
     val taps = remember(tapClock, slot) { GearPickerTaps(tapClock) }
-    val candidates = remember(inventory, slot, favorites, sort.rarity, sort.groupEffects, sort.shuffleSeed) {
-        sortGear(inventory.filtered(slot, favorites), sort.rarity, sort.groupEffects, sort.shuffleSeed)
+    val candidates = remember(inventory, slot, frame, favorites, sort.rarity, sort.groupAffinities, sort.shuffleSeed) {
+        sortGear(inventory.filtered(slot, favorites), sort.rarity, sort.groupAffinities, sort.shuffleSeed, frame)
     }
     val item = candidates.firstOrNull { it.id == selection }
         ?: candidates.firstOrNull { it.id == equipped } ?: candidates.firstOrNull()
@@ -289,8 +340,7 @@ private fun GearPicker(
                             Column(Modifier.weight(1f)) {
                                 FitText(candidate.title + if (candidate.id in inventory.favorites) " ★" else "",
                                     15f, arsenalRarityTint(candidate.rarity), bold = true)
-                                val detail = candidate.modifierSummary()
-                                FitText("${candidate.rarity.title} · $detail", 12f, c.ink2, maxLines = 2)
+                                FitText(ArsenalUpgradeOpportunities.label(candidate, frame), 12f, c.ink2, maxLines = 2)
                             }
                             if (candidate.condition != ArsenalCondition.HEALTHY) FitText(candidate.condition.label, 12f, c.danger, bold = true)
                             else if (candidate.id == equipped) FitText("Equipped", 12f, c.accent, bold = true)
@@ -306,7 +356,7 @@ private fun GearPicker(
                         Modifier.fillMaxWidth(), true, maxLines = 2)
                     R4TankPreview(frame, tank, Modifier.weight(1f).fillMaxWidth().testTag("r4-draft-tank"),
                         settings.tankClass, settings.tankLook, ledger, effectsQuality = settings.effectsQuality)
-                    item?.let { FitText(dev.david.tessel.core.content.ArsenalUpgradeOpportunities.label(it, frame),
+                    item?.let { FitText(ArsenalUpgradeOpportunities.label(it, frame),
                         11f, c.ink2, Modifier.fillMaxWidth(), maxLines = 2) }
                     FitText(if (item?.broken == true) "Repair in the Forge to equip" else "Tap to preview · Double tap to equip",
                         12f, if (item?.broken == true) c.danger else c.accent, Modifier.fillMaxWidth(), maxLines = 2)

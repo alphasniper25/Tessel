@@ -94,7 +94,7 @@ internal fun R4EquipmentScreen(
             (category == null || gear.slot.parentCategory == category) &&
                 (!abilities || gear.archetype.hasTraining) && (!equipped || gear.id in presetUses)
         }
-        sortGear(matching, rarity.order, groupEffects = false, shuffleSeed = 0L)
+        sortGear(matching, rarity.order, groupAffinities = false, shuffleSeed = 0L)
     }
     val item = listed.firstOrNull { it.id == selected } ?: listed.firstOrNull()
     val animation = transition

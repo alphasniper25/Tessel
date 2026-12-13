@@ -5,6 +5,9 @@ import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import dev.david.tessel.core.content.ArsenalUpgradeOpportunities
+import dev.david.tessel.core.content.TankEvolution
+import dev.david.tessel.core.content.Upgrades
 import dev.david.tessel.core.equipment.ArsenalItem
 import dev.david.tessel.core.rng.Rng
 import kotlin.random.Random
@@ -19,10 +22,12 @@ internal enum class GearRarityOrder(val label: String) {
 }
 
 internal fun sortGear(
-    items: List<ArsenalItem>, rarity: GearRarityOrder, groupEffects: Boolean, shuffleSeed: Long,
+    items: List<ArsenalItem>, rarity: GearRarityOrder, groupAffinities: Boolean, shuffleSeed: Long,
+    frame: TankEvolution = TankEvolution.BASIC,
 ): List<ArsenalItem> {
     val order = when (rarity) {
-        GearRarityOrder.Unranked -> compareBy<ArsenalItem> { it.id }
+        GearRarityOrder.Unranked -> if (groupAffinities) compareByDescending<ArsenalItem> { it.rarity.id }
+            else compareBy<ArsenalItem> { it.id }
         GearRarityOrder.Highest -> compareByDescending<ArsenalItem> { it.rarity.id }
         GearRarityOrder.Lowest -> compareBy<ArsenalItem> { it.rarity.id }
         GearRarityOrder.Shuffle -> {
@@ -30,23 +35,18 @@ internal fun sortGear(
             compareBy<ArsenalItem> { shuffledRanks.getValue(it.id) }
         }
     }.thenBy { it.id }
-    if (!groupEffects) return items.sortedWith(order)
+    if (!groupAffinities) return items.sortedWith(order)
 
-    // Group by the first shown modifier and its conditional affinity.
-    // A deliberately empty developer item falls back to its exact slot.
-    val byEffect = compareBy<ArsenalItem>(
-        { it.modifiers.isEmpty() },
-        { it.modifiers.firstOrNull()?.stat },
-        { it.modifiers.firstOrNull()?.legacyAffinity },
-        { it.slot.takeIf { _ -> it.modifiers.isEmpty() } },
-    )
-    return items.sortedWith(byEffect.then(order))
+    val affinities = items.associate { item ->
+        item.id to Upgrades.xpName(ArsenalUpgradeOpportunities.affinityFor(item, frame), frame)
+    }
+    return items.sortedWith(compareBy<ArsenalItem> { affinities.getValue(it.id) }.then(order))
 }
 
 internal class GearSortState {
     var rarity by mutableStateOf(GearRarityOrder.Unranked)
         private set
-    var groupEffects by mutableStateOf(false)
+    var groupAffinities by mutableStateOf(false)
         private set
     var shuffleSeed by mutableLongStateOf(0L)
         private set
@@ -56,17 +56,17 @@ internal class GearSortState {
         if (rarity == GearRarityOrder.Shuffle) shuffleSeed = Random.nextLong()
     }
 
-    fun toggleEffects() {
-        groupEffects = !groupEffects
+    fun toggleAffinities() {
+        groupAffinities = !groupAffinities
     }
 
     companion object {
         val Saver = listSaver<GearSortState, Any>(
-            save = { listOf(it.rarity.name, it.groupEffects, it.shuffleSeed) },
+            save = { listOf(it.rarity.name, it.groupAffinities, it.shuffleSeed) },
             restore = { saved ->
                 GearSortState().apply {
                     rarity = GearRarityOrder.valueOf(saved[0] as String)
-                    groupEffects = saved[1] as Boolean
+                    groupAffinities = saved[1] as Boolean
                     shuffleSeed = saved[2] as Long
                 }
             },
@@ -80,15 +80,15 @@ internal fun rememberGearSort(vararg inputs: Any?): GearSortState =
 
 @Composable
 internal fun GearSortButtons(
-    sort: GearSortState, tag: String, rarityModifier: Modifier, effectModifier: Modifier, enabled: Boolean,
+    sort: GearSortState, tag: String, rarityModifier: Modifier, affinityModifier: Modifier, enabled: Boolean,
     onChange: () -> Unit = {},
 ) {
     DepotAction(sort.rarity.label, {
         onChange()
         sort.cycleRarity()
     }, rarityModifier.testTag("$tag-rarity"), enabled = enabled)
-    DepotAction(if (sort.groupEffects) "Effect: Grouped" else "Effect: Off", {
+    DepotAction(if (sort.groupAffinities) "Affinity: Grouped" else "Affinity: Off", {
         onChange()
-        sort.toggleEffects()
-    }, effectModifier.testTag("$tag-effect"), enabled = enabled, primary = sort.groupEffects)
+        sort.toggleAffinities()
+    }, affinityModifier.testTag("$tag-affinity"), enabled = enabled, primary = sort.groupAffinities)
 }
