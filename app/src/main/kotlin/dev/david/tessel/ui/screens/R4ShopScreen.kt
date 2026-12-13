@@ -172,6 +172,8 @@ internal fun R4ShopScreen(
         val balance = if (currency == DepotCurrency.GOLD) ledger.gold else ledger.gems
         return when {
             !purchasesEnabled -> "Purchases are unavailable in this preview."
+            amount > 0 && (if (currency == DepotCurrency.GOLD) ledger.infiniteGold else ledger.infiniteGems) ->
+                "Turn off the test wallet to pay for equipment."
             !ledger.canSpendAccount(currency, amount) -> "Need ${amount - balance} more ${currency.label}."
             else -> null
         }

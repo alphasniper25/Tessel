@@ -283,58 +283,30 @@ class R4AccountInteractionTest {
         ui.onNodeWithTag("r4-crate-close").performClick()
     }
 
-    @Test fun shopAllowsOnlyTheMatchingInfiniteCurrencyAndRestoresNormalPrices() {
-        val ledgerFile = File(folder.root, "ledger.dat")
-        val wallet = LedgerStore(ledgerFile)
+    @Test fun shopRequiresRealCurrencyForPersistentEquipment() {
+        val wallet = LedgerStore(File(folder.root, "ledger.dat"))
         val now = 16L * 86_400_000
         val store = ArsenalStore(File(folder.root, "arsenal.dat"), wallet, { now }, { 0L })
         wallet.setTestWallet(gold = true, gems = false)
         ui.setContent {
             val ledger by wallet.state.collectAsState()
-            TesselTheme {
-                R4ShopScreen(store, ledger, 16, {}, canEarnRewards = false,
-                    clock = { now })
-            }
+            TesselTheme { R4ShopScreen(store, ledger, 16, {}, canEarnRewards = false, clock = { now }) }
         }
-
         ui.onNodeWithContentDescription("Gold balance, unlimited").assertIsDisplayed()
-        ui.onNodeWithContentDescription("Gems balance, 0").assertIsDisplayed()
         ui.onNodeWithTag("r4-daily-crate").assertIsNotEnabled()
         val featured = store.marketView(now).featured.first()
         ui.onNodeWithTag("r4-offer-${featured.productId}").performClick()
-        ui.onNodeWithTag("r4-buy-gear").assertIsEnabled().performClick()
-        ui.waitUntil(5_000) { store.state.value.items.size == 1 }
-        ui.onNodeWithTag("r4-offer-${featured.productId}").assertIsNotEnabled()
-        ui.onNodeWithText("Crates").performClick()
-        ui.onAllNodesWithText("Common–Mythic").onFirst().assertIsDisplayed()
-        ui.onNodeWithTag("r4-crate-103").performClick()
-        ui.onNodeWithTag("r4-buy-crates").assertIsNotEnabled()
-
-        ui.runOnIdle { wallet.setTestWallet(gold = false, gems = true) }
-        ui.onNodeWithTag("r4-buy-crates").assertIsEnabled().performClick()
-        ui.waitUntil(5_000) { store.state.value.items.size == 11 }
-        finishCrateReceipt()
-        ui.waitUntil(5_000) { store.pendingCrateReveal() == null }
-        ui.onNodeWithContentDescription("Gems balance, unlimited").assertIsDisplayed()
-        ui.onNodeWithContentDescription("Gold balance, 0").assertIsDisplayed()
-        ui.onNodeWithTag("r4-crate-101").performClick()
-        ui.onNodeWithTag("r4-buy-crates").assertIsNotEnabled()
+        ui.onNodeWithTag("r4-buy-gear").assertIsNotEnabled()
         ui.onNodeWithText("Close").performClick()
-        ui.onNodeWithText("Gear offers").performClick()
-        ui.onNodeWithTag("r4-refresh").performClick()
-        ui.onNodeWithTag("r4-confirm-refresh").assertIsEnabled()
-
-        ui.runOnIdle { wallet.setTestWallet(gold = false, gems = false) }
-        ui.onNodeWithTag("r4-confirm-refresh").assertIsNotEnabled()
-        assertEquals(0, wallet.state.value.gold)
-        assertEquals(0, wallet.state.value.gems)
-        val reloaded = LedgerStore(ledgerFile).state.value
-        assertEquals(0, reloaded.gold)
-        assertEquals(0, reloaded.gems)
-        assertEquals(11, reloaded.arsenalInventory?.items?.size)
+        ui.onNodeWithText("Crates").performClick()
+        ui.onNodeWithTag("r4-crate-103").performClick()
+        ui.runOnIdle { wallet.setTestWallet(gold = false, gems = true) }
+        ui.onNodeWithTag("r4-buy-crates").assertIsNotEnabled()
+        ui.onNodeWithContentDescription("Gems balance, unlimited").assertIsDisplayed()
+        assertTrue(store.state.value.items.isEmpty())
     }
 
-    @Test fun forgeShowsBothCurrenciesAndKeepsLockedModifiersWithAnUnlimitedWallet() {
+    @Test fun forgeRequiresRealCurrenciesAndKeepsLockedModifiers() {
         val ledgerFile = File(folder.root, "ledger.dat")
         val wallet = LedgerStore(ledgerFile)
         val item = ArsenalCatalog.generate(1, 21, ArsenalSlot.ENGINE, ArsenalRarity.RARE, modifierCount = 2)
@@ -353,6 +325,12 @@ class R4AccountInteractionTest {
         ui.runOnIdle { wallet.setTestWallet(gold = true, gems = true) }
         ui.onNodeWithText("${quote.gold} Gold", substring = true, useUnmergedTree = true).assertExists()
         ui.onNodeWithText("${quote.gems} Gem", substring = true, useUnmergedTree = true).assertExists()
+        ui.onNodeWithTag("forge-action-reroll").assertIsNotEnabled()
+        ui.runOnIdle {
+            wallet.setTestWallet(gold = false, gems = false)
+            wallet.grantTestCurrency(quote.gold, quote.gems)
+            wallet.settle()
+        }
         ui.onNodeWithTag("forge-action-reroll").assertIsEnabled().performClick()
         ui.onNodeWithTag("forge-confirm").assertDoesNotExist()
         ui.waitUntil(5_000) { store.state.value.items.getValue(item.id).durability == item.durability - 1 }

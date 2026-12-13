@@ -229,6 +229,8 @@ internal fun ForgeTestTools(
 
 internal fun forgeIssue(quote: ArsenalForgeQuote, ledger: Ledger): String? =
     quote.blocked ?: when {
+        (quote.gold > 0 && ledger.infiniteGold) || (quote.gems > 0 && ledger.infiniteGems) ->
+            "Turn off the test wallet to pay for Forge changes."
         !ledger.canSpendAccount(DepotCurrency.GOLD, quote.gold) -> "Need ${quote.gold - ledger.gold} more Gold."
         !ledger.canSpendAccount(DepotCurrency.GEMS, quote.gems) -> "Need ${quote.gems - ledger.gems} more Gems."
         else -> null
