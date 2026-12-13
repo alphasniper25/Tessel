@@ -106,6 +106,12 @@ class Snapshot {
     /** 0..1 progress of a revive in progress. */
     val revive = FloatArray(MAX_PLAYERS)
     val coins = IntArray(MAX_PLAYERS)
+    val xpLevel = IntArray(MAX_PLAYERS)
+    val xpPoints = IntArray(MAX_PLAYERS)
+    val xpProgress = IntArray(MAX_PLAYERS)
+    val xpCapacity = IntArray(dev.david.tessel.core.content.Upgrades.count)
+    val xpUseful = IntArray(dev.david.tessel.core.content.Upgrades.count)
+    val xpFlags = IntArray(dev.david.tessel.core.content.Upgrades.count)
     val earned = IntArray(MAX_PLAYERS)
     val kills = IntArray(MAX_PLAYERS)
     val points = IntArray(MAX_PLAYERS)

@@ -133,7 +133,7 @@ class Shop {
             // Refund legacy multishot; pre-evolution gun cards have a use in melee except these incompatible effects.
             for(u in 0 until Upgrades.count) if(!Upgrades.retainsPurchased(u,next,w.expandedSoloSkills) && pl.levels[p][u]>0){
                 // Refund actual spend; legacy saves estimate from uninflated base prices.
-                val xp = w.soloXp
+                val xp = w.xpFor(p)
                 val paid = pl.upgradeSpent[p][u]
                 if (xp != null) {
                     if (paid > 0) xp.refund(paid)
@@ -597,7 +597,7 @@ class Shop {
         return true
     }
 
-    fun canBuy(w: World, p: Int, slot: Int) = w.soloXp == null && p in 0 until w.playerCount && slot in 0 until SHOP_SLOTS &&
+    fun canBuy(w: World, p: Int, slot: Int) = w.xpFor(p) == null && p in 0 until w.playerCount && slot in 0 until SHOP_SLOTS &&
         !perkPending(p) && available(w,p,item(p,slot)) && !maxed(w, p, slot) && w.players.coins[p] >= price(w, p, slot)
 
     fun currentOffer(w: World, p: Int, slot: Int): CurrentOfferQuote? {
@@ -644,43 +644,43 @@ class Shop {
 
     internal fun xpRankGrade(w: World) = if (w.stage >= 5) CardRarity.LEGENDARY else CardRarity.EPIC
 
-    internal fun canBuyXpRank(w: World, id: Int): Boolean {
-        val wallet = w.soloXp ?: return false
-        return id in 0 until Upgrades.count && w.phase == Phase.SHOP && !perkPending(0) &&
-            !utility(w, id) && available(w, 0, id) && remainingLevels(w, 0, id) > 0 && wallet.unspent >= xpRankCost(id)
+    internal fun canBuyXpRank(w: World, id: Int, seat: Int = 0): Boolean {
+        val wallet = w.xpFor(seat) ?: return false
+        return id in 0 until Upgrades.count && w.phase == Phase.SHOP && !perkPending(seat) &&
+            !utility(w, id) && available(w, seat, id) && remainingLevels(w, seat, id) > 0 && wallet.unspent >= xpRankCost(id)
     }
 
-    internal fun buyXpRank(w: World, id: Int): Boolean {
-        if (!canBuyXpRank(w, id)) return false
-        val wallet = w.soloXp ?: return false
+    internal fun buyXpRank(w: World, id: Int, seat: Int = 0): Boolean {
+        if (!canBuyXpRank(w, id, seat)) return false
+        val wallet = w.xpFor(seat) ?: return false
         val cost = xpRankCost(id)
         if (!wallet.spend(cost)) return false
         val tier = if (utility(w, id)) CardRarity.COMMON else xpRankGrade(w)
-        if (!utility(w, id)) soloRankOrder[id] = ownedRarities(w, 0, id) + tier
-        rankTiers[0][tierIndex(id, tier)]++
-        if (!utility(w, id)) applyUpgrade(w.players, 0, id, 1, tier, null, expanded = true)
-        w.players.upgradeSpent[0][id] += cost
+        if (directPromotions(w)) soloRankOrder[id] = ownedRarities(w, seat, id) + tier
+        rankTiers[seat][tierIndex(id, tier)]++
+        if (!utility(w, id)) applyUpgrade(w.players, seat, id, 1, tier, null, expanded = true)
+        w.players.upgradeSpent[seat][id] += cost
         return true
     }
 
-    internal fun xpPromotion(w: World, id: Int): Int? {
-        if (w.soloXp == null || !directPromotionLane(w, 0, id)) return null
-        return ownedRarities(w, 0, id).indexOfFirst { it < CardRarity.LEGENDARY }.takeIf { it >= 0 }
+    internal fun xpPromotion(w: World, id: Int, seat: Int = 0): Int? {
+        if (w.xpFor(seat) == null || id !in 0 until Upgrades.count || !offered(w, seat, id) || utility(w, id)) return null
+        return ownedRarities(w, seat, id).indexOfFirst { it < CardRarity.LEGENDARY }.takeIf { it >= 0 }
     }
 
-    internal fun promoteXpRank(w: World, id: Int): Boolean {
-        val wallet = w.soloXp ?: return false
-        if (w.phase != Phase.SHOP || perkPending(0)) return false
-        val rank = xpPromotion(w, id) ?: return false
-        val ranks = ownedRarities(w, 0, id)
+    internal fun promoteXpRank(w: World, id: Int, seat: Int = 0): Boolean {
+        val wallet = w.xpFor(seat) ?: return false
+        if (w.phase != Phase.SHOP || perkPending(seat)) return false
+        val rank = xpPromotion(w, id, seat) ?: return false
+        val ranks = ownedRarities(w, seat, id)
         val from = ranks[rank]
         if (!wallet.spend(1)) return false
         val target = tiers[from.ordinal + 1]
-        rankTiers[0][tierIndex(id, from)]--
-        rankTiers[0][tierIndex(id, target)]++
-        soloRankOrder[id] = ranks.toMutableList().apply { set(rank, target) }
-        applyUpgrade(w.players, 0, id, 0, target, from, expanded = true)
-        w.players.upgradeSpent[0][id]++
+        rankTiers[seat][tierIndex(id, from)]--
+        rankTiers[seat][tierIndex(id, target)]++
+        if (directPromotions(w)) soloRankOrder[id] = ranks.toMutableList().apply { set(rank, target) }
+        applyUpgrade(w.players, seat, id, 0, target, from, expanded = true)
+        w.players.upgradeSpent[seat][id]++
         return true
     }
 
@@ -692,12 +692,12 @@ class Shop {
     fun healsLeft(p: Int) = Upgrades.HEALS_PER_SHOP - heals[p]
 
     fun canHeal(w: World, p: Int) =
-        p in 0 until w.playerCount && healsLeft(p) > 0 && w.players.hp[p] < w.players.maxHp[p] && (w.soloXp?.let { heals[p] == 0 } ?: (w.players.coins[p] >= healPrice(w,p)))
+        p in 0 until w.playerCount && healsLeft(p) > 0 && w.players.hp[p] < w.players.maxHp[p] && (w.xpFor(p)?.let { heals[p] == 0 } ?: (w.players.coins[p] >= healPrice(w,p)))
 
     fun heal(w: World, p: Int): Boolean {
         if (!canHeal(w, p)) return false
         val pl = w.players
-        if (w.soloXp == null) pl.coins[p] -= healPrice(w,p)
+        if (w.xpFor(p) == null) pl.coins[p] -= healPrice(w,p)
         pl.hp[p] = min(pl.hp[p] + healAmount(w, p), pl.maxHp[p])
         heals[p]++
         return true

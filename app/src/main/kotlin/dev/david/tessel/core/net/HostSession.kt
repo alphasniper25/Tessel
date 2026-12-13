@@ -167,6 +167,13 @@ class HostSession(private val world: World, private val send: (player: Int, byte
                         false
                     }
                     Wire.ACTIVATE_TECHNIQUE -> {if(linked and (1 shl player)!=0&&allowTechnique()&&arg==world.players.evolution[player].ordinal && world.activateTechnique(player))nextSendNanos[player]=0L;false}
+                    Wire.BUY_XP_RANK, Wire.PROMOTE_XP_RANK -> {
+                        val wallet = world.xpFor(player)
+                        if (buf.remaining() != 3 || wallet == null) false
+                        else if (buf.get().toInt() != world.stage || buf.short.toInt() != wallet.unspent) false
+                        else if (kind == Wire.BUY_XP_RANK) world.shop.buyXpRank(world, arg, player)
+                        else world.shop.promoteXpRank(world, arg, player)
+                    }
                     Wire.HEAL -> world.shop.heal(world, player)
                     Wire.REROLL -> world.shop.reroll(world, player)
                     Wire.READY -> { if(arg==0||arg==1)setReady(player,arg==0); false }
@@ -387,7 +394,8 @@ class HostSession(private val world: World, private val send: (player: Int, byte
 
     private fun isShopAction(kind: Int) = when (kind) {
         in runTrackActions -> true
-        Wire.BUY, Wire.HEAL, Wire.REROLL, Wire.PERK, Wire.LOCK_CARD, Wire.UNLOCK_CARD, Wire.BUY_SKILL -> true
+        Wire.BUY, Wire.HEAL, Wire.REROLL, Wire.PERK, Wire.LOCK_CARD, Wire.UNLOCK_CARD, Wire.BUY_SKILL,
+        Wire.BUY_XP_RANK, Wire.PROMOTE_XP_RANK -> true
         else -> false
     }
 

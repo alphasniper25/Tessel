@@ -1,5 +1,7 @@
 package dev.david.tessel.core.net
 
+import dev.david.tessel.core.content.Upgrades
+
 import dev.david.tessel.core.content.TankEvolution
 import dev.david.tessel.core.content.Bestiary
 import dev.david.tessel.core.content.Difficulty
@@ -128,6 +130,10 @@ object Protocol {
             buf.put(flags.toByte())
             buf.put((pl.revive[p] * 255 / w.reviveTicks()).coerceIn(0, 255).toByte())
             buf.putInt(pl.coins[p])
+            val xp = w.xpFor(p)
+            buf.putShort((xp?.level ?: 0).toShort())
+            buf.putShort((xp?.unspent ?: 0).toShort())
+            buf.put(((xp?.progress() ?: 0f) * 255).toInt().toByte())
             buf.putInt(pl.earned[p])
             buf.putInt(pl.kills[p])
             buf.putFloat(pl.moveSpeed(p) * w.contractSpeed(p))
@@ -224,6 +230,14 @@ object Protocol {
         buf.put((if (inShop) 1 else 0).toByte())
         if (inShop) {
             val s = w.shop
+            if (w.xpFor(forPlayer) != null) for (id in 0 until Upgrades.count) {
+                val offered = s.offered(w, forPlayer, id)
+                buf.put((if (offered) s.structuralCapacity(w, forPlayer, id) else 0).toByte())
+                buf.put((if (offered) s.remainingLevels(w, forPlayer, id) else 0).toByte())
+                val flags = (if (s.canBuyXpRank(w,id,forPlayer)) 1 else 0) or
+                    (if (!s.perkPending(forPlayer) && s.xpPromotion(w,id,forPlayer) != null) 2 else 0)
+                buf.put(flags.toByte())
+            }
             for (slot in 0 until SHOP_SLOTS) {
                 val u = s.item(forPlayer, slot)
                 buf.putShort(s.raw(forPlayer, slot).toShort())
@@ -421,6 +435,9 @@ object Protocol {
             s.tankMode[p]=(f ushr 2 and 3).also{require(it<=2)}
             s.revive[p] = (buf.get().toInt() and 0xFF) / 255f
             s.coins[p] = buf.int
+            s.xpLevel[p] = buf.short.toInt().also { require(it in 0..512) }
+            s.xpPoints[p] = buf.short.toInt().also { require(it in 0..(s.xpLevel[p]-1).coerceAtLeast(0)) }
+            s.xpProgress[p] = buf.get().toInt() and 255
             s.earned[p] = buf.int
             s.kills[p] = buf.int
             s.moveSpeed[p] = buf.float
@@ -516,7 +533,15 @@ object Protocol {
 
         s.hasShop = buf.get().toInt() != 0
         s.runLayers = dev.david.tessel.core.content.RunLayers.EMPTY
+        s.xpCapacity.fill(0)
+        s.xpUseful.fill(0)
+        s.xpFlags.fill(0)
         if (s.hasShop) {
+            if ((0 until s.playerCount).any { s.xpLevel[it] > 0 }) for (id in 0 until Upgrades.count) {
+                s.xpCapacity[id] = buf.get().toInt().also { require(it in 0..127) }
+                s.xpUseful[id] = buf.get().toInt().also { require(it in 0..s.xpCapacity[id]) }
+                s.xpFlags[id] = buf.get().toInt().also { require(it in 0..3) }
+            }
             for (slot in 0 until SHOP_SLOTS) {
                 val raw = buf.short.toInt()
                 s.shopItem[slot] = CardCode.item(raw)

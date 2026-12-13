@@ -314,6 +314,10 @@ class ClientSession(val me: Int, private var players: Int, private val send: (By
         send(Wire.action(kind, arg), false)
     }
 
+    fun spendXp(id: Int, promote: Boolean, stage: Int, unspent: Int) {
+        send(Wire.xpAction(if (promote) Wire.PROMOTE_XP_RANK else Wire.BUY_XP_RANK, id, stage, unspent), false)
+    }
+
     /** Fills [view] for drawing at [nowNanos]. */
     fun frame(nowNanos: Long) {
         val top = latest ?: return

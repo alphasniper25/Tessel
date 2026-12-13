@@ -68,8 +68,8 @@ internal fun RunSkillTable(
                             Type.subhead, c.ink, maxLines = 1)
                         Text(action.effect, Type.footnote, c.ink2, maxLines = 2)
                     }
-                    SecondaryButton("Rank Ã‚Â· ${action.cost} SP", { spend(action.id, false) }, enabled = action.canBuy)
-                    if (action.canPromote) {
+                    SecondaryButton("Rank Ã‚Â· ${action.cost} SP", { spend(action.id, false) }, enabled = action.canBuy && !shop.selfReady)
+                    if (action.canPromote && !shop.selfReady) {
                         SecondaryButton("Improve Ã‚Â· 1 SP", { spend(action.id, true) })
                     }
                 }
@@ -77,8 +77,8 @@ internal fun RunSkillTable(
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             DepotAction("Save and leave", save, Modifier.weight(1f).height(42.dp))
-            DepotAction("Repair +${shop.healAmount}", heal, Modifier.weight(1f).height(42.dp), enabled = shop.canHeal)
-            DepotAction("Next stage", advance, Modifier.weight(1f).height(42.dp), enabled = shop.perkOffers.isEmpty(), primary = true)
+            DepotAction("Repair +${shop.healAmount}", heal, Modifier.weight(1f).height(42.dp), enabled = shop.canHeal && !shop.selfReady)
+            DepotAction(if (!shop.coop) "Next stage" else if (shop.selfReady) "Cancel ready" else "Ready", advance, Modifier.weight(1f).height(42.dp), enabled = shop.perkOffers.isEmpty(), primary = true)
         }
     }
 }

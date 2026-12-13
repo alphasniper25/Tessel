@@ -131,7 +131,7 @@ class Hud(private val density: Float, fontScale: Float) {
     }
 
     private val clearLabel=Paint(Paint.ANTI_ALIAS_FLAG).apply{textAlign=Paint.Align.CENTER;typeface=android.graphics.Typeface.DEFAULT_BOLD}
-    fun draw(canvas: Canvas, w: World, palette: Palette, insetLeft: Int, insetTop: Int, insetRight: Int, me: Int, now: Long) {
+    fun draw(canvas: Canvas, w: World, palette: Palette, insetLeft: Int, insetTop: Int, insetRight: Int, me: Int, now: Long, snapshot: dev.david.tessel.core.net.Snapshot? = null) {
         safe=ScreenFit.safe(canvas.width,canvas.height,insetLeft,insetTop,insetRight)
         centerWidth=ScreenFit.hudCenterWidth(safe,density)
         centerX=(safe.left+safe.right)*.5f
@@ -149,9 +149,12 @@ class Hud(private val density: Float, fontScale: Float) {
         val top = insetTop + 18f * density
 
         val coinRow = top + 6f * density
-        val runXp = w.soloXp
+        val runXp = w.xpFor(me)
+        val level = snapshot?.xpLevel?.get(me) ?: runXp?.level ?: 0
+        val points = snapshot?.xpPoints?.get(me) ?: runXp?.unspent ?: 0
+        val progress = snapshot?.xpProgress?.get(me)?.div(255f) ?: runXp?.progress() ?: 0f
         number.color = palette.ink
-        if (runXp == null) {
+        if (level == 0) {
             fill.color = palette.coin
             canvas.drawCircle(left + 6f * density, coinRow, 6f * density, fill)
             buf.clear().putGrouped(pl.coins[me])
@@ -159,14 +162,14 @@ class Hud(private val density: Float, fontScale: Float) {
         } else {
             val width = minOf(106f * density, safe.width * .20f)
             note.color = palette.ink
-            canvas.drawText("LV ${runXp.level} · ${runXp.unspent} SP", left, coinRow, note)
+            canvas.drawText("LV $level · $points SP", left, coinRow, note)
             val barTop = coinRow + 4f * density
             fill.color = palette.ink
             fill.alpha = 50
             canvas.drawRect(left, barTop, left + width, barTop + 3f * density, fill)
             fill.color = palette.coin
             fill.alpha = 255
-            canvas.drawRect(left, barTop, left + width * runXp.progress(), barTop + 3f * density, fill)
+            canvas.drawRect(left, barTop, left + width * progress, barTop + 3f * density, fill)
         }
 
         if (practice) return

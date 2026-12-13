@@ -323,6 +323,16 @@ class Renderer(private val density: Float, palette: Palette) {
             canvas.drawLine(x0, y, x1, y, floorPaint)
             gy++
         }
+
+        // Draw the real arena boundary, even when only one edge of the arena is visible.
+        floorPaint.color = palette.ink
+        floorPaint.alpha = 92
+        floorPaint.strokeWidth = maxOf(1f, 1.5f * density)
+        canvas.drawLine(view.left, y0, view.left, y1, floorPaint)
+        canvas.drawLine(view.right, y0, view.right, y1, floorPaint)
+        canvas.drawLine(x0, view.top, x1, view.top, floorPaint)
+        canvas.drawLine(x0, view.bottom, x1, view.bottom, floorPaint)
+        floorPaint.alpha = 255
     }
 
     fun setStats(stats: FrameStats, enemies: Int, bullets: Int) {

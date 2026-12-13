@@ -112,12 +112,18 @@ internal fun PlayerProfileScreen(
                         Text("Google Play",Type.subhead,c.ink);Text("Not published · planned",Type.footnote,c.ink3)
                     }
                 }
-                Text("Settings & progress",Type.headline,c.ink)
-                SecondaryButton("Settings",onSettings,Modifier.fillMaxWidth())
-                if(onDeveloper!=null)SecondaryButton("Developer Options",onDeveloper,Modifier.fillMaxWidth())
-                SecondaryButton("Statistics",onStats,Modifier.fillMaxWidth())
                 Text("${ledger.walletBalanceLabel(DepotCurrency.GOLD)} Gold · ${ledger.walletBalanceLabel(DepotCurrency.GEMS)} Gems",Type.footnote,c.ink2)
             }
+        }
+        if (keyboardHeight == 0) Row(
+            Modifier.fillMaxWidth().padding(bottom = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            DepotAction("Settings", onSettings, Modifier.weight(1f).height(42.dp))
+            if (onDeveloper != null) {
+                DepotAction("Developer Options", onDeveloper, Modifier.weight(1f).height(42.dp))
+            }
+            DepotAction("Statistics", onStats, Modifier.weight(1f).height(42.dp))
         }
     }
 }

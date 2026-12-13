@@ -103,13 +103,19 @@ class Checkpoint(
     internal val coopLoadouts = Array(MAX_PLAYERS) { ArsenalLoadout.EMPTY }
     internal val coopContracts = arrayOfNulls<StageContract>(MAX_PLAYERS)
 
-    internal var soloXp: RunXpProgress? = null
+    internal val runXp = arrayOfNulls<RunXpProgress>(MAX_PLAYERS)
 
     fun write(): ByteArray {
-        val wallet = soloXp ?: return writeBody()
-        require(players == 1)
-        val data = wallet.encode()
-        return byteArrayOf(88, 80, 1, data.size.toByte()) + data + writeBody()
+        if (runXp.all { it == null }) return writeBody()
+        val payloads = (0 until players).map { checkNotNull(runXp[it]).encode() }
+        val body = writeBody()
+        return ByteBuffer.allocate(4 + payloads.sumOf { it.size } + body.size).apply {
+            put(88).put(80)
+            if (players == 1) put(1).put(payloads.single().size.toByte())
+            else put(2).put(players.toByte())
+            payloads.forEach { put(it) }
+            put(body)
+        }.array()
     }
 
     private fun writeBody(): ByteArray {
@@ -272,13 +278,21 @@ class Checkpoint(
         fun read(bytes: ByteArray): Checkpoint? {
             if(bytes.size>32768)return null
             if (bytes.size >= 4 && bytes[0] == 88.toByte() && bytes[1] == 80.toByte()) {
-                val end = 4 + (bytes[3].toInt() and 255)
-                if (bytes[2] != 1.toByte() || end + 2 > bytes.size) return null
+                val marker = bytes[3].toInt() and 255
+                val count = when (bytes[2].toInt()) {
+                    1 -> if (marker == 32) 1 else return null
+                    2 -> if (marker in 2..MAX_PLAYERS) marker else return null
+                    else -> return null
+                }
+                val end = 4 + 32 * count
+                if (end + 2 > bytes.size) return null
                 if (bytes[end] == 88.toByte() && bytes[end + 1] == 80.toByte()) return null
-                val wallet = RunXpProgress.decode(bytes.copyOfRange(4, end)) ?: return null
+                val wallets = List(count) { seat ->
+                    RunXpProgress.decode(bytes.copyOfRange(4 + seat * 32, 36 + seat * 32)) ?: return null
+                }
                 val checkpoint = read(bytes.copyOfRange(end, bytes.size)) ?: return null
-                if (checkpoint.players != 1 || checkpoint.soloXp != null) return null
-                checkpoint.soloXp = wallet
+                if (checkpoint.players != count || checkpoint.runXp.any { it != null }) return null
+                for ((seat, wallet) in wallets.withIndex()) checkpoint.runXp[seat] = wallet
                 return checkpoint
             }
             if (bytes.size >= 7 && bytes[0].toInt() == 84 && bytes[1].toInt() == 80) {

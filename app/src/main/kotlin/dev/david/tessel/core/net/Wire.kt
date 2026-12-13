@@ -10,7 +10,7 @@ import java.nio.ByteOrder
  * layout below changes; mismatched phones then refuse each other politely.
  */
 object Wire {
-    const val VERSION = 40 // Full campaign tree and shop data for both peers.
+    const val VERSION = 41 // Per-seat campaign XP and authoritative skill purchases.
 
     const val HELLO = 1
     const val START = 2
@@ -89,6 +89,8 @@ object Wire {
     }
     const val BUY_RUN_TRACK = 32 // one action per GeneralTrack, argument is the expected rank
     // Actions a client asks the host for.
+    const val BUY_XP_RANK = 28
+    const val PROMOTE_XP_RANK = 29
     const val BUY = 1
     const val HEAL = 2
     const val REROLL = 3
@@ -280,6 +282,15 @@ object Wire {
         begin(buf, ACTION)
         buf.put(kind.toByte())
         buf.put(arg.toByte())
+        return finish(buf)
+    }
+
+    fun xpAction(kind: Int, id: Int, stage: Int, unspent: Int): ByteArray {
+        require(kind == BUY_XP_RANK || kind == PROMOTE_XP_RANK)
+        require(id in 0 until dev.david.tessel.core.content.Upgrades.count && stage in 1..50 && unspent in 1..511)
+        val buf = buffer(9)
+        begin(buf, ACTION)
+        buf.put(kind.toByte()).put(id.toByte()).put(stage.toByte()).putShort(unspent.toShort())
         return finish(buf)
     }
 

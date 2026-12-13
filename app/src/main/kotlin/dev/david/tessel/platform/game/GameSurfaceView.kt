@@ -809,6 +809,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         }
         dropCoop()
         world.restore(saved.checkpoint, SystemClock.elapsedRealtimeNanos(),allowArsenal=true) { it == HOST_PLAYER }
+        if (world.soloXp == null) hud.notice("Legacy saved campaign · coins retained", SystemClock.uptimeMillis())
         val pilot = world.players
         val frame = pilot.evolution[0]
         if (frame in loadouts) ledger?.state?.value?.let { account ->
@@ -842,7 +843,10 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             world.startDuel(players, SystemClock.elapsedRealtimeNanos(), duel)
         } else {
             world.reset(players = players, seed = SystemClock.elapsedRealtimeNanos(), difficulty = difficulty)
-            if (!trainingRoom) world.enableCoopCampaignSkills()
+            if (!trainingRoom) {
+                world.enableCoopCampaignSkills()
+                world.enableCampaignXp()
+            }
             for (p in 0 until players) {
                 val choice = choices.getOrNull(p) ?: LobbyChoice()
                 world.players.chooseCharacter(p, choice.character, difficulty.bonusHp)
@@ -875,6 +879,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         dropCoop()
         becomeRole(Role.HOST)
         world.restore(saved, SystemClock.elapsedRealtimeNanos()) { it == HOST_PLAYER || seated.getOrElse(it) { false } }
+        if (world.xpFor(HOST_PLAYER) == null) hud.notice("Legacy saved campaign · coins retained", SystemClock.uptimeMillis())
         includeLocalGates()
         for (p in 1 until world.playerCount) world.remote[p] = true
         host = HostSession(world, link::send).also {
@@ -1062,7 +1067,13 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     }
 
     fun spendRunSkill(id: Int, promote: Boolean) = onGameThread {
-        if (current != Mode.SHOP || playingAs != Role.SOLO) return@onGameThread
+        if (current != Mode.SHOP || id !in 0 until Upgrades.count) return@onGameThread
+        val shop = shopFlow.value ?: return@onGameThread
+        if (shop.selfReady || shop.runLevel == null || shop.skillPoints <= 0) return@onGameThread
+        if (playingAs == Role.CLIENT) {
+            client?.spendXp(id, promote, shop.stage, shop.skillPoints)
+            return@onGameThread
+        }
         val changed = if (promote) world.shop.promoteXpRank(world, id) else world.shop.buyXpRank(world, id)
         if (changed) {
             keep()
@@ -1496,7 +1507,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
                     if (inEnemyTrial && shown.enemyAiDiagnosticsEnabled) enemyAiOverlay.draw(canvas, shown, viewport)
                     val inset = cutout
                     hud.names = names
-                    hud.draw(canvas, shown, renderer.palette, inset.left, inset.top, inset.right, me, now)
+                    hud.draw(canvas, shown, renderer.palette, inset.left, inset.top, inset.right, me, now, if (playingAs == Role.CLIENT) c?.latest else null)
                 }
             } finally {
                 holder.unlockCanvasAndPost(canvas)
@@ -2020,7 +2031,10 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             world.startDuel(world.playerCount, SystemClock.elapsedRealtimeNanos(), setup)
         } else {
             world.reset(players = world.playerCount, seed = SystemClock.elapsedRealtimeNanos(), difficulty = world.difficulty)
-            if (!trainingFlow.value) world.enableCoopCampaignSkills()
+            if (!trainingFlow.value) {
+                world.enableCoopCampaignSkills()
+                world.enableCampaignXp()
+            }
             for (p in 0 until world.playerCount) {
                 world.players.chooseCharacter(p, characters[p], world.difficulty.bonusHp)
                 world.players.missionMask[p] = masks[p]
@@ -2161,9 +2175,9 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             arsenal = s.arsenalRunSummary(world, me),
             classPreviewEquipment = pl.arsenalLoadouts[me],
             classPreviewFinishes = pl.finishes[me].toList(),
-            runLevel = world.soloXp?.level,
-            skillPoints = world.soloXp?.unspent ?: 0,
-            skillRanks = if (world.soloXp == null) emptyList() else (0 until Upgrades.count).filter {
+            runLevel = world.xpFor(me)?.level,
+            skillPoints = world.xpFor(me)?.unspent ?: 0,
+            skillRanks = if (world.xpFor(me) == null) emptyList() else (0 until Upgrades.count).filter {
                 s.offered(world, me, it)
             }.map { id ->
                 val frame = pl.evolution[me]
@@ -2171,7 +2185,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
                     Upgrades.offerBlurb(id, 1, frame, s.xpRankGrade(world), true),
                     s.ownedRanks(world, me, id), s.structuralCapacity(world, me, id),
                     s.remainingLevels(world, me, id), s.xpRankCost(id), s.canBuyXpRank(world, id),
-                    s.xpPromotion(world, id) != null && !s.perkPending(me) && (world.soloXp?.unspent ?: 0) > 0)
+                    s.xpPromotion(world, id) != null && !s.perkPending(me) && (world.xpFor(me)?.unspent ?: 0) > 0)
             },
             contractDifficulty = world.difficulty.takeIf {
                 (playingAs == Role.SOLO || world.coopContractsAllowed) && contractAvailable()
@@ -2191,6 +2205,11 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             lastGateSync = now
         }
         var key = s.coins[me] * 31 + s.hp[me]
+        key = 31 * key + s.xpLevel[me]
+        key = 31 * key + s.xpPoints[me]
+        for (i in s.xpCapacity.indices) {
+            key = 31 * key + s.xpCapacity[i] * 17 + s.xpUseful[i] * 7 + s.xpFlags[i]
+        }
         key = key * 31 + s.ready
         key = key * 31 + s.healsLeft
         key = key * 31 + s.healAmount
@@ -2286,6 +2305,18 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             frame=s.evolution[me],ability=s.ability,character=s.character[me],look=s.appearance[me],
             classPreviewEquipment = client?.view?.players?.arsenalLoadouts?.get(me) ?: ArsenalLoadout.EMPTY,
             classPreviewFinishes = s.finishes[me].toList(),
+            runLevel = s.xpLevel[me].takeIf { it > 0 },
+            skillPoints = s.xpPoints[me],
+            skillRanks = if (s.xpLevel[me] == 0) emptyList() else (0 until Upgrades.count).filter {
+                s.xpCapacity[it] > 0
+            }.map { id ->
+                val frame = s.evolution[me]
+                val tier = if (s.stage >= 5) CardRarity.LEGENDARY else CardRarity.EPIC
+                SkillRankView(id, Upgrades.cardName(id, frame, Upgrades.isUtility(id)),
+                    Upgrades.offerBlurb(id, 1, frame, tier, true),
+                    s.ability?.ranks?.getOrNull(id) ?: 0, s.xpCapacity[id], s.xpUseful[id],
+                    world.shop.xpRankCost(id), s.xpFlags[id] and 1 != 0, s.xpFlags[id] and 2 != 0 && s.xpPoints[me] > 0)
+            },
             contractDifficulty = s.difficulty.takeIf {
                 s.ability?.contractsOffered == true && campaignId != null && !excludedCampaign && !trainingFlow.value
             },
