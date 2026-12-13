@@ -952,7 +952,7 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
                 Wire.campaignAction(bytes,from)?.let{campaignPacket(from,it);return@post}
             }
             when (playingAs) {
-                Role.HOST -> host?.receive(from, bytes, arrived)
+                Role.HOST -> telemetry.hostSkillPacket(world, from, bytes) { host?.receive(from, bytes, arrived) }
                 Role.CLIENT -> fromHost(bytes, arrived)
                 Role.SOLO -> Unit
             }
@@ -1069,12 +1069,19 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     fun spendRunSkill(id: Int, promote: Boolean) = onGameThread {
         if (current != Mode.SHOP || id !in 0 until Upgrades.count) return@onGameThread
         val shop = shopFlow.value ?: return@onGameThread
-        if (shop.selfReady || shop.runLevel == null || shop.skillPoints <= 0) return@onGameThread
+        if (shop.runLevel == null) return@onGameThread
         if (playingAs == Role.CLIENT) {
-            client?.spendXp(id, promote, shop.stage, shop.skillPoints)
+            telemetry.guestSkillAttempt(client?.latest, me, id, promote)
+            if (!shop.selfReady && shop.skillPoints > 0) client?.spendXp(id, promote, shop.stage, shop.skillPoints)
             return@onGameThread
         }
-        val changed = if (promote) world.shop.promoteXpRank(world, id) else world.shop.buyXpRank(world, id)
+        var changed = false
+        telemetry.observeSkill(world, HOST_PLAYER, id, promote, "local",
+            packetRejection = "ready".takeIf { shop.selfReady }) {
+            if (!shop.selfReady) {
+                changed = if (promote) world.shop.promoteXpRank(world, id) else world.shop.buyXpRank(world, id)
+            }
+        }
         if (changed) {
             keep()
             publishShop()
@@ -2186,7 +2193,8 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
                     s.ownedRanks(world, me, id), s.structuralCapacity(world, me, id),
                     s.remainingLevels(world, me, id), s.xpRankCost(id), s.canBuyXpRank(world, id),
                     s.xpPromotion(world, id) != null && !s.perkPending(me) && (world.xpFor(me)?.unspent ?: 0) > 0,
-                    ability.xpPreviews.getOrNull(id))
+                    ability.xpPreviews.getOrNull(id),
+                    ArsenalUpgradeOpportunities.extraRanks(pl.arsenalLoadouts[me], frame, id))
             },
             contractDifficulty = world.difficulty.takeIf {
                 (playingAs == Role.SOLO || world.coopContractsAllowed) && contractAvailable()
@@ -2318,7 +2326,10 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
                     Upgrades.offerBlurb(id, 1, frame, tier, true),
                     s.ability?.ranks?.getOrNull(id) ?: 0, s.xpCapacity[id], s.xpUseful[id],
                     world.shop.xpRankCost(id), s.xpFlags[id] and 1 != 0, s.xpFlags[id] and 2 != 0 && s.xpPoints[me] > 0,
-                    s.xpPreviews.getOrNull(id))
+                    s.xpPreviews.getOrNull(id),
+                    client?.view?.players?.arsenalLoadouts?.get(me)?.let {
+                        ArsenalUpgradeOpportunities.extraRanks(it, frame, id)
+                    })
             },
             contractDifficulty = s.difficulty.takeIf {
                 s.ability?.contractsOffered == true && campaignId != null && !excludedCampaign && !trainingFlow.value

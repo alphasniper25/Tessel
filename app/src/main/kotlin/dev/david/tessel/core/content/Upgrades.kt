@@ -109,7 +109,7 @@ object Upgrades {
     val count get() = defs.size
     private val retiredXpSkills = setOf(FIELD_MEDIC, AFTERBURNER, TITAN_PLATING, CORE_BREAKER,
         UPGRADE_LUCK, FREE_REROLL, SCAVENGER, PHASE_CAPACITOR, GUARDIAN_KIT, DAMAGE_RESISTANCE, PICKUP_EFFICIENCY)
-    internal fun offeredForXp(id: Int) = id in 0 until count && id !in retiredXpSkills
+    internal fun offeredForXp(id: Int) = id in 0 until count && !isReserve(id) && id !in retiredXpSkills
     internal fun xpName(id: Int, frame: TankEvolution): String = when {
         id == WEALTH -> "Growth"
         id == PIERCE && !frame.drones -> "Penetration"

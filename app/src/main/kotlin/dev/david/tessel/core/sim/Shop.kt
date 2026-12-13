@@ -465,7 +465,9 @@ class Shop {
             val limit = if (legacyLock || directPromotions(w)) capacity else (1..capacity).count { Upgrades.utilityStage(it) <= w.stage }
             return (limit - ownedRanks(w, p, upgrade)).coerceAtLeast(0)
         }
-        val limit = if (w.expandedSoloSkills && !legacyLock && !directPromotions(w)) Upgrades.soloRankLimit(capacity, w.stage) else capacity
+        val limit = if (w.xpFor(p) == null && w.expandedSoloSkills && !legacyLock && !directPromotions(w)) {
+            Upgrades.soloRankLimit(capacity, w.stage)
+        } else capacity
         return w.players.usefulCardLevels(p, upgrade, (limit - w.players.levels[p][upgrade]).coerceAtLeast(0),
             w.expandedSoloSkills)
     }
@@ -480,7 +482,8 @@ class Shop {
                 Upgrades.offered(it,player.evolution[p]) && remainingLevels(w,p,it) > 0 }
     }
     internal fun available(w: World,p: Int,id: Int) = offered(w,p,id) &&
-        (if (directPromotions(w)) true
+        (if (w.xpFor(p) != null) Upgrades.offeredForXp(id)
+        else if (directPromotions(w)) true
         else if (utility(w, id)) w.stage >= Upgrades.utilityStage(1)
         else Upgrades.availableAt(id,w.stage) || (Upgrades.isReserve(id) && reservesOpen(w,p)))
 

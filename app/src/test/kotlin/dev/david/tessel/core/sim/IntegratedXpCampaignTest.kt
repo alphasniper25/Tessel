@@ -1,11 +1,59 @@
 package dev.david.tessel.core.sim
 
+import dev.david.tessel.core.content.ArsenalUpgradeOpportunities
 import dev.david.tessel.core.content.Difficulty
+import dev.david.tessel.core.content.TankEvolution
+import dev.david.tessel.core.equipment.ArsenalCatalog
+import dev.david.tessel.core.equipment.ArsenalLoadout
+import dev.david.tessel.core.equipment.ArsenalRarity
+import dev.david.tessel.core.equipment.ArsenalRunProgress
+import dev.david.tessel.core.equipment.ArsenalSlot
 import dev.david.tessel.core.content.Upgrades
 import org.junit.Assert.*
 import org.junit.Test
 
 class IntegratedXpCampaignTest {
+    @Test fun ordinaryXpRanksUseTheFullEquipmentCapInTheSameShop() {
+        val w = World(117)
+        w.reset(2, 117, Difficulty.IMPOSSIBLE)
+        w.enableCoopCampaignSkills()
+        w.enableCampaignXp()
+        val ammo = (1L..500L).asSequence().map { seed ->
+            ArsenalCatalog.generate(seed, seed, ArsenalSlot.AMMO, ArsenalRarity.MYTHIC)
+        }.first { ArsenalUpgradeOpportunities.affinityFor(it, TankEvolution.BASIC) == Upgrades.DAMAGE }
+        w.players.applyArsenal(1, ArsenalLoadout(listOf(ammo)), false, ArsenalRunProgress.EMPTY)
+        w.adopt(1, 1, Phase.SHOP, 0, 2, w.difficulty, -1, 0f)
+        w.shop.open(w)
+        val wallet = checkNotNull(w.xpFor(1))
+        val id = Upgrades.DAMAGE
+        assertEquals(19, w.shop.structuralCapacity(w, 1, id))
+        assertEquals(19, w.shop.remainingLevels(w, 1, id))
+        wallet.award((1..10).sumOf(RunXpProgress::threshold))
+        assertEquals(10, wallet.unspent)
+        repeat(10) {
+            val damage = w.players.damage(1)
+            assertTrue(w.shop.buyXpRank(w, id, 1))
+            assertTrue(w.players.damage(1) > damage)
+        }
+        assertEquals(10, w.shop.ownedRanks(w, 1, id))
+        assertEquals(9, w.shop.remainingLevels(w, 1, id))
+        assertEquals(0, wallet.unspent)
+        assertFalse(w.shop.buyXpRank(w, id, 1))
+        wallet.award((11..20).sumOf(RunXpProgress::threshold))
+        repeat(9) { assertTrue(w.shop.buyXpRank(w, id, 1)) }
+        assertEquals(0, w.shop.remainingLevels(w, 1, id))
+        assertFalse(w.shop.buyXpRank(w, id, 1))
+        assertEquals(1, wallet.unspent)
+        assertEquals(0, w.players.levels[0][id])
+    }
+
+    @Test fun xpCatalogDoesNotExposeAnyLegacyReserveOrShopUtility() {
+        for (id in listOf(Upgrades.RESERVE_POWER, Upgrades.RESERVE_HULL, Upgrades.RESERVE_DRIVE,
+            Upgrades.UPGRADE_LUCK, Upgrades.FREE_REROLL)) {
+            assertFalse(Upgrades.offeredForXp(id))
+        }
+    }
+
     @Test fun rankSpendingUsesNativePowerAndRoundTripsInTheActualCheckpoint() {
         val w = World(19)
         w.reset(1, 19, Difficulty.NORMAL)

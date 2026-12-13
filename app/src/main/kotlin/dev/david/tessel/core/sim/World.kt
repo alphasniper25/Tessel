@@ -100,6 +100,7 @@ class World(seed: Long = 1L) {
     internal var sessionSeed = seed
         private set
     internal var combatTelemetry: CombatTelemetry? = null
+    internal var xpAwardTelemetry: ((Int, String, Long, Int, Int) -> Unit)? = null
     private val critRng = Rng(seed xor 0x43524954L)
     val events = Events()
     val players = PlayerState()
@@ -2127,7 +2128,7 @@ class World(seed: Long = 1L) {
         if (xpFor(p) != null && value > 0) {
             val growth = teamGrowth()
             for (seat in 0 until playerCount) if (pl.present[seat]) {
-                xpFor(seat)?.award(pickupXp(pl, seat, growth))
+                awardCampaignXp(seat, pickupXp(pl, seat, growth), "pickup")
             }
         }
         val n = presentCount()
@@ -2175,10 +2176,19 @@ class World(seed: Long = 1L) {
     private fun shareCombatXp(base: Long, boss: Boolean = false) {
         val growth = teamGrowth()
         for (seat in 0 until playerCount) if (players.present[seat]) {
-            val wallet = xpFor(seat) ?: continue
-            val reward = combatXp(players, seat, base, growth)
-            if (boss) wallet.settleBoss(stage, reward) else wallet.award(reward)
+            if (xpFor(seat) == null) continue
+            awardCampaignXp(seat, combatXp(players, seat, base, growth), if (boss) "boss" else "enemy", boss)
         }
+    }
+
+    private fun awardCampaignXp(seat: Int, reward: Long, source: String, boss: Boolean = false) {
+        val wallet = xpFor(seat) ?: return
+        val levelBefore = wallet.level
+        val pointsBefore = wallet.unspent
+        if (boss) {
+            if (!wallet.settleBoss(stage, reward)) return
+        } else wallet.award(reward)
+        xpAwardTelemetry?.invoke(seat, source, reward, levelBefore, pointsBefore)
     }
 
     /** Opens the shop only after the arena is empty and the quiet delay has elapsed. */

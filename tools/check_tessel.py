@@ -30,6 +30,18 @@ ANDROID_WIRE_40 = {
 }
 
 
+# Exact Android sources shipped in signed Experimental Build 116 (044f03b).
+# This branch retains Wire 42 verbatim; server and relay checks keep the original pins.
+ANDROID_BUILD_116 = {
+    KT + "core/net/ClientSession.kt": "e57ca79359d90010178f4c22d82cbeb6d08fd224c84017f3ea4532ff0e0f4482",
+    KT + "core/net/HostSession.kt": "3976b6aa17b6283307ee15c9607de4b4412b4322c4a3a5d864875130ff14d240",
+    KT + "core/net/Protocol.kt": "d7496d006d61c1b8eff10bf6d4f11d8a1507cdbbc700b22322b91801ca0cec10",
+    KT + "core/net/Snapshot.kt": "37e12f5aca19efa848f66cee8f7fa287df95d64a26124c1a886e1bd66f194833",
+    KT + "core/net/Wire.kt": "585f8590fdb6503b9db972793a25ad6ece4cb2ccfe0376901ffa45af307af2d8",
+    KT + "platform/net/CoopLobby.kt": "d8b42d4d0f0861950b345c3d9c0f10f8c3fb19eda7fa7f6274aeba7893ce34fb",
+}
+
+
 def digest(file):
     return hashlib.sha256(file.read_bytes()).hexdigest()
 
@@ -44,10 +56,11 @@ def check():
         print("FAIL  Protected manifest differs from the workspace copy.")
         return 1
     expected = json.loads(MANIFEST.read_text(encoding="utf-8"))
-    if not ANDROID_WIRE_40.keys() <= expected.keys():
+    if not (ANDROID_WIRE_40.keys() | ANDROID_BUILD_116.keys()) <= expected.keys():
         print("FAIL  Android pin override is outside the protected manifest.")
         return 1
     expected.update(ANDROID_WIRE_40)
+    expected.update(ANDROID_BUILD_116)
     found = set(FILES)
     for name in AREAS:
         folder = ROOT / name

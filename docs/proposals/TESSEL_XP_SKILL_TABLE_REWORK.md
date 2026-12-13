@@ -533,3 +533,55 @@ The uploaded R6 reproducibility notes warn that the proxy shop uses an arbitrary
 | IMPLEMENTED ON FEATURE | `b89c89c` removes source-only gear restrictions and labels. It restores the two co-op admission behaviors observed in the installed Build 112 binary. Persistent gear and Forge transactions reject virtual test-currency substitution. Existing item IDs, modifier payloads, forge state and loadout codecs are preserved. |
 | FOUNDATION | The same feature checkpoint adds run-local fixed-point XP, SP, duplicate boss-credit prevention and a validated standalone versioned payload. The payload does not replace the live Checkpoint or co-op wire format yet. |
 | RELEASE HELD | The full match integration, premium UI, integrated power parity, real save migration and two-phone mixed-equipment verification remain open. No signed XP update was published. Archived public Build 111 and installed Build 112 share the original signing certificate. |
+
+Local validation at feature commit `ba51cc4` assembled the debug APK and completed 873 Android unit cases with zero failures and four skipped. The normal-plus-shortcut equipment wire/checkpoint regression passed. Only one physical phone was available during preflight. The installed Build 112 backup, original signing certificate and public Build 111 recovery are verified. No update was installed or published.
+
+## 36. Build 113 solo integration and release gate (2026-12-13)
+
+| Status | Evidence and decision |
+| --- | --- |
+| IMPLEMENTED ON FEATURE | `274fa07` connects run-local XP to new solo campaigns, the top HUD, a 12-group skill workspace, native rank/equipment caps, SP purchases and promotions, stage repair and the versioned solo checkpoint envelope. The profile name field requests visibility above the IME. |
+| DIAGNOSTIC TUNING | `dfea80f` increases later stage-clear XP and applies Legendary-equivalent rank power from stage 5. The 16-case paired native sample had four coin victories, three initial XP victories and two tuned XP victories. Mean stage deficit changed from 6.75 to 5.75. This sample does not establish combat parity. |
+| PRESERVED | Original coin checkpoints still restore their original ranks and wallet. Source-neutral equipment and the Build 112 co-op admission repair remain part of the feature branch. Permanent account, crate, mission and Forge rules receive no XP reward writes. |
+| RELEASE HELD | Co-op still uses the original progression protocol. Full co-op XP, compatibility checks for migrating existing coin campaigns, remaining premium UX, physical two-phone and installed updater validation are open. Build 111 remains public and 111/112 recovery files are private. |
+
+Build 113 private validation must retain the original TESSEL test certificate. No public Experimental replacement is authorized by test success alone while critical release gates remain incomplete.
+
+## 37. Build 113 co-op integration and Experimental verification gate (2026-12-13)
+
+| Status | Evidence and decision |
+| --- | --- |
+| IMPLEMENTED ON FEATURE | Candidate source commit `802bfc5` extends the native run wallet, 12-group skill workspace, XP HUD, rank purchases and promotion to new non-training co-op runs. The host validates the seat, stage, SP balance and run epoch. The checkpoint envelope preserves wallets per seat and duplicate boss settlement protection. |
+| COMPATIBILITY | Legacy coin saves retain their progression and show a notice. Wire 41 separates the XP packet layout from old clients, which receive an update-required path. Source-neutral equipment and the unchanged item payload stay in place. |
+| VISUALS | The arena marks its actual boundary. Profile actions are pinned when the name field is not being edited with the keyboard open. Physical layout and boss-telegraph signoff remain open. |
+| LOCAL QA | Android compilation and regression passed with 872 passes, zero failures and four existing skips. Core fixtures cover seat-scoped spend, duplicate and stale packets, shop readiness separation, version mismatch, checkpoint restore and boss replay. The native smoke passed. The paired solo sample reached 2/16 XP versus 4/16 coin wins, with a mean XP deficit of 5.75 stages. Co-op balance parity remains open. |
+| PRIVATE CANDIDATE | VersionCode 113 uses the original TESSEL Test certificate and verifies with APK signature schemes v2 and v3. APK SHA-256 `7913804011035e9c75be4b5155782f4f5f4db3ac978c01bbb6d64c7a78710ffb`. Build 111 and 112 recovery APKs verified with the same signer. |
+| RELEASE HELD | No physical phones were attached. In-place updates over 111 and 112, installed profile and old checkpoints, mixed-source gear, reconnect and the live updater remain unverified. The local emulator could not boot because hardware acceleration was unavailable. The protection check still reports intentional differences from its Wire 40 source pins. Experimental continues to serve Build 111. |
+
+## 38. Build 113 device QA and Experimental release (2026-12-13)
+
+Build 113 source `e5ee8a9` was published through the existing Experimental tag. The original signer, version code 113 and SHA-256 `a46c09616ed3d50250a5e9da6b3083f87bd9a499ac4e5822f37ef12f7ca23780` were confirmed on an anonymous public download. The release API lists a single matching APK. Build 111 and 112 recovery files were preserved.
+
+A physical Build 112 in-place upgrade retained all 39 backed-up files. The original two solo saves, hosted checkpoint, and two ledgers remained byte-identical after testing the final build. An Easy solo test reached level 2, bought one Damage rank and restored it after relaunch. The phone verified the repaired HUD and readable Skills and Stats tabs. The existing live tank panel is reused. Android regression ended with 872 passes and four pre-existing skips.
+
+One phone was available. Two-phone equipment, reconnect, XP synchronization and hosted continuation remain unverified, as does the in-app prompt on a device still running 111 or 112. The live release API and public APK satisfy the updater metadata checks.
+
+[Experimental APK](https://github.com/alphasniper25/Tessel/releases/download/tessel-test-experimental/TESSEL-test-experimental-113.apk)
+
+## 39. Combined live stats and one-tap skill purchases (2026-12-13)
+
+Build 114 combined live combat values with the XP skill table. Rank and promotion forecasts use the simulation's normal upgrade math and the co-op host can provide the same per-seat data. Physical QA verified that a Damage rank preview of 2.47 to 3.27 matched the purchased result. Build 114 was published, verified and retained as a private recovery artifact.
+
+Build 115 replaces the group and detail views with direct skill purchase buttons carrying their SP costs and stat previews. The Android regression suite and the targeted one-tap purchase test passed. The published Build 115 asset uses the original signing certificate and SHA-256 `3f61b5847caee14713c5778ca6f60805b746ece65c8119efad1613f7c4dfa21d` at feature commit `ac37d8d`. Build 114 detected and downloaded the new version on startup. Android recommended a Play Protect scan. The verified public APK was installed with ADB and the existing checkpoint and ledger files remained byte-identical. Two-phone co-op was not exercised.
+
+[Experimental APK](https://github.com/alphasniper25/Tessel/releases/download/tessel-test-experimental/TESSEL-test-experimental-115.apk)
+
+## 40. Compact core skills and combat XP (2026-12-13)
+
+Experimental Build 116 (`044f03b`) fits core skills into an adaptive one-screen layout. New XP campaigns award blue XP from enemies and pickups with no stage-clear XP award. The team's highest Growth benefits every present co-op seat. Projectiles use a capped damage budget for overpenetration. The co-op host resolves XP campaign hits using Wire 42. The retired run skill IDs and owned ranks remain readable in old saves. They are unavailable for new XP purchases.
+
+Android regression recorded 876 passes and four existing skips. A physical update retained 48 backed-up files, opened the saved shop and displayed all 14 Basic skills without scrolling. The playtest profile opened a 1,000-crate Standard batch through the normal equipment generator. Automated tests verified that tank and ability unlocks persist with a 1,000-item inventory. The deterministic native sample had one win in each arm across four matched careers. XP averaged 2.5 fewer stages and the XP win left 66 SP unused. Two-phone verification remains open.
+
+The public APK and original signer were verified. SHA-256 `b326c3334e1b31da966d74f61fdc90b775753d844b5533a9c3822af0e7cc55e4`. Build 115 was archived before replacing the Experimental asset.
+
+[Experimental APK](https://github.com/alphasniper25/Tessel/releases/download/tessel-test-experimental/TESSEL-test-experimental-116.apk)

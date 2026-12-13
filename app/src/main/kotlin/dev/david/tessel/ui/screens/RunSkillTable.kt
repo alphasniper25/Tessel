@@ -1,15 +1,21 @@
 package dev.david.tessel.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import dev.david.tessel.core.content.Upgrades
@@ -21,6 +27,24 @@ import java.util.Locale
 import dev.david.tessel.ui.components.*
 import dev.david.tessel.ui.theme.*
 
+private enum class SkillGroup(val title: String, vararg val ids: Int) {
+    DAMAGE("Damage", Upgrades.DAMAGE),
+    TIMING("Fire rate", Upgrades.FIRE_RATE),
+    BALLISTICS("Ballistics", Upgrades.RANGE, Upgrades.VELOCITY, Upgrades.PIERCE),
+    PATTERN("Shot pattern", Upgrades.MULTISHOT, Upgrades.CALIBER),
+    CRITICAL("Critical hits", Upgrades.CRITICAL_CHANCE, Upgrades.CRITICAL_DAMAGE),
+    CANNON("Cannon", Upgrades.CANNON_CYCLE, Upgrades.CANNON_PAYLOAD),
+    DRONES("Drones", Upgrades.DRONE_POWER, Upgrades.DRONE_SPEED, Upgrades.DRONE_RELAY),
+    IMPACT("Impact & shield", Upgrades.RAM_DAMAGE, Upgrades.SHIELD_RECHARGE),
+    MOBILITY("Mobility", Upgrades.SPEED),
+    HULL("Hull", Upgrades.MAX_HEALTH),
+    RECOVERY("Recovery", Upgrades.REGEN, Upgrades.HEAL_POWER),
+    GROWTH("Growth", Upgrades.WEALTH),
+    PICKUP("Pickup", Upgrades.MAGNET),
+}
+
+private data class SkillCategory(val group: SkillGroup, val ranks: List<SkillRankView>)
+
 @Composable
 internal fun RunSkillTable(
     shop: ShopView,
@@ -30,7 +54,15 @@ internal fun RunSkillTable(
     advance: () -> Unit,
     save: () -> Unit,
 ) {
-    BackHandler(onBack = save)
+    var openGroup by rememberSaveable { mutableStateOf<String?>(null) }
+    val ranksById = shop.skillRanks.filter {
+        (it.capacity > 0 || it.owned > 0) && Upgrades.offeredForXp(it.id) && !Upgrades.isReserve(it.id)
+    }.associateBy { it.id }
+    val categories = SkillGroup.entries.mapNotNull { group ->
+        group.ids.mapNotNull(ranksById::get).takeIf { it.isNotEmpty() }?.let { SkillCategory(group, it) }
+    }
+    val selected = categories.firstOrNull { it.group.name == openGroup }.takeIf { shop.perkOffers.isEmpty() }
+    BackHandler { if (selected == null) save() else openGroup = null }
     val c = Theme.colors
     Column(Modifier.fillMaxSize().background(c.ground).windowInsetsPadding(WindowInsets.displayCutout).padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -44,24 +76,36 @@ internal fun RunSkillTable(
             }
             Spacer(Modifier.weight(1f))
         } else {
-            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-                val ranks = shop.skillRanks
-                if (ranks.isEmpty()) return@BoxWithConstraints
-                val columns = (1..minOf(8, ranks.size)).maxBy { count ->
-                    val rows = (ranks.size + count - 1) / count
-                    minOf(maxWidth.value / count / 1.65f, maxHeight.value / rows)
+            val workspace = Modifier.weight(1f).fillMaxWidth()
+            if (selected != null) {
+                Column(workspace, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Row(Modifier.height(36.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        FitText(selected.group.title, 19f, c.ink, Modifier.weight(1f), bold = true)
+                        DepotAction("All skills", { openGroup = null }, Modifier.width(116.dp).fillMaxHeight())
+                    }
+                    SkillGrid(selected.ranks, Modifier.weight(1f).fillMaxWidth()) { rank, cell ->
+                        SkillPurchaseButton(shop, rank, cell, spend, showDescription = true)
+                    }
                 }
-                val rows = ranks.chunked(columns)
-                val scale = (minOf(maxWidth.value / columns / 1.65f, maxHeight.value / rows.size) / 58f)
-                    .coerceIn(.60f, 1.2f)
-                Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    for (row in rows) {
-                        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                            for (rank in row) {
-                                SkillPurchaseButton(shop, rank, scale, Modifier.weight(1f).fillMaxHeight(), spend)
+            } else if (categories.isEmpty()) {
+                Box(workspace, contentAlignment = Alignment.Center) {
+                    Text("No skills available", Type.subhead, c.ink2)
+                }
+            } else {
+                SkillGrid(categories, workspace) { category, cell ->
+                    Column(cell.testTag("run-skill-group"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        if (category.ranks.size > 1) {
+                            Row(Modifier.fillMaxWidth().height(23.dp).clip(RoundedCornerShape(4.dp)).background(c.raised)
+                                .testTag("run-skill-group-${category.group.name.lowercase()}")
+                                .clickable(role = Role.Button, onClickLabel = "Open ${category.group.title}") {
+                                    openGroup = category.group.name
+                                }.padding(horizontal = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically) {
+                                FitText(category.group.title, 11f, c.ink, Modifier.weight(1f), bold = true)
+                                FitText("${category.ranks.size} ›", 11f, c.accent, bold = true)
                             }
-                            repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                         }
+                        SkillPurchaseButton(shop, category.ranks.first(), Modifier.weight(1f).fillMaxWidth(), spend)
                     }
                 }
             }
@@ -75,37 +119,78 @@ internal fun RunSkillTable(
 }
 
 @Composable
+private fun <T> SkillGrid(items: List<T>, modifier: Modifier, content: @Composable (T, Modifier) -> Unit) {
+    BoxWithConstraints(modifier) {
+        val columns = minOf(items.size, if (maxWidth < 550.dp) 3 else 4)
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            for (row in items.chunked(columns)) {
+                Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    for (item in row) content(item, Modifier.weight(1f).fillMaxHeight())
+                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun SkillPurchaseButton(
     shop: ShopView,
     rank: SkillRankView,
-    scale: Float,
     modifier: Modifier,
     spend: (Int, Boolean) -> Unit,
+    showDescription: Boolean = false,
 ) {
     val c = Theme.colors
-    val promote = !rank.canBuy && rank.canPromote
-    val enabled = !shop.selfReady && (rank.canBuy || promote)
+    val remaining = (rank.capacity - rank.owned).coerceAtLeast(0)
+    val purchase = remaining > 0 && rank.canBuy && shop.skillPoints >= rank.cost
+    val promote = !purchase && rank.canPromote && shop.skillPoints > 0
+    val atCurrentLimit = remaining > 0 && rank.useful <= 0 && !purchase
+    val enabled = !shop.selfReady && (purchase || promote)
     val metric = xpTankMetric(rank.id, shop.frame)
     val current = rank.preview?.current ?: metric?.let { shop.ability?.metrics?.getOrNull(it.ordinal) }
     val next = if (promote) rank.preview?.promotion else rank.preview?.nextRank
     val currentText = current?.takeIf(Float::isFinite)?.let { formatSkillValue(rank.id, metric, it, shop) }
     val nextText = next?.takeIf(Float::isFinite)?.let { formatSkillValue(rank.id, metric, it, shop) }
-    val cost = if (rank.useful > 0 || promote) " · ${if (promote) 1 else rank.cost} SP" else ""
+    val cost = if (promote) 1 else rank.cost
     val shape = RoundedCornerShape(6.dp)
     Column(
-        modifier.clip(shape).background(c.track).border(1.dp, if (enabled) c.accent else c.line, shape)
-            .clickable(enabled = enabled, role = Role.Button) { spend(rank.id, promote) }
-            .padding(horizontal = 4.dp, vertical = 2.dp),
+        modifier.clip(shape).background(c.surface).border(1.dp, if (enabled) c.accent.copy(alpha = .65f) else c.line, shape)
+            .testTag("run-skill-rank-${rank.id}")
+            .clickable(enabled = enabled, role = Role.Button,
+                onClickLabel = if (promote) "Promote ${rank.name}" else "Buy ${rank.name} rank") { spend(rank.id, promote) }
+            .padding(horizontal = 6.dp, vertical = 2.dp),
         verticalArrangement = Arrangement.SpaceEvenly,
-        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            FitText(rank.name, 9f * scale, c.ink2, Modifier.weight(1f), bold = true)
-            FitText("${rank.owned}/${rank.capacity}", 8f * scale, c.ink2)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Canvas(Modifier.size(13.dp)) {
+                upgradeGlyph(rank.id, center, size.minDimension * .4f, if (enabled) c.accent else c.ink2)
+            }
+            FitText(rank.name, 12f, c.ink, Modifier.weight(1f), bold = true)
+            FitText("${rank.owned} / ${rank.capacity}", 12f, c.ink, bold = true)
         }
-        FitText(currentText ?: "—", 24f * scale, if (enabled) c.ink else c.ink2, bold = true)
-        val change = if (nextText == null) "" else "→ $nextText"
-        FitText((if (promote) "Improve $change" else change) + cost, 8.5f * scale, c.ink2)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            FitText(currentText ?: "—", 18f, c.ink, Modifier.weight(1f), bold = true)
+            if (rank.gearBonus != null && rank.gearBonus > 0) FitText("Gear +${rank.gearBonus}", 10f, c.ink2)
+            FitText(if (remaining == 0) "MAXED" else "$remaining LEFT", 10f, if (remaining == 0) c.accent else c.ink2, bold = true)
+            if (remaining > 0 || promote) {
+                FitText(if (promote) "Promote" else "+", if (promote) 10f else 17f,
+                    if (enabled) c.accent else c.ink3,
+                    Modifier.background(if (enabled) c.pill else c.track, RoundedCornerShape(4.dp)).padding(horizontal = 5.dp),
+                    bold = true)
+            }
+        }
+        if (remaining > 0 || promote) {
+            val effect = when {
+                atCurrentLimit && !promote -> "At current limit"
+                nextText != null -> "→ $nextText"
+                else -> rank.effect
+            }
+            FitText("$effect · $cost SP", 10.5f, c.ink2, Modifier.fillMaxWidth())
+        }
+        if (showDescription && rank.effect.isNotBlank() && (nextText != null || remaining == 0 || atCurrentLimit)) {
+            FitText(rank.effect, 13f, c.ink2, Modifier.fillMaxWidth(), maxLines = 2)
+        }
     }
 }
 

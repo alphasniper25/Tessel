@@ -5,6 +5,8 @@ import dev.david.tessel.BuildConfig
 import dev.david.tessel.core.balance.GameBalance
 import dev.david.tessel.core.content.Upgrades
 import dev.david.tessel.core.net.Snapshot
+import dev.david.tessel.core.net.Wire
+import dev.david.tessel.core.sim.MAX_PLAYERS
 import dev.david.tessel.core.sim.Events
 import dev.david.tessel.core.sim.CombatTelemetry
 import dev.david.tessel.core.sim.Phase
@@ -24,6 +26,9 @@ internal class CampaignTelemetry(context: Context) {
     private var lastStage = -1
     private var lastTick = 0
     private var lastGuestSequence = -1L
+    private var lastGuestPoints: Int? = null
+    private var lastGuestLevel: Int? = null
+    private val lastAcceptedSkill = arrayOfNulls<ByteArray>(MAX_PLAYERS)
     private var lastEarned = -1
     private var lastHp = -1
     private var lastTaken = -1
@@ -51,6 +56,17 @@ internal class CampaignTelemetry(context: Context) {
         ))
         if (recording) {
             observedWorld = world
+            world.xpAwardTelemetry = { seat, source, amount, levelBefore, pointsBefore ->
+                world.xpFor(seat)?.let { wallet ->
+                    emit(world, "xp_awarded", mapOf("seat" to seat, "source" to source, "xp_milli" to amount,
+                        "level" to wallet.level, "sp_before" to pointsBefore, "sp_after" to wallet.unspent))
+                    if (wallet.level > levelBefore) {
+                        emit(world, "level_up", mapOf("seat" to seat, "before" to levelBefore, "after" to wallet.level))
+                        emit(world, "sp_awarded", mapOf("seat" to seat, "amount" to wallet.unspent - pointsBefore,
+                            "sp_before" to pointsBefore, "sp_after" to wallet.unspent))
+                    }
+                }
+            }
             world.combatTelemetry = CombatTelemetry { event, seat, source, amount, flag, kind ->
                 if (seat == 0 && recording) {
                     lastTick = world.tick
@@ -193,6 +209,17 @@ internal class CampaignTelemetry(context: Context) {
         lastTaken = snapshot.taken[seat]
         lastDealt = snapshot.dealt[seat].toFloat()
         lastGuestSequence = snapshot.seq
+        val points = snapshot.xpPoints[seat]
+        val level = snapshot.xpLevel[seat]
+        if (level > 0) {
+            if (lastGuestPoints != null && (points != lastGuestPoints || level != lastGuestLevel)) {
+                journal.event("xp_snapshot_received", snapshot.stage, snapshot.tick, mapOf(
+                    "seat" to seat, "sp_before" to lastGuestPoints, "sp_after" to points,
+                    "level_before" to lastGuestLevel, "level_after" to level))
+            }
+            lastGuestPoints = points
+            lastGuestLevel = level
+        }
         lastTick = snapshot.tick
         val phaseChanged = lastPhase != snapshot.phase || lastStage != snapshot.stage ||
             lastFrame != snapshot.evolution[seat].ordinal
@@ -270,6 +297,9 @@ internal class CampaignTelemetry(context: Context) {
                 "cost" to snapshot.shopPrice[slot], "ranks" to snapshot.shopLevels[slot],
                 "affordable" to snapshot.shopAffordable[slot],
             ) },
+            "xp_ranks" to snapshot.xpCapacity.indices.filter { snapshot.xpCapacity[it] > 0 }.map { id ->
+                listOf(id, ability?.ranks?.getOrNull(id) ?: 0, snapshot.xpCapacity[id], snapshot.xpUseful[id])
+            },
             "ranks" to ability?.let { a -> a.ranks.indices.filter { a.caps[it] >= 0 }.map { listOf(it, a.ranks[it], a.caps[it]) } },
             "reroll_price" to snapshot.rerollPrice, "free_rerolls" to snapshot.freeRefreshesLeft,
         ))
@@ -279,12 +309,92 @@ internal class CampaignTelemetry(context: Context) {
         if (recording && snapshot != null) journal.event("shop_intent", snapshot.stage, snapshot.tick, data + ("action" to type))
     }
 
+    fun guestSkillAttempt(snapshot: Snapshot?, seat: Int, id: Int, promote: Boolean) {
+        if (!recording || snapshot == null || id !in 0 until Upgrades.count) return
+        journal.event("skill_attempt", snapshot.stage, snapshot.tick, mapOf(
+            "seat" to seat, "source" to "client_send", "upgrade" to id, "promotion" to promote,
+            "rank_current" to snapshot.ability?.ranks?.getOrNull(id),
+            "true_cap" to snapshot.xpCapacity[id], "available_now" to snapshot.xpUseful[id],
+            "sp_before" to snapshot.xpPoints[seat]))
+    }
+
+    fun hostSkillPacket(world: World, seat: Int, bytes: ByteArray, receive: () -> Unit) {
+        if (!recording || seat !in 1 until world.playerCount || bytes.size != 17 || Wire.typeOf(bytes) != Wire.ACTION) {
+            receive()
+            return
+        }
+        val payload = Wire.open(bytes)
+        val kind = payload.get().toInt()
+        if (kind != Wire.BUY_XP_RANK && kind != Wire.PROMOTE_XP_RANK) {
+            receive()
+            return
+        }
+        val id = payload.get().toInt()
+        val stage = payload.get().toInt()
+        val points = payload.short.toInt()
+        val epoch = payload.long
+        val walletBefore = world.xpFor(seat)?.unspent
+        val rejected = when {
+            lastAcceptedSkill[seat]?.contentEquals(bytes) == true -> "duplicate"
+            stage != world.stage -> "stage_mismatch"
+            epoch != world.xpActionEpoch -> "epoch_mismatch"
+            points != walletBefore -> "stale_sp"
+            else -> null
+        }
+        observeSkill(world, seat, id, kind == Wire.PROMOTE_XP_RANK, "host_receive", rejected) { receive() }
+        if (walletBefore != world.xpFor(seat)?.unspent) lastAcceptedSkill[seat] = bytes.copyOf()
+    }
+
+    fun observeSkill(world: World, seat: Int, id: Int, promote: Boolean, source: String,
+        packetRejection: String? = null, action: () -> Unit) {
+        if (!recording) {
+            action()
+            return
+        }
+        val shop = world.shop
+        val valid = id in 0 until Upgrades.count && Upgrades.offeredForXp(id) && shop.offered(world, seat, id)
+        val before = world.xpFor(seat)?.unspent
+        val rank = if (valid) shop.ownedRanks(world, seat, id) else null
+        val cap = if (valid) shop.structuralCapacity(world, seat, id) else null
+        val available = if (valid) shop.remainingLevels(world, seat, id) else 0
+        val cost = if (promote) 1 else shop.xpRankCost(id)
+        fun damage(): Float = with(world.players) {
+            when {
+                evolution[seat].melee -> ramStrikeDamage(seat)
+                evolution[seat].drones -> droneImpact(seat)
+                else -> damage(seat)
+            }
+        }
+        val damageBefore = damage()
+        val fields = mapOf("seat" to seat, "source" to source, "upgrade" to id, "promotion" to promote,
+            "rank_current" to rank, "true_cap" to cap, "available_now" to available,
+            "sp_before" to before, "sp_cost" to cost, "effective_damage_before" to damageBefore)
+        emit(world, "skill_attempt", fields)
+        val reason = packetRejection ?: when {
+            world.phase != Phase.SHOP -> "not_in_shop"
+            before == null -> "no_xp_wallet"
+            !valid -> "unavailable_skill"
+            shop.perkPending(seat) -> "reward_pending"
+            before < cost -> "insufficient_sp"
+            !promote && available == 0 -> "rank_cap"
+            promote && shop.xpPromotion(world, id, seat) == null -> "promotion_cap"
+            else -> "action_unavailable"
+        }
+        action()
+        val after = world.xpFor(seat)?.unspent
+        val result = fields + mapOf("sp_after" to after, "rank_after" to if (valid) shop.ownedRanks(world, seat, id) else null,
+            "effective_damage_after" to damage())
+        if (after != before) emit(world, "skill_applied", result)
+        else emit(world, "skill_rejected", result + ("reason" to reason))
+    }
+
     fun emit(world: World, type: String, data: Map<String, Any?> = emptyMap()) {
         if (recording) journal.event(type, world.stage, world.tick, data)
     }
 
     fun finish(outcome: String) {
         observedWorld?.combatTelemetry = null
+        observedWorld?.xpAwardTelemetry = null
         observedWorld = null
         if (!recording) return
         if (lastStage > 0) journal.event("summary", lastStage, lastTick, mapOf(
