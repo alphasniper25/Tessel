@@ -447,3 +447,25 @@ For each candidate, auto-generate `XP-DECISION-REPORT.md`, `XP-BALANCE.csv`, `XP
 | 2026-12-13 | DECIDED | Next experiment uses native combat with in-run XP/SP applied, paired seeds and gear-aware economies. |
 | 2026-12-13 | OPEN | XP coefficients, boss XP or direct SP, elite gear XP stacking, slot progression and 34-to-12 mapping pending evidence. |
 | 2026-12-13 | DECIDED | Preserve 50 stages and all prior R4 usability / premium visual polish notes; no release authorization. |
+
+
+---
+
+## 30. R6 verified evidence received — R7 research authorization (2026-12-13)
+
+**Status: RESEARCH IN PROGRESS; no XP release approval.** The owner has explicitly reaffirmed that the XP system stays. The between-run economy must continue to reward repeated play: permanent Gold/Gems, missions, crates, Forge and equipment progression remain separate from in-run XP. Endgame Mythic and specialized XP-yield items must be useful, but a full 50-stage in-run build should not immediately max every eligible stat.
+
+The owner uploaded the actual `R6-RESULTS-PACKAGE.zip` and asked Codex/PC to proceed with R7. The source `R6-DECISION-REPORT.md` records **2,327 experimental fights** on **529 unique matched cases**, 28 new full-career seeds, and an isolated 48-case Impossible Path subset. Its full-career coin control won **20/28**, XP proxy shop won **11/28**, and XP yield+gear won **11/28**. Impossible Path subset: **18/48 coin** victories, **0/48 XP**. R5 held a −2.42-stage deficit; the fixed-Legendary quality diagnostic recovered +0.67 stages; XP-to-shop-credit proxy recovered +1.67 stages in short 600-second tests. These are separate comparisons, **not additive** and not proof of a final XP economy. Median first level on sampled Normal cases: 26.63 seconds. Coin shop, rank quality, promotions, healing/refunds and selection policy remain the major causal disentanglement tasks.
+
+The uploaded R6 reproducibility notes warn that the proxy shop uses an arbitrary 100 coins per redeemed SP; deep fixed-frame windows start without earlier purchases; a boss fixture validates isolated duplicate awards but **not** production co-op or save semantics; and the 34-to-12 mapping remains proposed, not fully effect-validated. The screenshot and summaries of previous 80,163 Lab 2 trials do not replace these caveats.
+
+### R7 priorities — owner approved research only
+
+1. Restore **mechanical power parity**, not simply larger XP payouts: every underlying upgrade ID, rarity-strength effect, promotion, healing, reroll, discounts and evolution refunds must have an explicit SP-based counterpart or a flagged design decision.
+2. Test stage-1–50 native full careers in paired seeded difficulty/frame/gear/skill cohorts. Validate class-specific damage, effective HP, useful remaining capacities, early level timing, boss rewards and XP-specialist survival risk, including real 13-slot equipment.
+3. Guard against permanent-currency leakage: in-run XP must not accelerate Gold, Gems, missions or crates without an explicit separately approved economy change. Keep between-run earning deliberately longer-term.
+4. Generate trace-grounded simulated feedback, local dashboard, per-stage CSVs, independent reproducibility/hashes and a full results ZIP. Prior 80,163-run outputs must remain read-only.
+5. Continue **the same living master document**; do not revert the owner's additional R4 UX notes or overwrite the locally newer R6 appendix. The user's local `design/xp-skill-table` commit `72c5926` reportedly contains R6; the GitHub version at this writing did not include that appendix. Codex must carefully reconcile branches without force pushing or dropping R6 content.
+6. **No APK, public build, server write or playable branch merge** until the owner explicitly requests a release. Keep 50 stages and the approved idle-game style skill table with visible rank counters.
+
+**Full technical task:** `MASTER_CODEX_R7.md` in the TESSEL R7 handoff package; use the actual provided R6 input ZIP, not reconstructed numbers.
