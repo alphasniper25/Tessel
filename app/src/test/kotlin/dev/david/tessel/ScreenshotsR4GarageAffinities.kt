@@ -41,6 +41,9 @@ class ScreenshotsR4GarageAffinities {
         val tracks = matching(2, ArsenalSlot.TRACKS, mythic, Upgrades.MAGNET)
         val spare = matching(30, ArsenalSlot.ENGINE, ArsenalRarity.COMMON, Upgrades.WEALTH)
         val secondMagnet = matching(31, ArsenalSlot.ENGINE, ArsenalRarity.COMMON, Upgrades.MAGNET)
+        val retired = (1L..200L).asSequence().map {
+            ArsenalCatalog.generate(32, it, ArsenalSlot.BODY, mythic).copy(themedSkillAffinity = false)
+        }.first { ArsenalUpgradeOpportunities.affinityFor(it, frame) == Upgrades.DAMAGE_RESISTANCE }
         val used = mutableSetOf(Upgrades.MAGNET, Upgrades.WEALTH)
         val slots = ArsenalSlot.available(mythic).filter { it !in setOf(ArsenalSlot.ENGINE, ArsenalSlot.TRACKS) }
         val equipped = listOf(engine, tracks) + slots.mapIndexed { index, slot ->
@@ -53,16 +56,18 @@ class ScreenshotsR4GarageAffinities {
         }
         val seed = ArsenalInventory()
         val store = ArsenalStore(seed.copy(
-            items = (equipped + spare + secondMagnet).associateBy { it.id },
+            items = (equipped + spare + secondMagnet + retired).associateBy { it.id },
             presets = listOf(seed.presets[0].copy(slots = equipped.associate { it.slot to it.id })) + seed.presets.drop(1),
-            nextId = 32L,
+            nextId = 33L,
         ))
         ui.setContent { TesselTheme { R4GarageScreen(store, Ledger(), frame, {}) } }
         ui.onNodeWithTag("r4-garage-stats").assertIsDisplayed()
         ui.onNodeWithText("Tank Affinities").performClick().assertIsSelected()
         val panel = ui.onNodeWithTag("r4-garage-affinities").assertIsDisplayed().getUnclippedBoundsInRoot()
         ui.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).assertCountEquals(0)
-        val expected = equipped.groupBy { Upgrades.xpName(ArsenalUpgradeOpportunities.affinityFor(it, frame), frame) }
+        val expected = equipped.filter {
+            Upgrades.offeredForXp(ArsenalUpgradeOpportunities.affinityFor(it, frame))
+        }.groupBy { Upgrades.xpName(ArsenalUpgradeOpportunities.affinityFor(it, frame), frame) }
         assertTrue(expected.size >= 8)
         for ((name, items) in expected) {
             val label = ui.onNodeWithText("$name +${items.sumOf { it.rarity.id + 1 }}").assertIsDisplayed()
@@ -73,9 +78,13 @@ class ScreenshotsR4GarageAffinities {
         ui.onNodeWithText("Growth +1").assertDoesNotExist()
         save("totals-full-loadout", nativeRoot())
 
-        ui.runOnIdle { assertTrue(store.configureForgeTestItem(tracks.id, 0, broken = true)) }
+        ui.runOnIdle {
+            assertTrue(store.configureForgeTestItem(tracks.id, 0, broken = true))
+            assertTrue(store.equip(0, ArsenalSlot.BODY, retired.id))
+        }
         ui.onNodeWithText("Magnet +6").assertIsDisplayed()
         ui.onNodeWithText("Magnet +12").assertDoesNotExist()
+        ui.onNodeWithText("Damage Resistance +6").assertDoesNotExist()
         ui.onNodeWithText("Tank Stats").performClick().assertIsSelected()
         ui.onNodeWithTag("r4-garage-stats").assertIsDisplayed()
         val background = nativeRoot()
@@ -95,6 +104,11 @@ class ScreenshotsR4GarageAffinities {
             }
         }
         save("picker-grouped-affinities", dialog)
+        ui.onNodeWithText("Cancel").performClick()
+        ui.runOnIdle { assertTrue(store.selectPreset(1)) }
+        ui.onNodeWithText("Tank Affinities").performClick().assertIsSelected()
+        ui.onNodeWithText("Equip gear to add skill ranks.").assertIsDisplayed()
+        save("totals-empty-loadout", nativeRoot())
     }
 
     private fun matching(id: Long, slot: ArsenalSlot, rarity: ArsenalRarity, affinity: Int) =

@@ -197,6 +197,7 @@ private fun TankAffinityGrid(loadout: ArsenalLoadout, frame: TankEvolution, modi
     val affinities = remember(loadout, frame) {
         val totals = sortedMapOf<String, Int>()
         for (id in 0 until Upgrades.count) {
+            if (!Upgrades.offeredForXp(id)) continue
             val extra = ArsenalUpgradeOpportunities.extraRanks(loadout, frame, id)
             if (extra > 0) {
                 val name = Upgrades.xpName(id, frame)
