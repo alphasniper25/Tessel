@@ -129,7 +129,6 @@ class LedgerStore(private val file: File) {
             ((paid || earns || requiresHome) && !accountAtHome) ||
             (reward && !candidate.canEarnAccountRewards)
         ) return@confirmed false
-        if ((gold > 0 && candidate.infiniteGold) || (gems > 0 && candidate.infiniteGems)) return@confirmed false
         if (paid && !candidate.spendAccount(gold, gems)) return@confirmed false
         if (earns && !candidate.creditAccount(goldReward, gemReward)) return@confirmed false
         candidate.arsenalInventory = next

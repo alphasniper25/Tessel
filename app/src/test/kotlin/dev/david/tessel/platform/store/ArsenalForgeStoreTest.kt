@@ -253,22 +253,36 @@ class ArsenalForgeStoreTest {
         assertEquals(restored.gold, wallet.state.value.gold)
     }
 
-    @Test fun virtualWalletCannotMintPersistentCrateEquipment() {
-        val (wallet, store) = bind(inventory(vents), 0, 0)
+    @Test fun infiniteGoldCanPayForForgeAndOnlyRealGemsAreDebited() {
+        val (wallet, store) = bind(inventory(body), 150, 0)
         wallet.setTestWallet(gold = true, gems = false)
-        val before = store.state.value
-        val crate = store.marketView(1000).crates.first { it.currency == DepotCurrency.GOLD && it.quantity == 1 }
-        assertNull(store.buyCrates(crate))
-        assertEquals(before, store.state.value)
-        assertEquals(before, LedgerStore(walletFile).state.value.arsenalInventory)
+        assertTrue(store.setModifierLocked(body.id, 0, true))
+        val locked = store.quote(body, ArsenalForgeAction.REROLL)
+        assertTrue(locked.gold > 0 && locked.gems > 0)
+        assertNull(store.forge(locked))
+        wallet.grantTestCurrency(0, locked.gems)
+        assertNotNull(store.forge(locked))
+        assertNull(store.forge(locked))
+        val reopened = LedgerStore(walletFile).state.value
+        assertEquals(150, reopened.gold)
+        assertEquals(0, reopened.gems)
+        assertEquals(locked.item.forgeRevision + 1, reopened.arsenalInventory?.items?.get(body.id)?.forgeRevision)
+        assertEquals(store.state.value, reopened.arsenalInventory)
     }
 
-    @Test fun virtualWalletCannotPayForPersistentForgeChanges() {
-        val (wallet, store) = bind(inventory(body), 0, 0)
+    @Test fun onlyInfiniteGemsPaysForRepairWithoutDebitingTheWallet() {
+        val cracked = body.copy(durability = 0)
+        val (wallet, store) = bind(inventory(cracked), 13, 0)
         wallet.setTestWallet(gold = true, gems = false)
-        assertNull(store.forge(store.quote(body, ArsenalForgeAction.REROLL)))
-        assertEquals(body, store.state.value.items[body.id])
-        assertEquals(body, LedgerStore(walletFile).state.value.arsenalInventory?.items?.get(body.id))
+        val repair = store.quote(cracked, ArsenalForgeAction.REPAIR)
+        assertTrue(repair.gems > 0)
+        assertNull(store.forge(repair))
+        wallet.setTestWallet(gold = false, gems = true)
+        assertNotNull(store.forge(repair))
+        val reopened = LedgerStore(walletFile).state.value
+        assertEquals(13, reopened.gold)
+        assertEquals(0, reopened.gems)
+        assertEquals(body.durability, reopened.arsenalInventory?.items?.get(body.id)?.durability)
     }
 
     @Test fun sandboxCanGenerateEmptyAndMaxItemsButCannotAlterRealSave() {

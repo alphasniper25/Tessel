@@ -304,50 +304,65 @@ class ArsenalMarketTest {
         assertEquals(changed, reopened.state.value.arsenalInventory)
     }
 
-    @Test fun testWalletCannotFundPersistentMarketPurchases() {
+    @Test fun infiniteCurrenciesIndependentlyFundPersistentMarketPurchases() {
         val clock = Clock()
+        accountFile.writeBytes(Ledger().apply { grantTestCurrency(2, 1) }.write())
         val ledger = LedgerStore(accountFile)
         val store = bindStore(ledger, clock)
-        val initial = store.state.value
-        for ((gold, gems) in listOf(true to false, false to true, true to true)) {
-            ledger.setTestWallet(gold, gems)
-            val market = store.marketView(clock.wall)
-            assertNull(store.checkoutGear(market.offers.first(), clock.wall))
-            for (crate in market.crates.filter { it.category == null }) {
-                assertNull(store.buyCrates(crate))
-            }
-            assertFalse(store.refreshMarket(market.refresh, clock.wall))
-            assertNull(store.claimDailyCrate(50))
-            assertEquals(initial, store.state.value)
+        val starting = store.state.value.items.size
+        fun crate(currency: DepotCurrency) = store.marketView(clock.wall).crates.first {
+            it.category == null && it.quantity == 1 && it.currency == currency
         }
+
+        ledger.setTestWallet(gold = true, gems = false)
+        val offer = store.marketView(clock.wall).offers.first()
+        assertNotNull(store.checkoutGear(offer, clock.wall))
+        assertNotNull(store.buyCrates(crate(DepotCurrency.GOLD)))
+        assertNull(store.buyCrates(crate(DepotCurrency.GEMS)))
+        assertFalse(store.refreshMarket(store.marketView(clock.wall).refresh, clock.wall))
+        assertNull(store.claimDailyCrate(50))
+        assertFalse(ledger.beginCampaign(java.util.UUID.randomUUID()))
+
+        ledger.setTestWallet(gold = false, gems = true)
+        assertNull(store.buyCrates(crate(DepotCurrency.GOLD)))
+        assertNotNull(store.buyCrates(crate(DepotCurrency.GEMS)))
+        assertTrue(store.refreshMarket(store.marketView(clock.wall).refresh, clock.wall))
+        assertNull(store.claimDailyCrate(50))
+        assertFalse(ledger.beginCampaign(java.util.UUID.randomUUID()))
+
         ledger.setTestWallet(gold = false, gems = false)
-        val reopened = LedgerStore(accountFile)
-        assertEquals(0, reopened.state.value.gold)
-        assertEquals(0, reopened.state.value.gems)
-        assertEquals(initial, bindStore(reopened, clock).state.value)
+        val reopened = LedgerStore(accountFile).state.value
+        assertEquals(2, reopened.gold)
+        assertEquals(1, reopened.gems)
+        assertEquals(starting + 3, reopened.arsenalInventory?.items?.size)
+        assertEquals(store.state.value, reopened.arsenalInventory)
         assertNotNull(store.claimDailyCrate(50))
     }
 
-    @Test fun mixedEquipmentDebitRequiresBothRealBalancesAndIsAtomic() {
+    @Test fun mixedEquipmentDebitChargesOnlyUntoggledCurrencyAndIsAtomic() {
         accountFile.writeBytes(Ledger().apply { grantTestCurrency(500, 6) }.write())
         val ledger = LedgerStore(accountFile)
         val shop = ArsenalStore(sidecar, ledger)
         val original = shop.state.value
         val changed = original.copy(activePreset = 2)
         ledger.setTestWallet(gold = true, gems = false)
-        assertFalse(ledger.replaceArsenal(original, changed, 1000, 5))
+        assertFalse(ledger.replaceArsenal(original, changed, 1000, 7))
         assertFalse(ledger.replaceArsenal(original, changed, -1, 5))
-        ledger.setTestWallet(gold = false, gems = true)
-        assertFalse(ledger.replaceArsenal(original, changed, 50, 100))
-        ledger.setTestWallet(gold = false, gems = false)
         assertEquals(original, ledger.state.value.arsenalInventory)
-        assertEquals(500, ledger.state.value.gold)
         assertEquals(6, ledger.state.value.gems)
-        assertTrue(ledger.replaceArsenal(original, changed, 50, 5))
-        val reopened = LedgerStore(accountFile)
-        assertEquals(450, reopened.state.value.gold)
-        assertEquals(1, reopened.state.value.gems)
-        assertEquals(changed, reopened.state.value.arsenalInventory)
+        assertTrue(ledger.replaceArsenal(original, changed, 1000, 5))
+        assertEquals(1, ledger.state.value.gems)
+
+        val next = changed.copy(activePreset = 1)
+        ledger.setTestWallet(gold = false, gems = true)
+        assertFalse(ledger.replaceArsenal(changed, next, 501, 100))
+        assertEquals(changed, ledger.state.value.arsenalInventory)
+        assertTrue(ledger.replaceArsenal(changed, next, 50, 100))
+        ledger.setTestWallet(gold = false, gems = false)
+        val reopened = LedgerStore(accountFile).state.value
+        assertEquals(450, reopened.gold)
+        assertEquals(1, reopened.gems)
+        assertEquals(next, reopened.arsenalInventory)
     }
 
     @Test fun expandedChallengeClaimsSurviveTheHighBitsOfTheArchive() {
