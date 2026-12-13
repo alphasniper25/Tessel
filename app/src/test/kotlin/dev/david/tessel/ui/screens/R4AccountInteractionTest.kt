@@ -303,7 +303,7 @@ class R4AccountInteractionTest {
         ui.runOnIdle { wallet.setTestWallet(gold = false, gems = true) }
         ui.onNodeWithTag("r4-buy-crates").assertIsNotEnabled()
         ui.onNodeWithContentDescription("Gems balance, unlimited").assertIsDisplayed()
-        assertTrue(store.state.value.items.isEmpty())
+        assertEquals(0, store.state.value.items.size)
     }
 
     @Test fun forgeRequiresRealCurrenciesAndKeepsLockedModifiers() {
