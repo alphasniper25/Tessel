@@ -47,7 +47,7 @@ internal object ArsenalForge {
     ): ArsenalForgeQuote? {
         val item = inventory.items[itemId] ?: return null
         val tuning = GameBalance.Arsenal.Forge[item.rarity.id]
-        val canForge = item.forgeRevision < Long.MAX_VALUE
+        val canForge = item.canAdvanceForgeRevision
         val locked = item.modifiers.count { it.locked }
         val emptySlots = item.modifierCapacity - item.modifiers.size
         val notUsable = when {
@@ -107,7 +107,7 @@ internal object ArsenalForge {
     }
 
     fun setLocked(item: ArsenalItem, index: Int, locked: Boolean): ArsenalItem? {
-        if (item.broken || item.forgeRevision == Long.MAX_VALUE) return null
+        if (item.broken || !item.canAdvanceForgeRevision) return null
         val modifier = item.modifiers.getOrNull(index) ?: return null
         if (locked == modifier.locked) return item
         val modifiers = item.modifiers.toMutableList()
@@ -116,7 +116,7 @@ internal object ArsenalForge {
     }
 
     fun unlockAll(item: ArsenalItem): ArsenalItem? {
-        if (item.broken || item.forgeRevision == Long.MAX_VALUE) return null
+        if (item.broken || !item.canAdvanceForgeRevision) return null
         if (item.modifiers.none { it.locked }) return item
         return item.copy(modifiers = item.modifiers.map { if (it.locked) it.copy(locked = false) else it },
             forgeRevision = item.forgeRevision + 1)

@@ -43,20 +43,39 @@ internal object ArsenalUpgradeOpportunities {
 
     private val sharedAffinities = intArrayOf(Upgrades.SPEED, Upgrades.REGEN, Upgrades.WEALTH,
         Upgrades.MAGNET, Upgrades.MAX_HEALTH, Upgrades.HEAL_POWER)
+    private val weaponAffinities = intArrayOf(Upgrades.DAMAGE, Upgrades.DAMAGE,
+        Upgrades.FIRE_RATE, Upgrades.PIERCE, Upgrades.CRITICAL_DAMAGE)
+    private val weaponSlots = setOf(ArsenalSlot.BARREL, ArsenalSlot.AMMO, ArsenalSlot.MUZZLE_EFFECT, ArsenalSlot.IMPACT_EFFECT)
+    private val mobilityAffinities = intArrayOf(Upgrades.SPEED, Upgrades.SPEED, Upgrades.MAGNET, Upgrades.WEALTH)
+    private val defenseAffinities = intArrayOf(Upgrades.MAX_HEALTH, Upgrades.MAX_HEALTH, Upgrades.REGEN,
+        Upgrades.SHIELD_RECHARGE, Upgrades.HEAL_POWER)
+    private val utilityAffinities = intArrayOf(Upgrades.WEALTH, Upgrades.MAGNET, Upgrades.HEAL_POWER,
+        Upgrades.REGEN, Upgrades.MAX_HEALTH)
 
-    /** Generated visual rolls are immutable and already present in both market previews and purchased gear.
-     * Legacy items without a visual roll use their durable inventory ID. Keep this pool and seed stable.
-     */
+    /** Market previews and purchased gear share appearance rolls; older gear retains its original pool. */
     fun affinity(item: ArsenalItem): Int {
-        val themed = bySlot[item.slot.parentCategory].orEmpty().filterNot(UpgradeOffers::hasQuality)
-        val pool = sharedAffinities.asList() + themed.flatMap { listOf(it, it) }
         val identity = item.visualId?.let { (it.toLong() shl 16) xor (item.paletteId ?: 0).toLong() } ?: item.id
         val random = Rng(0x534B494C4C414646L xor identity xor (item.archetype.id.toLong() shl 40))
+        if (item.themedSkillAffinity) {
+            val pool = when {
+                item.slot in weaponSlots -> if (random.int(1, 4) <= 3) weaponAffinities else sharedAffinities
+                item.slot.parentCategory == ArsenalSlot.BODY -> defenseAffinities
+                item.slot.parentCategory == ArsenalSlot.MODULE -> utilityAffinities
+                else -> mobilityAffinities
+            }
+            return pool[random.int(0, pool.lastIndex)]
+        }
+        val themed = bySlot[item.slot.parentCategory].orEmpty().filterNot(UpgradeOffers::hasQuality)
+        val pool = sharedAffinities.asList() + themed.flatMap { listOf(it, it) }
         return pool[random.int(0, pool.lastIndex)]
     }
 
     fun affinityFor(item: ArsenalItem, frame: TankEvolution): Int = affinity(item).let { id ->
-        if (Upgrades.offered(id, frame, expandedSolo = true)) id else Upgrades.SPEED
+        when {
+            Upgrades.offered(id, frame, expandedSolo = true) -> id
+            item.themedSkillAffinity && id in weaponAffinities -> Upgrades.DAMAGE
+            else -> Upgrades.SPEED
+        }
     }
 
     fun extraRanks(loadout: ArsenalLoadout, frame: TankEvolution, upgrade: Int): Int =
@@ -65,9 +84,9 @@ internal object ArsenalUpgradeOpportunities {
         }
 
     fun label(item: ArsenalItem, frame: TankEvolution? = null): String {
+        val displayedFrame = frame ?: TankEvolution.BASIC
         val id = if (frame == null) affinity(item) else affinityFor(item, frame)
-        val family = Upgrades.family(id, frame ?: TankEvolution.BASIC).name.lowercase().replaceFirstChar(Char::uppercaseChar)
-        return "Skill Affinity · $family / ${Upgrades.cardName(id, frame ?: TankEvolution.BASIC)} +${rarityGrade(item.rarity)}"
+        return "Skill Affinity: ${Upgrades.xpName(id, displayedFrame)} +${rarityGrade(item.rarity)}"
     }
 
     fun rarityBoostBp(grade: Int) = grade * CombatTree.rarityChanceBpPerGrade

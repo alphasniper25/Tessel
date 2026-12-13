@@ -153,7 +153,7 @@ abstract class CircularTreeScreens {
         val concentrated = ArsenalLoadout(mythicSlots.mapIndexed { i, slot ->
             val sample = ArsenalCatalog.generate(i + 1L, i * 31L + 1, slot, ArsenalRarity.MYTHIC)
             (1L..500L).asSequence().map { serial ->
-                sample.copy(id = i * 1000L + serial, visualId = null, shiny = null)
+                sample.copy(id = i * 1000L + serial, visualId = null, shiny = null, themedSkillAffinity = false)
             }.first { it.skillAffinity == Upgrades.REGEN }
         })
         assertEquals(13, concentrated.items.size)

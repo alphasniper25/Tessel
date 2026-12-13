@@ -12,10 +12,14 @@ internal object ArsenalForgeCodec {
     // The historical 'cracked' flag disabled a piece. It therefore means Broken in the current rules.
     private const val BROKEN = 1
     private const val TEST_ONLY = 2
+    // Keep the existing record length and nonnegative revision field for older Wire 42 readers.
+    // A real Forge counter cannot reach this bit through any supported use.
+    private const val THEMED_SKILL_AFFINITY = 1L shl 62
+    const val MAX_REVISION = THEMED_SKILL_AFFINITY - 1
 
     fun requiresExtension(item: ArsenalItem): Boolean =
         !item.usesLegacyModifiers || item.durability != item.rarity.forgeDurability ||
-            item.broken || item.forgeRevision != 0L || item.testOnly
+            item.broken || item.forgeRevision != 0L || item.testOnly || item.themedSkillAffinity
 
     fun requiresUniversalFormat(item: ArsenalItem): Boolean =
         item.visualId != null || item.shiny != null || (item.paletteId ?: 0) > Byte.MAX_VALUE ||
@@ -27,7 +31,7 @@ internal object ArsenalForgeCodec {
         put(item.modifiers.size.toByte())
         put(item.durability.toByte())
         put(((if (item.broken) BROKEN else 0) or (if (item.testOnly) TEST_ONLY else 0)).toByte())
-        putLong(item.forgeRevision)
+        putLong(item.forgeRevision or if (item.themedSkillAffinity) THEMED_SKILL_AFFINITY else 0L)
         for (modifier in item.modifiers) {
             put(modifier.stat.id.toByte())
             put(modifier.value.toByte())
@@ -53,6 +57,7 @@ internal object ArsenalForgeCodec {
         val flags = data.get().toInt()
         require(flags in 0..(BROKEN or TEST_ONLY))
         val revision = data.long
+        require(revision >= 0)
         val modifiers = List(count) {
             val stat = requireNotNull(ArsenalStat.fromId(data.get().toInt() and 255))
             val value = data.get().toInt() and 255
@@ -67,6 +72,7 @@ internal object ArsenalForgeCodec {
         }
         buffer.position(buffer.position() + data.position())
         return base.copy(modifiers = modifiers, durability = durability, broken = flags and BROKEN != 0,
-            forgeRevision = revision, testOnly = flags and TEST_ONLY != 0)
+            forgeRevision = revision and MAX_REVISION, testOnly = flags and TEST_ONLY != 0,
+            themedSkillAffinity = revision and THEMED_SKILL_AFFINITY != 0L)
     }
 }
