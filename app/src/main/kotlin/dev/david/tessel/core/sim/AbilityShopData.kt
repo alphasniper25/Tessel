@@ -116,16 +116,18 @@ class AbilityShopData(
                 values(scratch,0)
             }
             resetPreview()
+            val teammateGrowth = (0 until w.playerCount).maxOf { other ->
+                if (other != seat && pl.present[other]) growth(pl, other) else 0f
+            }
             val xpPreviews = if (w.xpFor(seat) == null) emptyList() else List(Upgrades.count) { id ->
-                val current = xpStatValue(scratch, id, metrics)
+                val current = xpStatValue(scratch, id, metrics, teammateGrowth)
                 fun projected(levels: Int, tier: CardRarity, from: CardRarity? = null): Float {
                     w.shop.applyUpgrade(scratch, 0, id, levels, tier, from, expanded = true)
-                    val value = xpStatValue(scratch, id, values(scratch, 0))
+                    val value = xpStatValue(scratch, id, values(scratch, 0), teammateGrowth)
                     resetPreview()
                     return value
                 }
-                val next = if (current.isFinite() && w.shop.available(w, seat, id)
-                    && w.shop.remainingLevels(w, seat, id) > 0) projected(1, w.shop.xpRankGrade(w)) else Float.NaN
+                val next = if (current.isFinite() && w.shop.xpRankAvailable(w, seat, id)) projected(1, w.shop.xpRankGrade(w)) else Float.NaN
                 val from = w.shop.xpPromotion(w, id, seat)?.let { w.shop.ownedRarities(w, seat, id)[it] }
                 val promotion = if (from != null && current.isFinite()) {
                     projected(0, CardRarity.entries[from.ordinal + 1], from)

@@ -549,6 +549,7 @@ class BulletPool(private val capacity: Int) {
     val vy = FloatArray(capacity)
     val life = IntArray(capacity)
     val damage = FloatArray(capacity)
+    val penetration = FloatArray(capacity)
     /** Host-authoritative single-use interception power, never affects enemy-hit reports. */
     val counterPower = FloatArray(capacity)
     val radius = FloatArray(capacity)
@@ -582,6 +583,7 @@ class BulletPool(private val capacity: Int) {
         this.vy[i] = vy
         this.life[i] = life
         this.damage[i] = damage
+        penetration[i] = 0f
         counterPower[i]=0f
         this.radius[i] = radius
         this.pierce[i] = pierce
@@ -618,6 +620,7 @@ class BulletPool(private val capacity: Int) {
         vy[i] = vy[last]
         life[i] = life[last]
         damage[i] = damage[last]
+        penetration[i] = penetration[last]
         counterPower[i]=counterPower[last]
         radius[i] = radius[last]
         pierce[i] = pierce[last]

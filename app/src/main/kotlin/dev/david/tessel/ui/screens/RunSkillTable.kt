@@ -2,12 +2,15 @@ package dev.david.tessel.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import dev.david.tessel.core.content.Upgrades
 import dev.david.tessel.core.sim.TankMetric
@@ -41,18 +44,25 @@ internal fun RunSkillTable(
             }
             Spacer(Modifier.weight(1f))
         } else {
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(126.dp),
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(5.dp),
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-            ) {
-                items(shop.skillRanks, key = { it.id }) { rank ->
-                    val promote = rank.useful == 0 && rank.canPromote
-                    SkillPurchaseButton(shop, rank, promote, spend)
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                val ranks = shop.skillRanks
+                if (ranks.isEmpty()) return@BoxWithConstraints
+                val columns = (1..minOf(8, ranks.size)).maxBy { count ->
+                    val rows = (ranks.size + count - 1) / count
+                    minOf(maxWidth.value / count / 1.65f, maxHeight.value / rows)
                 }
-                items(shop.skillRanks.filter { it.useful > 0 && it.canPromote }, key = { -it.id - 1 }) { rank ->
-                    SkillPurchaseButton(shop, rank, true, spend)
+                val rows = ranks.chunked(columns)
+                val scale = (minOf(maxWidth.value / columns / 1.65f, maxHeight.value / rows.size) / 58f)
+                    .coerceIn(.60f, 1.2f)
+                Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    for (row in rows) {
+                        Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                            for (rank in row) {
+                                SkillPurchaseButton(shop, rank, scale, Modifier.weight(1f).fillMaxHeight(), spend)
+                            }
+                            repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                        }
+                    }
                 }
             }
         }
@@ -68,39 +78,46 @@ internal fun RunSkillTable(
 private fun SkillPurchaseButton(
     shop: ShopView,
     rank: SkillRankView,
-    promote: Boolean,
+    scale: Float,
+    modifier: Modifier,
     spend: (Int, Boolean) -> Unit,
 ) {
-    val title = if (promote) "Improve ${rank.name}" else rank.name
-    val hasPurchase = promote || rank.useful > 0
-    val cost = if (hasPurchase) " · ${if (promote) 1 else rank.cost} SP" else ""
-    val preview = rank.statLine(shop, promotion = promote) ?: "${rank.owned}/${rank.capacity} ranks"
-    DepotAction(
-        "$title$cost\n$preview",
-        { spend(rank.id, promote) },
-        Modifier.height(58.dp),
-        enabled = !shop.selfReady && if (promote) rank.canPromote else rank.canBuy,
-    )
+    val c = Theme.colors
+    val promote = !rank.canBuy && rank.canPromote
+    val enabled = !shop.selfReady && (rank.canBuy || promote)
+    val metric = xpTankMetric(rank.id, shop.frame)
+    val current = rank.preview?.current ?: metric?.let { shop.ability?.metrics?.getOrNull(it.ordinal) }
+    val next = if (promote) rank.preview?.promotion else rank.preview?.nextRank
+    val currentText = current?.takeIf(Float::isFinite)?.let { formatSkillValue(rank.id, metric, it, shop) }
+    val nextText = next?.takeIf(Float::isFinite)?.let { formatSkillValue(rank.id, metric, it, shop) }
+    val cost = if (rank.useful > 0 || promote) " · ${if (promote) 1 else rank.cost} SP" else ""
+    val shape = RoundedCornerShape(6.dp)
+    Column(
+        modifier.clip(shape).background(c.track).border(1.dp, if (enabled) c.accent else c.line, shape)
+            .clickable(enabled = enabled, role = Role.Button) { spend(rank.id, promote) }
+            .padding(horizontal = 4.dp, vertical = 2.dp),
+        verticalArrangement = Arrangement.SpaceEvenly,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            FitText(rank.name, 9f * scale, c.ink2, Modifier.weight(1f), bold = true)
+            FitText("${rank.owned}/${rank.capacity}", 8f * scale, c.ink2)
+        }
+        FitText(currentText ?: "—", 24f * scale, if (enabled) c.ink else c.ink2, bold = true)
+        val change = if (nextText == null) "" else "→ $nextText"
+        FitText((if (promote) "Improve $change" else change) + cost, 8.5f * scale, c.ink2)
+    }
 }
 
-private fun SkillRankView.statLine(shop: ShopView, promotion: Boolean = false): String? {
-    val metric = xpTankMetric(id, shop.frame)
-    val current = preview?.current ?: metric?.let { shop.ability?.metrics?.getOrNull(it.ordinal) } ?: return null
-    if (!current.isFinite()) return null
-    val currentText = formatSkillValue(id, metric, current)
-    val next = if (promotion) preview?.promotion else preview?.nextRank
-    return if (next != null && next.isFinite()) {
-        "$currentText → ${formatSkillValue(id, metric, next)}"
-    } else if (!promotion) currentText else null
-}
-
-private fun formatSkillValue(id: Int, metric: TankMetric?, value: Float): String {
+private fun formatSkillValue(id: Int, metric: TankMetric?, value: Float, shop: ShopView): String {
     fun decimal(number: Float) = String.format(Locale.US, "%.2f", number).trimEnd('0').trimEnd('.')
     return when {
-        id == Upgrades.WEALTH -> "${decimal(value)} XP/drop"
+        id == Upgrades.WEALTH -> "×${decimal(1f + value)}"
+        id == Upgrades.PIERCE && !shop.frame.drones -> decimal(value)
+        id == Upgrades.CALIBER && metric == TankMetric.SIZE -> "${decimal(value * 100f)}%"
         id == Upgrades.MULTISHOT -> "${value.toInt()} shots/volley"
         metric == TankMetric.RELOAD && value > 0f -> "${decimal(1f / value)} volleys/s"
-        metric == TankMetric.DAMAGE -> "${decimal(value)} dmg"
+        metric == TankMetric.DAMAGE -> decimal(value)
         metric == TankMetric.CRIT_POWER || metric == TankMetric.REGEN || metric == TankMetric.SIZE ->
             formatTankMetric(metric, value)
         metric?.unit == "u/s" -> "${decimal(value / WORLD_UNITS_PER_METER)} m/s"

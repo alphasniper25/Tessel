@@ -196,10 +196,6 @@ fun DevScreen(
                 Modifier.widthIn(max = 800.dp).fillMaxWidth().padding(top = Space.x2),
                 verticalArrangement = Arrangement.spacedBy(Space.x3),
             ) {
-                if (section == 1 && onMaxTanks != null && !inRun) {
-                    DeveloperTankUnlock(onMaxTanks, if (playtestProfile) "playtest profile" else "main profile",
-                        Modifier.fillMaxWidth().height(40.dp))
-                }
                 if(section == 0 && (!inRun||sandbox)){
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                         PrimaryButton("Open Shop Preview",{onStartShop(difficulty,scenario())},Modifier.weight(1f))
@@ -249,6 +245,13 @@ fun DevScreen(
                         }
                     }
                     Group("Test wallet",footer="Debug only. Unlimited spending does not change the stored balances. Unlocks purchased during testing stay on this test account. Turn off to restore normal balances."){
+                        ToggleRow("Infinite Gold",dev.infiniteGold,{v->change{it.copy(infiniteGold=v)}})
+                        ToggleRow("Infinite Gems",dev.infiniteGems,{v->change{it.copy(infiniteGems=v)}})
+                        if (developerCrateStore != null) DeveloperBulkCrates(developerCrateStore)
+                        if (onMaxTanks != null) {
+                            DeveloperTankUnlock(onMaxTanks, if (playtestProfile) "playtest profile" else "main profile",
+                                Modifier.fillMaxWidth().height(40.dp))
+                        }
                         val scope=rememberCoroutineScope()
                         var busy by remember{mutableStateOf(false)}
                         var status by remember{mutableStateOf("")}
@@ -268,9 +271,6 @@ fun DevScreen(
                                 }
                             }
                         }
-                        ToggleRow("Infinite Gold",dev.infiniteGold,{v->change{it.copy(infiniteGold=v)}})
-                        ToggleRow("Infinite Gems",dev.infiniteGems,{v->change{it.copy(infiniteGems=v)}})
-                        if (developerCrateStore != null) DeveloperBulkCrates(developerCrateStore)
                         if (onResetProgress != null) {
                             if (!confirming) {
                                 ActionLine("Reset progression","Restart player XP, tank research and the passive skill tree.",!busy) {

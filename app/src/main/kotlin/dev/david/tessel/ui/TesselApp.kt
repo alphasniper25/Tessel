@@ -177,7 +177,6 @@ internal fun TesselApp(
     var lastSummary by remember { mutableStateOf<RunSummary?>(null) }
 
     LaunchedEffect(settings) {
-        ledgerStore.developerUnlocked = dev.david.tessel.BuildConfig.DEBUG && settings.devUnlocked
         game.applySettings(settings)
         lobby.configureLocal(settings.nearbyBluetooth,settings.nearbyWifi,settings.nfcPairing)
         ledgerStore.setTestWallet(settings.devUnlocked&&settings.dev.infiniteGold,settings.devUnlocked&&settings.dev.infiniteGems)
@@ -212,8 +211,11 @@ internal fun TesselApp(
         }
     }
 
-    androidx.compose.runtime.SideEffect{
-        ledgerStore.accountAtHome=mode==Mode.HOME&&!lobbyOpen&&lobbyState==LobbyState.Idle
+    val developerAccountReady = mode == Mode.HOME && !lobbyOpen &&
+        (lobbyState == LobbyState.Idle || lobbyState is LobbyState.Ended)
+    androidx.compose.runtime.SideEffect {
+        ledgerStore.accountAtHome = developerAccountReady
+        ledgerStore.developerUnlocked = dev.david.tessel.BuildConfig.DEBUG && settings.devUnlocked
     }
     androidx.compose.runtime.DisposableEffect(ledgerStore,soloSaves,lobby){
         ledgerStore.savedCampaigns={ (soloSaves.saves.value.mapNotNull{it.checkpoint.campaignId}+lobby.save.runs.value.mapNotNull{it.checkpoint.campaignId}).toSet() }
@@ -559,8 +561,7 @@ internal fun TesselApp(
                 version = updater.installed,
                 onCheckUpdates = if (canShowUpdate && updater.updatesEnabled) updater::check else null,
                 equipmentLab = mode==Mode.HOME,
-                developerCrateStore = arsenal.takeIf { settings.devUnlocked &&
-                    mode == Mode.HOME && lobbyState == LobbyState.Idle && !lobbyOpen },
+                developerCrateStore = arsenal.takeIf { settings.devUnlocked && developerAccountReady },
                 inRun = mode != Mode.HOME,
                 onChange = store::update,
                 onBreakNow = {
@@ -573,7 +574,7 @@ internal fun TesselApp(
                 liveShop=shop.takeIf{mode==Mode.SHOP&&it?.devPreview==true},
                 playtestProfile=playtestProfile,onSwitchProfile=if(mode==Mode.HOME && lobbyState==LobbyState.Idle && !lobbyOpen)switchProfile else null,
                 onResetProgress=if(dev.david.tessel.BuildConfig.DEBUG && settings.devUnlocked && mode==Mode.HOME && !lobbyOpen && lobbyState==LobbyState.Idle)ledgerStore::resetCombatProgress else null,
-                onMaxTanks=if(dev.david.tessel.BuildConfig.DEBUG && settings.devUnlocked)ledgerStore::maxTankTree else null,
+                onMaxTanks=if(dev.david.tessel.BuildConfig.DEBUG && settings.devUnlocked && developerAccountReady)ledgerStore::maxTankTree else null,
                 onWallet=game::devWallet,onCatalog=if(dev.david.tessel.BuildConfig.DEBUG && settings.devUnlocked && playtestProfile)ledgerStore::developerCatalog else null,
                 backLabel=if(settingsOpen)"Settings" else if(mode==Mode.SHOP)"Shop" else if(profileOpen)"Profile" else "Home",
                 onSound=game::devSound,onHaptic=game::devHaptic,

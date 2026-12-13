@@ -29,7 +29,7 @@ internal fun DeveloperBulkCrates(store: ArsenalStore) {
     val max = GameBalance.Arsenal.developerMaxQuantity
     var quantity by rememberSaveable { mutableStateOf("10") }
     var selectedSlot by rememberSaveable { mutableIntStateOf(0) }
-    var selectedGrade by rememberSaveable { mutableIntStateOf(1) }
+    var selectedGrade by rememberSaveable { mutableIntStateOf(0) }
     var running by remember { mutableStateOf(false) }
     var summary by rememberSaveable { mutableStateOf("") }
     val inventory by store.state.collectAsState()
@@ -40,14 +40,14 @@ internal fun DeveloperBulkCrates(store: ArsenalStore) {
         val currency = DepotCurrency.entries[selectedGrade]
         val category = slots[selectedSlot]
         running = true
-        summary = "Opening $count test crates…"
+        summary = "Opening $count crates…"
         scope.launch {
             try {
                 val items = withContext(Dispatchers.IO) { store.openDeveloperCrates(count, currency, category) }
                 summary = if (items == null) "Opened 0 of $count. Check available capacity or try again."
                 else {
                     val grades = items.groupingBy { it.rarity }.eachCount()
-                    "Opened ${items.size} of $count test crates\n" + ArsenalRarity.entries.mapNotNull { tier ->
+                    "Opened ${items.size} of $count crates\n" + ArsenalRarity.entries.mapNotNull { tier ->
                         grades[tier]?.let { "${tier.title} $it" }
                     }.joinToString(" · ")
                 }
@@ -60,8 +60,6 @@ internal fun DeveloperBulkCrates(store: ArsenalStore) {
     Group("Equipment Crates") {
         Column(Modifier.fillMaxWidth().padding(6.dp).testTag("dev-equipment-crates"),
             verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Segmented(listOf("Standard · Gold", "Legendary · Gems"), selectedGrade, { if (!running) selectedGrade = it })
-            Segmented(slots.map { it?.title ?: "General" }, selectedSlot, { if (!running) selectedSlot = it })
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 for ((count, label) in listOf(10 to "OPEN 10", 100 to "OPEN 100", 1000 to "OPEN 1,000")) {
                     DepotAction(label, { open(count) },
@@ -69,6 +67,8 @@ internal fun DeveloperBulkCrates(store: ArsenalStore) {
                         enabled = !running && count <= max && inventory.canAddItems(count))
                 }
             }
+            Segmented(listOf("Standard · Gold", "Legendary · Gems"), selectedGrade, { if (!running) selectedGrade = it })
+            Segmented(slots.map { it?.title ?: "General" }, selectedSlot, { if (!running) selectedSlot = it })
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp),
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 FitText("Quantity 1–$max", 14f, colors.ink, Modifier.weight(1f))

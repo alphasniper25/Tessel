@@ -235,7 +235,7 @@ object Protocol {
             val s = w.shop
             if (w.xpFor(forPlayer) != null) buf.putLong(w.xpActionEpoch)
             if (w.xpFor(forPlayer) != null) for (id in 0 until Upgrades.count) {
-                val offered = s.offered(w, forPlayer, id)
+                val offered = Upgrades.offeredForXp(id) && s.offered(w, forPlayer, id)
                 buf.put((if (offered) s.structuralCapacity(w, forPlayer, id) else 0).toByte())
                 buf.put((if (offered) s.remainingLevels(w, forPlayer, id) else 0).toByte())
                 val flags = (if (s.canBuyXpRank(w,id,forPlayer)) 1 else 0) or

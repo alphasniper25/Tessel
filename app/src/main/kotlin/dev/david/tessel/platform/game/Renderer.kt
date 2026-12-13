@@ -261,7 +261,7 @@ class Renderer(private val density: Float, palette: Palette) {
         drawEncounterField(canvas,w,view)
         drawStrike(canvas, w, view)
         drawCoreTrail(canvas,w,view)
-        drawCoins(canvas, w, blend, view)
+        drawCoins(canvas, w, blend, view, (weaponSnapshot?.xpLevel?.get(me) ?: 0) > 0 || w.xpFor(me) != null)
         drawLines(canvas, w, blend, view)
         drawBubbles(canvas, w, blend, view)
         drawEnemies(canvas, w, blend, view)
@@ -446,16 +446,18 @@ class Renderer(private val density: Float, palette: Palette) {
         }
     }
 
-    private fun drawCoins(canvas: Canvas, w: World, blend: Float, view: Viewport) {
+    private fun drawCoins(canvas: Canvas, w: World, blend: Float, view: Viewport, xp: Boolean) {
         val c = w.coins
         val r = Balance.COIN_RADIUS * view.scale
+        val color = if (xp) RUN_XP_BLUE else palette.coin
+        val facet = if (xp) mix(color, WHITE, .4f) else coinFacet
         for (i in 0 until c.count) {
             val x = view.screenX(lerp(c.prevX[i], c.x[i], blend))
             val y = view.screenY(lerp(c.prevY[i], c.y[i], blend))
             if (!visible(canvas,x,y,r+2f)) continue
-            fill.color = palette.coin
+            fill.color = color
             canvas.drawCircle(x, y, r, fill)
-            fill.color = coinFacet
+            fill.color = facet
             oval.set(x - r, y - r, x + r, y + r)
             canvas.drawArc(oval, ROUND_SPLITS[0], ROUND_SPLITS[1] - ROUND_SPLITS[0], true, fill)
         }

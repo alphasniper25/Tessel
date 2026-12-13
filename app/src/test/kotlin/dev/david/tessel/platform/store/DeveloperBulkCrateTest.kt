@@ -56,6 +56,25 @@ class DeveloperBulkCrateTest {
         assertEquals(store.state.value.items, ArsenalStore(inventoryFile, reloaded).state.value.items)
     }
 
+    @Test fun tankUnlockAndThousandCrateBatchCanPersistOnTheSameProfile() {
+        val file = File(folder.root, "ledger.dat")
+        val arsenalFile = File(folder.root, "arsenal.dat")
+        val account = LedgerStore(file).apply { developerUnlocked = true }
+        val store = ArsenalStore(arsenalFile, account)
+        val items = checkNotNull(store.openDeveloperCrates(1000, DepotCurrency.GOLD, null))
+        assertTrue(account.maxTankTree() > 0)
+        val restored = LedgerStore(file)
+        for (frame in dev.david.tessel.core.content.TankEvolution.entries) {
+            assertTrue(frame.name, restored.state.value.ownsTank(frame))
+            for (ability in dev.david.tessel.core.content.TankAbilityRoster.forClass(frame)) {
+                assertTrue(restored.state.value.abilityUnlocked(frame, ability.choice))
+            }
+        }
+        assertEquals(items.associateBy { it.id }, ArsenalStore(arsenalFile, restored).state.value.items)
+        assertEquals(0, restored.state.value.gold)
+        assertEquals(0, restored.state.value.gems)
+    }
+
     @Test fun normalAndShortcutEquipmentSurviveTheSameTwoSeatStartAndCheckpoint() {
         val ledger = LedgerStore(File(folder.root, "ledger.dat")).apply {
             developerUnlocked = true

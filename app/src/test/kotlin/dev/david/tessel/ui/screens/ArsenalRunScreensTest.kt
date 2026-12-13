@@ -48,8 +48,8 @@ class ArsenalRunScreensTest {
                 spent = true
             }, heal = {}, reward = {}, advance = {}, save = {})
         } }
-        ui.onNodeWithText("2 dmg → 3 dmg", substring = true).assertIsEnabled().performClick()
-        ui.onNodeWithText("3 dmg → 4 dmg", substring = true).assertIsNotEnabled()
+        ui.onNodeWithText("→ 3 · 1 SP", substring = true).assertIsEnabled().performClick()
+        ui.onNodeWithText("→ 4 · 1 SP", substring = true).assertIsNotEnabled()
         ui.onNodeWithText("LV 2 · 0 SP").assertIsDisplayed()
     }
 

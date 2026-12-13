@@ -18,6 +18,8 @@ import kotlin.math.min
  * the system size setting up to 130%, past which the readouts would cover
  * the arena.
  */
+internal const val RUN_XP_BLUE = 0xff54b6ff.toInt()
+
 class Hud(private val density: Float, fontScale: Float) {
     private val sp = density * min(fontScale, 1.3f)
 
@@ -162,13 +164,13 @@ class Hud(private val density: Float, fontScale: Float) {
             fittedBuffer(canvas,left+18f*density,coinRow+number.textSize*.35f,number,safe.width*.25f)
         } else {
             val width = minOf(106f * density, safe.width * .20f)
-            xpLabel.color = palette.ink
+            xpLabel.color = RUN_XP_BLUE
             fitted(canvas, "LV $level · $points SP", left, coinRow, xpLabel, width)
             val barTop = coinRow + 4f * density
             fill.color = palette.ink
             fill.alpha = 50
             canvas.drawRect(left, barTop, left + width, barTop + 3f * density, fill)
-            fill.color = palette.coin
+            fill.color = RUN_XP_BLUE
             fill.alpha = 255
             canvas.drawRect(left, barTop, left + width * progress, barTop + 3f * density, fill)
         }

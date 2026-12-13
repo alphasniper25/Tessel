@@ -644,10 +644,12 @@ class Shop {
 
     internal fun xpRankGrade(w: World) = if (w.stage >= 5) CardRarity.LEGENDARY else CardRarity.EPIC
 
+    internal fun xpRankAvailable(w: World, seat: Int, id: Int): Boolean =
+        Upgrades.offeredForXp(id) && !utility(w, id) && available(w, seat, id) && remainingLevels(w, seat, id) > 0
+
     internal fun canBuyXpRank(w: World, id: Int, seat: Int = 0): Boolean {
         val wallet = w.xpFor(seat) ?: return false
-        return id in 0 until Upgrades.count && w.phase == Phase.SHOP && !perkPending(seat) &&
-            !utility(w, id) && available(w, seat, id) && remainingLevels(w, seat, id) > 0 && wallet.unspent >= xpRankCost(id)
+        return w.phase == Phase.SHOP && !perkPending(seat) && xpRankAvailable(w, seat, id) && wallet.unspent >= xpRankCost(id)
     }
 
     internal fun buyXpRank(w: World, id: Int, seat: Int = 0): Boolean {
@@ -664,7 +666,7 @@ class Shop {
     }
 
     internal fun xpPromotion(w: World, id: Int, seat: Int = 0): Int? {
-        if (w.xpFor(seat) == null || id !in 0 until Upgrades.count || !offered(w, seat, id) || utility(w, id)) return null
+        if (w.xpFor(seat) == null || !Upgrades.offeredForXp(id) || !offered(w, seat, id) || utility(w, id)) return null
         return ownedRarities(w, seat, id).indexOfFirst { it < CardRarity.LEGENDARY }.takeIf { it >= 0 }
     }
 

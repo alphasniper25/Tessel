@@ -107,6 +107,14 @@ object Upgrades {
     )
 
     val count get() = defs.size
+    private val retiredXpSkills = setOf(FIELD_MEDIC, AFTERBURNER, TITAN_PLATING, CORE_BREAKER,
+        UPGRADE_LUCK, FREE_REROLL, SCAVENGER, PHASE_CAPACITOR, GUARDIAN_KIT, DAMAGE_RESISTANCE, PICKUP_EFFICIENCY)
+    internal fun offeredForXp(id: Int) = id in 0 until count && id !in retiredXpSkills
+    internal fun xpName(id: Int, frame: TankEvolution): String = when {
+        id == WEALTH -> "Growth"
+        id == PIERCE && !frame.drones -> "Penetration"
+        else -> cardName(id, frame, false)
+    }
     fun firstStage(id:Int)=if (id in 0 until count) B.Shop.Upgrades[id].firstStage else 1
     fun availableAt(id: Int, stage: Int) = id in 0 until count && stage>=firstStage(id)
     private enum class Availability { ALL, NON_MELEE, MELEE, HEAVY, DRONE, RETIRED }

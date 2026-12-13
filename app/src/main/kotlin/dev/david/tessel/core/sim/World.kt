@@ -977,7 +977,7 @@ class World(seed: Long = 1L) {
      * The phone already saw it land; this applies it.
      */
     fun remoteHit(p: Int, id16: Int, ux: Float, uy: Float) {
-        if(players.evolution[p].drones||players.evolution[p].melee) return
+        if(xpFor(p) != null || players.evolution[p].drones || players.evolution[p].melee) return
         if (phase != Phase.FIGHT && phase != Phase.CLEAR) return
         val e = enemies
         for (j in 0 until e.count) {
@@ -1194,7 +1194,6 @@ class World(seed: Long = 1L) {
     /** The run is won. */
     internal fun win() {
         if (phase == Phase.OVER) return
-        settleSoloBossXp()
         victory = true
         phase = Phase.OVER
         events.add(Events.RUN_OVER, 1)
@@ -1437,8 +1436,9 @@ class World(seed: Long = 1L) {
         val pl = players
         val speed = pl.bulletSpeed(p)
         val life = (pl.range(p) / speed * TICK_HZ).toInt()
-        // A remote player's shots here are for show; their own phone reports what they hit.
-        val damage = if (remote[p]) 0f else pl.damage(p)
+        // XP campaigns resolve every projectile on the host, including its remaining penetration.
+        val xpProjectile = xpFor(p) != null && !duel.on
+        val damage = if (remote[p] && !xpProjectile) 0f else pl.damage(p)
         val radius = pl.bulletRadius(p)
         val pierce = pl.pierce(p)
         val frame = pl.evolution[p]
@@ -1452,6 +1452,7 @@ class World(seed: Long = 1L) {
             val m=mounts[k]
             val ox=pl.x[p]+m.muzzleX(ax,ay)*r;val oy=pl.y[p]+m.muzzleY(ax,ay)*r
             val i=bullets.add(nextId++,ox,oy,m.directionX(ax,ay)*speed,m.directionY(ax,ay)*speed,life,damage,radius,pierce,p)
+            if (i >= 0 && xpProjectile && pierce > 0) bullets.penetration[i] = penetrationBudget(damage, pierce)
             if(i>=0&&!duel.on&&pl.counterShots(p))bullets.counterPower[i]=pl.damage(p)
         }
         pl.fired[p] += if (cycle) 1 else mounts.size
@@ -1537,9 +1538,20 @@ class World(seed: Long = 1L) {
                 val j = enemyTouching(b.x[i], b.y[i], b.radius[i], i)
                 if (j < 0) continue
                 b.recordHit(i,enemies.id[j])
-                if (b.damage[i] > 0f) hitEnemy(j, i)
+                val hp = enemies.hp[j]
+                val dealt = if (b.damage[i] > 0f) hitEnemy(j, i) else 0f
                 if(enemies.signal[j]==EncounterDirector.RUSH || enemies.signal[j]==EncounterDirector.MIRROR){b.life[i]=0;break}
-                if (b.pierce[i] > 0) {
+                if (xpFor(b.owner[i]) != null && !duel.on) {
+                    val remaining = if (enemies.hp[j] <= 0f) {
+                        remainingPenetration(b.penetration[i], b.damage[i], hp, dealt)
+                    } else 0f
+                    if (remaining <= 0f) {
+                        b.life[i] = 0
+                        break
+                    }
+                    b.penetration[i] = remaining
+                    b.damage[i] = min(b.damage[i], remaining)
+                } else if (b.pierce[i] > 0) {
                     b.pierce[i]--
                 } else {
                     b.life[i] = 0
@@ -1549,11 +1561,11 @@ class World(seed: Long = 1L) {
         }
     }
 
-    private fun hitEnemy(j: Int, bullet: Int) {
+    private fun hitEnemy(j: Int, bullet: Int): Float {
         val b = bullets
         roleAi.onProjectileHit(j, b.id[bullet])
         val speed = sqrt(b.vx[bullet] * b.vx[bullet] + b.vy[bullet] * b.vy[bullet])
-        damageEnemy(j,b.damage[bullet],b.vx[bullet]/speed,b.vy[bullet]/speed,b.owner[bullet],projectile=true)
+        return damageEnemy(j,b.damage[bullet],b.vx[bullet]/speed,b.vy[bullet]/speed,b.owner[bullet],projectile=true)
     }
 
     internal fun canDamageEnemy(j:Int):Boolean {
@@ -1571,7 +1583,7 @@ class World(seed: Long = 1L) {
     }
 
     internal fun damageEnemy(j: Int, damage: Float, ux: Float, uy: Float, owner: Int,
-                             projectile:Boolean=false,drone:Boolean=false,applyKnockback:Boolean=true, damageKind:String?=null) {
+                             projectile:Boolean=false,drone:Boolean=false,applyKnockback:Boolean=true, damageKind:String?=null): Float {
         val e = enemies
         val def = Bestiary.of(e.type[j])
         if(!canDamageEnemy(j)){
@@ -1581,7 +1593,7 @@ class World(seed: Long = 1L) {
                 spawnHostile(e.x[j]+cos(angle)*r,e.y[j]+sin(angle)*r,angle,200f,e.type[j])
                 e.reflectAt[j]=tick+B.Enemies.Encounters.reflectionInterval
             }
-            return
+            return 0f
         }
         val shielded = e.signal[j]==0 && e.type[j] == Bestiary.APIARY && brains.escorts > 0
         val armored = e.elite[j] == Elite.ARMORED
@@ -1591,7 +1603,7 @@ class World(seed: Long = 1L) {
         val raw = damage * contractDamage * crit * (if (shielded) SHIELDED_DAMAGE else 1f) * (if (armored) Elite.ARMOR else 1f)
         val incoming=if(e.type[j]==Bestiary.CORE) core.hazards.absorb(raw) else if(e.signal[j]==EncounterDirector.PLATES) encounters.absorbPlate(j,raw) else raw
         val dealt=if(def.boss) bossPhaseDamage(j,incoming) else incoming
-        if(dealt<=0f)return
+        if(dealt<=0f)return 0f
         // Overkill does not count: a huge shot into a nearly dead enemy dealt what it had left.
         if (owner in 0 until playerCount) {
             val credited = min(dealt, max(e.hp[j], 0f))
@@ -1613,11 +1625,8 @@ class World(seed: Long = 1L) {
             val cue = (if(localCritical)1f else 0f) + (if(projectile)0f else Events.CONTACT_HIT_CUE)
             events.add(Events.ENEMY_HIT,e.type[j],e.x[j],e.y[j],ux,uy,angle=cue,ref=owner+1)
         }
-        if (e.hp[j] > 0f) {
-            return
-        }
-        if (e.type[j] == Bestiary.CORE && core.intercept(j)) return
-        kill(j, owner, ux, uy)
+        if (e.hp[j] <= 0f && !(e.type[j] == Bestiary.CORE && core.intercept(j))) kill(j, owner, ux, uy)
+        return dealt
     }
 
     /** Limit burst at each boundary. A fresh phase can lose HP immediately, but it gets an opening attack. */
@@ -1647,6 +1656,12 @@ class World(seed: Long = 1L) {
         players.kills[owner]++
         onDefeat?.invoke(e.type[j],stage)
         val elite = Elite.isElite(e.elite[j])
+        if (xpFor(owner) != null) {
+            if (!def.boss) shareCombatXp((10_000L + 2_500L * stage) * if (elite) 2 else 1)
+            else if (isBossStage() && e.elite[j] != Elite.TETHERED && (0 until e.count).none {
+                it != j && e.hp[it] > 0f && Bestiary.of(e.type[it]).boss && e.elite[it] != Elite.TETHERED
+            }) shareCombatXp(1000L * (100 + 18 * stage), boss = true)
+        }
         players.points[owner] += Scoring.kill(e.type[j]) * (if (elite) 3 else 1)
         if (elite && rng.nextFloat() < Elite.SURGE_CHANCE) players.surge[owner] = Elite.SURGE_SECONDS * TICK_HZ
         val broodBonus=if(e.type[j]==Bestiary.DRONE && e.pattern[j]!=0) 2 else 0
@@ -2104,13 +2119,17 @@ class World(seed: Long = 1L) {
         }
         val wallet = xpFor(p)
         if (wallet == null) players.coins[p] = CampaignEconomy.addCoins(players.coins[p], paid)
-        else {
-            wallet.award(pickupXp(players, p))
-        }
+
         players.earned[p] = CampaignEconomy.addCoins(players.earned[p], paid)
     }
     private fun credit(p: Int, value: Int) {
         val pl = players
+        if (xpFor(p) != null && value > 0) {
+            val growth = teamGrowth()
+            for (seat in 0 until playerCount) if (pl.present[seat]) {
+                xpFor(seat)?.award(pickupXp(pl, seat, growth))
+            }
+        }
         val n = presentCount()
         if (n <= 1) {
             creditSeat(p,value)
@@ -2149,9 +2168,16 @@ class World(seed: Long = 1L) {
         return best
     }
 
-    private fun settleSoloBossXp() {
-        if (isBossStage()) for (seat in 0 until playerCount) {
-            if (players.present[seat]) xpFor(seat)?.settleBoss(stage, 1000L * (100 + 18 * stage))
+    private fun teamGrowth(): Float = (0 until playerCount).maxOf { seat ->
+        if (players.present[seat]) growth(players, seat) else 0f
+    }
+
+    private fun shareCombatXp(base: Long, boss: Boolean = false) {
+        val growth = teamGrowth()
+        for (seat in 0 until playerCount) if (players.present[seat]) {
+            val wallet = xpFor(seat) ?: continue
+            val reward = combatXp(players, seat, base, growth)
+            if (boss) wallet.settleBoss(stage, reward) else wallet.award(reward)
         }
     }
 
@@ -2174,13 +2200,11 @@ class World(seed: Long = 1L) {
                 boss = isBossStage())
             val wallet = xpFor(p)
             if (wallet == null) players.coins[p] = CampaignEconomy.addCoins(players.coins[p], bonus)
-            else if (stage > 1) wallet.award(1000L * (60 + 75 * stage))
             players.earned[p] = CampaignEconomy.addCoins(players.earned[p], bonus)
             val growth=CampaignScaling.hullGrowth(stage)
             players.maxHp[p]+=growth
             if(players.hp[p]>0)players.hp[p]=min(players.maxHp[p],players.hp[p]+growth+CampaignScaling.repair(stage,difficulty))
         }
-        settleSoloBossXp()
         shop.open(this)
         events.add(Events.SHOP_OPEN, stage)
     }

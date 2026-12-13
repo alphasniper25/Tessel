@@ -10,7 +10,7 @@ import java.nio.ByteOrder
  * layout below changes; mismatched phones then refuse each other politely.
  */
 object Wire {
-    const val VERSION = 41 // Per-seat campaign XP and authoritative skill purchases.
+    const val VERSION = 42 // Host-authoritative XP projectiles and shared combat growth.
 
     const val HELLO = 1
     const val START = 2

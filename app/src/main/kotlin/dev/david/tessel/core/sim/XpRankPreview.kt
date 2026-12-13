@@ -1,15 +1,24 @@
 package dev.david.tessel.core.sim
 
 import dev.david.tessel.core.content.TankEvolution
-import dev.david.tessel.core.content.UpgradeStat
 import dev.david.tessel.core.content.Upgrades
 
-/** Fixed-point run XP awarded by a pickup, shared by simulation and forecasts. */
-internal fun pickupXp(players: PlayerState, seat: Int): Long {
-    val wealth = players.upgradeDelta(seat, UpgradeStat.WEALTH).coerceAtLeast(0f)
+/** Run XP is stored in thousandths. Growth is shared, equipment XP applies to its wearer. */
+internal fun combatXp(players: PlayerState, seat: Int, base: Long, growth: Float): Long {
     val experience = players.equipmentExperience(seat).coerceAtLeast(0)
-    return ((8_000L + 80L * experience) * (1.0 + wealth)).toLong()
+    return (base * (1.0 + experience / 100.0) * (1.0 + growth)).toLong()
 }
+
+internal fun growth(players: PlayerState, seat: Int) = players.wealth(seat).coerceAtLeast(0f)
+
+internal fun pickupXp(players: PlayerState, seat: Int, teamGrowth: Float = growth(players, seat)): Long =
+    combatXp(players, seat, 8_000L + 80L * players.pickupEfficiency(seat).coerceAtLeast(0), teamGrowth)
+
+internal fun penetrationBudget(damage: Float, ranks: Int): Float =
+    damage * (1f + .8f * ranks / (1f + ranks))
+
+internal fun remainingPenetration(budget: Float, rawDamage: Float, hp: Float, dealt: Float): Float =
+    if (dealt >= hp && hp > 0f) (budget - rawDamage * hp / dealt).coerceAtLeast(0f) else 0f
 
 data class XpRankPreview(val current: Float, val nextRank: Float, val promotion: Float)
 
@@ -48,8 +57,15 @@ internal fun xpTankMetric(id: Int, frame: TankEvolution): TankMetric? = when (id
     else -> null
 }
 
-internal fun xpStatValue(players: PlayerState, id: Int, metrics: FloatArray): Float = when (id) {
-    Upgrades.WEALTH -> pickupXp(players, 0) / 1000f
+internal fun xpStatValue(players: PlayerState, id: Int, metrics: FloatArray, teammateGrowth: Float): Float = when (id) {
+    Upgrades.WEALTH -> maxOf(growth(players, 0), teammateGrowth)
+    Upgrades.PIERCE -> if (players.evolution[0].drones) players.droneTargets(0).toFloat()
+        else penetrationBudget(players.damage(0), players.pierce(0))
+    Upgrades.CALIBER -> {
+        val frame = players.evolution[0]
+        if (frame.drones || frame.melee) metrics[xpTankMetric(id, frame)!!.ordinal]
+        else players.bulletRadius(0) / dev.david.tessel.core.content.TankWeaponGeometry.baseRadius(frame)
+    }
     Upgrades.MULTISHOT -> players.volley(0).toFloat()
     else -> xpTankMetric(id, players.evolution[0])?.let { metrics[it.ordinal] } ?: Float.NaN
 }

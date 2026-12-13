@@ -1249,7 +1249,6 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             hud.showLink = s.showLink
             breakEvery = s.breakEvery
             devUnlocked=BuildConfig.DEBUG && s.devUnlocked
-            ledger?.developerUnlocked=devUnlocked
             dev = if(devUnlocked)s.dev else Dev()
             applyDev(live = true)
             if(current==Mode.SHOP&&devRun&&playingAs==Role.SOLO)publishShop()
@@ -2179,10 +2178,10 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             runLevel = world.xpFor(me)?.level,
             skillPoints = world.xpFor(me)?.unspent ?: 0,
             skillRanks = if (world.xpFor(me) == null) emptyList() else (0 until Upgrades.count).filter {
-                s.offered(world, me, it)
+                Upgrades.offeredForXp(it) && s.offered(world, me, it)
             }.map { id ->
                 val frame = pl.evolution[me]
-                SkillRankView(id, Upgrades.cardName(id, frame, Upgrades.isUtility(id)),
+                SkillRankView(id, Upgrades.xpName(id, frame),
                     Upgrades.offerBlurb(id, 1, frame, s.xpRankGrade(world), true),
                     s.ownedRanks(world, me, id), s.structuralCapacity(world, me, id),
                     s.remainingLevels(world, me, id), s.xpRankCost(id), s.canBuyXpRank(world, id),
@@ -2311,11 +2310,11 @@ class GameSurfaceView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
             runLevel = s.xpLevel[me].takeIf { it > 0 },
             skillPoints = s.xpPoints[me],
             skillRanks = if (s.xpLevel[me] == 0) emptyList() else (0 until Upgrades.count).filter {
-                s.xpCapacity[it] > 0
+                Upgrades.offeredForXp(it) && s.xpCapacity[it] > 0
             }.map { id ->
                 val frame = s.evolution[me]
                 val tier = if (s.stage >= 5) CardRarity.LEGENDARY else CardRarity.EPIC
-                SkillRankView(id, Upgrades.cardName(id, frame, Upgrades.isUtility(id)),
+                SkillRankView(id, Upgrades.xpName(id, frame),
                     Upgrades.offerBlurb(id, 1, frame, tier, true),
                     s.ability?.ranks?.getOrNull(id) ?: 0, s.xpCapacity[id], s.xpUseful[id],
                     world.shop.xpRankCost(id), s.xpFlags[id] and 1 != 0, s.xpFlags[id] and 2 != 0 && s.xpPoints[me] > 0,

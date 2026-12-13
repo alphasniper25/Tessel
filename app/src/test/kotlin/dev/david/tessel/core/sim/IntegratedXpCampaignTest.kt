@@ -99,6 +99,33 @@ class IntegratedXpCampaignTest {
         assertEquals(0, restored.players.levels[0][id])
     }
 
+    @Test fun killsShareTheBestGrowthWithTheTeamAndOpeningTheShopDoesNotAwardXp() {
+        val w = World(13)
+        w.reset(2, 13, Difficulty.NORMAL)
+        w.enableCoopCampaignSkills()
+        w.enableCampaignXp()
+        w.players.levels[1][Upgrades.WEALTH] = 4
+        val wallets = List(2) { checkNotNull(w.xpFor(it)) }
+        val enemy = w.spawnEnemy(0, 100f, 100f)
+        assertTrue(enemy >= 0)
+        w.damageEnemy(enemy, 500f, 1f, 0f, 0)
+        val reward = combatXp(w.players, 0, 12_500, growth(w.players, 1))
+        assertTrue(reward > 12_500)
+        val expected = RunXpProgress().apply { award(reward) }.snapshot()
+        assertEquals(expected, wallets[0].snapshot())
+        assertEquals(expected, wallets[1].snapshot())
+        val openShop = World::class.java.getDeclaredMethod("openShop").apply { isAccessible = true }
+        openShop.invoke(w)
+        assertEquals(expected, wallets[0].snapshot())
+        assertEquals(expected, wallets[1].snapshot())
+    }
+
+    @Test fun penetrationSpendsBulletDamageInsteadOfRepeatingFullHits() {
+        assertEquals(4f, remainingPenetration(9f, 5f, 5f, 5f), .001f)
+        assertEquals(0f, remainingPenetration(9f, 5f, 8f, 5f), .001f)
+        assertTrue(penetrationBudget(5f, 4) < 10f)
+    }
+
     @Test fun oldCoinCheckpointsStillRestoreTheirOriginalWallet() {
         val w = World(2)
         w.reset(1, 2, Difficulty.NORMAL)
