@@ -642,7 +642,7 @@ class Shop {
         else -> 1
     }
 
-    internal fun xpRankGrade(w: World) = if (w.stage >= 15) CardRarity.LEGENDARY else CardRarity.EPIC
+    internal fun xpRankGrade(w: World) = if (w.stage >= 5) CardRarity.LEGENDARY else CardRarity.EPIC
 
     internal fun canBuyXpRank(w: World, id: Int): Boolean {
         val wallet = w.soloXp ?: return false

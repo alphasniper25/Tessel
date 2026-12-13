@@ -2166,7 +2166,7 @@ class World(seed: Long = 1L) {
                 boss = isBossStage())
             val wallet = soloXp
             if (wallet == null) players.coins[p] = CampaignEconomy.addCoins(players.coins[p], bonus)
-            else if (stage > 1) wallet.award(1000L * (60 + 24 * stage))
+            else if (stage > 1) wallet.award(1000L * (60 + 75 * stage))
             players.earned[p] = CampaignEconomy.addCoins(players.earned[p], bonus)
             val growth=CampaignScaling.hullGrowth(stage)
             players.maxHp[p]+=growth
